@@ -148,6 +148,55 @@ fn test_tor_04_jhw5k1v_real_shell_characters_in_the_path_never_run() {
     assert!(!marker_exists());
 }
 
+/// OpenFOAM drops whitespace from file names, so a case in "C:\Users\John Smith\..."
+/// or a launch from "...\git projects" must still work, and the results must land in the real
+/// case folder. Changes this process's working folder: run with `--test-threads=1`.
+#[test]
+#[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11"]
+fn real_spaces_in_the_launch_folder_and_case_path_work_on_both_versions() {
+    let root = std::env::temp_dir().join(format!("sf spaces {}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let launch = root.join("launch from here");
+    std::fs::create_dir_all(&launch).unwrap();
+    let before = std::env::current_dir().unwrap();
+    std::env::set_current_dir(&launch).unwrap();
+
+    for (installation, tutorial) in [
+        (
+            OpenFoamInstallation::new("Ubuntu", "/opt/openfoam11", OpenFoamVersion::V11),
+            "incompressibleFluid/cavity",
+        ),
+        (
+            OpenFoamInstallation::new(
+                "Ubuntu",
+                "/usr/lib/openfoam/openfoam2406",
+                OpenFoamVersion::V2406,
+            ),
+            "incompressible/icoFoam/cavity/cavity",
+        ),
+    ] {
+        let label = installation.version.label();
+        let case = root.join(format!("John Smith {label}")).join("my case");
+        std::fs::create_dir_all(case.parent().unwrap()).unwrap();
+        let case_wsl = wsl2_bridge::windows_to_wsl_path(&case).unwrap();
+        let source = format!("{}/tutorials/{tutorial}", installation.path);
+        let setup = wsl_script(r#"cp -r "$1" "$2""#, &[&source, &case_wsl]);
+        assert!(setup.status.success(), "{label}: {setup:?}");
+
+        for program in ["blockMesh", "checkMesh"] {
+            let (code, log) = run(&installation, program, &["-case", &case_wsl]);
+            assert_eq!(code, 0, "{label} {program}:\n{log}");
+        }
+        assert!(
+            case.join("constant/polyMesh/points").is_file(),
+            "{label}: the mesh is not in the case folder"
+        );
+    }
+
+    std::env::set_current_dir(before).unwrap();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 fn marker_exists() -> bool {
     wsl_script(r#"test -e "$1""#, &["/tmp/stokesfoam-injected"])
         .status

@@ -453,11 +453,16 @@ pub const OPENFOAM_PROGRAM_MISSING_EXIT_CODE: i32 = 121;
 /// because OpenFOAM's `etc/bashrc` interprets any arguments it is sourced with as settings
 /// overrides.
 ///
+/// OpenFOAM drops whitespace from file names and aborts when its working folder has any. The
+/// script therefore leaves the folder StokesFOAM was launched from (`cd /tmp`), and replaces a
+/// `-case` path containing whitespace with a link to it under `$HOME/.stokesfoam/links`, named by
+/// the path's hash so repeated runs reuse it. Results are written to the real case folder.
+///
 /// TOR-04-J9U9MFT: just before `exec`, the script prints `__STOKESFOAM_PID__ <pid>` to stderr.
 /// `exec` keeps the process id, so `<pid>` is the Linux id of the OpenFOAM program itself (or of
 /// `mpirun`, which forwards SIGTERM to its ranks) — what `Wsl2Bridge::cancel` signals, because
 /// killing `wsl.exe` alone leaves the Linux process running.
-pub const OPENFOAM_ENV_SCRIPT: &str = r#"__sf_env="$1"; shift; __sf_argv=("$@"); set --; if [ ! -f "$__sf_env" ]; then printf '%s\n' "OpenFOAM environment file '$__sf_env' was not found in this WSL2 distribution: the chosen OpenFOAM installation is missing. Install it again, or choose another installation, then run again." >&2; exit 120; fi; . "$__sf_env"; if ! command -v -- "${__sf_argv[0]}" >/dev/null 2>&1; then printf '%s\n' "OpenFOAM program '${__sf_argv[0]}' was not found after loading '$__sf_env': the OpenFOAM installation is incomplete. Reinstall it in full, or choose another installation, then run again." >&2; exit 121; fi; printf '%s %s\n' __STOKESFOAM_PID__ "$$" >&2; exec "${__sf_argv[@]}""#;
+pub const OPENFOAM_ENV_SCRIPT: &str = r#"__sf_env="$1"; shift; __sf_argv=("$@"); set --; if [ ! -f "$__sf_env" ]; then printf '%s\n' "OpenFOAM environment file '$__sf_env' was not found in this WSL2 distribution: the chosen OpenFOAM installation is missing. Install it again, or choose another installation, then run again." >&2; exit 120; fi; . "$__sf_env"; if ! command -v -- "${__sf_argv[0]}" >/dev/null 2>&1; then printf '%s\n' "OpenFOAM program '${__sf_argv[0]}' was not found after loading '$__sf_env': the OpenFOAM installation is incomplete. Reinstall it in full, or choose another installation, then run again." >&2; exit 121; fi; cd /tmp || cd /; for ((__sf_i = 1; __sf_i < ${#__sf_argv[@]}; __sf_i++)); do [ "${__sf_argv[__sf_i - 1]}" = -case ] || continue; __sf_case="${__sf_argv[__sf_i]}"; case "$__sf_case" in *[[:space:]]*) ;; *) continue ;; esac; __sf_key=$(printf '%s' "$__sf_case" | sha256sum); __sf_dir="$HOME/.stokesfoam/links/${__sf_key%% *}"; if ! { mkdir -p "$__sf_dir" && { [ "$(readlink "$__sf_dir/case")" = "$__sf_case" ] || ln -sfn "$__sf_case" "$__sf_dir/case"; }; }; then printf '%s\n' "The case path contains spaces and a link without them could not be made in '$HOME/.stokesfoam'. Free disk space in the WSL2 distribution, or move the case to a folder with no spaces, then run again." >&2; exit 1; fi; __sf_argv[__sf_i]="$__sf_dir/case"; done; printf '%s %s\n' __STOKESFOAM_PID__ "$$" >&2; exec "${__sf_argv[@]}""#;
 
 /// The marker `OPENFOAM_ENV_SCRIPT` prints, followed by the Linux process id, before `exec`.
 pub const PID_MARKER: &str = "__STOKESFOAM_PID__";
