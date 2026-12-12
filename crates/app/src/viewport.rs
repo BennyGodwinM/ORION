@@ -280,6 +280,9 @@ pub struct MeshViewport {
     camera: OrbitCamera,
     vertex_data: Vec<Vertex>,
     dirty: bool,
+    /// GEO-13: refinement shapes drawn as lines over the mesh (each a polyline in world
+    /// coordinates, with its colour), painted with egui on top of the GPU image.
+    outlines: Vec<(Vec<[f32; 3]>, egui::Color32)>,
 }
 
 static NEXT_VIEWPORT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -294,6 +297,7 @@ impl MeshViewport {
             camera: OrbitCamera::default(),
             vertex_data: Vec::new(),
             dirty: true,
+            outlines: Vec::new(),
         }
     }
 
@@ -363,6 +367,32 @@ impl MeshViewport {
         self.dirty = true;
     }
 
+    /// GEO-13: the refinement shapes to draw over the mesh, as world-space polylines with their
+    /// colour. Replaces the previous set; an empty list draws none.
+    pub fn set_outlines(&mut self, outlines: Vec<(Vec<[f32; 3]>, egui::Color32)>) {
+        self.outlines = outlines;
+    }
+
+    /// GEO-13: the outlines `set_outlines` last set.
+    pub fn outlines(&self) -> &[(Vec<[f32; 3]>, egui::Color32)] {
+        &self.outlines
+    }
+
+    /// GEO-13: paints every outline into `rect` through the renderer's own camera.
+    fn paint_outlines(&self, painter: &egui::Painter, rect: egui::Rect) {
+        for (points, color) in &self.outlines {
+            let stroke = egui::Stroke::new(1.5_f32, *color);
+            for pair in points.windows(2) {
+                if let (Some(a), Some(b)) = (
+                    self.camera.world_to_screen(pair[0], rect),
+                    self.camera.world_to_screen(pair[1], rect),
+                ) {
+                    painter.line_segment([a, b], stroke);
+                }
+            }
+        }
+    }
+
     /// TOR-05-z7SkUGs: passes through to the camera's own unprojection — Post-Processing turns
     /// a click into a world-space ray without needing access to the camera itself.
     pub fn screen_to_ray(&self, screen_pos: egui::Pos2, rect: egui::Rect) -> ([f32; 3], [f32; 3]) {
@@ -413,6 +443,7 @@ impl MeshViewport {
                 egui::FontId::default(),
                 crate::theme::color32(tokens.viewport_text),
             );
+            self.paint_outlines(&ui.painter_at(rect), rect);
             return response;
         };
 
@@ -433,6 +464,7 @@ impl MeshViewport {
         };
         ui.painter()
             .add(egui_wgpu::Callback::new_paint_callback(rect, callback));
+        self.paint_outlines(&ui.painter_at(rect), rect);
         response
     }
 }
@@ -687,5 +719,27 @@ mod tests {
             Some(crate::theme::rgb_f32(crate::theme::DARK.mesh_surface))
         );
         assert_eq!(viewport.camera.pivot, [0.5, 0.5, 0.5]);
+    }
+
+    /// GEO-13: each outline segment in front of the camera is painted over the viewport.
+    #[test]
+    fn test_geo_13_outlines_are_painted_over_the_viewport() {
+        let mut viewport = MeshViewport::new();
+        let red = egui::Color32::RED;
+        let outlines = meshing::zone_outline::box_outline([-0.5; 3], [0.5; 3])
+            .into_iter()
+            .map(|l| (l.iter().map(|p| p.map(|v| v as f32)).collect(), red))
+            .collect();
+        viewport.set_outlines(outlines);
+        let ctx = egui::Context::default();
+        let output = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| viewport.ui(ui, None));
+        });
+        let segments = output
+            .shapes
+            .iter()
+            .filter(|s| matches!(&s.shape, egui::Shape::LineSegment { stroke, .. } if stroke.color == egui::epaint::ColorMode::Solid(red)))
+            .count();
+        assert_eq!(segments, 12, "a box draws its 12 edges");
     }
 }

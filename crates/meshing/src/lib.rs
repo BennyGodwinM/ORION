@@ -11,3 +11,4 @@ pub mod resolution_defaults;
 pub mod runner;
 pub mod suggested_fix;
 pub mod yplus;
+pub mod zone_outline;

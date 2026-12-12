@@ -93,10 +93,14 @@ struct NativeMenu {
     quit_id: muda::MenuId,
     /// Issue #53: View > Reset Layout.
     reset_layout_id: muda::MenuId,
+    layouts_id: muda::MenuId,
+    compact_toolbar_id: muda::MenuId,
 }
 
 /// Issue #53: View > Reset Layout — puts every dock panel back where it starts.
 const RESET_LAYOUT_MENU_TEXT: &str = "Reset Layout";
+/// UIX-26: View > Layouts… opens the built-in and named layouts.
+const LAYOUTS_MENU_TEXT: &str = "Layouts…";
 
 impl Drop for NativeMenu {
     fn drop(&mut self) {
@@ -245,6 +249,10 @@ fn build_native_menu_unlocked() -> NativeMenu {
     let view_menu = Submenu::new("View", true);
     let reset_layout_item = MenuItem::new(RESET_LAYOUT_MENU_TEXT, true, None::<Accelerator>);
     let _ = view_menu.append(&reset_layout_item);
+    let layouts_item = MenuItem::new(LAYOUTS_MENU_TEXT, true, None::<Accelerator>);
+    let _ = view_menu.append(&layouts_item);
+    let compact_item = MenuItem::new(COMPACT_TOOLBAR_MENU_TEXT, true, None::<Accelerator>);
+    let _ = view_menu.append(&compact_item);
 
     let run_menu = Submenu::new("Run", true);
     let run_item = MenuItem::new(
@@ -287,6 +295,8 @@ fn build_native_menu_unlocked() -> NativeMenu {
         stop_id: stop_item.id().clone(),
         quit_id: quit_item.id().clone(),
         reset_layout_id: reset_layout_item.id().clone(),
+        layouts_id: layouts_item.id().clone(),
+        compact_toolbar_id: compact_item.id().clone(),
     }
 }
 
@@ -396,6 +406,33 @@ fn f5_pressed_with(input: &egui::InputState, modifiers: egui::Modifiers) -> bool
     })
 }
 
+/// UIX-29/UIX-32: each workflow tab's icon, in `WORKFLOW_TABS` order.
+const WORKFLOW_ICONS: [crate::widgets::tool_button::Icon; 6] = {
+    use crate::widgets::tool_button::Icon;
+    [
+        Icon::Geometry,
+        Icon::Mesh,
+        Icon::CaseSetup,
+        Icon::Run,
+        Icon::Results,
+        Icon::History,
+    ]
+};
+
+/// UIX-32: Ctrl+1 … Ctrl+6 open the workflow tabs (shown in each tab's compact tooltip).
+const WORKFLOW_SHORTCUTS: [&str; 6] = ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6"];
+const WORKFLOW_KEYS: [egui::Key; 6] = [
+    egui::Key::Num1,
+    egui::Key::Num2,
+    egui::Key::Num3,
+    egui::Key::Num4,
+    egui::Key::Num5,
+    egui::Key::Num6,
+];
+
+/// UIX-32: View > Compact Toolbar switches the workflow bar to icons only.
+const COMPACT_TOOLBAR_MENU_TEXT: &str = "Compact Toolbar";
+
 const WORKFLOW_TABS: [&str; 6] = [
     "Geometry",
     "Mesh",
@@ -439,6 +476,15 @@ struct PersistedState {
     /// MON-03: the residual fields cleared from Run & Monitoring's plot.
     #[serde(default)]
     hidden_residuals: Vec<String>,
+    /// UIX-26: the user's named layouts (View > Layouts…).
+    #[serde(default)]
+    named_layouts: Vec<layouts::NamedLayout>,
+    /// UIX-33: the Model Tree groups the user collapsed (`project_tree::group_key`).
+    #[serde(default)]
+    collapsed_tree_groups: Vec<String>,
+    /// UIX-32: the workflow bar shows icons only (View > Compact Toolbar).
+    #[serde(default)]
+    compact_toolbar: bool,
 }
 
 /// The panels of the Geometry Workspace's dock (each exactly once in a usable layout).
@@ -730,6 +776,13 @@ struct StokesFoamApp {
     /// idle window does not repaint every frame.
     last_title: String,
     dock_state: DockState<String>,
+    /// UIX-26: the user's named layouts and the window that saves and recalls them.
+    named_layouts: Vec<layouts::NamedLayout>,
+    layouts_window: layouts::LayoutsWindow,
+    /// UIX-33: the Model Tree groups the user collapsed, kept across restarts.
+    collapsed_tree_groups: std::collections::BTreeSet<String>,
+    /// UIX-32: icons only in the workflow bar.
+    compact_toolbar: bool,
     /// TOR-01-vMMxqON: the window's live placement, read from the real window each frame once
     /// the saved one has been restored — `save()` persists this, not placeholders.
     window: Option<window_placement::Placement>,
@@ -917,10 +970,12 @@ fn dock_style(
 fn default_dock_layout() -> DockState<String> {
     let mut state = DockState::new(vec!["3D Viewport".to_string()]);
     let surface = state.main_surface_mut();
+    // UIX-29: the 3D Viewport gets 0.86 x 0.82 x 0.83 of the dock area, over half the window
+    // at 1920 by 1080 once the header and tab bars are taken off.
     let [viewport, _props] =
-        surface.split_right(NodeIndex::root(), 0.75, vec!["Properties".to_string()]);
-    let [viewport, _tree] = surface.split_left(viewport, 0.22, vec!["Model Tree".to_string()]);
-    let [_viewport, _log] = surface.split_below(viewport, 0.75, vec!["Log".to_string()]);
+        surface.split_right(NodeIndex::root(), 0.86, vec!["Properties".to_string()]);
+    let [viewport, _tree] = surface.split_left(viewport, 0.18, vec!["Model Tree".to_string()]);
+    let [_viewport, _log] = surface.split_below(viewport, 0.83, vec!["Log".to_string()]);
     state
 }
 
@@ -944,7 +999,11 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        if let Some(command) = crate::screens::project_tree::ui(ui, &tree) {
+                        if let Some(command) = crate::screens::project_tree::ui(
+                            ui,
+                            &tree,
+                            &mut self.app.collapsed_tree_groups,
+                        ) {
                             self.app.run_tree_command(command);
                         }
                     });
@@ -1146,6 +1205,10 @@ impl StokesFoamApp {
             menu_event_sender,
             last_title: String::new(),
             dock_state,
+            named_layouts: persisted.named_layouts.clone(),
+            collapsed_tree_groups: persisted.collapsed_tree_groups.iter().cloned().collect(),
+            compact_toolbar: persisted.compact_toolbar,
+            layouts_window: layouts::LayoutsWindow::default(),
             window: persisted.window,
             hwnd: None,
             pending_restore: None,
@@ -1268,6 +1331,9 @@ impl StokesFoamApp {
                 .iter()
                 .cloned()
                 .collect(),
+            named_layouts: self.named_layouts.clone(),
+            collapsed_tree_groups: self.collapsed_tree_groups.iter().cloned().collect(),
+            compact_toolbar: self.compact_toolbar,
         }
     }
 
@@ -2678,6 +2744,7 @@ impl StokesFoamApp {
         }
 
         apply_reduced_motion(ctx, self.reduced_motion);
+        apply_tooltip_delay(ctx);
         self.apply_theme(ctx);
 
         // Issue #98: a Mesh/Run refusal stops holding the moment a usable installation is chosen
@@ -2775,6 +2842,20 @@ impl StokesFoamApp {
                     // has exactly one `ui.heading`, rendered in the central panel below.
                     ui.label(egui::RichText::new("StokesFOAM").strong().size(16.0));
                     ui.separator();
+                    let compact = self.compact_toolbar;
+                    // UIX-32: Ctrl+1 … Ctrl+6 open the workflow tabs.
+                    let jump = (!modal_open)
+                        .then(|| {
+                            ui.input_mut(|i| {
+                                WORKFLOW_KEYS
+                                    .iter()
+                                    .position(|k| i.consume_key(egui::Modifiers::COMMAND, *k))
+                            })
+                        })
+                        .flatten();
+                    if let Some(i) = jump.filter(|i| self.tab_enabled(*i)) {
+                        self.active_tab = i;
+                    }
                     for (i, tab) in WORKFLOW_TABS.iter().enumerate() {
                         let selected = self.active_tab == i;
                         // Keyboard & focus: a disabled tab is drawn as a plain (disabled)
@@ -2783,11 +2864,22 @@ impl StokesFoamApp {
                         // Tab back to the first tab and make every control after it
                         // unreachable by keyboard.
                         if !self.tab_enabled(i) {
-                            crate::widgets::skippable::add_disabled_label(ui, *tab);
+                            crate::widgets::tool_button::disabled_tool(
+                                ui,
+                                WORKFLOW_ICONS[i],
+                                tab,
+                                compact,
+                            );
                             continue;
                         }
-                        let tab_response =
-                            crate::widgets::selectable::selectable_label(ui, selected, *tab);
+                        let tab_response = crate::widgets::tool_button::tool_button(
+                            ui,
+                            WORKFLOW_ICONS[i],
+                            tab,
+                            selected,
+                            compact,
+                            Some(WORKFLOW_SHORTCUTS[i]),
+                        );
                         // Issue #183: the discard confirmation removed the button that opened it, so
                         // focus goes to the nearest control that remains: the open screen's tab.
                         if selected && std::mem::take(&mut self.focus_active_tab) {
@@ -2796,6 +2888,19 @@ impl StokesFoamApp {
                         if tab_response.clicked() {
                             self.active_tab = i;
                         }
+                    }
+                    // UIX-26: the layouts, one click from the main window.
+                    if crate::widgets::tool_button::tool_button(
+                        ui,
+                        crate::widgets::tool_button::Icon::Layouts,
+                        "Layouts",
+                        self.layouts_window.open,
+                        compact,
+                        None,
+                    )
+                    .clicked()
+                    {
+                        self.layouts_window.open();
                     }
                     if ui
                         .button(format!("StokesFOAM v{}", env!("CARGO_PKG_VERSION")))
@@ -3086,6 +3191,14 @@ impl StokesFoamApp {
             self.about_focused = false;
         }
 
+        // UIX-26: the Layouts window (Escape closes it).
+        let layouts_action =
+            self.layouts_window
+                .show(ctx, &mut self.named_layouts, &self.dock_state);
+        if let Some(layout) = layouts_action.apply {
+            self.dock_state = layout;
+        }
+
         // TOR-04-WPrADCJ: an "Open Settings" action on any banner this frame opens S-07, with
         // focus returning to that action when it closes.
         if let Some(invoker) = take_open_settings_request(ctx) {
@@ -3343,6 +3456,14 @@ fn set_interact_radius(
     };
     if ctx.style().interaction.interact_radius != wanted {
         ctx.style_mut(|style| style.interaction.interact_radius = wanted);
+    }
+}
+
+/// UIX-32: tooltips show within 500 ms of the pointer resting on a control.
+fn apply_tooltip_delay(ctx: &egui::Context) {
+    let wanted = crate::widgets::tool_button::TOOLTIP_DELAY_SECONDS;
+    if ctx.style().interaction.tooltip_delay != wanted {
+        ctx.style_mut(|style| style.interaction.tooltip_delay = wanted);
     }
 }
 
@@ -3632,17 +3753,49 @@ impl StokesFoamApp {
                 &self.geometry.refinement_boxes,
             );
         }
-        if self.mesh.state == MeshScreenState::Populated {
+        // GEO-13: the typed refinement shapes are drawn over the geometry at their typed size,
+        // before meshing too (the viewport shows then whenever there is a shape to draw).
+        let outlines = self.mesh.resolution.outlines();
+        let tokens = crate::theme::tokens_for(ui.visuals());
+        let zone_color = crate::theme::color32(tokens.cut_plane);
+        let shell_color = crate::theme::color32(tokens.mesh_highlight);
+        self.viewport.set_outlines(
+            outlines
+                .iter()
+                .flat_map(|(name, lines)| {
+                    let color = if name.starts_with("Shell ") {
+                        shell_color
+                    } else {
+                        zone_color
+                    };
+                    lines
+                        .iter()
+                        .map(move |l| (l.iter().map(|p| p.map(|v| v as f32)).collect(), color))
+                })
+                .collect(),
+        );
+        let populated = self.mesh.state == MeshScreenState::Populated;
+        if populated || (!outlines.is_empty() && self.geometry.imported_mesh.is_some()) {
             if let Some(mesh) = &self.geometry.imported_mesh {
                 self.viewport.set_mesh(mesh);
-                self.viewport
-                    .set_highlight_overlays(mesh, &self.mesh.highlight_overlays());
+                let overlays = if populated {
+                    self.mesh.highlight_overlays()
+                } else {
+                    Vec::new()
+                };
+                self.viewport.set_highlight_overlays(mesh, &overlays);
             }
             self.viewport.ui(ui, render_state);
-            ui.label(
-                "Click a failed check below to highlight its cells above, colour every failed \
-                 cell by check, or choose a cell set.",
-            );
+            if !outlines.is_empty() {
+                let names: Vec<&str> = outlines.iter().map(|(n, _)| n.as_str()).collect();
+                ui.label(format!("Drawn in the viewport: {}.", names.join(", ")));
+            }
+            if populated {
+                ui.label(
+                    "Click a failed check below to highlight its cells above, colour every \
+                     failed cell by check, or choose a cell set.",
+                );
+            }
         }
         let action = self.mesh.render_screen(ui, Instant::now());
         if action.start_mesh {
@@ -5342,6 +5495,10 @@ impl StokesFoamApp {
             self.stop_command();
         } else if *id == self.native_menu.reset_layout_id && !modal_open {
             self.dock_state = default_dock_layout();
+        } else if *id == self.native_menu.layouts_id && !modal_open {
+            self.layouts_window.open();
+        } else if *id == self.native_menu.compact_toolbar_id {
+            self.compact_toolbar = !self.compact_toolbar;
         }
     }
 }
@@ -5438,6 +5595,8 @@ pub fn run(app_data: Option<std::path::PathBuf>, backend: ExecutionBackend) {
         }),
     );
 }
+
+mod layouts;
 
 #[cfg(test)]
 mod tests;

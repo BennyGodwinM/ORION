@@ -649,6 +649,7 @@ pub(crate) mod tests {
                     turbulence_intensity_text: "1".to_string(),
                     turbulence_length_scale_text: "0.07".to_string(),
                     kinematic_viscosity_text: "1.5e-5".to_string(),
+                    unit_system: case_writer::units::UnitSystem::Imperial,
                     ..WizardState::default()
                 },
                 step_index: 2,

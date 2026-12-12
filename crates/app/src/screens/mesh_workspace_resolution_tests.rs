@@ -598,3 +598,61 @@ fn test_remove_zone_asks_first_and_escape_keeps_it() {
     assert_eq!(ws.resolution.zones.len(), 1, "the zone is kept");
     let _ = std::fs::remove_dir_all(&ws.case_dir);
 }
+
+/// GEO-13: a box, sphere and cylinder typed on S-02, and the surface-offset shells, are each
+/// drawn at their typed size (within 0.01 percent, measured from the drawn outline); a zone
+/// whose numbers are still being typed draws nothing.
+#[test]
+fn test_geo_13_typed_shapes_are_drawn_at_their_size() {
+    use meshing::zone_outline::measured_extent;
+    let mut ws = wing_workspace("geo13", 120);
+    sync(&mut ws);
+    ws.resolution.add_zone(ZoneKind::Box);
+    ws.resolution.zones[0].coordinates = ["0", "-100", "-50", "400", "100", "50"]
+        .map(String::from)
+        .to_vec();
+    ws.resolution.add_zone(ZoneKind::Sphere);
+    ws.resolution.zones[1].coordinates = ["200", "0", "0"].map(String::from).to_vec();
+    ws.resolution.zones[1].radius = "125".into();
+    ws.resolution.add_zone(ZoneKind::Cylinder);
+    ws.resolution.zones[2].coordinates =
+        ["0", "0", "0", "0", "0", "300"].map(String::from).to_vec();
+    ws.resolution.zones[2].radius = "40".into();
+    ws.resolution.add_zone(ZoneKind::Sphere); // radius not typed yet
+    ws.resolution.zones[3].coordinates = ["0", "0", "0"].map(String::from).to_vec();
+    ws.resolution.shells_on = true;
+    ws.resolution.shell_inner = "10".into();
+    ws.resolution.shell_ratio = "2".into();
+    ws.resolution.shell_count = "2".into();
+
+    let outlines = ws.resolution.outlines();
+    let names: Vec<&str> = outlines.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(
+        names,
+        ["Box 1", "Sphere 1", "Cylinder 1", "Shell 1", "Shell 2"]
+    );
+    let close = |got: [f64; 3], want: [f64; 3]| {
+        got.iter()
+            .zip(want)
+            .all(|(g, w)| ((g - w) / w).abs() * 100.0 < 0.01)
+    };
+    assert!(close(
+        measured_extent(&outlines[0].1),
+        [400.0, 200.0, 100.0]
+    ));
+    assert!(close(
+        measured_extent(&outlines[1].1),
+        [250.0, 250.0, 250.0]
+    ));
+    assert!(close(measured_extent(&outlines[2].1), [80.0, 80.0, 300.0]));
+    let (mesh, _, _) = wing_box();
+    let bb = mesh.bounding_box();
+    for (k, d) in [(3, 10.0), (4, 20.0)] {
+        let body = [0, 1, 2].map(|i| f64::from(bb.max[i]) - f64::from(bb.min[i]));
+        assert!(close(
+            measured_extent(&outlines[k].1),
+            body.map(|e| e + 2.0 * d)
+        ));
+    }
+    let _ = std::fs::remove_dir_all(&ws.case_dir);
+}

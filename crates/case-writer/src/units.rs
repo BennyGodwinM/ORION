@@ -86,6 +86,115 @@ impl LengthUnit {
     }
 }
 
+/// BAS-09: the project's one unit system for the non-length physical quantities the user enters
+/// (inflow velocity, turbulence length scale, viscosity, density, pressure). Geometry lengths
+/// (moment centre, reference length and area, probe points) stay in the project's `LengthUnit`,
+/// which already offers inches and feet. Whatever is shown, every value is written to OpenFOAM
+/// in SI.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum UnitSystem {
+    #[default]
+    Si,
+    Imperial,
+}
+
+/// BAS-09: a physical quantity whose unit follows the project's `UnitSystem`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Quantity {
+    Velocity,
+    Length,
+    KinematicViscosity,
+    Density,
+    Pressure,
+}
+
+impl Quantity {
+    pub const ALL: [Quantity; 5] = [
+        Quantity::Velocity,
+        Quantity::Length,
+        Quantity::KinematicViscosity,
+        Quantity::Density,
+        Quantity::Pressure,
+    ];
+}
+
+/// 1 ft = 0.3048 m and 1 lb = 0.45359237 kg exactly (international yard and pound, 1959);
+/// 1 lbf = 1 lb x 9.80665 m/s^2 (standard gravity).
+const FOOT_M: f64 = 0.3048;
+const POUND_KG: f64 = 0.453_592_37;
+const STANDARD_GRAVITY: f64 = 9.806_65;
+const INCH_M: f64 = 0.0254;
+
+impl UnitSystem {
+    pub const ALL: [UnitSystem; 2] = [UnitSystem::Si, UnitSystem::Imperial];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            UnitSystem::Si => "SI",
+            UnitSystem::Imperial => "Imperial",
+        }
+    }
+
+    /// The unit `quantity` is entered and shown in.
+    pub fn unit(self, quantity: Quantity) -> &'static str {
+        match (self, quantity) {
+            (UnitSystem::Si, Quantity::Velocity) => "m/s",
+            (UnitSystem::Si, Quantity::Length) => "m",
+            (UnitSystem::Si, Quantity::KinematicViscosity) => "m^2/s",
+            (UnitSystem::Si, Quantity::Density) => "kg/m^3",
+            (UnitSystem::Si, Quantity::Pressure) => "Pa",
+            (UnitSystem::Imperial, Quantity::Velocity) => "ft/s",
+            (UnitSystem::Imperial, Quantity::Length) => "ft",
+            (UnitSystem::Imperial, Quantity::KinematicViscosity) => "ft^2/s",
+            (UnitSystem::Imperial, Quantity::Density) => "lb/ft^3",
+            (UnitSystem::Imperial, Quantity::Pressure) => "psi",
+        }
+    }
+
+    /// The SI value of one of this system's unit of `quantity`.
+    pub fn si_per_unit(self, quantity: Quantity) -> f64 {
+        match self {
+            UnitSystem::Si => 1.0,
+            UnitSystem::Imperial => match quantity {
+                Quantity::Velocity | Quantity::Length => FOOT_M,
+                Quantity::KinematicViscosity => FOOT_M * FOOT_M,
+                Quantity::Density => POUND_KG / (FOOT_M * FOOT_M * FOOT_M),
+                Quantity::Pressure => POUND_KG * STANDARD_GRAVITY / (INCH_M * INCH_M),
+            },
+        }
+    }
+
+    /// `value` (in this system's unit) in SI.
+    pub fn to_si(self, quantity: Quantity, value: f64) -> f64 {
+        match self {
+            UnitSystem::Si => value,
+            UnitSystem::Imperial => value * self.si_per_unit(quantity),
+        }
+    }
+
+    /// `value_si` in this system's unit.
+    pub fn from_si(self, quantity: Quantity, value_si: f64) -> f64 {
+        match self {
+            UnitSystem::Si => value_si,
+            UnitSystem::Imperial => value_si / self.si_per_unit(quantity),
+        }
+    }
+
+    /// BAS-09: converts typed text from `from` into this system, in Rust's shortest round-trip
+    /// form (no rounding, so the error is that of one f64 multiply). `None` when `text` is not a
+    /// finite number, which the caller leaves as typed.
+    pub fn convert_text(self, quantity: Quantity, text: &str, from: UnitSystem) -> Option<String> {
+        let value: f64 = text.trim().parse().ok().filter(|v: &f64| v.is_finite())?;
+        if from == self {
+            return Some(text.to_string());
+        }
+        Some(
+            self.from_si(quantity, from.to_si(quantity, value))
+                .to_string(),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,5 +225,58 @@ mod tests {
         assert_eq!(LengthUnit::Millimetre.label(), "mm");
         assert_eq!(LengthUnit::Metre.label(), "m");
         assert_eq!(LengthUnit::Inch.label(), "in");
+    }
+
+    /// BAS-09.2: SI to Imperial conversion error under 0.001 percent, against published
+    /// reference values (NIST SP 811 Appendix B).
+    #[test]
+    fn test_bas_09_si_imperial_conversion_table() {
+        let table = [
+            (Quantity::Velocity, 1.0, 3.280_839_895), // m/s -> ft/s
+            (Quantity::Length, 1.0, 3.280_839_895),   // m -> ft
+            (Quantity::KinematicViscosity, 1.0, 10.763_910_42), // m^2/s -> ft^2/s
+            (Quantity::Density, 1.0, 0.062_427_960_58), // kg/m^3 -> lb/ft^3
+            (Quantity::Pressure, 6_894.757, 1.0),     // Pa -> psi
+            (Quantity::Pressure, 101_325.0, 14.695_95), // 1 atm in psi
+            (Quantity::Density, 1.225, 0.076_474_2),  // ISA sea-level air
+        ];
+        for (q, si, imperial) in table {
+            let got = UnitSystem::Imperial.from_si(q, si);
+            let error = ((got - imperial) / imperial).abs() * 100.0;
+            assert!(
+                error < 0.001,
+                "{q:?}: {si} SI gave {got}, expected {imperial}"
+            );
+            let back = UnitSystem::Imperial.to_si(q, imperial);
+            let error = ((back - si) / si).abs() * 100.0;
+            assert!(error < 0.001, "{q:?}: {imperial} back to SI gave {back}");
+        }
+    }
+
+    /// BAS-09.2: switching SI -> Imperial -> SI ten times returns the typed text's value.
+    #[test]
+    fn test_bas_09_repeated_switching_does_not_drift() {
+        for q in Quantity::ALL {
+            let mut text = "1.5e-5".to_string();
+            let mut system = UnitSystem::Si;
+            for _ in 0..10 {
+                let next = if system == UnitSystem::Si {
+                    UnitSystem::Imperial
+                } else {
+                    UnitSystem::Si
+                };
+                text = next.convert_text(q, &text, system).unwrap();
+                system = next;
+            }
+            let v: f64 = text.parse().unwrap();
+            assert!(
+                ((v - 1.5e-5) / 1.5e-5).abs() < 1e-12,
+                "{q:?} drifted to {text}"
+            );
+        }
+        assert_eq!(
+            UnitSystem::Imperial.convert_text(Quantity::Velocity, "abc", UnitSystem::Si),
+            None
+        );
     }
 }

@@ -35,6 +35,10 @@
     "FollowSystem",
     "Light"
   ],
+  "UnitSystem": [
+    "Imperial",
+    "Si"
+  ],
   "WallTreatment": [
     "ResolveWall",
     "WallFunctions"

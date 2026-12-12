@@ -1,4 +1,7 @@
 active_tab: integer
+collapsed_tree_groups: array
+collapsed_tree_groups[]: string
+compact_toolbar: bool
 general: object
 general.autosave_seconds: integer
 general.default_unit: string
@@ -8,6 +11,10 @@ hidden_residuals[]: string
 last_project_dir: string
 last_project_name: string
 layout: string
+named_layouts: array
+named_layouts[]: object
+named_layouts[].layout: string
+named_layouts[].name: string
 openfoam: object
 openfoam.added: array
 openfoam.added[]: object

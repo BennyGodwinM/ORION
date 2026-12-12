@@ -74,14 +74,38 @@ impl TreeNode {
 }
 
 /// Draws `node` and its children (open by default). Right-clicking an item opens its menu;
-/// choosing an entry returns its command.
-pub fn ui(ui: &mut egui::Ui, node: &TreeNode) -> Option<TreeCommand> {
+/// choosing an entry returns its command. UIX-33: `collapsed` holds the groups the user has
+/// collapsed (by `group_key`); it is updated as groups are toggled, and the app saves it so they
+/// stay collapsed after a restart.
+pub fn ui(
+    ui: &mut egui::Ui,
+    node: &TreeNode,
+    collapsed: &mut std::collections::BTreeSet<String>,
+) -> Option<TreeCommand> {
     let mut chosen = None;
-    show(ui, node, &mut chosen, 0);
+    show(ui, node, &mut chosen, 0, "", collapsed);
     chosen
 }
 
-fn show(ui: &mut egui::Ui, node: &TreeNode, chosen: &mut Option<TreeCommand>, depth: usize) {
+/// UIX-33: a group's key — its labels from the tree's top joined by `/`. The top group (the
+/// project, whose label carries the project name) is keyed by its depth, so a renamed project
+/// keeps its groups' state.
+pub fn group_key(parent: &str, depth: usize, label: &str) -> String {
+    if depth == 0 {
+        "project".to_string()
+    } else {
+        format!("{parent}/{label}")
+    }
+}
+
+fn show(
+    ui: &mut egui::Ui,
+    node: &TreeNode,
+    chosen: &mut Option<TreeCommand>,
+    depth: usize,
+    parent: &str,
+    collapsed: &mut std::collections::BTreeSet<String>,
+) {
     let item = |ui: &mut egui::Ui, chosen: &mut Option<TreeCommand>| {
         // Wrapped, never cut: the Model Tree panel is narrow at the minimum window size.
         let response = ui.add(
@@ -108,14 +132,23 @@ fn show(ui: &mut egui::Ui, node: &TreeNode, chosen: &mut Option<TreeCommand>, de
         item(ui, chosen);
         return;
     }
-    let id = ui.make_persistent_id(("project_tree", depth, &node.label));
-    egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true)
-        .show_header(ui, |ui| item(ui, chosen))
-        .body(|ui| {
-            for child in &node.children {
-                show(ui, child, chosen, depth + 1);
-            }
-        });
+    let key = group_key(parent, depth, &node.label);
+    let id = ui.make_persistent_id(("project_tree", &key));
+    let mut state =
+        egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true);
+    state.set_open(!collapsed.contains(&key));
+    state.show_header(ui, |ui| item(ui, chosen)).body(|ui| {
+        for child in &node.children {
+            show(ui, child, chosen, depth + 1, &key, collapsed);
+        }
+    });
+    let open =
+        egui::collapsing_header::CollapsingState::load(ui.ctx(), id).is_none_or(|s| s.is_open());
+    if open {
+        collapsed.remove(&key);
+    } else {
+        collapsed.insert(key);
+    }
 }
 
 #[cfg(test)]
@@ -188,7 +221,7 @@ pub(crate) mod tests {
                 },
                 |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
-                        if let Some(c) = super::ui(ui, tree) {
+                        if let Some(c) = super::ui(ui, tree, &mut Default::default()) {
                             chosen = Some(c);
                         }
                     });

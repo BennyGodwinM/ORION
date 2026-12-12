@@ -561,6 +561,47 @@ impl ResolutionPanel {
             .then(|| MeshSizeEstimate::from_cells(cells))
     }
 
+    /// GEO-13: what the viewport draws for the refinement shapes typed so far — each box,
+    /// sphere and cylinder zone whose numbers parse (named as in the list), and each
+    /// surface-offset shell while shells are on (named "Shell k"). Each is a set of polylines in
+    /// the geometry's coordinates (the project unit, as typed). Zones still being typed draw
+    /// nothing; a closed-surface zone is shown by its surface, not an outline.
+    pub fn outlines(&self) -> Vec<(String, Vec<meshing::zone_outline::Polyline>)> {
+        use meshing::zone_outline as zo;
+        let num = |t: &str| t.trim().parse::<f64>().ok().filter(|v| v.is_finite());
+        let mut out = Vec::new();
+        for (i, draft) in self.zones.iter().enumerate() {
+            let coords: Option<Vec<f64>> = draft.coordinates.iter().map(|c| num(c)).collect();
+            let Some(c) = coords else { continue };
+            let p = |o: usize| [c[o], c[o + 1], c[o + 2]];
+            let radius = num(&draft.radius).filter(|r| *r > 0.0);
+            let lines = match (draft.kind, radius) {
+                (ZoneKind::Box, _) => zo::box_outline(p(0), p(3)),
+                (ZoneKind::Sphere, Some(r)) => zo::sphere_outline(p(0), r),
+                (ZoneKind::Cylinder, Some(r)) => zo::cylinder_outline(p(0), p(3), r),
+                _ => continue,
+            };
+            if !lines.is_empty() {
+                out.push((self.zone_name(i), lines));
+            }
+        }
+        if let (true, Some(ctx)) = (self.shells_on, self.context.as_ref()) {
+            let inner = num(&self.shell_inner).filter(|v| *v > 0.0);
+            let ratio = num(&self.shell_ratio).filter(|v| *v > 1.0);
+            let count = self.shell_count.trim().parse::<u32>().ok();
+            if let (Some(inner), Some(ratio), Some(count)) = (inner, ratio, count) {
+                for k in 1..=count.min(meshing::refinement_shells::MAX_SHELLS) {
+                    let distance = inner * ratio.powi(k as i32 - 1);
+                    out.push((
+                        format!("Shell {k}"),
+                        zo::shell_outline(ctx.body_min, ctx.body_max, distance),
+                    ));
+                }
+            }
+        }
+        out
+    }
+
     /// The domain box the zones are checked against, once the geometry is known.
     pub fn domain(&self) -> Option<([f64; 3], [f64; 3])> {
         self.context.as_ref().map(|c| (c.domain_min, c.domain_max))

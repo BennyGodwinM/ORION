@@ -716,7 +716,7 @@ fn fv_schemes_text(state: &WizardState) -> String {
 }
 
 /// `fvSolution`'s `residualControl` criteria, which OpenFOAM applies to each field's *Initial*
-/// residual, as defaulted in the Case Setup wizard (`wizard_state`'s `residual_*_text`). `run_control::residual` judges "Converged" against these same values, so the GUI
+/// residual, as defaulted in the Case Setup wizard (`wizard_state`'s `residual_*_text`). `run_control::residual` reads them back from the case's fvSolution to judge "Converged", so the GUI
 /// and the solver agree on when a run with the default targets has converged.
 pub const RESIDUAL_CONTROL_P: f64 = 1e-4;
 /// See `RESIDUAL_CONTROL_P`: `U` (every solved component).

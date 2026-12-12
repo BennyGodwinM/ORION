@@ -128,10 +128,87 @@ fn parse_residual_line(line: &str) -> Option<(String, f64)> {
     Some((field, value))
 }
 
+/// The residual targets a run is judged "Converged" against: the user's values from the Case
+/// Setup wizard, as written into the case's `system/fvSolution` `residualControl`. Defaults to
+/// the wizard's own defaults when the case has no readable `residualControl` (a case not written
+/// by StokesFOAM, or a missing file).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ResidualTargets {
+    pub p: f64,
+    pub u: f64,
+    pub turbulence: f64,
+}
+
+impl Default for ResidualTargets {
+    fn default() -> Self {
+        Self {
+            p: PRESSURE_CRITERION,
+            u: VELOCITY_CRITERION,
+            turbulence: TURBULENCE_CRITERION,
+        }
+    }
+}
+
+impl ResidualTargets {
+    /// Reads `<case>/system/fvSolution`'s `residualControl` (see `from_fv_solution`); falls back
+    /// to the defaults when the file is missing or unreadable.
+    pub fn for_case(case_dir: &std::path::Path) -> Self {
+        std::fs::read_to_string(case_dir.join("system").join("fvSolution"))
+            .map(|text| Self::from_fv_solution(&text))
+            .unwrap_or_default()
+    }
+
+    /// Parses the first `residualControl { ... }` block: `p`, `U`, and the first of
+    /// `k`/`epsilon`/`omega`/`nuTilda` found (the wizard writes one shared turbulence target).
+    /// A field the block omits keeps its default.
+    pub fn from_fv_solution(text: &str) -> Self {
+        let mut targets = Self::default();
+        let Some(start) = text.find("residualControl") else {
+            return targets;
+        };
+        let rest = &text[start..];
+        let Some(open) = rest.find('{') else {
+            return targets;
+        };
+        let Some(close) = rest[open..].find('}') else {
+            return targets;
+        };
+        let mut turbulence_set = false;
+        for entry in rest[open + 1..open + close].split(';') {
+            let mut parts = entry.split_whitespace();
+            let (Some(name), Some(value), None) = (parts.next(), parts.next(), parts.next()) else {
+                continue;
+            };
+            let Ok(value) = value.parse::<f64>() else {
+                continue;
+            };
+            if !(value.is_finite() && value > 0.0) {
+                continue;
+            }
+            match name.trim_matches('"') {
+                "p" | "p_rgh" => targets.p = value,
+                "U" => targets.u = value,
+                "k" | "epsilon" | "omega" | "nuTilda" if !turbulence_set => {
+                    targets.turbulence = value;
+                    turbulence_set = true;
+                }
+                _ => {}
+            }
+        }
+        targets
+    }
+}
+
 /// TOR-04-TOXhzlQ: converged once velocity (`Ux`/`Uy`/`Uz`) and pressure are all present in the
-/// sample and all under their own criterion — a sample before velocity has even been solved
-/// (e.g. only `p` seen so far) can never register as converged.
+/// sample and all under the default targets. See `is_converged_with` for the user's targets.
 pub fn is_converged(sample: &ResidualSample) -> bool {
+    is_converged_with(sample, &ResidualTargets::default())
+}
+
+/// TOR-04-TOXhzlQ: converged once velocity (`Ux`/`Uy`/`Uz`) and pressure are all present in the
+/// sample and all under their own target — a sample before velocity has even been solved
+/// (e.g. only `p` seen so far) can never register as converged.
+pub fn is_converged_with(sample: &ResidualSample, targets: &ResidualTargets) -> bool {
     // Every velocity component the solver actually solved for must meet the criterion — a 2D
     // case has no `Uz` line at all (OpenFOAM skips the empty direction), which must not keep
     // it from ever converging. At least one component must be present.
@@ -139,15 +216,12 @@ pub fn is_converged(sample: &ResidualSample) -> bool {
         .iter()
         .filter_map(|f| sample.fields.get(*f).copied())
         .collect();
-    let velocity_ok = !velocity.is_empty() && velocity.iter().all(|r| *r < VELOCITY_CRITERION);
-    let pressure_ok = sample
-        .fields
-        .get("p")
-        .is_some_and(|r| *r < PRESSURE_CRITERION);
-    let turbulence_ok = ["k", "epsilon", "omega"]
+    let velocity_ok = !velocity.is_empty() && velocity.iter().all(|r| *r < targets.u);
+    let pressure_ok = sample.fields.get("p").is_some_and(|r| *r < targets.p);
+    let turbulence_ok = ["k", "epsilon", "omega", "nuTilda"]
         .iter()
         .filter_map(|f| sample.fields.get(*f))
-        .all(|r| *r < TURBULENCE_CRITERION);
+        .all(|r| *r < targets.turbulence);
     velocity_ok && pressure_ok && turbulence_ok
 }
 
@@ -330,5 +404,48 @@ GAMG:  Solving for p, Initial residual = 0.00001, Final residual = 0.000001, No 
             "a field solved twice keeps its first solve's Initial residual"
         );
         assert!(!is_converged(&sample));
+    }
+
+    /// The "Converged" label follows the wizard's residual targets, read back from the
+    /// `fvSolution` the case writer produced, not the built-in defaults.
+    #[test]
+    fn test_converged_uses_the_wizard_targets_from_fv_solution() {
+        // The shape `dict_writer::fv_solution_text` writes (`{:e}` numbers) for targets
+        // p 1e-2, U 1e-3, turbulence 1e-3 on a k-omega SST case.
+        let fv_solution = "SIMPLE\n{\n    nNonOrthogonalCorrectors 0;\n    pRefCell 0;\n    pRefValue 0;\n    residualControl\n    {\n        p 1e-2;\n        U 1e-3;\n        k 1e-3;\n        omega 1e-3;\n    }\n}\n";
+        let targets = ResidualTargets::from_fv_solution(fv_solution);
+        assert_eq!(
+            targets,
+            ResidualTargets {
+                p: 1e-2,
+                u: 1e-3,
+                turbulence: 1e-3
+            }
+        );
+        let mut sample = ResidualSample {
+            iteration: 5,
+            ..Default::default()
+        };
+        sample.fields.insert("Ux".into(), 5e-4);
+        sample.fields.insert("Uy".into(), 5e-4);
+        sample.fields.insert("p".into(), 5e-3);
+        sample.fields.insert("k".into(), 5e-4);
+        assert!(is_converged_with(&sample, &targets));
+        assert!(
+            !is_converged(&sample),
+            "the defaults would not call this converged"
+        );
+    }
+
+    #[test]
+    fn test_targets_default_when_fv_solution_has_no_residual_control() {
+        assert_eq!(
+            ResidualTargets::from_fv_solution("solvers {}"),
+            ResidualTargets::default()
+        );
+        let tighter = "residualControl\n{\n    p 1e-6;\n    \"(U|k)\" 1e-7;\n}\n";
+        let t = ResidualTargets::from_fv_solution(tighter);
+        assert_eq!(t.p, 1e-6);
+        assert_eq!(t.u, VELOCITY_CRITERION, "a regex key is not guessed at");
     }
 }

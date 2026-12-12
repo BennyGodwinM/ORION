@@ -11,7 +11,7 @@
 //! recorded as a change-history entry (field, old value, new value, timestamp), never once per
 //! keystroke. `gui.rs` drains them into the project's `.history.jsonl` each frame.
 
-use case_writer::units::LengthUnit;
+use case_writer::units::{LengthUnit, UnitSystem};
 use case_writer::wizard_state::{
     depends_on_inflow_patch, BoundaryField, ErrorLocation, FieldError, FieldId, MeshPatch,
     PatchAssignment, PatchRole, SchemeDefaults, SolverControls, SolverFamily, TurbulenceModel,
@@ -777,20 +777,38 @@ impl CaseSetupWizard {
 
     /// TOR-03-tJKl1WO: the inflow and fluid values, each required, with inline errors.
     fn render_boundary_conditions_step(&mut self, ui: &mut egui::Ui) {
+        self.render_unit_system_switch(ui);
         let errors = WizardStep::BoundaryConditions.errors(&self.wizard, self.length_unit);
+        let unit = |id| self.wizard.unit_of(id).unwrap_or("");
         let fields = [
-            (FieldId::InletVelocity, "Inlet velocity (m/s)"),
-            (FieldId::TurbulenceIntensity, "Turbulence intensity (%)"),
+            (
+                FieldId::InletVelocity,
+                format!("Inlet velocity ({})", unit(FieldId::InletVelocity)),
+            ),
+            (
+                FieldId::TurbulenceIntensity,
+                "Turbulence intensity (%)".to_string(),
+            ),
             (
                 FieldId::TurbulenceLengthScale,
-                "Turbulence length scale (m)",
+                format!(
+                    "Turbulence length scale ({})",
+                    unit(FieldId::TurbulenceLengthScale)
+                ),
             ),
-            (FieldId::KinematicViscosity, "Kinematic viscosity (m^2/s)"),
+            (
+                FieldId::KinematicViscosity,
+                format!(
+                    "Kinematic viscosity ({})",
+                    unit(FieldId::KinematicViscosity)
+                ),
+            ),
             // PHY-16: the flow direction.
-            (FieldId::AngleOfAttack, "Angle of attack (deg)"),
-            (FieldId::Sideslip, "Sideslip angle (deg)"),
+            (FieldId::AngleOfAttack, "Angle of attack (deg)".to_string()),
+            (FieldId::Sideslip, "Sideslip angle (deg)".to_string()),
         ];
         for (id, label) in fields {
+            let label = label.as_str();
             let location = ErrorLocation::Field(id);
             let focus = self.take_focus(&errors, &location);
             let typed = !self.text_of(id).trim().is_empty();
@@ -991,7 +1009,12 @@ impl CaseSetupWizard {
             (FieldId::MomentCentreZ, format!("Moment centre Z ({unit})")),
             (
                 FieldId::FreestreamDensity,
-                "Freestream density (kg/m^3)".to_string(),
+                format!(
+                    "Freestream density ({})",
+                    self.wizard
+                        .unit_of(FieldId::FreestreamDensity)
+                        .unwrap_or("")
+                ),
             ),
             (
                 FieldId::ReferenceLength,
@@ -1008,7 +1031,12 @@ impl CaseSetupWizard {
             ),
             (
                 FieldId::ReferencePressure,
-                "Reference pressure (Pa, blank = 0)".to_string(),
+                format!(
+                    "Reference pressure ({}, blank = 0)",
+                    self.wizard
+                        .unit_of(FieldId::ReferencePressure)
+                        .unwrap_or("")
+                ),
             ),
         ];
         egui::Frame::group(ui.style()).show(ui, |ui| {
@@ -1122,18 +1150,39 @@ impl CaseSetupWizard {
         }
     }
 
+    /// BAS-09: the project's one unit system. Switching converts every typed value into the
+    /// new units; OpenFOAM always receives SI.
+    fn render_unit_system_switch(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label("Unit system");
+            let current = self.wizard.unit_system;
+            for system in UnitSystem::ALL {
+                let response =
+                    ui.radio(current == system, system.label())
+                        .on_hover_text(match system {
+                            UnitSystem::Si => "m/s, m, m^2/s, kg/m^3, Pa",
+                            UnitSystem::Imperial => "ft/s, ft, ft^2/s, lb/ft^3, psi",
+                        });
+                if response.clicked() && current != system {
+                    self.wizard.set_unit_system(system);
+                    self.commit_requested = true;
+                }
+            }
+        });
+    }
+
     /// The hint shown under a field still holding its declared default (TOR-03-IKDRVS2).
     fn default_hint(&self, id: FieldId) -> Option<String> {
         let text = self.text_of(id).trim();
         match id {
             FieldId::KinematicViscosity
-                if text == WizardState::kinematic_viscosity_default_text() =>
+                if text == self.wizard.kinematic_viscosity_default_text_shown() =>
             {
                 Some("Default: air at 20 °C".to_string())
             }
             FieldId::TurbulenceLengthScale => {
                 let chord = self.chord_m?;
-                (Some(text.to_string()) == WizardState::length_scale_default_text(Some(chord)))
+                (Some(text.to_string()) == self.wizard.length_scale_default_text_shown(Some(chord)))
                     .then(|| {
                         format!(
                             "Default: 0.07 × chord ({} m)",
@@ -1165,17 +1214,18 @@ impl CaseSetupWizard {
             ui.label(format!("{} — {role}", assignment.patch_name));
         }
         for (id, label, unit) in [
-            (FieldId::InletVelocity, "Inlet velocity", "m/s"),
+            (FieldId::InletVelocity, "Inlet velocity", ""),
             (FieldId::TurbulenceIntensity, "Turbulence intensity", "%"),
             (
                 FieldId::TurbulenceLengthScale,
                 "Turbulence length scale",
-                "m",
+                "",
             ),
-            (FieldId::KinematicViscosity, "Kinematic viscosity", "m^2/s"),
+            (FieldId::KinematicViscosity, "Kinematic viscosity", ""),
             (FieldId::AngleOfAttack, "Angle of attack", "deg"),
             (FieldId::Sideslip, "Sideslip angle", "deg"),
         ] {
+            let unit = self.wizard.unit_of(id).unwrap_or(unit);
             let text = self.text_of(id).trim();
             let text = if text.is_empty() { "—" } else { text };
             ui.label(format!("{label}: {text} {unit}"));
@@ -1267,8 +1317,9 @@ impl CaseSetupWizard {
             "Force and moment monitoring: on".to_string(),
             format!("Moment centre: ({}) {unit}", centre.join(", ")),
             format!(
-                "Freestream density: {} kg/m^3",
-                shown(&w.freestream_density_text)
+                "Freestream density: {} {}",
+                shown(&w.freestream_density_text),
+                w.unit_of(FieldId::FreestreamDensity).unwrap_or("")
             ),
             format!(
                 "Reference length: {} {unit}",
@@ -1276,13 +1327,18 @@ impl CaseSetupWizard {
             ),
             format!("Reference area: {} {unit}^2", shown(&w.reference_area_text)),
             format!(
-                "Freestream speed: {} m/s (the inlet speed)",
-                shown(&w.inlet_velocity_text)
+                "Freestream speed: {} {} (the inlet speed)",
+                shown(&w.inlet_velocity_text),
+                w.unit_of(FieldId::InletVelocity).unwrap_or("")
             ),
             format!(
-                "Reference pressure: {} Pa",
-                refs.map(|r| r.p_ref_pa.to_string())
-                    .unwrap_or_else(|| shown(&w.reference_pressure_text))
+                "Reference pressure: {} {}",
+                if w.reference_pressure_text.trim().is_empty() {
+                    "0".to_string()
+                } else {
+                    shown(&w.reference_pressure_text)
+                },
+                w.unit_of(FieldId::ReferencePressure).unwrap_or("")
             ),
             format!("Drag direction: {}", direction(refs.map(|r| r.drag_dir))),
             format!("Lift direction: {}", direction(refs.map(|r| r.lift_dir))),
@@ -1794,6 +1850,41 @@ mod tests {
             "the message sits directly beneath the field: {message_rect:?} vs {field_rect:?}"
         );
         assert_eq!(h.focused(), Some(inlet_velocity_field_id()));
+    }
+
+    /// BAS-09: on the Boundary Conditions step, clicking "Imperial" converts the typed inlet
+    /// velocity to ft/s and every dimensional label shows the Imperial unit; "SI" converts back.
+    #[test]
+    fn test_bas_09_unit_system_switch_converts_and_relabels() {
+        let dir = unique_dir("bas09");
+        let mut wizard = CaseSetupWizard::default();
+        wizard.start(
+            SolverFamily::SteadyIncompressibleRans,
+            &mesh(&[("inlet", "patch"), ("outlet", "patch")]),
+        );
+        wizard.wizard.patch_roles[0].role = Some(PatchRole::Inlet);
+        wizard.wizard.patch_roles[1].role = Some(PatchRole::Outlet);
+        let mut h = Harness::new(wizard, dir);
+        h.click_text("Next");
+        h.type_into(field_id(FieldId::InletVelocity), "20");
+        h.click_text("Imperial");
+        assert_eq!(h.wizard.wizard.unit_system, UnitSystem::Imperial);
+        let ft_s: f64 = h.wizard.wizard.inlet_velocity_text.parse().unwrap();
+        assert!(
+            ((ft_s - 65.616_797_9) / 65.616_797_9).abs() < 1e-5,
+            "{ft_s}"
+        );
+        let shown = text_list(&h.settle());
+        for label in [
+            "Inlet velocity (ft/s)",
+            "Turbulence length scale (ft)",
+            "Kinematic viscosity (ft^2/s)",
+        ] {
+            assert!(shown.iter().any(|t| t == label), "{label} not in {shown:?}");
+        }
+        h.click_text("SI");
+        let m_s: f64 = h.wizard.wizard.inlet_velocity_text.parse().unwrap();
+        assert!(((m_s - 20.0) / 20.0).abs() < 1e-9, "{m_s}");
     }
 
     // ---- PHY-05 ------------------------------------------------------------------------

@@ -6,7 +6,7 @@
 //! non-finite, or out-of-range value is an explicit `FieldError` naming the problem and the fix.
 
 use crate::is_valid_openfoam_word;
-use crate::units::LengthUnit;
+use crate::units::{LengthUnit, Quantity, UnitSystem};
 
 /// The MVP's single solver family. An enum of one — the wireframe's selector lists a second
 /// ("Transient incompressible") as wireframe content only; no TOR requires it to work, so it
@@ -496,6 +496,10 @@ pub struct WizardState {
     /// PRJ-09: the reference pressure as typed, Pa; blank means 0.
     #[serde(default)]
     pub reference_pressure_text: String,
+    /// BAS-09: the unit system the velocity, turbulence length scale, viscosity, density and
+    /// reference pressure texts are typed in (written to OpenFOAM in SI). Older projects are SI.
+    #[serde(default)]
+    pub unit_system: UnitSystem,
     /// `true` once `reference_length_text` / `reference_area_text` are in the project's length
     /// unit. Project files written before Epic KkBQccl lack it (`false`): their reference values
     /// are metres, converted once by `migrate_legacy_reference_units`.
@@ -880,20 +884,29 @@ fn parse_signed(text: &str, id: FieldId, name: &str, unit: &str) -> Result<f64, 
 
 /// PRJ-09: the reference pressure — optional (blank is 0 Pa), any finite number (a gauge
 /// reference can be negative).
-fn parse_reference_pressure(text: &str) -> Result<f64, FieldError> {
+fn parse_reference_pressure(text: &str, system: UnitSystem) -> Result<f64, FieldError> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
         return Ok(0.0);
     }
+    let q = Quantity::Pressure;
     match trimmed.parse::<f64>() {
-        Ok(v) if v.is_finite() => Ok(v),
+        Ok(v) if v.is_finite() => Ok(system.to_si(q, v)),
         _ => Err(FieldError::field(
             FieldId::ReferencePressure,
-            "Reference pressure must be a number. Enter a value in Pa, e.g. 0 or 101325, or \
-             leave it blank for 0."
-                .to_string(),
+            format!(
+                "Reference pressure must be a number. Enter a value in {}, e.g. 0 or {}, or \
+                 leave it blank for 0.",
+                system.unit(q),
+                example_in(system, q, 101_325.0)
+            ),
         )),
     }
+}
+
+/// BAS-09: an example value for an error message, converted from `si` into `system`.
+fn example_in(system: UnitSystem, q: Quantity, si: f64) -> String {
+    default_text(system.from_si(q, si))
 }
 
 /// PHY-21: the probe points — required while probes are selected: one or more `(x, y, z)`
@@ -947,24 +960,29 @@ fn parse_probe_locations(
 }
 
 /// TOR-03-Wd0rSt2: the freestream density — required, a number, and greater than zero.
-fn parse_density(text: &str) -> Result<f64, FieldError> {
+fn parse_density(text: &str, system: UnitSystem) -> Result<f64, FieldError> {
     let id = FieldId::FreestreamDensity;
+    let q = Quantity::Density;
+    let unit = system.unit(q);
     let trimmed = text.trim();
     if trimmed.is_empty() {
         return Err(FieldError::field(
             id,
-            "Freestream density is required. Enter a value in kg/m^3.".to_string(),
+            format!("Freestream density is required. Enter a value in {unit}."),
         ));
     }
     match trimmed.parse::<f64>() {
-        Ok(v) if v.is_finite() && v > 0.0 => Ok(v),
+        Ok(v) if v.is_finite() && v > 0.0 => Ok(system.to_si(q, v)),
         Ok(v) if v.is_finite() => Err(FieldError::field(
             id,
-            "Freestream density must be greater than 0. Enter a value in kg/m^3.".to_string(),
+            format!("Freestream density must be greater than 0. Enter a value in {unit}."),
         )),
         _ => Err(FieldError::field(
             id,
-            "Freestream density must be a number. Enter a value in kg/m^3, e.g. 1.225.".to_string(),
+            format!(
+                "Freestream density must be a number. Enter a value in {unit}, e.g. {}.",
+                example_in(system, q, 1.225)
+            ),
         )),
     }
 }
@@ -1041,13 +1059,71 @@ impl WizardState {
             .map(|c| default_text(LENGTH_SCALE_CHORD_FRACTION * c))
     }
 
+    /// BAS-09: the declared viscosity default in the project's unit system.
+    pub fn kinematic_viscosity_default_text_shown(&self) -> String {
+        self.default_shown(
+            Quantity::KinematicViscosity,
+            Self::kinematic_viscosity_default_text(),
+        )
+    }
+
+    /// BAS-09: the declared length-scale default in the project's unit system.
+    pub fn length_scale_default_text_shown(&self, chord_m: Option<f64>) -> Option<String> {
+        Self::length_scale_default_text(chord_m).map(|t| self.default_shown(Quantity::Length, t))
+    }
+
+    fn default_shown(&self, q: Quantity, si_text: String) -> String {
+        match self.unit_system {
+            UnitSystem::Si => si_text,
+            sys => si_text
+                .parse::<f64>()
+                .map(|v| default_text(sys.from_si(q, v)))
+                .unwrap_or(si_text),
+        }
+    }
+
+    /// BAS-09: the fields whose unit follows the project's unit system.
+    pub const UNIT_SYSTEM_FIELDS: [(FieldId, Quantity); 5] = [
+        (FieldId::InletVelocity, Quantity::Velocity),
+        (FieldId::TurbulenceLengthScale, Quantity::Length),
+        (FieldId::KinematicViscosity, Quantity::KinematicViscosity),
+        (FieldId::FreestreamDensity, Quantity::Density),
+        (FieldId::ReferencePressure, Quantity::Pressure),
+    ];
+
+    /// BAS-09: switches the project's unit system, converting every typed value of
+    /// `UNIT_SYSTEM_FIELDS` into the new system (text that is not a number is left as typed).
+    pub fn set_unit_system(&mut self, system: UnitSystem) {
+        let from = self.unit_system;
+        if from == system {
+            return;
+        }
+        for (id, q) in Self::UNIT_SYSTEM_FIELDS {
+            let text = self.field_text_mut(id);
+            if let Some(converted) = system.convert_text(q, text, from) {
+                *text = converted;
+            }
+        }
+        self.unit_system = system;
+    }
+
+    /// BAS-09: the unit a field is typed in, for its label; `None` for unitless fields and
+    /// fields in the project's length unit.
+    pub fn unit_of(&self, id: FieldId) -> Option<&'static str> {
+        Self::UNIT_SYSTEM_FIELDS
+            .iter()
+            .find(|(f, _)| *f == id)
+            .map(|(_, q)| self.unit_system.unit(*q))
+    }
+
     /// TOR-03-IKDRVS2: prefills the declared, visible defaults for viscosity and (when the
     /// chord is known) the turbulence length scale. Never inlet velocity or intensity, and
     /// never a force or moment reference (TOR-03-N4s1gMg: those are shown empty).
     pub fn prefill_declared_defaults(&mut self, chord_m: Option<f64>) {
-        self.kinematic_viscosity_text = Self::kinematic_viscosity_default_text();
-        self.turbulence_length_scale_text =
-            Self::length_scale_default_text(chord_m).unwrap_or_default();
+        self.kinematic_viscosity_text = self.kinematic_viscosity_default_text_shown();
+        self.turbulence_length_scale_text = self
+            .length_scale_default_text_shown(chord_m)
+            .unwrap_or_default();
         self.reference_lengths_in_project_unit = true;
     }
 
@@ -1399,7 +1475,7 @@ impl WizardState {
                 }
             }
         }
-        let density = parse_density(&self.freestream_density_text);
+        let density = parse_density(&self.freestream_density_text, self.unit_system);
         let length = parse_positive(
             &self.reference_length_text,
             FieldId::ReferenceLength,
@@ -1440,7 +1516,7 @@ impl WizardState {
             )),
             (_, l) => l,
         };
-        let p_ref = parse_reference_pressure(&self.reference_pressure_text);
+        let p_ref = parse_reference_pressure(&self.reference_pressure_text, self.unit_system);
         let density = density.map_err(|e| errors.push(e)).ok();
         let p_ref = p_ref.map_err(|e| errors.push(e)).ok();
         let length = length.map_err(|e| errors.push(e)).ok();
@@ -1497,14 +1573,17 @@ impl WizardState {
 
     /// Parses and validates every physical input; all failures are reported, in field order.
     pub fn physical_inputs(&self) -> Result<PhysicalInputs, Vec<FieldError>> {
+        let sys = self.unit_system;
+        let si = |q: Quantity| move |v: f64| sys.to_si(q, v);
         let velocity = parse_positive(
             &self.inlet_velocity_text,
             FieldId::InletVelocity,
             "Inlet velocity",
-            "m/s",
-            "10",
+            sys.unit(Quantity::Velocity),
+            &example_in(sys, Quantity::Velocity, 10.0),
             None,
-        );
+        )
+        .map(si(Quantity::Velocity));
         let intensity = parse_positive(
             &self.turbulence_intensity_text,
             FieldId::TurbulenceIntensity,
@@ -1517,18 +1596,20 @@ impl WizardState {
             &self.turbulence_length_scale_text,
             FieldId::TurbulenceLengthScale,
             "Turbulence length scale",
-            "m",
-            "0.01",
+            sys.unit(Quantity::Length),
+            &example_in(sys, Quantity::Length, 0.01),
             None,
-        );
+        )
+        .map(si(Quantity::Length));
         let nu = parse_positive(
             &self.kinematic_viscosity_text,
             FieldId::KinematicViscosity,
             "Kinematic viscosity",
-            "m^2/s",
-            "1.5e-5",
+            sys.unit(Quantity::KinematicViscosity),
+            &example_in(sys, Quantity::KinematicViscosity, 1.5e-5),
             None,
-        );
+        )
+        .map(si(Quantity::KinematicViscosity));
         match (velocity, intensity, length, nu) {
             (Ok(u), Ok(i), Ok(l), Ok(nu)) => Ok(PhysicalInputs {
                 inlet_velocity_mps: u,
@@ -2500,5 +2581,58 @@ mod tests {
         assert!(!legacy.reference_lengths_in_project_unit);
         legacy.migrate_legacy_reference_units(LengthUnit::Millimetre);
         assert_eq!(legacy.reference_length_text, "300");
+    }
+
+    /// BAS-09: switching to Imperial converts every typed SI value in place, labels follow the
+    /// system, and the values reach OpenFOAM in SI within 0.001 percent.
+    #[test]
+    fn test_bas_09_switching_units_converts_values_and_writes_si() {
+        let mut state = filled();
+        state.freestream_density_text = "1.225".into();
+        state.reference_pressure_text = "101325".into();
+        let before = state.physical_inputs().expect("valid SI inputs");
+        state.set_unit_system(UnitSystem::Imperial);
+        assert_eq!(state.unit_of(FieldId::InletVelocity), Some("ft/s"));
+        assert_eq!(state.unit_of(FieldId::TurbulenceIntensity), None);
+        let ft_s: f64 = state.inlet_velocity_text.parse().unwrap();
+        assert!((ft_s - 65.616_797_9).abs() / 65.616_797_9 < 1e-5, "{ft_s}");
+        let psi: f64 = state.reference_pressure_text.parse().unwrap();
+        assert!((psi - 14.695_95).abs() / 14.695_95 < 1e-5, "{psi}");
+        let after = state.physical_inputs().expect("valid Imperial inputs");
+        let close = |a: f64, b: f64| ((a - b) / b).abs() * 100.0 < 0.001;
+        assert!(close(after.inlet_velocity_mps, before.inlet_velocity_mps));
+        assert!(close(
+            after.kinematic_viscosity_m2ps,
+            before.kinematic_viscosity_m2ps
+        ));
+        assert!(close(
+            after.turbulence_length_scale_m,
+            before.turbulence_length_scale_m
+        ));
+        assert!(close(
+            parse_density(&state.freestream_density_text, state.unit_system).unwrap(),
+            1.225
+        ));
+        assert!(close(
+            parse_reference_pressure(&state.reference_pressure_text, state.unit_system).unwrap(),
+            101_325.0
+        ));
+        state.set_unit_system(UnitSystem::Si);
+        let back: f64 = state.inlet_velocity_text.parse().unwrap();
+        assert!(close(back, 20.0));
+    }
+
+    /// BAS-09: an error in Imperial names the Imperial unit, and the declared default is shown
+    /// converted.
+    #[test]
+    fn test_bas_09_errors_and_defaults_follow_the_unit_system() {
+        let mut state = filled();
+        state.set_unit_system(UnitSystem::Imperial);
+        state.inlet_velocity_text = "fast".into();
+        let errors = state.physical_inputs().unwrap_err();
+        assert!(errors[0].message.contains("ft/s"), "{}", errors[0].message);
+        state.prefill_declared_defaults(Some(1.0));
+        let nu: f64 = state.kinematic_viscosity_text.parse().unwrap();
+        assert!((nu - 1.5e-5 * 10.763_910_4).abs() / nu < 1e-3, "{nu}");
     }
 }

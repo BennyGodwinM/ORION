@@ -14,7 +14,7 @@
 
 use crate::convergence::{self, ConvergenceCriterion};
 use crate::force_coeffs::{ForceCoeffSample, ForceCoeffsTail, TailUpdate};
-use crate::residual::{is_converged, ResidualAccumulator, ResidualSample};
+use crate::residual::{is_converged_with, ResidualAccumulator, ResidualSample, ResidualTargets};
 use std::path::{Path, PathBuf};
 use wsl2_bridge::{
     Backend, BackendError, DetachedProcess, OpenFoamInstallation, RunFiles, SolverCommand,
@@ -230,6 +230,9 @@ pub struct RunSession {
     pub convergence_criterion: Option<ConvergenceCriterion>,
     /// The name of the criterion that triggered a monitored-quantity convergence, once one has.
     pub converged_criterion_name: Option<String>,
+    /// The residual targets "Converged" is judged against: the case's own `fvSolution`
+    /// `residualControl` (the wizard's values), read when the session is assembled.
+    pub residual_targets: ResidualTargets,
     /// TOR-04-vLvHbD1: how long the solver gets to finish its final write after `stopAt
     /// writeNow;` before it is stopped instead (`FINAL_WRITE_TIMEOUT` by default).
     pub final_write_timeout: std::time::Duration,
@@ -1099,6 +1102,7 @@ impl RunSession {
             failure: None,
             convergence_criterion: None,
             converged_criterion_name: None,
+            residual_targets: ResidualTargets::for_case(case_dir),
             final_write_timeout: FINAL_WRITE_TIMEOUT,
             stop_timeout: STOP_TIMEOUT,
             force_stop_grace: FORCE_STOP_GRACE,
@@ -1613,7 +1617,11 @@ impl RunSession {
         if self.status != RunStatus::Running {
             return; // already finalized by check_monitored_convergence
         }
-        if self.converged_criterion_name.is_some() || self.samples.last().is_some_and(is_converged)
+        if self.converged_criterion_name.is_some()
+            || self
+                .samples
+                .last()
+                .is_some_and(|s| is_converged_with(s, &self.residual_targets))
         {
             self.status = RunStatus::Converged;
         } else {
@@ -2976,6 +2984,33 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         let event = session.poll();
         assert_eq!(event, RunEvent::Converged);
         assert_eq!(session.status, RunStatus::Converged);
+    }
+
+    /// The "Converged" label follows the residual targets the wizard wrote into the case's
+    /// `fvSolution`: the same residuals that are Converged under the defaults are only Finished
+    /// when the user asked for tighter targets.
+    #[test]
+    fn test_converged_follows_the_cases_own_residual_targets() {
+        let case = unique_dir("case");
+        std::fs::create_dir_all(case.join("system")).unwrap();
+        std::fs::write(
+            case.join("system/fvSolution"),
+            "SIMPLE\n{\n    residualControl\n    {\n        p 1e-6;\n        U 1e-7;\n    }\n}\n",
+        )
+        .unwrap();
+        let backend = StubBackend::new()
+            .with_output_per_poll(vec![lines(
+                "Time = 1
+smoothSolver:  Solving for Ux, Initial residual = 0.000005, Final residual = 0.0000005, No Iterations 3
+smoothSolver:  Solving for Uy, Initial residual = 0.000005, Final residual = 0.0000005, No Iterations 3
+GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No Iterations 5",
+            )])
+            .with_exit_code(0);
+        let mut session = RunSession::start(&v2406(), &case, Box::new(backend), 1)
+            .expect("stub backend should start");
+        assert_eq!(session.residual_targets.p, 1e-6);
+        assert_eq!(session.poll(), RunEvent::FinishedNotConverged);
+        assert_eq!(session.status, RunStatus::Finished);
     }
 
     /// TOR-04-g5MAzhl: a backend unreachable at start never produces a session — the caller
