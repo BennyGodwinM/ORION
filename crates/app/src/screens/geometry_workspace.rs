@@ -401,6 +401,16 @@ pub struct GeometryWorkspace {
     pub transforms: Vec<geometry::transform::GeometryTransform>,
     /// GEO-05: the "Transform geometry" panel's typed values.
     pub transform_panel: crate::screens::geometry_transform::TransformPanel,
+    /// UIX-36: the Geometry screen's 3D view, where every pick mode works.
+    pub view: crate::viewport::MeshViewport,
+    /// The GPU render state the view draws with (set by `gui.rs` each frame; `None` in tests).
+    pub render_state: Option<egui_wgpu::RenderState>,
+    /// UIX-36: the input whose "Pick" button is armed.
+    pub pick_armed: Option<crate::picking::PickTarget>,
+    /// What the view's pick scene was built from: (mesh revision, patch fingerprint).
+    pub pick_scene_key: Option<(u64, usize)>,
+    /// The note under the view after a pick filled an input.
+    pub pick_note: Option<String>,
 }
 
 impl Default for GeometryWorkspace {
@@ -470,6 +480,11 @@ impl Default for GeometryWorkspace {
             shared_mesh_cache: std::cell::RefCell::new(None),
             transforms: Vec::new(),
             transform_panel: Default::default(),
+            view: crate::viewport::MeshViewport::new(),
+            render_state: None,
+            pick_armed: None,
+            pick_scene_key: None,
+            pick_note: None,
         }
     }
 }
@@ -1301,7 +1316,10 @@ impl GeometryWorkspace {
                 self.refinement_boxes[i].problem(number).is_none()
                     && self.refinement_boxes[i].leaves_domain(m, &self.domain)
             });
-            ui.label(format!("Refinement box {number}"));
+            ui.horizontal(|ui| {
+                ui.label(format!("Refinement box {number}"));
+                self.pick_button(ui, crate::picking::PickTarget::RefinementBox(i));
+            });
             for half_size in [false, true] {
                 let title = if half_size { "half-size" } else { "centre" };
                 ui.horizontal(|ui| {
@@ -1856,6 +1874,9 @@ impl GeometryWorkspace {
         }
 
         ui.separator();
+        self.render_3d_view(ui);
+
+        ui.separator();
         ui.label("Drag a rectangle to box-select faces (top view); right-click to name them.");
         self.render_preview(ui);
         ui.label(format!(
@@ -2025,7 +2046,151 @@ impl GeometryWorkspace {
             ui.add(egui::DragValue::new(&mut self.material_point[1]).speed(0.1));
             ui.label("Z");
             ui.add(egui::DragValue::new(&mut self.material_point[2]).speed(0.1));
+            self.pick_button(ui, crate::picking::PickTarget::MaterialPoint);
         });
+    }
+
+    /// UIX-36: a "Pick" button for `target`; a click arms it (or disarms it when armed).
+    fn pick_button(&mut self, ui: &mut egui::Ui, target: crate::picking::PickTarget) {
+        if crate::picking::pick_button(ui, target, self.pick_armed) {
+            self.arm_pick(target);
+        }
+    }
+
+    /// UIX-36: arms `target` (the view switches to its pick mode), or disarms it when it is
+    /// already armed.
+    pub fn arm_pick(&mut self, target: crate::picking::PickTarget) {
+        if self.pick_armed == Some(target) {
+            self.pick_armed = None;
+            self.view.set_pick_mode(None);
+        } else {
+            self.pick_armed = Some(target);
+            self.view.set_pick_mode(Some(target.modes()[0]));
+            self.pick_note = None;
+        }
+    }
+
+    /// UIX-36: the view's pick scene, rebuilt when the mesh or the patches change.
+    fn sync_pick_scene(&mut self) {
+        let Some(mesh) = &self.imported_mesh else {
+            self.view.set_pick_scene(None);
+            self.pick_scene_key = None;
+            return;
+        };
+        let fingerprint = self
+            .patches
+            .patches
+            .iter()
+            .map(|p| p.face_indices.len() + p.name.len() * 7919)
+            .sum::<usize>()
+            + self.patches.patches.len() * 104_729;
+        let key = (self.mesh_revision, fingerprint);
+        if self.pick_scene_key == Some(key) {
+            return;
+        }
+        let named: Vec<(String, Vec<u32>)> = self
+            .patches
+            .patches
+            .iter()
+            .map(|p| (p.name.clone(), p.face_indices.clone()))
+            .collect();
+        let scene = crate::picking::PickScene::new(mesh.clone(), &named, None);
+        self.view.set_mesh(mesh);
+        self.view.set_pick_scene(Some(Arc::new(scene)));
+        self.view.clear_selection();
+        self.pick_scene_key = Some(key);
+    }
+
+    /// UIX-36: the Geometry screen's 3D view, with the pick-mode toolbar. A pick fills the
+    /// armed input; with none armed, a face, part or box pick selects those faces for naming
+    /// as a patch.
+    pub fn render_3d_view(&mut self, ui: &mut egui::Ui) {
+        self.sync_pick_scene();
+        ui.label("3D view");
+        self.view.pick_toolbar(ui, &crate::picking::PickMode::ALL);
+        if let Some(target) = self.pick_armed {
+            ui.label(format!(
+                "Picking {}: {}",
+                target.describe(),
+                self.view.pick_mode().map_or("", |m| m.hint())
+            ));
+        }
+        let render_state = self.render_state.clone();
+        self.view.ui_with_response(ui, render_state.as_ref());
+        if self.view.pick_mode().is_none() {
+            self.pick_armed = None;
+        }
+        if let Some(selection) = self.view.take_new_selection() {
+            self.apply_pick(&selection);
+        }
+        self.view.pick_status_ui(ui);
+        if let Some(note) = &self.pick_note {
+            ui.label(note.as_str());
+        }
+        if let Some(target) = self.transform_panel.pick_request.take() {
+            self.arm_pick(target);
+        }
+        self.transform_panel.pick_armed = self.pick_armed;
+    }
+
+    /// UIX-36: fills the armed input from `selection` (and disarms it), or, with none armed,
+    /// selects the picked faces.
+    pub fn apply_pick(&mut self, selection: &crate::picking::Selection) {
+        use crate::picking::{PickTarget, Picked};
+        let target = self.pick_armed.take();
+        let faces = || -> Option<Vec<u32>> {
+            match &selection.picked {
+                Picked::Face(t) => Some(vec![*t]),
+                Picked::Part(p) => self
+                    .view
+                    .pick_scene()
+                    .map(|s| s.parts[*p].triangles.clone()),
+                Picked::Region { triangles, .. } => Some(triangles.clone()),
+                _ => None,
+            }
+        };
+        match target {
+            Some(PickTarget::MaterialPoint) => {
+                if let Some(p) = PickTarget::point_of(selection) {
+                    self.material_point = p.map(|c| c as f32);
+                    self.pick_note = Some(
+                        "Material point set on the surface. Move it into the fluid region \
+                         before meshing."
+                            .to_string(),
+                    );
+                }
+            }
+            Some(PickTarget::RefinementBox(i)) => {
+                if let (Picked::Region { min, max, .. }, Some(rb)) =
+                    (&selection.picked, self.refinement_boxes.get_mut(i))
+                {
+                    for a in 0..3 {
+                        rb.center[a] = ((min[a] + max[a]) / 2.0) as f32;
+                        rb.half_extents[a] = (((max[a] - min[a]) / 2.0) as f32).max(1e-6);
+                    }
+                    self.pick_note =
+                        Some(format!("Refinement box {} set from the box region.", i + 1));
+                }
+            }
+            Some(t @ (PickTarget::TransformPivot | PickTarget::MirrorPlane)) => {
+                if let Some(p) = PickTarget::point_of(selection) {
+                    self.transform_panel.apply_pick(t, p);
+                    self.pick_note = Some(format!("Set {} from the pick.", t.describe()));
+                }
+            }
+            _ => {
+                if let Some(faces) = faces() {
+                    let mut faces = faces;
+                    faces.sort_unstable();
+                    faces.dedup();
+                    self.selected_faces = faces;
+                    self.pick_note = None;
+                }
+            }
+        }
+        if target.is_some() {
+            self.view.set_pick_mode(None);
+        }
     }
 
     /// TOR-01-HVR247g: a top-down preview of the mesh; dragging on it box-selects faces, and

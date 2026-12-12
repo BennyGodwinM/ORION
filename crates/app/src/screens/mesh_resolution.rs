@@ -337,9 +337,57 @@ pub struct ResolutionPanel {
     /// The bounding box and surface regions last computed, with the probe they were computed
     /// at, so an unchanged geometry costs no pass over its triangles (50 ms frame budget).
     geometry_cache: Option<(GeometryProbe, geometry::mesh::BoundingBox, Vec<String>)>,
+    /// UIX-36: the zone input whose "Pick" button is armed (set by the Mesh Workspace).
+    pub pick_armed: Option<crate::picking::PickTarget>,
+    /// UIX-36: a zone "Pick" button pressed this frame, for the Mesh Workspace to arm.
+    pub pick_request: Option<crate::picking::PickTarget>,
 }
 
 impl ResolutionPanel {
+    /// UIX-36: fills zone coordinates from a pick in the 3D view — a point into one corner
+    /// (sphere centre, cylinder start or end), a box region into a box zone's two corners.
+    /// True when a field changed.
+    pub fn apply_pick(
+        &mut self,
+        target: crate::picking::PickTarget,
+        selection: &crate::picking::Selection,
+    ) -> bool {
+        use crate::picking::{PickTarget, Picked};
+        let text = |v: f64| format!("{}", (v * 1e6).round() / 1e6);
+        match target {
+            PickTarget::ZoneBox(zone) => {
+                let (Picked::Region { min, max, .. }, Some(z)) =
+                    (&selection.picked, self.zones.get_mut(zone))
+                else {
+                    return false;
+                };
+                if z.coordinates.len() != 6 {
+                    return false;
+                }
+                for a in 0..3 {
+                    z.coordinates[a] = text(min[a]);
+                    z.coordinates[a + 3] = text(max[a]);
+                }
+                true
+            }
+            PickTarget::ZoneCoordinates { zone, slot } => {
+                let (Some(p), Some(z)) =
+                    (PickTarget::point_of(selection), self.zones.get_mut(zone))
+                else {
+                    return false;
+                };
+                if z.coordinates.len() < 3 * (slot + 1) {
+                    return false;
+                }
+                for (field, value) in z.coordinates[3 * slot..3 * slot + 3].iter_mut().zip(p) {
+                    *field = text(value);
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// The panel showing saved settings (project load, recovery, undo/redo). Rows and boxes are
     /// completed from the geometry by the next `sync`.
     pub fn from_settings(settings: &MeshSettings) -> Self {
@@ -391,6 +439,8 @@ impl ResolutionPanel {
             legacy_levels: settings.legacy_levels(),
             context: None,
             geometry_cache: None,
+            pick_armed: None,
+            pick_request: None,
         }
     }
 
@@ -1219,6 +1269,21 @@ impl ResolutionPanel {
                         },
                         56.0,
                     );
+                }
+                let pick_targets: Vec<crate::picking::PickTarget> = match kind {
+                    ZoneKind::Box => vec![crate::picking::PickTarget::ZoneBox(i)],
+                    ZoneKind::Sphere => {
+                        vec![crate::picking::PickTarget::ZoneCoordinates { zone: i, slot: 0 }]
+                    }
+                    ZoneKind::Cylinder => (0..2)
+                        .map(|slot| crate::picking::PickTarget::ZoneCoordinates { zone: i, slot })
+                        .collect(),
+                    ZoneKind::ClosedSurface => Vec::new(),
+                };
+                for target in pick_targets {
+                    if crate::picking::pick_button(ui, target, self.pick_armed) {
+                        self.pick_request = Some(target);
+                    }
                 }
                 if kind.has_radius() {
                     Self::text_field(

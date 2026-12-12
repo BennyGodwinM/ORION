@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-36: pick in the Geometry and Mesh 3D views in six modes (point, edge, face, cell,
+  part, box region), with the selection highlighted on the frame of the click; a "Pick"
+  button beside every entity input (material point, refinement boxes, transform pivot and
+  mirror plane, refinement zone coordinates, cell set).
+
 ### Changed
 ### Fixed
 

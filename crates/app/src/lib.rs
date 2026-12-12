@@ -3,6 +3,7 @@ pub mod case_files;
 pub mod cli;
 pub mod gui;
 pub mod logging;
+pub mod picking;
 pub mod project;
 pub mod project_state;
 pub mod recent_projects;

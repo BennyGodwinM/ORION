@@ -163,6 +163,10 @@ pub struct MeshWorkspace {
     pub selected_set: Option<String>,
     /// MSH-33: the sets "Cell set" offers, read once per mesh run (`None` = not read yet).
     available_sets: Option<Vec<String>>,
+    /// UIX-36: the input whose "Pick" button is armed (set by `gui.rs`).
+    pub pick_armed: Option<crate::picking::PickTarget>,
+    /// UIX-36: the cell-set "Pick" button pressed this frame, for `gui.rs` to arm.
+    pub pick_request: Option<crate::picking::PickTarget>,
     /// The last run's `constant/polyMesh` topology, read on first need.
     topology: Option<Arc<PolyTopology>>,
 
@@ -267,6 +271,8 @@ impl Default for MeshWorkspace {
             highlight_layers: Vec::new(),
             selected_set: None,
             available_sets: None,
+            pick_armed: None,
+            pick_request: None,
             topology: None,
             mesh_settings: MeshSettings::default(),
             resolution: ResolutionPanel::default(),
@@ -1112,6 +1118,33 @@ impl MeshWorkspace {
             .sum()
     }
 
+    /// UIX-36: the mesh's topology for picking cells in the view, once there is a mesh.
+    pub fn pick_topology(&mut self) -> Option<Arc<PolyTopology>> {
+        if self.state != ScreenState::Populated {
+            return None;
+        }
+        self.topology().ok()
+    }
+
+    /// UIX-36: shows the first set (in "Cell set" order) holding `cell`, picked in the view.
+    /// Returns the set's name, or a sentence saying no set holds the cell.
+    pub fn pick_cell_set(&mut self, cell: usize) -> Result<String, String> {
+        let topology = self.topology()?;
+        let sets = self.available_sets().to_vec();
+        for name in sets {
+            let cells =
+                meshing::poly_topology::cells_of_named_set(&self.case_dir, &topology, &name);
+            if cells.is_ok_and(|c| c.binary_search(&cell).is_ok()) {
+                self.select_cell_set(Some(name.clone()));
+                return Ok(name);
+            }
+        }
+        Err(format!(
+            "No cell or face set holds cell {cell}. Pick a highlighted cell, or choose a set from \
+             the list."
+        ))
+    }
+
     /// MSH-33: the cell and face sets "Cell set" offers — checkMesh's failure sets and any made
     /// with topoSet — read from the case once per mesh run.
     pub fn available_sets(&mut self) -> &[String] {
@@ -1700,6 +1733,11 @@ impl MeshWorkspace {
             })
             .response
             .labelled_by(label.id);
+        if !sets.is_empty()
+            && crate::picking::pick_button(ui, crate::picking::PickTarget::CellSet, self.pick_armed)
+        {
+            self.pick_request = Some(crate::picking::PickTarget::CellSet);
+        }
         if sets.is_empty() {
             ui.weak("No cell or face sets in this case.");
         }
