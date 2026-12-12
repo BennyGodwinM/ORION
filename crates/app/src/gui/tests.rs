@@ -8972,7 +8972,11 @@ fn test_issue_53_view_reset_layout_restores_the_panels() {
             .expect("the third menu is View");
         assert_eq!(
             native_menu_strings(&view),
-            vec![RESET_LAYOUT_MENU_TEXT, LAYOUTS_MENU_TEXT]
+            vec![
+                RESET_LAYOUT_MENU_TEXT,
+                LAYOUTS_MENU_TEXT,
+                COMPACT_TOOLBAR_MENU_TEXT
+            ]
         );
     }
     drop(native);
