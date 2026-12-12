@@ -14316,7 +14316,11 @@ fn test_prj08_project_tree_items_and_every_menu_entry_work() {
                     assert_eq!(app.geometry.refinement_boxes.len(), 2)
                 }
                 TreeCommand::OpenRunLog(0) => {
-                    assert_eq!(opened.lock().unwrap().last(), Some(&log))
+                    // The log is opened by its resolved path (`log_path_within_case_dir`).
+                    assert_eq!(
+                        opened.lock().unwrap().last(),
+                        Some(&log.canonicalize().unwrap())
+                    )
                 }
                 TreeCommand::ExportCase => {
                     assert!(

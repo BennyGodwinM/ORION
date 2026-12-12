@@ -847,6 +847,46 @@ impl RunMonitoring {
         });
     }
 
+    /// What is shown above the run controls: live parameters, warnings, live values and the status.
+    fn render_run_header(&mut self, ui: &mut egui::Ui) {
+        self.render_live_parameters(ui);
+        if let Some(warning) = &self.disk_warning {
+            ui.colored_label(ui.visuals().warn_fg_color, warning);
+        }
+        if let Some(banner) = self.run_message.clone() {
+            if ui
+                .push_id("run_message", |ui| banner.ui(ui))
+                .inner
+                .clicked()
+            {
+                self.run_message = None;
+            }
+        }
+        // MON-01: the live iteration panel — time step, Courant number and clock time from the
+        // log's latest step (the iteration and run state are on the status line below).
+        if let Some(session) = &self.session {
+            let values = run_control::live_panel::LiveValues::from_log(session.log_text());
+            if values != run_control::live_panel::LiveValues::default() {
+                ui.label(values.panel_text());
+            }
+        }
+        ui.horizontal(|ui| {
+            ui.label(self.status_text());
+            // Issue #84 / UX Baseline "Progress feedback": a decompose or reconstruct stage
+            // shows a progress indicator; Stop (below) cancels it.
+            if self.stage_text().is_some() {
+                ui.spinner();
+            }
+        });
+        if let Some(note) = self
+            .session
+            .as_ref()
+            .and_then(|s| s.final_write_note.clone())
+        {
+            ui.colored_label(ui.visuals().warn_fg_color, note);
+        }
+    }
+
     /// REL-09: checks the free space on `case_dir`'s drive. Under 1 GB returns the banner that
     /// refuses to write; under 5 GB sets `disk_warning`; otherwise clears it. A drive that
     /// cannot be read is not guessed at: the check is skipped (logged).
@@ -1201,42 +1241,10 @@ impl RunMonitoring {
     pub fn render_populated_state(&mut self, ui: &mut egui::Ui) -> PopulatedAction {
         let mut action = PopulatedAction::default();
 
-        self.render_live_parameters(ui);
-        if let Some(warning) = &self.disk_warning {
-            ui.colored_label(ui.visuals().warn_fg_color, warning);
-        }
-        if let Some(banner) = self.run_message.clone() {
-            if ui
-                .push_id("run_message", |ui| banner.ui(ui))
-                .inner
-                .clicked()
-            {
-                self.run_message = None;
-            }
-        }
-        // MON-01: the live iteration panel — time step, Courant number and clock time from the
-        // log's latest step (the iteration and run state are on the status line below).
-        if let Some(session) = &self.session {
-            let values = run_control::live_panel::LiveValues::from_log(session.log_text());
-            if values != run_control::live_panel::LiveValues::default() {
-                ui.label(values.panel_text());
-            }
-        }
-        ui.horizontal(|ui| {
-            ui.label(self.status_text());
-            // Issue #84 / UX Baseline "Progress feedback": a decompose or reconstruct stage
-            // shows a progress indicator; Stop (below) cancels it.
-            if self.stage_text().is_some() {
-                ui.spinner();
-            }
-        });
-        if let Some(note) = self
-            .session
-            .as_ref()
-            .and_then(|s| s.final_write_note.clone())
-        {
-            ui.colored_label(ui.visuals().warn_fg_color, note);
-        }
+        // In one scope, so that a line appearing or going away up here (the live parameters go as
+        // soon as Stop is pressed) does not renumber the buttons below: egui keeps the keyboard
+        // focus by that number, and it would land on a different button.
+        ui.scope(|ui| self.render_run_header(ui));
         // Issue #101 review: a stopped process that could not be confirmed ended keeps Run and
         // Resume off in every state, with the reason; the way back is explicit.
         let unconfirmed = self.process_unconfirmed() && !self.is_running();
