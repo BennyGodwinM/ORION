@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORION — wireframe index</title>
+<style>
+  :root { --ink: #222; --mid: #777; --line: #999; --fill: #f2f2f2; --paper: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; font-family: system-ui, sans-serif; font-size: 14px; color: var(--ink); background: var(--paper); }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--mid); margin: 0 0 20px; }
+  table { border-collapse: collapse; width: 100%; max-width: 940px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--line); }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--mid); border-bottom: 2px solid var(--ink); }
+  td a { color: var(--ink); font-weight: bold; }
+  .meta { color: var(--mid); font-size: 12px; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  footer { margin-top: 20px; font-size: 12px; color: var(--mid); }
+</style>
+</head>
+<body>
+<h1>ORION — wireframe index</h1>
+<p class="sub">6 screens (+ Application menu, Window) &middot; low-fidelity planning wireframes &middot; grayscale on purpose &middot; site-header shell</p>
+<table>
+  <thead><tr><th>Screen</th><th>Purpose</th><th>States</th><th>Serves</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><a href="S-01-geometry-workspace.html">S-01 Geometry Workspace</a></td>
+      <td>Import, repair, and prepare geometry: patches, domain, refinement shapes</td>
+      <td class="meta">loading, empty, error, populated</td>
+      <td class="meta">S1.1-S1.5, S2.3-S2.6</td>
+    </tr>
+    <tr>
+      <td><a href="S-02-mesh-workspace.html">S-02 Mesh Workspace</a></td>
+      <td>Generate a mesh and pass the automated quality gate before solving</td>
+      <td class="meta">loading, empty, error, populated</td>
+      <td class="meta">S1.6-S1.7, S3.1-S3.5</td>
+    </tr>
+    <tr>
+      <td><a href="S-03-case-setup-wizard.html">S-03 Case Setup Wizard</a></td>
+      <td>Configure the solver family and boundary/initial conditions through a validated wizard</td>
+      <td class="meta">empty, error, populated</td>
+      <td class="meta">S1.8, S2.1</td>
+    </tr>
+    <tr>
+      <td><a href="S-04-run-monitoring.html">S-04 Run &amp; Monitoring</a></td>
+      <td>Start, watch, and control a solver run; review past and headless runs</td>
+      <td class="meta">loading, empty, error, populated</td>
+      <td class="meta">S1.9-S1.10, S6.5</td>
+    </tr>
+    <tr>
+      <td><a href="S-05-post-processing.html">S-05 Post-Processing</a></td>
+      <td>Inspect a finished run's fields and export a short report</td>
+      <td class="meta">loading, empty, error, populated</td>
+      <td class="meta">S1.11-S1.12</td>
+    </tr>
+    <tr>
+      <td><a href="S-06-history-trust.html">S-06 History &amp; Trust</a></td>
+      <td>Audit/roll back the change history, run a GCI study, view a credibility record</td>
+      <td class="meta">loading, empty, error, populated</td>
+      <td class="meta">S4.1-S4.6, S5.1-S5.5</td>
+    </tr>
+    <tr>
+      <td>S-APP Application menu</td>
+      <td>Standard Windows application menu bar</td>
+      <td class="meta">n/a — not data-bearing</td>
+      <td class="meta">(all scenarios)</td>
+    </tr>
+    <tr>
+      <td>S-WIN Window</td>
+      <td>Main window chrome: size, position, docking layout, title</td>
+      <td class="meta">n/a — not data-bearing</td>
+      <td class="meta">(all scenarios)</td>
+    </tr>
+  </tbody>
+</table>
+<footer>
+  Open a screen and use its state buttons to switch loading / empty / error / populated.
+  Narrow the window to check the layout floor (1024px). The inventory, the app shell, and the
+  per-scenario flows live in <code>../screens.md</code>.
+</footer>
+</body>
+</html>

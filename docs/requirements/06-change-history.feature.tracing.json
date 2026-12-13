@@ -1,0 +1,527 @@
+{
+  "feature_id": "06",
+  "feature_file": "06-change-history.feature.md",
+  "generator": "haiku-sub-agent via /peak-workflow:capture-requirements",
+  "requirements": [
+    {
+      "id": "TOR-06-euXu5ZG",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Change history with rollback is an MVP project-management capability, and the log must be complete and ordered for it to be trusted."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 1,
+            "paraphrase": "The engineer reviews the full ordered list of edits with old and new values to find the one that went wrong."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-4WlJ8AX",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The change-history screen is part of the MVP history capability, and a case with no edits yet should say so plainly."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 1,
+            "paraphrase": "When nothing has been edited, the history view should show an explicit empty message instead of an empty table."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-iTPXv3J",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The undo scenario requires removing one bad decision by rebuilding the case without it, and showing exactly what that changed."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 2,
+            "paraphrase": "The engineer picks the bad edit in the history and triggers its suppression."
+          },
+          {
+            "scenario": "S5",
+            "step": 3,
+            "paraphrase": "With no dependent change, the case is replayed without the bad edit and the diff shows only the fields that moved."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-XJQfbcf",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The undo scenario must not silently break later work, so a dependency on the removed change must be named before anything happens."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 4,
+            "paraphrase": "If a later edit relies on the change being suppressed, a conflict dialog names that dependency instead of breaking the case."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-yOALijI",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "Once a dependency is known, the user can choose to resolve it and proceed, and the dependent change is adjusted to match."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 5,
+            "paraphrase": "After reviewing a dependency conflict the engineer confirms the resolution, and the case moves to the corrected state."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-gIrS165",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Suppressions are edits too, so they belong in the change history and keep the provenance complete."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 5,
+            "paraphrase": "The suppression itself is written into the history after it completes, so the record stays truthful."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-emazp5M",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R1, PHY-36: roll back to any point; the state afterwards equals the state after the chosen change.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The undoing scenario calls for removing a bad decision by rebuilding the case as it stood at an earlier point, and proving the match."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": null,
+            "paraphrase": "Rolling back to a chosen earlier change lets the engineer discard later work without redoing it, and the result must match that earlier state exactly."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-9hxOvqI",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R1 and R7: rolled-back changes stay listed for audit only, a new edit is appended after the rollback entry, and only undoing the rollback (R2) brings them back.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Change history with rollback and replay is an MVP capability, and rolled-back edits must stay visible for audit rather than disappear."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": null,
+            "paraphrase": "After a rollback the engineer keeps working forward, and the abandoned edits remain on record without being re-applied by accident."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-nwapp4B",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R2, PHY-38: each rollback is recorded as its own history entry.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "A rollback is itself a change to the project, so the history must show it as an entry of its own."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 5,
+            "paraphrase": "The rollback is written into the history after it completes, so the record of what happened stays truthful."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-q2GCtyK",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R2, PHY-38: undoing a rollback restores the exact state from before it.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The undoing scenario must be reversible, so a rollback taken in error can be backed out with proof of the restored state."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": null,
+            "paraphrase": "If the engineer changes their mind about a rollback, they can return to the exact state that existed before it."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-sbcGu8z",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R3, PHY-36: suppression works for geometry import or replacement; the result equals a case built by hand from the other changes.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "Removing one bad geometry decision must rebuild the case without it and show only what that changed."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 3,
+            "paraphrase": "Suppressing a geometry change replays the other changes in order and presents the resulting differences for review."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-tMERj3f",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R3, PHY-36: suppression works for patch creation, rename and deletion; the result equals a case built by hand.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "Removing one bad patch decision must rebuild the case without it and show only what that changed."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 3,
+            "paraphrase": "Suppressing a patch change replays the remaining edits and shows the diff of the fields that moved."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-iTokSQT",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R3, PHY-36: suppression works for domain, refinement box and material point changes; the result equals a case built by hand.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "Removing a bad domain, refinement or material decision must rebuild the case without it and show only what that changed."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 3,
+            "paraphrase": "Suppressing a domain, refinement box or material point change replays the other edits and reports the resulting diff."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-feyOd4Z",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R3, PHY-36: suppression works for mesh-setting changes; the result equals a case built by hand.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "Removing a bad mesh-setting decision must rebuild the case without it and show only what that changed."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 3,
+            "paraphrase": "Suppressing a mesh-setting change replays the other edits and shows exactly which settings differ."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-kfpL0JN",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R4, PHY-37: dependencies across kinds (a geometry import that patches and boundary conditions rest on) are named and nothing is dropped silently.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The undo must not silently break later work, so a dependency on the removed geometry must be named before anything happens."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 4,
+            "paraphrase": "When later edits rely on a geometry import, a conflict dialog names those dependents instead of dropping them."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-saEGFwr",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R4, PHY-37: a mesh setting that depends on a refinement box is named before the box is suppressed.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The undo must not silently break later work, so refinement-box dependencies must be named before suppression."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 4,
+            "paraphrase": "When a later mesh-setting change relies on a refinement box, the engineer is shown that dependency before the box is removed."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-cBTXGNl",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R5, UIX-11: every history row says in visible text whether it can be suppressed and why not.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The change-history view is part of the MVP history capability, so each row must make its undo options clear."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 1,
+            "paraphrase": "Each row in the change table states plainly whether it can be suppressed, and why not if it cannot."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-xNpQNiR",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R6: a plain-text snapshot after every recorded change, kept in the project, with no absolute paths.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Rollback and replay need a complete, readable record of every prior state inside the project itself."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": null,
+            "paraphrase": "Each recorded change leaves a readable snapshot in the project, so any earlier state can be rebuilt later."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-rQSTdKm",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R6: large files such as geometry are stored once by content hash, so repeated snapshots do not copy them.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Project storage must stay practical for large geometry while still supporting full rollback history."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": null,
+            "paraphrase": "A large geometry file is kept once and shared by every snapshot, so history does not balloon with each edit."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-0qWIpUu",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R6: snapshots survive a restart and a force-stop, so rollback still works.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The crash-recovery scenario requires that saved work survives an abrupt stop, so rollback must still work after one."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 5,
+            "paraphrase": "After a forced stop and relaunch, the project comes back with its history intact so earlier states can still be restored."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-qWNiC3n",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R6: the History & Trust screen shows the number and size of the snapshot store.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The change-history view is part of the MVP history capability and should show how much storage that history uses."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 1,
+            "paraphrase": "The history view reports how many snapshots exist and how much disk space they occupy."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-7j3FtMm",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R8, numerical trust: a rollback or suppression that changes what the mesh was built from marks the mesh and every result built on it out of date, as visible text and in the credibility record.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "A result that was built on a mesh from before a rollback or suppression must not look trustworthy."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S4",
+            "step": 5,
+            "paraphrase": "Results built on a mesh that no longer matches the case are marked as out of date, so the credibility record cannot overstate them."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-CGM1u0g",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R8, numerical trust: Run is refused on an out-of-date mesh with a message naming the change and giving the next action as clicking Mesh on the Mesh Workspace (S-02).",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The mesh quality gate blocks a solve on a mesh that has not been accepted, and an out-of-date mesh is treated the same way."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S3",
+            "step": 5,
+            "paraphrase": "A solver run is refused on an out-of-date mesh, and the message points the engineer to re-meshing."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-EA4pCRv",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R8, numerical trust: the out-of-date mark clears only by a state comparison, never by assumption.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "Trust in a result returns only when the case is provably back in the state the mesh was built from."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S4",
+            "step": 5,
+            "paraphrase": "The out-of-date mark clears only after a state comparison confirms the case equals the mesh's original state."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-xudsVCW",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R9, safety: a rollback or suppression is refused while the mesher or solver is running, naming the job and how to stop it.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Run control and the change history must not interfere, so an edit cannot change the case while a run is using it."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S5",
+            "step": 2,
+            "paraphrase": "A rollback or suppression is refused while a solver run is active, and the engineer is told how to stop that run first."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-06-1nZkFiD",
+      "rationale": "Issue #156 (PM-approved decisions R1-R9): R9, reliability: a rollback is all or nothing; a crash mid-rollback recovers to the state before it.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The crash-recovery scenario requires that an interrupted operation leaves the project in a known good state."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 5,
+            "paraphrase": "If a rollback is interrupted by a crash, relaunch restores the state from before the rollback began, with no partial change."
+          }
+        ],
+        "claude_md": []
+      }
+    }
+  ],
+  "coverage_gaps": []
+}

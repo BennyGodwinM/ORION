@@ -1,0 +1,820 @@
+{
+  "feature_id": "04",
+  "feature_file": "04-run-control.feature.md",
+  "generator": "haiku-sub-agent via /peak-workflow:capture-requirements",
+  "requirements": [
+    {
+      "id": "TOR-04-alxx3vv",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Live monitoring of solver progress is part of the run-control scope and needs to keep pace with each iteration."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 9,
+            "paraphrase": "During a run the engineer sees the residual plot grow with each solver iteration."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-J9U9MFT",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Run control includes stop and restart, so stopping must leave the case in a state that can continue later."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 9,
+            "paraphrase": "The Stop control during a run ends the solver and keeps the run available to resume."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-TOXhzlQ",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "A steady RANS run must finish with a clear converged state, which is the end-to-end result the MVP solver goal describes."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 10,
+            "paraphrase": "When residuals fall below the convergence criterion, the run is marked converged and post-processing opens."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-g5MAzhl",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Run control includes failure diagnosis with a named cause, so an unexpected stop must say what happened."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 9,
+            "paraphrase": "If the solver dies while the engineer is watching, the run screen must explain the cause and offer a retry."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-62vW5Nx",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Live monitoring starts from the run screen, which must guide a user who has not started anything yet."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 9,
+            "paraphrase": "Before any run exists, the run screen offers a clear way to start one."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-5XAwmFI",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The headless scenario expects overnight runs to look the same in the GUI the next morning, so every run must appear in one history with its own log."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S6",
+            "step": 5,
+            "paraphrase": "The next morning the engineer opens the project and finds all the scripted runs listed with their logs, as if they had been run interactively."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-QSCqMYm",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The overnight-batch scenario starts from a script that defines a base case and a parameter sweep, which the tool must expand into separate case variants."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S6",
+            "step": 1,
+            "paraphrase": "The engineer launches the headless tool from a terminal with a sweep file as input."
+          },
+          {
+            "scenario": "S6",
+            "step": 2,
+            "paraphrase": "The tool checks the script and writes one case folder per parameter combination before queuing them."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-UKZ58Gn",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "An unattended batch must keep going when one case fails, which is what lets the engineer trust a run started before bed."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S6",
+            "step": 2,
+            "paraphrase": "The batch runs a limited number of cases at once, set by a configured concurrency limit."
+          },
+          {
+            "scenario": "S6",
+            "step": 3,
+            "paraphrase": "A single failing case is recorded but does not stop the rest of the queue."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-dOtQK8Z",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The overnight scenario needs the exit status to separate a finished batch from one with a failed, timed-out or cancelled case and from a broken invocation, so automation sees a stopped case while solver convergence does not change the status."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S6",
+            "step": 4,
+            "paraphrase": "The process succeeds when all cases finish, even unconverged ones; it exits 1 when a case failed, timed out or was cancelled, and 2 on an invalid invocation."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-PAzJ5Rl",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Live Monitoring includes force coefficients alongside residuals, so the run screen must chart them as the solver advances."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 9,
+            "paraphrase": "While the solver iterates, the engineer watches the force history grow on the run screen alongside the residual plot."
+          },
+          {
+            "scenario": "§3",
+            "step": null,
+            "paraphrase": "The proposed system streams forces and residuals into the application during the run, so the user never has to parse solver log files by hand."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-vLvHbD1",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The MVP solver goal needs a run to end in a clearly converged state, and a monitored force quantity can serve as that end condition alongside residuals."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 10,
+            "paraphrase": "The engineer sees the run marked Converged once the stopping criterion is met, with the criterion named so the result can be trusted."
+          },
+          {
+            "scenario": "§7",
+            "step": null,
+            "paraphrase": "Run control includes stopping a run in a state that can be resumed later, which this convergence stop must preserve."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-RGQuJRC",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Run Control includes parallel decomposition, which requires the user to choose a core count and the tool to split, run, and reassemble the case."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§7",
+            "step": null,
+            "paraphrase": "The functional summary lists parallel decomposition as a run-control function, so the core count and reconstruction behaviour belong to that function."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-pSBKRkN",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§3 — Target Users",
+            "paraphrase": "Students and new OpenFOAM users need a guided, discoverable screen instead of command-line setup, so installations at the standard locations should be found and listed without the user typing a path."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§6",
+            "step": null,
+            "paraphrase": "The WSL2 bridge is the external link to the OpenFOAM process, so the app must know which distribution and standard-location installations it can reach before any run starts."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-tELvvgt",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§9 — Design Direction",
+            "paraphrase": "The power-user design relies on a discoverable command surface, so Settings must be reachable from the File menu. The entry shows no shortcut, since Windows has no standard one for Settings."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§4",
+            "step": null,
+            "paraphrase": "A user looking for the installation setting checks the File menu first, so the menu item should be there and say exactly what it opens."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-WjjeUwT",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The MVP expects the tool to stay dependable across sessions, so a saved installation choice must survive a restart and not have to be re-selected."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§6",
+            "step": null,
+            "paraphrase": "Every later run is driven through the WSL2 bridge, so the saved choice determines which OpenFOAM installation each run uses after the app is relaunched."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-YpbpMsh",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The MVP solver goal requires a steady RANS run to work end to end, so the installation chosen for meshing and solving must be the one that actually runs the case."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "When the engineer clicks Mesh on the Mesh Workspace, the mesher must run on the installation chosen in Settings."
+          },
+          {
+            "scenario": "S1",
+            "step": 9,
+            "paraphrase": "The live solver run on Run & Monitoring must use the same chosen installation, so the monitored residuals come from the expected OpenFOAM version."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-MVwrYN1",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The headless overnight scenario expects scripted runs to match interactive ones, so when no installation option is given, the headless tool must use the same chosen OpenFOAM installation as the GUI."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S6",
+            "step": 1,
+            "paraphrase": "The engineer launches the headless tool from a terminal with no screen to pick an installation, so with no installation option given, the script run must honour the saved choice."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-FYjFDY2",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The goal of zero manual file edits from geometry to result means one case definition must run on either supported version and give the same result as that case run by hand with the version's own solver, so switching version must not require hand-editing."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 8,
+            "paraphrase": "The engineer sets the case up once in the wizard and expects that same setup to run on whichever supported installation is chosen."
+          },
+          {
+            "scenario": "§8",
+            "step": null,
+            "paraphrase": "Both OpenFOAM v2406 and OpenFOAM 11 are supported, with the case writer handling dictionary syntax differences for each version."
+          }
+        ],
+        "claude_md": []
+      },
+      "rationale": "Supersedes TOR-04-LTsOl3C (CR-uxbPk3r): the app meshes imported geometry with snappyHexMesh and writes its own schemes, so it cannot reproduce a tutorial's hand-built mesh, and OpenFOAM 11's incompressibleFluid/pitzDaily tutorial is transient; the comparison is now the same case run by hand with each version's own solver."
+    },
+    {
+      "id": "TOR-04-egM57yq",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§2 — Problem Statement",
+            "paraphrase": "Setup problems that only surface late waste time, so when a distribution has no OpenFOAM installation the screen must say what is missing and offer a Refresh path once one is installed."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§3",
+            "step": null,
+            "paraphrase": "A precondition that can be checked up front must be reported with a specific, actionable message, so the engineer knows what to install and what to do next."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-Vu65wfm",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§3 — Target Users",
+            "paraphrase": "Students and new OpenFOAM users should not need to know where an installation lives, so the app lets them pick its folder through a native dialog and reads the distribution and Linux path from that choice."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§6",
+            "step": null,
+            "paraphrase": "The OpenFOAM process is reached through the WSL2 bridge, so an installation outside the standard locations must still be usable once its folder is mapped to a Linux path inside the distribution."
+          },
+          {
+            "scenario": "§3",
+            "step": null,
+            "paraphrase": "Invalid input must be caught at the point of entry with a specific, actionable message, so a bad folder is rejected before any later step is affected."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-bUeOlDv",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§3 — Target Users",
+            "paraphrase": "A new user with a single installation should not need to open Settings at all; detecting it at startup or on Refresh and choosing it lets meshing and headless runs simply work."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§6",
+            "step": null,
+            "paraphrase": "When an installation is detected at startup or on Refresh, the WSL2 bridge can use it straight away, so the engineer does not have to visit Settings before meshing or a headless run."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-YAONFMQ",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§3 — Target Users",
+            "paraphrase": "Students and new users install OpenFOAM at their own pace, so the screen should pick up a newly added installation on Refresh rather than requiring a restart."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§4",
+            "step": null,
+            "paraphrase": "A new user who has just installed a second version asks what to do next, so Refresh is the visible way to make it available."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-N2PnXRl",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§2 — Problem Statement",
+            "paraphrase": "Mistakes that only surface after a solver starts waste time, so a folder with no etc/bashrc is refused at selection, with the fix named."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§3",
+            "step": null,
+            "paraphrase": "Anything that can be checked before an action starts must block with a specific, actionable message, so a folder without etc/bashrc is refused and the fix is named."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-jhW5K1V",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The meshing wrappers receive a user-chosen installation path, so the path must reach the WSL2 shell literally and never be executed as commands, whatever the meshing outcome."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§6",
+            "step": null,
+            "paraphrase": "A folder name containing shell syntax must be passed through the WSL2 bridge as a literal argument, so no side effect can occur whether or not meshing succeeds."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-b7idm8a",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "An automation engineer may run a specific version from one script without changing GUI settings, so an explicit installation option on the headless tool must override the saved choice."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S6",
+            "step": 1,
+            "paraphrase": "The engineer names the base case and sweep at the terminal, optionally with an installation option, so the script can target a specific version."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-xubz6h0",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The overnight scenario separates a finished batch from a broken invocation, so a mistyped installation name is an invocation error, not a solver outcome."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S6",
+            "step": 4,
+            "paraphrase": "A non-existent installation named on the command line is an invocation error, so the process exits with status 2 and starts nothing, following the project exit-code convention."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-LbVVre3",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "An unattended run with several installations present and none picked must fail at start rather than guess a version and run anyway."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S6",
+            "step": 4,
+            "paraphrase": "With several installations found, none chosen, and no installation option given, this is a setup error: the process exits with status 1, starts nothing, and follows the project exit-code convention."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-uNb7Htu",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "A saved installation that has since been removed must not let an overnight batch run silently, so the batch stops at start and says which installation is missing."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S6",
+            "step": 4,
+            "paraphrase": "A saved installation that no longer exists is a setup error, so the process exits with status 1 and starts nothing, per the project exit-code convention."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-AIcOrC3",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§3 — Target Users",
+            "paraphrase": "A new user without WSL2 needs to know what to install first, so the screen names the missing distribution and the next step."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§8",
+            "step": null,
+            "paraphrase": "WSL2 with Ubuntu is required for the real OpenFOAM backend, so the screen must say clearly when no distribution is present."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-b66ezBU",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The MVP gates work before an expensive step, and the same applies when several installations exist and none has been picked: meshing must not start."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "When the engineer clicks Mesh while several installations exist and none is picked, meshing stays stopped and the screen points to Settings with an action to open it."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-WPrADCJ",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§3 — Target Users",
+            "paraphrase": "A student or new user who hits a setup error needs a direct route to the fix, so every error naming Settings > OpenFOAM should carry an action that opens it."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§4",
+            "step": null,
+            "paraphrase": "A new user who is shown an error asks what to do next, so the error should carry an action that opens Settings directly."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-ADOwizv",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§3 — Target Users",
+            "paraphrase": "A new user may pick a Windows folder out of habit, so the screen refuses it and names the WSL2 network path form that is needed."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§6",
+            "step": null,
+            "paraphrase": "The OpenFOAM process runs only inside a WSL2 distribution, so a Windows-side folder cannot be used and the bridge needs a path under the distribution."
+          },
+          {
+            "scenario": "§3",
+            "step": null,
+            "paraphrase": "A folder that fails a check made at entry must be refused with a specific, actionable message, so the engineer knows the path form to choose instead."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-RwbAli4",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The MVP solver family must not start a run when no OpenFOAM installation exists at all, so a solver run is refused and the path to adding one is named."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 9,
+            "paraphrase": "When the engineer clicks Run and no installation exists in any distribution, no solver starts and the screen points to Settings with an action to add one."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-8860YfY",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "An overnight batch with no OpenFOAM installation anywhere must fail at start and say so, so an unattended run is never wasted on a missing installation."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S6",
+            "step": 4,
+            "paraphrase": "With no installation found in any distribution, this is a setup error: the process exits with status 1, starts nothing, and names the fix, per the project exit-code convention."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-oIYjuop",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "Meshing must be gated before the expensive step, so with no installation anywhere the mesher is refused and the screen names how to add one."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "When the engineer clicks Mesh and no installation exists in any distribution, meshing stays stopped and the screen points to Settings with an action to add one."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-Dlcn7iN",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "A solver run must not start on a guessed OpenFOAM version when several are installed, so the solver waits for an explicit choice."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 9,
+            "paraphrase": "When the engineer clicks Run while several installations exist and none is picked, no solver starts and the screen points to Settings with an action to choose one."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-wjEjkTu",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§2 — Problem Statement",
+            "paraphrase": "Results are only useful if the engineer knows which solver produced them, so a chosen installation that has vanished must be named as missing rather than silently replaced by another version."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§3",
+            "step": null,
+            "paraphrase": "Every check that can catch a problem before it causes harm must report it with a specific message, so a missing installation is named instead of being quietly switched."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-GAvLFt0",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The MVP gates work before an expensive step, so a meshing or solver run must not start on a chosen installation that has been removed, and the way to choose another must be shown."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "When the engineer clicks Mesh and the chosen installation has been removed, meshing stays stopped and the screen offers an action to choose another."
+          },
+          {
+            "scenario": "S1",
+            "step": 9,
+            "paraphrase": "When the engineer clicks Run and the chosen installation has been removed, no solver starts and the same action to choose another is offered."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-04-3mOGcaL",
+      "rationale": "Restores RUN-04.1 pitzDaily coverage after CR-uxbPk3r superseded TOR-04-LTsOl3C with a comparison against an app-written case; requested by the PM review of PR #78 (epic 5VCJdAl).",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "An unattended headless batch must leave the same inspectable project state as an interactive run, so a scripted pitzDaily run is checked against a hand-run tutorial on each supported version."
+          },
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The zero-manual-edit goal requires results that agree with a manual OpenFOAM run within solver tolerance, which the tutorial comparison tests directly for each version."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S6",
+            "step": 1,
+            "paraphrase": "The automation engineer starts a headless script run from a terminal with a chosen OpenFOAM installation and no GUI, so the tutorial case runs through that scripted path."
+          },
+          {
+            "scenario": "S6",
+            "step": 4,
+            "paraphrase": "A headless run must exit 0 when its cases complete, so a passing scripted run on each version can be read as a success."
+          },
+          {
+            "scenario": "S6",
+            "step": 5,
+            "paraphrase": "Scripted runs must match interactive ones in what can be inspected afterwards, and the field comparison against a hand-run tutorial checks that at the level of the solution fields."
+          },
+          {
+            "scenario": "S4",
+            "step": 5,
+            "paraphrase": "A credibility record needs a validation basis built from a reference case with a stated tolerance, which this pitzDaily comparison supplies for each supported version."
+          },
+          {
+            "scenario": "§8",
+            "step": null,
+            "paraphrase": "The product supports both OpenFOAM v2406 and OpenFOAM 11, so each version needs its own verified run path and the tutorial check is applied to each separately."
+          }
+        ],
+        "claude_md": []
+      }
+    }
+  ],
+  "coverage_gaps": []
+}

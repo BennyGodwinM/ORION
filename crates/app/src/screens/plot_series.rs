@@ -1,0 +1,293 @@
+//! MON-09: the monitoring plots' cached, decimated series.
+//!
+//! Before this, every frame rebuilt every residual line from every sample the run had produced
+//! (and walked every sample twice more to list the fields), so the work per frame grew with the
+//! run's length: a long run plotting 20 variables spent most of a core redrawing points that do
+//! not fit on screen. Now each new sample is appended once to a per-field series, and the plot
+//! draws a decimated copy of each series — at most `MAX_PLOTTED_POINTS` points per line, keeping
+//! each bucket's minimum and maximum so spikes stay visible — rebuilt only when samples arrive.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The most points one plotted line holds (two per bucket: its minimum and maximum).
+pub const MAX_PLOTTED_POINTS: usize = 2000;
+
+/// Reduces `points` (sorted by x) to at most `max` points: the points are cut into `max / 2`
+/// equal-count buckets and each bucket keeps its lowest and highest point, in x order. The
+/// first and last points are always kept.
+pub fn decimate(points: &[[f64; 2]], max: usize) -> Vec<[f64; 2]> {
+    let max = max.max(4);
+    if points.len() <= max {
+        return points.to_vec();
+    }
+    let buckets = (max - 2) / 2;
+    let inner = &points[1..points.len() - 1];
+    let mut out = Vec::with_capacity(max);
+    out.push(points[0]);
+    for b in 0..buckets {
+        let start = b * inner.len() / buckets;
+        let end = ((b + 1) * inner.len() / buckets).max(start + 1);
+        let chunk = &inner[start..end.min(inner.len())];
+        let (mut lo, mut hi) = (0, 0);
+        for (i, p) in chunk.iter().enumerate() {
+            if p[1] < chunk[lo][1] {
+                lo = i;
+            }
+            if p[1] > chunk[hi][1] {
+                hi = i;
+            }
+        }
+        let (a, b) = if lo <= hi { (lo, hi) } else { (hi, lo) };
+        out.push(chunk[a]);
+        if b != a {
+            out.push(chunk[b]);
+        }
+    }
+    out.push(points[points.len() - 1]);
+    out
+}
+
+/// MON-02: the residual plot's vertical axis is logarithmic. egui_plot has no log axis, so the
+/// plot draws `log10(residual)` and labels the axis and the cursor with the real values.
+/// A residual that is zero, negative or not finite has no place on a log axis and is left out.
+pub fn to_log10(points: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    points
+        .iter()
+        .filter(|p| p[1].is_finite() && p[1] > 0.0)
+        .map(|p| [p[0], p[1].log10()])
+        .collect()
+}
+
+/// The residual a log-axis position stands for.
+pub fn from_log10(log_value: f64) -> f64 {
+    10f64.powf(log_value)
+}
+
+/// The label of a log-axis grid line: a power of ten (`1e-3`) on whole decades, nothing between.
+pub fn log_tick_label(log_value: f64) -> String {
+    let rounded = log_value.round();
+    if (log_value - rounded).abs() > 1e-9 {
+        return String::new();
+    }
+    format!("1e{}", rounded as i64)
+}
+
+/// Grid lines of a log axis: one per whole decade in `[min, max]`, thinned to at most about 12.
+pub fn log_decade_marks(min: f64, max: f64) -> Vec<egui_plot::GridMark> {
+    if !(min.is_finite() && max.is_finite()) || max < min {
+        return Vec::new();
+    }
+    let lo = min.ceil() as i64;
+    let hi = max.floor() as i64;
+    let span = (hi - lo).max(0) as u64;
+    let step = (span / 12 + 1) as i64;
+    (lo..=hi)
+        .filter(|d| d.rem_euclid(step) == 0)
+        .map(|d| egui_plot::GridMark {
+            value: d as f64,
+            step_size: step as f64,
+        })
+        .collect()
+}
+
+/// MON-02/MON-11: the hover read-out of a residual-plot point: the field, the iteration and the
+/// residual itself (not its logarithm).
+pub fn residual_cursor_label(field: &str, iteration: f64, log_value: f64) -> String {
+    let value = from_log10(log_value);
+    if field.is_empty() {
+        format!("Iteration {iteration:.0}\nResidual {value:.4e}")
+    } else {
+        format!("{field}\nIteration {iteration:.0}\nResidual {value:.4e}")
+    }
+}
+
+/// One run's residual series, appended to as samples arrive.
+#[derive(Clone, Debug, Default)]
+pub struct ResidualSeries {
+    /// How many samples have been appended.
+    seen: usize,
+    /// The first sample's iteration, to notice a different run's samples.
+    first_iteration: Option<u32>,
+    /// Every field's full series (iteration, residual).
+    full: BTreeMap<String, Vec<[f64; 2]>>,
+    /// Every field's decimated series, as last drawn.
+    plotted: BTreeMap<String, Vec<[f64; 2]>>,
+    /// Whether `plotted` is behind `full`.
+    stale: bool,
+}
+
+impl ResidualSeries {
+    /// Brings the series up to date with `samples` — the run's samples so far. Only samples not
+    /// seen yet are read; a different (or restarted) run's samples start the series again.
+    pub fn sync(&mut self, samples: &[run_control::residual::ResidualSample]) {
+        let first = samples.first().map(|s| s.iteration);
+        if samples.len() < self.seen || first != self.first_iteration {
+            *self = Self::default();
+            self.first_iteration = first;
+        }
+        for sample in &samples[self.seen..] {
+            for (field, residual) in &sample.fields {
+                self.full
+                    .entry(field.clone())
+                    .or_default()
+                    .push([sample.iteration as f64, *residual]);
+            }
+            self.stale = true;
+        }
+        self.seen = samples.len();
+        if self.stale {
+            self.plotted = self
+                .full
+                .iter()
+                .map(|(field, points)| (field.clone(), decimate(points, MAX_PLOTTED_POINTS)))
+                .collect();
+            self.stale = false;
+        }
+    }
+
+    /// Every field any sample had.
+    pub fn fields(&self) -> BTreeSet<String> {
+        self.full.keys().cloned().collect()
+    }
+
+    /// The decimated points drawn for `field`.
+    pub fn plotted(&self, field: &str) -> &[[f64; 2]] {
+        self.plotted.get(field).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    /// Every point kept for `field` (not decimated).
+    pub fn full(&self, field: &str) -> &[[f64; 2]] {
+        self.full.get(field).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    /// The bytes the series hold (for the MON-09 memory budget).
+    pub fn memory_bytes(&self) -> usize {
+        let points: usize = self
+            .full
+            .values()
+            .chain(self.plotted.values())
+            .map(|v| v.capacity() * std::mem::size_of::<[f64; 2]>())
+            .sum();
+        points + (self.full.len() + self.plotted.len()) * 64
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use run_control::residual::ResidualSample;
+
+    fn sample(iteration: u32, fields: usize) -> ResidualSample {
+        ResidualSample {
+            iteration,
+            fields: (0..fields)
+                .map(|f| (format!("f{f}"), 1.0 / (iteration as f64 + f as f64 + 1.0)))
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn test_mon_02_log_axis_round_trips_every_value_and_skips_non_positive() {
+        let points = vec![
+            [1.0, 1.0],
+            [2.0, 1e-3],
+            [3.0, 0.0],
+            [4.0, -1.0],
+            [5.0, 2.5e-7],
+        ];
+        let log = to_log10(&points);
+        assert_eq!(
+            log.len(),
+            3,
+            "zero and negative residuals have no log position"
+        );
+        for (raw, logged) in [points[0], points[1], points[4]].iter().zip(&log) {
+            assert_eq!(raw[0], logged[0]);
+            let back = from_log10(logged[1]);
+            assert!(
+                ((back - raw[1]) / raw[1]).abs() < 1e-12,
+                "{back} vs {}",
+                raw[1]
+            );
+        }
+    }
+
+    #[test]
+    fn test_mon_02_log_axis_labels_whole_decades_only() {
+        assert_eq!(log_tick_label(-3.0), "1e-3");
+        assert_eq!(log_tick_label(0.0), "1e0");
+        assert_eq!(log_tick_label(-2.5), "");
+        let marks = log_decade_marks(-6.3, 0.2);
+        let values: Vec<f64> = marks.iter().map(|m| m.value).collect();
+        assert_eq!(values, vec![-6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0]);
+        assert!(log_decade_marks(-300.0, 0.0).len() <= 13);
+        assert!(log_decade_marks(f64::NAN, 0.0).is_empty());
+    }
+
+    #[test]
+    fn test_mon_11_cursor_label_shows_the_stored_residual() {
+        let label = residual_cursor_label("Ux", 42.0, (3.25e-5f64).log10());
+        assert_eq!(label, "Ux\nIteration 42\nResidual 3.2500e-5");
+    }
+
+    #[test]
+    fn test_decimate_keeps_ends_spikes_and_bound() {
+        let mut points: Vec<[f64; 2]> = (0..100_000).map(|i| [i as f64, 1.0]).collect();
+        points[54_321][1] = 50.0;
+        points[77_777][1] = -3.0;
+        let out = decimate(&points, MAX_PLOTTED_POINTS);
+        assert!(out.len() <= MAX_PLOTTED_POINTS);
+        assert_eq!(out[0], points[0]);
+        assert_eq!(*out.last().unwrap(), points[99_999]);
+        assert!(out.contains(&[54_321.0, 50.0]));
+        assert!(out.contains(&[77_777.0, -3.0]));
+        assert!(out.windows(2).all(|w| w[0][0] < w[1][0]), "x order kept");
+        // Short series are drawn as they are.
+        assert_eq!(
+            decimate(&points[..10], MAX_PLOTTED_POINTS),
+            points[..10].to_vec()
+        );
+    }
+
+    #[test]
+    fn test_sync_appends_only_new_samples_and_resets_for_a_new_run() {
+        let mut series = ResidualSeries::default();
+        let mut samples: Vec<ResidualSample> = (1..=3).map(|i| sample(i, 2)).collect();
+        series.sync(&samples);
+        assert_eq!(series.full("f0").len(), 3);
+        samples.push(sample(4, 3));
+        series.sync(&samples);
+        assert_eq!(series.full("f0").len(), 4);
+        assert_eq!(series.full("f2"), &[[4.0, 1.0 / 7.0]]);
+        assert_eq!(series.fields().len(), 3);
+        // Another run (resumed from iteration 100): the old points are dropped.
+        let other: Vec<ResidualSample> = (100..=101).map(|i| sample(i, 1)).collect();
+        series.sync(&other);
+        assert_eq!(series.full("f0").len(), 2);
+        assert!(series.full("f2").is_empty());
+    }
+
+    /// MON-09: 20 variables over a long run (100,000 iterations — more than a 1-hour run
+    /// produces) stay within the plot's bounds: at most 2,000 points per drawn line, and the
+    /// cached series well under the 200 MB budget.
+    #[test]
+    fn test_mon09_twenty_variables_long_run_stays_bounded() {
+        let mut series = ResidualSeries::default();
+        let mut samples = Vec::new();
+        for chunk in 0..10 {
+            for i in 0..10_000 {
+                samples.push(sample(chunk * 10_000 + i + 1, 20));
+            }
+            series.sync(&samples);
+        }
+        for field in series.fields() {
+            assert!(series.plotted(&field).len() <= MAX_PLOTTED_POINTS);
+            assert_eq!(series.full(&field).len(), 100_000);
+        }
+        assert!(
+            series.memory_bytes() < 50 * 1024 * 1024,
+            "{}",
+            series.memory_bytes()
+        );
+    }
+}

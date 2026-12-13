@@ -1,0 +1,23 @@
+id = "CR-uPCg8Rh"
+date = 2026-11-22
+kind = "supersede"
+title = "Force Breakdown totals require force and moment monitoring to be on"
+reason = """
+Issue #39 makes force and moment monitoring an explicit Case Setup choice (TOR-03-U7VCOFp), off until the user switches it on, so the walkthrough in ConOps S1 step 8 still reaches Solve. With it off no forces function object is written, so "a converged run with the wall patches" no longer guarantees a forces output to report. The successor requires the run to have been solved with monitoring on and reports moments about the moment centre set in Case Setup (PHY-20, PST-08); the off case gets its own empty state (TOR-05-38fDxPS)."""
+approved_via = "docs-branch"
+approved_by = "BennyGodwinM"
+refs = ["issue #39", "PR #61", "epic QS1WSmb"]
+keywords = ["force breakdown", "force and moment monitoring", "forces function object", "moment centre", "opt-in"]
+
+[[changes]]
+tor = "TOR-05-2qbyXRx"
+feature_file = "05-post-processing.feature.md"
+fingerprint = "f0e3500081b9"
+successors = ["TOR-05-vVxfHwY"]
+traced_to = ["vision §5 — Goals & Success Criteria (MVP)", "conops §7"]
+text = """
+Scenario: [TOR-05-2qbyXRx] Post-Processing shall report force and moment totals for each named patch and for the whole model, split into pressure and viscous parts
+    Given a converged run with the wall patches "wing" and "fuselage", open in Post-Processing (S-05)
+    When the user opens the Force Breakdown table
+    Then the table should list "wing", "fuselage", and "Total", each with pressure, viscous, and total force components and moments about the project moment centre
+    And each value should equal the matching value in the case's forces output within 0.01 percent"""

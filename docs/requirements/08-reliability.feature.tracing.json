@@ -1,0 +1,266 @@
+{
+  "feature_id": "08",
+  "feature_file": "08-reliability.feature.md",
+  "generator": "haiku-sub-agent via /peak-workflow:capture-requirements",
+  "requirements": [
+    {
+      "id": "TOR-08-EV9wIAO",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Autosave is part of the project-management scope and addresses the absence of any automatic protection for unsaved setup work."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 1,
+            "paraphrase": "While the engineer edits boundary conditions, the product quietly saves in the background on a regular interval."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-08-fGp7jsF",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Autosave protects unsaved setup work without ever replacing what the engineer chose to save (REL-01, REL-02)."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 1,
+            "paraphrase": "While the engineer edits, background copies of the unsaved work are kept so a crash costs at most a minute."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-08-9pSr1Ek",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The crash-recovery scenario starts with the product noticing an unclean shutdown and offering recovery promptly after relaunch."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 3,
+            "paraphrase": "On relaunch the recovery prompt appears quickly so the engineer knows recovery is possible."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-08-jXiRL4l",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The no-lost-work goal caps the loss from a crash at a short window of edits, which this requirement sets as one minute."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 5,
+            "paraphrase": "After clicking Recover the project comes back close to its pre-crash state, with at most the last minute of edits missing."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-08-LkkHBWw",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The crash scenario promises a visible, bounded loss, so anything that could not be restored must be named to the user."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 6,
+            "paraphrase": "Once recovery finishes, a banner states what, if anything, was not restored."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-08-YN7t1Kz",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Create, save, and open are the core project-management capabilities, and a saved project must reopen exactly as it was."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": null,
+            "paraphrase": "The outcome of a first solve is a case file that reproduces the result, which requires that saving and reopening loses nothing."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-08-gt80cPn",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Project management includes knowing when work is unsaved and never losing it by closing or switching (BAS-02)."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 1,
+            "paraphrase": "Before leaving a project with unsaved edits the engineer is asked whether to save them."
+          }
+        ],
+        "claude_md": [
+          "UX Baseline — Destructive actions: Cancel is the default and Escape cancels"
+        ]
+      }
+    },
+    {
+      "id": "TOR-08-iKPL4lA",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Project management includes New, Open, Save, Save As and Close (BAS-01)."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 1,
+            "paraphrase": "The engineer branches a study by saving the project under a new name and carries on in the copy."
+          }
+        ],
+        "claude_md": [
+          "UX Baseline — Progress feedback: over 1 s shows progress, over 10 s can be cancelled"
+        ]
+      }
+    },
+    {
+      "id": "TOR-08-DCa18VD",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Undo and redo are part of the project-management scope, and stepping back and forth must restore exact prior states."
+          }
+        ],
+        "conops": [],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-08-4IgNFBl",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The no-lost-work goal is measured against simulated power cuts during saves, and this requirement is that test standard for save integrity."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 2,
+            "paraphrase": "A sudden power loss must not leave the project file half-written, so the next launch still has a usable project."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-08-HqCeiax",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Project locking is part of the MVP project-management scope, and a locked run must be protected from being altered."
+          }
+        ],
+        "conops": [],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-08-UzI6Vgm",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Autosave is part of the project-management scope, and letting the engineer choose its interval tunes that protection to the pace of their editing."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 1,
+            "paraphrase": "Autosave runs quietly in the background while the engineer edits, and this setting controls how often it fires and keeps that choice across a restart."
+          }
+        ],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Undo",
+            "paraphrase": "Autosave is what keeps unsaved edits and form input across an accidental reload, and this requirement sets how often that protection runs."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-08-etZNIuv",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Because autosave is in MVP project-management scope, an invalid interval that would silently break background saving must be turned away at entry."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 1,
+            "paraphrase": "The background save cadence the engineer relies on must be a valid whole-second value, so a bad entry is refused instead of stored."
+          }
+        ],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Forms",
+            "paraphrase": "A rejected interval is reported as text beside its field with the problem and fix named, and focus moves to that field, as the forms convention requires."
+          }
+        ]
+      }
+    }
+  ],
+  "coverage_gaps": [
+    {
+      "gap_type": "uncovered_source",
+      "source_type": "vision_goal",
+      "source_ref": "§5 — Goals & Success Criteria (MVP): Signed, installable, recoverable",
+      "note": "Only the recoverable part is traced here. Detecting a corrupted project file on open is not a TOR in any feature file, and code signing and clean-install behavior are not covered by any feature file."
+    }
+  ]
+}

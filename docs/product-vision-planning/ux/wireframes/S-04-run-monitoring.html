@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S-04 Run & Monitoring — wireframe</title>
+<style>
+  :root { --ink: #222; --mid: #777; --line: #999; --fill: #f2f2f2; --paper: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; font-size: 14px; color: var(--ink); background: var(--paper); }
+  .wf-header { padding: 8px 16px; border-bottom: 2px solid var(--ink); }
+  .menubar { display: flex; gap: 16px; padding: 4px 16px; background: var(--fill); border-bottom: 1px solid var(--line); font-size: 13px; }
+  .switcher { display: flex; gap: 8px; padding: 8px 16px; border-bottom: 1px dashed var(--line); }
+  .switcher button { font: inherit; padding: 4px 10px; background: var(--paper); border: 1px solid var(--ink); cursor: pointer; }
+  .switcher button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .chrome { position: relative; }
+  .clabel { position: absolute; top: 2px; right: 8px; font-size: 10px; color: var(--mid); text-transform: uppercase; letter-spacing: .05em; }
+  .app-header { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .app-header .brand { font-weight: bold; }
+  .app-header nav { display: flex; gap: 4px; }
+  .app-header .spacer { flex: 1 1 auto; }
+  .app-header a, .app-header button { font: inherit; color: var(--ink); border: 1px solid var(--ink); background: var(--fill); padding: 3px 8px; text-decoration: none; cursor: pointer; }
+  .app-header nav a[aria-current="page"] { background: var(--ink); color: var(--paper); }
+  .menu-trigger { display: none; }
+  .app-footer { padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mid); }
+  main { padding: 0 16px 8px; }
+  .state { display: none; padding: 8px 0; }
+  .state.active { display: block; }
+  .region { position: relative; border: 2px dashed var(--line); padding: 16px 12px 12px; margin: 12px 0; min-height: 48px; }
+  .region > .label { position: absolute; top: -9px; left: 8px; padding: 0 4px; background: var(--paper); font-size: 11px; color: var(--mid); text-transform: uppercase; letter-spacing: .05em; }
+  .region button, .region select { font: inherit; color: var(--ink); border: 1px solid var(--ink); background: var(--fill); padding: 4px 10px; margin: 4px 4px 0 0; cursor: pointer; }
+  .placeholder { min-height: 80px; margin: 6px 0; background: repeating-linear-gradient(45deg, var(--fill), var(--fill) 6px, var(--paper) 6px, var(--paper) 12px); }
+  .muted { color: var(--mid); }
+  .page-header { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .page-header h1 { font-size: 18px; margin: 0; flex: 1 1 200px; min-width: 0; }
+  .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .meta { color: var(--mid); margin: 8px 0 0; flex: 1 1 100%; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--mid); border-bottom: 2px solid var(--ink); }
+  @media (max-width: 1024px) {
+    .app-header nav { display: none; }
+    .menu-trigger { display: inline-block; }
+    .page-header { flex-direction: column; }
+    .page-actions { width: 100%; flex-direction: column; align-items: stretch; }
+    table, tbody, tr, td { display: block; }
+    thead { display: none; }
+    tr { border-bottom: 2px solid var(--ink); padding: 8px 0; }
+    td { border: 0; padding: 2px 0; }
+    td::before { content: attr(data-th) ": "; color: var(--mid); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .wf-footer { padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mid); }
+</style>
+</head>
+<body>
+<header class="wf-header"><strong>S-04 — Run &amp; Monitoring</strong> &middot; Serves S1.9-S1.10, S6.5 &middot; Entry: Workflow bar "Run &amp; Monitor" tab; "Solve" on S-03</header>
+<nav class="menubar" aria-label="Application menu (mock)"><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span></nav>
+<div class="switcher" role="group" aria-label="Screen state">
+  <button type="button" data-state="loading" aria-pressed="false">Loading</button>
+  <button type="button" data-state="empty" aria-pressed="false">Empty</button>
+  <button type="button" data-state="error" aria-pressed="false">Error</button>
+  <button type="button" data-state="populated" aria-pressed="true">Populated</button>
+</div>
+<div class="chrome"><span class="clabel">App header</span>
+  <header class="app-header">
+    <span class="brand">ORION</span>
+    <nav aria-label="Workflow bar">
+      <a href="#">Geometry</a><a href="#">Mesh</a><a href="#">Case Setup</a>
+      <a href="#" aria-current="page">Run &amp; Monitor</a><a href="#">Post-Processing</a><a href="#">History &amp; Trust</a>
+    </nav>
+    <span class="spacer"></span>
+    <button type="button" class="menu-trigger" aria-label="Open workflow menu">&#8801;</button>
+    <button type="button">ORION v0.1.0</button>
+  </header>
+</div>
+<main>
+  <section class="state" id="state-loading" aria-label="Loading state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span><div class="page-header"><h1>Run &amp; Monitoring</h1></div></div>
+    <div class="region" data-component="Card"><span class="label">Run — loading</span><p class="muted" role="status">Starting solver…</p></div>
+  </section>
+  <section class="state" id="state-empty" aria-label="Empty state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span>
+      <div class="page-header"><h1>Run &amp; Monitoring</h1><div class="page-actions"><button type="button">Run</button></div></div>
+    </div>
+    <div class="region" data-component="Card"><span class="label">Run — empty</span><p><strong>No run started yet.</strong></p><button type="button">Run</button></div>
+  </section>
+  <section class="state" id="state-error" aria-label="Error state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span><div class="page-header"><h1>Run &amp; Monitoring</h1></div></div>
+    <div class="region" data-component="Toast"><span class="label">Run — error</span>
+      <p role="alert">The solver process stopped unexpectedly: WSL2 distribution became unreachable. Open Settings &gt; OpenFOAM to check the distribution.</p>
+      <button type="button">Retry</button>
+    </div>
+  </section>
+  <section class="state active" id="state-populated" aria-label="Populated state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span>
+      <div class="page-header">
+        <h1>Run &amp; Monitoring</h1>
+        <div class="page-actions"><select><option>4 cores</option></select><button type="button">Stop</button></div>
+        <p class="meta">Iteration 842 &middot; Status: Converging</p>
+      </div>
+    </div>
+    <div class="region" data-component="Card"><span class="label">Live Residual Plot</span>
+      <div class="placeholder"></div>
+      <p class="muted">Ux, Uy, Uz, p, k, omega — updating every iteration</p>
+    </div>
+    <div class="region" data-component="Table"><span class="label">Run History</span>
+      <table>
+        <thead><tr><th>Run</th><th>Started</th><th>Status</th><th>Source</th></tr></thead>
+        <tbody>
+          <tr><td data-th="Run">Run 21</td><td data-th="Started">Today 09:14</td><td data-th="Status">Converging</td><td data-th="Source">Interactive</td></tr>
+          <tr><td data-th="Run">Run 20</td><td data-th="Started">Yesterday 23:02</td><td data-th="Status">Converged</td><td data-th="Source">Headless (sweep.toml)</td></tr>
+          <tr><td data-th="Run">Run 19</td><td data-th="Started">Yesterday 23:01</td><td data-th="Status">Converged</td><td data-th="Source">Headless (sweep.toml)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<div class="chrome"><span class="clabel">App footer</span><footer class="app-footer">ORION v0.1.0</footer></div>
+<footer class="wf-footer">ConOps steps: S1.9-S1.10, S6.5 &middot; Links to: S-05 Post-Processing &middot; Narrow below 1024px for the collapsed layout. &middot; Low-fidelity planning wireframe.</footer>
+<script>
+  var buttons = document.querySelectorAll('.switcher button');
+  function show(name) {
+    document.querySelectorAll('.state').forEach(function (s) { s.classList.toggle('active', s.id === 'state-' + name); });
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.state === name)); });
+  }
+  buttons.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.state); }); });
+</script>
+</body>
+</html>

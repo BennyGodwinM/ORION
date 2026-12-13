@@ -1,0 +1,131 @@
+{
+  "feature_id": "07",
+  "feature_file": "07-numerical-trust.feature.md",
+  "generator": "haiku-sub-agent via /peak-workflow:capture-requirements",
+  "requirements": [
+    {
+      "id": "TOR-07-NFsnsuB",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The minimal numerical-trust scope includes mesh convergence tooling, which starts by producing the refined meshes a study needs."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S4",
+            "step": 1,
+            "paraphrase": "The engineer starts a convergence study for a case by picking a refinement ratio from a control."
+          },
+          {
+            "scenario": "S4",
+            "step": 2,
+            "paraphrase": "The product creates two extra meshes at that ratio and queues all three runs together."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-07-m4G4lEn",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "A computed grid convergence index is the mesh-convergence measure the MVP commits to, addressing the gap that no tooling reports it today."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S4",
+            "step": 3,
+            "paraphrase": "Once the study finishes, the engineer sees an extrapolated estimate and a convergence index for each quantity of interest."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-07-oj6yD5f",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The trust scenario ends in a verdict against a stated tolerance, and it must also show whether the study is in the asymptotic range."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S4",
+            "step": 4,
+            "paraphrase": "The study summary gives a pass or fail call against the tolerance together with the asymptotic-range check."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-07-96GojK7",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "A reviewer should get a credibility statement rather than a bare number, so every required element appears and any missing one is flagged."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S4",
+            "step": 5,
+            "paraphrase": "The credibility record lists each element of trust and marks any element not performed as not done instead of hiding it."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-07-6iiNBJ9",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The credibility statement must travel with the result into the design-review document, so attaching it to the report is part of the scenario."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S4",
+            "step": 6,
+            "paraphrase": "The engineer attaches the credibility record so it appears in the report preview alongside the exported report."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-07-vX3k9qZ",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Numerical trust in the MVP is limited to convergence tooling, so any cited reference must at least state where its data came from and how close is close enough."
+          },
+          {
+            "section": "§7 — Out of Scope for MVP",
+            "paraphrase": "A full validation library is deferred, so this requirement only covers how a cited reference is displayed and not the library itself."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S4",
+            "step": 5,
+            "paraphrase": "The credibility record names the reference case used for code verification or validation, along with that reference's tolerance."
+          }
+        ],
+        "claude_md": []
+      }
+    }
+  ],
+  "coverage_gaps": []
+}

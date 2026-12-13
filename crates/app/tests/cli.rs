@@ -1,0 +1,844 @@
+use assert_cmd::Command;
+use predicates::prelude::*;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+/// TOR-01-SXtfmvw: The tool shall report its name and semantic version to standard output
+/// when invoked with --version, exiting with code 0.
+#[test]
+fn test_version_flag() {
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("--version")
+        .assert()
+        .success()
+        .stdout(predicate::str::is_match(r"^orion v\d+\.\d+\.\d+\s*$").unwrap());
+}
+
+/// TOR-01-WdZJz4m: The tool shall exit with code 2 on invalid invocation.
+#[test]
+fn test_invalid_flag_exit_code() {
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("--bogus-flag")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("Try 'orion --help' for usage."))
+        // TOR-01-3Vko3rn: the problem is named, not only the usage hint.
+        .stderr(predicate::str::contains(
+            "Error: unknown option '--bogus-flag'.",
+        ));
+}
+
+/// TOR-01-L7NStxy: The application shall emit a log line at startup containing its name and
+/// semantic version.
+#[test]
+fn test_startup_log_line() {
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("self-check-logging")
+        .env("RUST_LOG", "info")
+        .assert()
+        .success()
+        .stderr(predicate::str::is_match(r"ORION v\d+\.\d+\.\d+ starting").unwrap());
+}
+
+/// TOR-01-p7EFKC0: The application shall emit log records at DEBUG, INFO, WARN, and ERROR
+/// levels as human-readable plain text to stderr.
+#[test]
+fn test_log_levels() {
+    let assert = Command::cargo_bin("orion")
+        .unwrap()
+        .arg("self-check-logging")
+        .env("RUST_LOG", "debug")
+        .assert()
+        .success();
+    let output = assert.get_output();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    for level in ["DEBUG", "INFO", "WARN", "ERROR"] {
+        assert!(
+            stderr.lines().any(|line| line.starts_with(level)),
+            "expected a line starting with {level} in stderr: {stderr}"
+        );
+    }
+}
+
+fn unique_temp_dir(label: &str) -> std::path::PathBuf {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static COUNTER: AtomicU32 = AtomicU32::new(0);
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let dir =
+        std::env::temp_dir().join(format!("orion-cli-test-{label}-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+/// A sweep folder holding a base case (`wing-case/`, with the dictionaries the sweep
+/// parameters target), an existing project folder, and `sweep.toml` naming both by relative
+/// path, with one `end_time = <10 * i>` combination per case. Returns (folder, sweep path).
+fn sweep_folder(label: &str, cases: usize, concurrency: usize) -> (PathBuf, PathBuf) {
+    let folder = unique_temp_dir(label);
+    let base_case = folder.join("wing-case");
+    std::fs::create_dir_all(base_case.join("system")).unwrap();
+    std::fs::write(
+        base_case.join("system/controlDict"),
+        "application     simpleFoam;\nstartFrom       latestTime;\nendTime         1000;\n",
+    )
+    .unwrap();
+    stub_backend::fixtures::write_runnable_case_files(&base_case).unwrap();
+    std::fs::create_dir_all(folder.join("project")).unwrap();
+    let sweep_path = folder.join("sweep.toml");
+    let mut file = std::fs::File::create(&sweep_path).unwrap();
+    write!(
+        file,
+        "project = \"project/Wing Study.orion.json\"\nbase_case = \"wing-case\"\n\
+         concurrency = {concurrency}\n"
+    )
+    .unwrap();
+    for i in 1..=cases {
+        write!(file, "\n[[combinations]]\nend_time = {}\n", i * 10).unwrap();
+    }
+    (folder, sweep_path)
+}
+
+fn run_stub_sweep(sweep_path: &Path) -> std::process::Output {
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args([
+            "run-script",
+            sweep_path.to_str().unwrap(),
+            "--headless",
+            "--stub-backend",
+        ])
+        .output()
+        .unwrap()
+}
+
+/// TOR-04-dOtQK8Z (missing-script Given/When/Then) / TOR-01-3Vko3rn: Given a sweep script whose
+/// file does not exist, When the Tool is Run with 'run-script missing.toml --headless', Then
+/// the exit code is exactly 2 and stderr names the problem and the next action.
+#[test]
+fn test_run_script_missing_file_exit_code_and_message() {
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args(["run-script", "missing.toml", "--headless"])
+        .assert()
+        .code(2)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("sweep file not found"))
+        .stderr(predicate::str::contains("Check the path and try again."));
+}
+
+/// TOR-04-dOtQK8Z (unrecognised-flag Given/When/Then): Given an unrecognised flag, When the Tool
+/// is Run with 'run-script sweep.toml --headless --bogus-flag', Then the exit code is exactly 2,
+/// nothing starts, and stderr names the flag.
+#[test]
+fn test_tor_04_dotqk8z_unrecognised_flag_exits_2() {
+    let (folder, sweep_path) = sweep_folder("dotqk8z-flag", 1, 1);
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args([
+            "run-script",
+            sweep_path.to_str().unwrap(),
+            "--headless",
+            "--bogus-flag",
+        ])
+        .assert()
+        .code(2)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("--bogus-flag"));
+    assert!(!folder.join("sweep-variants").exists());
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// TOR-04-QSCqMYm — Given a sweep script naming a base case and 20 parameter combinations,
+/// When the Tool is Run with 'run-script sweep.toml --headless', Then 20 case variant
+/// directories exist on disk, one per combination — each carrying its own combination's
+/// `endTime`.
+#[test]
+fn test_tor_04_qscqmym_run_script_creates_one_variant_directory_per_combination() {
+    let (folder, sweep_path) = sweep_folder("qscqmym", 20, 2);
+
+    let output = run_stub_sweep(&sweep_path);
+    assert_eq!(output.status.code(), Some(1));
+
+    let variants_dir = folder.join("sweep-variants");
+    let mut dirs: Vec<String> = std::fs::read_dir(&variants_dir)
+        .unwrap()
+        .map(|e| e.unwrap())
+        .filter(|e| e.file_type().unwrap().is_dir())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    dirs.sort();
+    let expected: Vec<String> = (1..=20).map(|i| format!("case-{i:04}")).collect();
+    assert_eq!(dirs, expected);
+    for i in 1..=20 {
+        let control = std::fs::read_to_string(
+            variants_dir
+                .join(format!("case-{i:04}"))
+                .join("system/controlDict"),
+        )
+        .unwrap();
+        assert!(
+            control.contains(&format!("endTime         {};\n", i * 10)),
+            "case-{i:04} must carry its own end_time: {control}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// TOR-04-QSCqMYm (validation): a combination naming a parameter with no known dictionary
+/// target is an invalid invocation — exit 2, the parameter named, and no variant generated.
+#[test]
+fn test_run_script_unknown_parameter_exits_2_with_named_error() {
+    let (folder, sweep_path) = sweep_folder("unknown-param", 1, 1);
+    let mut text = std::fs::read_to_string(&sweep_path).unwrap();
+    text.push_str("inlet_velocity = 3.0\n");
+    std::fs::write(&sweep_path, text).unwrap();
+
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args(["run-script", sweep_path.to_str().unwrap(), "--headless"])
+        .assert()
+        .code(2)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains(
+            "Error: sweep file is invalid: combination 1 sets unknown parameter \
+             'inlet_velocity'. Use only end_time, delta_t, write_interval, kinematic_viscosity, \
+             then try again.",
+        ));
+    assert!(!folder.join("sweep-variants").exists());
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// A sweep run with `--stub-outcomes <outcomes>` (and an optional `case_timeout_minutes`).
+fn run_stub_outcomes(
+    label: &str,
+    outcomes: &str,
+    timeout_minutes: Option<f64>,
+) -> (PathBuf, std::process::Output) {
+    let cases = outcomes.split(',').count();
+    let (folder, sweep_path) = sweep_folder(label, cases, 1);
+    if let Some(minutes) = timeout_minutes {
+        let text = std::fs::read_to_string(&sweep_path).unwrap();
+        std::fs::write(
+            &sweep_path,
+            text.replacen(
+                "concurrency",
+                &format!("case_timeout_minutes = {minutes}\nconcurrency"),
+                1,
+            ),
+        )
+        .unwrap();
+    }
+    let output = Command::cargo_bin("orion")
+        .unwrap()
+        .args([
+            "run-script",
+            sweep_path.to_str().unwrap(),
+            "--headless",
+            "--stub-backend",
+            "--stub-outcomes",
+            outcomes,
+        ])
+        .output()
+        .unwrap();
+    (folder, output)
+}
+
+/// TOR-04-dOtQK8Z (ran-to-completion Given/When/Then): Given a sweep where all cases run to
+/// completion but none converge, When run with 'run-script sweep.toml --headless', Then the
+/// exit code is 0.
+#[test]
+fn test_tor_04_dotqk8z_cases_that_ran_but_did_not_converge_exit_zero() {
+    let (folder, output) = run_stub_outcomes("dotqk8z-ok", "complete,complete,complete", None);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{stderr}");
+    assert!(
+        stderr.contains("3 completed, 0 converged, 0 failed"),
+        "{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// TOR-04-dOtQK8Z (failed-case Given/When/Then): Given a sweep where one case fails (its
+/// distribution cannot be reached) and one completes, When run, Then the exit code is 1 and
+/// stderr names the failure, how many failed and the next action; stdout holds only the two
+/// result lines.
+#[test]
+fn test_tor_04_dotqk8z_a_failed_case_exits_1() {
+    let (folder, output) = run_stub_outcomes("dotqk8z-fail", "fail,complete", None);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .collect::<Vec<_>>(),
+        vec!["case-0001: failed", "case-0002: completed"]
+    );
+    assert!(
+        stderr.contains("case-0001: failed (WSL2 distribution 'Ubuntu' could not be reached)"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains(
+            "Error: the sweep did not run every case to completion: 1 failed. Each one's line \
+             above names the cause; fix the failed cases"
+        ),
+        "{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// TOR-04-dOtQK8Z (timed-out Given/When/Then): Given a sweep where one case never finishes
+/// within `case_timeout_minutes`, When run, Then the exit code is 1, the case is named as
+/// timed out and the other case still ran. The cancelled Given is covered by
+/// `cli::tests::test_tor_04_dotqk8z_unfinished_cases_message_per_outcome` and the run-control
+/// cancel tests (a Ctrl+C cannot be sent to a child process portably).
+#[test]
+fn test_tor_04_dotqk8z_a_timed_out_case_exits_1() {
+    let (folder, output) = run_stub_outcomes("dotqk8z-timeout", "hang,complete", Some(0.001));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("case-0001: failed (timed out after"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("case-0002: completed"), "{stderr}");
+    assert!(
+        stderr.contains("did not run every case to completion: 1 timed out."),
+        "{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// TOR-01-wCJb3Tc — Given the args 'run-script sweep.toml --headless', When the Tool is Run,
+/// Then stdout contains only the run results (one `case-NNNN: completed|failed` line per case,
+/// nothing else), And stderr contains the progress and diagnostic lines.
+#[test]
+fn test_tor_01_wcjb3tc_stdout_has_only_results_and_stderr_has_progress() {
+    let (folder, sweep_path) = sweep_folder("wcjb3tc", 5, 2);
+    let output = run_stub_sweep(&sweep_path);
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    // stdout: exactly the five result lines, in case order, and nothing else.
+    assert_eq!(
+        stdout.lines().collect::<Vec<_>>(),
+        vec![
+            "case-0001: failed",
+            "case-0002: completed",
+            "case-0003: completed",
+            "case-0004: completed",
+            "case-0005: completed",
+        ],
+        "stdout: {stdout}"
+    );
+    let result_line = predicate::str::is_match(r"^case-\d{4}: (completed|failed)$").unwrap();
+    assert!(stdout.lines().all(|l| result_line.eval(l)));
+
+    // stderr: the startup log line, the sweep's start, every case's progress, the failure's
+    // cause, and the summary — and none of that on stdout.
+    let stderr_lines: Vec<&str> = stderr.lines().collect();
+    let has = |line: &str| stderr_lines.contains(&line);
+    assert!(
+        stderr.contains("ORION v") && stderr.contains("starting"),
+        "{stderr}"
+    );
+    assert!(has("Starting sweep: 5 case(s), concurrency 2."), "{stderr}");
+    for i in 1..=5 {
+        assert!(has(&format!("case-{i:04}: started")), "{stderr}");
+    }
+    assert!(
+        has("case-0001: failed (WSL2 distribution 'Ubuntu' could not be reached)"),
+        "{stderr}"
+    );
+    for i in 2..=5 {
+        assert!(
+            has(&format!("case-{i:04}: completed (not converged)")),
+            "{stderr}"
+        );
+    }
+    assert!(
+        has("Sweep finished: 4 completed, 0 converged, 1 failed, of 5 total."),
+        "{stderr}"
+    );
+    for line in stdout.lines() {
+        assert!(
+            !stderr_lines.contains(&line),
+            "{line:?} must only be on stdout"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// TOR-04-5XAwmFI (headless half): a sweep's cases land in the named project's own Run
+/// History file — the very file the GUI reads — each with its own case directory, log, start
+/// time, and the Headless source.
+#[test]
+fn test_run_script_records_each_case_in_the_projects_run_history() {
+    let (folder, sweep_path) = sweep_folder("history", 3, 1);
+    let output = run_stub_sweep(&sweep_path);
+    assert_eq!(output.status.code(), Some(1));
+
+    let history_path = folder.join("project").join("Wing Study.runs.json");
+    let history = run_control::history::RunHistory::load(&history_path)
+        .unwrap_or_else(|e| panic!("expected the project's run history at {history_path:?}: {e}"));
+    assert_eq!(history.records.len(), 3);
+    for (i, record) in history.records.iter().enumerate() {
+        assert_eq!(
+            record.source,
+            run_control::history::RunSource::Headless("sweep.toml".to_string())
+        );
+        let case_dir = folder
+            .join("sweep-variants")
+            .join(format!("case-{:04}", i + 1));
+        assert_eq!(record.case_dir.as_deref(), Some(case_dir.as_path()));
+        if i > 0 {
+            assert_eq!(record.log_path, Some(case_dir.join("run.log")));
+            assert!(case_dir.join("run.log").is_file());
+        }
+        assert!(record.started_at.ends_with('Z'));
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// TOR-04-QSCqMYm — When the Tool is Run with exactly 'run-script sweep.toml --headless' (a path
+/// relative to the working directory, the scenario's own command), Then a variant directory
+/// exists per combination, And every case path handed to the backend is a full path: the run
+/// translates it to its WSL path (which refuses a relative one — "not a full path on a local
+/// drive"), so the cases run, and the Run History records each case at an absolute path.
+#[test]
+fn test_tor_04_qscqmym_relative_sweep_path_hands_backend_absolute_case_paths() {
+    let (folder, _sweep_path) = sweep_folder("qscqmym-relative", 3, 1);
+    let output = Command::cargo_bin("orion")
+        .unwrap()
+        .current_dir(&folder)
+        .args(["run-script", "sweep.toml", "--headless", "--stub-backend"])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(!stderr.contains("not a full path"), "{stderr}");
+    // case-0001 is the stub's fixed unreachable distribution; the rest must actually run.
+    assert_eq!(
+        stdout.lines().collect::<Vec<_>>(),
+        vec![
+            "case-0001: failed",
+            "case-0002: completed",
+            "case-0003: completed"
+        ],
+        "{stderr}"
+    );
+
+    let history = run_control::history::RunHistory::load(
+        &folder.join("project").join("Wing Study.runs.json"),
+    )
+    .unwrap();
+    assert_eq!(history.records.len(), 3);
+    for (i, record) in history.records.iter().enumerate() {
+        let case_dir = record.case_dir.as_deref().expect("case dir recorded");
+        assert!(case_dir.is_absolute(), "{}", case_dir.display());
+        assert_eq!(
+            case_dir,
+            folder
+                .join("sweep-variants")
+                .join(format!("case-{:04}", i + 1))
+        );
+        assert!(case_dir.is_dir());
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// CLAUDE.md "Local Environment": `orion --headless <script>` is `run-script <script>
+/// --headless` — same validation, same exit codes, same error text.
+#[test]
+fn test_headless_flag_is_an_alias_of_run_script() {
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args(["--headless", "missing.toml"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains(
+            "sweep file not found. Check the path and try again.",
+        ));
+}
+
+// ---- Epic 5VCJdAl: which OpenFOAM installation a headless run uses -------------------------
+
+/// Both reference installations, as `--stub-installations` describes them.
+const BOTH: &str = "Ubuntu|v2406|/usr/lib/openfoam/openfoam2406;Ubuntu|11|/opt/openfoam11";
+
+/// An app state file (the GUI's own format) holding `chosen` as the Settings > OpenFOAM choice.
+fn app_state(folder: &Path, chosen: Option<(&str, &str)>) -> PathBuf {
+    let path = folder.join("app-state.json");
+    let chosen = match chosen {
+        Some((path, version)) => {
+            format!(r#"{{"distribution":"Ubuntu","path":"{path}","version":"{version}"}}"#)
+        }
+        None => "null".to_string(),
+    };
+    std::fs::write(
+        &path,
+        format!(r#"{{"active_tab":0,"openfoam":{{"chosen":{chosen},"added":[]}}}}"#),
+    )
+    .unwrap();
+    path
+}
+
+/// `run-script <sweep> --headless --stub-backend` with the given fixture installations, saved
+/// state and extra arguments.
+fn run_headless(
+    sweep_path: &Path,
+    installations: &str,
+    state: &Path,
+    extra: &[&str],
+) -> std::process::Output {
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args([
+            "run-script",
+            sweep_path.to_str().unwrap(),
+            "--headless",
+            "--stub-backend",
+            "--stub-installations",
+            installations,
+            "--app-state",
+            state.to_str().unwrap(),
+        ])
+        .args(extra)
+        .output()
+        .unwrap()
+}
+
+/// Nothing started: no case variant (so no mesher, no solver, no log) was made.
+fn nothing_started(folder: &Path) {
+    assert!(
+        !folder.join("sweep-variants").exists(),
+        "a case variant was made, so something could have started"
+    );
+}
+
+/// TOR-04-xubz6h0 — Given v2406 and 11 are the only installations in "Ubuntu" and a sweep
+/// naming one base case, When run with `--openfoam Ubuntu:12`, Then nothing starts, the exit
+/// code is 2, and stderr names the installation and the ones to use instead.
+#[test]
+fn test_tor_04_xubz6h0_unknown_openfoam_option_exits_2() {
+    let (folder, sweep) = sweep_folder("xubz6h0", 1, 1);
+    let state = app_state(&folder, None);
+    let out = run_headless(&sweep, BOTH, &state, &["--openfoam", "Ubuntu:12"]);
+    assert_eq!(out.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains(
+            "Error: OpenFOAM installation 'Ubuntu:12' was not found. Use one of: Ubuntu:v2406, \
+             Ubuntu:11."
+        ),
+        "{stderr}"
+    );
+    nothing_started(&folder);
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+/// TOR-04-LbVVre3 — v2406 and 11 installed, neither chosen, no option: nothing starts, exit 1.
+#[test]
+fn test_tor_04_lbvvre3_several_installations_none_chosen_exits_1() {
+    let (folder, sweep) = sweep_folder("lbvvre3", 1, 1);
+    let state = app_state(&folder, None);
+    let out = run_headless(&sweep, BOTH, &state, &[]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains(
+        "Error: no OpenFOAM installation is chosen. Pass --openfoam <distribution>:<version>, or \
+         choose one in Settings > OpenFOAM."
+    ));
+    nothing_started(&folder);
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+/// TOR-04-8860YfY — no installation in any distribution (none at all, or a distribution
+/// without one): nothing starts, exit 1.
+#[test]
+fn test_tor_04_8860yfy_no_installation_found_exits_1() {
+    for (label, installations) in [("8860yfy-none", "none"), ("8860yfy-empty", "Ubuntu")] {
+        let (folder, sweep) = sweep_folder(label, 1, 1);
+        let state = app_state(&folder, None);
+        let out = run_headless(&sweep, installations, &state, &[]);
+        assert_eq!(out.status.code(), Some(1), "{label}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains(
+            "Error: no OpenFOAM installation was found in any WSL2 distribution. Install OpenFOAM \
+             v2406 or OpenFOAM 11 in WSL2, then run again."
+        ));
+        nothing_started(&folder);
+        let _ = std::fs::remove_dir_all(folder);
+    }
+}
+
+/// TOR-04-uNb7Htu — 11 at /opt/openfoam11 was chosen and has since been removed: nothing
+/// starts, exit 1, and stderr names it and both ways out.
+#[test]
+fn test_tor_04_unb7htu_chosen_installation_missing_exits_1() {
+    let (folder, sweep) = sweep_folder("unb7htu", 1, 1);
+    let state = app_state(&folder, Some(("/opt/openfoam11", "11")));
+    let out = run_headless(
+        &sweep,
+        "Ubuntu|v2406|/usr/lib/openfoam/openfoam2406",
+        &state,
+        &[],
+    );
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains(
+        "Error: the chosen OpenFOAM installation 'Ubuntu:11' at /opt/openfoam11 no longer \
+         exists. Choose another in Settings > OpenFOAM, or pass --openfoam \
+         <distribution>:<version>."
+    ));
+    nothing_started(&folder);
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+/// (label, fixture installations, saved choice, extra arguments, expected stderr line)
+type ResolutionCase<'a> = (
+    &'a str,
+    &'a str,
+    Option<(&'a str, &'a str)>,
+    &'a [&'a str],
+    &'a str,
+);
+
+/// TOR-04-MVwrYN1 / TOR-04-b7idm8a / TOR-04-bUeOlDv (resolution order, stub backend): the
+/// saved choice is used when no option is given; `--openfoam` overrides it; with nothing
+/// chosen and one installation, that one is used. The version each run reports in its log
+/// headers is checked against the real solvers (`gui::tests::…_real_headless…`).
+#[test]
+fn test_tor_04_mvwryn1_b7idm8a_bueoldv_resolution_order() {
+    let cases: [ResolutionCase; 3] = [
+        (
+            "mvwryn1",
+            BOTH,
+            Some(("/opt/openfoam11", "11")),
+            &[],
+            "Using OpenFOAM 11 at /opt/openfoam11 in WSL2 distribution 'Ubuntu'.",
+        ),
+        (
+            "b7idm8a",
+            BOTH,
+            Some(("/opt/openfoam11", "11")),
+            &["--openfoam", "Ubuntu:v2406"],
+            "Using OpenFOAM v2406 at /usr/lib/openfoam/openfoam2406 in WSL2 distribution 'Ubuntu'.",
+        ),
+        (
+            "bueoldv",
+            "Ubuntu|v2406|/usr/lib/openfoam/openfoam2406",
+            None,
+            &[],
+            "Using OpenFOAM v2406 at /usr/lib/openfoam/openfoam2406 in WSL2 distribution 'Ubuntu'.",
+        ),
+    ];
+    for (label, installations, chosen, extra, expected) in cases {
+        let (folder, sweep) = sweep_folder(label, 2, 1);
+        let state = app_state(&folder, chosen);
+        let mut args = extra.to_vec();
+        args.extend(["--stub-outcomes", "complete,complete"]);
+        let out = run_headless(&sweep, installations, &state, &args);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(0), "{label}: {stderr}");
+        assert!(stderr.contains(expected), "{label}: {stderr}");
+        assert!(
+            folder.join("sweep-variants/case-0002/run.log").is_file(),
+            "{label}"
+        );
+        let _ = std::fs::remove_dir_all(folder);
+    }
+}
+
+/// Review fix: a missing WSL is named as itself — the problem and the next action — not as "no
+/// OpenFOAM installation was found"; nothing starts and the exit code is 1.
+#[test]
+fn test_missing_wsl_is_named_not_reported_as_no_installation() {
+    let (folder, sweep) = sweep_folder("wsl-missing", 1, 1);
+    let state = app_state(&folder, None);
+    let out = run_headless(
+        &sweep,
+        "wsl-missing",
+        &state,
+        &["--openfoam", "Ubuntu:v2406"],
+    );
+    assert_eq!(out.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains(
+            "Error: WSL is not installed on this computer, so no OpenFOAM installation can be \
+             found. Install WSL2 with OpenFOAM v2406 or OpenFOAM 11 in a distribution, then run \
+             again."
+        ),
+        "{stderr}"
+    );
+    assert!(
+        !stderr.contains("no OpenFOAM installation was found"),
+        "{stderr}"
+    );
+    nothing_started(&folder);
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+fn app_data_scratch(label: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("orion-app-data-{label}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// Issue #146: `--app-data` is documented in `--help` under "Advanced/testing", not hidden.
+#[test]
+fn test_issue_146_help_documents_app_data_under_advanced_testing() {
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("--help")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Advanced/testing:"))
+        .stdout(predicate::str::contains("--app-data <DIR>"));
+}
+
+/// Issue #146: a `--app-data` that is a file is an invalid invocation (exit 2) that names the
+/// folder and the fix, never the whole path.
+#[test]
+fn test_issue_146_app_data_that_is_a_file_exits_2() {
+    let dir = app_data_scratch("file");
+    let file = dir.join("not-a-folder.txt");
+    std::fs::write(&file, "x").unwrap();
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("--app-data")
+        .arg(&file)
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains(
+            "Error: --app-data 'not-a-folder.txt' is a file, not a folder. Give --app-data a folder",
+        ))
+        .stderr(predicate::str::contains(dir.to_str().unwrap()).not());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Issue #146: a `--app-data` folder that cannot be created (here under a file) exits 2 with the
+/// problem and the fix.
+#[test]
+fn test_issue_146_app_data_that_cannot_be_created_exits_2() {
+    let dir = app_data_scratch("uncreatable");
+    let file = dir.join("blocker");
+    std::fs::write(&file, "x").unwrap();
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("--app-data")
+        .arg(file.join("sub"))
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains(
+            "Error: --app-data folder 'sub' could not be created",
+        ))
+        .stderr(predicate::str::contains(
+            "Give --app-data a folder you can write to.",
+        ))
+        .stderr(predicate::str::contains(dir.to_str().unwrap()).not());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Issue #146: `--app-data` is for the GUI; with `--headless` it is an invalid invocation.
+#[test]
+fn test_issue_146_app_data_with_headless_exits_2() {
+    let dir = app_data_scratch("headless");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("--headless")
+        .arg("sweep.toml")
+        .arg("--app-data")
+        .arg(&dir)
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("--app-data"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap().flatten() {
+        let target = to.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+/// A case with a real (OpenFOAM v2406-written) mesh, after a parallel run.
+fn export_fixture_case(label: &str) -> std::path::PathBuf {
+    let root =
+        std::env::temp_dir().join(format!("orion-cli-export-{label}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let case = root.join("wing.case");
+    copy_dir(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../meshing/tests/golden/issue-112/sheared-asc-v2406/constant/polyMesh"),
+        &case.join("constant/polyMesh"),
+    );
+    std::fs::create_dir_all(case.join("system")).unwrap();
+    std::fs::write(
+        case.join("system/controlDict"),
+        "application simpleFoam;\nsolver incompressibleFluid;\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(case.join("0")).unwrap();
+    std::fs::write(case.join("0/U"), "internalField uniform (1 0 0);\n").unwrap();
+    std::fs::create_dir_all(case.join("processor0")).unwrap();
+    std::fs::write(case.join("log.simpleFoam"), "Time = 1\n").unwrap();
+    case
+}
+
+/// PRJ-07: `orion export-case <CASE> <DEST>` writes a clean copy with an Allrun, prints the
+/// outcome on stdout, and exits 0.
+#[test]
+fn test_prj07_export_case_writes_a_clean_copy() {
+    let case = export_fixture_case("ok");
+    let dest = case.parent().unwrap().join("portable");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("export-case")
+        .arg(&case)
+        .arg(&dest)
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains(
+            "to 'portable'. Run it from a WSL terminal with ./Allrun.",
+        ));
+    assert!(dest.join("Allrun").is_file());
+    assert!(dest.join("constant/polyMesh/faces").is_file());
+    assert!(dest.join("0/U").is_file());
+    assert!(!dest.join("processor0").exists());
+    assert!(!dest.join("log.simpleFoam").exists());
+    let _ = std::fs::remove_dir_all(case.parent().unwrap());
+}
+
+/// PRJ-07: a destination that is not empty is refused (exit 1, the fix on stderr), untouched.
+#[test]
+fn test_prj07_export_case_refuses_a_folder_that_is_not_empty() {
+    let case = export_fixture_case("busy");
+    let dest = case.parent().unwrap().join("busy");
+    std::fs::create_dir_all(&dest).unwrap();
+    std::fs::write(dest.join("mine.txt"), "keep").unwrap();
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("export-case")
+        .arg(&case)
+        .arg(&dest)
+        .assert()
+        .code(1)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("Error: Could not export the case: the chosen folder is not empty. Choose an empty folder"));
+    assert_eq!(
+        std::fs::read_to_string(dest.join("mine.txt")).unwrap(),
+        "keep"
+    );
+    let _ = std::fs::remove_dir_all(case.parent().unwrap());
+}

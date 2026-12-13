@@ -1,0 +1,7 @@
+[package]
+name = "stub-backend"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wsl2-bridge = { path = "../wsl2-bridge" }

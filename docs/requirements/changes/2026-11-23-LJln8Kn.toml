@@ -1,0 +1,24 @@
+id = "CR-LJln8Kn"
+date = 2026-11-23
+kind = "supersede"
+title = "The About dialog names the OpenFOAM licence as GPL version 3 or later"
+reason = """
+OpenFOAM is licensed under the GNU General Public License version 3 or later, not version 3 only, so a notice that says "version 3" understates the licence's terms. The project owner approved the correction in the PM session on 2026-11-23 (issue: "About notice: OpenFOAM is GPL v3 or later; add the OpenFOAM trademark attribution"). This is recorded as a supersede, not a reword, because the edit changes a literal string a test asserts ("version 3" becomes "version 3 or later"), which the decision test counts as a meaning change; the citing test test_tor_01_rtqu4xu_about_names_the_openfoam_licence_separate_program_and_no_endorsement asserts the exact licence line and needs a different assertion. The successor keeps the other two statements (a separate program, not linked; not approved or endorsed by OpenCFD Ltd or the OpenFOAM Foundation) unchanged. The trademark attribution the same issue asks for is an addition to the dialog's text that this requirement does not forbid, so it needs no requirement change."""
+approved_via = "docs-branch"
+approved_by = "BennyGodwinM"
+refs = ["PM session approval 2026-11-23"]
+keywords = ["About dialog", "OpenFOAM licence", "GPL", "licence notice", "version 3 or later"]
+
+[[changes]]
+tor = "TOR-01-RtqU4xu"
+feature_file = "01-geometry.feature.md"
+fingerprint = "89a745cd2cf5"
+successors = ["TOR-01-6mzIe5M"]
+traced_to = ["vision §6 — MVP Scope Summary", "conops §8", "CLAUDE.md Tool Hygiene & Operability: Version exposure"]
+text = """
+Scenario: [TOR-01-RtqU4xu] The About dialog shall show the OpenFOAM licence, state that OpenFOAM runs as a separate program and is not linked into the application, and state that the application is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation
+    Given the application is open
+    When the user chooses Help > About
+    Then the About dialog should name OpenFOAM and its licence, the GNU General Public License version 3
+    And it should state that OpenFOAM runs as a separate program and is not linked into ORION
+    And it should state that ORION is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation"""

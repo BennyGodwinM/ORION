@@ -1,0 +1,8 @@
+# Issue #47: egui's own selectable widgets draw selected text in the selection fill's colour
+# (unreadable with this theme). Use crate::widgets::selectable instead.
+disallowed-methods = [
+    { path = "egui::Ui::selectable_label", reason = "use crate::widgets::selectable::selectable_label (readable selected text, issue #47)" },
+    { path = "egui::Ui::selectable_value", reason = "use crate::widgets::selectable::selectable_value (readable selected text, issue #47)" },
+    { path = "egui::Ui::toggle_value", reason = "draws a raw selectable label; use crate::widgets::selectable (readable selected text, issue #47)" },
+    { path = "egui::SelectableLabel::new", reason = "use crate::widgets::selectable::selectable_label (readable selected text, issue #47)" },
+]

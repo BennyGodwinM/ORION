@@ -1,0 +1,23 @@
+id = "CR-Si9rL7G"
+date = 2026-11-18
+kind = "supersede"
+title = "Layer Coverage reports achieved layer thickness percentage from the snappyHexMesh log"
+reason = """
+snappyHexMesh's layer-addition report (printLayerInfo) prints per patch the face count, average layers, and overall thickness in metres and as a percentage of the requested thickness; it has no percentage of faces with the full layer count, so the old Then could not both show that and equal the log."""
+approved_via = "wrapup"
+approved_by = "BennyGodwinM"
+refs = ["epic cWg5k62"]
+keywords = ["layer coverage", "boundary layer", "layer thickness", "snappyHexMesh layer report", "wall patch"]
+
+[[changes]]
+tor = "TOR-02-5cX7LFj"
+feature_file = "02-meshing.feature.md"
+fingerprint = "cecea9e75ccf"
+successors = ["TOR-02-u3UOhXx"]
+traced_to = ["vision §2 — Problem Statement", "conops S1.7"]
+text = """
+Scenario: [TOR-02-5cX7LFj] The Mesh Workspace shall report, for each wall patch, the percentage of faces with full boundary-layer coverage, equal to the snappyHexMesh layer report
+    Given a mesh generated with layer addition enabled on the wall patches "wing" and "fuselage"
+    When mesh generation completes
+    Then the Mesh Workspace (S-02) should show a Layer Coverage row for "wing" and for "fuselage" with the percentage of faces that received the full number of layers
+    And each percentage should equal the value for that patch in the snappyHexMesh layer-addition log"""

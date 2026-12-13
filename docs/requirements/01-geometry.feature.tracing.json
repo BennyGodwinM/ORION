@@ -1,0 +1,727 @@
+{
+  "feature_id": "01",
+  "feature_file": "01-geometry.feature.md",
+  "generator": "haiku-sub-agent via /peak-workflow:capture-requirements",
+  "requirements": [
+    {
+      "id": "TOR-01-uC0G9EH",
+      "traces_to": {
+        "vision": [],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "Tool Hygiene & Operability",
+            "line": "Version exposure",
+            "paraphrase": "Lets a GUI user confirm the exact product name and build version from an About entry in the Help menu."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-SXtfmvw",
+      "traces_to": {
+        "vision": [],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "Tool Hygiene & Operability",
+            "line": "Version exposure",
+            "paraphrase": "Gives scripted users a machine-readable version line on standard output with a clean success exit, matching the CLI side of the version convention."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-L7NStxy",
+      "traces_to": {
+        "vision": [],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "Tool Hygiene & Operability",
+            "line": "Version stamped at log startup",
+            "paraphrase": "Makes the first log line of every launch identify the product and its version so a log file can be tied to a build."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-p7EFKC0",
+      "traces_to": {
+        "vision": [],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "Tool Hygiene & Operability",
+            "line": "Logging convention",
+            "paraphrase": "Requires the four standard severity levels to appear as readable plain-text lines on standard error, as the logging convention declares."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-WdZJz4m",
+      "traces_to": {
+        "vision": [],
+        "conops": [
+          {
+            "scenario": "S6",
+            "step": 4,
+            "paraphrase": "A headless caller needs an exit status that separates a malformed invocation from a run problem, so scripts can react correctly."
+          }
+        ],
+        "claude_md": [
+          {
+            "section": "Tool Hygiene & Operability",
+            "line": "Exit code convention",
+            "paraphrase": "Reserves exit code 2 for invalid invocations such as unknown flags, as the exit code convention specifies."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-wCJb3Tc",
+      "traces_to": {
+        "vision": [],
+        "conops": [
+          {
+            "scenario": "S6",
+            "step": 3,
+            "paraphrase": "An overnight batch must report progress and failures somewhere an engineer can read later, and the results stream must stay clean enough to parse."
+          }
+        ],
+        "claude_md": [
+          {
+            "section": "Tool Hygiene & Operability",
+            "line": "stdout / stderr discipline",
+            "paraphrase": "Keeps machine-parseable results on standard output and diagnostics, progress and logs on standard error, as the stream convention requires."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-zunCHHB",
+      "traces_to": {
+        "vision": [],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "Tool Hygiene & Operability",
+            "line": "Error message standard",
+            "paraphrase": "Requires an on-screen error to state the problem and the concrete next step, here the WSL2 distribution settings location."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-3Vko3rn",
+      "traces_to": {
+        "vision": [],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "Tool Hygiene & Operability",
+            "line": "Error message standard",
+            "paraphrase": "Applies the same problem-plus-next-action wording to command-line failures, so a missing sweep file tells the user what to check."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-5d8QhcF",
+      "traces_to": {
+        "vision": [],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Screen states",
+            "paraphrase": "Ensures an empty data screen states its emptiness and offers the next action in visible text instead of looking blank."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-21o2j3S",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§9 — Design Direction",
+            "paraphrase": "The power-user design leans on keyboard-driven work for common actions, so every control and dialog must be reachable and usable without a mouse."
+          }
+        ],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Keyboard & focus",
+            "paraphrase": "Implements the keyboard operability, visible focus, and dialog focus-return rules declared in the baseline."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-KWk35x0",
+      "traces_to": {
+        "vision": [],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Forms",
+            "paraphrase": "Makes form errors explicit, labeled, and focus-managed so the user can fix the first bad field without hunting for it."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-lC7e5HY",
+      "traces_to": {
+        "vision": [],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 4,
+            "paraphrase": "After a crash the engineer confirms recovery from a prompt, and the safe choice must be the default so an accidental keypress never discards work."
+          }
+        ],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Destructive actions",
+            "paraphrase": "Requires an explicit confirmation step with the safe option preselected and Escape as cancel for irreversible actions."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-1Dpr8YH",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The product must feel responsive during heavy import work, so long operations need visible feedback and a way out."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 2,
+            "paraphrase": "While a large STL is imported, the engineer needs to see that work is underway and be able to abandon it if it runs long."
+          }
+        ],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Progress feedback",
+            "paraphrase": "Applies the progress-within-one-second and cancel-after-ten-seconds rule to geometry import."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-4yTl4vG",
+      "traces_to": {
+        "vision": [],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Layout floor",
+            "paraphrase": "Keeps the Geometry Workspace fully usable at the declared minimum window size and stops the window from shrinking below it."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-BFxMmJO",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§9 — Design Direction",
+            "paraphrase": "The dense technical UI still needs readable text and visible control edges, so contrast is treated as a design requirement."
+          }
+        ],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Contrast",
+            "paraphrase": "Enforces the text and control-boundary contrast minimums in the default theme."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-xluKxx4",
+      "traces_to": {
+        "vision": [],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Reduced motion",
+            "paraphrase": "Removes non-essential animation when the operating system asks for reduced motion, using the same reduced-motion baseline."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-x9cOO3y",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§9 — Design Direction",
+            "paraphrase": "The persistent workflow bar must show where the user currently is in the pipeline, which is the navigation the design calls for."
+          }
+        ],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Navigation",
+            "paraphrase": "Gives the window a unique title and single heading, and marks the current workflow-bar item as the navigation baseline requires."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-pjmjYL8",
+      "traces_to": {
+        "vision": [],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Desktop conventions — Application menu",
+            "paraphrase": "Provides the standard top-level menus and the standard edit roles that Windows users expect from a desktop application."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-i2wX5oD",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§9 — Design Direction",
+            "paraphrase": "Keyboard shortcuts for common actions are part of the power-user direction, and showing them on menu items makes them discoverable."
+          }
+        ],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Desktop conventions — Keyboard accelerators",
+            "paraphrase": "Binds primary commands to the platform shortcut and shows that shortcut on the matching menu item."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-vMMxqON",
+      "traces_to": {
+        "vision": [],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Desktop conventions — Window size, position, maximized state, and docking layout",
+            "paraphrase": "Restores the window geometry on relaunch while guarding against a position that now lies off-screen."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-mT5p854",
+      "traces_to": {
+        "vision": [],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Desktop conventions — A second launch focuses and restores the existing window",
+            "paraphrase": "Prevents a duplicate instance by bringing the already-running window back to the front when the program is launched again."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-3pa5mhK",
+      "traces_to": {
+        "vision": [],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 2,
+            "paraphrase": "The engineer picks the STL file through the import action, which should use the standard file picker filtered to supported geometry types."
+          }
+        ],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Desktop conventions — Open / Save / Import / Export use native Windows file dialogs",
+            "paraphrase": "Uses the native Windows file dialog with geometry file-type filters for the import step."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-SSU1p1F",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Project creation with a fixed unit system is the entry point of the project-management scope, so every later length is read consistently."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 1,
+            "paraphrase": "The engineer starts a new project from the geometry workspace by naming it and choosing millimeters."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-01-YJ2wc3w",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "STL import with an immediate watertight check is the first geometry-scope capability, letting the engineer judge the input before meshing."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 2,
+            "paraphrase": "After importing, the geometry tree should show size and a watertight result so the engineer knows the model's state."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-01-aTvQGp0",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The watertight check is part of the geometry scope and must report a precise count so repairs can be judged."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 2,
+            "paraphrase": "The check result after import is a specific count of open loops, which the engineer uses to decide whether repair is needed."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-01-Qok6h54",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Geometry repair is part of the MVP scope, and the result must quantify what changed so the engineer can accept it."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 3,
+            "paraphrase": "When the check finds open loops, the engineer runs repair and reads back the count fixed and the volume change."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-01-38BVSPM",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Patch naming on selected faces is a named MVP geometry capability that defines the boundary regions used later."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 4,
+            "paraphrase": "The engineer selects faces and names them as inlet, outlet, wall, or farfield through the context menu."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-01-HVR247g",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Selection supports patch naming in bulk, which is part of the geometry patch-selection scope."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 4,
+            "paraphrase": "Box-selecting a region of faces to name them together saves the engineer repeated single-face work during patch setup."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-01-g7DEJr1",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Geometry preparation includes naming face groups as patches and saying what each one is (GEO-08)."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 2,
+            "paraphrase": "The engineer names the inlet, outlet, and wall surfaces before meshing so the case is set up from them."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-01-Mni3Uff",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Domain definition is part of the MVP geometry scope, and sizing it from the chord keeps the far-field placement consistent with the airfoil or body."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 5,
+            "paraphrase": "The engineer sets the upstream and downstream extents of the domain as chord multiples around the geometry."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-01-uyJdbzz",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Refinement-shape definition is in MVP scope, and this requirement covers creating the refinement region the mesher will use."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 5,
+            "paraphrase": "The engineer adds one refinement region around the geometry from the domain step."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-01-fYqRRO5",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "STL import is the MVP geometry path, so a file the workspace cannot parse must be turned away rather than silently mishandled."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 2,
+            "paraphrase": "When the file the engineer picks on the Geometry Workspace isn't one the import step can read, the workflow needs a clear stopping point instead of continuing with bad data."
+          }
+        ],
+        "claude_md": [
+          {
+            "section": "Tool Hygiene & Operability",
+            "line": "Error message standard",
+            "paraphrase": "Applies the problem-plus-next-action wording to a rejected import, naming the format issue and offering a retry."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-puC1MPt",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Surface wrap for dirty or multi-part STL files is named in the MVP geometry scope, and reporting the wrapped surface's deviation is how that scope is judged."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 3,
+            "paraphrase": "When repair cannot close the surface, the engineer wraps it at a chosen resolution and reads back a watertight result together with how far the new surface departs from the original."
+          }
+        ],
+        "claude_md": []
+      },
+      "rationale": "Supersedes TOR-01-gjbVCHn (CR-BPGlP17): the wrap fills the voxel interior (issue #44), so the 2 mm bound applies to the wrapped surface's deviation from the original and the reverse deviation is reported separately."
+    },
+    {
+      "id": "TOR-01-15Ha9W0",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The surface wrap capability in MVP geometry scope depends on a usable resolution input, so a non-positive value must be turned away before any wrap runs."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 3,
+            "paraphrase": "While setting the wrap resolution, the engineer's entry is checked and an invalid value stops the step with a stated correction rather than running a wrap on bad input."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-01-6mzIe5M",
+      "rationale": "Supersedes TOR-01-RtqU4xu (CR-LJln8Kn): OpenFOAM is licensed under the GNU General Public License version 3 or later, not version 3 only, so the About dialog says so; the requirement is otherwise as before.",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The cross-cutting help concern sits in the MVP scope, and the About dialog is where product identity and third-party licence information reach the user."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§8",
+            "step": null,
+            "paraphrase": "The licensing constraint requires OpenFOAM's GPL notice to appear in the About window, and this requirement sets the wording that keeps the separate-program arrangement visible."
+          }
+        ],
+        "claude_md": [
+          {
+            "section": "Tool Hygiene & Operability",
+            "line": "Version exposure",
+            "paraphrase": "The Help > About entry is the in-app place where product identity is shown, and this requirement extends that same dialog with the licence and non-endorsement statements."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-6l9iSS9",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§9 — Design Direction",
+            "paraphrase": "The design direction asks for a dark, light, and follow-system theme switch that takes effect in under a second, so the user-facing choice must apply without a restart."
+          }
+        ],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Design system",
+            "paraphrase": "The theme token system must support dark, light, and follow-system modes, and this requirement exposes that choice in Settings and keeps it across launches."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-gyEHbsC",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§9 — Design Direction",
+            "paraphrase": "The same sub-second theme switch applies when the theme follows the operating system, so an OS mode change must repaint the application without a restart."
+          }
+        ],
+        "conops": [],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Design system",
+            "paraphrase": "The follow-system mode is one of the theme token modes the design system must provide, and this requirement ties that mode to the Windows dark or light setting."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-9BmPO3r",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Creating projects is core MVP project management, and a persistent default unit lets the New Project dialog start from the engineer's usual units."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 1,
+            "paraphrase": "The first-solve flow begins by naming a project and choosing its units, and this setting pre-selects that unit choice for each new project."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-01-2br2JLj",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§9 — Design Direction",
+            "paraphrase": "The design calls for a docking panel layout with a power-user emphasis, so keeping the arrangement the engineer built across launches protects that working setup."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S2",
+            "step": 5,
+            "paraphrase": "After a relaunch the workspace should reopen as the engineer left it, and this requirement applies that same restore-on-relaunch expectation to the panel layout."
+          }
+        ],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Desktop conventions — Window size, position, maximized state, and docking layout",
+            "paraphrase": "The window and docking layout must be restored on relaunch, and this requirement sets the per-panel position and size tolerance that the convention leaves to implementation."
+          }
+        ]
+      }
+    }
+  ],
+  "coverage_gaps": [
+    {
+      "gap_type": "uncovered_source",
+      "source_type": "vision_goal",
+      "source_ref": "§5 — Goals & Success Criteria (MVP): Fast enough to feel native",
+      "note": "Cold-start time, the 30 FPS viewport budget at 5M triangles, and the 50 ms frame-time budget during solve have no TOR in any feature file; only the import progress timing in this file touches this goal."
+    },
+    {
+      "gap_type": "uncovered_source",
+      "source_type": "vision_goal",
+      "source_ref": "§5 — Goals & Success Criteria (MVP): Runs offline",
+      "note": "No TOR in any feature file requires the import-to-plot workflow to work with the network off or asserts the absence of telemetry."
+    }
+  ]
+}

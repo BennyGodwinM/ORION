@@ -1,0 +1,104 @@
+/*---------------------------------------------------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  11
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+Build  : 11-e1fc8c682ae6
+Exec   : checkMesh -allGeometry -case /mnt/c/Users/benny/StokesFOAM/.claude/worktrees/epic-qs1wsmb-results-depth-ab591e/target/real-solver/of11/one-core
+Date   : Nov 22 2026
+Time   : 19:45:07
+Host   : "Bennys-Computer"
+PID    : 54493
+I/O    : uncollated
+Case   : /mnt/c/Users/benny/StokesFOAM/.claude/worktrees/epic-qs1wsmb-results-depth-ab591e/target/real-solver/of11/one-core
+nProcs : 1
+sigFpe : Enabling floating point exception trapping (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 10)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+--> FOAM Warning : 
+    From function static Foam::instantList Foam::timeSelector::select0(Foam::Time&, const Foam::argList&)
+    in file db/Time/timeSelector.C at line 269
+    No time specified or available, selecting 'constant'
+Create polyMesh for time = constant
+
+Enabling all geometry checks.
+
+Time = constant
+
+Mesh stats
+    points:           844330
+    faces:            2477192
+    internal faces:   2423686
+    cells:            816587
+    faces per cell:   6.00166
+    boundary patches: 2
+    point zones:      0
+    face zones:       0
+    cell zones:       0
+
+Overall number of cells of each type:
+    hexahedra:     816009
+    prisms:        0
+    wedges:        0
+    pyramids:      0
+    tet wedges:    0
+    tetrahedra:    0
+    polyhedra:     578
+    Breakdown of polyhedra by number of faces:
+        faces   number of cells
+            6   239
+            9   228
+           12   109
+           15   2
+
+Checking topology...
+    Boundary definition OK.
+    Cell to face addressing OK.
+    Point usage OK.
+    Upper triangular ordering OK.
+    Face vertices OK.
+    Number of regions: 1 (OK).
+
+Checking patch topology for multiply connected surfaces...
+                   Patch    Faces   Points                  Surface topology Bounding box
+                  domain    53298    53300      ok (closed singly connected) (-10.0006 -10.0002 -10) (21.0005 10.1002 10.2)
+                    wing      208      210      ok (closed singly connected) (1.73472e-18 -8.67362e-19 -8.67362e-19) (1 0.1 0.2)
+
+Checking geometry...
+    Overall domain bounding box (-10.0006 -10.0002 -10) (21.0005 10.1002 10.2)
+    Mesh has 3 geometric (non-empty/wedge) directions (1 1 1)
+    Mesh has 3 solution (non-empty) directions (1 1 1)
+    Boundary openness (3.18343e-16 9.59636e-16 4.84426e-16) OK.
+    Max cell openness = 4.41347e-16 OK.
+    Max aspect ratio = 7.1491 OK.
+    Minimum face area = 0.000541956. Maximum face area = 0.0754534.  Face area magnitudes OK.
+    Min volume = 2.59699e-05. Max volume = 0.0187233.  Total volume = 12586.6.  Cell volumes OK.
+    Mesh non-orthogonality Max: 34.7569 average: 0.797216
+    Non-orthogonality check OK.
+    Face pyramids OK.
+    Max skewness = 2.3239 OK.
+    Coupled point location match (average 0) OK.
+    Face tets OK.
+    Min/max edge length = 0.01292 0.276907 OK.
+    All angles in faces OK.
+    Face flatness (1 = flat, 0 = butterfly) : min = 0.993456  average = 1
+    All face flatness OK.
+    Cell determinant (wellposedness) : minimum: 0.733889 average: 7.78306
+    Cell determinant check OK.
+ ***Concave cells (using face planes) found, number of cells: 243
+  <<Writing 243 concave cells to set concaveCells
+    Face interpolation weight : minimum: 0.15036 average: 0.499279
+    Face interpolation weight check OK.
+    Face volume ratio : minimum: 0.109826 average: 0.996974
+    Face volume ratio check OK.
+
+Failed 1 mesh checks.
+
+End
+

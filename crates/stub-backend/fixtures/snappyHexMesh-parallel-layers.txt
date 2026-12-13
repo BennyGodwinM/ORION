@@ -1,0 +1,122 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \    /   O peration     | Version:  2406                                  |
+|   \  /    A nd           | Website:  www.openfoam.com                      |
+|    \/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : _9bfe8264-20240625 OPENFOAM=2406 version=2406
+Arch   : "LSB;label=32;scalar=64"
+Exec   : snappyHexMesh -parallel -overwrite -case /mnt/c/case
+Date   : Nov 18 2026
+Time   : 10:00:00
+Host   : workstation
+PID    : 4242
+I/O    : uncollated
+Case   : /mnt/c/case
+nProcs : 4
+Hosts  :
+(
+    (workstation 4)
+)
+Pstream initialized with:
+    floatTransfer      : 0
+    maxCommsSize       : 0
+    commsType          : nonBlocking
+    polling iterations : 0
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 5, maxFileModificationPolls 20)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+Create mesh for time = 0
+
+Read mesh in = 0.04 s
+
+Overall mesh bounding box  : (-10 -10 -10) (21 11 11)
+Relative tolerance         : 1e-06
+Absolute matching distance : 3.83e-05
+
+Reading refinement surfaces.
+Read refinement surfaces in = 0.02 s
+
+Determining initial surface intersections
+-----------------------------------------
+
+Edge intersection testing:
+    Number of edges             : 25200
+    Number of edges to retest   : 25200
+    Number of intersected edges : 412
+Calculated surface intersections in = 0.05 s
+
+Refinement phase
+----------------
+
+Found point (-5 0.5 0.5) in cell 1834 on processor 1
+
+Surface refinement iteration 0
+------------------------------
+
+Marked for refinement due to surface intersection          : 206 cells.
+Determined cells to refine in = 0.01 s
+Selected for refinement : 206 cells (out of 8000)
+Edge intersection testing:
+    Number of edges             : 30348
+    Number of edges to retest   : 6012
+    Number of intersected edges : 1648
+Refined mesh in = 0.08 s
+After refinement surface refinement iteration 0 : cells:9442  faces:29214  points:10348
+
+Splitting mesh at surface intersections
+---------------------------------------
+
+Handling cells with snap problems
+Mesh based on castellated mesh in = 0.31 s
+
+Morphing phase
+--------------
+
+Getting current mesh in = 0 s
+
+Snapping to surface
+-------------------
+
+Morph iteration 0
+-----------------
+Solve iteration 0 ...
+Snapped mesh : cells:9112  faces:28566  points:10120
+Mesh snapped in = 1.42 s
+
+Adding layers
+-------------
+
+Layer addition iteration 0
+--------------------------
+
+patch     faces    layers
+-----     -----    ------
+wing      2264     3
+fuselage  5120     3
+
+Determining mesh displacement for layers ...
+Extruding 7384 out of 7384 faces (100%). Removed extrusion at 0 faces.
+Layer mesh : cells:31264  faces:94130  points:33988
+
+Doing final balancing
+---------------------
+
+patch     faces    layers   overall thickness
+                            [m]       [%]
+-----     -----    ------   ---       ---
+wing      2264     2.97     0.0122    96.3
+fuselage  5120     2.84     0.0215    88.9
+
+Layers added in = 2.73 s
+Checking final mesh ...
+Finished meshing without any errors
+Finished meshing in = 4.81 s.
+End
+
+Finalising parallel run

@@ -1,0 +1,293 @@
+{
+  "feature_id": "03",
+  "feature_file": "03-case-setup.feature.md",
+  "generator": "haiku-sub-agent via /peak-workflow:capture-requirements",
+  "requirements": [
+    {
+      "id": "TOR-03-gpGbgWg",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The case-setup wizard is the MVP entry point for the steady RANS family, so it must start by asking which solver family to use."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 8,
+            "paraphrase": "The engineer begins the wizard by choosing the steady incompressible solver family."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-tJKl1WO",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Validation before save is part of the case-setup scope, so missing inputs are caught at entry rather than by the solver later."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 8,
+            "paraphrase": "While setting the inlet velocity across wizard steps, a blank required value must be flagged with its unit and focus must move to it."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-IKDRVS2",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The wizard covers schemes and solver settings for the MVP family, and it should supply sensible declared defaults so a minimal entry still yields a case."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 8,
+            "paraphrase": "The engineer only sets inlet velocity and turbulence intensity and accepts the default schemes before solving."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-sQ3UyPe",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Validation before save means the wizard should not allow a solve while any step still holds an invalid value."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 8,
+            "paraphrase": "The Solve action at the end of the wizard is only available once every earlier step is valid."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-2PuprqL",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The zero-manual-edit goal depends on the wizard producing a complete case that runs without the engineer touching dictionary files."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 8,
+            "paraphrase": "Clicking Solve after the wizard writes a case whose dictionaries are ready to run, with no hand-editing needed."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-uvQrkP0",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§2 — Problem Statement",
+            "paraphrase": "The problem statement names missing or wrong boundary inputs as a late-failure source, so the wizard must refuse to save an incomplete boundary setup and say what is missing."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 8,
+            "paraphrase": "When the engineer tries to move past the boundary-condition step with a patch field missing, the wizard names that patch and field and writes nothing."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-U7VCOFp",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "Zero manual edits must hold for the minimal walkthrough too, so force and moment output is an explicit choice that, when off, asks for nothing more than the walkthrough sets."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 8,
+            "paraphrase": "The engineer sets only inlet velocity and turbulence intensity, accepts the default schemes, and solves; with monitoring left off the wizard requires nothing else."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-N4s1gMg",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "Force coefficients that must match a manual run depend on the moment centre, density, reference length and area, and axes, so with monitoring on each is a required, visibly empty entry rather than an assumed value."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§7",
+            "step": null,
+            "paraphrase": "The Case Setup area's boundary-condition validation extends to the force-monitoring inputs: a missing one is named with its unit before anything is written."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-Wd0rSt2",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "A non-positive density would make every force and coefficient meaningless, so it is refused at entry."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§7",
+            "step": null,
+            "paraphrase": "Case Setup validation refuses a freestream density that is not greater than zero and names the unit."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-vR41Xtr",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "Moment coefficients only match a manual run when the centre of rotation is the engineer's own, entered in the project's unit and written to OpenFOAM in metres."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§7",
+            "step": null,
+            "paraphrase": "The Live Monitoring forces are computed about the moment centre the engineer set during case setup."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-M4puXO2",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "Coefficients scale with the reference length and area, so these are taken in the project's length unit and written in SI, with the freestream speed tied to the inlet speed."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§7",
+            "step": null,
+            "paraphrase": "The force coefficients shown under Live Monitoring use the reference length, area, and freestream speed from case setup."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-CalFuzr",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "Matching a manual run in physical units needs the engineer's freestream density, so incompressible forces come out in newtons rather than per unit density."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§7",
+            "step": null,
+            "paraphrase": "Case Setup writes the engineer's freestream density into the force function objects, so the forces Live Monitoring and the force breakdown read are scaled to physical units."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-PgMEjaV",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "Coefficients must agree with a manual run on either supported OpenFOAM version, so the pitch axis is derived from the lift and drag directions the way both versions can honour."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§7",
+            "step": null,
+            "paraphrase": "The Live Monitoring lift, drag, and moment coefficients are taken along the directions set during case setup."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-hwXMIep",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "A zero-length direction cannot define a coefficient, so it is refused at entry."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§7",
+            "step": null,
+            "paraphrase": "Case Setup validation refuses a drag or lift direction that is effectively zero and says how to fix it."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-03-96e74mF",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "Lift and drag must be perpendicular for the derived pitch axis and the coefficients to be meaningful, so a skewed pair is refused at entry."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "§7",
+            "step": null,
+            "paraphrase": "Case Setup validation refuses a lift direction that is not at right angles to the drag direction."
+          }
+        ],
+        "claude_md": []
+      }
+    }
+  ],
+  "coverage_gaps": []
+}

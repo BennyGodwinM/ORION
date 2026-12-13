@@ -1,0 +1,30 @@
+{
+  "records": [
+    {
+      "id": "run-1",
+      "started_at": "2026-11-17T09:14:00Z",
+      "status": "Converged",
+      "source": "Interactive",
+      "log_path": "case/run-1.log",
+      "locked": true
+    },
+    {
+      "id": "run-2",
+      "started_at": "2026-11-17T09:14:00Z",
+      "status": "Failed",
+      "source": {
+        "Headless": "sweep.toml"
+      },
+      "log_path": "case/run-2.log",
+      "locked": false
+    },
+    {
+      "id": "run-3",
+      "started_at": "2026-11-17T09:14:00Z",
+      "status": "Stopped",
+      "source": "Interactive",
+      "log_path": null,
+      "locked": false
+    }
+  ]
+}

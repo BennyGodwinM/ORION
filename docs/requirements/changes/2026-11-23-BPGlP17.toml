@@ -1,0 +1,24 @@
+id = "CR-BPGlP17"
+date = 2026-11-23
+kind = "supersede"
+title = "Wrap bounds the wrapped surface's deviation from the original, and reports the reverse deviation separately"
+reason = """
+Issue #44: the wrap now fills the voxel interior, so the wrapped surface is one outer shell instead of a hollow double shell. On a multi-part STL with overlapping parts, some of the original's walls are then buried inside the wrapped solid. The symmetric 2 mm bound (original to wrapped as well) can no longer hold on the fixture of two overlapping parts, because those buried walls are farther than 2 mm from the single remaining surface. The owner chose to bound the wrapped surface's deviation from the original (the requirement's own wording: the largest deviation of the wrapped surface from the original), and to report the original-to-wrapped deviation as a second, separately labelled value so that a bridged slot is never hidden. The 1 percent independent measurement check applies to each reported direction."""
+approved_via = "docs-branch"
+approved_by = "BennyGodwinM"
+refs = ["issue #44", "epic cWg5k62"]
+keywords = ["surface wrap", "wrap deviation", "Hausdorff", "wrapped to original", "double shell", "overlapping parts"]
+
+[[changes]]
+tor = "TOR-01-gjbVCHn"
+feature_file = "01-geometry.feature.md"
+fingerprint = "6f947e3bc340"
+successors = ["TOR-01-puC1MPt"]
+traced_to = ["vision §6 — MVP Scope Summary", "conops S1 step 3"]
+text = """
+Scenario: [TOR-01-gjbVCHn] The Geometry Workspace shall replace a surface that Repair cannot close with a watertight wrapped surface at the user's wrap resolution, and report its largest deviation from the original
+    Given an imported STL of two overlapping parts with gaps, which still has 3 open-edge loops after "Repair"
+    When the user clicks "Wrap Surface" on the Geometry Workspace (S-01), sets the wrap resolution to 2 mm, and confirms
+    Then the watertight check should report 0 open-edge loops for the wrapped surface
+    And the panel should report the largest deviation of the wrapped surface from the original
+    And the reported largest deviation should be no greater than 2 mm and equal an independent point-to-surface measurement within 1 percent"""

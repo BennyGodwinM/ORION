@@ -1,0 +1,42 @@
+name: CI
+
+# GitHub Actions minutes are limited (private repo; Windows runners bill at 2x).
+# - Docs/requirements-only changes don't need a Windows build: they are skipped.
+# - A PR is tested on its merge ref, so the push to develop after the merge is not re-run;
+#   only pushes to main (releases) run on push.
+# - Draft PRs don't run; marking a PR ready runs it.
+# - A newer push to the same PR cancels the older run.
+# - The cargo build is cached between runs.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --workspace

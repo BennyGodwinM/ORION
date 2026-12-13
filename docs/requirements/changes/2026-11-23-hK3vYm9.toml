@@ -1,0 +1,25 @@
+id = "CR-hK3vYm9"
+date = 2026-11-23
+kind = "supersede"
+title = "Headless sweep exit codes follow the 0 / 1 / 2 convention: a failed, timed-out or cancelled case exits 1"
+reason = """
+The old title said the tool exits non-zero "only on an invocation or setup error". That contradicts the exit-code convention in CLAUDE.md (0 success, 1 operational failure such as a solver crash, 2 invalid invocation), and a headless overnight sweep needs a failed, timed-out or cancelled case to be visible to automation, which a plain exit 0 hides. The project owner approved the new behaviour in the PM session on 2026-11-23 ("Approved, reword it"): exit 0 when every case ran to completion regardless of convergence; exit 1 when any case failed, timed out or was cancelled; exit 2 on an invalid invocation. This is recorded as a supersede, not a reword, because the edit is a meaning change under the decision test (a new exit-1 outcome for a stopped case; the old text passes an implementation that exits 0 on a failed case, the new one does not), and the citing test test_tor_04_s1kougw_sweep_that_ran_exits_zero runs a sweep with a failed case and would need a different assertion. The successor keeps the existing intent: unconverged cases still exit 0, and a missing script file is still an invocation error, now pinned to exit 2."""
+approved_via = "docs-branch"
+approved_by = "BennyGodwinM"
+refs = ["PM session approval 2026-11-23"]
+keywords = ["exit code", "headless sweep", "run-script", "failed case", "timeout", "cancelled case"]
+
+[[changes]]
+tor = "TOR-04-S1KOUGW"
+feature_file = "04-run-control.feature.md"
+fingerprint = "9b6c9f1b601d"
+successors = ["TOR-04-dOtQK8Z"]
+traced_to = ["vision §8 — Key Business Scenarios", "conops S6"]
+text = """
+Scenario: [TOR-04-S1KOUGW] The tool shall exit 0 when every headless case ran to completion regardless of convergence, and exit non-zero only on an invocation or setup error
+    Given a sweep script where all cases run to completion but 2 do not converge
+    When the Tool is Run with 'run-script sweep.toml --headless'
+    Then the exit code should be 0
+    Given a sweep script whose file does not exist
+    When the Tool is Run with 'run-script missing.toml --headless'
+    Then the exit code should be non-zero"""

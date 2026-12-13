@@ -1,0 +1,23 @@
+id = "CR-v5kztRF"
+date = 2026-11-22
+kind = "supersede"
+title = "The mesh-gate override excludes the Named patches check"
+reason = """
+Issue #55 adds a mesh check that fails when a patch named on the Geometry Workspace ends up with 0 faces (TOR-02-EioUsOx). Overriding that failure would unlock Case Setup with no wall patch to assign, so it must not be overridable. The old text allowed an override of any failed check, which contradicts that."""
+approved_via = "docs-branch"
+approved_by = "BennyGodwinM"
+refs = ["issue #55", "PR #75"]
+keywords = ["override", "mesh quality gate", "named patches", "zero faces", "justification"]
+
+[[changes]]
+tor = "TOR-02-U0wFzhR"
+feature_file = "02-meshing.feature.md"
+fingerprint = "40e86e87f431"
+successors = ["TOR-02-JUj2d4X"]
+traced_to = ["vision §5 — Goals & Success Criteria (MVP)", "conops S3.4"]
+text = """
+Scenario: [TOR-02-U0wFzhR] The Mesh Workspace shall require a one-line justification to override a failed quality gate, and record the override in the change history
+    Given a mesh with 1 failed check
+    When the user clicks "Override…" and types a justification, then clicks "Override and Solve"
+    Then the Case Setup tab should become enabled
+    And the change history should contain a new entry recording the override and its justification"""

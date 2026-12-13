@@ -1,0 +1,580 @@
+{
+  "feature_id": "02",
+  "feature_file": "02-meshing.feature.md",
+  "generator": "haiku-sub-agent via /peak-workflow:capture-requirements",
+  "requirements": [
+    {
+      "id": "TOR-02-yyvFKQN",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Meshing is wrapped as a single guided action running the standard background-mesh and snap steps, which is the core of the meshing scope."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "The engineer starts meshing from the mesh workspace and watches progress while both mesher stages run."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-eWkXWt8",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Long meshing runs are expected in the MVP, so the user must be able to stop one that is taking too long."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "The meshing step is described as having a cancel button alongside its progress display, and this requirement sets when that control appears and how quickly it acts."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-8ZWRzWX",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Meshing failures must be diagnosable, since the scope relies on the mesher wrappers surfacing what went wrong."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "If the second mesher stage fails during the meshing step, the engineer needs to know which stage failed and reach the log at that point."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-O3QQncJ",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "A bad mesh must be caught and named before the solver runs, which starts with showing each measured quality value against its limit."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S3",
+            "step": 1,
+            "paraphrase": "After meshing, the engineer reads a table of checks with exact values to see which metrics are failing."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-Yo3vqyT",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The mesh quality gate scenario expects the product to name the specific bad cells, not just a count, so the engineer can act on them."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S3",
+            "step": 2,
+            "paraphrase": "Selecting a failed check should show the engineer exactly where in the mesh the problem sits, with no extra cells mixed in."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-tJ0k0k0",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The gate scenario offers a documented remedy from a rule set, letting the engineer fix the geometry or refinement without guessing."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S3",
+            "step": 3,
+            "paraphrase": "A suggested-fix card names a known remedy and offers to apply it and re-run the mesh."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-hE7TqDN",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The goal of gating meshes before solving is enforced by locking the next workflow step until the mesh passes or an override is recorded."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S3",
+            "step": 5,
+            "paraphrase": "The Case Setup tab in the workflow bar stays unavailable until the mesh is either clean or consciously accepted."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-LHT4CV6",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§2 — Problem Statement",
+            "paraphrase": "Engineers lose hours to a meshing run that was set up around the wrong region, so catching a misplaced material point before the mesher starts answers a pain point the problem statement names."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "When the engineer presses Mesh, the workspace should refuse to start the mesher if the material point sits in the wrong place, and say what to move."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-Ioz8qju",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The Meshing scope includes a mesh-size estimate, and sizing the first boundary layer from flow conditions is the estimate an engineer needs to set refinement before meshing."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 5,
+            "paraphrase": "While defining the domain and refinement region, the engineer needs the first-layer thickness that a chosen target y-plus implies, so the refinement is set against a real number."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-u3UOhXx",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§2 — Problem Statement",
+            "paraphrase": "The problem statement calls out the lack of boundary-layer feedback before a long meshing run, and per-wall layer coverage is the feedback that closes that gap."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 7,
+            "paraphrase": "The Mesh Check results should show whether each wall actually received its boundary layers, so the engineer can judge the mesh before the Case Setup tab unlocks."
+          }
+        ],
+        "claude_md": []
+      },
+      "rationale": "Supersedes TOR-02-5cX7LFj (CR-Si9rL7G): snappyHexMesh's layer report gives per-patch average layers and achieved thickness as a percentage of the requested thickness, not a percentage of faces with the full layer count."
+    },
+    {
+      "id": "TOR-02-beIdTso",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The Meshing scope specifies snappyHexMesh running in parallel on the project's core count, so the mesher must split the case across those cores and rejoin the result."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "Pressing Mesh runs the surface mesher across the cores and then reassembles the mesh, so the quality check that follows reads one complete mesh."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-92ZLqEt",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The Meshing scope is built around a blockMesh wrapper, so the background size the user sets is the first input that wrapper consumes."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "Pressing Mesh builds the background mesh from the engineer's base size, and the engineer needs to see the size actually achieved along each axis before trusting it."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-uCWaKpo",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§2 — Problem Statement",
+            "paraphrase": "Tuning many snappyHexMesh parameters with no feedback is a named pain point; starting from geometry-derived values that resolve each patch removes much of that blind tuning."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 5,
+            "paraphrase": "The engineer starts refinement from sensible, visibly labelled values for the base size and each patch rather than entering every number from scratch."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-YcWdTQp",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§2 — Problem Statement",
+            "paraphrase": "Problems that only surface once a long run is underway are a named pain point; rejecting bad mesh inputs at entry, before any process starts, addresses that directly."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "When Mesh is pressed with an unusable size or level, the workspace should refuse to launch the mesher and point at the field that needs fixing."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-lPT1Yub",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The snappyHexMesh wrapper is in MVP scope, so the surface refinement it applies to each named patch must follow the declared level exactly."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "Pressing Mesh runs snappyHexMesh, which is where the patch-surface refinement the engineer set takes effect."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-MJCfHfs",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Domain and refinement-shape definition is in MVP scope, so each zone must refine exactly the region and level the engineer defined."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 5,
+            "paraphrase": "The engineer defines refinement regions around the geometry; this requirement makes each region's level apply to the cells it was meant to cover."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-5mrbAla",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Refinement shapes drawn on the geometry side must carry over into meshing, so the geometry-to-mesh handoff for them is part of the MVP scope."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 5,
+            "paraphrase": "A refinement box added on the Geometry Workspace should appear on the Mesh Workspace where its level can be set, rather than being re-entered."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-vxorSeC",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§2 — Problem Statement",
+            "paraphrase": "Setup mistakes should be caught before a multi-hour meshing run rather than discovered after it; refusing an unmeshable zone up front serves that."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "Pressing Mesh with a zone the mesher cannot use should stop before the mesher starts, and the engineer should be told what to change."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-EioUsOx",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "Mesh quality must be gated before solving, and a patch the mesh does not resolve is a failure that must be caught and named before the solver runs."
+          },
+          {
+            "section": "§8 — Key Business Scenarios",
+            "paraphrase": "The mesh quality gate scenario names the failed check and the path to a fix; a missing patch is such a failure, and the named route is to refine the mesh rather than accept it."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S3",
+            "step": 1,
+            "paraphrase": "A patch with no faces appears as a failed row in the Mesh Check table with a specific value, next to the other checks."
+          },
+          {
+            "scenario": "S3",
+            "step": 5,
+            "paraphrase": "The Case Setup tab stays disabled while a patch has no faces, and the override route the gate otherwise allows is not offered for this failure."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-nR3Jm1M",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "Problems that would make a mesh unusable are meant to be caught before the expensive step starts, so a domain that cannot contain a named surface stops meshing up front."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 5,
+            "paraphrase": "The engineer sizes the domain in chord multiples around the geometry; a domain that does not enclose a named patch is caught here with a pointer back to those settings."
+          },
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "Clicking Mesh is the moment the check runs, so no mesher process is started for a domain that would drop the patch."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-JUj2d4X",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§5 — Goals & Success Criteria (MVP)",
+            "paraphrase": "The mesh gate allows an explicit, logged override for quality failures, but not for a mesh that has lost a surface the user named."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S3",
+            "step": 4,
+            "paraphrase": "The engineer can accept a failing mesh with a one-line reason recorded in the history; that route is withheld when a named patch is missing from the mesh."
+          },
+          {
+            "scenario": "S3",
+            "step": 5,
+            "paraphrase": "Case Setup stays locked until the mesh passes or a permitted override is recorded."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-ejYjM26",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Meshing control around the surface is in MVP scope; distance-based shells are the user's way to grade cell size outward from it, so they must be offered, off until chosen."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "Before clicking Mesh on S-02 the engineer can set how fine the mesh is around the geometry; the shell fields and the chord they are measured against are part of that setup."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-YpaSDLh",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The engineer must see what refinement a mesh will get before spending the time to run it, including what the application adds on its own."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "The Mesh Workspace shows the resolution the run will use before the engineer clicks Mesh."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-UBV5rQX",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "snappyHexMesh wrapping is MVP scope, so what the user sets must be written into the case exactly, without silently overriding or being overridden by the automatic refinement."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "Clicking Mesh runs blockMesh then snappyHexMesh from the case ORION wrote, so the written refinement entry decides the mesh."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-xKYbvAw",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Mesh resolution that follows what the engineer asked for is the reason to wrap snappyHexMesh; the shells must produce the cell levels they promise."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "The mesh produced by clicking Mesh is what the later quality check and solve rely on, so its cell sizes must match the settings."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-K2a4FJF",
+      "traces_to": {
+        "vision": [],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "A bad mesh setting is stopped before a mesh run starts rather than after it fails."
+          }
+        ],
+        "claude_md": [
+          {
+            "section": "UX Baseline",
+            "line": "Forms",
+            "paraphrase": "Each invalid shell field shows a text error next to it naming the problem and the fix, and focus moves to the first invalid field."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-02-EOJS2ka",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Shells multiply cells quickly; the engineer is protected from starting a mesh that cannot finish within the case's cell limit."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "Clicking Mesh should not start a run the application can already tell will exceed the case limit."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-nzsfaB6",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "A project is the unit the engineer returns to; mesh settings, including shells, belong to it, and older projects must keep working unchanged."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "Settings made before clicking Mesh are part of the project the engineer saves and reopens."
+          }
+        ],
+        "claude_md": []
+      }
+    },
+    {
+      "id": "TOR-02-WZVw1wj",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "The change history of a project must say what a mesh run used, so a result can be traced to its settings."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 6,
+            "paraphrase": "Each mesh run started from S-02 is recorded with the resolution it used."
+          }
+        ],
+        "claude_md": []
+      }
+    }
+  ],
+  "coverage_gaps": []
+}

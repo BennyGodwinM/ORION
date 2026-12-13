@@ -1,0 +1,14 @@
+[package]
+name = "meshing"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+geometry = { path = "../geometry" }
+wsl2-bridge = { path = "../wsl2-bridge" }
+case-writer = { path = "../case-writer" }
+post-processing = { path = "../post-processing" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+stub-backend = { path = "../stub-backend" }

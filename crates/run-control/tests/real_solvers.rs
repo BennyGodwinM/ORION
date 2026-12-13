@@ -1,0 +1,942 @@
+//! Epic 5VCJdAl review: live residual monitoring and convergence auto-detection against the
+//! real solvers of both versions (WSL2 "Ubuntu" with OpenFOAM v2406 and OpenFOAM 11 —
+//! docs/implementation-plan.md §7.1 nightly validation). Each version's own steady pitzDaily
+//! tutorial is meshed and solved through the real `Wsl2Bridge` and `RunSession`, the code S-04
+//! drives. Run with `cargo test -p run-control --test real_solvers -- --ignored`.
+
+use run_control::session::{RunEvent, RunSession, RunStatus};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+use wsl2_bridge::{Backend, OpenFoamInstallation, OpenFoamVersion, Wsl2Bridge};
+
+/// A fresh Windows folder for one case.
+fn case_dir(label: &str) -> PathBuf {
+    let dir =
+        std::env::temp_dir().join(format!("orion-real-solvers-{label}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+/// Copies `tutorial` (inside WSL2) to `dir` and meshes it with blockMesh, all through the bridge.
+fn prepare(installation: &OpenFoamInstallation, tutorial: &str, dir: &std::path::Path) {
+    std::fs::create_dir_all(dir).unwrap();
+    let case = wsl2_bridge::windows_to_wsl_path(dir).unwrap();
+    for (program, args) in [
+        (
+            "foamCloneCase",
+            vec![tutorial.to_string(), format!("{case}/case")],
+        ),
+        (
+            "blockMesh",
+            vec!["-case".to_string(), format!("{case}/case")],
+        ),
+    ] {
+        let mut bridge = Wsl2Bridge::for_installation(installation);
+        bridge
+            .start(&installation.distribution, program, &args)
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(300);
+        let code = loop {
+            let _ = bridge.poll_output();
+            if let Some(code) = bridge.try_wait() {
+                break code.unwrap();
+            }
+            assert!(Instant::now() < deadline, "{program} timed out");
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        assert_eq!(code, 0, "{program} failed");
+    }
+}
+
+/// TOR-04-alxx3vv / TOR-04-TOXhzlQ on OpenFOAM v2406 and OpenFOAM 11 — each version's steady
+/// pitzDaily: a residual sample (Ux, p, …) arrives for every iteration — OpenFOAM 11's
+/// `Time = 1s` lines included — and the run is detected Converged when the solver's own
+/// residualControl stops it, before its endTime of 2000.
+#[test]
+#[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
+fn test_tor_04_alxx3vv_toxhzlq_real_live_residuals_and_convergence_on_both_versions() {
+    for (installation, tutorial) in [
+        (
+            OpenFoamInstallation::new(
+                "Ubuntu",
+                "/usr/lib/openfoam/openfoam2406",
+                OpenFoamVersion::V2406,
+            ),
+            "/usr/lib/openfoam/openfoam2406/tutorials/incompressible/simpleFoam/pitzDaily",
+        ),
+        (
+            OpenFoamInstallation::new("Ubuntu", "/opt/openfoam11", OpenFoamVersion::V11),
+            "/opt/openfoam11/tutorials/incompressibleFluid/pitzDailySteady",
+        ),
+    ] {
+        let label = installation.version.label();
+        let dir = case_dir(label);
+        prepare(&installation, tutorial, &dir);
+        let case = dir.join("case");
+        let mut session = RunSession::start(
+            &installation,
+            &case,
+            Box::new(Wsl2Bridge::for_installation(&installation)),
+            1,
+        )
+        .expect("the solver starts");
+        let deadline = Instant::now() + Duration::from_secs(1200);
+        let mut progress_events = 0;
+        while session.status == RunStatus::Running {
+            match session.poll() {
+                RunEvent::Progress => progress_events += 1,
+                RunEvent::Failed(f) => panic!("{label}: {f}\n{}", session.log_text()),
+                _ => {}
+            }
+            assert!(Instant::now() < deadline, "{label}: solve timed out");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let samples = session.samples();
+        let last = samples.last().expect("samples recorded").iteration;
+        assert_eq!(
+            samples.len() as u32,
+            last,
+            "{label}: one sample per iteration"
+        );
+        assert!(
+            samples[0].fields.contains_key("Ux"),
+            "{label}: {:?}",
+            samples[0]
+        );
+        assert!(
+            samples[0].fields.contains_key("p"),
+            "{label}: {:?}",
+            samples[0]
+        );
+        assert!(progress_events > 1, "{label}: samples arrived while it ran");
+        assert_eq!(
+            session.status,
+            RunStatus::Converged,
+            "{label}: detected converged (last sample {:?})",
+            samples.last()
+        );
+        assert!(
+            last < 2000,
+            "{label}: stopped by its residualControl at {last}"
+        );
+        eprintln!(
+            "{label}: {} samples, converged at iteration {last}",
+            samples.len()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// Removes the `residualControl { … }` block from `system/fvSolution`, so the solver never
+/// stops itself on its residuals.
+fn remove_residual_control(case: &std::path::Path) {
+    let path = case.join("system/fvSolution");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let start = text
+        .find("residualControl")
+        .expect("the tutorial has residualControl");
+    let open = start + text[start..].find('{').unwrap();
+    let mut depth = 0;
+    let mut end = open;
+    for (i, c) in text[open..].char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    end = open + i + 1;
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let text = format!("{}{}", &text[..start], &text[end..]);
+    assert!(!text.contains("residualControl"));
+    std::fs::write(&path, text).unwrap();
+}
+
+/// TOR-04-vLvHbD1 on OpenFOAM v2406 and OpenFOAM 11 — the app's own convergence stop, with no
+/// `residualControl` in the case (the solver would otherwise run to its endTime of 100000): the
+/// live forceCoeffs output (the app's own `forceCoeffs1` function object on `lowerWall` —
+/// `coefficient.dat` on v2406, `forceCoeffs.dat` on 11) is tailed, the monitored Cd criterion
+/// is met, and the app stops the solver itself long before endTime — ending Converged, with
+/// `stopAt` restored and the case resumable. The app asks for a final write (`stopAt writeNow`)
+/// first, but on real WSL2 today neither version acts on that edit to `controlDict` on
+/// `/mnt/c` (issue #89), so the stop comes from the app's FINAL_WRITE_TIMEOUT fallback, which
+/// stops the process. The test records which path stopped each run and does not require a
+/// clean final write until #89 is fixed.
+#[test]
+#[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
+fn test_tor_04_vlvhbd1_real_app_stops_the_solver_on_its_own_criterion_on_both_versions() {
+    for (installation, tutorial) in [
+        (
+            OpenFoamInstallation::new(
+                "Ubuntu",
+                "/usr/lib/openfoam/openfoam2406",
+                OpenFoamVersion::V2406,
+            ),
+            "/usr/lib/openfoam/openfoam2406/tutorials/incompressible/simpleFoam/pitzDaily",
+        ),
+        (
+            OpenFoamInstallation::new("Ubuntu", "/opt/openfoam11", OpenFoamVersion::V11),
+            "/opt/openfoam11/tutorials/incompressibleFluid/pitzDailySteady",
+        ),
+    ] {
+        let label = installation.version.label();
+        let dir = case_dir(&format!("stop-{label}"));
+        prepare(&installation, tutorial, &dir);
+        let case = dir.join("case");
+        remove_residual_control(&case);
+        // A far-off endTime: OpenFOAM acts on a modified controlDict only after its
+        // file-modification skew (about 10 s), and pitzDaily reaches 2000 iterations in well
+        // under a minute, so only a long run shows the app's stop really stopping it.
+        let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+        let control = run_control::sweep::set_top_level_entry(&control, "endTime", "100000")
+            .expect("endTime set");
+        std::fs::write(case.join("system/controlDict"), control).unwrap();
+        case_writer::dict_writer::append_force_coeffs_function_object(
+            &case,
+            &case_writer::dict_writer::ForceCoeffsConfig {
+                patches: vec!["lowerWall".to_string()],
+                lift_dir: [0.0, 1.0, 0.0],
+                drag_dir: [1.0, 0.0, 0.0],
+                pitch_axis: [0.0, 0.0, 1.0],
+                mag_u_inf: 10.0,
+                rho_inf: 1.0,
+                l_ref: 0.1,
+                a_ref: 0.001,
+                cof_r: [0.0, 0.0, 0.0],
+                p_ref: 0.0,
+            },
+        )
+        .unwrap();
+        let mut session = RunSession::start(
+            &installation,
+            &case,
+            Box::new(Wsl2Bridge::for_installation(&installation)),
+            1,
+        )
+        .expect("the solver starts");
+        // Converged once 10 Cd samples spread less than 50 % — reached within a few dozen
+        // iterations, far before the solver's own endTime.
+        session.convergence_criterion = Some(run_control::convergence::ConvergenceCriterion {
+            quantity: run_control::force_coeffs::MonitoredQuantity::Cd,
+            tolerance_percent: 50.0,
+            window: 10,
+        });
+        let deadline = Instant::now() + Duration::from_secs(1200);
+        while session.status == RunStatus::Running {
+            if let RunEvent::Failed(f) = session.poll() {
+                panic!("{label}: {f}\n{}", session.log_text());
+            }
+            assert!(Instant::now() < deadline, "{label}: timed out");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let forces = session.force_coeff_samples().len();
+        let last = session.samples().last().map(|s| s.iteration).unwrap_or(0);
+        assert!(forces >= 10, "{label}: forceCoeffs tailed live: {forces}");
+        assert_eq!(session.status, RunStatus::Converged, "{label}");
+        assert_eq!(
+            session.converged_criterion_name.as_deref(),
+            Some("Cd"),
+            "{label}"
+        );
+        assert!(
+            session
+                .log_text()
+                .contains("converged; requested a final write (stopAt writeNow)"),
+            "{label}"
+        );
+        // How the solver stopped: its own final write, or — when it did not act on the request
+        // within FINAL_WRITE_TIMEOUT — the app stopping the process (the note says which).
+        let how = session
+            .final_write_note
+            .clone()
+            .unwrap_or_else(|| "the solver wrote its final time and stopped".to_string());
+        assert!(last < 100_000, "{label}: stopped by the app at {last}");
+        let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+        assert!(!control.contains("writeNow"), "{label}: stopAt restored");
+        assert!(control.contains("latestTime"), "{label}: resumable");
+        eprintln!(
+            "{label}: the app stopped the solver at iteration {last} ({forces} Cd samples): {how}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// Runs `program args` to completion through the bridge; returns its exit code and output.
+fn run_program(
+    installation: &OpenFoamInstallation,
+    program: &str,
+    args: &[String],
+) -> (i32, String) {
+    let mut bridge = Wsl2Bridge::for_installation(installation);
+    bridge
+        .start(&installation.distribution, program, args)
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(3600);
+    let mut log = String::new();
+    loop {
+        for line in bridge.poll_output() {
+            log.push_str(&line);
+            log.push('\n');
+        }
+        if let Some(code) = bridge.try_wait() {
+            std::thread::sleep(Duration::from_millis(200));
+            for line in bridge.poll_output() {
+                log.push_str(&line);
+                log.push('\n');
+            }
+            return (code.unwrap(), log);
+        }
+        assert!(Instant::now() < deadline, "{program} timed out");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// The time directories directly under `dir`, sorted by value.
+fn time_dirs(dir: &std::path::Path) -> Vec<String> {
+    let mut times: Vec<(f64, String)> = std::fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            Some((name.parse::<f64>().ok()?, name))
+        })
+        .collect();
+    times.sort_by(|a, b| a.0.total_cmp(&b.0));
+    times.into_iter().map(|(_, n)| n).collect()
+}
+
+/// The tutorial meshed in a fresh folder named `name`, with no `residualControl`, writing every
+/// iteration up to iteration 60. Returns the folder and its case.
+fn prepared_60_case(
+    installation: &OpenFoamInstallation,
+    tutorial: &str,
+    name: &str,
+) -> (PathBuf, PathBuf) {
+    let dir = case_dir(name);
+    prepare(installation, tutorial, &dir);
+    let case = dir.join("case");
+    remove_residual_control(&case);
+    let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+    let control = run_control::sweep::set_top_level_entry(&control, "endTime", "60")
+        .and_then(|c| run_control::sweep::set_top_level_entry(&c, "writeInterval", "1"))
+        .expect("endTime and writeInterval set");
+    std::fs::write(case.join("system/controlDict"), control).unwrap();
+    (dir, case)
+}
+
+/// The reference for a reconstructed time 60: `case` copied to `reference` without its root
+/// `60`, then a plain `reconstructPar -time 60` there. Returns the reference's `60` folder.
+fn reference_time_60(
+    installation: &OpenFoamInstallation,
+    case: &std::path::Path,
+    reference: &std::path::Path,
+    label: &str,
+) -> PathBuf {
+    copy_dir(case, reference);
+    std::fs::remove_dir_all(reference.join("60")).unwrap();
+    let _ = std::fs::remove_file(reference.join(run_control::session::RECONSTRUCT_MARKER));
+    let reference_arg = wsl2_bridge::windows_to_wsl_path(reference).unwrap();
+    let (code, log) = run_program(
+        installation,
+        "reconstructPar",
+        &[
+            "-time".to_string(),
+            "60".to_string(),
+            "-case".to_string(),
+            reference_arg,
+        ],
+    );
+    assert_eq!(code, 0, "{label}: reference reconstruct\n{log}");
+    reference.join("60")
+}
+
+/// Every file under `dir`, as `/`-separated paths relative to it, sorted.
+fn list_tree(dir: &std::path::Path) -> Vec<String> {
+    fn walk(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(root, &path, out);
+            } else {
+                let rel = path.strip_prefix(root).unwrap();
+                out.push(
+                    rel.components()
+                        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                        .collect::<Vec<_>>()
+                        .join("/"),
+                );
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(dir, dir, &mut out);
+    out.sort();
+    out
+}
+
+/// Asserts the two folders hold the same files, recursively (subfolders such as `uniform/`
+/// included), byte for byte. Returns the file list.
+fn assert_same_tree(a: &std::path::Path, b: &std::path::Path, label: &str) -> Vec<String> {
+    let files = list_tree(a);
+    assert_eq!(files, list_tree(b), "{label}: different files");
+    assert!(!files.is_empty(), "{label}: {} is empty", a.display());
+    for file in &files {
+        assert_eq!(
+            std::fs::read(a.join(file)).unwrap(),
+            std::fs::read(b.join(file)).unwrap(),
+            "{label}: {file} differs between {} and {}",
+            a.display(),
+            b.display()
+        );
+    }
+    files
+}
+
+/// Whether any Linux process still has the case path on its command line (`pgrep -f`; the
+/// `pgrep` itself is never listed). Empty when none is left.
+fn solver_processes_left(installation: &OpenFoamInstallation, case_arg: &str) -> String {
+    let (code, out) = run_program(
+        installation,
+        "pgrep",
+        &["-a".to_string(), "-f".to_string(), case_arg.to_string()],
+    );
+    if code == 1 {
+        String::new()
+    } else {
+        format!("pgrep exit {code}: {out}")
+    }
+}
+
+/// Copies a folder recursively (files only).
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap().flatten() {
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), &target).unwrap();
+        }
+    }
+}
+
+/// Issue #84 / TOR-04-RGQuJRC on OpenFOAM v2406 and OpenFOAM 11 — each version's steady
+/// pitzDaily on 2 cores, writing every iteration (`writeInterval 1`, as the app's own cases do)
+/// to iteration 60:
+/// - the run's reconstruct stage rebuilds only the final time: the case root then holds `0` and
+///   `60` and nothing in between, and the stage is named while it runs;
+/// - reconstructing the unchanged case again (the run's own `reconstruct_args`) exits 0 and
+///   reconstructs no time;
+/// - the reconstructed `60` folder (`uniform/` included) is byte-identical to the one a plain
+///   `reconstructPar -time 60` writes for a copy of the case;
+/// - stopped while reconstructPar is writing `60`, the run is Stopped only once reconstructPar has ended (issue #101); the incomplete root `60` is then removed,
+///   and reconstructing again as the next reconstruct stage does rebuilds it whole (byte-identical
+///   to `reconstructPar -time 60`).
+#[test]
+#[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
+fn test_issue_84_real_reconstruct_rebuilds_only_the_new_final_time_on_both_versions() {
+    let mut report = String::new();
+    for (installation, tutorial) in [
+        (
+            OpenFoamInstallation::new(
+                "Ubuntu",
+                "/usr/lib/openfoam/openfoam2406",
+                OpenFoamVersion::V2406,
+            ),
+            "/usr/lib/openfoam/openfoam2406/tutorials/incompressible/simpleFoam/pitzDaily",
+        ),
+        (
+            OpenFoamInstallation::new("Ubuntu", "/opt/openfoam11", OpenFoamVersion::V11),
+            "/opt/openfoam11/tutorials/incompressibleFluid/pitzDailySteady",
+        ),
+    ] {
+        let label = installation.version.label();
+        let (dir, case) =
+            prepared_60_case(&installation, tutorial, &format!("reconstruct-{label}"));
+
+        let mut session = RunSession::start(
+            &installation,
+            &case,
+            Box::new(Wsl2Bridge::for_installation(&installation)),
+            2,
+        )
+        .expect("the parallel run starts");
+        let deadline = Instant::now() + Duration::from_secs(3600);
+        let mut reconstruct_started = None;
+        while session.status == RunStatus::Running {
+            if let RunEvent::Failed(f) = session.poll() {
+                panic!("{label}: {f}\n{}", session.log_text());
+            }
+            if reconstruct_started.is_none()
+                && session.stage_text() == Some("Reconstructing the final time")
+            {
+                reconstruct_started = Some(Instant::now());
+            }
+            assert!(Instant::now() < deadline, "{label}: run timed out");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let reconstruct_secs = reconstruct_started
+            .expect("the reconstruct stage was named while it ran")
+            .elapsed()
+            .as_secs_f64();
+        assert_eq!(session.status, RunStatus::Finished, "{label}");
+        assert_eq!(
+            session.samples().last().map(|s| s.iteration),
+            Some(60),
+            "{label}"
+        );
+        let processor_times = time_dirs(&case.join("processor0"));
+        assert_eq!(
+            processor_times.len(),
+            61,
+            "{label}: every iteration written"
+        );
+        assert_eq!(
+            time_dirs(&case),
+            ["0", "60"],
+            "{label}: only the final time is reconstructed"
+        );
+
+        // Reconstructing the unchanged case again does no work.
+        let case_arg = wsl2_bridge::windows_to_wsl_path(&case).unwrap();
+        let before = std::fs::metadata(case.join("60/U"))
+            .unwrap()
+            .modified()
+            .unwrap();
+        let started = Instant::now();
+        let (code, again) = run_program(
+            &installation,
+            "reconstructPar",
+            &run_control::session::reconstruct_args(case_arg.clone()),
+        );
+        let again_secs = started.elapsed().as_secs_f64();
+        assert_eq!(code, 0, "{label}: second reconstruct\n{again}");
+        assert!(
+            !again.lines().any(|l| l.starts_with("Time = ")),
+            "{label}: the second reconstruct reconstructed a time\n{again}"
+        );
+        let after = std::fs::metadata(case.join("60/U"))
+            .unwrap()
+            .modified()
+            .unwrap();
+        assert_eq!(before, after, "{label}: 60/U untouched");
+
+        // The fields are those a plain reconstructPar of time 60 writes. (The first round of
+        // this PR also compared against a plain every-time reconstructPar: byte-identical.)
+        let fields = assert_same_tree(
+            &case.join("60"),
+            &reference_time_60(&installation, &case, &dir.join("reference"), label),
+            label,
+        );
+        for field in ["U", "p", "k", "nut", "uniform/time"] {
+            assert!(fields.iter().any(|f| f == field), "{label}: {fields:?}");
+        }
+        // Issue #134, on real output: the whole reconstructed time passes the completeness check, so
+        // a stale marker (a crash, then a by-hand reconstructPar) neither blocks Post-Processing
+        // nor makes the next run discard it.
+        assert!(
+            post_processing::reconstruct_marker::time_folder_is_complete(&case, "60"),
+            "{label}: a whole real reconstruction passes the completeness check"
+        );
+        std::fs::write(case.join(run_control::session::RECONSTRUCT_MARKER), "60").unwrap();
+        assert_eq!(
+            post_processing::reconstruct_marker::incomplete_marked_time(&case),
+            None,
+            "{label}: stale marker on a whole time"
+        );
+        let kept = RunSession::start(
+            &installation,
+            &case,
+            Box::new(stub_backend::StubBackend::new()),
+            1,
+        )
+        .expect("starts");
+        assert!(
+            kept.log_text().contains("kept the reconstructed time 60"),
+            "{label}: {}",
+            kept.log_text()
+        );
+        assert!(case.join("60/U").is_file(), "{label}: whole time kept");
+        assert!(!case.join(run_control::session::RECONSTRUCT_MARKER).exists());
+
+        // Stop during the reconstruct, then reconstruct again: the time comes out whole.
+        let (dir2, case2) = prepared_60_case(&installation, tutorial, &format!("stop-{label}"));
+        let case2_arg = wsl2_bridge::windows_to_wsl_path(&case2).unwrap();
+        let mut session = RunSession::start(
+            &installation,
+            &case2,
+            Box::new(Wsl2Bridge::for_installation(&installation)),
+            2,
+        )
+        .expect("the parallel run starts");
+        let deadline = Instant::now() + Duration::from_secs(3600);
+        // Stop once reconstructPar has written part of time 60 at the root.
+        while !(session.stage_text() == Some("Reconstructing the final time")
+            && !list_tree(&case2.join("60")).is_empty())
+        {
+            if let RunEvent::Failed(f) = session.poll() {
+                panic!("{label}: {f}\n{}", session.log_text());
+            }
+            assert_eq!(
+                session.status,
+                RunStatus::Running,
+                "{label}: the reconstruct ended before it could be stopped part-way"
+            );
+            assert!(Instant::now() < deadline, "{label}: run timed out");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let partial = list_tree(&case2.join("60"));
+        // Issue #134: while the root time is only partly written, the marker names it, and the
+        // check (made on real solver output) says it is not a whole reconstruction.
+        let marked = post_processing::reconstruct_marker::incomplete_marked_time(&case2);
+        session.cancel().expect("stopping");
+        // Issue #101: Stop only asks; the run is Stopping until the reconstructPar has ended.
+        assert!(session.is_stopping(), "{label}");
+        let asked = Instant::now();
+        poll_until_done(&mut session, label, Duration::from_secs(120));
+        assert_eq!(session.status, RunStatus::Stopped, "{label}");
+        let stop_secs = asked.elapsed().as_secs_f64();
+        let left = solver_processes_left(&installation, &case2_arg);
+        assert!(
+            left.is_empty(),
+            "{label}: still running after Stopped: {left}"
+        );
+        assert!(
+            !case2
+                .join(run_control::session::RECONSTRUCT_MARKER)
+                .exists(),
+            "{label}: marker cleared"
+        );
+        // Either the half-written time was removed, or reconstructPar finished it before it
+        // ended and it is a whole copy (kept, then `-newTimes` rightly has nothing to do).
+        let removed = !case2.join("60").exists();
+        if removed {
+            assert_eq!(marked.as_deref(), Some("60"), "{label}: partial was marked");
+        } else {
+            assert!(
+                post_processing::reconstruct_marker::time_folder_is_complete(&case2, "60"),
+                "{label}: a kept time must be whole"
+            );
+        }
+        // Reconstruct again as the next run's reconstruct stage does: any incomplete time is
+        // discarded and marked, then `reconstruct_args` rebuilds it.
+        run_control::session::begin_reconstruct_marker(&case2).unwrap();
+        let (code, again2) = run_program(
+            &installation,
+            "reconstructPar",
+            &run_control::session::reconstruct_args(case2_arg.clone()),
+        );
+        assert_eq!(code, 0, "{label}: reconstruct after the stop\n{again2}");
+        // As the reconstruct stage does once reconstructPar has ended cleanly.
+        let _ = std::fs::remove_file(case2.join(run_control::session::RECONSTRUCT_MARKER));
+        if removed {
+            assert!(again2
+                .lines()
+                .any(|l| l.trim() == "Time = 60" || l.trim() == "Time = 60s"));
+        }
+        assert!(
+            post_processing::reconstruct_marker::time_folder_is_complete(&case2, "60"),
+            "{label}: the rebuilt time is whole"
+        );
+        let fields2 = assert_same_tree(
+            &case2.join("60"),
+            &reference_time_60(&installation, &case2, &dir2.join("reference"), label),
+            label,
+        );
+
+        let line = format!(
+            "{label}: 61 written times; reconstruct stage {reconstruct_secs:.1} s for time 60 \
+             only; second reconstruct {again_secs:.1} s, no time; 60/ tree {fields:?} \
+             byte-identical to reconstructPar -time 60. Stopped mid-reconstruct with {} of its \
+             files written: Stopped {stop_secs:.1} s after Stop with no process left, the \
+             incomplete time was {}, then reconstructed whole ({} files byte-identical to \
+             reconstructPar -time 60); a stale marker on the whole real time is kept and does \
+             not block\n",
+            partial.len(),
+            if removed {
+                "removed"
+            } else {
+                "finished before it ended, so kept"
+            },
+            fields2.len()
+        );
+        eprint!("{line}");
+        report.push_str(&line);
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&dir2);
+    }
+    eprintln!("{report}");
+}
+
+/// Polls `session` until it is no longer Running (bounded); fails on a run failure.
+fn poll_until_done(session: &mut RunSession, label: &str, limit: Duration) {
+    let deadline = Instant::now() + limit;
+    while session.status == RunStatus::Running {
+        if let RunEvent::Failed(f) = session.poll() {
+            panic!("{label}: {f}\n{}", session.log_text());
+        }
+        assert!(Instant::now() < deadline, "{label}: timed out");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Polls `session` until `n` residual samples have arrived.
+fn poll_until_samples(session: &mut RunSession, label: &str, n: usize) {
+    let deadline = Instant::now() + Duration::from_secs(600);
+    while session.samples().len() < n {
+        if let RunEvent::Failed(f) = session.poll() {
+            panic!("{label}: {f}\n{}", session.log_text());
+        }
+        assert_eq!(session.status, RunStatus::Running, "{label}");
+        assert!(Instant::now() < deadline, "{label}: no samples");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Every time directory in the case's processor folders and at its root.
+fn all_times(case: &std::path::Path) -> Vec<(String, Vec<String>)> {
+    let mut out = vec![("root".to_string(), time_dirs(case))];
+    for p in ["processor0", "processor1"] {
+        if case.join(p).is_dir() {
+            out.push((p.to_string(), time_dirs(&case.join(p))));
+        }
+    }
+    out
+}
+
+/// Issue #101 on OpenFOAM v2406 and OpenFOAM 11 — each version's steady pitzDaily on 2 cores
+/// (`mpirun`), writing every iteration, stopped mid-run with the app's own Stop
+/// (`RunSession::cancel`):
+/// - the run shows the Stopping stage and becomes Stopped only once the solver has ended: at
+///   that moment no process of the case is left (`pgrep`), and no time directory appears in the
+///   case or its processor folders afterwards;
+/// - a solver that has not ended within `stop_timeout` (here zero) is killed with all its
+///   `mpirun` ranks (`pkill -KILL -s`), and the run says so.
+#[test]
+#[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
+fn test_issue_101_real_stop_waits_for_the_solver_to_end_on_both_versions() {
+    let mut report = String::new();
+    for (installation, tutorial) in [
+        (
+            OpenFoamInstallation::new(
+                "Ubuntu",
+                "/usr/lib/openfoam/openfoam2406",
+                OpenFoamVersion::V2406,
+            ),
+            "/usr/lib/openfoam/openfoam2406/tutorials/incompressible/simpleFoam/pitzDaily",
+        ),
+        (
+            OpenFoamInstallation::new("Ubuntu", "/opt/openfoam11", OpenFoamVersion::V11),
+            "/opt/openfoam11/tutorials/incompressibleFluid/pitzDailySteady",
+        ),
+    ] {
+        let label = installation.version.label();
+        let dir = case_dir(&format!("stop-wait-{label}"));
+        prepare(&installation, tutorial, &dir);
+        let case = dir.join("case");
+        let case_arg = wsl2_bridge::windows_to_wsl_path(&case).unwrap();
+        remove_residual_control(&case);
+        let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+        let control = run_control::sweep::set_top_level_entry(&control, "endTime", "100000")
+            .and_then(|c| run_control::sweep::set_top_level_entry(&c, "writeInterval", "1"))
+            .expect("endTime and writeInterval set");
+        std::fs::write(case.join("system/controlDict"), control).unwrap();
+        let start = || {
+            RunSession::start(
+                &installation,
+                &case,
+                Box::new(Wsl2Bridge::for_installation(&installation)),
+                2,
+            )
+            .expect("the parallel run starts")
+        };
+
+        // Stop, and wait for the run itself to say Stopped.
+        let mut session = start();
+        poll_until_samples(&mut session, label, 20);
+        let asked = Instant::now();
+        assert_eq!(session.cancel(), Ok(()), "{label}");
+        assert!(session.is_stopping(), "{label}");
+        assert_eq!(session.stage_text(), Some("Stopping the solver"), "{label}");
+        poll_until_done(&mut session, label, Duration::from_secs(120));
+        let stop_secs = asked.elapsed().as_secs_f64();
+        assert_eq!(session.status, RunStatus::Stopped, "{label}");
+        assert_eq!(session.stop_note, None, "{label}: a clean stop");
+        let left = solver_processes_left(&installation, &case_arg);
+        assert!(
+            left.is_empty(),
+            "{label}: still running after Stopped: {left}"
+        );
+        let at_stop = all_times(&case);
+        std::thread::sleep(Duration::from_secs(15));
+        assert_eq!(all_times(&case), at_stop, "{label}: written after Stopped");
+        assert!(
+            at_stop.iter().any(|(_, t)| !t.is_empty()),
+            "{label}: times written"
+        );
+        // The newest whole time: the SIGTERM can cut the newest one off mid-write (seen on
+        // OpenFOAM 11), and Resume then continues from the one before it.
+        let stopped_at: u32 = run_control::session::resume_time_in_processors(&case)
+            .expect("a whole time in the processor folders")
+            .parse()
+            .unwrap();
+
+        // Resume at once: the old processor folders are archived (#79), the stopped run's last
+        // time is rebuilt at the root, and the run continues from it.
+        let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+        assert!(control.contains("latestTime"), "{label}: resumable");
+        let control = run_control::sweep::set_top_level_entry(
+            &control,
+            "endTime",
+            &(stopped_at + 5).to_string(),
+        )
+        .unwrap();
+        std::fs::write(case.join("system/controlDict"), control).unwrap();
+
+        // Stop during that resume reconstruct (stage RecoveringResults): it ends only once
+        // reconstructPar has, the half-written root time goes, nothing is archived, and the
+        // processor folders still hold the stopped run's last time.
+        let mut recovering = start();
+        assert_eq!(
+            recovering.stage_text(),
+            Some("Reconstructing the stopped run's last time"),
+            "{label}"
+        );
+        recovering.cancel().expect("stopping the recovery");
+        assert!(recovering.is_stopping(), "{label}");
+        poll_until_done(&mut recovering, label, Duration::from_secs(300));
+        assert_eq!(recovering.status, RunStatus::Stopped, "{label}");
+        let left = solver_processes_left(&installation, &case_arg);
+        assert!(left.is_empty(), "{label}: reconstructPar left: {left}");
+        let stopped_name = stopped_at.to_string();
+        assert!(
+            !case.join(run_control::session::RECONSTRUCT_MARKER).exists(),
+            "{label}: marker cleared"
+        );
+        assert!(
+            !case.join(&stopped_name).exists()
+                || post_processing::reconstruct_marker::time_folder_is_complete(
+                    &case,
+                    &stopped_name
+                ),
+            "{label}: a half-written root time {stopped_name} was left"
+        );
+        assert!(
+            case.join("processor0").join(&stopped_name).is_dir(),
+            "{label}: the processor copy is kept"
+        );
+        assert!(
+            !case.join(run_control::session::ARCHIVE_DIR).exists(),
+            "{label}"
+        );
+        let mut resumed = start();
+        poll_until_done(&mut resumed, label, Duration::from_secs(900));
+        assert_eq!(resumed.status, RunStatus::Finished, "{label}");
+        assert_eq!(
+            resumed.samples().first().map(|s| s.iteration),
+            Some(stopped_at + 1),
+            "{label}: resumed from {stopped_at}"
+        );
+
+        // A solver that does not end within the stop timeout is killed with its ranks.
+        let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+        let control =
+            run_control::sweep::set_top_level_entry(&control, "endTime", "100000").unwrap();
+        std::fs::write(case.join("system/controlDict"), control).unwrap();
+        let mut killed = start();
+        poll_until_samples(&mut killed, label, 5);
+        killed.stop_timeout = Duration::ZERO;
+        let asked = Instant::now();
+        assert_eq!(killed.cancel(), Ok(()), "{label}");
+        poll_until_done(&mut killed, label, Duration::from_secs(120));
+        let kill_secs = asked.elapsed().as_secs_f64();
+        assert_eq!(killed.status, RunStatus::Stopped, "{label}");
+        let note = killed.stop_note.clone().unwrap_or_default();
+        assert!(note.contains("did not stop within 0 s"), "{label}: {note}");
+        let left = solver_processes_left(&installation, &case_arg);
+        assert!(
+            left.is_empty(),
+            "{label}: still running after the kill: {left}"
+        );
+
+        // Issue #101 review (BAS-08): "Kill now" during a parallel run. The run reports Stopped
+        // only once the whole Linux session is confirmed gone — no process left, and nothing in
+        // the case (time directories of every processor folder, the root) written or removed
+        // after that. A SIGTERM that ends the run before Kill now lands is retried (up to 3 runs).
+        let mut note_seen = false;
+        for attempt in 1..=3 {
+            // A SIGKILL can cut a time directory off mid-write, so every attempt gets its own
+            // freshly prepared case (the one above was already killed).
+            let kdir = case_dir(&format!("kill-now-{label}-{attempt}"));
+            prepare(&installation, tutorial, &kdir);
+            let case = kdir.join("case");
+            let case_arg = wsl2_bridge::windows_to_wsl_path(&case).unwrap();
+            remove_residual_control(&case);
+            let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+            let control = run_control::sweep::set_top_level_entry(&control, "endTime", "100000")
+                .and_then(|c| run_control::sweep::set_top_level_entry(&c, "writeInterval", "1"))
+                .expect("endTime and writeInterval set");
+            std::fs::write(case.join("system/controlDict"), control).unwrap();
+            let mut hard = RunSession::start(
+                &installation,
+                &case,
+                Box::new(Wsl2Bridge::for_installation(&installation)),
+                2,
+            )
+            .expect("the parallel run starts");
+            poll_until_samples(&mut hard, label, 5);
+            assert_eq!(hard.cancel(), Ok(()), "{label}");
+            hard.kill_now();
+            let asked = Instant::now();
+            poll_until_done(&mut hard, label, Duration::from_secs(120));
+            let kill_now_secs = asked.elapsed().as_secs_f64();
+            assert_eq!(hard.status, RunStatus::Stopped, "{label}");
+            assert!(!hard.process_unconfirmed, "{label}: kill not confirmed");
+            let left = solver_processes_left(&installation, &case_arg);
+            assert!(
+                left.is_empty(),
+                "{label}: still running after Kill now: {left}"
+            );
+            let at_report = list_tree(&case);
+            std::thread::sleep(Duration::from_secs(15));
+            assert_eq!(
+                list_tree(&case),
+                at_report,
+                "{label}: the case changed after Kill now was reported (attempt {attempt})"
+            );
+            let note = hard.stop_note.clone().unwrap_or_default();
+            if note.contains("Kill now") {
+                note_seen = true;
+                report.push_str(&format!(
+                    "{label}: Kill now during a parallel run -> Stopped in {kill_now_secs:.1} s, \
+                     no process left, the case unchanged in the 15 s after ({} files)\n",
+                    at_report.len()
+                ));
+                break;
+            }
+        }
+        assert!(
+            note_seen,
+            "{label}: Kill now never landed before the SIGTERM stop"
+        );
+
+        let line = format!(
+            "{label}: Stop -> Stopped in {stop_secs:.1} s, no process left, nothing written in \
+             the 15 s after; a Stop during the resume reconstruct left no half-written time; an \
+             immediate Resume continued from {stopped_at} + 1; killed run \
+             Stopped in {kill_secs:.1} s with no process left\n"
+        );
+        eprint!("{line}");
+        report.push_str(&line);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    eprintln!("{report}");
+}

@@ -1,0 +1,19 @@
+{
+  "window": {
+    "normal": [
+      100,
+      80,
+      1380,
+      860
+    ],
+    "maximized": false,
+    "dpi": 96
+  },
+  "active_tab": 2,
+  "last_project_dir": "C:/projects/wing",
+  "last_project_name": "Wing Study",
+  "openfoam": {
+    "chosen": null,
+    "added": []
+  }
+}

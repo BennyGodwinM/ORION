@@ -1,0 +1,1579 @@
+use clap::Parser;
+
+/// ORION — a Windows-native OpenFOAM GUI with a headless automation mode.
+///
+/// Running with no subcommand launches the GUI. `--headless <SCRIPT>` is shorthand for
+/// `run-script <SCRIPT> --headless`.
+#[derive(Parser, Debug)]
+#[command(
+    name = "orion",
+    version = concat!("v", env!("CARGO_PKG_VERSION")),
+    disable_help_subcommand = true,
+    args_conflicts_with_subcommands = true
+)]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Option<Command>,
+    /// Run a sweep script with no GUI — the same as `run-script <SCRIPT> --headless`.
+    #[arg(long, value_name = "SCRIPT")]
+    pub headless: Option<String>,
+    /// With `--headless`: the OpenFOAM installation to run with, as `<distribution>:<version>`
+    /// (e.g. `Ubuntu:v2406`, `Ubuntu:11`) — instead of the one chosen in Settings > OpenFOAM.
+    #[arg(long, value_name = "DISTRIBUTION:VERSION", requires = "headless")]
+    pub openfoam: Option<String>,
+    /// Run the GUI with its saved state (`app-state.json`) in `DIR` instead of the per-user
+    /// app-data folder, under a single-instance lock of its own: a second copy for a system
+    /// check or an on-screen check while another is open. Not for normal use.
+    #[arg(
+        long,
+        value_name = "DIR",
+        conflicts_with = "headless",
+        help_heading = "Advanced/testing"
+    )]
+    pub app_data: Option<std::path::PathBuf>,
+    // ARC-06: the execution backend is a setting; the GUI code is the same for both.
+    /// What the GUI runs OpenFOAM through: `wsl2` (the default) or `stub`, the test backend,
+    /// which starts no process. Not for normal use.
+    #[arg(
+        long,
+        value_enum,
+        default_value_t = crate::gui::ExecutionBackend::Wsl2,
+        conflicts_with = "headless",
+        help_heading = "Advanced/testing"
+    )]
+    pub backend: crate::gui::ExecutionBackend,
+}
+
+#[derive(clap::Subcommand, Debug)]
+pub enum Command {
+    /// Run one or more cases with no GUI (automation mode). TOR-04-QSCqMYm / TOR-04-UKZ58Gn /
+    /// TOR-04-dOtQK8Z / TOR-01-wCJb3Tc / TOR-01-3Vko3rn.
+    ///
+    /// A case that has no mesh yet but has a system/blockMeshDict is meshed before its solver
+    /// runs: with snappyHexMesh when it also has a system/snappyHexMeshDict (a case the app
+    /// wrote), otherwise with blockMesh alone. The mesh must pass checkMesh. Headless meshing
+    /// uses system/blockMeshDict only: a case with no mesh and no system/blockMeshDict fails, and
+    /// an OpenFOAM 11 tutorial whose Allrun runs 'blockMesh -dict
+    /// $FOAM_TUTORIALS/resources/blockMesh/<name>' needs that file copied to
+    /// system/blockMeshDict first. A case whose only mesh is decomposed (processor<N>
+    /// folders, no constant/polyMesh) fails rather than being re-meshed; reconstruct it first.
+    ///
+    /// Cores: the machine's default meshing core count (physical cores − 1) is shared between
+    /// the cases that run at once (the sweep's concurrency, or its number of cases if fewer):
+    /// each snappyHexMesh gets that count divided by them, rounded down, and at least 1. A case
+    /// left with 1 core meshes serially. The solver of every case runs on 1 core, or on
+    /// `cores_per_case = <N>` cores when the sweep file sets it (RUN-01): the case is then
+    /// decomposed, solved under `mpirun -np N` and reconstructed.
+    ///
+    /// Stopping: `case_timeout_minutes = <minutes>` in the sweep file is one budget for the
+    /// whole case, meshing plus solving, counted from when the case started; a case still
+    /// meshing or solving that long after it started is stopped (its OpenFOAM process too) and
+    /// fails as timed out; the sweep moves on to the next case. Ctrl+C stops every running case
+    /// and starts no more; a second Ctrl+C quits at once. Each case still prints its result
+    /// line. Exit code: 0 when every case ran to completion (converged or not), 1 when any case
+    /// failed (its mesh failed the quality gate, its solver crashed or could not start), timed
+    /// out or was cancelled, 2 for an invalid invocation (a missing or invalid sweep file, a
+    /// bad flag). stdout holds only the result lines; stderr names each failure.
+    ///
+    /// Meshing replaces the case's mesh: it deletes the case's `constant/polyMesh` folder and every
+    /// `processor<N>` folder, including the results of a parallel run that were never
+    /// reconstructed.
+    RunScript {
+        /// Path to a sweep/script file describing the cases to run.
+        file: String,
+        /// Run with no GUI, writing results to stdout and diagnostics to stderr.
+        #[arg(long)]
+        headless: bool,
+        /// TOR-04-b7idm8a: the OpenFOAM installation to run with, as `<distribution>:<version>`
+        /// (e.g. `Ubuntu:v2406`, `Ubuntu:11`) — instead of the one chosen in Settings > OpenFOAM.
+        #[arg(long, value_name = "DISTRIBUTION:VERSION")]
+        openfoam: Option<String>,
+        /// Drive a fixed, deterministic stub backend instead of the real WSL2 bridge — used
+        /// only by this epic's own CLI tests, which have no WSL2/OpenFOAM installation to run
+        /// against. Debug builds only: a release build has no such flag.
+        #[cfg(debug_assertions)]
+        #[arg(long, hide = true)]
+        stub_backend: bool,
+        /// The installations the CLI tests' fixture probe reports instead of asking WSL2:
+        /// `none`, `wsl-missing`, or `;`-separated `<distribution>` or `<distribution>|<version>|<folder>`
+        /// entries. Debug builds only.
+        #[cfg(debug_assertions)]
+        #[arg(long, hide = true)]
+        stub_installations: Option<String>,
+        /// With `--stub-backend`: each case's fixed outcome, comma-separated in case order
+        /// (`fail`, `complete` or `hang`; a case past the list completes) instead of the
+        /// default (the first case fails, the rest complete). `hang` keeps running until the
+        /// sweep's `case_timeout_minutes` stops it. Debug builds only.
+        #[cfg(debug_assertions)]
+        #[arg(long, hide = true, requires = "stub_backend")]
+        stub_outcomes: Option<String>,
+        /// The app state file to read the saved choice from instead of %APPDATA%. Debug
+        /// builds only (the CLI tests).
+        #[cfg(debug_assertions)]
+        #[arg(long, hide = true)]
+        app_state: Option<std::path::PathBuf>,
+    },
+    /// PRJ-07: export a clean, portable copy of a case folder — system/, constant/ (mesh
+    /// included) and 0/, with no processor folders, later time folders, logs or
+    /// postProcessing — plus an Allrun that runs it from a plain WSL terminal.
+    ///
+    /// DEST must not exist yet or be an empty folder. stdout gets the one-line outcome; exit
+    /// code 0 on success, 1 when the case cannot be exported (no controlDict or mesh, a folder
+    /// that is not empty or not writable).
+    ExportCase {
+        /// The case folder to export.
+        case: std::path::PathBuf,
+        /// The new folder to write the clean copy to.
+        dest: std::path::PathBuf,
+    },
+    /// Initialize logging and exit — used by this epic's own tests to observe the startup
+    /// log line and level formatting without launching the GUI or depending on run-script.
+    #[command(hide = true)]
+    SelfCheckLogging,
+}
+impl Command {
+    /// The headless options a `run-script` invocation gave (`None` for other commands).
+    pub fn headless_options(&self) -> Option<HeadlessOptions> {
+        match self {
+            Command::RunScript { openfoam, .. } => {
+                #[allow(unused_mut)]
+                let mut options = HeadlessOptions {
+                    openfoam: openfoam.clone(),
+                    ..HeadlessOptions::default()
+                };
+                #[cfg(debug_assertions)]
+                if let Command::RunScript {
+                    stub_backend,
+                    stub_installations,
+                    stub_outcomes,
+                    app_state,
+                    ..
+                } = self
+                {
+                    options.stub_backend = *stub_backend;
+                    options.stub_outcomes = stub_outcomes.clone();
+                    options.stub_installations = stub_installations.clone();
+                    options.app_state = app_state.clone();
+                }
+                Some(options)
+            }
+            _ => None,
+        }
+    }
+}
+
+/// How a headless run finds its OpenFOAM installation and backend.
+#[derive(Clone, Debug, Default)]
+pub struct HeadlessOptions {
+    /// `--openfoam <distribution>:<version>`.
+    pub openfoam: Option<String>,
+    /// Debug builds only: the deterministic stub sweep.
+    pub stub_backend: bool,
+    /// Debug builds only: each stub case's fixed outcome (see `--stub-outcomes`).
+    pub stub_outcomes: Option<String>,
+    /// Debug builds only: the fixture probe's installations (see `fixture_probe`).
+    pub stub_installations: Option<String>,
+    /// Debug builds only: the app state file holding the saved choice.
+    pub app_state: Option<std::path::PathBuf>,
+}
+
+/// The installation `Settings > OpenFOAM` saved, from the GUI's own state file (TOR-04-WjjeUwT).
+/// Every other field of that file is ignored here.
+#[derive(serde::Deserialize, Default)]
+struct SavedState {
+    #[serde(default)]
+    openfoam: crate::screens::openfoam_settings::OpenFoamChoice,
+}
+
+/// The fixture probe the CLI tests describe with `--stub-installations`: `none` (no WSL2
+/// distribution), or `;`-separated `<distribution>` / `<distribution>|<version>|<folder>`
+/// entries.
+pub fn fixture_probe(spec: &str) -> stub_backend::FixtureProbe {
+    let probe = stub_backend::FixtureProbe::new();
+    if spec.trim() == "wsl-missing" {
+        probe.set_wsl_missing(true);
+        return probe;
+    }
+    for entry in spec
+        .split(';')
+        .map(str::trim)
+        .filter(|e| !e.is_empty() && *e != "none")
+    {
+        let mut parts = entry.split('|');
+        let distribution = parts.next().unwrap_or_default();
+        match (parts.next(), parts.next()) {
+            (Some(version), Some(folder)) => probe.install(distribution, folder, version),
+            _ => probe.add_distribution(distribution),
+        }
+    }
+    probe
+}
+
+/// Why a headless run has no installation to use: the exit code and the stderr text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoInstallation {
+    pub exit_code: i32,
+    pub message: String,
+}
+
+/// TOR-04-b7idm8a / TOR-04-MVwrYN1 / TOR-04-bUeOlDv / TOR-04-xubz6h0 / TOR-04-LbVVre3 /
+/// TOR-04-8860YfY / TOR-04-uNb7Htu: the installation a headless run uses — the `--openfoam`
+/// option, else the one chosen in Settings > OpenFOAM, else the single one detected — checked
+/// against what is really installed. Nothing has started when this refuses.
+pub fn resolve_installation(
+    option: Option<&str>,
+    saved: &crate::screens::openfoam_settings::OpenFoamChoice,
+    probe: &dyn wsl2_bridge::installation::InstallationProbe,
+) -> Result<wsl2_bridge::OpenFoamInstallation, NoInstallation> {
+    let mut extra = saved.added.clone();
+    extra.extend(saved.chosen.iter().cloned());
+    let refuse = |exit_code, message: String| NoInstallation { exit_code, message };
+    // Review fix: a missing or unreachable WSL is named as itself, never as "no installation".
+    let found =
+        match crate::screens::openfoam_settings::scan(probe, &extra) {
+            Ok(listing) => listing.installations(),
+            Err(wsl2_bridge::installation::ProbeError::WslMissing) => return Err(refuse(
+                EXIT_OPERATIONAL_FAILURE,
+                "Error: WSL is not installed on this computer, so no OpenFOAM installation can \
+                 be found. Install WSL2 with OpenFOAM v2406 or OpenFOAM 11 in a distribution, \
+                 then run again."
+                    .to_string(),
+            )),
+            Err(e) => {
+                return Err(refuse(
+                    EXIT_OPERATIONAL_FAILURE,
+                    format!(
+                        "Error: the WSL2 distributions could not be listed ({e}). Check that WSL2 \
+                     works with 'wsl --list --verbose' in a terminal, then run again."
+                    ),
+                ))
+            }
+        };
+    if let Some(option) = option {
+        if let Some(found) = option.split_once(':').and_then(|(distribution, version)| {
+            found
+                .iter()
+                .find(|i| i.distribution == distribution && i.version.label() == version)
+        }) {
+            return Ok(found.clone());
+        }
+        if found.is_empty() {
+            return Err(refuse(EXIT_OPERATIONAL_FAILURE, none_found_message()));
+        }
+        let keys: Vec<String> = found.iter().map(|i| i.key()).collect();
+        return Err(refuse(
+            EXIT_INVALID_INVOCATION,
+            format!(
+                "Error: OpenFOAM installation '{option}' was not found. Use one of: {}.",
+                keys.join(", ")
+            ),
+        ));
+    }
+    if let Some(chosen) = &saved.chosen {
+        return found
+            .iter()
+            .find(|i| i.same_place(chosen) && i.version == chosen.version)
+            .cloned()
+            .ok_or_else(|| {
+                refuse(
+                    EXIT_OPERATIONAL_FAILURE,
+                    format!(
+                        "Error: the chosen OpenFOAM installation '{}' at {} no longer exists. \
+                         Choose another in Settings > OpenFOAM, or pass --openfoam \
+                         <distribution>:<version>.",
+                        chosen.key(),
+                        chosen.path
+                    ),
+                )
+            });
+    }
+    match found.as_slice() {
+        [] => Err(refuse(EXIT_OPERATIONAL_FAILURE, none_found_message())),
+        [only] => Ok(only.clone()),
+        _ => Err(refuse(
+            EXIT_OPERATIONAL_FAILURE,
+            "Error: no OpenFOAM installation is chosen. Pass --openfoam \
+             <distribution>:<version>, or choose one in Settings > OpenFOAM."
+                .to_string(),
+        )),
+    }
+}
+
+/// TOR-04-8860YfY.
+fn none_found_message() -> String {
+    "Error: no OpenFOAM installation was found in any WSL2 distribution. Install OpenFOAM v2406 \
+     or OpenFOAM 11 in WSL2, then run again."
+        .to_string()
+}
+
+/// Exit codes per TOR-01-WdZJz4m: 0 success, 1 operational failure, 2 invalid invocation.
+pub const EXIT_SUCCESS: i32 = 0;
+pub const EXIT_OPERATIONAL_FAILURE: i32 = 1;
+pub const EXIT_INVALID_INVOCATION: i32 = 2;
+
+/// PRJ-07: `orion export-case <CASE> <DEST>`. Returns the exit code.
+pub fn export_case(case: &std::path::Path, dest: &std::path::Path) -> i32 {
+    let wsl = wsl2_bridge::windows_to_wsl_path(case).ok();
+    match crate::case_export::export_case(case, dest, wsl.as_deref()) {
+        Ok(report) => {
+            let name = dest
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned()) // path-ok: the folder name only
+                .unwrap_or_default();
+            tracing::info!("export-case: exported {} files", report.files_copied);
+            println!("{}", report.summary(&name));
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            tracing::error!("export-case: {e}");
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// TOR-01-wCJb3Tc: the one stdout line a case produces — `<case>: completed` or
+/// `<case>: failed`, nothing else. Every diagnostic and progress line goes to stderr.
+pub fn result_line(case: &run_control::sweep::CaseOutcome) -> String {
+    format!(
+        "{}: {}",
+        case_name(&case.dir),
+        if case.failed { "failed" } else { "completed" }
+    )
+}
+
+fn case_name(dir: &std::path::Path) -> String {
+    dir.file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("case")
+        .to_string()
+}
+
+/// TOR-01-wCJb3Tc: the stderr progress line for one sweep event.
+pub fn progress_line(event: &run_control::sweep::SweepProgress) -> String {
+    use run_control::sweep::SweepProgress;
+    match event {
+        SweepProgress::Started { dir, .. } => format!("{}: started", case_name(dir)),
+        SweepProgress::Finished(outcome) => match (&outcome.failure, outcome.failed) {
+            (Some(why), true) => format!("{}: failed ({why})", case_name(&outcome.dir)),
+            (None, true) => format!("{}: failed", case_name(&outcome.dir)),
+            (_, false) if outcome.converged => {
+                format!("{}: completed (converged)", case_name(&outcome.dir))
+            }
+            (_, false) => format!("{}: completed (not converged)", case_name(&outcome.dir)),
+        },
+    }
+}
+
+/// TOR-04-QSCqMYm / TOR-04-UKZ58Gn / TOR-04-dOtQK8Z / TOR-01-wCJb3Tc / TOR-01-3Vko3rn:
+/// validates the sweep script, generates one case variant per combination (each with its own
+/// parameter values written into its dictionaries), runs them respecting the configured
+/// concurrency limit (one failure never stops the rest), prints exactly one result line per case
+/// to stdout (`result_line` — nothing else; progress and diagnostics go to stderr), records
+/// every case in the named project's Run History, and returns the exit code: 0 when every
+/// case ran to completion (converged or not); 1 when any case failed, timed out or was cancelled (`unfinished_cases_message`), or on a setup failure (the case
+/// variants could not be made); 2 for an invalid invocation (the sweep file missing or
+/// invalid). TOR-04-dOtQK8Z.
+pub fn run_script(file: &str, options: &HeadlessOptions) -> i32 {
+    let sweep_path = std::path::Path::new(file);
+    let sweep = match run_control::sweep::parse_sweep_file(sweep_path) {
+        Ok(sweep) => sweep,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+
+    // Epic 5VCJdAl: the installation is settled before anything is written or started.
+    let saved: SavedState = match &options.app_state {
+        Some(path) => crate::state_file::StateFile::at(path).load(),
+        None => crate::state_file::StateFile::in_app_data().and_then(|f| f.load()),
+    }
+    .unwrap_or_default();
+    let probe: Box<dyn wsl2_bridge::installation::InstallationProbe> =
+        test_probe(options).unwrap_or_else(|| Box::new(wsl2_bridge::installation::WslProbe));
+    let installation =
+        match resolve_installation(options.openfoam.as_deref(), &saved.openfoam, &*probe) {
+            Ok(installation) => installation,
+            Err(refusal) => {
+                eprintln!("{}", refusal.message);
+                return refusal.exit_code;
+            }
+        };
+    eprintln!(
+        "Using {} in WSL2 distribution '{}'.",
+        installation.display(), // path-ok: the OpenFOAM folder inside WSL2, not a Windows path
+        installation.distribution
+    );
+
+    eprintln!(
+        "Starting sweep: {} case(s), concurrency {}.",
+        sweep.combinations.len(),
+        sweep.concurrency
+    );
+
+    let sweep_stem = sweep_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("sweep")
+        .to_string();
+    let variants_dir = match variants_dir_for(sweep_path, &sweep_stem) {
+        Ok(dir) => dir,
+        Err(e) => {
+            eprintln!(
+                "Error: could not resolve the folder of sweep file '{file}' ({e}). Run the \
+                 command from a folder you can read, or give the sweep file's full path."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let variants = match run_control::sweep::generate_case_variants(&sweep, &variants_dir) {
+        Ok(variants) => variants,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+
+    let on_progress =
+        |event: run_control::sweep::SweepProgress| eprintln!("{}", progress_line(&event));
+    let bridge_installation = installation.clone();
+    let concurrent = concurrent_cases(sweep.concurrency, variants.len());
+    let pre_solve: run_control::sweep::PreSolve =
+        std::sync::Arc::new(move |case_dir, installation, backend, stop| {
+            headless_mesh(case_dir, installation, backend, concurrent, stop)
+        });
+    // Issue #92: Ctrl+C and the sweep's case timeout stop the cases cleanly.
+    let control = run_control::sweep::SweepControl {
+        cancel: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        case_timeout: sweep.case_timeout,
+        cores: sweep.cores_per_case,
+    };
+    install_ctrl_c(std::sync::Arc::clone(&control.cancel));
+    if let Some(timeout) = sweep.case_timeout {
+        eprintln!(
+            "Each case is stopped if it is still meshing or solving {} minute(s) after it \
+             started (case_timeout_minutes).",
+            timeout.as_secs_f64() / 60.0
+        );
+    }
+    let report = match stub_sweep(
+        &variants,
+        sweep.concurrency,
+        &installation,
+        options,
+        on_progress,
+        &control,
+    ) {
+        Some(report) => report,
+        None => run_control::sweep::run_sweep_controlled(
+            &variants,
+            sweep.concurrency,
+            &installation,
+            move |_index| {
+                Box::new(wsl2_bridge::Wsl2Bridge::for_installation(
+                    &bridge_installation,
+                ))
+            },
+            on_progress,
+            pre_solve,
+            &control,
+        ),
+    };
+
+    let mut cases = report.cases.clone();
+    cases.sort_by_key(|c| c.index);
+    for case in &cases {
+        println!("{}", result_line(case));
+    }
+    eprintln!(
+        "Sweep finished: {} completed, {} converged, {} failed, of {} total.",
+        report.completed, report.converged, report.failed, report.total
+    );
+
+    if let Err(e) = record_headless_history(&sweep, &sweep_stem, &script_name(sweep_path), &cases) {
+        // The sweep itself ran (its exit code stands); only its history entry could not be saved.
+        eprintln!(
+            "Warning: the sweep's runs could not be added to the project's Run History ({e}). \
+             Check the project folder is writable; the case logs are in each case folder."
+        );
+    }
+
+    if let Some(message) = unfinished_cases_message(&cases) {
+        eprintln!("{message}");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    EXIT_SUCCESS
+}
+
+/// TOR-04-dOtQK8Z: when any case failed (its mesh failed the quality gate, its solver crashed
+/// or could not start), timed out, was cancelled by Ctrl+C or never started because of it —
+/// the stderr error that goes with exit 1, naming how many of each and the next action. `None`
+/// when every case ran to completion (the sweep exits 0, converged or not).
+pub fn unfinished_cases_message(cases: &[run_control::sweep::CaseOutcome]) -> Option<String> {
+    use run_control::sweep::CaseStop;
+    let count = |stop: CaseStop| cases.iter().filter(|c| c.stopped == Some(stop)).count();
+    let failed = cases
+        .iter()
+        .filter(|c| c.failed && c.stopped.is_none())
+        .count();
+    let (timed_out, cancelled, not_started) = (
+        count(CaseStop::TimedOut),
+        count(CaseStop::Cancelled),
+        count(CaseStop::NotStarted),
+    );
+    if failed + timed_out + cancelled + not_started == 0 {
+        return None;
+    }
+    let mut parts = Vec::new();
+    if failed > 0 {
+        parts.push(format!("{failed} failed"));
+    }
+    if timed_out > 0 {
+        parts.push(format!("{timed_out} timed out"));
+    }
+    if cancelled > 0 {
+        parts.push(format!("{cancelled} cancelled by Ctrl+C"));
+    }
+    if not_started > 0 {
+        parts.push(format!("{not_started} not started"));
+    }
+    let next = if timed_out > 0 {
+        "check the timed-out cases or raise case_timeout_minutes in the sweep file, then run \
+         the sweep again"
+    } else if failed > 0 {
+        "fix the failed cases (their mesh.log and run.log are in each case folder), then run \
+         the sweep again"
+    } else {
+        "run the sweep again to finish them"
+    };
+    Some(format!(
+        "Error: the sweep did not run every case to completion: {}. Each one's line above \
+         names the cause; {next}.",
+        parts.join(", ")
+    ))
+}
+
+/// Issue #92: the first Ctrl+C sets `cancel` — the sweep stops its running cases (and their
+/// OpenFOAM processes), starts no more, prints its results and exits 1. A second Ctrl+C quits
+/// at once.
+fn install_ctrl_c(cancel: std::sync::Arc<std::sync::atomic::AtomicBool>) {
+    let result = ctrlc::set_handler(move || {
+        if cancel.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            eprintln!(
+                "Error: a second Ctrl+C quit the sweep at once; its OpenFOAM processes may \
+                 still be running in WSL2. Run 'wsl --shutdown' in a terminal to end them."
+            );
+            std::process::exit(EXIT_OPERATIONAL_FAILURE);
+        }
+        eprintln!(
+            "Ctrl+C: stopping the running cases; no further case will start. Press Ctrl+C \
+             again to quit at once."
+        );
+    });
+    if let Err(e) = result {
+        eprintln!(
+            "Warning: Ctrl+C could not be set up to stop the sweep cleanly ({e}); Ctrl+C will \
+             end the program at once, and its OpenFOAM processes may keep running."
+        );
+    }
+}
+
+/// The CLI tests' fixture probe (`--stub-installations`, or the stub sweep's own machine: v2406
+/// in "Ubuntu"). Debug builds only — a release build always asks WSL2.
+#[cfg(debug_assertions)]
+fn test_probe(
+    options: &HeadlessOptions,
+) -> Option<Box<dyn wsl2_bridge::installation::InstallationProbe>> {
+    match (&options.stub_installations, options.stub_backend) {
+        (Some(spec), _) => Some(Box::new(fixture_probe(spec))),
+        (None, true) => Some(Box::new(fixture_probe(
+            "Ubuntu|v2406|/usr/lib/openfoam/openfoam2406",
+        ))),
+        (None, false) => None,
+    }
+}
+
+#[cfg(not(debug_assertions))]
+fn test_probe(
+    _options: &HeadlessOptions,
+) -> Option<Box<dyn wsl2_bridge::installation::InstallationProbe>> {
+    None
+}
+
+/// The fixed, deterministic stub sweep the CLI tests run against (`--stub-backend`): the first
+/// case's distribution is unreachable, every other case runs to completion. Debug builds only.
+#[cfg(debug_assertions)]
+fn stub_sweep(
+    variants: &[std::path::PathBuf],
+    concurrency: usize,
+    installation: &wsl2_bridge::OpenFoamInstallation,
+    options: &HeadlessOptions,
+    on_progress: impl Fn(run_control::sweep::SweepProgress) + Send + Sync + 'static,
+    control: &run_control::sweep::SweepControl,
+) -> Option<run_control::sweep::SweepReport> {
+    if !options.stub_backend {
+        return None;
+    }
+    let unreachable = installation.distribution.clone();
+    let outcomes: Option<Vec<String>> = options
+        .stub_outcomes
+        .as_ref()
+        .map(|list| list.split(',').map(|s| s.trim().to_string()).collect());
+    Some(run_control::sweep::run_sweep_controlled(
+        variants,
+        concurrency,
+        installation,
+        move |index| {
+            let outcome = match &outcomes {
+                Some(list) => list.get(index).map(String::as_str).unwrap_or("complete"),
+                None if index == 0 => "fail",
+                None => "complete",
+            };
+            match outcome {
+                "fail" => Box::new(stub_backend::StubBackend::forced_unreachable(&unreachable)),
+                "hang" => Box::new(stub_backend::StubBackend::new().with_keeps_running()),
+                _ => Box::new(stub_backend::StubBackend::new().with_exit_code(0)),
+            }
+        },
+        on_progress,
+        std::sync::Arc::new(|_, _, _, _| Ok(None)),
+        control,
+    ))
+}
+
+#[cfg(not(debug_assertions))]
+fn stub_sweep(
+    _variants: &[std::path::PathBuf],
+    _concurrency: usize,
+    _installation: &wsl2_bridge::OpenFoamInstallation,
+    _options: &HeadlessOptions,
+    _on_progress: impl Fn(run_control::sweep::SweepProgress) + Send + Sync + 'static,
+    _control: &run_control::sweep::SweepControl,
+) -> Option<run_control::sweep::SweepReport> {
+    None
+}
+
+/// TOR-04-MVwrYN1 / TOR-04-b7idm8a / TOR-04-bUeOlDv: before a headless case's solver, a case
+/// that has no mesh yet (no `constant/polyMesh/faces`) but has a `system/blockMeshDict` is
+/// meshed in the resolved installation, its whole log written to `<case>/mesh.log`: with a
+/// `system/snappyHexMeshDict` (an app-written case) by the same mesher the Mesh Workspace uses
+/// (`meshing::runner::run_mesh_sequence`, on the same default core count); without one (a
+/// blockMesh-only case such as pitzDaily, issue #94) by blockMesh then checkMesh
+/// (`run_block_mesh_sequence`). A case with no mesh is refused, naming the fix, when it has
+/// no `system/blockMeshDict`, or when its only mesh is decomposed (`processor<N>` folders),
+/// which meshing would delete (PR #106 review). The mesh must then pass the same
+/// quality gate the GUI applies (`MeshRunOutcome::passes_quality_gate`), or the case fails —
+/// naming the failing stage or check — and its solver never starts.
+///
+/// Meshing first clears the case's previous mesh (`runner::clear_previous_mesh`): the
+/// `constant/polyMesh` folder and every `processor<N>` folder, including a parallel run's
+/// unreconstructed results. The `run-script` help says so.
+///
+/// Issue #93: `concurrent_cases` is how many cases mesh at once. The snappy mesher gets
+/// `mesh_cores_per_case` of the default core count, so concurrent cases share the cores rather
+/// than each taking them all.
+pub fn headless_mesh(
+    case_dir: &std::path::Path,
+    installation: &wsl2_bridge::OpenFoamInstallation,
+    backend: &mut dyn wsl2_bridge::Backend,
+    concurrent_cases: usize,
+    stop: &std::sync::atomic::AtomicBool,
+) -> Result<Option<std::path::PathBuf>, String> {
+    if has_poly_mesh(&case_dir.join("constant/polyMesh")) {
+        return Ok(None);
+    }
+    // PR #106 review: a decomposed mesh is a mesh. Meshing would clear the processor folders
+    // (`clear_previous_mesh`) and any unreconstructed results in them, so it is refused.
+    if let Some(folder) = decomposed_mesh_folder(case_dir) {
+        return Err(format!(
+            "the case has no mesh in constant/polyMesh but a decomposed one in {folder}, and \
+             meshing it would delete the processor folders and any results in them; reconstruct \
+             the mesh (reconstructParMesh -constant on v2406, reconstructPar -constant on \
+             OpenFOAM 11) or move the processor folders out of the case, then run again"
+        ));
+    }
+    let has_snappy_dict = case_dir.join("system/snappyHexMeshDict").is_file();
+    if !case_dir.join("system/blockMeshDict").is_file() {
+        // blockMesh reads system/blockMeshDict (both versions); an OpenFOAM 11 tutorial whose
+        // Allrun passes `-dict $FOAM_TUTORIALS/resources/blockMesh/<name>` has none in the case.
+        return Err(
+            "the case has no mesh and no system/blockMeshDict to make one; put the case's \
+             blockMeshDict in system/blockMeshDict (an OpenFOAM 11 tutorial whose Allrun runs \
+             'blockMesh -dict $FOAM_TUTORIALS/resources/blockMesh/<name>' needs that file \
+             copied there), or mesh the case first, then run again"
+                .to_string(),
+        );
+    }
+    // What the user fixes when the mesh fails: the app's Mesh Workspace settings for a case it
+    // wrote (snappy), the case's own blockMeshDict for a blockMesh-only case.
+    let (fix_stage, fix_check) = if has_snappy_dict {
+        (
+            "fix the mesh settings in the app",
+            "improve the mesh in the app",
+        )
+    } else {
+        ("fix system/blockMeshDict", "improve system/blockMeshDict")
+    };
+    let mut outcome = if has_snappy_dict {
+        // The same default core count the Mesh Workspace starts from (physical cores − 1,
+        // TOR-02-beIdTso), shared between the cases meshing at once (issue #93); a machine that
+        // cannot report its cores fails the case, never a guess.
+        let default_cores = wsl2_bridge::detected_default_core_count().map_err(|e| {
+            format!(
+                "the meshing core count could not be determined ({e}); mesh the case in the \
+                 app, then run again"
+            )
+        })?;
+        let cores = mesh_cores_per_case(default_cores, concurrent_cases);
+        meshing::runner::run_mesh_sequence(backend, installation, case_dir, cores, stop)
+    } else {
+        // Issue #94: a blockMesh-only case (the pitzDaily tutorial) — blockMesh, then the
+        // same checkMesh quality gate.
+        meshing::runner::run_block_mesh_sequence(backend, installation, case_dir, stop)
+    };
+    // TOR-02-EioUsOx / TOR-02-JUj2d4X: the same "Named patches" check the Mesh Workspace adds —
+    // every patch the case's geometry names must end up with faces in the mesh.
+    if outcome.stage_failed.is_none() && !outcome.cancelled && !outcome.checks.is_empty() {
+        let named = meshing::patch_faces::named_patches_in_case(case_dir).map_err(|e| {
+            format!("the case's named patches could not be read ({e}); mesh the case in the app")
+        })?;
+        if let Some(check) = meshing::patch_faces::named_patches_check(case_dir, &named) {
+            outcome.checks.push(check);
+        }
+    }
+    let log_path = case_dir.join("mesh.log");
+    std::fs::write(&log_path, &outcome.log_text).map_err(|e| {
+        format!(
+            "could not write mesh.log in the case folder ({e}); check the case folder is writable",
+        )
+    })?;
+    if outcome.cancelled {
+        // Issue #92: the case's stop flag (timeout or Ctrl+C) stopped the mesher's process;
+        // the sweep names which one.
+        return Err("meshing was stopped (see mesh.log)".to_string());
+    }
+    if let Some(stage) = outcome.stage_failed {
+        return Err(format!(
+            "meshing failed at {} (see mesh.log); {fix_stage}, then run again",
+            stage.program()
+        ));
+    }
+    if !outcome.passes_quality_gate() {
+        // A failure no override can clear (Named patches, TOR-02-JUj2d4X) is the one to fix
+        // first, so it is named ahead of any other failed check.
+        let blocking = outcome
+            .checks
+            .iter()
+            .find(|c| !c.passed && c.overridable_blocked);
+        return Err(match blocking.or_else(|| outcome.first_failed_check()) {
+            // A check with its own problem text (Named patches) names the patch and the fix.
+            Some(check) if check.problem.is_some() => format!(
+                "the mesh failed the quality check '{}' (see mesh.log): {}",
+                check.name,
+                check.problem.as_deref().unwrap_or_default()
+            ),
+            Some(check) => format!(
+                "the mesh failed the quality check '{}' ({}, limit {}; see mesh.log); \
+                 {fix_check}, then run again",
+                check.name, check.value_text, check.limit
+            ),
+            None => format!(
+                "the mesh quality report could not be read (see mesh.log); {fix_check}, then \
+                 run again"
+            ),
+        });
+    }
+    Ok(Some(log_path))
+}
+
+/// Whether `poly_mesh` (a `constant/polyMesh` folder) holds a mesh: its `faces` file, plain or
+/// compressed.
+fn has_poly_mesh(poly_mesh: &std::path::Path) -> bool {
+    poly_mesh.join("faces").is_file() || poly_mesh.join("faces.gz").is_file()
+}
+
+/// PR #106 review: the first `processor<N>` (or collated `processors<N>`) folder of the case
+/// that holds a decomposed mesh, by name.
+fn decomposed_mesh_folder(case_dir: &std::path::Path) -> Option<String> {
+    let mut found: Vec<String> = std::fs::read_dir(case_dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let digits = name
+                .strip_prefix("processors")
+                .or_else(|| name.strip_prefix("processor"))?;
+            let numbered = !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit());
+            (numbered && has_poly_mesh(&entry.path().join("constant/polyMesh"))).then_some(name)
+        })
+        .collect();
+    found.sort();
+    found.into_iter().next()
+}
+
+/// Issue #93: the cores one headless case meshes on when `concurrent_cases` cases mesh at once —
+/// the machine's default meshing core count (physical cores − 1) divided between them, rounded
+/// down, and never less than 1 (one core meshes serially, issue #80). The sweep's cases together
+/// never exceed the default.
+pub fn mesh_cores_per_case(default_cores: u32, concurrent_cases: usize) -> u32 {
+    let cases = u32::try_from(concurrent_cases.max(1)).unwrap_or(u32::MAX);
+    (default_cores / cases).max(1)
+}
+
+/// How many of a sweep's cases run (and so mesh) at once: its concurrency limit, or fewer when
+/// it has fewer cases than that.
+pub fn concurrent_cases(concurrency: usize, cases: usize) -> usize {
+    concurrency.min(cases).max(1)
+}
+
+/// TOR-01-3Vko3rn / TOR-01-WdZJz4m: the stderr text for an invalid command line — the problem
+/// named (which option, command or argument), then the usage hint.
+pub fn invalid_invocation_message(err: &clap::Error) -> String {
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+    let context = |kind| match err.get(kind) {
+        Some(ContextValue::String(s)) => Some(s.clone()),
+        Some(ContextValue::Strings(v)) if !v.is_empty() => Some(v.join(", ")),
+        _ => None,
+    };
+    let named = match err.kind() {
+        ErrorKind::UnknownArgument => {
+            context(ContextKind::InvalidArg).map(|a| format!("unknown option '{a}'"))
+        }
+        ErrorKind::InvalidSubcommand => {
+            context(ContextKind::InvalidSubcommand).map(|c| format!("unknown command '{c}'"))
+        }
+        ErrorKind::MissingRequiredArgument => {
+            context(ContextKind::InvalidArg).map(|a| format!("missing required argument {a}"))
+        }
+        _ => None,
+    };
+    let problem = named.unwrap_or_else(|| {
+        let rendered = err.render().to_string();
+        let first = rendered
+            .lines()
+            .next()
+            .unwrap_or("the command line is not valid");
+        first.trim_start_matches("error: ").trim().to_string()
+    });
+    format!("Error: {problem}.\nTry 'orion --help' for usage.")
+}
+
+/// Where a sweep's case variants are written: `<sweep folder>/<stem>-variants`, as a full
+/// path. The real backend translates each case folder to a WSL path and refuses a relative
+/// one, so `run-script sweep.toml` (a path relative to the current folder) must resolve here.
+/// `std::path::absolute` keeps a plain `C:\...` path (no `\\?\` prefix, unlike `canonicalize`).
+pub fn variants_dir_for(
+    sweep_path: &std::path::Path,
+    sweep_stem: &str,
+) -> std::io::Result<std::path::PathBuf> {
+    let absolute = std::path::absolute(sweep_path)?;
+    let folder = absolute
+        .parent()
+        .ok_or_else(|| std::io::Error::other("the sweep file has no parent folder"))?;
+    Ok(folder.join(format!("{sweep_stem}-variants")))
+}
+
+/// The sweep file's own name (e.g. `sweep.toml`), as the Run History shows it.
+fn script_name(path: &std::path::Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "the sweep file".to_string())
+}
+
+/// An RFC 3339 (UTC) timestamp for a `SystemTime`, in the same format the GUI records.
+fn rfc3339(time: std::time::SystemTime) -> String {
+    change_history::rfc3339_from_system_time(time)
+}
+
+/// TOR-04-5XAwmFI: a headless sweep's cases land in the named project's own Run History file
+/// (`run_control::history::history_file_for_project` — exactly the file the GUI reads), each
+/// with its own start time, case directory, and log, marked Headless.
+pub fn record_headless_history(
+    sweep: &run_control::sweep::SweepFile,
+    sweep_stem: &str,
+    script_name: &str,
+    cases: &[run_control::sweep::CaseOutcome],
+) -> std::io::Result<()> {
+    use run_control::history::{
+        history_file_for_project, RunHistory, RunRecord, RunSource, RunStatusRecord,
+    };
+    let history_path = history_file_for_project(&sweep.project_dir, &sweep.project_name);
+    let mut history = match RunHistory::load(&history_path) {
+        Ok(history) => history,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => RunHistory::default(),
+        Err(e) => return Err(e),
+    };
+    // Issue #92: a case the cancelled sweep never started has no run to record.
+    let ran = cases
+        .iter()
+        .filter(|c| c.stopped != Some(run_control::sweep::CaseStop::NotStarted));
+    for case in ran {
+        let started_at = rfc3339(case.started_at);
+        let started_at_text = started_at.clone();
+        let started_secs = case
+            .started_at
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or_default();
+        history.push(RunRecord {
+            // Unique across repeated sweeps of the same script.
+            id: format!("{sweep_stem}-{}-{started_secs}", case_name(&case.dir)),
+            started_at,
+            status: if case.failed {
+                RunStatusRecord::Failed
+            } else if case.converged {
+                RunStatusRecord::Converged
+            } else {
+                RunStatusRecord::Finished
+            },
+            source: RunSource::Headless(script_name.to_string()),
+            log_path: case.log_path.clone(),
+            locked: false,
+            case_dir: Some(case.dir.clone()),
+            final_iteration: None,
+            solver_process: None,
+            summary: headless_run_summary(case, &started_at_text),
+        });
+    }
+    history.save(&history_path)
+}
+
+/// PRJ-05: a headless case's run summary, read from its solver log (the run ended when the log
+/// was last written).
+fn headless_run_summary(
+    case: &run_control::sweep::CaseOutcome,
+    started_at: &str,
+) -> run_control::history::RunSummary {
+    let Some(log_path) = case.log_path.as_deref() else {
+        return run_control::history::RunSummary {
+            mesh_cells: run_control::history::read_mesh_cell_count(&case.dir),
+            ..Default::default()
+        };
+    };
+    let log_text = std::fs::read_to_string(log_path).unwrap_or_default();
+    let ended_at = std::fs::metadata(log_path)
+        .and_then(|m| m.modified())
+        .map(rfc3339)
+        .unwrap_or_default();
+    run_control::history::RunSummary::from_log(&log_text, &case.dir, started_at, &ended_at)
+}
+
+/// The `--app-data` folder made ready (created if it does not exist). A folder that cannot be
+/// created, or a path that is a file, is an invalid invocation (exit 2): the message names the
+/// folder (its name, never the whole path) and the fix.
+pub fn prepare_app_data(dir: &std::path::Path) -> Result<(), String> {
+    let name = dir.file_name().map_or_else(
+        || "the folder".to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    );
+    if dir.exists() && !dir.is_dir() {
+        return Err(format!(
+            "Error: --app-data '{name}' is a file, not a folder. Give --app-data a folder, for \
+             example a new empty one."
+        ));
+    }
+    std::fs::create_dir_all(dir).map_err(|e| {
+        format!(
+            "Error: --app-data folder '{name}' could not be created ({e}). Give --app-data a \
+             folder you can write to."
+        )
+    })
+}
+
+/// Parses argv, handling `--version`/`--help` via clap's own exit (stdout, code 0), and
+/// printing a ORION-specific usage hint on any other parse failure before exiting 2.
+///
+/// Satisfies TOR-01-SXtfmvw (--version) and TOR-01-WdZJz4m (exit 2 on invalid invocation).
+pub fn parse() -> Cli {
+    match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(err) => {
+            use clap::error::ErrorKind;
+            match err.kind() {
+                ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => {
+                    // clap already wrote the requested text to stdout; mirror its exit code.
+                    print!("{err}");
+                    std::process::exit(EXIT_SUCCESS);
+                }
+                _ => {
+                    eprintln!("{}", invalid_invocation_message(&err));
+                    std::process::exit(EXIT_INVALID_INVOCATION);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    /// `run-script sweep.toml` (relative to the current folder) still hands the backend full
+    /// case paths — the real WSL2 bridge refuses a relative one.
+    #[test]
+    fn test_variants_dir_is_absolute_for_a_relative_sweep_path() {
+        let dir = variants_dir_for(std::path::Path::new("sweep.toml"), "sweep").unwrap();
+        assert!(dir.is_absolute(), "{}", dir.display());
+        assert_eq!(dir, std::env::current_dir().unwrap().join("sweep-variants"));
+        assert!(
+            !dir.to_string_lossy().starts_with(r"\?\"),
+            "{}",
+            dir.display()
+        );
+
+        let nested = variants_dir_for(std::path::Path::new(r"studies\wing.toml"), "wing").unwrap();
+        assert_eq!(
+            nested,
+            std::env::current_dir()
+                .unwrap()
+                .join("studies")
+                .join("wing-variants")
+        );
+    }
+
+    /// TOR-01-3Vko3rn: an invalid command line names what is wrong, then the usage hint
+    /// TOR-01-WdZJz4m's scenario checks for.
+    #[test]
+    fn test_invalid_invocation_names_the_problem() {
+        let message = |args: &[&str]| {
+            let err = Cli::try_parse_from(args).expect_err("invalid");
+            invalid_invocation_message(&err)
+        };
+        assert_eq!(
+            message(&["orion", "--bogus"]),
+            "Error: unknown option '--bogus'.\nTry 'orion --help' for usage."
+        );
+        let missing = message(&["orion", "run-script"]);
+        assert!(
+            missing.starts_with("Error: missing required argument"),
+            "{missing}"
+        );
+        assert!(missing.contains("<FILE>"), "{missing}");
+        let unknown = message(&["orion", "frobnicate"]);
+        assert!(
+            unknown.starts_with("Error: unknown command 'frobnicate'"),
+            "{unknown}"
+        );
+    }
+
+    /// An app-written case with no mesh yet (blockMeshDict + snappyHexMeshDict).
+    fn unmeshed_case(label: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "orion-headless-gate-{label}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        for file in ["blockMeshDict", "snappyHexMeshDict"] {
+            std::fs::write(dir.join("system").join(file), "// dictionary\n").unwrap();
+        }
+        std::fs::write(dir.join("system/controlDict"), "endTime 10;\n").unwrap();
+        // `write_case` always writes the geometry; here no face is named (unnamed region only).
+        std::fs::create_dir_all(dir.join("constant/triSurface")).unwrap();
+        std::fs::write(
+            dir.join("constant/triSurface/geometry.stl"),
+            "solid geometry\nendsolid geometry\n",
+        )
+        .unwrap();
+        dir
+    }
+
+    /// TOR-02-EioUsOx / TOR-02-JUj2d4X (issue #55): a headless mesh where a named patch ended up
+    /// with 0 faces fails the case with the Named patches problem, as the Mesh Workspace does.
+    #[test]
+    fn test_tor_02_eiousox_headless_mesh_fails_a_zero_face_named_patch() {
+        use stub_backend::fixtures;
+        let dir = unmeshed_case("named-patches");
+        // Written by the app: its blockMeshDict carries the SI marker.
+        std::fs::write(
+            dir.join("system/blockMeshDict"),
+            format!("{}\n", meshing::case_writer::SI_LENGTHS_MARKER),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("constant/triSurface/geometry.stl"),
+            "solid wing\nendsolid wing\n",
+        )
+        .unwrap();
+        let mut backend = stub_backend::StubBackend::new()
+            .with_exit_code(0)
+            .with_program_output("checkMesh", fixtures::lines(fixtures::CHECKMESH_PASS))
+            .with_program_files("checkMesh", fixtures::block_row_polymesh_files(6));
+        let why = headless_mesh(&dir, &v11(), &mut backend, 1, &no_stop()).unwrap_err();
+        assert!(
+            why.starts_with("the mesh failed the quality check 'Named patches' (see mesh.log): "),
+            "{why}"
+        );
+        assert!(
+            why.contains(&meshing::patch_faces::zero_faces_problem("wing")),
+            "{why}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// TOR-02-JUj2d4X: when other checks fail too, the headless error names the Named patches
+    /// failure (which no override can clear) rather than the first failed checkMesh check.
+    #[test]
+    fn test_tor_02_juj2d4x_headless_names_the_non_overridable_failure_first() {
+        let dir = unmeshed_case("named-patches-first");
+        std::fs::write(
+            dir.join("system/blockMeshDict"),
+            format!("{}\n", meshing::case_writer::SI_LENGTHS_MARKER),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("constant/triSurface/geometry.stl"),
+            "solid wing\nendsolid wing\n",
+        )
+        .unwrap();
+        let mut backend = failing_checkmesh();
+        let why = headless_mesh(&dir, &v11(), &mut backend, 1, &no_stop()).unwrap_err();
+        assert!(
+            why.starts_with("the mesh failed the quality check 'Named patches' (see mesh.log): "),
+            "{why}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PR #86 review: a prepared motorBike-style snappy case (its own `.obj`, no
+    /// `geometry.stl`) meshes and passes the gate headless — nothing is named on S-01, so no
+    /// Named patches check applies, as in the GUI.
+    #[test]
+    fn test_tor_04_mvwryn1_prepared_snappy_case_without_geometry_stl_passes() {
+        use stub_backend::fixtures;
+        let dir = unmeshed_case("motorbike");
+        std::fs::remove_file(dir.join("constant/triSurface/geometry.stl")).unwrap();
+        std::fs::write(
+            dir.join("constant/triSurface/motorBike.obj"),
+            "o motorBike\n",
+        )
+        .unwrap();
+        let mut backend = stub_backend::StubBackend::new()
+            .with_exit_code(0)
+            .with_program_output("checkMesh", fixtures::lines(fixtures::CHECKMESH_PASS))
+            .with_program_files("checkMesh", fixtures::block_row_polymesh_files(6));
+        let log =
+            headless_mesh(&dir, &v11(), &mut backend, 1, &no_stop()).expect("passes the gate");
+        assert_eq!(log, Some(dir.join("mesh.log")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A stop flag that is never set: the case runs to its end.
+    fn no_stop() -> std::sync::atomic::AtomicBool {
+        std::sync::atomic::AtomicBool::new(false)
+    }
+
+    /// Issue #92: a set stop flag (timeout or Ctrl+C) stops headless meshing — its process is
+    /// cancelled, its log kept — and the case fails without its quality gate.
+    #[test]
+    fn test_issue_92_stopped_headless_mesh_fails_and_keeps_its_log() {
+        for snappy in [true, false] {
+            let dir = unmeshed_case(&format!("stopped-{snappy}"));
+            if !snappy {
+                std::fs::remove_file(dir.join("system/snappyHexMeshDict")).unwrap();
+            }
+            let mut backend = stub_backend::StubBackend::new().with_keeps_running();
+            let running = backend.running_flag();
+            let stop = std::sync::atomic::AtomicBool::new(true);
+            let why = headless_mesh(&dir, &v11(), &mut backend, 64, &stop).unwrap_err();
+            assert_eq!(why, "meshing was stopped (see mesh.log)");
+            assert!(dir.join("mesh.log").is_file());
+            assert!(
+                !running.load(std::sync::atomic::Ordering::SeqCst),
+                "process stopped"
+            );
+            assert!(
+                !backend
+                    .programs_started
+                    .iter()
+                    .any(|(p, _)| p == "checkMesh"),
+                "{:?}",
+                backend.programs_started
+            );
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    /// TOR-04-dOtQK8Z: every case that ran to completion (converged or not) leaves no error
+    /// (exit 0); a case that failed, timed out or was cancelled gives an error naming how many
+    /// and the next action (exit 1).
+    #[test]
+    fn test_tor_04_dotqk8z_unfinished_cases_message_per_outcome() {
+        use run_control::sweep::{CaseOutcome, CaseStop};
+        let case = |stopped: Option<CaseStop>, failed: bool, converged: bool| CaseOutcome {
+            index: 0,
+            dir: std::path::PathBuf::from(r"C:\s\case-0001"),
+            failed,
+            converged,
+            started_at: std::time::SystemTime::now(),
+            failure: None,
+            log_path: None,
+            mesh_log_path: None,
+            stopped,
+        };
+        // Ran to completion, 2 of 3 not converged: no error.
+        assert_eq!(
+            unfinished_cases_message(&[
+                case(None, false, false),
+                case(None, false, true),
+                case(None, false, false)
+            ]),
+            None
+        );
+        // One failed case (mesh gate, solver crash, refused start).
+        assert_eq!(
+            unfinished_cases_message(&[case(None, true, false), case(None, false, false)])
+                .as_deref(),
+            Some(
+                "Error: the sweep did not run every case to completion: 1 failed. Each one's \
+                 line above names the cause; fix the failed cases (their mesh.log and run.log \
+                 are in each case folder), then run the sweep again."
+            )
+        );
+        // One timed out.
+        assert_eq!(
+            unfinished_cases_message(&[case(Some(CaseStop::TimedOut), true, false)]).as_deref(),
+            Some(
+                "Error: the sweep did not run every case to completion: 1 timed out. Each one's \
+                 line above names the cause; check the timed-out cases or raise \
+                 case_timeout_minutes in the sweep file, then run the sweep again."
+            )
+        );
+        // One cancelled.
+        assert_eq!(
+            unfinished_cases_message(&[case(Some(CaseStop::Cancelled), true, false)]).as_deref(),
+            Some(
+                "Error: the sweep did not run every case to completion: 1 cancelled by Ctrl+C. \
+                 Each one's line above names the cause; run the sweep again to finish them."
+            )
+        );
+        // A mix.
+        let message = unfinished_cases_message(&[
+            case(Some(CaseStop::TimedOut), true, false),
+            case(Some(CaseStop::TimedOut), true, false),
+            case(None, false, false),
+            case(None, true, false),
+            case(Some(CaseStop::Cancelled), true, false),
+            case(Some(CaseStop::NotStarted), true, false),
+        ])
+        .expect("unfinished cases");
+        assert_eq!(
+            message,
+            "Error: the sweep did not run every case to completion: 1 failed, 2 timed out, 1 \
+             cancelled by Ctrl+C, 1 not started. Each one's line above names the cause; check \
+             the timed-out cases or raise case_timeout_minutes in the sweep file, then run the \
+             sweep again."
+        );
+    }
+
+    fn v11() -> wsl2_bridge::OpenFoamInstallation {
+        wsl2_bridge::OpenFoamInstallation::new(
+            "Ubuntu",
+            "/opt/openfoam11",
+            wsl2_bridge::OpenFoamVersion::V11,
+        )
+    }
+
+    /// The stub run of the 6-cell fixture mesh whose checkMesh fails three checks.
+    fn failing_checkmesh() -> stub_backend::StubBackend {
+        use stub_backend::fixtures;
+        let mut files = fixtures::block_row_polymesh_files(6);
+        files.push(fixtures::set_file("faceSet", "nonOrthoFaces", &[0]));
+        files.push(fixtures::set_file("faceSet", "skewFaces", &[3]));
+        files.push(fixtures::set_file("cellSet", "highAspectRatioCells", &[5]));
+        stub_backend::StubBackend::new()
+            .with_exit_code(0)
+            .with_program_output("checkMesh", fixtures::lines(fixtures::CHECKMESH_FAIL_3))
+            .with_program_files("checkMesh", files)
+    }
+
+    /// TOR-04-MVwrYN1 (review fix): an unmeshed headless case is meshed by the shared mesher
+    /// (`run_mesh_sequence`: blockMesh … checkMesh, in the resolved installation's
+    /// distribution) and must pass the GUI's quality gate; its whole log is `mesh.log`.
+    #[test]
+    fn test_tor_04_mvwryn1_headless_mesh_uses_the_shared_mesher_and_gate() {
+        use stub_backend::fixtures;
+        let dir = unmeshed_case("pass");
+        let mut backend = stub_backend::StubBackend::new()
+            .with_exit_code(0)
+            .with_program_output("checkMesh", fixtures::lines(fixtures::CHECKMESH_PASS))
+            .with_program_files("checkMesh", fixtures::block_row_polymesh_files(6));
+        let log =
+            headless_mesh(&dir, &v11(), &mut backend, 1, &no_stop()).expect("passes the gate");
+        assert_eq!(log, Some(dir.join("mesh.log")));
+        let programs: Vec<&str> = backend
+            .programs_started
+            .iter()
+            .map(|(p, _)| p.as_str())
+            .collect();
+        assert_eq!(programs.first(), Some(&"blockMesh"));
+        assert_eq!(programs.last(), Some(&"checkMesh"));
+        let text = std::fs::read_to_string(dir.join("mesh.log")).unwrap();
+        assert!(text.contains("=== checkMesh ==="), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Issue #93: concurrent cases share the default meshing cores — divided, rounded down, at
+    /// least 1 each — so together they never exceed the default.
+    #[test]
+    fn test_issue_93_mesh_cores_are_divided_between_concurrent_cases() {
+        assert_eq!(mesh_cores_per_case(7, 1), 7);
+        assert_eq!(mesh_cores_per_case(7, 2), 3);
+        assert_eq!(mesh_cores_per_case(7, 3), 2);
+        assert_eq!(mesh_cores_per_case(7, 4), 1);
+        assert_eq!(mesh_cores_per_case(7, 20), 1);
+        assert_eq!(mesh_cores_per_case(1, 1), 1);
+        assert_eq!(mesh_cores_per_case(15, 4), 3);
+        for default in 1..=64u32 {
+            for cases in 1..=64usize {
+                let each = mesh_cores_per_case(default, cases);
+                assert!(each >= 1);
+                if default as usize >= cases {
+                    assert!(
+                        each as usize * cases <= default as usize,
+                        "{default}/{cases}"
+                    );
+                }
+            }
+        }
+        // The cases that actually run at once: never more than the sweep has.
+        assert_eq!(concurrent_cases(4, 20), 4);
+        assert_eq!(concurrent_cases(8, 2), 2);
+        assert_eq!(concurrent_cases(3, 0), 1);
+    }
+
+    /// Issue #93: headless meshing runs snappyHexMesh on the divided count — `-np <cores>` in
+    /// parallel, or serially (issue #80) when a case is left with 1 core.
+    #[test]
+    fn test_issue_93_headless_mesh_uses_the_divided_core_count() {
+        use stub_backend::fixtures;
+        let default = wsl2_bridge::detected_default_core_count().expect("cores on Windows");
+        for concurrent in [1usize, 2, 64] {
+            let dir = unmeshed_case(&format!("cores-{concurrent}"));
+            let mut backend = stub_backend::StubBackend::new()
+                .with_exit_code(0)
+                .with_program_output("checkMesh", fixtures::lines(fixtures::CHECKMESH_PASS))
+                .with_program_files("checkMesh", fixtures::block_row_polymesh_files(6));
+            headless_mesh(&dir, &v11(), &mut backend, concurrent, &no_stop())
+                .expect("passes the gate");
+            let each = mesh_cores_per_case(default, concurrent);
+            let started = &backend.programs_started;
+            if each == 1 {
+                let programs: Vec<&str> = started.iter().map(|(p, _)| p.as_str()).collect();
+                assert_eq!(
+                    programs,
+                    ["blockMesh", "snappyHexMesh", "checkMesh"],
+                    "{concurrent}"
+                );
+            } else {
+                let (program, args) = &started[2];
+                assert_eq!(program, "mpirun");
+                assert_eq!(
+                    args[..2],
+                    ["-np".to_string(), each.to_string()],
+                    "{concurrent}"
+                );
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    /// Issue #94: an unmeshed case with a blockMeshDict and no snappyHexMeshDict (the pitzDaily
+    /// tutorial with no `constant/polyMesh`) is meshed with blockMesh and must pass the same
+    /// quality gate before its solver runs; snappyHexMesh never starts.
+    #[test]
+    fn test_tor_04_mvwryn1_block_mesh_only_case_is_meshed_before_solving() {
+        use stub_backend::fixtures;
+        let dir = unmeshed_case("block-only");
+        std::fs::remove_file(dir.join("system/snappyHexMeshDict")).unwrap();
+        std::fs::remove_dir_all(dir.join("constant/triSurface")).unwrap();
+        let mut backend = stub_backend::StubBackend::new()
+            .with_exit_code(0)
+            .with_program_output("checkMesh", fixtures::lines(fixtures::CHECKMESH_PASS))
+            .with_program_files("checkMesh", fixtures::block_row_polymesh_files(6));
+        let log = headless_mesh(&dir, &v11(), &mut backend, 1, &no_stop())
+            .expect("meshed and passes the gate");
+        assert_eq!(log, Some(dir.join("mesh.log")));
+        let programs: Vec<&str> = backend
+            .programs_started
+            .iter()
+            .map(|(p, _)| p.as_str())
+            .collect();
+        assert_eq!(programs, ["blockMesh", "checkMesh"]);
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // A failed gate still refuses the solve, and names the case's own blockMeshDict as the
+        // thing to fix (PR #106 review: the app has no mesh settings for this case).
+        let dir = unmeshed_case("block-only-fails");
+        std::fs::remove_file(dir.join("system/snappyHexMeshDict")).unwrap();
+        let mut backend = failing_checkmesh();
+        let why = headless_mesh(&dir, &v11(), &mut backend, 1, &no_stop()).unwrap_err();
+        assert!(
+            why.starts_with("the mesh failed the quality check '"),
+            "{why}"
+        );
+        assert!(
+            why.ends_with("; improve system/blockMeshDict, then run again"),
+            "{why}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // blockMesh itself failing names system/blockMeshDict too.
+        let dir = unmeshed_case("block-only-blockmesh-fails");
+        std::fs::remove_file(dir.join("system/snappyHexMeshDict")).unwrap();
+        let mut backend = stub_backend::StubBackend::new()
+            .with_exit_code(0)
+            .with_program_exit_code("blockMesh", 1);
+        let why = headless_mesh(&dir, &v11(), &mut backend, 1, &no_stop()).unwrap_err();
+        assert_eq!(
+            why,
+            "meshing failed at blockMesh (see mesh.log); fix system/blockMeshDict, then run again"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PR #106 review: an unmeshed case with no system/blockMeshDict (an OpenFOAM 11 tutorial
+    /// whose Allrun meshes it from `$FOAM_TUTORIALS/resources/blockMesh/<name>`) fails, naming
+    /// where the dictionary goes; nothing runs.
+    #[test]
+    fn test_tor_04_mvwryn1_unmeshed_case_without_block_mesh_dict_is_refused() {
+        let dir = unmeshed_case("no-dicts");
+        std::fs::remove_file(dir.join("system/snappyHexMeshDict")).unwrap();
+        std::fs::remove_file(dir.join("system/blockMeshDict")).unwrap();
+        let mut backend = stub_backend::StubBackend::new().with_exit_code(0);
+        let why = headless_mesh(&dir, &v11(), &mut backend, 1, &no_stop()).unwrap_err();
+        assert!(
+            why.starts_with(
+                "the case has no mesh and no system/blockMeshDict to make one; put the case's \
+                 blockMeshDict in system/blockMeshDict"
+            ),
+            "{why}"
+        );
+        assert!(
+            why.contains("$FOAM_TUTORIALS/resources/blockMesh/<name>"),
+            "{why}"
+        );
+        assert!(backend.programs_started.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // A case that has a mesh needs no dictionary: it is left as it is.
+        let dir = unmeshed_case("meshed-no-dicts");
+        std::fs::remove_file(dir.join("system/blockMeshDict")).unwrap();
+        std::fs::create_dir_all(dir.join("constant/polyMesh")).unwrap();
+        std::fs::write(dir.join("constant/polyMesh/faces.gz"), "gz").unwrap();
+        let mut backend = stub_backend::StubBackend::new().with_exit_code(0);
+        assert_eq!(
+            headless_mesh(&dir, &v11(), &mut backend, 1, &no_stop()),
+            Ok(None)
+        );
+        assert!(backend.programs_started.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PR #106 review: a case whose only mesh is decomposed (`processor<N>/constant/polyMesh`,
+    /// nothing in `constant/polyMesh`) is never re-meshed — meshing would delete the processor
+    /// folders and their unreconstructed results. It fails naming the fix, and every processor
+    /// folder and result is still there. BlockMesh-only and snappy cases alike.
+    #[test]
+    fn test_tor_04_mvwryn1_decomposed_mesh_is_not_re_meshed() {
+        for (label, snappy) in [("decomposed-block", false), ("decomposed-snappy", true)] {
+            let dir = unmeshed_case(label);
+            if !snappy {
+                std::fs::remove_file(dir.join("system/snappyHexMeshDict")).unwrap();
+            }
+            for n in 0..2 {
+                let processor = dir.join(format!("processor{n}"));
+                std::fs::create_dir_all(processor.join("constant/polyMesh")).unwrap();
+                std::fs::write(processor.join("constant/polyMesh/faces"), "faces").unwrap();
+                std::fs::create_dir_all(processor.join("100")).unwrap();
+                std::fs::write(processor.join("100/U"), "result").unwrap();
+            }
+            let mut backend = stub_backend::StubBackend::new().with_exit_code(0);
+            let why = headless_mesh(&dir, &v11(), &mut backend, 1, &no_stop()).unwrap_err();
+            assert!(
+                why.starts_with(
+                    "the case has no mesh in constant/polyMesh but a decomposed one in \
+                     processor0, and meshing it would delete the processor folders"
+                ),
+                "{label}: {why}"
+            );
+            assert!(why.contains("reconstructParMesh -constant"), "{why}");
+            assert!(backend.programs_started.is_empty(), "{label}");
+            for n in 0..2 {
+                assert!(
+                    dir.join(format!("processor{n}/100/U")).is_file(),
+                    "{label}: results kept"
+                );
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+        // Collated (OpenFOAM 11 `processors<N>`) too.
+        let dir = unmeshed_case("decomposed-collated");
+        std::fs::create_dir_all(dir.join("processors4/constant/polyMesh")).unwrap();
+        std::fs::write(dir.join("processors4/constant/polyMesh/faces"), "faces").unwrap();
+        let mut backend = stub_backend::StubBackend::new().with_exit_code(0);
+        let why = headless_mesh(&dir, &v11(), &mut backend, 1, &no_stop()).unwrap_err();
+        assert!(why.contains("a decomposed one in processors4"), "{why}");
+        assert!(backend.programs_started.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// TOR-04-MVwrYN1 (review fix): a mesh that fails the quality gate fails the headless case —
+    /// naming the failing check — and its solver never starts.
+    #[test]
+    fn test_tor_04_mvwryn1_failed_quality_gate_refuses_to_solve() {
+        let dir = unmeshed_case("gate-fails");
+        let mut backend = failing_checkmesh();
+        let why = headless_mesh(&dir, &v11(), &mut backend, 1, &no_stop()).unwrap_err();
+        assert!(
+            why.starts_with("the mesh failed the quality check '"),
+            "{why}"
+        );
+        assert!(why.contains("see mesh.log"), "{why}");
+        assert!(dir.join("mesh.log").is_file());
+
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // Through a sweep: the case fails and no solver starts.
+        let dir = unmeshed_case("gate-fails-sweep");
+        let observations = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let keep = std::sync::Arc::clone(&observations);
+        let report = run_control::sweep::run_sweep_with(
+            std::slice::from_ref(&dir),
+            1,
+            &v11(),
+            move |_| {
+                let backend = failing_checkmesh();
+                *keep.lock().unwrap() = Some(backend.observations());
+                Box::new(backend) as Box<dyn wsl2_bridge::Backend + Send>
+            },
+            |_| {},
+            std::sync::Arc::new(|c, i, b, s| headless_mesh(c, i, b, 1, s)),
+        );
+        let case = &report.cases[0];
+        assert!(case.failed);
+        assert!(
+            case.failure
+                .as_deref()
+                .unwrap_or_default()
+                .starts_with("the mesh failed the quality check '"),
+            "{:?}",
+            case.failure
+        );
+        let obs = observations.lock().unwrap().clone().unwrap();
+        let started: Vec<String> = obs
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|o| o.program.clone())
+            .collect();
+        assert!(
+            !started.iter().any(|p| p == "foamRun"),
+            "no solver: {started:?}"
+        );
+        assert_eq!(case.mesh_log_path, Some(dir.join("mesh.log")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

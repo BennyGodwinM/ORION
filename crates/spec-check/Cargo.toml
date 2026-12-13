@@ -1,0 +1,11 @@
+[package]
+name = "spec-check"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "VER-11: checks docs/requirements-specification.md for duplicate IDs, missing priorities and missing pass criteria (a development tool, not part of the shipped build)."
+
+[dependencies]
+
+[dev-dependencies]
+serde_json = "1"

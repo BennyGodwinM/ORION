@@ -1,4 +1,4 @@
-# StokesFOAM Traceability Table
+# ORION Traceability Table
 
 2026-11-12 · @Benny
 
@@ -295,8 +295,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|----------------------------------------|-------------|
 | RUN-01 | P0  | 2   | S    | pitzDaily                              | Not started |
 | RUN-02 | P0  | 2   | S    | pitzDaily, each stage alone            | Not started |
-| RUN-03 | P0  | 0   | I    | OpenFOAM v2406 and OpenFOAM 11         | Not started |
-| RUN-04 | P1  | 2   | G+S  | pitzDaily on both OpenFOAM lines       | Not started |
+| RUN-03 | P0  | 0   | I    | OpenFOAM v2406 and OpenFOAM 11         | Passing     |
+| RUN-04 | P1  | 2   | G+S  | pitzDaily on both OpenFOAM lines       | Passing     |
 | RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | Not started |
 | RUN-06 | P1  | 8a  | U    | Decomposed mesh imbalance              | Not started |
 | RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | Not started |

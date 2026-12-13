@@ -1,0 +1,12 @@
+description: string
+field: string
+justification: string
+kind: string
+new_value: string
+old_value: string
+patch_created: string
+patch_referenced: string
+resolves: integer
+restores: integer
+suppresses: integer
+timestamp: string

@@ -1,0 +1,44 @@
+# Discovery Changelog
+
+**Date:** 2026-11-17
+**Mode:** Brownfield (post-MVP ideation — STAR-CCM+ gap analysis, Group B)
+**Previous Version:** product-vision.md 1.0, concept-of-operations.md 1.1
+
+## What Changed
+
+| Document | Section | Change Type | Summary |
+|----------|---------|-------------|---------|
+| product-vision.md | §6 MVP Scope Summary — Geometry | Added | Surface wrap for a dirty or multi-part STL that Repair cannot close |
+| product-vision.md | §6 MVP Scope Summary — Meshing | Added | snappyHexMesh runs in parallel on the project's core count |
+| product-vision.md | §11 Backlog / Future Vision | Added | Eight STAR-CCM+ gaps added to the backlog: general overset, mesh morphing, multi-region CHT meshing, radiation models, study-wide scene/plot templates, user field functions, table/file-driven BCs, adjoint optimization |
+| concept-of-operations.md | §5 Scenario 1, step 3 | Added | A "Wrap Surface" fallback after Repair, reporting a watertight result and its largest deviation. The existing Repair behavior is unchanged. |
+| concept-of-operations.md | §5 Scenario 1, step 6 | Added | snappyHexMesh runs in parallel and the mesh is reconstructed before the quality check. The existing mesh progress and cancel behavior is unchanged. |
+| concept-of-operations.md | §7 Functional Summary | Added | Geometry gains surface wrap; Meshing gains parallel snappyHexMesh |
+| concept-of-operations.md | §9 Glossary | Added | Surface wrap, Decomposition, Material point |
+
+## New Capabilities Identified
+
+- **Surface wrap (Geometry Workspace, S-01).** When Repair cannot close a surface, the user
+  clicks "Wrap Surface" and sets a wrap resolution. The application replaces the surface with one
+  watertight wrapped surface and reports its largest deviation from the original. STAR-CCM+'s
+  surface wrapper is the reference.
+- **Parallel meshing (Mesh Workspace, S-02).** snappyHexMesh runs decomposed on the project's
+  core count, the same count and default (physical cores minus one) as the parallel solve
+  (TOR-04-RGQuJRC). The mesh is reconstructed before the quality check, so the gate and
+  highlighting work unchanged.
+
+## Priority Signal
+
+- Both promoted capabilities are MVP-scope extensions of ConOps Scenario 1. They fit next to
+  the STAR-CCM+ Group A work already planned on this branch: epic cWg5k62 (Mesh & Run Depth),
+  which owns the parallel solve and the material-point check.
+- Parallel meshing reuses the parallel-solve core-count setting, so plan it after or with that
+  TOR.
+- The eight backlog items carry no MVP priority. They are recorded for a future promotion.
+
+## Deferred Items
+
+General overset, mesh morphing, multi-region conformal meshing for CHT, radiation models,
+study-wide scene/plot templates, user field functions, table/file-driven boundary conditions,
+and adjoint shape optimization. All eight are in product-vision.md §11, with their OpenFOAM
+basis in `star-ccm-plus-comparison.md` §3.

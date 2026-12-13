@@ -1,0 +1,9 @@
+//! Numerical trust (Epic KbcEj8T): mesh-convergence / Grid Convergence Index studies, the
+//! Pass/Fail verdict with an asymptotic-range check, the simulation credibility record, and
+//! the built-in validation reference library it cites.
+
+pub mod credibility;
+pub mod gci;
+pub mod reference_library;
+pub mod study;
+pub mod verdict;

@@ -1,0 +1,83 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+// ORION: every length in this case is in metres (converted from the project's unit).
+scale   1;
+
+vertices
+(
+    (-5 -5 -5)
+    (11 -5 -5)
+    (11 5.1 -5)
+    (-5 5.1 -5)
+    (-5 -5 5.2)
+    (11 -5 5.2)
+    (11 5.1 5.2)
+    (-5 5.1 5.2)
+);
+
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) (32 21 21) simpleGrading (1 1 1)
+);
+
+edges
+(
+);
+
+boundary
+(
+    domainInlet
+    {
+        type patch;
+        faces
+        (
+            (3 0 4 7)
+        );
+    }
+    domainOutlet
+    {
+        type patch;
+        faces
+        (
+            (1 2 6 5)
+        );
+    }
+    domainYMin
+    {
+        type patch;
+        faces
+        (
+            (0 1 5 4)
+        );
+    }
+    domainYMax
+    {
+        type patch;
+        faces
+        (
+            (2 3 7 6)
+        );
+    }
+    domainZMin
+    {
+        type patch;
+        faces
+        (
+            (0 3 2 1)
+        );
+    }
+    domainZMax
+    {
+        type patch;
+        faces
+        (
+            (4 5 6 7)
+        );
+    }
+);

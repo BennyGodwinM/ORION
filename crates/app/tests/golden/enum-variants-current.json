@@ -1,0 +1,53 @@
+{
+  "Axis": [
+    "X",
+    "Y",
+    "Z"
+  ],
+  "FieldCondition": [
+    "FixedValue",
+    "FreestreamPressure",
+    "FreestreamVelocity",
+    "NoSlip",
+    "PressureInletOutletVelocity",
+    "Slip",
+    "TotalPressure",
+    "ZeroGradient"
+  ],
+  "GeometryTransform": [
+    "Mirror",
+    "Rotate",
+    "Scale",
+    "Translate"
+  ],
+  "OpenFoamVersion": [
+    "11",
+    "v2406"
+  ],
+  "PatchKind": [
+    "Inlet",
+    "Outlet",
+    "Symmetry",
+    "Wall"
+  ],
+  "ThemeChoice": [
+    "Dark",
+    "FollowSystem",
+    "Light"
+  ],
+  "UnitSystem": [
+    "Imperial",
+    "Si"
+  ],
+  "WallTreatment": [
+    "ResolveWall",
+    "WallFunctions"
+  ],
+  "ZoneShape": [
+    "Box",
+    "ClosedSurface",
+    "Cylinder",
+    "Sphere"
+  ],
+  "_source": "variant names read from the sources of each enum reachable from the persisted types, recorded when the enum was first seen; recorded variants are never removed (enums that e6505f1 already serialized are in enum-variants.json instead)"
+}

@@ -1,0 +1,25 @@
+id = "CR-uxbPk3r"
+date = 2026-11-22
+kind = "supersede"
+title = "Two-version run is compared with the same case run by hand, not with each version's pitzDaily tutorial"
+reason = """
+Implementing Epic 5VCJdAl showed the old Then clause cannot be met by any implementation. The app meshes imported geometry with blockMesh and snappyHexMesh inside a domain box, and the Case Setup Wizard writes its own schemes and solver settings, so a case set up in the app never reproduces a tutorial's hand-built blockMesh case; and OpenFOAM 11's incompressibleFluid/pitzDaily tutorial is transient (Euler, endTime 0.3), not a steady case. The successor keeps every other clause and compares each run with the same case run by hand with that version's own solver (simpleFoam for v2406, foamRun -solver incompressibleFluid for OpenFOAM 11), which is what shows ORION drives each version faithfully."""
+approved_via = "epic-branch"
+approved_by = "BennyGodwinM"
+refs = ["epic 5VCJdAl", "issue #48"]
+keywords = ["pitzDaily", "tutorial comparison", "two OpenFOAM versions", "same case definition", "relative L2"]
+
+[[changes]]
+tor = "TOR-04-LTsOl3C"
+feature_file = "04-run-control.feature.md"
+fingerprint = "50b8c4f0bb96"
+successors = ["TOR-04-FYjFDY2"]
+traced_to = ["vision §5", "conops S1.8", "conops §8"]
+text = """
+Scenario: [TOR-04-LTsOl3C] The application shall run the pitzDaily tutorial to completion on OpenFOAM v2406 and on OpenFOAM 11 from the same case definition, matching each version's own tutorial result
+    Given the pitzDaily case set up once in the Case Setup Wizard (S-03)
+    When the user meshes and runs it with OpenFOAM v2406 chosen in Settings > OpenFOAM (S-07), and again with OpenFOAM 11 chosen
+    Then each run's solver should exit with status 0 and its log should end with "End"
+    And the OpenFOAM v2406 run's log should name the solver "simpleFoam"
+    And the OpenFOAM 11 run's log should name "foamRun" and the solver module "incompressibleFluid"
+    And each run's p and U fields should differ from those of the same version's own tutorial run by hand at the same iteration — "incompressible/simpleFoam/pitzDaily" for OpenFOAM v2406, "incompressibleFluid/pitzDaily" for OpenFOAM 11 — by at most 1e-6 in relative L2 norm"""

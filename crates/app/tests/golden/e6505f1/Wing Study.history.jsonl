@@ -1,0 +1,2 @@
+{"timestamp":"2026-11-17T09:00:00Z","kind":"mesh_quality_override","description":"Accepted skewness 2 over limit","justification":null,"field":null,"old_value":null,"new_value":null,"patch_created":null,"patch_referenced":null,"suppresses":null,"resolves":null}
+{"timestamp":"2026-11-17T09:00:00Z","kind":"case_setup","description":"Solver family set","justification":null,"field":null,"old_value":null,"new_value":null,"patch_created":null,"patch_referenced":null,"suppresses":null,"resolves":null}

@@ -1,0 +1,168 @@
+# ORION cross-project contracts
+
+What ORION needs from, and provides to, Benny's other tools (AVIDES, ALDER, and any script that drives ORION).
+This file is read by the session that manages contracts and requirements across the tools.
+
+- **Source of truth:** [`contracts.yaml`](contracts.yaml) (same content, machine-readable). This page is regenerated from it.
+- **Scope rule:** ORION never edits another repository. Anything ORION needs from another tool is listed as **needs**, for that tool's own sessions to act on.
+- **Updated:** 2026-12-13, refreshed nightly, midnight US Pacific.
+- **Priority** is for ORION's own progress: P0 blocks ORION's current phase, P1 next, P2 later.
+- **Sources checked:** ORION develop @ 6e17674; AVIDES main @ 7522fbd (read-only); ALDER main @ d70746b (read-only); interface-contracts not readable from ORION sessions (see ORN-C-012).
+
+## Summary
+
+| ID | Title | Direction | Counterpart | Status | Priority |
+|---|---|---|---|---|---|
+| [ORN-C-001](#orn-c-001) | Import AVIDES geometry as STL (model.stl from its OpenVSP step) | needs | AVIDES | open | P1 |
+| [ORN-C-002](#orn-c-002) | AVIDES states the length unit and axis convention of exported geometry | needs | AVIDES | open | P1 |
+| [ORN-C-003](#orn-c-003) | Import AVIDES geometry as STEP (model.stp) | needs | AVIDES | open | P1 |
+| [ORN-C-004](#orn-c-004) | AVIDES provides reference values and flight condition per design point | needs | AVIDES | open | P1 |
+| [ORN-C-008](#orn-c-008) | ORION writes the ALDER aero exchange file (forces and coefficients) | provides | ALDER | open | P1 |
+| [ORN-C-010](#orn-c-010) | ALDER accepts producer.tool "ORION" (schema still says const "StokesFOAM") | needs | ALDER | open | P1 |
+| [ORN-C-011](#orn-c-011) | Every exchange file carries provenance (tool, version, OpenFOAM flavour/version, hashes) | provides | any | open | P1 |
+| [ORN-C-005](#orn-c-005) | ORION returns aerodynamic results to AVIDES (CL, CD, Cm, polar over alpha) | provides | AVIDES | open | P2 |
+| [ORN-C-009](#orn-c-009) | ORION exports spanwise sectional loads for ALDER | provides | ALDER | open | P2 |
+| [ORN-C-012](#orn-c-012) | Shared schemas readable from ORION sessions | needs | any | open | P2 |
+| [ORN-C-006](#orn-c-006) | ORION headless command line for other tools to drive | provides | any | **complete** ✅ | P1 |
+| [ORN-C-007](#orn-c-007) | ORION exports a portable OpenFOAM case (system/, constant/, 0/, Allrun) | provides | any | **complete** ✅ | P2 |
+
+## Contracts
+
+### ORN-C-001
+
+**Import AVIDES geometry as STL (model.stl from its OpenVSP step)**
+
+- Direction: needs (AVIDES → ORION)
+- Status: open  ·  Priority: P1
+- Why: AVIDES sizes the aircraft and its OpenVSP tool writes model.stl; ORION's first job is geometry import, so this is the shortest path from an AVIDES design to a CFD case. ORION's STL reader exists (crates/geometry/src/stl.rs) but has not been checked against a real AVIDES export, so it is not marked complete.
+- Done when: An AVIDES model.stl opens in ORION with the triangle count of the file and a bounding box matching the AVIDES geometry in metres.
+- Evidence: `AVIDES/crates/acd-tools/src/tools/openvsp.rs`, `crates/geometry/src/stl.rs`
+- ORION requirements: GEO-01
+
+### ORN-C-002
+
+**AVIDES states the length unit and axis convention of exported geometry**
+
+- Direction: needs (AVIDES → ORION)
+- Status: open  ·  Priority: P1
+- Why: STL carries no units or axes. ORION meshes in metres and sets lift/drag directions from the model axes, so a wrong guess silently scales or rotates every force. A unit and axis statement (sidecar file or manifest next to model.stl/model.stp) removes the guess.
+- Done when: Each AVIDES geometry export names its length unit and +x/+y/+z directions in a machine-readable file ORION can read.
+- Evidence: `AVIDES/crates/acd-tools/src/tools/openvsp.rs`, `crates/case-writer/src/units.rs`
+- ORION requirements: GEO-01, GEO-02, PHY-16
+
+### ORN-C-003
+
+**Import AVIDES geometry as STEP (model.stp)**
+
+- Direction: needs (AVIDES → ORION)
+- Status: open  ·  Priority: P1
+- Why: STEP keeps exact surfaces and named parts (wing, fuselage, tail), which ORION needs to name patches and tessellate at the user's tolerance. ORION has no STEP reader yet (GEO-02 waits on the OpenCASCADE FFI), so the ORION side is the gap; STL (ORN-C-001) covers the meantime.
+- Done when: An AVIDES model.stp opens in ORION with one patch per OpenVSP component.
+- Evidence: `AVIDES/crates/acd-tools/src/tools/openvsp.rs`, `crates/geometry/src/lib.rs`
+- ORION requirements: GEO-02
+
+### ORN-C-004
+
+**AVIDES provides reference values and flight condition per design point**
+
+- Direction: needs (AVIDES → ORION)
+- Status: open  ·  Priority: P1
+- Why: ORION's force coefficients need Sref, reference chord, span, moment reference point, speed, density, Mach and angle of attack (case-writer ForceReferences). AVIDES already computes these for its sizing point; taking them from a file avoids retyping numbers and keeps CFD coefficients on the same reference as the sizing.
+- Done when: An AVIDES export (JSON or TOML, SI units) holds these values; ORION fills its reference and inflow fields from it and shows where each value came from.
+- Evidence: `crates/case-writer/src/wizard_state.rs`, `AVIDES/README.md`
+- ORION requirements: PHY-16, PHY-22, PRJ-09
+
+### ORN-C-005
+
+**ORION returns aerodynamic results to AVIDES (CL, CD, Cm, polar over alpha)**
+
+- Direction: provides (ORION → AVIDES)
+- Status: open  ·  Priority: P2
+- Why: AVIDES sizes from a drag polar and its roadmap item #202 plans OpenFOAM RANS beside SU2. ORION already reads forceCoeffs and runs sweeps, so it can hand back a CFD polar instead of AVIDES driving OpenFOAM a second time. P2 because AVIDES has not asked for a format yet; the contracts session should decide between this and AVIDES calling ORION headless (ORN-C-006).
+- Done when: An open-format file (CSV and JSON) with one row per case: alpha, Mach, CL, CD, Cm, converged flag, ORION version, OpenFOAM version.
+- Evidence: `AVIDES/tools/roadmap/queue.json (item 202)`, `crates/run-control/src/force_coeffs.rs`
+- ORION requirements: INT-13, PRJ-04, ADV-23
+
+### ORN-C-006
+
+**ORION headless command line for other tools to drive**
+
+- Direction: provides (ORION → any)
+- Status: complete  ·  Priority: P1
+- Why: Lets AVIDES or any script run ORION cases without the GUI, with a stable exit-code and stdout contract, instead of each tool learning OpenFOAM itself.
+- Done when: `orion run-script <sweep> --headless`: exit 0 all cases ran, 1 any case failed, 2 invalid invocation; stdout holds only result lines, stderr diagnostics; `orion --version` prints `orion v<semver>`.
+- Evidence: `crates/app/src/cli.rs`
+- ORION requirements: INT-02, INT-03
+
+### ORN-C-007
+
+**ORION exports a portable OpenFOAM case (system/, constant/, 0/, Allrun)**
+
+- Direction: provides (ORION → any)
+- Status: complete  ·  Priority: P2
+- Why: A tool that runs OpenFOAM itself (AVIDES #202) can start from a case ORION set up and meshed, so setup is done once.
+- Done when: The export runs with ./Allrun from a plain WSL terminal on another machine.
+- Evidence: `crates/app/src/case_export.rs`
+- ORION requirements: PRJ-07, INT-06
+
+### ORN-C-008
+
+**ORION writes the ALDER aero exchange file (forces and coefficients)**
+
+- Direction: provides (ORION → ALDER)
+- Status: open  ·  Priority: P1
+- Why: ALDER already ships an importer for this file (schema stokesfoam-to-alder v0.1) but ORION has no exporter, so the importer has no real input. ORION already reads every value the schema asks for (post-processing forces_reader, run-control force_coeffs).
+- Done when: `orion` writes a file that validates against stokesfoam-to-alder.schema.json v0.1 and `alder import` accepts, with provenance SHA-256 of each source .dat file.
+- Evidence: `ALDER/crates/alder-core/schemas/stokesfoam-to-alder.schema.json`, `crates/post-processing/src/forces_reader.rs`
+- ORION requirements: INT-13, ADV-27
+
+### ORN-C-009
+
+**ORION exports spanwise sectional loads for ALDER**
+
+- Direction: provides (ORION → ALDER)
+- Status: open  ·  Priority: P2
+- Why: ALDER's spanwise load distribution needs it (schema field sectional_loads, marked PLANNED). It is ORION's ADV-27, a later phase, so P2 for ORION now.
+- Done when: Integrated sectional force matches the CFD surface force within 0.5 percent.
+- Evidence: `ALDER/crates/alder-core/schemas/stokesfoam-to-alder.schema.json`
+- ORION requirements: ADV-27
+
+### ORN-C-010
+
+**ALDER accepts producer.tool "ORION" (schema still says const "StokesFOAM")**
+
+- Direction: needs (ALDER → ORION)
+- Status: open  ·  Priority: P1
+- Why: StokesFOAM was renamed ORION (PR 224). The schema fixes producer.tool to "StokesFOAM", so ORION would have to write its old name to pass validation. ORION will not edit ALDER; ALDER should accept "ORION" (keeping "StokesFOAM" for old files) and may rename the schema/command to orion-to-alder.
+- Done when: A file with producer.tool = "ORION" validates and imports.
+- Evidence: `ALDER/crates/alder-core/schemas/stokesfoam-to-alder.schema.json`, `ALDER/README.md`
+- ORION requirements: none
+
+### ORN-C-011
+
+**Every exchange file carries provenance (tool, version, OpenFOAM flavour/version, hashes)**
+
+- Direction: provides (ORION → any)
+- Status: open  ·  Priority: P1
+- Why: Downstream tools (ALDER flags unconverged or estimated data) must know which ORION and OpenFOAM produced a number and whether ORION judged it converged. One rule for all ORION exports avoids each format inventing its own.
+- Done when: Each ORION export names tool "ORION", its semver, openfoam_flavour (openfoam_org|esi), OpenFOAM version, converged flag, and SHA-256 of each source file.
+- Evidence: `ALDER/crates/alder-core/schemas/stokesfoam-to-alder.schema.json`
+- ORION requirements: VER-11, INT-13
+
+### ORN-C-012
+
+**Shared schemas readable from ORION sessions**
+
+- Direction: needs (any → ORION)
+- Status: open  ·  Priority: P2
+- Why: ALDER's README points to BennyGodwinM/interface-contracts for versioned shared schemas, but ORION sessions cannot read that repo, so this file was built from ALDER's own schema copy. Either grant read access or copy released schemas here.
+- Done when: ORION sessions can read the current shared schemas, or a copy lives in docs/contracts/.
+- Evidence: `ALDER/README.md`
+- ORION requirements: none
+
+## Changelog
+
+Every added or removed contract states why.
+
+- 2026-12-13: **added** ORN-C-001, ORN-C-002, ORN-C-003, ORN-C-004, ORN-C-005, ORN-C-006, ORN-C-007, ORN-C-008, ORN-C-009, ORN-C-010, ORN-C-011, ORN-C-012. Why: First version, from a read of ORION develop and the AVIDES and ALDER repos; each entry's rationale says why it exists.
+- 2026-12-13: **removed-from-draft** shared theme palette and logo/brand items. Why: Benny clarified on 2026-12-13 that the contract covers interfaces between the tools, not branding.

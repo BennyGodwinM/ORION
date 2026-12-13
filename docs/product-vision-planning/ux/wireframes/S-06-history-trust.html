@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S-06 History & Trust — wireframe</title>
+<style>
+  :root { --ink: #222; --mid: #777; --line: #999; --fill: #f2f2f2; --paper: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; font-size: 14px; color: var(--ink); background: var(--paper); }
+  .wf-header { padding: 8px 16px; border-bottom: 2px solid var(--ink); }
+  .menubar { display: flex; gap: 16px; padding: 4px 16px; background: var(--fill); border-bottom: 1px solid var(--line); font-size: 13px; }
+  .switcher { display: flex; gap: 8px; padding: 8px 16px; border-bottom: 1px dashed var(--line); }
+  .switcher button { font: inherit; padding: 4px 10px; background: var(--paper); border: 1px solid var(--ink); cursor: pointer; }
+  .switcher button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .chrome { position: relative; }
+  .clabel { position: absolute; top: 2px; right: 8px; font-size: 10px; color: var(--mid); text-transform: uppercase; letter-spacing: .05em; }
+  .app-header { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .app-header .brand { font-weight: bold; }
+  .app-header nav { display: flex; gap: 4px; }
+  .app-header .spacer { flex: 1 1 auto; }
+  .app-header a, .app-header button { font: inherit; color: var(--ink); border: 1px solid var(--ink); background: var(--fill); padding: 3px 8px; text-decoration: none; cursor: pointer; }
+  .app-header nav a[aria-current="page"] { background: var(--ink); color: var(--paper); }
+  .menu-trigger { display: none; }
+  .app-footer { padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mid); }
+  main { padding: 0 16px 8px; }
+  .state { display: none; padding: 8px 0; }
+  .state.active { display: block; }
+  .region { position: relative; border: 2px dashed var(--line); padding: 16px 12px 12px; margin: 12px 0; min-height: 48px; }
+  .region > .label { position: absolute; top: -9px; left: 8px; padding: 0 4px; background: var(--paper); font-size: 11px; color: var(--mid); text-transform: uppercase; letter-spacing: .05em; }
+  .region button, .region select { font: inherit; color: var(--ink); border: 1px solid var(--ink); background: var(--fill); padding: 4px 10px; margin: 4px 4px 0 0; cursor: pointer; }
+  .muted { color: var(--mid); }
+  .page-header { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .page-header h1 { font-size: 18px; margin: 0; flex: 1 1 200px; min-width: 0; }
+  .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .meta { color: var(--mid); margin: 8px 0 0; flex: 1 1 100%; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--mid); border-bottom: 2px solid var(--ink); }
+  @media (max-width: 1024px) {
+    .app-header nav { display: none; }
+    .menu-trigger { display: inline-block; }
+    .page-header { flex-direction: column; }
+    .page-actions { width: 100%; flex-direction: column; align-items: stretch; }
+    table, tbody, tr, td { display: block; }
+    thead { display: none; }
+    tr { border-bottom: 2px solid var(--ink); padding: 8px 0; }
+    td { border: 0; padding: 2px 0; }
+    td::before { content: attr(data-th) ": "; color: var(--mid); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .wf-footer { padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mid); }
+</style>
+</head>
+<body>
+<header class="wf-header"><strong>S-06 — History &amp; Trust</strong> &middot; Serves S4.1-S4.6, S5.1-S5.5 &middot; Entry: Workflow bar "History &amp; Trust" tab</header>
+<nav class="menubar" aria-label="Application menu (mock)"><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span></nav>
+<div class="switcher" role="group" aria-label="Screen state">
+  <button type="button" data-state="loading" aria-pressed="false">Loading</button>
+  <button type="button" data-state="empty" aria-pressed="false">Empty</button>
+  <button type="button" data-state="error" aria-pressed="false">Error</button>
+  <button type="button" data-state="populated" aria-pressed="true">Populated</button>
+</div>
+<div class="chrome"><span class="clabel">App header</span>
+  <header class="app-header">
+    <span class="brand">ORION</span>
+    <nav aria-label="Workflow bar">
+      <a href="#">Geometry</a><a href="#">Mesh</a><a href="#">Case Setup</a>
+      <a href="#">Run &amp; Monitor</a><a href="#">Post-Processing</a><a href="#" aria-current="page">History &amp; Trust</a>
+    </nav>
+    <span class="spacer"></span>
+    <button type="button" class="menu-trigger" aria-label="Open workflow menu">&#8801;</button>
+    <button type="button">ORION v0.1.0</button>
+  </header>
+</div>
+<main>
+  <section class="state" id="state-loading" aria-label="Loading state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span><div class="page-header"><h1>History &amp; Trust</h1></div></div>
+    <div class="region" data-component="Table"><span class="label">History — loading</span><p class="muted" role="status">Loading change history…</p></div>
+  </section>
+  <section class="state" id="state-empty" aria-label="Empty state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span><div class="page-header"><h1>History &amp; Trust</h1></div></div>
+    <div class="region" data-component="Card"><span class="label">History — empty</span><p><strong>No changes recorded yet for this case.</strong></p></div>
+  </section>
+  <section class="state" id="state-error" aria-label="Error state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span><div class="page-header"><h1>History &amp; Trust</h1></div></div>
+    <div class="region" data-component="Toast"><span class="label">History — error</span>
+      <p role="alert">Could not load the change history: the history log could not be read. Open the project folder to check for a lock file.</p>
+      <button type="button">Retry</button>
+    </div>
+  </section>
+  <section class="state active" id="state-populated" aria-label="Populated state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span>
+      <div class="page-header">
+        <h1>History &amp; Trust</h1>
+        <div class="page-actions"><button type="button">New Convergence Study…</button></div>
+        <p class="meta">50 changes recorded &middot; last edit 2 minutes ago</p>
+      </div>
+    </div>
+    <div class="region" data-component="Table"><span class="label">Change History</span>
+      <table>
+        <thead><tr><th>#</th><th>Field</th><th>Old → New</th><th>Time</th><th>Actions</th></tr></thead>
+        <tbody>
+          <tr><td data-th="#">50</td><td data-th="Field">Core count</td><td data-th="Old → New">2 → 4</td><td data-th="Time">14:02</td><td class="actions" data-th="Actions"><button type="button">Suppress this change</button></td></tr>
+          <tr><td data-th="#">37</td><td data-th="Field">Inlet BC (wing)</td><td data-th="Old → New">15 m/s → 20 m/s</td><td data-th="Time">09:41</td><td class="actions" data-th="Actions"><button type="button">Suppress this change</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="region" data-component="AlertDialog"><span class="label">Dependency conflict — opens from "Suppress this change" on row #37</span>
+      <p><strong>Change #41 depends on change #37</strong></p>
+      <p class="muted">Boundary condition "farfield" references a patch value set by change #37. Resolve this before suppressing.</p>
+      <button type="button">Cancel</button>
+      <button type="button">Resolve and Suppress</button>
+    </div>
+    <div class="region" data-component="Form"><span class="label">Mesh Convergence / GCI Study</span>
+      <label>Refinement ratio <select><option>&#8730;2 (1.41)</option><option>2.0</option></select></label>
+      <p class="meta">Last study: GCI = 1.8% &middot; Asymptotic range: Pass &middot; Verdict: <strong>Pass</strong> (tolerance 3%)</p>
+      <button type="button">View Credibility Record</button>
+      <button type="button">Attach to Report</button>
+    </div>
+    <div class="region" data-component="Card"><span class="label">Credibility Record</span>
+      <table>
+        <thead><tr><th>Item</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td data-th="Item">Mesh convergence (GCI)</td><td data-th="Status">Done — 1.8%</td></tr>
+          <tr><td data-th="Item">Iterative convergence</td><td data-th="Status">Done</td></tr>
+          <tr><td data-th="Item">Code verification basis</td><td data-th="Status">Library: flat-plate reference</td></tr>
+          <tr><td data-th="Item">Validation basis</td><td data-th="Status"><strong>Not Done</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<div class="chrome"><span class="clabel">App footer</span><footer class="app-footer">ORION v0.1.0</footer></div>
+<footer class="wf-footer">ConOps steps: S4.1-S4.6, S5.1-S5.5 &middot; Links to: S-05 Post-Processing &middot; Narrow below 1024px for the collapsed layout. &middot; Low-fidelity planning wireframe.</footer>
+<script>
+  var buttons = document.querySelectorAll('.switcher button');
+  function show(name) {
+    document.querySelectorAll('.state').forEach(function (s) { s.classList.toggle('active', s.id === 'state-' + name); });
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.state === name)); });
+  }
+  buttons.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.state); }); });
+</script>
+</body>
+</html>

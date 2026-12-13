@@ -1,0 +1,4 @@
+[package]
+name = "post-processing"
+version.workspace = true
+edition.workspace = true

@@ -1,0 +1,956 @@
+//! Reads `constant/polyMesh/{points,faces,owner,neighbour}` — OpenFOAM's own on-disk mesh
+//! format, written in the project's `format ascii;` convention. Documented as a fixed,
+//! recognized shape (FoamFile header, then a count, then a parenthesized list), not validated
+//! against a real mesh this session — the same disclaimer `meshing::quality_parser` carries for
+//! `checkMesh` output; real-mesh confirmation is the nightly/weekly validation gate's job.
+
+use crate::foam_files;
+use crate::PostProcessingError;
+use std::path::Path;
+
+/// Strips `//` line comments (OpenFOAM's only comment form in these files).
+pub(crate) fn strip_comments(text: &str) -> String {
+    text.lines()
+        .map(|l| l.find("//").map(|i| &l[..i]).unwrap_or(l))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Finds the first list in `text` and returns its count and its items, one per line. Two forms:
+///
+/// - `<count>\n(\n...\n)` — the usual one, body lines kept as written. The FoamFile header's
+///   dictionary uses `{`/`}`, never a bare `(` line, so the first digit-only line immediately
+///   followed by a bare `(` line is always the list's own count, skipping the header.
+/// - `<count>(a b c)` on one line — OpenFOAM writes a list of 10 or fewer plain values (labels,
+///   scalars, vectors) this way, e.g. the 8 points of a one-cell mesh or a small field's
+///   `internalField nonuniform List<scalar> 4(1 2 3 4);`. Its items are split at top-level
+///   whitespace, so `(0 0 0) (1 0 0)` gives one vector per line.
+///
+/// Whichever form comes first in the text wins (a field's one-line `internalField` must not be
+/// passed over for a multi-line `value` list further down in `boundaryField`).
+pub(crate) fn find_count_and_list_body(text: &str) -> Option<(usize, String)> {
+    let cleaned = strip_comments(text);
+    let block = find_block_list(&cleaned);
+    let inline = find_inline_list(&cleaned);
+    match (block, inline) {
+        (Some((at_b, b)), Some((at_i, i))) => Some(if at_i < at_b { i } else { b }),
+        (Some((_, b)), None) => Some(b),
+        (None, Some((_, i))) => Some(i),
+        // A block that started but never closed (truncated write) also lands here.
+        (None, None) => None,
+    }
+}
+
+/// The `<count>\n(\n...\n)` form, with the byte offset of its count line; `None` when there
+/// is none or it never closes (a truncated write).
+fn find_block_list(cleaned: &str) -> Option<(usize, (usize, String))> {
+    let mut offsets = Vec::new();
+    let mut lines = Vec::new();
+    let mut at = 0;
+    for line in cleaned.split_inclusive('\n') {
+        offsets.push(at);
+        lines.push(line.trim());
+        at += line.len();
+    }
+    for i in 0..lines.len() {
+        let Ok(count) = lines[i].parse::<usize>() else {
+            continue;
+        };
+        if i + 1 >= lines.len() || lines[i + 1] != "(" {
+            continue;
+        }
+        let mut body = Vec::new();
+        let mut j = i + 2;
+        while j < lines.len() && lines[j] != ")" {
+            if !lines[j].is_empty() {
+                body.push(lines[j]);
+            }
+            j += 1;
+        }
+        if j >= lines.len() {
+            return None; // no closing ")" — an incomplete/truncated write.
+        }
+        return Some((offsets[i], (count, body.join("\n"))));
+    }
+    None
+}
+
+/// The `<count>(...)` form, with the byte offset of its count. The count must start a word and
+/// be followed directly by `(`; the list must close on balanced parentheses (`None` if it never
+/// does — a truncated write).
+fn find_inline_list(cleaned: &str) -> Option<(usize, (usize, String))> {
+    let bytes = cleaned.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let word_start = i == 0 || bytes[i - 1].is_ascii_whitespace();
+        if !(word_start && bytes[i].is_ascii_digit()) {
+            i += 1;
+            continue;
+        }
+        let digits_end = i + bytes[i..].iter().take_while(|b| b.is_ascii_digit()).count();
+        if bytes.get(digits_end) != Some(&b'(') {
+            i = digits_end;
+            continue;
+        }
+        let count: usize = cleaned[i..digits_end].parse().ok()?;
+        let mut depth = 0usize;
+        let mut items = Vec::new();
+        let mut item = String::new();
+        for c in cleaned[digits_end..].chars() {
+            match c {
+                '(' => {
+                    depth += 1;
+                    if depth > 1 {
+                        item.push(c);
+                    }
+                }
+                ')' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        if !item.is_empty() {
+                            items.push(std::mem::take(&mut item));
+                        }
+                        return Some((i, (count, items.join("\n"))));
+                    }
+                    item.push(c);
+                }
+                c if c.is_whitespace() && depth == 1 => {
+                    if !item.is_empty() {
+                        items.push(std::mem::take(&mut item));
+                    }
+                }
+                c => item.push(c),
+            }
+        }
+        return None; // unbalanced: truncated
+    }
+    None
+}
+
+pub fn parse_points(text: &str) -> Result<Vec<[f64; 3]>, PostProcessingError> {
+    let (count, body) = find_count_and_list_body(text).ok_or(PostProcessingError::Incomplete)?;
+    let mut points = Vec::new();
+    for line in body.lines() {
+        let inner = line.trim().trim_start_matches('(').trim_end_matches(')');
+        let coords: Vec<f64> = inner
+            .split_whitespace()
+            .filter_map(|s| s.parse().ok())
+            .collect();
+        if coords.len() != 3 {
+            return Err(PostProcessingError::Incomplete);
+        }
+        points.push([coords[0], coords[1], coords[2]]);
+    }
+    if points.len() != count {
+        return Err(PostProcessingError::Incomplete);
+    }
+    Ok(points)
+}
+
+/// Each face entry is `N(i0 i1 ... iN-1)` — the point-index list for that face.
+pub fn parse_faces(text: &str) -> Result<Vec<Vec<usize>>, PostProcessingError> {
+    let (count, body) = find_count_and_list_body(text).ok_or(PostProcessingError::Incomplete)?;
+    let mut faces = Vec::new();
+    for line in body.lines() {
+        let line = line.trim();
+        let Some(paren_idx) = line.find('(') else {
+            return Err(PostProcessingError::Incomplete);
+        };
+        let Some(inner) = line.get(paren_idx + 1..line.len().saturating_sub(1)) else {
+            return Err(PostProcessingError::Incomplete);
+        };
+        let indices: Vec<usize> = inner
+            .split_whitespace()
+            .filter_map(|s| s.parse().ok())
+            .collect();
+        if indices.is_empty() {
+            return Err(PostProcessingError::Incomplete);
+        }
+        faces.push(indices);
+    }
+    if faces.len() != count {
+        return Err(PostProcessingError::Incomplete);
+    }
+    Ok(faces)
+}
+
+/// `owner` and `neighbour` share the same shape: one cell index per line.
+pub fn parse_owner_or_neighbour(text: &str) -> Result<Vec<usize>, PostProcessingError> {
+    let (count, body) = find_count_and_list_body(text).ok_or(PostProcessingError::Incomplete)?;
+    let mut values = Vec::new();
+    for line in body.lines() {
+        let v: usize = line
+            .trim()
+            .parse()
+            .map_err(|_| PostProcessingError::Incomplete)?;
+        values.push(v);
+    }
+    if values.len() != count {
+        return Err(PostProcessingError::Incomplete);
+    }
+    Ok(values)
+}
+
+/// A wall-boundary face, carried for the derived wall-shear-stress and y+ fields
+/// (TOR-05-qfryvEN). `normal` is a unit outward normal computed from the face's own vertices
+/// (Newell's method); `distance` is the owner cell center's distance from the face along that
+/// normal. `centre` is the face's vertex-average centre, so a readout can name the wall face
+/// nearest a picked point.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WallFace {
+    pub owner_cell: usize,
+    pub normal: [f64; 3],
+    pub distance: f64,
+    pub centre: [f64; 3],
+}
+
+/// One boundary face (every face past the internal ones — `faces[neighbour.len()..]`), kept
+/// so Post-Processing's 3D viewport can draw the case's own outer surface coloured by its
+/// owner cell's field value (TOR-05-jOrfkkV).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BoundaryFace {
+    /// Indices into `PolyMesh::points`.
+    pub vertices: Vec<usize>,
+    pub owner_cell: usize,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PolyMesh {
+    /// The mesh's vertices, as `constant/polyMesh/points` lists them (all finite — a NaN or
+    /// infinite coordinate is rejected at load).
+    pub points: Vec<[f64; 3]>,
+    /// Every boundary face, in face order.
+    pub boundary_faces: Vec<BoundaryFace>,
+    pub cell_centers: Vec<[f64; 3]>,
+    /// Cell-adjacency built from `owner`/`neighbour` across internal faces only — the
+    /// connectivity the derived gradient-based fields (vorticity, Q-criterion) walk. See this
+    /// epic's Key Decisions for the divided-difference gradient this feeds.
+    pub cell_neighbours: Vec<Vec<usize>>,
+    /// Keyed by patch name — empty when the case has no `constant/polyMesh/boundary` file, or
+    /// no patch declares `type wall;`.
+    pub wall_faces: std::collections::BTreeMap<String, Vec<WallFace>>,
+}
+
+/// A cell's center is approximated as the average of the centers of every face that touches it
+/// — `owner` names every face's owning cell; `neighbour` (shorter — only internal faces have
+/// one) names the second cell an internal face also touches. A documented simplification of the
+/// true volume-weighted centroid.
+pub fn compute_cell_centers(
+    points: &[[f64; 3]],
+    faces: &[Vec<usize>],
+    owner: &[usize],
+    neighbour: &[usize],
+) -> Vec<[f64; 3]> {
+    let cell_count = owner
+        .iter()
+        .chain(neighbour.iter())
+        .max()
+        .map(|m| m + 1)
+        .unwrap_or(0);
+    let mut sums = vec![[0.0_f64; 3]; cell_count];
+    let mut counts = vec![0usize; cell_count];
+
+    let face_center = |face: &[usize]| -> [f64; 3] {
+        let mut sum = [0.0_f64; 3];
+        for &idx in face {
+            let p = points[idx];
+            sum[0] += p[0];
+            sum[1] += p[1];
+            sum[2] += p[2];
+        }
+        let n = face.len() as f64;
+        [sum[0] / n, sum[1] / n, sum[2] / n]
+    };
+
+    let mut add = |cell: usize, center: [f64; 3]| {
+        sums[cell][0] += center[0];
+        sums[cell][1] += center[1];
+        sums[cell][2] += center[2];
+        counts[cell] += 1;
+    };
+
+    for (face_idx, face) in faces.iter().enumerate() {
+        let center = face_center(face);
+        add(owner[face_idx], center);
+        if face_idx < neighbour.len() {
+            add(neighbour[face_idx], center);
+        }
+    }
+
+    (0..cell_count)
+        .map(|i| {
+            let n = counts[i].max(1) as f64;
+            [sums[i][0] / n, sums[i][1] / n, sums[i][2] / n]
+        })
+        .collect()
+}
+
+/// `owner`/`neighbour` restricted to internal faces (the first `neighbour.len()` faces) give
+/// each cell its touching-cell adjacency — the connectivity the divided-difference gradient
+/// (this epic's Key Decisions) walks.
+pub fn compute_cell_neighbours(owner: &[usize], neighbour: &[usize]) -> Vec<Vec<usize>> {
+    let cell_count = owner
+        .iter()
+        .chain(neighbour.iter())
+        .max()
+        .map(|m| m + 1)
+        .unwrap_or(0);
+    let mut adjacency = vec![Vec::new(); cell_count];
+    for (face_idx, &n) in neighbour.iter().enumerate() {
+        let o = owner[face_idx];
+        adjacency[o].push(n);
+        adjacency[n].push(o);
+    }
+    adjacency
+}
+
+/// An out-of-range vertex index is a malformed `faces`/`points` pair — `Incomplete`, never a
+/// silently partial average (the same error load_poly_mesh's own `validate_mesh_consistency`
+/// already rejects this against before either of these is called; this is strictly belt and
+/// braces, since a caller may one day reach it without going through that validation first).
+pub(crate) fn face_center(
+    points: &[[f64; 3]],
+    face: &[usize],
+) -> Result<[f64; 3], PostProcessingError> {
+    if face.is_empty() {
+        return Err(PostProcessingError::Incomplete);
+    }
+    let mut sum = [0.0_f64; 3];
+    for &idx in face {
+        let p = points.get(idx).ok_or(PostProcessingError::Incomplete)?;
+        sum[0] += p[0];
+        sum[1] += p[1];
+        sum[2] += p[2];
+    }
+    let n = face.len() as f64;
+    Ok([sum[0] / n, sum[1] / n, sum[2] / n])
+}
+
+/// Newell's method — a robust unit normal for a planar polygon face, used only for its
+/// direction (orientation is not otherwise significant to the wall-shear magnitude this feeds).
+/// An out-of-range vertex index is `Incomplete`, for the same reason as `face_center`.
+pub(crate) fn face_normal(
+    points: &[[f64; 3]],
+    face: &[usize],
+) -> Result<[f64; 3], PostProcessingError> {
+    if face.is_empty() {
+        return Err(PostProcessingError::Incomplete);
+    }
+    let mut n = [0.0_f64; 3];
+    let m = face.len();
+    for i in 0..m {
+        let p0 = points.get(face[i]).ok_or(PostProcessingError::Incomplete)?;
+        let p1 = points
+            .get(face[(i + 1) % m])
+            .ok_or(PostProcessingError::Incomplete)?;
+        n[0] += (p0[1] - p1[1]) * (p0[2] + p1[2]);
+        n[1] += (p0[2] - p1[2]) * (p0[0] + p1[0]);
+        n[2] += (p0[0] - p1[0]) * (p0[1] + p1[1]);
+    }
+    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    Ok(if len > 0.0 {
+        [n[0] / len, n[1] / len, n[2] / len]
+    } else {
+        [0.0, 0.0, 0.0]
+    })
+}
+
+/// One `constant/polyMesh/boundary` patch entry — `name { type …; nFaces …; startFace …; }`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoundaryPatchDef {
+    pub name: String,
+    pub patch_type: String,
+    pub n_faces: usize,
+    pub start_face: usize,
+}
+
+/// Parses `constant/polyMesh/boundary`: a count, then that many
+/// `name { type …; nFaces …; startFace …; }` blocks.
+pub fn parse_boundary(text: &str) -> Result<Vec<BoundaryPatchDef>, PostProcessingError> {
+    let (count, body) = find_count_and_list_body(text).ok_or(PostProcessingError::Incomplete)?;
+    let mut patches = Vec::new();
+    let mut lines = body.lines().map(str::trim).peekable();
+    while let Some(line) = lines.next() {
+        if line.is_empty() {
+            continue;
+        }
+        let name = line.to_string();
+        let mut patch_type = None;
+        let mut n_faces = None;
+        let mut start_face = None;
+        while let Some(&inner) = lines.peek() {
+            if inner == "{" {
+                lines.next();
+                continue;
+            }
+            if inner == "}" {
+                lines.next();
+                break;
+            }
+            let entry = lines.next().unwrap().trim_end_matches(';');
+            if let Some(v) = entry.strip_prefix("type") {
+                patch_type = Some(v.trim().to_string());
+            } else if let Some(v) = entry.strip_prefix("nFaces") {
+                n_faces = v.trim().parse().ok();
+            } else if let Some(v) = entry.strip_prefix("startFace") {
+                start_face = v.trim().parse().ok();
+            }
+        }
+        patches.push(BoundaryPatchDef {
+            name,
+            patch_type: patch_type.ok_or(PostProcessingError::Incomplete)?,
+            n_faces: n_faces.ok_or(PostProcessingError::Incomplete)?,
+            start_face: start_face.ok_or(PostProcessingError::Incomplete)?,
+        });
+    }
+    if patches.len() != count {
+        return Err(PostProcessingError::Incomplete);
+    }
+    Ok(patches)
+}
+
+/// Every `type wall;` patch's faces, as `WallFace`s keyed by patch name. A malformed
+/// `startFace`/`nFaces` range (overflowing, or indexing past `faces`/`owner`) or a malformed
+/// face/vertex within that range is `Incomplete`, never silently skipped — the same case
+/// `load_poly_mesh`'s own `validate_mesh_consistency`/`validate_boundary_consistency` already
+/// reject before this runs; this is strictly belt and braces for a caller that reaches it
+/// without going through that validation first.
+pub fn build_wall_faces(
+    points: &[[f64; 3]],
+    faces: &[Vec<usize>],
+    owner: &[usize],
+    cell_centers: &[[f64; 3]],
+    boundary: &[BoundaryPatchDef],
+) -> Result<std::collections::BTreeMap<String, Vec<WallFace>>, PostProcessingError> {
+    let mut wall_faces: std::collections::BTreeMap<String, Vec<WallFace>> =
+        std::collections::BTreeMap::new();
+    for patch in boundary {
+        if patch.patch_type != "wall" {
+            continue;
+        }
+        let mut entries = Vec::new();
+        let face_range_end = patch
+            .start_face
+            .checked_add(patch.n_faces)
+            .ok_or(PostProcessingError::Incomplete)?;
+        let face_range = patch.start_face..face_range_end;
+        for (face_idx, &owner_cell) in owner
+            .iter()
+            .enumerate()
+            .take(face_range.end)
+            .skip(face_range.start)
+        {
+            let face = faces.get(face_idx).ok_or(PostProcessingError::Incomplete)?;
+            let cc = cell_centers
+                .get(owner_cell)
+                .ok_or(PostProcessingError::Incomplete)?;
+            let normal = face_normal(points, face)?;
+            let fc = face_center(points, face)?;
+            let d = [cc[0] - fc[0], cc[1] - fc[1], cc[2] - fc[2]];
+            let distance = (d[0] * normal[0] + d[1] * normal[1] + d[2] * normal[2]).abs();
+            entries.push(WallFace {
+                owner_cell,
+                normal,
+                distance,
+                centre: fc,
+            });
+        }
+        wall_faces.insert(patch.name.clone(), entries);
+    }
+    Ok(wall_faces)
+}
+
+/// A malformed or still-being-written mesh (an out-of-range vertex/owner index, a count
+/// mismatch, or a boundary face range past the end of `faces`) is `Incomplete`, the same error
+/// TOR-05-NdYX1ws already covers for a partial time-directory write — never silently dropped or
+/// clamped. `load_poly_mesh` calls this before building anything downstream from the raw
+/// indices, so the screen's Error state (with Retry) is what the user sees, not a quietly wrong
+/// or partial derived field.
+fn validate_mesh_consistency(
+    points: &[[f64; 3]],
+    faces: &[Vec<usize>],
+    owner: &[usize],
+    neighbour: &[usize],
+) -> Result<(), PostProcessingError> {
+    if owner.len() != faces.len() {
+        return Err(PostProcessingError::Incomplete); // every face needs exactly one owner.
+    }
+    if neighbour.len() > owner.len() {
+        return Err(PostProcessingError::Incomplete); // internal faces can't outnumber all faces.
+    }
+    // A NaN/infinite coordinate (`"nan"` parses as an `f64`) would poison every cell centre,
+    // nearest-cell lookup, and camera fit downstream — rejected here instead.
+    if points.iter().flatten().any(|c| !c.is_finite()) {
+        return Err(PostProcessingError::Incomplete);
+    }
+    for face in faces {
+        // A face needs at least 3 points: an empty one (accepted by the binary reader when two
+        // offsets are equal) would divide by zero in `compute_cell_centers` and spread NaN.
+        if face.len() < 3 || face.iter().any(|&idx| idx >= points.len()) {
+            return Err(PostProcessingError::Incomplete);
+        }
+    }
+    // Every cell owns at least one face, so a valid cell index is always below the face count.
+    // Bounding it here keeps `compute_cell_centers`/`compute_cell_neighbours` from sizing their
+    // per-cell buffers (or overflowing `max + 1`) from a hostile or corrupt `owner`/`neighbour`.
+    if owner
+        .iter()
+        .chain(neighbour.iter())
+        .any(|&cell| cell >= faces.len())
+    {
+        return Err(PostProcessingError::Incomplete);
+    }
+    Ok(())
+}
+
+fn validate_boundary_consistency(
+    boundary: &[BoundaryPatchDef],
+    face_count: usize,
+) -> Result<(), PostProcessingError> {
+    for patch in boundary {
+        let Some(end) = patch.start_face.checked_add(patch.n_faces) else {
+            return Err(PostProcessingError::Incomplete);
+        };
+        if end > face_count {
+            return Err(PostProcessingError::Incomplete);
+        }
+    }
+    Ok(())
+}
+
+pub fn load_poly_mesh(case_dir: &Path) -> Result<PolyMesh, PostProcessingError> {
+    let dir = case_dir.join("constant").join("polyMesh");
+    // Issue #153: the format-aware readers (ascii and binary), shared with the meshing crate.
+    let points = foam_files::read_points(&dir.join("points"))?;
+    let faces = foam_files::read_faces(&dir.join("faces"))?;
+    let owner = foam_files::read_labels(&dir.join("owner"))?;
+    let neighbour = foam_files::read_labels(&dir.join("neighbour"))?;
+    validate_mesh_consistency(&points, &faces, &owner, &neighbour).map_err(|_| {
+        foam_files::FileProblem::new(
+            foam_files::FileErrorKind::Damaged,
+            "the points, faces, owner and neighbour files do not agree (a face names a point that does not exist, or an owner list does not match the faces)",
+        )
+        .for_file(&dir)
+    })?;
+
+    let cell_centers = compute_cell_centers(&points, &faces, &owner, &neighbour);
+    let cell_neighbours = compute_cell_neighbours(&owner, &neighbour);
+
+    let boundary_path = dir.join("boundary");
+    let wall_faces = if boundary_path.exists() {
+        let damaged = |_| {
+            foam_files::FileProblem::new(
+                foam_files::FileErrorKind::Damaged,
+                "a patch entry is missing, or names faces the mesh does not have",
+            )
+            .for_file(&boundary_path)
+        };
+        let boundary =
+            parse_boundary(&foam_files::read_checked_text(&boundary_path)?).map_err(damaged)?;
+        validate_boundary_consistency(&boundary, faces.len()).map_err(damaged)?;
+        build_wall_faces(&points, &faces, &owner, &cell_centers, &boundary).map_err(damaged)?
+    } else {
+        std::collections::BTreeMap::new()
+    };
+
+    let boundary_faces = faces
+        .iter()
+        .zip(owner.iter())
+        .skip(neighbour.len())
+        .map(|(face, &owner_cell)| BoundaryFace {
+            vertices: face.clone(),
+            owner_cell,
+        })
+        .collect();
+
+    Ok(PolyMesh {
+        points,
+        boundary_faces,
+        cell_centers,
+        cell_neighbours,
+        wall_faces,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const POINTS_FIXTURE: &str = "\
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       vectorField;
+    object      points;
+}
+
+4
+(
+(0 0 0)
+(1 0 0)
+(1 1 0)
+(0 1 0)
+)
+";
+
+    #[test]
+    fn test_parse_points_reads_a_small_fixture() {
+        let points = parse_points(POINTS_FIXTURE).unwrap();
+        assert_eq!(points.len(), 4);
+        assert_eq!(points[0], [0.0, 0.0, 0.0]);
+        assert_eq!(points[2], [1.0, 1.0, 0.0]);
+    }
+
+    const FACES_FIXTURE: &str = "\
+FoamFile
+{
+    format ascii;
+    class faceList;
+    object faces;
+}
+
+2
+(
+4(0 1 2 3)
+3(0 1 2)
+)
+";
+
+    #[test]
+    fn test_parse_faces_reads_mixed_face_sizes() {
+        let faces = parse_faces(FACES_FIXTURE).unwrap();
+        assert_eq!(faces.len(), 2);
+        assert_eq!(faces[0], vec![0, 1, 2, 3]);
+        assert_eq!(faces[1], vec![0, 1, 2]);
+    }
+
+    /// A toy 2-cell fixture: cell 0 touches faces at z=1 (shared, internal) and z=0; cell 1
+    /// touches the shared face and z=2. Each face is a unit square, so its center is easy to
+    /// verify by hand, and so is the resulting per-cell average.
+    #[test]
+    fn test_cell_centers_average_every_touching_face_for_a_two_cell_fixture() {
+        let points = vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [0.0, 1.0, 1.0],
+            [0.0, 0.0, 2.0],
+            [1.0, 0.0, 2.0],
+            [1.0, 1.0, 2.0],
+            [0.0, 1.0, 2.0],
+        ];
+        // Face 0 (internal, z=1), face 1 (boundary, z=0), face 2 (boundary, z=2).
+        let faces = vec![vec![4, 5, 6, 7], vec![0, 1, 2, 3], vec![8, 9, 10, 11]];
+        let owner = vec![0, 0, 1];
+        let neighbour = vec![1]; // only face 0 is internal.
+
+        let centers = compute_cell_centers(&points, &faces, &owner, &neighbour);
+        assert_eq!(centers.len(), 2);
+        assert_eq!(centers[0], [0.5, 0.5, 0.5]);
+        assert_eq!(centers[1], [0.5, 0.5, 1.5]);
+    }
+
+    #[test]
+    fn test_single_line_lists_parse() {
+        // A one-cell blockMesh writes its 8 points on one line.
+        let points = parse_points(
+            "FoamFile\n{\n    version 2.0;\n    format ascii;\n    class vectorField;\n}\n\n8((0 0 0) (1 0 0) (1 1 0) (0 1 0) (0 0 1) (1 0 1) (1 1 1) (0 1 1))\n",
+        )
+        .expect("one-line points");
+        assert_eq!(points.len(), 8);
+        assert_eq!(points[6], [1.0, 1.0, 1.0]);
+        // A truncated one-line list is still incomplete.
+        assert!(parse_points("8((0 0 0) (1 0 0)").is_err());
+    }
+
+    #[test]
+    fn test_find_count_and_list_body_returns_none_on_truncated_file() {
+        let truncated = "4\n(\n(0 0 0)\n(1 0 0)\n"; // never closes with ")"
+        assert!(find_count_and_list_body(truncated).is_none());
+    }
+
+    #[test]
+    fn test_compute_cell_neighbours_only_links_cells_across_internal_faces() {
+        // Same 2-cell fixture as the cell-center test above: face 0 is internal, faces 1/2 are
+        // boundary — only face 0 should produce an adjacency link.
+        let owner = vec![0, 0, 1];
+        let neighbour = vec![1]; // only face 0 is internal.
+        let adjacency = compute_cell_neighbours(&owner, &neighbour);
+        assert_eq!(adjacency.len(), 2);
+        assert_eq!(adjacency[0], vec![1]);
+        assert_eq!(adjacency[1], vec![0]);
+    }
+
+    const BOUNDARY_FIXTURE: &str = "\
+FoamFile
+{
+    format ascii;
+    class polyBoundaryMesh;
+    object boundary;
+}
+
+2
+(
+    inlet
+    {
+        type patch;
+        nFaces 1;
+        startFace 0;
+    }
+    walls
+    {
+        type wall;
+        nFaces 2;
+        startFace 1;
+    }
+)
+";
+
+    #[test]
+    fn test_parse_boundary_reads_patch_type_nfaces_and_startface() {
+        let patches = parse_boundary(BOUNDARY_FIXTURE).unwrap();
+        assert_eq!(patches.len(), 2);
+        assert_eq!(patches[0].name, "inlet");
+        assert_eq!(patches[0].patch_type, "patch");
+        assert_eq!(patches[0].n_faces, 1);
+        assert_eq!(patches[0].start_face, 0);
+        assert_eq!(patches[1].name, "walls");
+        assert_eq!(patches[1].patch_type, "wall");
+        assert_eq!(patches[1].n_faces, 2);
+        assert_eq!(patches[1].start_face, 1);
+    }
+
+    #[test]
+    fn test_build_wall_faces_only_keeps_type_wall_patches() {
+        // A unit cube: owner cell 0 touches a bottom face (z=0) that is the sole "walls" patch
+        // face. The owner cell center (0.5,0.5,0.5) is distance 0.5 from that face along z.
+        let points = vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+        ];
+        let faces = vec![vec![0, 1, 2, 3]];
+        let owner = vec![0usize];
+        let cell_centers = vec![[0.5, 0.5, 0.5]];
+        let boundary = vec![
+            BoundaryPatchDef {
+                name: "inlet".to_string(),
+                patch_type: "patch".to_string(),
+                n_faces: 0,
+                start_face: 0,
+            },
+            BoundaryPatchDef {
+                name: "walls".to_string(),
+                patch_type: "wall".to_string(),
+                n_faces: 1,
+                start_face: 0,
+            },
+        ];
+        let wall_faces =
+            build_wall_faces(&points, &faces, &owner, &cell_centers, &boundary).unwrap();
+        assert!(!wall_faces.contains_key("inlet"));
+        let walls = wall_faces.get("walls").unwrap();
+        assert_eq!(walls.len(), 1);
+        assert_eq!(walls[0].owner_cell, 0);
+        assert!((walls[0].distance - 0.5).abs() < 1e-9);
+        assert!((walls[0].normal[2].abs() - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_face_center_rejects_an_out_of_range_vertex_index() {
+        let points = vec![[0.0, 0.0, 0.0]];
+        assert_eq!(
+            face_center(&points, &[0, 5]),
+            Err(PostProcessingError::Incomplete)
+        );
+    }
+
+    #[test]
+    fn test_face_normal_rejects_an_out_of_range_vertex_index() {
+        let points = vec![[0.0, 0.0, 0.0]];
+        assert_eq!(
+            face_normal(&points, &[0, 5]),
+            Err(PostProcessingError::Incomplete)
+        );
+    }
+
+    /// `build_wall_faces` itself (not just `load_poly_mesh`'s validation ahead of it) rejects a
+    /// wall patch whose face range runs past the end of `faces` — belt and braces for a caller
+    /// that reaches it without going through `validate_boundary_consistency` first.
+    #[test]
+    fn test_build_wall_faces_rejects_a_face_index_past_the_end_of_faces() {
+        let points = vec![[0.0, 0.0, 0.0]];
+        let faces: Vec<Vec<usize>> = vec![]; // no faces at all.
+        let owner = vec![0usize]; // but `owner` claims one exists.
+        let cell_centers = vec![[0.0, 0.0, 0.0]];
+        let boundary = vec![BoundaryPatchDef {
+            name: "walls".to_string(),
+            patch_type: "wall".to_string(),
+            n_faces: 1,
+            start_face: 0,
+        }];
+        assert_eq!(
+            build_wall_faces(&points, &faces, &owner, &cell_centers, &boundary),
+            Err(PostProcessingError::Incomplete)
+        );
+    }
+
+    // --- Malformed-mesh validation (reviewer follow-up): an out-of-range index is the mesh
+    // being malformed or still being written — TOR-05-NdYX1ws's `Incomplete`, surfaced to the
+    // user as the screen's Error state with Retry, never silently dropped or clamped. ---
+
+    fn unique_mesh_dir(label: &str) -> std::path::PathBuf {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!(
+            "orion-poly-mesh-validation-test-{label}-{}-{n}",
+            std::process::id()
+        ))
+    }
+
+    #[test]
+    fn test_validate_mesh_consistency_rejects_an_owner_count_that_does_not_match_faces() {
+        let points = vec![[0.0, 0.0, 0.0]];
+        let faces: Vec<Vec<usize>> = vec![vec![0, 0, 0, 0]];
+        let owner: Vec<usize> = vec![]; // one face, but no owner for it.
+        let neighbour: Vec<usize> = vec![];
+        assert_eq!(
+            validate_mesh_consistency(&points, &faces, &owner, &neighbour),
+            Err(PostProcessingError::Incomplete)
+        );
+    }
+
+    #[test]
+    fn test_validate_mesh_consistency_rejects_an_out_of_range_vertex_index() {
+        let points = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]];
+        // Index 5 does not exist in `points` — a malformed or truncated `faces` file.
+        let faces: Vec<Vec<usize>> = vec![vec![0, 1, 5, 0]];
+        let owner = vec![0usize];
+        let neighbour: Vec<usize> = vec![];
+        assert_eq!(
+            validate_mesh_consistency(&points, &faces, &owner, &neighbour),
+            Err(PostProcessingError::Incomplete)
+        );
+    }
+
+    #[test]
+    fn test_validate_mesh_consistency_rejects_a_face_with_fewer_than_three_points() {
+        let points = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        for face in [vec![], vec![0, 1]] {
+            assert_eq!(
+                validate_mesh_consistency(&points, &[face], &[0], &[]),
+                Err(PostProcessingError::Incomplete)
+            );
+        }
+    }
+
+    #[test]
+    fn test_validate_mesh_consistency_rejects_a_cell_index_at_or_above_the_face_count() {
+        let points = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]];
+        let faces: Vec<Vec<usize>> = vec![vec![0, 1, 1, 0]];
+        // A hostile `owner` value would otherwise overflow `max + 1` or size a huge buffer.
+        for bad_cell in [1usize, usize::MAX] {
+            assert_eq!(
+                validate_mesh_consistency(&points, &faces, &[bad_cell], &[]),
+                Err(PostProcessingError::Incomplete)
+            );
+        }
+    }
+
+    #[test]
+    fn test_validate_mesh_consistency_accepts_the_two_cell_fixture() {
+        let points = vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [0.0, 1.0, 1.0],
+            [0.0, 0.0, 2.0],
+            [1.0, 0.0, 2.0],
+            [1.0, 1.0, 2.0],
+            [0.0, 1.0, 2.0],
+        ];
+        let faces = vec![vec![4, 5, 6, 7], vec![0, 1, 2, 3], vec![8, 9, 10, 11]];
+        let owner = vec![0, 0, 1];
+        let neighbour = vec![1];
+        assert_eq!(
+            validate_mesh_consistency(&points, &faces, &owner, &neighbour),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn test_validate_boundary_consistency_rejects_a_range_past_the_end_of_faces() {
+        let boundary = vec![BoundaryPatchDef {
+            name: "walls".to_string(),
+            patch_type: "wall".to_string(),
+            n_faces: 5,
+            start_face: 2,
+        }];
+        // Only 4 faces exist in total — this patch's range (2..7) runs past the end.
+        assert_eq!(
+            validate_boundary_consistency(&boundary, 4),
+            Err(PostProcessingError::Incomplete)
+        );
+    }
+
+    #[test]
+    fn test_validate_boundary_consistency_rejects_start_face_plus_n_faces_overflow() {
+        let boundary = vec![BoundaryPatchDef {
+            name: "walls".to_string(),
+            patch_type: "wall".to_string(),
+            n_faces: usize::MAX,
+            start_face: 1,
+        }];
+        assert_eq!(
+            validate_boundary_consistency(&boundary, 4),
+            Err(PostProcessingError::Incomplete)
+        );
+    }
+
+    /// End to end: `load_poly_mesh` on a case whose `owner` file is truncated relative to
+    /// `faces` reports `Incomplete`, so the Post-Processing screen shows its Error state with
+    /// Retry (TOR-05-NdYX1ws) instead of building wrong or partial derived fields from it.
+    #[test]
+    fn test_load_poly_mesh_reports_incomplete_for_a_malformed_owner_file() {
+        let case_dir = unique_mesh_dir("malformed-owner");
+        let dir = case_dir.join("constant").join("polyMesh");
+        std::fs::create_dir_all(&dir).unwrap();
+        // Every real OpenFOAM mesh file starts with a `FoamFile` header.
+        let header = "FoamFile\n{\n    format ascii;\n    class dictionary;\n    object x;\n}\n";
+        std::fs::write(
+            dir.join("points"),
+            format!("{header}4\n(\n(0 0 0)\n(1 0 0)\n(1 1 0)\n(0 1 0)\n)\n"),
+        )
+        .unwrap();
+        // 2 faces, but `owner` (parses cleanly — its own count matches its own body) has only
+        // 1 entry — a case still being written, not a truncated-list parse failure.
+        std::fs::write(
+            dir.join("faces"),
+            format!("{header}2\n(\n4(0 1 2 3)\n4(0 1 2 3)\n)\n"),
+        )
+        .unwrap();
+        std::fs::write(dir.join("owner"), format!("{header}1\n(\n0\n)\n")).unwrap();
+        std::fs::write(dir.join("neighbour"), format!("{header}0\n(\n)\n")).unwrap();
+
+        let result = load_poly_mesh(&case_dir);
+        match result {
+            Err(PostProcessingError::File(e)) => {
+                assert_eq!(e.kind, foam_files::FileErrorKind::Damaged);
+                assert_eq!(e.file, "constant/polyMesh");
+            }
+            other => panic!("a named mesh error, got {other:?}"),
+        }
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+}

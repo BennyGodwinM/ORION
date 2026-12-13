@@ -1,0 +1,58 @@
+{
+  "FailureCause": [
+    "ExitedWithError",
+    {
+      "DistributionUnreachable": {
+        "distribution": "Ubuntu"
+      }
+    },
+    {
+      "CouldNotStart": "could not start"
+    },
+    {
+      "Setup": "setup problem"
+    },
+    {
+      "QualityReportUnreadable": "no table"
+    }
+  ],
+  "MeshStage": [
+    "BlockMesh",
+    "DecomposePar",
+    "SnappyHexMesh",
+    "ReconstructParMesh",
+    "CheckMesh"
+  ],
+  "PatchRole": [
+    "Inlet",
+    "Outlet",
+    "Wall",
+    "Freestream"
+  ],
+  "RunSource": [
+    "Interactive",
+    {
+      "Headless": "sweep.toml"
+    }
+  ],
+  "RunStatusRecord": [
+    "Running",
+    "Converged",
+    "Finished",
+    "Failed",
+    "Stopped"
+  ],
+  "SolverFamily": [
+    "SteadyIncompressibleRans"
+  ],
+  "TurbulenceModel": [
+    "KEpsilon",
+    "KOmegaSst"
+  ],
+  "Units": [
+    "Millimeters",
+    "Meters",
+    "Inches"
+  ],
+  "_source": "serialized by e6505f1's own derives (golden_dump in its project_state tests); each list is exhaustive (a match over every variant must compile)"
+}

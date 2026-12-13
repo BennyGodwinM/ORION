@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S-01 Geometry Workspace — wireframe</title>
+<style>
+  :root { --ink: #222; --mid: #777; --line: #999; --fill: #f2f2f2; --paper: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; font-size: 14px; color: var(--ink); background: var(--paper); }
+  .wf-header { padding: 8px 16px; border-bottom: 2px solid var(--ink); }
+  .wf-header strong { font-size: 16px; }
+  .menubar { display: flex; gap: 16px; padding: 4px 16px; background: var(--fill); border-bottom: 1px solid var(--line); font-size: 13px; }
+  .switcher { display: flex; gap: 8px; padding: 8px 16px; border-bottom: 1px dashed var(--line); }
+  .switcher button { font: inherit; padding: 4px 10px; background: var(--paper); border: 1px solid var(--ink); cursor: pointer; }
+  .switcher button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .chrome { position: relative; }
+  .chrome > .clabel { position: absolute; top: 2px; right: 8px; font-size: 10px; color: var(--mid); text-transform: uppercase; letter-spacing: .05em; }
+  .app-header { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .app-header .brand { font-weight: bold; }
+  .app-header nav { display: flex; gap: 4px; }
+  .app-header .spacer { flex: 1 1 auto; }
+  .app-header a, .app-header button { font: inherit; color: var(--ink); border: 1px solid var(--ink); background: var(--fill); padding: 3px 8px; text-decoration: none; cursor: pointer; }
+  .app-header nav a[aria-current="page"] { background: var(--ink); color: var(--paper); }
+  .menu-trigger { display: none; }
+  .app-footer { padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mid); }
+  main { padding: 0 16px 8px; }
+  .backdrop { padding: 8px 12px; margin: 12px 0 0; border: 1px solid var(--line); background: var(--fill); font-size: 12px; color: var(--mid); }
+  .state { display: none; padding: 8px 0; }
+  .state.active { display: block; }
+  .region { position: relative; border: 2px dashed var(--line); padding: 16px 12px 12px; margin: 12px 0; min-height: 48px; }
+  .region > .label { position: absolute; top: -9px; left: 8px; padding: 0 4px; background: var(--paper); font-size: 11px; color: var(--mid); text-transform: uppercase; letter-spacing: .05em; }
+  .region button, .region a { font: inherit; color: var(--ink); border: 1px solid var(--ink); background: var(--fill); padding: 4px 10px; margin: 4px 4px 0 0; text-decoration: none; display: inline-block; cursor: pointer; }
+  .region label { display: block; margin-top: 8px; }
+  .region input, .region select { font: inherit; border: 1px solid var(--line); padding: 4px; width: 100%; max-width: 320px; }
+  .placeholder { min-height: 40px; margin: 6px 0; background: repeating-linear-gradient(45deg, var(--fill), var(--fill) 6px, var(--paper) 6px, var(--paper) 12px); }
+  .muted { color: var(--mid); }
+  .page-header { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .page-header h1 { font-size: 18px; margin: 0; flex: 1 1 200px; min-width: 0; }
+  .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .page-actions button { margin: 0; }
+  .meta { color: var(--mid); margin: 8px 0 0; flex: 1 1 100%; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--mid); border-bottom: 2px solid var(--ink); }
+  @media (max-width: 1024px) {
+    .app-header nav { display: none; }
+    .menu-trigger { display: inline-block; }
+    .page-header { flex-direction: column; }
+    .page-actions { width: 100%; flex-direction: column; align-items: stretch; }
+    table, tbody, tr, td { display: block; }
+    thead { display: none; }
+    tr { border-bottom: 2px solid var(--ink); padding: 8px 0; }
+    td { border: 0; padding: 2px 0; }
+    td::before { content: attr(data-th) ": "; color: var(--mid); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .wf-footer { padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mid); }
+</style>
+</head>
+<body>
+<header class="wf-header">
+  <strong>S-01 — Geometry Workspace</strong> &middot; Serves S1.1-S1.5, S2.3-S2.6 &middot; Entry: App launch / Workflow bar "Geometry" tab
+</header>
+
+<nav class="menubar" aria-label="Application menu (mock)">
+  <span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>
+</nav>
+
+<div class="switcher" role="group" aria-label="Screen state">
+  <button type="button" data-state="loading" aria-pressed="false">Loading</button>
+  <button type="button" data-state="empty" aria-pressed="false">Empty</button>
+  <button type="button" data-state="error" aria-pressed="false">Error</button>
+  <button type="button" data-state="populated" aria-pressed="true">Populated</button>
+</div>
+
+<div class="chrome"><span class="clabel">App header</span>
+  <header class="app-header">
+    <span class="brand">ORION</span>
+    <nav aria-label="Workflow bar">
+      <a href="#" aria-current="page">Geometry</a>
+      <a href="#">Mesh</a>
+      <a href="#">Case Setup</a>
+      <a href="#">Run &amp; Monitor</a>
+      <a href="#">Post-Processing</a>
+      <a href="#">History &amp; Trust</a>
+    </nav>
+    <span class="spacer"></span>
+    <button type="button" class="menu-trigger" aria-label="Open workflow menu">&#8801;</button>
+    <button type="button">ORION v0.1.0</button>
+  </header>
+</div>
+
+<main>
+  <section class="state" id="state-loading" aria-label="Loading state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span>
+      <div class="page-header"><h1>Geometry Workspace</h1></div>
+    </div>
+    <div class="region" data-component="Card"><span class="label">Import — loading</span>
+      <p class="muted" role="status">Importing geometry…</p>
+      <div class="placeholder"></div>
+    </div>
+  </section>
+
+  <section class="state" id="state-empty" aria-label="Empty state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span>
+      <div class="page-header">
+        <h1>Geometry Workspace</h1>
+        <div class="page-actions"><button type="button">New Project</button></div>
+      </div>
+    </div>
+    <div class="region" data-component="Card"><span class="label">Import — empty</span>
+      <p><strong>No geometry imported yet.</strong></p>
+      <button type="button">Import Geometry…</button>
+    </div>
+  </section>
+
+  <section class="state" id="state-error" aria-label="Error state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span>
+      <div class="page-header"><h1>Geometry Workspace</h1></div>
+    </div>
+    <div class="region" data-component="Toast"><span class="label">Import — error</span>
+      <p role="alert">Could not import this file: unsupported format. Choose an STL or STEP file.</p>
+      <button type="button">Retry</button>
+    </div>
+  </section>
+
+  <section class="state active" id="state-populated" aria-label="Populated state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span>
+      <div class="page-header">
+        <h1>Geometry Workspace</h1>
+        <div class="page-actions">
+          <button type="button">Import Geometry…</button>
+          <button type="button">Repair</button>
+        </div>
+        <p class="meta">plane.stl &middot; 480,221 triangles &middot; watertight: 0 open-edge loops</p>
+      </div>
+    </div>
+
+    <div class="region" data-component="Card"><span class="label">3D Viewport</span>
+      <div class="placeholder" style="min-height: 140px;"></div>
+      <p class="muted">Click a face to select; box-select for multiple. Right-click for patch/context menu.</p>
+    </div>
+
+    <div class="region" data-component="Table"><span class="label">Patches</span>
+      <table>
+        <thead><tr><th>Name</th><th>Faces</th><th>Type</th></tr></thead>
+        <tbody>
+          <tr><td data-th="Name">inlet</td><td data-th="Faces">1</td><td data-th="Type">patch</td></tr>
+          <tr><td data-th="Name">outlet</td><td data-th="Faces">1</td><td data-th="Type">patch</td></tr>
+          <tr><td data-th="Name">wing</td><td data-th="Faces">1,204</td><td data-th="Type">wall</td></tr>
+          <tr><td data-th="Name">farfield</td><td data-th="Faces">4</td><td data-th="Type">patch</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="region" data-component="Form"><span class="label">Domain &amp; Refinement</span>
+      <label>Upstream (chords) <input type="text" value="10"></label>
+      <label>Downstream (chords) <input type="text" value="20"></label>
+      <button type="button" style="margin-top: 8px;">Add Refinement Box</button>
+    </div>
+
+    <div class="region" data-component="AlertDialog"><span class="label">Recover Project? — shown on crash-relaunch only</span>
+      <p><strong>Recover Project?</strong></p>
+      <p class="muted">An unclean shutdown was detected. Recovering restores the project to its state just before the crash.</p>
+      <button type="button">Discard</button>
+      <button type="button">Recover</button>
+    </div>
+  </section>
+</main>
+
+<div class="chrome"><span class="clabel">App footer</span>
+  <footer class="app-footer">ORION v0.1.0</footer>
+</div>
+
+<footer class="wf-footer">
+  ConOps steps: S1.1-S1.5, S2.3-S2.6 &middot; Links to: S-02 Mesh Workspace &middot;
+  Narrow the window below 1024px to see the collapsed layout. &middot;
+  Low-fidelity planning wireframe — no visual design implied.
+</footer>
+
+<script>
+  var buttons = document.querySelectorAll('.switcher button');
+  function show(name) {
+    document.querySelectorAll('.state').forEach(function (s) { s.classList.toggle('active', s.id === 'state-' + name); });
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.state === name)); });
+  }
+  buttons.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.state); }); });
+</script>
+</body>
+</html>

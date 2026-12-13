@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S-03 Case Setup Wizard — wireframe</title>
+<style>
+  :root { --ink: #222; --mid: #777; --line: #999; --fill: #f2f2f2; --paper: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; font-size: 14px; color: var(--ink); background: var(--paper); }
+  .wf-header { padding: 8px 16px; border-bottom: 2px solid var(--ink); }
+  .menubar { display: flex; gap: 16px; padding: 4px 16px; background: var(--fill); border-bottom: 1px solid var(--line); font-size: 13px; }
+  .switcher { display: flex; gap: 8px; padding: 8px 16px; border-bottom: 1px dashed var(--line); }
+  .switcher button { font: inherit; padding: 4px 10px; background: var(--paper); border: 1px solid var(--ink); cursor: pointer; }
+  .switcher button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .chrome { position: relative; }
+  .clabel { position: absolute; top: 2px; right: 8px; font-size: 10px; color: var(--mid); text-transform: uppercase; letter-spacing: .05em; }
+  .app-header { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .app-header .brand { font-weight: bold; }
+  .app-header nav { display: flex; gap: 4px; }
+  .app-header .spacer { flex: 1 1 auto; }
+  .app-header a, .app-header button { font: inherit; color: var(--ink); border: 1px solid var(--ink); background: var(--fill); padding: 3px 8px; text-decoration: none; cursor: pointer; }
+  .app-header nav a[aria-current="page"] { background: var(--ink); color: var(--paper); }
+  .menu-trigger { display: none; }
+  .app-footer { padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mid); }
+  main { padding: 0 16px 8px; }
+  .state { display: none; padding: 8px 0; }
+  .state.active { display: block; }
+  .region { position: relative; border: 2px dashed var(--line); padding: 16px 12px 12px; margin: 12px 0; min-height: 48px; }
+  .region > .label { position: absolute; top: -9px; left: 8px; padding: 0 4px; background: var(--paper); font-size: 11px; color: var(--mid); text-transform: uppercase; letter-spacing: .05em; }
+  .region button { font: inherit; color: var(--ink); border: 1px solid var(--ink); background: var(--fill); padding: 4px 10px; margin: 4px 4px 0 0; cursor: pointer; }
+  .region label { display: block; margin-top: 8px; }
+  .region input, .region select { font: inherit; border: 1px solid var(--line); padding: 4px; width: 100%; max-width: 320px; }
+  .muted { color: var(--mid); }
+  .fielderr { font-size: 12px; margin: 4px 0 0; }
+  .page-header { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .page-header h1 { font-size: 18px; margin: 0; flex: 1 1 200px; min-width: 0; }
+  .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .meta { color: var(--mid); margin: 8px 0 0; flex: 1 1 100%; }
+  @media (max-width: 1024px) {
+    .app-header nav { display: none; }
+    .menu-trigger { display: inline-block; }
+    .page-header { flex-direction: column; }
+    .page-actions { width: 100%; flex-direction: column; align-items: stretch; }
+  }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .wf-footer { padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mid); }
+</style>
+</head>
+<body>
+<header class="wf-header"><strong>S-03 — Case Setup Wizard</strong> &middot; Serves S1.8, S2.1 &middot; Entry: Workflow bar "Case Setup" tab (enabled once S-02 passes)</header>
+<nav class="menubar" aria-label="Application menu (mock)"><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span></nav>
+<div class="switcher" role="group" aria-label="Screen state">
+  <button type="button" data-state="empty" aria-pressed="false">Empty</button>
+  <button type="button" data-state="error" aria-pressed="false">Error</button>
+  <button type="button" data-state="populated" aria-pressed="true">Populated</button>
+</div>
+<div class="chrome"><span class="clabel">App header</span>
+  <header class="app-header">
+    <span class="brand">ORION</span>
+    <nav aria-label="Workflow bar">
+      <a href="#">Geometry</a><a href="#">Mesh</a><a href="#" aria-current="page">Case Setup</a>
+      <a href="#">Run &amp; Monitor</a><a href="#">Post-Processing</a><a href="#">History &amp; Trust</a>
+    </nav>
+    <span class="spacer"></span>
+    <button type="button" class="menu-trigger" aria-label="Open workflow menu">&#8801;</button>
+    <button type="button">ORION v0.1.0</button>
+  </header>
+</div>
+<main>
+  <section class="state" id="state-empty" aria-label="Empty state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span><div class="page-header"><h1>Case Setup Wizard</h1></div></div>
+    <div class="region" data-component="Select"><span class="label">Solver Family — empty</span>
+      <p>Choose a solver family to begin.</p>
+      <select><option>Steady incompressible (simpleFoam)</option><option>Transient incompressible</option></select>
+    </div>
+  </section>
+  <section class="state" id="state-error" aria-label="Error state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span><div class="page-header"><h1>Case Setup Wizard</h1></div></div>
+    <div class="region" data-component="Form"><span class="label">Boundary Conditions — invalid field</span>
+      <label>Inlet velocity (m/s) <input type="text" value="" aria-invalid="true"></label>
+      <p class="fielderr" role="alert">Inlet velocity is required. Enter a value in m/s.</p>
+    </div>
+  </section>
+  <section class="state active" id="state-populated" aria-label="Populated state">
+    <div class="region" data-component="PageHeader"><span class="label">Page header</span>
+      <div class="page-header">
+        <h1>Case Setup Wizard</h1>
+        <div class="page-actions"><button type="button">Back</button><button type="button">Next</button></div>
+        <p class="meta">Step 3 of 5 &middot; Boundary Conditions &middot; Steady incompressible RANS (simpleFoam)</p>
+      </div>
+    </div>
+    <div class="region" data-component="Form"><span class="label">Boundary Conditions</span>
+      <label>Inlet velocity (m/s) <input type="text" value="20"></label>
+      <label>Turbulence intensity (%) <input type="text" value="5"></label>
+      <label>Turbulence model <select><option>k-omega SST</option><option>k-epsilon</option></select></label>
+    </div>
+    <div class="region" data-component="Button"><span class="label">Finish</span>
+      <button type="button">Solve</button>
+    </div>
+  </section>
+</main>
+<div class="chrome"><span class="clabel">App footer</span><footer class="app-footer">ORION v0.1.0</footer></div>
+<footer class="wf-footer">ConOps steps: S1.8, S2.1 &middot; Links to: S-04 Run &amp; Monitoring &middot; Narrow below 1024px for the collapsed layout. &middot; Low-fidelity planning wireframe.</footer>
+<script>
+  var buttons = document.querySelectorAll('.switcher button');
+  function show(name) {
+    document.querySelectorAll('.state').forEach(function (s) { s.classList.toggle('active', s.id === 'state-' + name); });
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.state === name)); });
+  }
+  buttons.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.state); }); });
+</script>
+</body>
+</html>

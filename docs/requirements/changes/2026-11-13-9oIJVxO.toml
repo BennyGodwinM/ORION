@@ -1,0 +1,26 @@
+id = "CR-9oIJVxO"
+date = 2026-11-13
+kind = "supersede"
+title = "Unsupported-format message no longer claims STEP import works"
+reason = """
+The message told users to "Choose an STL or STEP file," but STEP import is not implemented
+until Phase 8a (docs/implementation-plan.md), so a .step file passes the import dialog's filter
+only to be rejected by the parser with this same text. Epic 5SBgt9C's wrapup flagged this as a
+known issue (session-handoffs/epic-5SBgt9C-complete.md)."""
+approved_via = "docs-branch"
+approved_by = "BennyGodwinM"
+refs = ["epic 5SBgt9C"]
+keywords = ["unsupported format", "STEP import", "retry", "import error message"]
+
+[[changes]]
+tor = "TOR-01-C1IHBpC"
+feature_file = "01-geometry.feature.md"
+fingerprint = "8785f7158a05"
+successors = ["TOR-01-fYqRRO5"]
+traced_to = ["vision §6 — MVP Scope Summary", "conops S1.2"]
+text = """
+Scenario: [TOR-01-C1IHBpC] The Geometry Workspace shall reject an unsupported file format with a named problem and a retry action
+    Given a file with an unsupported extension
+    When the user attempts to import it
+    Then the Geometry Workspace (S-01) should show "Could not import this file: unsupported format. Choose an STL or STEP file."
+    And a "Retry" button should be visible"""
