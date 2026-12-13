@@ -3143,6 +3143,7 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         };
         let coeff = |iteration: u32| ForceCoeffSample {
             iteration,
+            time: f64::from(iteration),
             cl: 0.1,
             cd: 0.2,
             cm: 0.0,
