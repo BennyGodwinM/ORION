@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-13T12:17:05Z",
+ "generated": "2026-12-13T13:17:54Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "4b007d1",
+ "develop_sha": "c916690",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 262,
+   "Not started": 259,
    "In progress": 66,
-   "Passing": 62
+   "Passing": 65
   },
   "families": {
    "ADV": {
@@ -3915,6 +3915,141 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 272,
+   "title": "docs: refresh README status and features (PRs 265-271)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/272",
+   "created": "2026-12-13T12:17:25Z",
+   "merged": "2026-12-13T12:17:29Z",
+   "closed": "2026-12-13T12:17:29Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-98s9u7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 273,
+   "title": "feat(study): PHY-28 study matrix section with case preview and CSV export",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/273",
+   "created": "2026-12-13T12:21:37Z",
+   "merged": "2026-12-13T12:21:41Z",
+   "closed": "2026-12-13T12:21:42Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4fe452",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 274,
+   "title": "feat(sweep): PHY-26 alpha, beta and inlet speed sweep parameters",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/274",
+   "created": "2026-12-13T12:28:03Z",
+   "merged": "2026-12-13T12:28:07Z",
+   "closed": "2026-12-13T12:28:07Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4fe452",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 275,
+   "title": "feat(study): PHY-29/31 Run study queues the matrix's cases",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/275",
+   "created": "2026-12-13T12:37:09Z",
+   "merged": "2026-12-13T12:37:13Z",
+   "closed": "2026-12-13T12:37:13Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4fe452",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 276,
+   "title": "feat(study): PHY-35 parameter and study matrix edits in the change history",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/276",
+   "created": "2026-12-13T12:44:31Z",
+   "merged": "2026-12-13T12:44:36Z",
+   "closed": "2026-12-13T12:44:36Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4fe452",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 277,
+   "title": "feat(case-setup): PHY-26 force axes follow alpha and beta",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/277",
+   "created": "2026-12-13T12:53:49Z",
+   "merged": "2026-12-13T12:53:53Z",
+   "closed": "2026-12-13T12:53:53Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4fe452",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 278,
+   "title": "feat(study): PHY-32 study results plot, table and CSV export",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/278",
+   "created": "2026-12-13T13:05:22Z",
+   "merged": "2026-12-13T13:05:32Z",
+   "closed": "2026-12-13T13:05:32Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-o8kxtx",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 279,
+   "title": "feat(study): PHY-25 bind control surface deflections to a hinged patch",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/279",
+   "created": "2026-12-13T13:13:40Z",
+   "merged": "2026-12-13T13:13:44Z",
+   "closed": "2026-12-13T13:13:44Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-o8kxtx",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 280,
+   "title": "fix(study): no partial study folder on close; Escape cancels the copy",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/280",
+   "created": "2026-12-13T13:17:29Z",
+   "merged": "2026-12-13T13:17:33Z",
+   "closed": "2026-12-13T13:17:34Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-o8kxtx",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -6161,7 +6296,7 @@
   "2026-11-23": 192,
   "2026-12-11": 99,
   "2026-12-12": 16,
-  "2026-12-13": 92
+  "2026-12-13": 110
  },
  "annotations": [
   {
@@ -6204,17 +6339,22 @@
   {
    "title": "Rewrite README with status and schedule",
    "state": "working",
-   "updated": "2026-12-13T12:16:43Z"
+   "updated": "2026-12-13T13:17:35Z"
+  },
+  {
+   "title": "Continue ORION roadmap overnight (part 5)",
+   "state": "working",
+   "updated": "2026-12-13T13:17:35Z"
   },
   {
    "title": "Publish project Gantt chart on GitHub Pages",
    "state": "working",
-   "updated": "2026-12-13T12:16:42Z"
+   "updated": "2026-12-13T13:17:33Z"
   },
   {
    "title": "Continue ORION roadmap overnight (part 4)",
-   "state": "working",
-   "updated": "2026-12-13T12:16:12Z"
+   "state": "done",
+   "updated": "2026-12-13T12:54:32Z"
   },
   {
    "title": "Continue ORION roadmap overnight (part 3)",
@@ -6265,11 +6405,6 @@
    "title": "Check OpenFOAM tests without the PC",
    "state": "done",
    "updated": "2026-12-13T07:28:49Z"
-  },
-  {
-   "title": "Verify develop on Windows",
-   "state": "review_ready",
-   "updated": "2026-12-13T05:09:49Z"
   }
  ]
 }

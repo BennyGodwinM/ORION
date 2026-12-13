@@ -2,17 +2,22 @@
  {
   "title": "Rewrite README with status and schedule",
   "state": "working",
-  "updated": "2026-12-13T12:16:43Z"
+  "updated": "2026-12-13T13:17:35Z"
+ },
+ {
+  "title": "Continue ORION roadmap overnight (part 5)",
+  "state": "working",
+  "updated": "2026-12-13T13:17:35Z"
  },
  {
   "title": "Publish project Gantt chart on GitHub Pages",
   "state": "working",
-  "updated": "2026-12-13T12:16:42Z"
+  "updated": "2026-12-13T13:17:33Z"
  },
  {
   "title": "Continue ORION roadmap overnight (part 4)",
-  "state": "working",
-  "updated": "2026-12-13T12:16:12Z"
+  "state": "done",
+  "updated": "2026-12-13T12:54:32Z"
  },
  {
   "title": "Continue ORION roadmap overnight (part 3)",
@@ -63,10 +68,5 @@
   "title": "Check OpenFOAM tests without the PC",
   "state": "done",
   "updated": "2026-12-13T07:28:49Z"
- },
- {
-  "title": "Verify develop on Windows",
-  "state": "review_ready",
-  "updated": "2026-12-13T05:09:49Z"
  }
 ]
