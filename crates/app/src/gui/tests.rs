@@ -16795,6 +16795,109 @@ fn vary_alpha(app: &mut OrionApp, values: &str) {
     });
 }
 
+/// A study copy that holds after its (empty) copy until `release` is sent, shown as running.
+fn held_study_run(app: &mut OrionApp, dir: &Path) -> std::sync::mpsc::Sender<()> {
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    std::fs::create_dir_all(dir).unwrap();
+    app.study_run = Some(crate::study_run::StudyRun {
+        job: crate::save_as::CopyJob::start_then(
+            dir.to_path_buf(),
+            "Study".into(),
+            vec![],
+            Box::new(move || {
+                let _ = held.recv();
+                Ok(())
+            }),
+            || {},
+        ),
+        dir: dir.to_path_buf(),
+        cases: vec![],
+    });
+    release
+}
+
+/// Run study gaps — Given a study copy in progress, When Escape is pressed, Then the copy is
+/// cancelled (as Cancel study copy does).
+#[test]
+fn test_phy_29_escape_cancels_the_study_copy() {
+    let (dir, mut app, ctx) = study_run_app("phy29-escape");
+    vary_alpha(&mut app, "0, 4");
+    let release = held_study_run(&mut app, &dir.join("Study.study"));
+    frames_until_visible(&ctx, &mut app, &["Cancel study copy"]);
+    assert!(!app.study_run.as_ref().unwrap().job.is_cancelled());
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Escape, egui::Modifiers::NONE)],
+    );
+    assert!(app.study_run.as_ref().unwrap().job.is_cancelled());
+    release.send(()).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Run study gaps — Given a study copy in progress, When the window is closed, Then the copy is
+/// cancelled and the window closes once it has ended (no partial study folder left behind).
+#[test]
+fn test_phy_29_closing_during_a_study_copy_cancels_it_then_closes() {
+    let (dir, mut app, ctx) = study_run_app("phy29-close");
+    vary_alpha(&mut app, "0, 4");
+    let study = dir.join("Study.study");
+    let release = held_study_run(&mut app, &study);
+    assert!(app.close_requested(), "the close waits for the copy");
+    assert!(app.study_run.as_ref().unwrap().job.is_cancelled());
+    release.send(()).unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let closed = loop {
+        let output = frame(&ctx, &mut app, vec![]);
+        if output.viewport_output[&egui::ViewportId::ROOT]
+            .commands
+            .iter()
+            .any(|c| matches!(c, egui::ViewportCommand::Close))
+        {
+            break true;
+        }
+        assert!(std::time::Instant::now() < deadline, "never closed");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert!(closed && app.study_run.is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Run study gaps — Given a study folder left unfinished (ORION stopped during its copy), Then
+/// Study results says so, and Run study removes it and makes the study again; a finished study
+/// keeps no marker.
+#[test]
+fn test_phy_29_an_unfinished_study_folder_is_reported_and_remade() {
+    let (dir, mut app, ctx) = study_run_app("phy29-unfinished");
+    vary_alpha(&mut app, "0, 4, 8");
+    let study = dir.join("Study.study");
+    std::fs::create_dir_all(study.join("case-001/system")).unwrap();
+    std::fs::write(study.join(crate::study_run::INCOMPLETE_MARKER), b"").unwrap();
+    let output = frames_until_visible(&ctx, &mut app, &["Run study"]);
+    let _ = output;
+    let mut seen = false;
+    for _ in 0..50 {
+        let output = frame(&ctx, &mut app, vec![]);
+        if text_list(&output)
+            .iter()
+            .any(|t| t.starts_with("The study was not finished being made"))
+        {
+            seen = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(seen, "Study results reports the unfinished study");
+    run_study_and_wait(&ctx, &mut app);
+    assert!(!study.join(crate::study_run::INCOMPLETE_MARKER).exists());
+    assert_eq!(queue_names(&app).len(), 3);
+    assert!(study
+        .join("case-003")
+        .join(crate::study_run::CASE_RECORD)
+        .is_file());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Presses Run study and runs frames until the study's copy has ended.
 fn run_study_and_wait(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
     let output = frames_until_visible(ctx, app, &["Run study"]);

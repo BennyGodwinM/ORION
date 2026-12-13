@@ -586,7 +586,8 @@ impl StudyMatrixEditor {
                             .show_percentage()
                             .text(line.as_str()),
                     );
-                    cancel = ui.button(CANCEL_LABEL).clicked();
+                    cancel = ui.button(CANCEL_LABEL).on_hover_text("Escape").clicked()
+                        || ui.input(|i| i.key_pressed(egui::Key::Escape));
                 }
             }
         }
