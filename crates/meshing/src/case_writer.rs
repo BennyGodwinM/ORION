@@ -1263,6 +1263,50 @@ pub fn rescale_block_mesh_cells_except(
     Ok(out)
 }
 
+/// MSH-37: the number of cells `blockMesh` makes from `dict_text`: the sum over its `hex`
+/// blocks of the product of each block's three cell counts (uniform or graded alike). Errors
+/// like `rescale_block_mesh_cells` when a block cannot be read or there is none.
+pub fn block_mesh_cell_count(dict_text: &str) -> std::io::Result<u64> {
+    let invalid = |msg: &str| std::io::Error::new(std::io::ErrorKind::InvalidData, msg.to_string());
+    let mut rest = dict_text;
+    let mut total: u64 = 0;
+    let mut blocks = 0;
+    while let Some(pos) = find_hex_keyword(rest) {
+        let tail = &rest[pos + "hex".len()..];
+        let v_open = tail
+            .find('(')
+            .ok_or_else(|| invalid("hex block has no vertex list"))?;
+        let v_close = v_open
+            + tail[v_open..]
+                .find(')')
+                .ok_or_else(|| invalid("hex block vertex list is not closed"))?;
+        let c_open = v_close
+            + 1
+            + tail[v_close + 1..]
+                .find('(')
+                .ok_or_else(|| invalid("hex block has no cell counts"))?;
+        let c_close = c_open
+            + tail[c_open..]
+                .find(')')
+                .ok_or_else(|| invalid("hex block cell counts are not closed"))?;
+        let counts: Vec<u64> = tail[c_open + 1..c_close]
+            .split_whitespace()
+            .map(|s| s.parse::<u64>())
+            .collect::<Result<_, _>>()
+            .map_err(|_| invalid("hex block cell counts are not whole numbers"))?;
+        if counts.len() != 3 {
+            return Err(invalid("hex block must have exactly three cell counts"));
+        }
+        total = total.saturating_add(counts.iter().product());
+        rest = &tail[c_close + 1..];
+        blocks += 1;
+    }
+    if blocks == 0 {
+        return Err(invalid("blockMeshDict has no hex block to refine"));
+    }
+    Ok(total)
+}
+
 /// Finds `hex` as a whole word (so a patch named e.g. `hexagon` is not mistaken for a block).
 fn find_hex_keyword(text: &str) -> Option<usize> {
     let bytes = text.as_bytes();
@@ -1286,6 +1330,17 @@ fn find_hex_keyword(text: &str) -> Option<usize> {
 mod tests {
     use super::*;
     use geometry::domain::DomainBox;
+
+    /// MSH-37: blockMesh's cell count is the sum of each hex block's cell-count product.
+    #[test]
+    fn test_msh_37_block_mesh_cell_count() {
+        let dict = "blocks\n(\n hex (0 1 2 3 4 5 6 7) (10 20 1) simpleGrading (1 1 1)\n \
+                    hex (1 8 9 2 5 10 11 6) (5 20 1) simpleGrading (2 1 1)\n);\n\
+                    boundary ( hexagon { type wall; faces ( (0 1 2 3) ); } );\n";
+        assert_eq!(block_mesh_cell_count(dict).unwrap(), 300);
+        assert!(block_mesh_cell_count("blocks ();").is_err());
+        assert!(block_mesh_cell_count("hex (0 1 2 3 4 5 6 7) (1 2) simpleGrading").is_err());
+    }
 
     /// Issue #62: `check_case_lengths_are_si` says what is wrong for each case a millimetre or
     /// inch project can meet: a case ORION wrote (fine), a pre-SI case (no stamp in its

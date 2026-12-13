@@ -540,6 +540,20 @@ pub fn prepare_study_cancellable(
     result
 }
 
+/// MSH-37: how far each mesh's refinement ratio may be from the chosen one (5 %).
+pub const CELL_RATIO_TOLERANCE: f64 = 0.05;
+
+/// MSH-37: the refinement ratio per refined direction between consecutive meshes, from their
+/// cell counts: `(N_fine / N_coarse)^(1/d)` with `d` the case's dimension (2 for a case one
+/// cell thick, whose thickness is kept).
+pub fn achieved_ratios(counts: &[u64], dimension: u8) -> Vec<f64> {
+    let d = f64::from(dimension.max(1));
+    counts
+        .windows(2)
+        .map(|w| (w[1] as f64 / w[0].max(1) as f64).powf(1.0 / d))
+        .collect()
+}
+
 fn prepare_study_files(
     original_case: &Path,
     study_dir: &Path,
@@ -575,6 +589,35 @@ fn prepare_study_files(
             )
         })
         .collect::<io::Result<_>>()?;
+    // MSH-37: each step's cell count must grow by the ratio (per refined direction) within
+    // 5 %. Rounding a coarse block's cell counts can miss it (3 cells × √2 → 4), so a study
+    // that would not have the chosen ratio is refused before anything is copied.
+    let counts = std::iter::once(block_mesh_text.as_str())
+        .chain(refined.iter().map(String::as_str))
+        .map(meshing::case_writer::block_mesh_cell_count)
+        .collect::<io::Result<Vec<u64>>>()?;
+    let achieved = achieved_ratios(&counts, geometry.dimension);
+    if let Some(worst) = achieved
+        .iter()
+        .copied()
+        .find(|r| (r / ratio.value() - 1.0).abs() > CELL_RATIO_TOLERANCE)
+    {
+        let cells = counts
+            .iter()
+            .map(u64::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "the background mesh is too coarse to refine by {} evenly: the cell counts \
+                 ({cells}) give a ratio of {worst:.3} per direction, more than 5 % off. Choose \
+                 the ratio 2.0, or give the background mesh's blocks more cells, then start \
+                 the study again",
+                ratio.label()
+            ),
+        ));
+    }
 
     std::fs::create_dir_all(study_dir)?;
     let dirs = planned_case_dirs(study_dir);
@@ -1825,6 +1868,63 @@ pub(crate) mod tests {
         std::fs::write(dir.join("owner"), "4\n(\n0\n1\n0\n1\n)\n").unwrap();
         std::fs::write(dir.join("neighbour"), "2\n(\n1\n2\n)\n").unwrap();
         assert_eq!(read_cell_count(&root), Ok(3));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// MSH-37: a study makes three meshes whose cell counts grow by the chosen ratio within
+    /// 5 % per direction: a three-block background mesh refined by √2 and by 2. A background
+    /// too coarse to refine evenly by √2 (3 cells → 4) is refused before anything is copied,
+    /// naming the fix, and the same case refines by 2 exactly.
+    #[test]
+    fn test_msh_37_three_meshes_have_the_refinement_ratio_within_5_percent() {
+        let root = unique_dir("msh37");
+        let base = root.join("case");
+        write_base_case(&base, 1_000);
+        std::fs::write(
+            base.join("system/blockMeshDict"),
+            "blocks\n(\n    hex (0 1 2 3 4 5 6 7) (40 16 12) simpleGrading (1 1 1)\n    \
+             hex (1 8 9 2 5 10 11 6) (60 16 12) simpleGrading (4 1 1)\n    \
+             hex (8 12 13 9 10 14 15 11) (25 16 12) simpleGrading (1 1 1)\n);\n",
+        )
+        .unwrap();
+        for (n, ratio) in RefinementRatio::ALL.iter().enumerate() {
+            let study_dir = root.join(format!("convergence-study-{n}"));
+            let dirs = prepare_study(&base, &study_dir, *ratio).unwrap();
+            assert_eq!(dirs.len(), 3);
+            let counts: Vec<u64> = std::iter::once(base.join("system/blockMeshDict"))
+                .chain(dirs[1..].iter().map(|d| d.join("system/blockMeshDict")))
+                .map(|p| {
+                    meshing::case_writer::block_mesh_cell_count(
+                        &std::fs::read_to_string(p).unwrap(),
+                    )
+                    .unwrap()
+                })
+                .collect();
+            assert_eq!(counts[0], (40 + 60 + 25) * 16 * 12);
+            for r in achieved_ratios(&counts, 3) {
+                assert!(
+                    (r / ratio.value() - 1.0).abs() <= CELL_RATIO_TOLERANCE,
+                    "{ratio:?}: {counts:?} gives {r}"
+                );
+            }
+        }
+
+        std::fs::write(
+            base.join("system/blockMeshDict"),
+            "blocks\n(\n    hex (0 1 2 3 4 5 6 7) (3 3 3) simpleGrading (1 1 1)\n);\n",
+        )
+        .unwrap();
+        let refused = root.join("convergence-study-coarse");
+        let err = prepare_study(&base, &refused, RefinementRatio::Sqrt2).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+        let text = err.to_string();
+        assert!(
+            text.contains("too coarse to refine by √2 (1.41) evenly"),
+            "{text}"
+        );
+        assert!(text.contains("Choose the ratio 2.0"), "{text}");
+        assert!(!refused.exists(), "nothing is copied");
+        prepare_study(&base, &refused, RefinementRatio::Two).unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }
 
