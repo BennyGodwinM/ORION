@@ -236,8 +236,9 @@ pub fn load_case_at(
 
     check(cancel)?;
     let time_label = format!("the {time_name} time directory");
-    let fields =
+    let mut fields =
         field_reader::read_result_fields(&time_dir).map_err(|e| file_problem(&e, &time_label))?;
+    fields.set_aside_mismatched_extras(poly_mesh.cell_centers.len());
     fields
         .validate_against_cell_count(poly_mesh.cell_centers.len(), &time_dir)
         .map_err(|e| file_problem(&e, &time_label))?;
