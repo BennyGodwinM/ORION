@@ -4571,6 +4571,17 @@ impl OrionApp {
                 self.mesh.resolution.set_zone_source(zone, path);
             }
         }
+        // MSH-21: the guidance follows Case Setup's wall treatment.
+        let treatment = match self.case_setup.wizard.wall_treatment {
+            case_writer::wizard_state::WallTreatment::WallFunctions => {
+                meshing::guidance::WallTreatment::WallFunctions
+            }
+            case_writer::wizard_state::WallTreatment::ResolveWall => {
+                meshing::guidance::WallTreatment::ResolveWall
+            }
+        };
+        self.mesh.set_wall_treatment(treatment);
+        self.mesh.render_guidance(ui);
         self.mesh.render_yplus_calculator(ui);
     }
 

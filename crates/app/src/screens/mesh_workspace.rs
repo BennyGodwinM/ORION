@@ -114,6 +114,10 @@ pub const COLOUR_BY_CHECK_LABEL: &str = "Colour failed cells by check";
 pub const CELL_SET_LABEL: &str = "Cell set";
 pub const NO_CELL_SET: &str = "None";
 
+/// MSH-21 / MSH-22: the guidance section's heading and the LES input's label.
+pub const GUIDANCE_HEADING: &str = "Meshing guidance";
+pub const LES_LENGTH_SCALE_LABEL: &str = "Integral length scale L11";
+
 pub struct MeshWorkspace {
     pub state: ScreenState,
     pub error: Option<ErrorBanner>,
@@ -251,6 +255,12 @@ pub struct MeshWorkspace {
     pub yplus_viscosity: String,
     pub yplus_target_y_plus: String,
     pub yplus_result: Option<Result<f64, String>>,
+    /// MSH-21: the wall treatment the guidance is for (Case Setup's choice, kept in step by
+    /// the app); a change puts its y+ target into the calculator.
+    pub wall_treatment: Option<meshing::guidance::WallTreatment>,
+    /// MSH-22: the LES estimator's integral length scale as typed, and its problem.
+    pub les_length_scale: String,
+    pub les_length_scale_error: Option<String>,
     /// UX Baseline "Forms": the invalid field (index into `YPLUS_FIELDS`) and its message.
     pub yplus_error: Option<(usize, String)>,
     /// The field that takes focus next frame after a rejected Calculate.
@@ -312,6 +322,9 @@ impl Default for MeshWorkspace {
             yplus_density: String::new(),
             yplus_viscosity: String::new(),
             yplus_target_y_plus: String::new(),
+            wall_treatment: None,
+            les_length_scale: String::new(),
+            les_length_scale_error: None,
             yplus_result: None,
             yplus_error: None,
             yplus_focus: None,
@@ -1502,6 +1515,89 @@ impl MeshWorkspace {
         ));
     }
 
+    /// MSH-21: follows the wall treatment chosen in Case Setup; a change puts that
+    /// treatment's y+ target into the calculator's target field.
+    pub fn set_wall_treatment(&mut self, treatment: meshing::guidance::WallTreatment) {
+        if self.wall_treatment != Some(treatment) {
+            self.wall_treatment = Some(treatment);
+            let target = meshing::guidance::y_plus_target(treatment).target;
+            self.yplus_target_y_plus = format!("{target}");
+            self.yplus_result = None;
+        }
+    }
+
+    /// MSH-22: the LES estimator's lines for the typed integral length scale, or the problem
+    /// with what was typed (empty: nothing to show).
+    pub fn les_guidance_lines(&self) -> Result<Vec<String>, String> {
+        let text = self.les_length_scale.trim();
+        if text.is_empty() {
+            return Ok(Vec::new());
+        }
+        let unit = self.length_unit.map_or("", |u| u.label());
+        text.parse::<f64>()
+            .ok()
+            .and_then(|l11| meshing::guidance::les_guidance(l11, unit))
+            .ok_or_else(|| {
+                "Enter the integral length scale as a number greater than 0, such as 0.05."
+                    .to_string()
+            })
+    }
+
+    /// MSH-21 / MSH-22: the meshing guidance for the turbulence approach, folded.
+    pub fn render_guidance(&mut self, ui: &mut egui::Ui) {
+        egui::CollapsingHeader::new(GUIDANCE_HEADING)
+            .id_source("meshing_guidance")
+            .default_open(false)
+            .show(ui, |ui| {
+                ui.label(egui::RichText::new("RANS (incompressible)").strong());
+                match self.wall_treatment {
+                    Some(treatment) => {
+                        for line in meshing::guidance::rans_guidance(treatment) {
+                            ui.label(line);
+                        }
+                    }
+                    None => {
+                        ui.label(
+                            "Choose the wall treatment on Case Setup's Boundary Conditions step \
+                             to see its y+ target here.",
+                        );
+                    }
+                }
+                ui.separator();
+                ui.label(egui::RichText::new("LES and DES").strong());
+                ui.horizontal(|ui| {
+                    let label = ui.label(LES_LENGTH_SCALE_LABEL);
+                    let response = ui
+                        .add(
+                            egui::TextEdit::singleline(&mut self.les_length_scale)
+                                .desired_width(80.0),
+                        )
+                        .labelled_by(label.id);
+                    if response.changed() {
+                        self.les_length_scale_error = self.les_guidance_lines().err();
+                    }
+                    if let Some(error) = &self.les_length_scale_error {
+                        ui.colored_label(ui.visuals().error_fg_color, error);
+                    }
+                });
+                match self.les_guidance_lines() {
+                    Ok(lines) if lines.is_empty() => {
+                        ui.label(
+                            "Enter the integral length scale of the turbulence to get the cell \
+                             size that resolves 80 % of its kinetic energy.",
+                        );
+                    }
+                    Ok(lines) => {
+                        for line in lines {
+                            ui.label(line);
+                        }
+                        ui.label(meshing::guidance::SPECTRUM_NOTE);
+                    }
+                    Err(_) => {}
+                }
+            });
+    }
+
     /// TOR-02-Ioz8qju: the y-plus first-layer-thickness calculator panel, with the Cf formula it
     /// uses stated alongside the result. UX Baseline "Forms": every field is labelled, and an
     /// invalid field's error is shown next to it and takes focus.
@@ -2132,6 +2228,43 @@ pub(crate) mod tests {
 
     /// GEO-10: the feature angle the user sets survives the save and a restore (undo, reload),
     /// and an unset one shows its declared default.
+    /// MSH-21: changing the wall treatment between wall functions and low-Reynolds changes
+    /// the y+ target in the panel (and in the calculator's target field).
+    #[test]
+    fn test_msh_21_wall_treatment_change_changes_the_y_plus_target() {
+        use meshing::guidance::WallTreatment;
+        let mut screen = MeshWorkspace::default();
+        screen.set_wall_treatment(WallTreatment::WallFunctions);
+        assert_eq!(screen.yplus_target_y_plus, "50");
+        screen.set_wall_treatment(WallTreatment::ResolveWall);
+        assert_eq!(screen.yplus_target_y_plus, "1");
+        // The same treatment again leaves a target the user typed alone.
+        screen.yplus_target_y_plus = "0.8".to_string();
+        screen.set_wall_treatment(WallTreatment::ResolveWall);
+        assert_eq!(screen.yplus_target_y_plus, "0.8");
+    }
+
+    /// MSH-22: the LES estimator gives the cell size for 80 % resolved energy from the typed
+    /// integral length scale, and names the fix for a value that is not a positive number.
+    #[test]
+    fn test_msh_22_les_estimator_shows_the_cell_size() {
+        let mut screen = MeshWorkspace::default();
+        assert_eq!(screen.les_guidance_lines(), Ok(Vec::new()));
+        screen.length_unit = Some(meshing::case_writer::LengthUnit::Metre);
+        screen.les_length_scale = "0.1".to_string();
+        let lines = screen.les_guidance_lines().unwrap().join(" ");
+        assert!(
+            lines.contains("resolves 80 % of the turbulent kinetic energy"),
+            "{lines}"
+        );
+        assert!(lines.contains("L11 / Δ = 5.1"), "{lines}");
+        screen.les_length_scale = "-1".to_string();
+        assert!(screen
+            .les_guidance_lines()
+            .unwrap_err()
+            .contains("greater than 0"));
+    }
+
     #[test]
     fn test_geo_10_feature_angle_is_saved_and_restored() {
         let mut screen = MeshWorkspace::default();

@@ -1,6 +1,7 @@
 pub mod case_writer;
 pub mod cell_level;
 pub mod foam_files;
+pub mod guidance;
 pub mod layer_coverage;
 pub mod patch_faces;
 pub mod poly_topology;
