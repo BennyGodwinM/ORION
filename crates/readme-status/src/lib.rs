@@ -101,6 +101,10 @@ pub fn render(d: &Value) -> Result<String, String> {
         .iter()
         .filter(|e| s(e, "status") == "Complete")
         .count();
+    let implemented = epics
+        .iter()
+        .filter(|e| s(e, "status") == "Implemented")
+        .count();
     let tors = arr(d, "tors").len() as u64;
     let verified: u64 = d
         .get("coverage")
@@ -122,8 +126,12 @@ pub fn render(d: &Value) -> Result<String, String> {
     );
     let _ = writeln!(
         o,
-        "- **Stage:** MVP (Phases 0 to 3). {done} of {} planned epics are complete.",
-        epics.len()
+        "- **Stage:** MVP (Phases 0 to 3). {done} of {} planned epics are complete{}.",
+        epics.len(),
+        match implemented {
+            0 => String::new(),
+            n => format!(", and {n} more is implemented and awaiting wrap-up"),
+        }
     );
     let _ = writeln!(
         o,
@@ -333,7 +341,7 @@ mod tests {
                 {"id": "AAAAAAA", "name": "First", "phase": "1", "status": "Complete",
                  "start": "2026-11-12", "end": "2026-11-13", "requirements": ["a", "b"], "verified": ["a"],
                  "spec": "https://example.invalid/a"},
-                {"id": "BBBBBBB", "name": "Second", "phase": "3", "status": "Not Started",
+                {"id": "BBBBBBB", "name": "Second", "phase": "3", "status": "Implemented",
                  "start": "2026-11-23", "end": null, "requirements": ["c"], "verified": []}
             ],
             "phases": [
@@ -358,7 +366,10 @@ mod tests {
     #[test]
     fn renders_phases_epics_and_activity() {
         let out = render(&sample()).unwrap();
-        assert!(out.contains("1 of 2 planned epics are complete"), "{out}");
+        assert!(
+            out.contains("1 of 2 planned epics are complete, and 1 more is implemented and awaiting wrap-up."),
+            "{out}"
+        );
         assert!(out.contains("6 in the [traceability table]"), "{out}");
         assert!(out.contains("(5 are P0)"), "{out}");
         assert!(
