@@ -205,7 +205,7 @@ fn test_run_script_unknown_parameter_exits_2_with_named_error() {
         .stderr(predicate::str::contains(
             "Error: sweep file is invalid: combination 1 sets unknown parameter \
              'inlet_velocity'. Use only end_time, delta_t, write_interval, kinematic_viscosity, \
-             then try again.",
+             alpha_deg, beta_deg, inlet_speed, then try again.",
         ));
     assert!(!folder.join("sweep-variants").exists());
     let _ = std::fs::remove_dir_all(&folder);
