@@ -6393,6 +6393,14 @@ impl OrionApp {
                     .filter(|(from, _)| *from != run_history)
                     .map(|(from, to)| crate::save_as::CopyItem { from, to }),
             );
+            // The copied change history and run records point into the snapshot store by
+            // hash, so the copy needs its own store or its rollbacks and "Inputs…" rebuilds
+            // fail. Earlier versions (REL-07) are not carried over: they are versions of the
+            // original under its own name, and the copy starts its own.
+            items.push(crate::save_as::CopyItem {
+                from: project_store::snapshots::store_root(from_dir, from_name),
+                to: project_store::snapshots::store_root(&dir, &name),
+            });
         }
         let wake = self.wake_ctx.clone();
         tracing::info!("save as: copying the project");
@@ -6465,7 +6473,12 @@ impl OrionApp {
             {
                 let _ = std::fs::remove_file(made);
             }
-            let _ = std::fs::remove_dir_all(&new_case);
+            for made in crate::project::record_folders(&dir, &name)
+                .into_iter()
+                .chain([new_case.clone()])
+            {
+                let _ = std::fs::remove_dir_all(made);
+            }
             self.project_banner = Some(ErrorBanner::new(
                 format!("Could not save the project as '{name}': its project file could not be written ({e})."),
                 "Check the folder is writable and the disk has room, then choose File > Save As… \

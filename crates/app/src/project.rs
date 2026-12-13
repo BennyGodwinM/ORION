@@ -191,8 +191,21 @@ pub fn leftover_files(dir: &Path, name: &str) -> Vec<PathBuf> {
     ]
     .into_iter()
     .chain(record_files(dir, name))
+    .chain(record_folders(dir, name))
     .filter(|path| path.exists())
     .collect()
+}
+
+/// The folders beside a project file that are keyed on its name: the snapshot store (change
+/// history and run inputs, PHY-36/PHY-39) and the kept earlier versions (REL-07). A deleted
+/// project's folders are leftovers just like its files (issue #149), and a new project of the
+/// same name must not inherit another project's versions or snapshots.
+pub fn record_folders(dir: &Path, name: &str) -> [PathBuf; 2] {
+    let name = name.trim();
+    [
+        project_store::snapshots::store_root(dir, name),
+        project_store::versions::versions_dir(dir, name),
+    ]
 }
 
 /// BAS-01 (Save As): the files beside a project file that hold its records — change history,
@@ -281,6 +294,38 @@ pub fn clear_leftovers(dir: &Path, name: &str) -> Result<usize, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #149 / REL-07: a deleted project's snapshot store and earlier-versions folder are
+    /// leftovers like its files: a new project of that name is refused until they are cleared,
+    /// and clearing removes the folders with everything in them.
+    #[test]
+    fn test_issue_149_leftover_folders_are_found_and_cleared() {
+        let dir = std::env::temp_dir().join(format!("orion-test-149f-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let name = "Gone Study";
+        let versions = project_store::versions::versions_dir(&dir, name);
+        std::fs::create_dir_all(&versions).unwrap();
+        std::fs::write(versions.join("save-00000000000000000001.json"), "{}").unwrap();
+        let names = leftover_file_names(&dir, name);
+        assert_eq!(names, vec![format!("{name}.versions")]);
+        project_store::snapshots::SnapshotStore::open(&dir, name)
+            .unwrap()
+            .put_object(b"x")
+            .unwrap();
+        assert_eq!(leftover_files(&dir, name).len(), 2);
+        let err = create(&dir, name, Units::Meters).unwrap_err();
+        assert!(err.to_string().contains(".snapshots"), "{err}");
+        assert!(err.to_string().contains(".versions"), "{err}");
+        assert_eq!(clear_leftovers(&dir, name), Ok(2));
+        assert!(!versions.exists());
+        assert!(!project_store::snapshots::store_root(&dir, name).exists());
+        create(&dir, name, Units::Meters).unwrap();
+        // An existing project owns its folders: they are never leftovers.
+        std::fs::create_dir_all(&versions).unwrap();
+        assert!(leftover_files(&dir, name).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// TOR-01-SSU1p1F: creating a project writes a file with the chosen name, whose contents
     /// round-trip the name and unit system.
