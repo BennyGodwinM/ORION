@@ -47,6 +47,9 @@ pub struct StudyParameters {
     focus_name: bool,
     /// PHY-25: the geometry's patch names, offered as a control surface's surface.
     pub patches: Vec<String>,
+    /// PHY-25: the project's length unit, which the hinge point is shown and typed in (it is
+    /// kept in metres). `None` (no project) shows metres.
+    pub length_unit: Option<case_writer::units::LengthUnit>,
     /// PHY-28: the study matrix section under this one.
     pub matrix: crate::screens::study_matrix::StudyMatrixEditor,
 }
@@ -238,7 +241,7 @@ impl StudyParameters {
                             }
                             ui.end_row();
                             if p.kind.group() == study::parameters::ParameterGroup::ControlSurface {
-                                render_hinge_row(ui, &mut e, &self.patches);
+                                render_hinge_row(ui, &mut e, &self.patches, self.length_unit);
                             }
                             if &e != p && edit.is_none() {
                                 edit = Some((i, e));
@@ -320,12 +323,24 @@ impl StudyParameters {
 pub const NO_PATCHES_TEXT: &str =
     "Name the control surface's patch on the Geometry tab, then set its hinge here.";
 
+/// PHY-25: the hinge point's label, naming the project's length unit it is typed in.
+pub fn hinge_point_label(unit: case_writer::units::LengthUnit) -> String {
+    format!("Hinge point ({})", unit.label())
+}
+
 /// PHY-25: the Set hinge label on a control surface deflection's row.
 pub const SET_HINGE_LABEL: &str = "Set hinge";
 
 /// PHY-25: a control surface deflection's hinge, under its row: Set hinge, or the surface
-/// (patch), a point on the hinge line (m) and its direction, and Clear hinge.
-fn render_hinge_row(ui: &mut Ui, p: &mut Parameter, patches: &[String]) {
+/// (patch), a point on the hinge line (in the project's length unit, kept in metres) and its
+/// direction, and Clear hinge.
+fn render_hinge_row(
+    ui: &mut Ui,
+    p: &mut Parameter,
+    patches: &[String],
+    unit: Option<case_writer::units::LengthUnit>,
+) {
+    let unit = unit.unwrap_or(case_writer::units::LengthUnit::Metre);
     let hinge_label = ui.label(format!("Hinge of {}", p.name));
     let name = p.name.clone();
     ui.horizontal(|ui| match &mut p.hinge {
@@ -367,15 +382,23 @@ fn render_hinge_row(ui: &mut Ui, p: &mut Parameter, patches: &[String]) {
                 .response
                 .labelled_by(l.id)
                 .labelled_by(hinge_label.id);
-            let l = ui.label("Hinge point (m)");
+            let symbol = unit.label();
+            let l = ui.label(hinge_point_label(unit));
             for (i, axis) in ["x", "y", "z"].iter().enumerate() {
-                ui.add(
-                    DragValue::new(&mut h.point_m[i])
-                        .speed(0.001)
-                        .max_decimals(6),
-                )
-                .labelled_by(l.id)
-                .on_hover_text(format!("Hinge point {axis} of {name}, m"));
+                let mut shown = unit.from_metres(h.point_m[i]);
+                let changed = ui
+                    .add(
+                        DragValue::new(&mut shown)
+                            .speed(0.001 / unit.metres_per_unit())
+                            .max_decimals(6),
+                    )
+                    .labelled_by(l.id)
+                    .on_hover_text(format!("Hinge point {axis} of {name}, {symbol}"))
+                    .changed();
+                // Written back only on an edit, so an untouched value keeps its exact metres.
+                if changed {
+                    h.point_m[i] = unit.to_metres(shown);
+                }
             }
             let l = ui.label("Hinge axis");
             for (i, axis) in ["x", "y", "z"].iter().enumerate() {

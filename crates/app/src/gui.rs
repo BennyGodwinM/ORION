@@ -4637,6 +4637,7 @@ impl OrionApp {
             .iter()
             .map(|p| p.name.clone())
             .collect();
+        self.case_setup.study.length_unit = self.geometry.length_units().map(Into::into);
         self.case_setup.study.render(ui);
         ui.add_space(8.0);
         let study = &mut self.case_setup.study;
