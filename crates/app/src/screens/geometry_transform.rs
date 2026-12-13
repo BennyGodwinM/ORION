@@ -58,6 +58,10 @@ pub struct TransformPanel {
     pub error: Option<(TransformField, String)>,
     /// Set when a failed Apply should move focus to the invalid field.
     pub focus_error: bool,
+    /// UIX-36: the input whose "Pick" button is armed (set by the Geometry screen).
+    pub pick_armed: Option<crate::picking::PickTarget>,
+    /// UIX-36: a "Pick" button pressed this frame, for the Geometry screen to arm.
+    pub pick_request: Option<crate::picking::PickTarget>,
 }
 
 impl Default for TransformPanel {
@@ -70,6 +74,8 @@ impl Default for TransformPanel {
             single: String::new(),
             error: None,
             focus_error: false,
+            pick_armed: None,
+            pick_request: None,
         };
         panel.set_kind(TransformKind::Scale);
         panel
@@ -169,11 +175,40 @@ impl TransformPanel {
         }
     }
 
+    fn pick_button(&mut self, ui: &mut egui::Ui, target: crate::picking::PickTarget) {
+        if crate::picking::pick_button(ui, target, self.pick_armed) {
+            self.pick_request = Some(target);
+        }
+    }
+
+    /// UIX-36: fills the pivot (or the mirror plane's position on its axis) from a point
+    /// picked in the 3D view.
+    pub fn apply_pick(&mut self, target: crate::picking::PickTarget, point: [f64; 3]) {
+        let text = |v: f64| format!("{}", (v * 1e6).round() / 1e6);
+        match target {
+            crate::picking::PickTarget::TransformPivot => {
+                self.pivot = point.map(text);
+            }
+            crate::picking::PickTarget::MirrorPlane => {
+                let axis = match self.axis {
+                    Axis::X => 0,
+                    Axis::Y => 1,
+                    Axis::Z => 2,
+                };
+                self.single = text(point[axis]);
+            }
+            _ => {}
+        }
+    }
+
     fn vector_row(&mut self, ui: &mut egui::Ui, title: &str, field: fn(usize) -> TransformField) {
         ui.horizontal(|ui| {
             ui.label(title);
             for (i, axis) in ["X", "Y", "Z"].into_iter().enumerate() {
                 self.text_field(ui, field(i), axis);
+            }
+            if field(0) == TransformField::Pivot(0) {
+                self.pick_button(ui, crate::picking::PickTarget::TransformPivot);
             }
         });
     }
@@ -223,7 +258,10 @@ impl TransformPanel {
             }
             TransformKind::Mirror => {
                 let label = format!("Plane at {} =", self.axis.label());
-                ui.horizontal(|ui| self.text_field(ui, TransformField::Single, &label));
+                ui.horizontal(|ui| {
+                    self.text_field(ui, TransformField::Single, &label);
+                    self.pick_button(ui, crate::picking::PickTarget::MirrorPlane);
+                });
             }
         }
         if let Some((_, message)) = &self.error {

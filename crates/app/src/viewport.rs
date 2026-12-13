@@ -283,6 +283,20 @@ pub struct MeshViewport {
     /// GEO-13: refinement shapes drawn as lines over the mesh (each a polyline in world
     /// coordinates, with its colour), painted with egui on top of the GPU image.
     outlines: Vec<(Vec<[f32; 3]>, egui::Color32)>,
+    /// UIX-36: what the view can pick from, the mode a click picks in, and the last pick.
+    pick: PickState,
+}
+
+/// UIX-36: one view's picking state.
+#[derive(Default)]
+struct PickState {
+    scene: Option<std::sync::Arc<crate::picking::PickScene>>,
+    mode: Option<crate::picking::PickMode>,
+    selection: Option<crate::picking::Selection>,
+    /// Set by a pick; taken (once) by the screen that owns the view.
+    fresh: bool,
+    message: Option<String>,
+    box_start: Option<egui::Pos2>,
 }
 
 static NEXT_VIEWPORT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -298,6 +312,166 @@ impl MeshViewport {
             vertex_data: Vec::new(),
             dirty: true,
             outlines: Vec::new(),
+            pick: PickState::default(),
+        }
+    }
+
+    /// UIX-36: what clicks in this view pick from. `None` turns picking off. Keeps the
+    /// current selection (its highlight is drawn from its own geometry).
+    pub fn set_pick_scene(&mut self, scene: Option<std::sync::Arc<crate::picking::PickScene>>) {
+        self.pick.scene = scene;
+    }
+
+    pub fn pick_scene(&self) -> Option<&std::sync::Arc<crate::picking::PickScene>> {
+        self.pick.scene.as_ref()
+    }
+
+    /// UIX-36: the mode a click (or, for `BoxRegion`, a drag) picks in; `None` turns picking
+    /// off, and dragging then turns the view as before.
+    pub fn set_pick_mode(&mut self, mode: Option<crate::picking::PickMode>) {
+        if self.pick.mode != mode {
+            self.pick.box_start = None;
+            self.pick.message = None;
+        }
+        self.pick.mode = mode;
+    }
+
+    pub fn pick_mode(&self) -> Option<crate::picking::PickMode> {
+        self.pick.mode
+    }
+
+    /// The last pick, highlighted in the view.
+    pub fn selection(&self) -> Option<&crate::picking::Selection> {
+        self.pick.selection.as_ref()
+    }
+
+    /// Why the last click picked nothing.
+    pub fn pick_message(&self) -> Option<&str> {
+        self.pick.message.as_deref()
+    }
+
+    /// The selection a click made since the last call, once.
+    pub fn take_new_selection(&mut self) -> Option<crate::picking::Selection> {
+        if std::mem::take(&mut self.pick.fresh) {
+            self.pick.selection.clone()
+        } else {
+            None
+        }
+    }
+
+    pub fn clear_selection(&mut self) {
+        self.pick.selection = None;
+        self.pick.fresh = false;
+        self.pick.message = None;
+    }
+
+    /// The view's camera (tests point it at a known spot).
+    pub fn camera_mut(&mut self) -> &mut OrbitCamera {
+        &mut self.camera
+    }
+
+    pub fn camera(&self) -> &OrbitCamera {
+        &self.camera
+    }
+
+    fn set_pick_result(&mut self, result: Result<crate::picking::Selection, String>) -> bool {
+        match result {
+            Ok(selection) => {
+                self.pick.selection = Some(selection);
+                self.pick.fresh = true;
+                self.pick.message = None;
+                true
+            }
+            Err(message) => {
+                self.pick.message = Some(message);
+                false
+            }
+        }
+    }
+
+    /// UIX-36: picks at screen position `pos` of a view drawn in `rect`, in the current mode
+    /// (what a click does). True when something was picked.
+    pub fn pick_at(&mut self, pos: egui::Pos2, rect: egui::Rect) -> bool {
+        let (Some(mode), Some(scene)) = (self.pick.mode, self.pick.scene.clone()) else {
+            return false;
+        };
+        let (origin, direction) = self.camera.screen_to_ray(pos, rect);
+        let result = scene.pick_ray(mode, origin, direction);
+        self.set_pick_result(result)
+    }
+
+    /// UIX-36: the box region between screen corners `a` and `b` (what a drag does in
+    /// `BoxRegion` mode). True when something was picked.
+    pub fn pick_box(&mut self, a: egui::Pos2, b: egui::Pos2, rect: egui::Rect) -> bool {
+        let Some(scene) = self.pick.scene.clone() else {
+            return false;
+        };
+        let result = scene.pick_box(&self.camera, rect, a, b);
+        self.set_pick_result(result)
+    }
+
+    /// UIX-36: the row of pick-mode buttons over the view (one per mode in `modes`, plus
+    /// "Off"), with what to do next once a mode is on.
+    pub fn pick_toolbar(&mut self, ui: &mut egui::Ui, modes: &[crate::picking::PickMode]) {
+        let mut mode = self.pick.mode;
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Pick:");
+            crate::widgets::selectable::selectable_value(ui, &mut mode, None, "Off");
+            for &m in modes {
+                crate::widgets::selectable::selectable_value(ui, &mut mode, Some(m), m.label());
+            }
+        });
+        self.set_pick_mode(mode);
+    }
+
+    /// The text under the view: the mode's hint, the selection, or why nothing was picked.
+    pub fn pick_status_ui(&self, ui: &mut egui::Ui) {
+        if let Some(message) = &self.pick.message {
+            ui.colored_label(ui.visuals().warn_fg_color, message);
+        } else if let Some(selection) = &self.pick.selection {
+            ui.label(format!("Selected: {}", selection.description));
+        } else if let Some(mode) = self.pick.mode {
+            ui.label(mode.hint());
+        }
+    }
+
+    /// UIX-36: draws the selection over the view through the renderer's camera, on the same
+    /// frame as the click.
+    fn paint_selection(&self, painter: &egui::Painter, rect: egui::Rect, color: egui::Color32) {
+        let Some(selection) = &self.pick.selection else {
+            return;
+        };
+        let fill = color.gamma_multiply(0.55);
+        let mut mesh = egui::Mesh::default();
+        for tri in &selection.triangles {
+            let projected: Option<Vec<egui::Pos2>> = tri
+                .iter()
+                .map(|&p| self.camera.world_to_screen(p, rect))
+                .collect();
+            if let Some(points) = projected {
+                let base = mesh.vertices.len() as u32;
+                for p in points {
+                    mesh.colored_vertex(p, fill);
+                }
+                mesh.add_triangle(base, base + 1, base + 2);
+            }
+        }
+        if !mesh.is_empty() {
+            painter.add(egui::Shape::mesh(mesh));
+        }
+        let stroke = egui::Stroke::new(3.0_f32, color);
+        for [a, b] in &selection.lines {
+            if let (Some(a), Some(b)) = (
+                self.camera.world_to_screen(*a, rect),
+                self.camera.world_to_screen(*b, rect),
+            ) {
+                painter.line_segment([a, b], stroke);
+            }
+        }
+        for p in &selection.points {
+            if let Some(p) = self.camera.world_to_screen(*p, rect) {
+                painter.circle_stroke(p, 5.0, stroke);
+            }
         }
     }
 
@@ -424,8 +598,32 @@ impl MeshViewport {
         let desired_size = egui::vec2(ui.available_width(), VIEWPORT_HEIGHT);
         let (rect, response) = ui.allocate_exact_size(desired_size, egui::Sense::click_and_drag());
 
-        if response.dragged() {
+        let picking = self.pick.mode.is_some() && self.pick.scene.is_some();
+        let box_mode = picking && self.pick.mode == Some(crate::picking::PickMode::BoxRegion);
+        if box_mode && response.drag_started_by(egui::PointerButton::Primary) {
+            self.pick.box_start = ui
+                .input(|i| i.pointer.press_origin())
+                .or(response.interact_pointer_pos());
+        }
+        let drawing_box = box_mode && self.pick.box_start.is_some();
+        if response.dragged() && !(drawing_box && response.dragged_by(egui::PointerButton::Primary))
+        {
             self.camera.orbit(response.drag_delta());
+        }
+        if drawing_box && response.drag_stopped() {
+            if let (Some(start), Some(end)) =
+                (self.pick.box_start.take(), response.interact_pointer_pos())
+            {
+                self.pick_box(start, end, rect);
+            }
+        }
+        if picking && !box_mode && response.clicked() {
+            if let Some(pos) = response.interact_pointer_pos() {
+                self.pick_at(pos, rect);
+            }
+        }
+        if picking && response.hovered() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.set_pick_mode(None);
         }
         let scroll = ui.input(|i| i.smooth_scroll_delta.y);
         if scroll != 0.0 && response.hovered() {
@@ -444,6 +642,7 @@ impl MeshViewport {
                 crate::theme::color32(tokens.viewport_text),
             );
             self.paint_outlines(&ui.painter_at(rect), rect);
+            self.paint_pick_overlay(ui, rect, &response, &tokens);
             return response;
         };
 
@@ -465,7 +664,27 @@ impl MeshViewport {
         ui.painter()
             .add(egui_wgpu::Callback::new_paint_callback(rect, callback));
         self.paint_outlines(&ui.painter_at(rect), rect);
+        self.paint_pick_overlay(ui, rect, &response, &tokens);
         response
+    }
+
+    fn paint_pick_overlay(
+        &self,
+        ui: &egui::Ui,
+        rect: egui::Rect,
+        response: &egui::Response,
+        tokens: &crate::theme::Tokens,
+    ) {
+        let painter = ui.painter_at(rect);
+        let color = crate::theme::color32(tokens.mesh_highlight);
+        self.paint_selection(&painter, rect, color);
+        if let (Some(start), Some(now)) = (self.pick.box_start, response.interact_pointer_pos()) {
+            painter.rect_stroke(
+                egui::Rect::from_two_pos(start, now),
+                0.0,
+                egui::Stroke::new(1.5_f32, color),
+            );
+        }
     }
 }
 

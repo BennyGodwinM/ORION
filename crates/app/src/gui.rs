@@ -638,6 +638,12 @@ struct StokesFoamApp {
     /// The workflow tab rendered on the previous frame (detects entering History & Trust).
     previous_tab: Option<usize>,
     viewport: MeshViewport,
+    /// UIX-36: what the Mesh Workspace view's pick scene was built from (mesh revision, patch
+    /// count, topology pointer), and the input whose "Pick" button is armed there.
+    mesh_pick_key: Option<(u64, usize, usize)>,
+    mesh_pick_armed: Option<crate::picking::PickTarget>,
+    /// UIX-36: what the last pick in the Mesh Workspace view did, or why it did nothing.
+    mesh_pick_note: Option<String>,
     post_viewport: MeshViewport,
     show_about: bool,
     /// The About dialog has had its first frame (it takes focus once, when it opens).
@@ -1140,6 +1146,9 @@ impl StokesFoamApp {
             history_trust_opened: false,
             previous_tab: None,
             viewport: MeshViewport::new(),
+            mesh_pick_key: None,
+            mesh_pick_armed: None,
+            mesh_pick_note: None,
             post_viewport: MeshViewport::new(),
             show_about: false,
             about_focused: false,
@@ -2729,6 +2738,10 @@ impl StokesFoamApp {
     ) {
         // TOR-01-vMMxqON: restore the saved window placement, then track the live one.
         self.sync_window_placement();
+        // UIX-36: the Geometry screen's 3D view draws with the same GPU state.
+        if self.geometry.render_state.is_none() {
+            self.geometry.render_state = wgpu_render_state.cloned();
+        }
 
         // Issue #50: only when the title changes — a viewport command requests a repaint, so
         // sending it every frame kept an idle window repainting (and burning CPU) forever.
@@ -3724,6 +3737,86 @@ impl StokesFoamApp {
         self.render_project_buttons_and_new_project_dialog(ui);
     }
 
+    /// UIX-36: the Mesh Workspace view picks from the geometry (its patches as parts) and,
+    /// once there is a mesh, its cells. Rebuilt only when one of them changes.
+    fn sync_mesh_pick_scene(&mut self) {
+        let Some(mesh) = &self.geometry.imported_mesh else {
+            self.viewport.set_pick_scene(None);
+            self.mesh_pick_key = None;
+            return;
+        };
+        let topology = self.mesh.pick_topology();
+        let key = (
+            self.geometry.mesh_revision,
+            self.geometry
+                .patches
+                .patches
+                .iter()
+                .map(|p| p.face_indices.len() + 1)
+                .sum(),
+            topology
+                .as_ref()
+                .map_or(0, |t| std::sync::Arc::as_ptr(t) as usize),
+        );
+        if self.mesh_pick_key == Some(key) {
+            return;
+        }
+        let named: Vec<(String, Vec<u32>)> = self
+            .geometry
+            .patches
+            .patches
+            .iter()
+            .map(|p| (p.name.clone(), p.face_indices.clone()))
+            .collect();
+        let cells = topology.map(crate::picking::CellScene::new);
+        let scene = crate::picking::PickScene::new(mesh.clone(), &named, cells);
+        self.viewport
+            .set_pick_scene(Some(std::sync::Arc::new(scene)));
+        self.viewport.clear_selection();
+        self.mesh_pick_key = Some(key);
+    }
+
+    /// UIX-36: arms `target` in the Mesh Workspace view, or disarms it when already armed.
+    fn arm_mesh_pick(&mut self, target: crate::picking::PickTarget) {
+        if self.mesh_pick_armed == Some(target) {
+            self.mesh_pick_armed = None;
+            self.viewport.set_pick_mode(None);
+        } else {
+            self.mesh_pick_armed = Some(target);
+            self.viewport.set_pick_mode(Some(target.modes()[0]));
+            self.mesh_pick_note = None;
+        }
+    }
+
+    /// UIX-36: fills the armed input from a new pick in the Mesh Workspace view.
+    fn apply_mesh_pick(&mut self) {
+        use crate::picking::{PickTarget, Picked};
+        if self.viewport.pick_mode().is_none() {
+            self.mesh_pick_armed = None;
+        }
+        let Some(selection) = self.viewport.take_new_selection() else {
+            return;
+        };
+        let Some(target) = self.mesh_pick_armed.take() else {
+            return;
+        };
+        self.mesh_pick_note = Some(match (target, &selection.picked) {
+            (PickTarget::CellSet, Picked::Cell(cell)) => match self.mesh.pick_cell_set(*cell) {
+                Ok(name) => format!("Showing cell set {name}."),
+                Err(problem) => problem,
+            },
+            (PickTarget::ZoneBox(_) | PickTarget::ZoneCoordinates { .. }, _) => {
+                if self.mesh.resolution.apply_pick(target, &selection) {
+                    format!("Set {} from the pick.", target.describe())
+                } else {
+                    format!("That pick does not fit {}.", target.describe())
+                }
+            }
+            _ => format!("That pick does not fit {}.", target.describe()),
+        });
+        self.viewport.set_pick_mode(None);
+    }
+
     /// TOR-02-yyvFKQN / TOR-02-eWkXWt8 / TOR-02-8ZWRzWX / TOR-02-O3QQncJ / TOR-02-Yo3vqyT /
     /// TOR-02-tJ0k0k0 / TOR-02-JUj2d4X: the Mesh Workspace. The screen's own states are drawn
     /// by `MeshWorkspace::render_screen`; this adds the 3D viewport (with the selected check's
@@ -3775,7 +3868,21 @@ impl StokesFoamApp {
                 .collect(),
         );
         let populated = self.mesh.state == MeshScreenState::Populated;
-        if populated || (!outlines.is_empty() && self.geometry.imported_mesh.is_some()) {
+        self.sync_mesh_pick_scene();
+        let picking = self.viewport.pick_mode().is_some();
+        if populated
+            || (!outlines.is_empty() && self.geometry.imported_mesh.is_some())
+            || (picking && self.geometry.imported_mesh.is_some())
+        {
+            self.viewport
+                .pick_toolbar(ui, &crate::picking::PickMode::ALL);
+            if let Some(target) = self.mesh_pick_armed {
+                ui.label(format!(
+                    "Picking {}: {}",
+                    target.describe(),
+                    self.viewport.pick_mode().map_or("", |m| m.hint())
+                ));
+            }
             if let Some(mesh) = &self.geometry.imported_mesh {
                 self.viewport.set_mesh(mesh);
                 let overlays = if populated {
@@ -3786,6 +3893,11 @@ impl StokesFoamApp {
                 self.viewport.set_highlight_overlays(mesh, &overlays);
             }
             self.viewport.ui(ui, render_state);
+            self.apply_mesh_pick();
+            self.viewport.pick_status_ui(ui);
+            if let Some(note) = &self.mesh_pick_note {
+                ui.label(note.as_str());
+            }
             if !outlines.is_empty() {
                 let names: Vec<&str> = outlines.iter().map(|(n, _)| n.as_str()).collect();
                 ui.label(format!("Drawn in the viewport: {}.", names.join(", ")));
@@ -3798,6 +3910,18 @@ impl StokesFoamApp {
             }
         }
         let action = self.mesh.render_screen(ui, Instant::now());
+        // UIX-36: a "Pick" button pressed on the screen arms the view above.
+        if let Some(target) = self
+            .mesh
+            .pick_request
+            .take()
+            .or_else(|| self.mesh.resolution.pick_request.take())
+        {
+            self.arm_mesh_pick(target);
+            ui.ctx().request_repaint();
+        }
+        self.mesh.pick_armed = self.mesh_pick_armed;
+        self.mesh.resolution.pick_armed = self.mesh_pick_armed;
         if action.start_mesh {
             self.start_mesh_run();
         }
