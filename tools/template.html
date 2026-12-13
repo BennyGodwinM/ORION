@@ -118,7 +118,7 @@ footer { margin-top: 40px; font-size: 12px; color: var(--ink-2); }
     </div>
     <div>
       <h2>Specification requirements by family</h2>
-      <p class="note">All 364 specification requirements by family and priority (traceability table). <span id="trace-drift"></span></p>
+      <p class="note"><span id="fam-total"></span> specification requirements by family and priority (traceability table). <span id="trace-drift"></span></p>
       <div class="card"><table id="families"></table></div>
     </div>
   </div>
@@ -437,7 +437,8 @@ $("#families").innerHTML = `<tr><th>Family</th><th class="n">P0</th><th class="n
   Object.entries(fam).map(([k, f]) => { const w = (n) => (100 * (n||0) / famMax).toFixed(1) + "%";
     return `<tr><td>${esc(k)}</td><td class="n">${f.P0||0}</td><td class="n">${f.P1||0}</td><td class="n">${f.P2||0}</td><td><div class="hbar"><i style="width:${w(f.P0)};background:var(--s1)"></i><i style="width:${w(f.P1)};background:var(--s2)"></i><i style="width:${w(f.P2)};background:var(--s3)"></i></div></td></tr>`; }).join("");
 const ts = D.trace.status;
-$("#trace-drift").textContent = `The table's own Status column lists ${Object.entries(ts).map(([k, v]) => `${v} ${k}`).join(", ")}; it has not been updated as epics completed, so use the TOR coverage for progress.`;
+$("#trace-drift").textContent = `The table's own Status column lists ${Object.entries(ts).map(([k, v]) => `${v} ${k}`).join(", ")}.`;
+$("#fam-total").textContent = `All ${D.trace.rows}`;
 
 /* ---------- daily bar charts (one measure each) ---------- */
 function dayBars(sel, counts, color, unit) {
