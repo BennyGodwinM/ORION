@@ -443,8 +443,6 @@ pub struct RunMonitoring {
     /// change-history entry the project is at. Set by the app before each start; `None` (tests
     /// that start a bare case) records no inputs.
     pub inputs_target: Option<(PathBuf, String, Option<u64>)>,
-    /// PHY-17: how Case Setup says the fields start (set by the app each frame).
-    pub initial_condition: case_writer::initial_conditions::InitialCondition,
     /// RUN-09 + UX Baseline "Destructive actions": the "Clear later results?" confirmation.
     pub restart_confirm: bool,
     /// RUN-17: the in-app view of the run's `log.<solver>` file.
@@ -456,7 +454,6 @@ pub struct RunMonitoring {
 impl Default for RunMonitoring {
     fn default() -> Self {
         Self {
-            initial_condition: Default::default(),
             state: ScreenState::Empty,
             error: None,
             run_started_at: None,
@@ -733,14 +730,7 @@ impl RunMonitoring {
             }
         });
         // REL-11: the solver is detached, so it carries on if the app stops.
-        match RunSession::start_initialised(
-            installation,
-            case_dir,
-            make_backend(),
-            num_cores,
-            true,
-            self.initial_condition,
-        ) {
+        match RunSession::start_with(installation, case_dir, make_backend(), num_cores, true) {
             Ok(mut session) => {
                 session.convergence_criterion = self.convergence_criterion;
                 session.divergence_guard = self.divergence_guard();

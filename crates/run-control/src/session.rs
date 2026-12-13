@@ -151,6 +151,7 @@ enum Stage {
     /// PHY-17: the fields are being initialised (`potentialFoam`) before the solve starts.
     Initializing {
         program: &'static str,
+        text: &'static str,
     },
     /// Issue #79: a previous parallel run left results in `processor<N>` that were never
     /// reconstructed (it was stopped). `reconstructPar -newTimes` brings every such time to the
@@ -777,6 +778,33 @@ pub fn archive_note(id: &str) -> String {
     )
 }
 
+/// PHY-17: the previous case a mapped start maps from, as the solver sees it. It must be a
+/// case folder with a solution (a time after 0); otherwise the run does not start, and the
+/// message names the folder (never its whole path) and the fix.
+fn previous_solution_arg(source: &Path) -> Result<String, BackendError> {
+    let name = source
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "the previous case".to_string());
+    let has_solution = std::fs::read_dir(source).is_ok_and(|entries| {
+        entries.flatten().any(|e| {
+            e.path().is_dir()
+                && e.file_name()
+                    .to_string_lossy()
+                    .parse::<f64>()
+                    .is_ok_and(|t| t > 0.0)
+        })
+    });
+    if !source.join("system/controlDict").is_file() || !has_solution {
+        return Err(BackendError::ProcessError(format!(
+            "the case to map the initial fields from, '{name}', was not found or has no \
+             solution yet. Run it first, or choose another case under Initial conditions in \
+             Case Setup, then Solve again."
+        )));
+    }
+    wsl2_bridge::windows_to_wsl_path(source).map_err(|e| BackendError::ProcessError(e.to_string()))
+}
+
 /// PHY-17: whether a run of `case_dir` starts from the beginning: no time after 0 at its root
 /// and no `processor<N>` folder (either would be resumed from).
 fn starts_from_the_beginning(case_dir: &Path) -> bool {
@@ -1003,34 +1031,18 @@ impl RunSession {
     /// when `detach` is set: it keeps running if the app stops, and `solver_process` gives
     /// what the Run History records to reconnect to it (`reattach`). The GUI detaches; a
     /// headless sweep, which nothing would reconnect, does not.
+    /// PHY-17: a case Case Setup wrote for a potential-flow or mapped start (its fvSolution
+    /// marker, `case_writer::initial_conditions::from_case`) first runs `potentialFoam -writep`
+    /// or `mapFields <previous case> -consistent -sourceTime latestTime` when the run starts from
+    /// the beginning (no time after 0 at its root, no processor folders); a resumed run keeps the
+    /// fields it reached. A failed initialisation fails the run naming the program; the solver
+    /// never starts.
     pub fn start_with(
-        installation: &OpenFoamInstallation,
-        case_dir: &Path,
-        backend: Box<dyn Backend + Send>,
-        num_cores: u32,
-        detach: bool,
-    ) -> Result<Self, BackendError> {
-        Self::start_initialised(
-            installation,
-            case_dir,
-            backend,
-            num_cores,
-            detach,
-            case_writer::initial_conditions::InitialCondition::Uniform,
-        )
-    }
-
-    /// PHY-17: `start_with`, first initialising the fields as `initial` says (potential flow:
-    /// `potentialFoam -writep`) when the run starts from the beginning — a case with no time
-    /// after 0 at its root and no processor folders. A resumed run keeps the fields it reached.
-    /// A failed initialisation fails the run naming the program; the solver never starts.
-    pub fn start_initialised(
         installation: &OpenFoamInstallation,
         case_dir: &Path,
         mut backend: Box<dyn Backend + Send>,
         num_cores: u32,
         detach: bool,
-        initial: case_writer::initial_conditions::InitialCondition,
     ) -> Result<Self, BackendError> {
         // Issue #101 review: a stopped process of this case that could not be confirmed ended
         // may still be writing to it.
@@ -1116,15 +1128,24 @@ impl RunSession {
         }
         let mut recovering_times = Vec::new();
         let mut archive_id = None;
+        let (initial, source) = case_writer::initial_conditions::from_case(case_dir);
+        let fresh = starts_from_the_beginning(case_dir);
+        let source_arg = match (&source, fresh) {
+            (Some(source), true) => Some(previous_solution_arg(source)?),
+            _ => None,
+        };
         let pre_solve = initial
-            .pre_solve_command(&case_dir_arg)
-            .filter(|_| starts_from_the_beginning(case_dir));
+            .pre_solve_command(&case_dir_arg, source_arg.as_deref())
+            .filter(|_| fresh);
         let stage = if let Some((program, args)) = pre_solve {
             log_text.push_str(&format!(
                 "ORION: initialising the fields with {program} before the solver\n"
             ));
             backend.start(distribution, program, &args)?;
-            Stage::Initializing { program }
+            Stage::Initializing {
+                program,
+                text: initial.stage_text(),
+            }
         } else if num_cores > 1 {
             // Issue #79: collated/ranged layouts are not handled — refused, never deleted.
             let collated = collated_dirs(case_dir);
@@ -1583,7 +1604,7 @@ impl RunSession {
         }
 
         match self.stage {
-            Stage::Initializing { program } => self.poll_initializing(program),
+            Stage::Initializing { program, .. } => self.poll_initializing(program),
             Stage::RecoveringResults => self.poll_recovering_results(),
             Stage::Decomposing => self.poll_decomposing(),
             Stage::Reconstructing => self.poll_reconstructing(),
@@ -2367,7 +2388,7 @@ impl RunSession {
             return None;
         }
         match self.stage {
-            Stage::Initializing { .. } => Some("Initialising the fields (potential flow)"),
+            Stage::Initializing { text, .. } => Some(text),
             Stage::RecoveringResults => Some("Reconstructing the stopped run's last time"),
             Stage::Decomposing => Some("Decomposing the case"),
             Stage::Reconstructing => Some("Reconstructing the final time"),
@@ -3528,21 +3549,19 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
     /// naming it, and the solver never starts.
     #[test]
     fn test_phy_17_potential_flow_runs_before_the_solver_only_from_the_beginning() {
-        use case_writer::initial_conditions::InitialCondition;
+        use case_writer::initial_conditions::{self, InitialCondition};
         let dir = unique_dir("phy17");
         std::fs::create_dir_all(dir.join("system")).unwrap();
         std::fs::write(dir.join("system/controlDict"), "startFrom startTime;\n").unwrap();
-        let backend = StubBackend::new().with_exit_code(0);
-        let obs = backend.observations();
-        let mut session = RunSession::start_initialised(
-            &v2406(),
-            &dir,
-            Box::new(backend),
-            1,
-            false,
-            InitialCondition::PotentialFlow,
+        std::fs::write(
+            dir.join("system/fvSolution"),
+            initial_conditions::marker(InitialCondition::PotentialFlow, None),
         )
         .unwrap();
+        let backend = StubBackend::new().with_exit_code(0);
+        let obs = backend.observations();
+        let mut session =
+            RunSession::start_with(&v2406(), &dir, Box::new(backend), 1, false).unwrap();
         assert_eq!(
             session.stage_text(),
             Some("Initialising the fields (potential flow)")
@@ -3561,15 +3580,8 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
             .with_exit_code(0)
             .with_simulated_decomposition(2, "100");
         let obs = backend.observations();
-        let mut session = RunSession::start_initialised(
-            &v2406(),
-            &dir,
-            Box::new(backend),
-            2,
-            false,
-            InitialCondition::PotentialFlow,
-        )
-        .unwrap();
+        let mut session =
+            RunSession::start_with(&v2406(), &dir, Box::new(backend), 2, false).unwrap();
         assert_eq!(session.poll(), RunEvent::Progress);
         assert_eq!(programs_of(&obs), ["potentialFoam", "decomposePar"]);
         drop(session);
@@ -3580,15 +3592,8 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         // A failed potentialFoam.
         let backend = StubBackend::new().with_program_exit_code("potentialFoam", 1);
         let obs = backend.observations();
-        let mut session = RunSession::start_initialised(
-            &v2406(),
-            &dir,
-            Box::new(backend),
-            1,
-            false,
-            InitialCondition::PotentialFlow,
-        )
-        .unwrap();
+        let mut session =
+            RunSession::start_with(&v2406(), &dir, Box::new(backend), 1, false).unwrap();
         assert!(matches!(
             session.poll(),
             RunEvent::Failed(RunFailure::ProgramExited { ref program, code: 1 }) if program == "potentialFoam"
@@ -3599,17 +3604,53 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         std::fs::create_dir_all(dir.join("100")).unwrap();
         let backend = StubBackend::new().with_exit_code(0);
         let obs = backend.observations();
-        let _session = RunSession::start_initialised(
-            &v2406(),
-            &dir,
-            Box::new(backend),
-            1,
-            false,
-            InitialCondition::PotentialFlow,
-        )
-        .unwrap();
+        let _session = RunSession::start_with(&v2406(), &dir, Box::new(backend), 1, false).unwrap();
         assert_eq!(programs_of(&obs), ["simpleFoam"]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PHY-17: a mapped start runs `mapFields <previous> -consistent -sourceTime latestTime
+    /// -case <case>` and then the solver; a previous case that is missing or has no solution
+    /// stops the run before anything starts, naming only its folder.
+    #[test]
+    fn test_phy_17_mapped_start_runs_map_fields_from_the_previous_solution() {
+        use case_writer::initial_conditions::{self, InitialCondition};
+        let root = unique_dir("phy17-map");
+        let dir = root.join("fine");
+        let coarse = root.join("coarse");
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        std::fs::write(dir.join("system/controlDict"), "startFrom startTime;\n").unwrap();
+        std::fs::write(
+            dir.join("system/fvSolution"),
+            initial_conditions::marker(InitialCondition::MapFromPrevious, Some(&coarse)),
+        )
+        .unwrap();
+        let err = RunSession::start_with(&v2406(), &dir, Box::new(StubBackend::new()), 1, false)
+            .err()
+            .expect("no previous solution: refused");
+        let text = format!("{err:?}");
+        assert!(
+            text.contains("'coarse', was not found or has no solution yet"),
+            "{text}"
+        );
+        assert!(!text.contains(&*root.to_string_lossy()), "{text}");
+        std::fs::create_dir_all(coarse.join("system")).unwrap();
+        std::fs::create_dir_all(coarse.join("200")).unwrap();
+        std::fs::write(coarse.join("system/controlDict"), "endTime 200;\n").unwrap();
+        let backend = StubBackend::new().with_exit_code(0);
+        let obs = backend.observations();
+        let mut session =
+            RunSession::start_with(&v2406(), &dir, Box::new(backend), 1, false).unwrap();
+        assert_eq!(
+            session.stage_text(),
+            Some("Mapping the fields from the previous solution")
+        );
+        let args = obs.lock().unwrap()[0].args.clone();
+        assert_eq!(args[1..4], ["-consistent", "-sourceTime", "latestTime"]);
+        assert!(args[0].ends_with("coarse"), "{args:?}");
+        assert_eq!(session.poll(), RunEvent::Progress);
+        assert_eq!(programs_of(&obs), ["mapFields", "simpleFoam"]);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// TOR-04-RGQuJRC: starting with a core count above 1 decomposes the case before the solver

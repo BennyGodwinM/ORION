@@ -895,6 +895,8 @@ struct OrionApp {
     run_queue: crate::screens::run_queue::RunQueuePanel,
     /// RUN-10: asks for a case folder to queue (a native folder picker; tests substitute one).
     queue_folder_dialog: Box<dyn FnMut() -> Option<PathBuf>>,
+    /// PHY-17: asks for the previous case a mapped start maps from (a test replaces it).
+    map_source_dialog: Box<dyn FnMut() -> Option<PathBuf>>,
     /// RUN-10: makes each queued case's backend (on the queue's worker thread).
     queue_backend: QueueBackendFactory,
 }
@@ -1329,6 +1331,11 @@ impl OrionApp {
             queue_folder_dialog: Box::new(|| {
                 rfd::FileDialog::new()
                     .set_title("Choose a case folder to queue")
+                    .pick_folder()
+            }),
+            map_source_dialog: Box::new(|| {
+                rfd::FileDialog::new()
+                    .set_title("Choose the previous case to map the initial fields from")
                     .pick_folder()
             }),
             queue_backend: std::sync::Arc::new(|installation| {
@@ -4630,6 +4637,12 @@ impl OrionApp {
             &self.geometry.patches,
             self.geometry.chord_meters(),
         );
+        // PHY-17: Choose previous case… asks for the folder a mapped start maps from.
+        if std::mem::take(&mut self.case_setup.map_source_request) {
+            if let Some(dir) = (self.map_source_dialog)() {
+                self.case_setup.set_map_source(dir);
+            }
+        }
         ui.add_space(8.0);
         self.case_setup.study.patches = self
             .geometry
@@ -5101,7 +5114,6 @@ impl OrionApp {
         let mut history_action = None;
         // REL-16: the stored times shown are those of the open project's case.
         self.run_monitoring.project_case_dir = Some(self.mesh.case_dir.clone());
-        self.run_monitoring.initial_condition = self.case_setup.wizard.initial_condition;
         // Epic czhzI0d (TOR-06-7j3FtMm / TOR-06-CGM1u0g): the out-of-date-mesh text.
         self.drop_stale_out_of_date_refusal();
         crate::widgets::out_of_date_notice::show(ui, self.mesh.out_of_date.as_ref());

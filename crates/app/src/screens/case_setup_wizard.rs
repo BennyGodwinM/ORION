@@ -12,6 +12,7 @@
 //! keystroke. `gui.rs` drains them into the project's `.history.jsonl` each frame.
 
 use case_writer::atmosphere::{flow_condition, FlowCondition, SpeedInput};
+use case_writer::initial_conditions::InitialCondition;
 use case_writer::units::{LengthUnit, Quantity, UnitSystem};
 use case_writer::wizard_state::{
     depends_on_inflow_patch, BoundaryField, ErrorLocation, FieldError, FieldId, MeshPatch,
@@ -75,6 +76,12 @@ pub const OVERWRITE_DIALOG_TITLE: &str = "Overwrite edited case files?";
 
 /// PHY-17: the initial-conditions field's label.
 pub const INITIAL_CONDITIONS_LABEL: &str = "Initial conditions";
+/// PHY-17: the button that picks the previous case to map from.
+pub const CHOOSE_MAP_SOURCE_LABEL: &str = "Choose previous case…";
+/// PHY-17: what a mapped start does, under the choice.
+pub const MAP_NOTE: &str = "Each run that starts from the beginning first maps the latest \
+    solution of the previous case (the same domain and patches, any mesh) onto this mesh with \
+    mapFields. A resumed run keeps the fields it reached.";
 /// PHY-17: what a potential-flow start does, under the choice.
 pub const POTENTIAL_FLOW_NOTE: &str = "Each run that starts from the beginning first runs \
     potentialFoam, which replaces the uniform U and p in 0/ with a potential-flow solution. A \
@@ -82,6 +89,8 @@ pub const POTENTIAL_FLOW_NOTE: &str = "Each run that starts from the beginning f
 
 #[derive(Default)]
 pub struct CaseSetupWizard {
+    /// PHY-17: set when Choose previous case is pressed; the app asks for the folder.
+    pub map_source_request: bool,
     /// PHY-11 / PHY-12: Help Me Choose (its answers and last recommendation).
     pub help: HelpMeChoose,
     /// The Case Setup files as ORION last left them (kept by `gui.rs`); a file that
@@ -1417,9 +1426,47 @@ impl CaseSetupWizard {
             .response
             .labelled_by(label.id);
         self.commit_requested |= selected;
-        if !self.wizard.initial_condition.is_uniform() {
-            ui.weak(POTENTIAL_FLOW_NOTE);
+        match self.wizard.initial_condition {
+            InitialCondition::Uniform => {}
+            InitialCondition::PotentialFlow => {
+                ui.weak(POTENTIAL_FLOW_NOTE);
+            }
+            InitialCondition::MapFromPrevious => {
+                ui.weak(MAP_NOTE);
+                ui.horizontal(|ui| {
+                    let name = self
+                        .wizard
+                        .map_source
+                        .as_deref()
+                        .and_then(|p| p.file_name())
+                        .map(|n| n.to_string_lossy().into_owned());
+                    ui.label(match &name {
+                        Some(n) => format!("Map from: {n}"),
+                        None => "Map from: no case chosen yet".to_string(),
+                    });
+                    let button = ui.button(CHOOSE_MAP_SOURCE_LABEL);
+                    let location = ErrorLocation::InitialConditions;
+                    if self.take_focus(&errors, &location) {
+                        button.request_focus();
+                    }
+                    if button.clicked() {
+                        self.map_source_request = true;
+                    }
+                });
+                if let Some(error) = self
+                    .visible_error(&errors, &ErrorLocation::InitialConditions, true)
+                    .map(str::to_string)
+                {
+                    ui.colored_label(ui.visuals().error_fg_color, error);
+                }
+            }
         }
+    }
+
+    /// PHY-17: the previous case the user picked to map from (Choose previous case).
+    pub fn set_map_source(&mut self, dir: std::path::PathBuf) {
+        self.wizard.map_source = Some(dir);
+        self.commit_requested = true;
     }
 
     /// BAS-09: the project's one unit system. Switching converts every typed value into the
@@ -2662,6 +2709,54 @@ mod tests {
         assert!(fv_schemes.contains("default cellLimited Gauss linear 1;"));
         assert!(fv_schemes.contains("default Gauss linear limited corrected 0.5;"));
         case_writer::dict_syntax::check(&fv_schemes).expect("valid dictionary");
+    }
+
+    /// PHY-17: on the Numerics step, a mapped start with no previous case refuses Next with the
+    /// fix next to the choice; with one chosen, Solve writes the marker the run maps from. A
+    /// potential-flow start writes what potentialFoam reads.
+    #[test]
+    fn test_phy_17_initial_conditions_on_the_numerics_step() {
+        let dir = meshed_case_dir("phy17");
+        let mut h = Harness::new(CaseSetupWizard::default(), dir.clone());
+        h.chord_m = Some(0.2);
+        h.click_text("Select a solver family");
+        h.click_text("Steady incompressible RANS (simpleFoam)");
+        h.click_text("—");
+        h.click_text("Freestream");
+        h.click_text("Next");
+        h.type_into(inlet_velocity_field_id(), "20");
+        h.type_into(field_id(FieldId::TurbulenceIntensity), "5");
+        h.click_text("Next");
+        assert_eq!(h.wizard.current_step(), WizardStep::Numerics);
+        h.click_text(InitialCondition::Uniform.label());
+        let output = h.click_text(InitialCondition::MapFromPrevious.label());
+        assert!(text_list(&output).contains(&"Map from: no case chosen yet".to_string()));
+        let output = h.click_text("Next");
+        assert_eq!(h.wizard.current_step(), WizardStep::Numerics, "refused");
+        assert!(
+            text_list(&output)
+                .iter()
+                .any(|t| t.starts_with("There is no previous case to map from.")),
+            "{:?}",
+            text_list(&output)
+        );
+        h.click_text(CHOOSE_MAP_SOURCE_LABEL);
+        assert!(std::mem::take(&mut h.wizard.map_source_request));
+        let coarse = dir.with_file_name("phy17-coarse");
+        h.wizard.set_map_source(coarse.clone());
+        let output = h.click_text("Next");
+        assert_eq!(
+            h.wizard.current_step(),
+            WizardStep::Review,
+            "{:?}",
+            text_list(&output)
+        );
+        h.click_text("Solve");
+        assert!(h.wizard.solved, "{:?}", h.wizard.error_messages);
+        assert_eq!(
+            case_writer::initial_conditions::from_case(&dir),
+            (InitialCondition::MapFromPrevious, Some(coarse))
+        );
     }
 
     /// PHY-18: editing a scheme field after picking a preset shows Custom.
