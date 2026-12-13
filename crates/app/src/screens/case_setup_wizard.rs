@@ -141,6 +141,8 @@ pub enum CaseRebuild {
 
 /// TOR-03-U7VCOFp: the force and moment monitoring checkbox's label.
 pub const FORCE_MONITORING_LABEL: &str = "Monitor forces and moments";
+/// PHY-26: the checkbox that makes the force axes follow alpha and beta.
+pub const FORCE_AXES_FOLLOW_LABEL: &str = "Force axes follow the inflow (alpha, beta)";
 /// PHY-21: the function-object list's heading and choices.
 pub const FUNCTION_OBJECTS_HEADING: &str = "Function objects";
 pub const PROBES_LABEL: &str = "Probes (p and U at points, every iteration)";
@@ -1212,6 +1214,14 @@ impl CaseSetupWizard {
         ];
         egui::Frame::group(ui.style()).show(ui, |ui| {
             for (id, label) in labels {
+                if id == FieldId::DragDirection {
+                    self.render_force_axes_toggle(ui);
+                }
+                if matches!(id, FieldId::DragDirection | FieldId::LiftDirection)
+                    && self.wizard.force_axes_follow_inflow()
+                {
+                    continue;
+                }
                 let location = ErrorLocation::Field(id);
                 let focus = self.take_focus(errors, &location);
                 let typed = !self.text_of(id).trim().is_empty();
@@ -1234,9 +1244,28 @@ impl CaseSetupWizard {
         });
     }
 
+    /// PHY-26: the "Force axes follow the inflow (alpha, beta)" checkbox. While it is on, the
+    /// drag and lift directions are not typed: the wind axes of the angle of attack and sideslip
+    /// are shown as text instead.
+    fn render_force_axes_toggle(&mut self, ui: &mut egui::Ui) {
+        let mut follow = self.wizard.force_axes_follow_inflow();
+        if ui.checkbox(&mut follow, FORCE_AXES_FOLLOW_LABEL).changed() {
+            self.wizard.force_axes_typed = !follow;
+            self.commit_requested = true;
+        }
+        if follow {
+            let (drag, lift, _) = self.wizard.computed_force_axes();
+            ui.weak(format!("Drag direction: {}", vector_display(drag)));
+            ui.weak(format!("Lift direction: {}", vector_display(lift)));
+        }
+    }
+
     /// The pitch axis the current drag and lift directions give (lift × drag, unit length), or
     /// "—" while either is missing or invalid.
     fn pitch_axis_text(&self) -> String {
+        if self.wizard.force_axes_follow_inflow() {
+            return vector_display(self.wizard.computed_force_axes().2);
+        }
         let parse = |text: &str| {
             case_writer::wizard_state::parse_vector(text)
                 .filter(|v| {
@@ -2875,10 +2904,45 @@ mod tests {
         wizard.wizard.patch_roles[0].role = Some(PatchRole::Inlet);
         wizard.wizard.patch_roles[1].role = Some(PatchRole::Wall);
         fill_valid_values(&mut wizard);
+        // These tests type the drag and lift directions (PHY-26's option is off for them).
+        wizard.wizard.force_axes_typed = true;
         wizard.step_index = 1;
         let mut h = Harness::new(wizard, dir);
         h.size = TALL;
         h
+    }
+
+    /// PHY-26: a new case has "Force axes follow the inflow (alpha, beta)" on, which shows the
+    /// computed drag and lift directions as text and hides the typed fields; unchecking it shows
+    /// the typed fields, checking it again hides them, and each toggle is committed.
+    #[test]
+    fn test_phy_26_checkbox_shows_computed_axes_or_the_typed_fields() {
+        let mut h = wing_wizard("phy26-checkbox", LengthUnit::Millimetre);
+        h.wizard.wizard.force_axes_typed = false;
+        h.wizard.wizard.controls.angle_of_attack_text = "30".into();
+        h.wizard.wizard.force_monitoring = true;
+        let shown = text_list(&h.settle());
+        assert!(
+            shown.contains(&FORCE_AXES_FOLLOW_LABEL.to_string()),
+            "{shown:?}"
+        );
+        assert!(
+            shown
+                .iter()
+                .any(|t| t.starts_with("Drag direction: (0.866")),
+            "{shown:?}"
+        );
+        assert!(!shown.contains(&"Drag direction (x, y, z)".to_string()));
+        h.click_text(FORCE_AXES_FOLLOW_LABEL);
+        assert!(h.wizard.wizard.force_axes_typed);
+        let shown = text_list(&h.settle());
+        assert!(
+            shown.contains(&"Drag direction (x, y, z)".to_string()),
+            "{shown:?}"
+        );
+        assert!(shown.contains(&"Lift direction (x, y, z)".to_string()));
+        h.click_text(FORCE_AXES_FOLLOW_LABEL);
+        assert!(h.wizard.wizard.force_axes_follow_inflow());
     }
 
     /// Types every monitoring input except those in `skip`, as a user would.

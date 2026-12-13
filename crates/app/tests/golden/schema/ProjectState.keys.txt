@@ -15,6 +15,7 @@ case_setup.wizard.controls.residual_u_text: string
 case_setup.wizard.controls.sideslip_text: string
 case_setup.wizard.controls.simplec: bool
 case_setup.wizard.drag_direction_text: string
+case_setup.wizard.force_axes_typed: bool
 case_setup.wizard.force_monitoring: bool
 case_setup.wizard.freestream_density_text: string
 case_setup.wizard.function_objects: object

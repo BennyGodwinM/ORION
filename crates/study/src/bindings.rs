@@ -4,7 +4,7 @@
 //! atmosphere) sets the inflow speed.
 
 use crate::parameters::{ParameterKind, ParameterSet};
-use case_writer::wizard_state::{cross, flow_direction};
+use case_writer::wizard_state::wind_axes;
 use std::collections::BTreeMap;
 
 /// The inflow direction and the force axes for one alpha and beta, in the meshing domain's
@@ -23,16 +23,12 @@ pub struct WindAxes {
 
 impl WindAxes {
     pub fn new(alpha_deg: f64, beta_deg: f64) -> WindAxes {
-        let flow = flow_direction(alpha_deg, beta_deg);
-        let a = alpha_deg.to_radians();
-        let lift = [-a.sin(), 0.0, a.cos()];
-        let p = cross(lift, flow);
-        let n = (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt();
+        let (drag, lift, pitch) = wind_axes(alpha_deg, beta_deg);
         WindAxes {
-            flow,
-            drag: flow,
+            flow: drag,
+            drag,
             lift,
-            pitch: [p[0] / n, p[1] / n, p[2] / n],
+            pitch,
         }
     }
 }
@@ -88,6 +84,7 @@ pub fn bound_settings(
 mod tests {
     use super::*;
     use crate::parameters::Parameter;
+    use case_writer::wizard_state::cross;
 
     fn close(a: [f64; 3], b: [f64; 3]) -> bool {
         a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-12)

@@ -549,6 +549,12 @@ pub fn default_text(value: f64) -> String {
     rounded.to_string()
 }
 
+/// Serde default for `WizardState::force_axes_typed`: a project file without the entry predates
+/// PHY-26 and keeps its typed directions.
+fn typed_force_axes_for_old_projects() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WizardState {
     pub solver_family: Option<SolverFamily>,
@@ -588,6 +594,13 @@ pub struct WizardState {
     /// TOR-03-PgMEjaV: the lift direction as typed — three numbers, e.g. `(0, 0, 1)`.
     #[serde(default)]
     pub lift_direction_text: String,
+    /// PHY-26: "Force axes follow the inflow (alpha, beta)". `false` (the default for a new
+    /// case): the drag direction, lift direction and pitch axis written into `forces` and
+    /// `forceCoeffs` are the wind axes of the angle of attack and sideslip, and the typed
+    /// directions are ignored. `true`: the typed directions are used. Stored inverted so that a
+    /// project file from before this option (no entry) keeps writing its typed directions.
+    #[serde(default = "typed_force_axes_for_old_projects")]
+    pub force_axes_typed: bool,
     /// PRJ-09: the reference pressure as typed, Pa; blank means 0.
     #[serde(default)]
     pub reference_pressure_text: String,
@@ -725,6 +738,20 @@ pub struct SolverSettings {
 pub fn flow_direction(alpha_deg: f64, beta_deg: f64) -> [f64; 3] {
     let (a, b) = (alpha_deg.to_radians(), beta_deg.to_radians());
     [a.cos() * b.cos(), b.sin(), a.sin() * b.cos()]
+}
+
+/// PHY-26: the wind axes for angle of attack `alpha` and sideslip `beta` (degrees) as
+/// `(drag, lift, pitch)` unit vectors: drag along the inflow (`flow_direction`), lift
+/// `(-sin α, 0, cos α)` (perpendicular to the inflow, in the x-z plane), pitch the unit vector
+/// along lift × drag (+y at α = β = 0).
+pub fn wind_axes(alpha_deg: f64, beta_deg: f64) -> ([f64; 3], [f64; 3], [f64; 3]) {
+    let drag = flow_direction(alpha_deg, beta_deg);
+    let a = alpha_deg.to_radians();
+    let lift = [-a.sin(), 0.0, a.cos()];
+    let pitch = unit_vector(cross(lift, drag));
+    // `+ 0.0` turns a negative zero into 0, so the dictionaries never print "-0".
+    let clean = |v: [f64; 3]| v.map(|c| c + 0.0);
+    (clean(drag), clean(lift), clean(pitch))
 }
 
 /// The largest angle of attack or sideslip the wizard accepts, degrees (exclusive).
@@ -1587,20 +1614,29 @@ impl WizardState {
             "1",
             None,
         );
-        let drag = parse_direction(
-            &self.drag_direction_text,
-            FieldId::DragDirection,
-            "Drag direction",
-            "(1, 0, 0)",
-            "Drag direction cannot be zero. Enter the direction of the freestream flow.",
-        );
-        let lift = parse_direction(
-            &self.lift_direction_text,
-            FieldId::LiftDirection,
-            "Lift direction",
-            "(0, 0, 1)",
-            "Lift direction cannot be zero. Enter a direction at 90 degrees to the drag direction.",
-        );
+        let computed = self.computed_force_axes();
+        let drag = if self.force_axes_follow_inflow() {
+            Ok(computed.0)
+        } else {
+            parse_direction(
+                &self.drag_direction_text,
+                FieldId::DragDirection,
+                "Drag direction",
+                "(1, 0, 0)",
+                "Drag direction cannot be zero. Enter the direction of the freestream flow.",
+            )
+        };
+        let lift = if self.force_axes_follow_inflow() {
+            Ok(computed.1)
+        } else {
+            parse_direction(
+                &self.lift_direction_text,
+                FieldId::LiftDirection,
+                "Lift direction",
+                "(0, 0, 1)",
+                "Lift direction cannot be zero. Enter a direction at 90 degrees to the drag direction.",
+            )
+        };
         // TOR-03-96e74mF: only a pair of valid, non-zero directions can be judged perpendicular.
         let lift = match (&drag, lift) {
             (Ok(d), Ok(l)) if dot(*d, l).abs() > PERPENDICULAR_TOLERANCE => Err(FieldError::field(
@@ -1634,8 +1670,35 @@ impl WizardState {
             drag_dir,
             lift_dir,
             p_ref_pa,
-            pitch_axis: unit_vector(cross(lift_dir, drag_dir)),
+            pitch_axis: if self.force_axes_follow_inflow() {
+                computed.2
+            } else {
+                unit_vector(cross(lift_dir, drag_dir))
+            },
         }))
+    }
+
+    /// PHY-26: whether the force axes follow the inflow (alpha, beta).
+    pub fn force_axes_follow_inflow(&self) -> bool {
+        !self.force_axes_typed
+    }
+
+    /// PHY-26: the wind axes `(drag, lift, pitch)` of the typed angle of attack and sideslip
+    /// (an unreadable angle counts as 0 — its error is reported on the flow-angle fields).
+    pub fn computed_force_axes(&self) -> ([f64; 3], [f64; 3], [f64; 3]) {
+        let angle = |text: &str, id, name| parse_angle(text, id, name).unwrap_or(0.0);
+        wind_axes(
+            angle(
+                &self.controls.angle_of_attack_text,
+                FieldId::AngleOfAttack,
+                "Angle of attack",
+            ),
+            angle(
+                &self.controls.sideslip_text,
+                FieldId::Sideslip,
+                "Sideslip angle",
+            ),
+        )
     }
 
     /// The Numerics step's errors: the schemes, then the PHY-07 solver controls.
@@ -1786,6 +1849,8 @@ pub const SIMPLEC_FIELD: &str = "SIMPLEC";
 
 /// TOR-03-U7VCOFp: the change-history name of the "Monitor forces and moments" choice.
 pub const FORCE_MONITORING_FIELD: &str = "Monitor forces and moments";
+/// PHY-26: the change-history name of the "Force axes follow the inflow (alpha, beta)" choice.
+pub const FORCE_AXES_FOLLOW_FIELD: &str = "Force axes follow the inflow (alpha, beta)";
 const FORCE_MONITORING_ON: &str = "On";
 const FORCE_MONITORING_OFF: &str = "Off";
 
@@ -1883,6 +1948,15 @@ impl WizardState {
             }
             .to_string(),
         ));
+        values.push((
+            FORCE_AXES_FOLLOW_FIELD.to_string(),
+            if self.force_axes_follow_inflow() {
+                FORCE_MONITORING_ON
+            } else {
+                FORCE_MONITORING_OFF
+            }
+            .to_string(),
+        ));
         for (id, name) in &HISTORY_FIELDS[PHYSICAL_HISTORY_FIELDS..SCHEME_HISTORY_FIELDS_START] {
             values.push((name.to_string(), self.field_text(*id).to_string()));
         }
@@ -1962,6 +2036,18 @@ impl WizardState {
                 _ => {
                     return Err(format!(
                         "'{value}' is not a force-monitoring choice (expected On or Off)"
+                    ))
+                }
+            };
+            return Ok(true);
+        }
+        if field == FORCE_AXES_FOLLOW_FIELD {
+            self.force_axes_typed = match value {
+                FORCE_MONITORING_ON => false,
+                FORCE_MONITORING_OFF => true,
+                _ => {
+                    return Err(format!(
+                        "'{value}' is not a force-axes choice (expected On or Off)"
                     ))
                 }
             };
@@ -2369,6 +2455,7 @@ mod tests {
             reference_length_text: "1000".into(),
             reference_area_text: "200000".into(),
             drag_direction_text: "(1, 0, 0)".into(),
+            force_axes_typed: true,
             lift_direction_text: "(0, 0, 1)".into(),
             ..with_wing()
         }
@@ -2412,6 +2499,7 @@ mod tests {
 
         let state = WizardState {
             force_monitoring: true,
+            force_axes_typed: true,
             ..with_wing()
         };
         let errors = state.boundary_condition_errors(MM);
@@ -2499,6 +2587,7 @@ mod tests {
         let zero_drag = WizardState {
             lift_direction_text: "(0, 0, 0.00000001)".into(),
             drag_direction_text: "(0, 0, 0)".into(),
+            force_axes_typed: true,
             ..monitored()
         };
         assert_eq!(
@@ -2508,6 +2597,7 @@ mod tests {
         let tiny_drag = WizardState {
             lift_direction_text: "(0, 0, 0.00000001)".into(),
             drag_direction_text: "(0.00000001, 0, 0)".into(),
+            force_axes_typed: true,
             ..monitored()
         };
         assert!(
@@ -2548,6 +2638,7 @@ mod tests {
     fn test_force_references_in_si() {
         let refs = WizardState {
             drag_direction_text: "2 0 0".into(),
+            force_axes_typed: true,
             ..monitored()
         }
         .force_references(MM)
@@ -2598,6 +2689,7 @@ mod tests {
         }
         let state = WizardState {
             drag_direction_text: "1, 0".into(),
+            force_axes_typed: true,
             ..monitored()
         };
         assert_eq!(
@@ -2637,6 +2729,7 @@ mod tests {
     fn test_direction_with_infinite_length_is_refused() {
         let state = WizardState {
             drag_direction_text: "(1e300, 1e300, 0)".into(),
+            force_axes_typed: true,
             ..monitored()
         };
         assert_eq!(
