@@ -1,3 +1,5 @@
+before_snapshot: string
+category: string
 description: string
 field: string
 justification: string
@@ -8,5 +10,10 @@ patch_created: string
 patch_referenced: string
 resolves: integer
 restores: integer
+rolls_back_to: integer
+snapshot: string
 suppresses: integer
 timestamp: string
+touches: array
+touches[]: string
+undoes_rollback: integer

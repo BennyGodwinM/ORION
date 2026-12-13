@@ -4,11 +4,16 @@
 //! caller's own serializable project-state type — this crate owns no domain types itself, so
 //! `crates/app` (the only crate with a `ProjectState` to persist) can depend on it without a
 //! dependency cycle.
+//!
+//! Epic czhzI0d (#156) adds `snapshots` (a content-addressed snapshot store) and
+//! `rollback_journal` (an all-or-nothing, crash-recoverable roll-back).
 
 pub mod atomic_write;
 pub mod autosave;
 pub mod disk_space;
 pub mod lock;
 pub mod project_file;
+pub mod rollback_journal;
 pub mod run_lock;
+pub mod snapshots;
 pub mod undo;
