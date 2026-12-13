@@ -4,6 +4,7 @@
 //! TOR-07-96GojK7 / TOR-07-vX3k9qZ / TOR-07-6iiNBJ9.
 
 use crate::widgets::error_banner::ErrorBanner;
+use numerical_trust::assumptions::{self, SetupFacts};
 use numerical_trust::credibility::{
     build_record, CredibilityRecord, CredibilityStore, ItemStatus, RunBases,
 };
@@ -21,6 +22,8 @@ pub enum CredibilityState {
 }
 
 pub const EMPTY_TEXT: &str = "No runs yet — run the solver to create a credibility record.";
+/// MIL-05: the label of the register's entry field.
+pub const ADD_ASSUMPTION_LABEL: &str = "Add assumption";
 pub const ATTACHED_TOAST: &str = "Credibility record attached to the report.";
 const TOAST_SECONDS: f64 = 4.0;
 
@@ -44,6 +47,13 @@ pub struct CredibilityPanel {
     /// `OutOfDate::flag_detail` says): the record is then marked as built on an out-of-date
     /// mesh in its card and in its report lines.
     pub out_of_date_mesh: Option<String>,
+    /// MIL-05: what Case Setup and the mesh say, set by the app; the register's entries from
+    /// the setup are written from it.
+    pub setup_facts: SetupFacts,
+    /// MIL-05: the "Add assumption" field's text.
+    pub new_assumption: String,
+    /// MIL-05: why the last added entry was refused, shown next to the field.
+    pub assumption_error: Option<String>,
 }
 
 impl CredibilityPanel {
@@ -139,7 +149,11 @@ impl CredibilityPanel {
         let study = studies.mesh_study_for_run(base_case, &run.id);
         match build_record(run, study, &self.bases()) {
             Ok(record) => {
-                self.record = Some(record.with_out_of_date_mesh(self.out_of_date_mesh.clone()));
+                self.record = Some(
+                    record
+                        .with_out_of_date_mesh(self.out_of_date_mesh.clone())
+                        .with_assumptions(self.assumptions()),
+                );
                 self.error = None;
             }
             Err(e) => {
@@ -149,6 +163,124 @@ impl CredibilityPanel {
                     "Clear bases",
                 ));
             }
+        }
+    }
+
+    /// MIL-05: the register: the entries from the setup, then the user's own.
+    pub fn assumptions(&self) -> Vec<assumptions::Assumption> {
+        assumptions::register(&self.setup_facts, &self.store.user_assumptions)
+    }
+
+    /// MIL-05: the app's view of the setup changed; the shown record's register follows.
+    pub fn set_setup_facts(&mut self, facts: SetupFacts) {
+        if self.setup_facts == facts {
+            return;
+        }
+        self.setup_facts = facts;
+        let entries = self.assumptions();
+        if let Some(record) = &mut self.record {
+            record.assumptions = Some(entries);
+        }
+    }
+
+    /// MIL-05: adds the user's entry to the register and saves it. An empty entry, or one
+    /// already in the register, is refused with the reason next to the field.
+    pub fn add_assumption(&mut self, text: &str) -> bool {
+        let text = text.trim();
+        if text.is_empty() {
+            self.assumption_error =
+                Some("Type the assumption or limitation first, then click Add.".to_string());
+            return false;
+        }
+        if self.assumptions().iter().any(|a| a.text == text) {
+            self.assumption_error =
+                Some("That entry is already in the register. Type a different one.".to_string());
+            return false;
+        }
+        self.store.user_assumptions.push(text.to_string());
+        if let Err(e) = self.store.save(&self.project_dir, &self.project_name) {
+            self.store.user_assumptions.pop();
+            self.assumption_error = Some(format!(
+                "Could not save the entry ({e}). Check the project folder is writable, then \
+                 click Add again."
+            ));
+            return false;
+        }
+        self.assumption_error = None;
+        self.new_assumption.clear();
+        let entries = self.assumptions();
+        if let Some(record) = &mut self.record {
+            record.assumptions = Some(entries);
+        }
+        true
+    }
+
+    /// MIL-05: removes the user's entry `index` (of `store.user_assumptions`) and saves.
+    pub fn remove_assumption(&mut self, index: usize) {
+        if index >= self.store.user_assumptions.len() {
+            return;
+        }
+        let removed = self.store.user_assumptions.remove(index);
+        if let Err(e) = self.store.save(&self.project_dir, &self.project_name) {
+            self.store.user_assumptions.insert(index, removed);
+            self.assumption_error = Some(format!(
+                "Could not remove the entry ({e}). Check the project folder is writable, then \
+                 try again."
+            ));
+            return;
+        }
+        let entries = self.assumptions();
+        if let Some(record) = &mut self.record {
+            record.assumptions = Some(entries);
+        }
+    }
+
+    /// MIL-05: the register section: every entry tagged "from setup" or "added", a Remove for
+    /// each added one, and the labelled "Add assumption" field.
+    fn render_assumptions(&mut self, ui: &mut egui::Ui) {
+        ui.label(egui::RichText::new(assumptions::REGISTER_HEADING).strong());
+        let entries = self.assumptions();
+        if entries.is_empty() {
+            ui.label("None recorded: finish Case Setup, or add an entry below.");
+        }
+        let mut remove = None;
+        let mut user_index = 0;
+        for (i, entry) in entries.iter().enumerate() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(entry.line());
+                if entry.added_by_user {
+                    let index = user_index;
+                    if ui
+                        .push_id(("remove_assumption", i), |ui| ui.small_button("Remove"))
+                        .inner
+                        .clicked()
+                    {
+                        remove = Some(index);
+                    }
+                }
+            });
+            if entry.added_by_user {
+                user_index += 1;
+            }
+        }
+        if let Some(index) = remove {
+            self.remove_assumption(index);
+        }
+        ui.horizontal(|ui| {
+            let label = ui.label(ADD_ASSUMPTION_LABEL);
+            let field = ui
+                .add(egui::TextEdit::singleline(&mut self.new_assumption).desired_width(320.0))
+                .labelled_by(label.id);
+            let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if ui.button("Add").clicked() || enter {
+                let text = self.new_assumption.clone();
+                if !self.add_assumption(&text) {
+                    field.request_focus();
+                }
+            }
+        });
+        if let Some(error) = &self.assumption_error {
+            ui.colored_label(ui.visuals().error_fg_color, error);
         }
     }
 
@@ -308,6 +440,8 @@ impl CredibilityPanel {
                     ui.end_row();
                 }
             });
+        ui.separator();
+        self.render_assumptions(ui);
     }
 }
 
@@ -434,6 +568,74 @@ pub(crate) mod tests {
         ] {
             assert!(text.contains(label), "card is missing '{label}':\n{text}");
         }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// MIL-05 acceptance: a steady incompressible RANS run with a symmetry plane lists those
+    /// three assumptions with no user input; an entry the user adds appears in the card, in the
+    /// record's report lines (the exported report), and is still there after the project is
+    /// opened again. An empty entry is refused next to the field.
+    #[test]
+    fn test_mil_05_register_fills_from_setup_and_keeps_a_user_entry() {
+        let root = unique_dir("cred-mil05");
+        let base = root.join("case");
+        let studies = project_with_converged_run(&root, &base);
+        let mut panel = CredibilityPanel::default();
+        panel.set_setup_facts(SetupFacts {
+            steady: Some(true),
+            compressible: Some(false),
+            turbulence_model: Some("k-omega SST".to_string()),
+            wall_functions: Some(true),
+            symmetry_patches: vec!["midPlane".to_string()],
+            ..Default::default()
+        });
+        panel.open(&root, "proj", &studies, &base);
+        panel.visible = true;
+        let lines = panel.record.clone().unwrap().report_lines();
+        for wanted in [
+            "Assumptions and limitations:",
+            "- Steady flow:",
+            "- Incompressible flow:",
+            "- RANS turbulence model k-omega SST:",
+            "- Symmetry plane 'midPlane':",
+        ] {
+            assert!(
+                lines.iter().any(|l| l.starts_with(wanted)),
+                "{wanted} in {lines:?}"
+            );
+        }
+
+        assert!(!panel.add_assumption("   "));
+        assert!(panel.assumption_error.is_some());
+        assert!(panel.add_assumption("Landing gear and antennas are not modelled."));
+        assert!(panel.assumption_error.is_none());
+        let added = "- Landing gear and antennas are not modelled. (added)";
+        assert!(panel
+            .record
+            .clone()
+            .unwrap()
+            .report_lines()
+            .contains(&added.to_string()));
+        let text = render_text(&mut panel, &studies, &base);
+        assert!(text.contains(added), "{text}");
+        assert!(text.contains(ADD_ASSUMPTION_LABEL), "{text}");
+
+        // Saved with the project's credibility file: a fresh panel has it.
+        let mut again = CredibilityPanel::default();
+        again.open(&root, "proj", &studies, &base);
+        assert!(again
+            .record
+            .unwrap()
+            .report_lines()
+            .contains(&added.to_string()));
+
+        panel.remove_assumption(0);
+        assert!(!panel
+            .record
+            .clone()
+            .unwrap()
+            .report_lines()
+            .contains(&added.to_string()));
         let _ = std::fs::remove_dir_all(&root);
     }
 

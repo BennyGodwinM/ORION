@@ -15742,3 +15742,33 @@ fn test_tor_06_emazp5m_a_roll_back_works_after_a_legacy_case_setup_suppression()
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// MIL-05: the register's facts come from Case Setup and the mesh's own boundary file — a steady
+/// incompressible RANS case whose mesh has a symmetryPlane and an empty patch.
+#[test]
+fn test_mil_05_setup_facts_come_from_case_setup_and_the_mesh_patches() {
+    let dir = unique_dir("mil05-facts");
+    let case_dir = dir.join("case");
+    std::fs::create_dir_all(case_dir.join("constant/polyMesh")).unwrap();
+    std::fs::write(
+        case_dir.join("constant/polyMesh/boundary"),
+        "FoamFile\n{\n    version 2.0;\n    format ascii;\n    class polyBoundaryMesh;\n    \
+         object boundary;\n}\n\n3\n(\n    wing\n    {\n        type wall;\n        nFaces 10;\n        \
+         startFace 100;\n    }\n    mid\n    {\n        type symmetryPlane;\n        nFaces 5;\n        \
+         startFace 110;\n    }\n    frontAndBack\n    {\n        type empty;\n        nFaces 20;\n        \
+         startFace 115;\n    }\n)\n",
+    )
+    .unwrap();
+    let mut app = test_app();
+    app.mesh.case_dir = case_dir.clone();
+    assert_eq!(app.setup_facts().steady, None, "nothing set up yet");
+    app.case_setup.wizard.solver_family =
+        Some(case_writer::wizard_state::SolverFamily::SteadyIncompressibleRans);
+    let facts = app.setup_facts();
+    assert_eq!(facts.steady, Some(true));
+    assert_eq!(facts.compressible, Some(false));
+    assert!(facts.turbulence_model.is_some());
+    assert_eq!(facts.symmetry_patches, vec!["mid".to_string()]);
+    assert_eq!(facts.empty_patches, vec!["frontAndBack".to_string()]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
