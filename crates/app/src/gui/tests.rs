@@ -5734,6 +5734,17 @@ fn test_s05_force_breakdown_columns_reachable_at_minimum_window() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MON-18: the Populated state draws a colour bar titled with the variable and its unit.
+#[test]
+fn test_mon_18_post_processing_shows_a_colour_bar_with_name_and_unit() {
+    let (dir, case_dir, mut app, ctx) = s05_app("mon18-gui");
+    write_reference_case(&case_dir);
+    open_s05(&ctx, &mut app, &["p (Pa)"]);
+    let bar = app.post_processing.colour_bar().unwrap();
+    assert_eq!(bar.title, "p (Pa)");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PST-02: the Populated state shows the time slider row; clicking Step back loads the earlier
 /// time directory and the row then names it.
 #[test]
