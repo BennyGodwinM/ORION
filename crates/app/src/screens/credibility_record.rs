@@ -8,6 +8,9 @@ use numerical_trust::assumptions::{self, SetupFacts};
 use numerical_trust::credibility::{
     build_record, CredibilityRecord, CredibilityStore, ItemStatus, RunBases,
 };
+use numerical_trust::criteria::{
+    measured_coefficients, parse_criterion, CriterionField, Measured, Quantity, ToleranceUnit,
+};
 use numerical_trust::reference_library::LIBRARY;
 use numerical_trust::study::StudyStore;
 use run_control::history::{RunHistory, RunStatusRecord};
@@ -22,6 +25,12 @@ pub enum CredibilityState {
 }
 
 pub const EMPTY_TEXT: &str = "No runs yet — run the solver to create a credibility record.";
+/// MIL-02: the acceptability section's heading and form labels.
+pub const ACCEPTABILITY_HEADING: &str = "Intended use and acceptability criteria";
+pub const INTENDED_USE_LABEL: &str = "Intended use";
+pub const REFERENCE_LABEL: &str = "Reference value";
+pub const TOLERANCE_LABEL: &str = "Tolerance";
+pub const ADD_CRITERION_LABEL: &str = "Add criterion";
 /// MIL-05: the label of the register's entry field.
 pub const ADD_ASSUMPTION_LABEL: &str = "Add assumption";
 pub const ATTACHED_TOAST: &str = "Credibility record attached to the report.";
@@ -54,6 +63,35 @@ pub struct CredibilityPanel {
     pub new_assumption: String,
     /// MIL-05: why the last added entry was refused, shown next to the field.
     pub assumption_error: Option<String>,
+    /// MIL-02: the selected run's settled force coefficients (read on rebuild).
+    pub measured: Option<Measured>,
+    /// MIL-02: the "Add criterion" form.
+    pub criterion_form: CriterionForm,
+    /// MIL-02: the intended-use field's text, saved when it loses focus.
+    pub intended_use_text: String,
+}
+
+/// MIL-02: the "Add criterion" form's fields and its last errors (each next to its field).
+pub struct CriterionForm {
+    pub quantity: Quantity,
+    pub reference: String,
+    pub tolerance: String,
+    pub unit: ToleranceUnit,
+    pub errors: Vec<(CriterionField, String)>,
+    pub save_error: Option<String>,
+}
+
+impl Default for CriterionForm {
+    fn default() -> Self {
+        Self {
+            quantity: Quantity::Cd,
+            reference: String::new(),
+            tolerance: String::new(),
+            unit: ToleranceUnit::PercentOfReference,
+            errors: Vec::new(),
+            save_error: None,
+        }
+    }
 }
 
 impl CredibilityPanel {
@@ -82,6 +120,7 @@ impl CredibilityPanel {
             (Ok(runs), Ok(store)) => {
                 self.runs = runs;
                 self.store = store;
+                self.intended_use_text = self.store.acceptability.intended_use.clone();
                 self.selected_run = self
                     .runs
                     .records
@@ -147,6 +186,8 @@ impl CredibilityPanel {
         // Issue #40: only a study that covers this run counts for its mesh convergence; else
         // the item says why none does.
         let study = studies.mesh_study_for_run(base_case, &run.id);
+        // MIL-02: the run's own case folder (older histories have none: the base case).
+        self.measured = measured_coefficients(run.case_dir.as_deref().unwrap_or(base_case));
         match build_record(run, study, &self.bases()) {
             Ok(record) => {
                 self.record = Some(
@@ -154,6 +195,7 @@ impl CredibilityPanel {
                         .with_out_of_date_mesh(self.out_of_date_mesh.clone())
                         .with_assumptions(self.assumptions()),
                 );
+                self.refresh_acceptability();
                 self.error = None;
             }
             Err(e) => {
@@ -163,6 +205,200 @@ impl CredibilityPanel {
                     "Clear bases",
                 ));
             }
+        }
+    }
+
+    /// MIL-02: puts the intended use and each criterion's outcome into the shown record.
+    fn refresh_acceptability(&mut self) {
+        let lines = self
+            .store
+            .acceptability
+            .report_lines(self.measured.as_ref());
+        if let Some(record) = &mut self.record {
+            record.acceptability = Some(lines);
+        }
+    }
+
+    /// MIL-02: saves the store after a change to the acceptability section; on failure puts
+    /// `undo` back and says why next to the form.
+    fn save_acceptability(&mut self, undo: numerical_trust::criteria::Acceptability) -> bool {
+        match self.store.save(&self.project_dir, &self.project_name) {
+            Ok(()) => {
+                self.criterion_form.save_error = None;
+                self.refresh_acceptability();
+                true
+            }
+            Err(e) => {
+                self.store.acceptability = undo;
+                self.criterion_form.save_error = Some(format!(
+                    "Could not save the acceptability criteria ({e}). Check the project folder \
+                     is writable, then try again."
+                ));
+                false
+            }
+        }
+    }
+
+    /// MIL-02: sets the study's intended use.
+    pub fn set_intended_use(&mut self, text: &str) -> bool {
+        let before = self.store.acceptability.clone();
+        if before.intended_use == text.trim() {
+            return true;
+        }
+        self.store.acceptability.intended_use = text.trim().to_string();
+        self.save_acceptability(before)
+    }
+
+    /// MIL-02: adds the criterion typed into the form; errors go next to their fields.
+    pub fn add_criterion(&mut self) -> bool {
+        let form = &self.criterion_form;
+        match parse_criterion(form.quantity, &form.reference, &form.tolerance, form.unit) {
+            Ok(criterion) => {
+                let before = self.store.acceptability.clone();
+                self.store.acceptability.criteria.push(criterion);
+                if self.save_acceptability(before) {
+                    self.criterion_form.errors.clear();
+                    self.criterion_form.reference.clear();
+                    self.criterion_form.tolerance.clear();
+                    true
+                } else {
+                    false
+                }
+            }
+            Err(errors) => {
+                self.criterion_form.errors = errors;
+                false
+            }
+        }
+    }
+
+    /// MIL-02: removes criterion `index`.
+    pub fn remove_criterion(&mut self, index: usize) {
+        if index < self.store.acceptability.criteria.len() {
+            let before = self.store.acceptability.clone();
+            self.store.acceptability.criteria.remove(index);
+            self.save_acceptability(before);
+        }
+    }
+
+    /// MIL-02: the intended use field, each criterion with PASS / FAIL and its measured value,
+    /// and the "Add criterion" form (labelled fields, errors next to the field that has them,
+    /// focus on the first one).
+    fn render_acceptability(&mut self, ui: &mut egui::Ui) {
+        ui.label(egui::RichText::new(ACCEPTABILITY_HEADING).strong());
+        ui.horizontal(|ui| {
+            let label = ui.label(INTENDED_USE_LABEL);
+            let field = ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.intended_use_text)
+                        .desired_width(420.0)
+                        .hint_text("e.g. cruise drag of the baseline wing for trade studies"),
+                )
+                .labelled_by(label.id);
+            if field.lost_focus() {
+                let text = self.intended_use_text.clone();
+                self.set_intended_use(&text);
+            }
+        });
+        let results = self.store.acceptability.judge(self.measured.as_ref());
+        if results.is_empty() {
+            ui.label("No acceptability criteria set. Add one below.");
+        }
+        let error_color = ui.visuals().error_fg_color;
+        let mut remove = None;
+        for (i, result) in results.iter().enumerate() {
+            ui.horizontal_wrapped(|ui| {
+                if result.pass == Some(false) {
+                    ui.colored_label(error_color, result.line());
+                } else {
+                    ui.label(result.line());
+                }
+                if ui
+                    .push_id(("remove_criterion", i), |ui| ui.small_button("Remove"))
+                    .inner
+                    .clicked()
+                {
+                    remove = Some(i);
+                }
+            });
+        }
+        if let Some(i) = remove {
+            self.remove_criterion(i);
+        }
+
+        let error_for = |field: CriterionField, errors: &[(CriterionField, String)]| {
+            errors
+                .iter()
+                .find(|(f, _)| *f == field)
+                .map(|(_, e)| e.clone())
+        };
+        let mut first_bad = None;
+        ui.horizontal_wrapped(|ui| {
+            let q_label = ui.label("Quantity");
+            egui::ComboBox::from_id_source("criterion_quantity")
+                .selected_text(self.criterion_form.quantity.label())
+                .show_ui(ui, |ui| {
+                    for q in Quantity::ALL {
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut self.criterion_form.quantity,
+                            q,
+                            q.label(),
+                        );
+                    }
+                })
+                .response
+                .labelled_by(q_label.id);
+            let r_label = ui.label(REFERENCE_LABEL);
+            let reference = ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.criterion_form.reference)
+                        .desired_width(80.0),
+                )
+                .labelled_by(r_label.id);
+            let t_label = ui.label(TOLERANCE_LABEL);
+            let tolerance = ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.criterion_form.tolerance)
+                        .desired_width(60.0),
+                )
+                .labelled_by(t_label.id);
+            let u_label = ui.label("Tolerance unit");
+            egui::ComboBox::from_id_source("criterion_unit")
+                .selected_text(self.criterion_form.unit.label())
+                .show_ui(ui, |ui| {
+                    for u in ToleranceUnit::ALL {
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut self.criterion_form.unit,
+                            u,
+                            u.label(),
+                        );
+                    }
+                })
+                .response
+                .labelled_by(u_label.id);
+            if ui.button(ADD_CRITERION_LABEL).clicked() && !self.add_criterion() {
+                first_bad = self.criterion_form.errors.first().map(|(f, _)| match f {
+                    CriterionField::Reference => reference.id,
+                    CriterionField::Tolerance => tolerance.id,
+                });
+            }
+        });
+        if let Some(id) = first_bad {
+            ui.memory_mut(|m| m.request_focus(id));
+        }
+        for field in [CriterionField::Reference, CriterionField::Tolerance] {
+            if let Some(e) = error_for(field, &self.criterion_form.errors) {
+                let name = match field {
+                    CriterionField::Reference => REFERENCE_LABEL,
+                    CriterionField::Tolerance => TOLERANCE_LABEL,
+                };
+                ui.colored_label(error_color, format!("{name}: {e}"));
+            }
+        }
+        if let Some(e) = &self.criterion_form.save_error {
+            ui.colored_label(error_color, e);
         }
     }
 
@@ -441,6 +677,8 @@ impl CredibilityPanel {
                 }
             });
         ui.separator();
+        self.render_acceptability(ui);
+        ui.separator();
         self.render_assumptions(ui);
     }
 }
@@ -568,6 +806,80 @@ pub(crate) mod tests {
         ] {
             assert!(text.contains(label), "card is missing '{label}':\n{text}");
         }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// MIL-02 acceptance: a study with 3 criteria, of which 1 is set to fail, shows 2 pass and 1
+    /// fail; the record names the failed criterion and its measured value (read from the run's
+    /// real-format forceCoeffs file), on the card and in the report lines. Bad input is refused
+    /// next to its field.
+    #[test]
+    fn test_mil_02_three_criteria_one_failing_on_the_card_and_in_the_report() {
+        let root = unique_dir("cred-mil02");
+        let base = root.join("case");
+        let studies = project_with_converged_run(&root, &base);
+        let out = base.join("postProcessing/forceCoeffs1/0");
+        std::fs::create_dir_all(&out).unwrap();
+        let mut text = String::from("# Time Cm Cd Cl Cl(f) Cl(r)\n");
+        for i in 1..=50 {
+            text.push_str(&format!("{i} -0.021 0.0312 0.452 0.2 0.25\n"));
+        }
+        std::fs::write(out.join("forceCoeffs.dat"), text).unwrap();
+
+        let mut panel = CredibilityPanel::default();
+        panel.open(&root, "proj", &studies, &base);
+        panel.visible = true;
+        assert!(panel.set_intended_use("Cruise drag for trade studies"));
+        for (q, reference, tolerance, unit) in [
+            (Quantity::Cl, "0.45", "2", ToleranceUnit::PercentOfReference),
+            (
+                Quantity::Cd,
+                "0.0300",
+                "2",
+                ToleranceUnit::PercentOfReference,
+            ),
+            (Quantity::Cm, "-0.02", "0.005", ToleranceUnit::Absolute),
+        ] {
+            panel.criterion_form.quantity = q;
+            panel.criterion_form.reference = reference.to_string();
+            panel.criterion_form.tolerance = tolerance.to_string();
+            panel.criterion_form.unit = unit;
+            assert!(panel.add_criterion(), "{:?}", panel.criterion_form.errors);
+        }
+        let lines = panel.record.clone().unwrap().report_lines();
+        let summary = "Acceptability criteria: 2 of 3 pass; failed: CD within 2 % of 0.03 \
+                       (measured 0.0312).";
+        assert!(lines.contains(&summary.to_string()), "{lines:?}");
+        assert!(lines.contains(&"Intended use: Cruise drag for trade studies".to_string()));
+        let card = render_text(&mut panel, &studies, &base);
+        assert!(
+            card.contains("FAIL — CD within 2 % of 0.03: measured 0.0312"),
+            "{card}"
+        );
+        assert_eq!(card.matches("PASS — ").count(), 2, "{card}");
+
+        // Saved with the project.
+        let mut again = CredibilityPanel::default();
+        again.open(&root, "proj", &studies, &base);
+        assert_eq!(again.intended_use_text, "Cruise drag for trade studies");
+        assert!(again
+            .record
+            .unwrap()
+            .report_lines()
+            .contains(&summary.to_string()));
+
+        // A bad reference and tolerance are named next to their fields; nothing is added.
+        panel.criterion_form.reference = "abc".to_string();
+        panel.criterion_form.tolerance = "0".to_string();
+        assert!(!panel.add_criterion());
+        assert_eq!(panel.criterion_form.errors.len(), 2);
+        let card = render_text(&mut panel, &studies, &base);
+        assert!(
+            card.contains("Reference value: Enter the reference value"),
+            "{card}"
+        );
+        assert!(card.contains("Tolerance: Enter the tolerance"), "{card}");
+        assert_eq!(panel.store.acceptability.criteria.len(), 3);
         let _ = std::fs::remove_dir_all(&root);
     }
 

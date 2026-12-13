@@ -89,6 +89,9 @@ pub struct CredibilityRecord {
     /// MIL-05: the assumptions and limitations register, once the application has set it
     /// (`with_assumptions`); `None` leaves it out of the report lines.
     pub assumptions: Option<Vec<crate::assumptions::Assumption>>,
+    /// MIL-02: the intended use and each acceptability criterion's pass or fail, as report
+    /// lines (`Acceptability::report_lines`); `None` leaves them out.
+    pub acceptability: Option<Vec<String>>,
 }
 
 impl CredibilityRecord {
@@ -122,6 +125,9 @@ impl CredibilityRecord {
         for item in &self.items {
             lines.push(format!("{}: {}", item.kind.label(), item.status.text()));
         }
+        if let Some(acceptability) = &self.acceptability {
+            lines.extend(acceptability.iter().cloned());
+        }
         if let Some(entries) = &self.assumptions {
             lines.extend(crate::assumptions::report_lines(entries));
         }
@@ -153,13 +159,19 @@ pub struct RunBases {
 }
 
 /// Every run's recorded bases, in `<project>.credibility.json`.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct CredibilityStore {
     pub runs: BTreeMap<String, RunBases>,
     /// MIL-05: the assumptions and limitations the user added to the project's register (the
     /// ones that follow from the setup are worked out, not stored).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub user_assumptions: Vec<String>,
+    /// MIL-02: the study's intended use and acceptability criteria.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::criteria::Acceptability::is_empty"
+    )]
+    pub acceptability: crate::criteria::Acceptability,
 }
 
 impl CredibilityStore {
@@ -278,6 +290,7 @@ pub fn build_record(
             .collect(),
         out_of_date_mesh: None,
         assumptions: None,
+        acceptability: None,
     })
 }
 
