@@ -20,3 +20,34 @@ pub mod widgets;
 pub mod window_close;
 pub mod window_min_size;
 pub mod window_placement;
+
+/// MIL-03: this build's identifier (the source commit, or `ORION_BUILD_ID` from the release
+/// pipeline; "unknown" when neither was available at build time).
+pub const BUILD_ID: &str = env!("ORION_BUILD_ID");
+
+/// MIL-03: the configuration identity of an export made from `case_dir`. The OpenFOAM version
+/// comes from the case's own solver log when it names one (what actually ran), else from the
+/// installation chosen in Settings > OpenFOAM; the WSL2 distribution is the chosen one's.
+pub fn config_identity(
+    case_dir: &std::path::Path,
+    chosen: Option<&wsl2_bridge::OpenFoamInstallation>,
+) -> post_processing::provenance::ConfigIdentity {
+    use post_processing::provenance;
+    let openfoam = provenance::openfoam_version_from_logs(case_dir)
+        .map(|v| format!("OpenFOAM {v} (from the solver log)"))
+        .or_else(|| {
+            chosen.map(|i| {
+                format!(
+                    "{} (chosen in Settings > OpenFOAM)",
+                    i.version.display_name()
+                )
+            })
+        });
+    provenance::ConfigIdentity {
+        orion_version: env!("CARGO_PKG_VERSION").to_string(),
+        build_id: BUILD_ID.to_string(),
+        openfoam,
+        wsl_distribution: chosen.map(|i| i.distribution.clone()),
+        inputs_sha256: provenance::case_inputs_sha256(case_dir),
+    }
+}

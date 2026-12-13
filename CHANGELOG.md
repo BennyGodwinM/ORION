@@ -17,6 +17,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MIL-03: exported reports and polar files carry the configuration identity: ORION version
+  and build id (the source commit, embedded at build time), the OpenFOAM version (from the
+  solver log, else the chosen installation), the WSL2 distribution and a SHA-256 of the case's
+  `0/`, `constant/` and `system/` files. An attached credibility record rides in the report.
 - PHY-15: a standard-atmosphere flow-condition calculator on the Case Setup Boundary
   Conditions step. Enter altitude plus velocity, Mach or Reynolds number to see temperature,
   pressure, density, viscosity, velocity, Mach and Reynolds, then "Use these values" to fill

@@ -208,6 +208,9 @@ struct ViewCache {
 }
 
 pub struct PostProcessing {
+    /// MIL-03: the installation chosen in Settings > OpenFOAM (set by `gui.rs` before an
+    /// export), for the report's configuration identity.
+    pub chosen_installation: Option<wsl2_bridge::OpenFoamInstallation>,
     pub state: ScreenState,
     pub error: Option<ErrorBanner>,
     pub case_dir: PathBuf,
@@ -278,6 +281,7 @@ impl Default for PostProcessing {
             state: ScreenState::Empty,
             error: None,
             case_dir: PathBuf::new(),
+            chosen_installation: None,
             case_name: String::new(),
             poly_mesh: None,
             fields: None,
@@ -1120,7 +1124,19 @@ impl PostProcessing {
     /// line, or a banner naming the problem and the next action) and logged without the path.
     pub fn export_report_to(&mut self, path: &Path) -> Result<(), ErrorBanner> {
         let result = self.report_content().and_then(|_| {
-            report::write_report(path, &self.report_text()).map_err(|e| {
+            // MIL-03: the export carries the identity of the configuration that made it.
+            let identity =
+                crate::config_identity(&self.case_dir, self.chosen_installation.as_ref());
+            let mut text = self.report_text();
+            if !text.ends_with('\n') {
+                text.push('\n');
+            }
+            text.push('\n');
+            for line in identity.lines() {
+                text.push_str(&line);
+                text.push('\n');
+            }
+            report::write_report(path, &text).map_err(|e| {
                 tracing::error!("post-processing: report could not be written: {e}");
                 ErrorBanner::new(
                     format!("Could not write the report ({e})."),
@@ -2333,6 +2349,57 @@ mod tests {
                 .expect("line in the exported report");
             assert!(at > summary, "credibility comes after the field lines");
         }
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// MIL-03: the exported report carries the configuration identity — ORION version and
+    /// build, OpenFOAM, the WSL2 distribution and the case inputs' SHA-256 — and a
+    /// one-character change in an input file changes the hash.
+    #[test]
+    fn test_mil_03_exported_report_carries_the_configuration_identity() {
+        let case_dir = unique_dir("report-identity");
+        fixtures::write_grid_case(&case_dir, "simpleFoam", KINEMATIC, linear_p, linear_u);
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "grid");
+        screen.chosen_installation = Some(wsl2_bridge::OpenFoamInstallation::new(
+            "Ubuntu",
+            "/opt/openfoam11",
+            wsl2_bridge::OpenFoamVersion::V11,
+        ));
+        let path = case_dir.join("report.txt");
+        screen.export_report_to(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let version = format!(
+            "ORION: v{} (build {})",
+            env!("CARGO_PKG_VERSION"),
+            crate::BUILD_ID
+        );
+        for part in [
+            "Configuration identity:",
+            version.as_str(),
+            "OpenFOAM: OpenFOAM 11 (chosen in Settings > OpenFOAM)",
+            "WSL2 distribution: Ubuntu",
+            "Case inputs SHA-256 (0/, constant/, system/): ",
+        ] {
+            assert!(text.contains(part), "missing '{part}' in {text}");
+        }
+        let hash = |t: &str| {
+            t.lines()
+                .find_map(|l| {
+                    l.trim()
+                        .strip_prefix("Case inputs SHA-256 (0/, constant/, system/): ")
+                })
+                .unwrap()
+                .to_string()
+        };
+        let before = hash(&text);
+        assert_eq!(before.len(), 64);
+        let control = case_dir.join("system/controlDict");
+        let mut dict = std::fs::read_to_string(&control).unwrap();
+        dict.push(' ');
+        std::fs::write(&control, dict).unwrap();
+        screen.export_report_to(&path).unwrap();
+        assert_ne!(before, hash(&std::fs::read_to_string(&path).unwrap()));
         let _ = std::fs::remove_dir_all(&case_dir);
     }
 

@@ -4550,6 +4550,7 @@ impl OrionApp {
     fn export_post_processing_report(&mut self) {
         let default_name = format!("{}-report.txt", self.post_processing.case_name);
         if let Some(path) = (self.report_save_dialog)(&default_name) {
+            self.post_processing.chosen_installation = self.openfoam.usable().ok();
             // The outcome (success line or failure banner) is kept on the screen itself.
             let _ = self.post_processing.export_report_to(&path);
         }

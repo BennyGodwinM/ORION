@@ -72,10 +72,15 @@ wing reference area, and for a half model halve it.
 ### `polar.csv`
 
 ```
-case,alpha_deg,beta_deg,speed_mps,CL,CD,Cm,last_iteration,samples_averaged,converged
+# ORION v0.1.0 (build 1a2b3c4d5e6f), 2026-12-13T08:00:00Z
+# OpenFOAM: 11-abc
+# WSL2 distribution: Ubuntu
+# case_inputs_sha256: SHA-256 of each case's 0/, constant/ and system/ files
+case,alpha_deg,beta_deg,speed_mps,CL,CD,Cm,last_iteration,samples_averaged,converged,case_inputs_sha256
 ```
 
-One row per case, sorted by angle of attack.
+The `# ` lines are the configuration identity (MIL-03); read the file with `#` as the comment
+character (for example pandas `comment="#"`). Then one row per case, sorted by angle of attack.
 
 ### `polar.json` (schema `orion-polar` 1.0)
 
@@ -83,14 +88,16 @@ One row per case, sorted by angle of attack.
 {
   "schema": "orion-polar",
   "schema_version": "1.0",
-  "producer": {"tool": "ORION", "version": "0.1.0", "openfoam_version": "11", "created_utc": "..."},
+  "producer": {"tool": "ORION", "version": "0.1.0", "build_id": "1a2b3c4d5e6f",
+               "openfoam_version": "11", "wsl_distribution": "Ubuntu", "created_utc": "..."},
   "axes": "wind",
   "coefficient_basis": "mean of the last forceCoeffs samples (see samples_averaged)",
   "settle_window": 50,
   "references": {"reference_area_m2": 1.0, "reference_length_m": 1.0,
                  "moment_centre_m": [0.25, 0, 0], "rho_inf_kg_m3": 1.225, "speed_mps": 40},
   "points": [{"case": "a0", "alpha_deg": 0, "beta_deg": 0, "speed_mps": 40, "CL": 0, "CD": 0.02,
-              "Cm": 0, "last_iteration": 500, "samples_averaged": 50, "converged": true}],
+              "Cm": 0, "last_iteration": 500, "samples_averaged": 50, "converged": true,
+              "case_inputs_sha256": "64 hex characters"}],
   "fit": {"model": "...", "cd0": 0.02, "k1": 0.05, "cl_alpha_per_deg": 0.1, "cl0": 0.0},
   "warnings": []
 }
@@ -98,7 +105,10 @@ One row per case, sorted by angle of attack.
 
 `references` are the first case's; a case with a different reference area, length or moment
 centre gets a warning. `openfoam_version` is read from the first solver log header that names
-one, else `null`. `fit` is `null` when there is none.
+one, else `null`. `wsl_distribution` is the one chosen in Settings > OpenFOAM, else `null`.
+`case_inputs_sha256` is the SHA-256 of the case's `0/`, `constant/` and `system/` files
+(`post_processing::provenance`), so a point can be tied to the exact inputs that made it.
+`fit` is `null` when there is none.
 
 ## Not covered yet
 

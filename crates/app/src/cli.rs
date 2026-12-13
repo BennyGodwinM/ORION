@@ -402,13 +402,22 @@ pub fn export_polar(cases: &[std::path::PathBuf], out: &std::path::Path) -> i32 
         return EXIT_OPERATIONAL_FAILURE;
     }
     let polar = polar::build_polar(points);
-    let version = env!("CARGO_PKG_VERSION");
     let created = rfc3339(std::time::SystemTime::now());
+    // MIL-03: the WSL2 distribution is the one chosen in Settings > OpenFOAM, when saved.
+    let saved: Option<SavedState> =
+        crate::state_file::StateFile::in_app_data().and_then(|f| f.load());
+    let distribution = saved.and_then(|s| s.openfoam.chosen.map(|i| i.distribution));
+    let producer = polar::Producer {
+        orion_version: env!("CARGO_PKG_VERSION"),
+        build_id: crate::BUILD_ID,
+        wsl_distribution: distribution.as_deref(),
+        created_utc: &created,
+    };
     let mut files = vec![
-        ("polar.csv", polar::polar_csv(&polar)),
-        ("polar.json", polar::polar_json(&polar, version, &created)),
+        ("polar.csv", polar::polar_csv(&polar, &producer)),
+        ("polar.json", polar::polar_json(&polar, &producer)),
     ];
-    if let Some(text) = polar::aero_cfd_toml(&polar, version, &created) {
+    if let Some(text) = polar::aero_cfd_toml(&polar, &producer) {
         files.push(("aero_cfd.toml", text));
     } else if let Some(fit) = polar.fit.filter(|f| !polar::avides_accepts(f)) {
         eprintln!(
