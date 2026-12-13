@@ -4622,6 +4622,13 @@ impl OrionApp {
             self.geometry.chord_meters(),
         );
         ui.add_space(8.0);
+        self.case_setup.study.patches = self
+            .geometry
+            .patches
+            .patches
+            .iter()
+            .map(|p| p.name.clone())
+            .collect();
         self.case_setup.study.render(ui);
         ui.add_space(8.0);
         let study = &mut self.case_setup.study;
@@ -4736,7 +4743,14 @@ impl OrionApp {
         let items = crate::study_run::copy_items(&self.mesh.case_dir, &planned);
         let finish: Vec<_> = planned
             .iter()
-            .map(|p| (p.dir.clone(), p.combination.clone(), p.record.clone()))
+            .map(|p| {
+                (
+                    p.dir.clone(),
+                    p.combination.clone(),
+                    p.record.clone(),
+                    p.deflections.clone(),
+                )
+            })
             .collect();
         let queued = planned
             .iter()

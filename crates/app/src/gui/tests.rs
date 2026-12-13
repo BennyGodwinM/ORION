@@ -16901,9 +16901,9 @@ fn test_phy_29_run_study_is_disabled_for_a_parameter_not_bound_to_a_case_setting
     three_parameters_and_factorial(&mut app, "0.3", "0, 4", "0, 20");
     let output = frames_until_visible(&ctx, &mut app, &["Run study", "4 cases"]);
     assert!(
-        text_list(&output).iter().any(|t| t.contains(
-            "Run study is not available: Parameter 'flap' is not bound to a case setting yet"
-        )),
+        text_list(&output)
+            .iter()
+            .any(|t| t.contains("Run study is not available: Parameter 'flap' has no hinge yet")),
         "{:?}",
         text_list(&output)
     );
@@ -16912,6 +16912,35 @@ fn test_phy_29_run_study_is_disabled_for_a_parameter_not_bound_to_a_case_setting
     assert!(!dir.join("Study.study").exists());
     assert!(queue_names(&app).is_empty());
     drop(output);
+}
+
+/// PHY-25 — Given a flap parameter and a geometry with a patch named "flap", When Set hinge is
+/// pressed on its row, Then the flap gets a hinge on that patch (saved in the parameters, so
+/// Run study binds it); with no named patch the row says to name one on the Geometry tab.
+#[test]
+fn test_phy_25_set_hinge_binds_a_flap_to_its_patch() {
+    let (dir, mut app, ctx) = parameters_app("phy25-hinge");
+    add_parameter(&mut app, "flap", study::ParameterKind::Flap, "0", "");
+    let output = frames_until_visible(&ctx, &mut app, &["Hinge of flap"]);
+    assert!(text_list(&output)
+        .iter()
+        .any(|t| t == crate::screens::study_parameters::NO_PATCHES_TEXT));
+    app.geometry.patches.patches.push(geometry::patch::Patch {
+        name: "flap".to_string(),
+        face_indices: vec![0],
+        kind: geometry::patch::PatchKind::Wall,
+    });
+    let output = frames_until_visible(&ctx, &mut app, &["Set hinge"]);
+    let output = click(&ctx, &mut app, &output, "Set hinge");
+    let hinge = app.case_setup.study.set.parameters[0]
+        .hinge
+        .clone()
+        .unwrap();
+    assert_eq!(hinge.patch, "flap");
+    assert_eq!(hinge.axis, [0.0, 1.0, 0.0]);
+    assert!(text_list(&output).iter().any(|t| t == "Hinge point (m)"));
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// PHY-29 — Given no case written by Case Setup, When the study matrix shows, Then Run study is

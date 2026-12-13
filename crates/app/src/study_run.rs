@@ -23,12 +23,16 @@ pub fn case_blocker(case_dir: &Path) -> Option<String> {
     })
 }
 
-/// Whether a parameter of `kind` changes a case setting (the flow direction, force axes or
-/// speed): alpha, beta and velocity always; a Mach number unless a velocity parameter takes
-/// precedence; an altitude only through a Mach number.
-fn is_bound(set: &ParameterSet, kind: ParameterKind) -> bool {
+/// Whether parameter `p` changes the case: alpha, beta and velocity always (the flow direction,
+/// force axes or speed); a Mach number unless a velocity parameter takes precedence; an altitude
+/// only through a Mach number; a control surface deflection when it has a hinge (PHY-25).
+fn is_bound(set: &ParameterSet, p: &study::Parameter) -> bool {
     let has = |k: ParameterKind| set.parameters.iter().any(|p| p.kind == k);
-    match kind {
+    if p.kind.group() == study::parameters::ParameterGroup::ControlSurface {
+        // PHY-25: a deflection turns its surface about its hinge.
+        return p.hinge.is_some();
+    }
+    match p.kind {
         ParameterKind::Alpha | ParameterKind::Beta | ParameterKind::Velocity => true,
         ParameterKind::Mach => !has(ParameterKind::Velocity),
         ParameterKind::Altitude => !has(ParameterKind::Velocity) && has(ParameterKind::Mach),
@@ -39,24 +43,31 @@ fn is_bound(set: &ParameterSet, kind: ParameterKind) -> bool {
 /// Why `cases` cannot be run (naming the fix), or `None`: no parameter is bound to a case
 /// setting, or a parameter the study varies cannot change the case yet.
 pub fn parameter_blocker(set: &ParameterSet, cases: &[StudyCase]) -> Option<String> {
-    if !set.parameters.iter().any(|p| is_bound(set, p.kind)) {
-        return Some(
-            "No parameter is bound to a case setting yet. Add an alpha, beta, velocity or Mach \
-             parameter to change the case."
-                .to_string(),
-        );
-    }
     for p in &set.parameters {
         let varies = cases
             .iter()
             .any(|c| c.values.get(&p.name) != cases[0].values.get(&p.name));
-        if varies && !is_bound(set, p.kind) {
+        if varies && !is_bound(set, p) {
+            if p.kind.group() == study::parameters::ParameterGroup::ControlSurface {
+                return Some(format!(
+                    "Parameter '{}' has no hinge yet, so it cannot turn a surface. Press Set \
+                     hinge on its row in Parameters and choose its surface and hinge line.",
+                    p.name
+                ));
+            }
             return Some(format!(
                 "Parameter '{}' is not bound to a case setting yet, so it cannot change the \
                  case. Remove it from the study matrix to run the study.",
                 p.name
             ));
         }
+    }
+    if !set.parameters.iter().any(|p| is_bound(set, p)) {
+        return Some(
+            "No parameter is bound to a case setting yet. Add an alpha, beta, velocity or Mach \
+             parameter, or give a control surface deflection its hinge, to change the case."
+                .to_string(),
+        );
     }
     None
 }
@@ -112,6 +123,30 @@ pub struct PlannedCase {
     pub label: String,
     pub combination: toml::Table,
     pub record: serde_json::Value,
+    /// PHY-25 / PHY-29: the control surfaces this case turns and by how many degrees.
+    pub deflections: Vec<(meshing::control_surface::Hinge, f64)>,
+}
+
+/// PHY-25: the hinged control surfaces of `set` and their angles in `case`.
+pub fn deflections(
+    set: &ParameterSet,
+    case: &StudyCase,
+) -> Vec<(meshing::control_surface::Hinge, f64)> {
+    set.parameters
+        .iter()
+        .filter_map(|p| {
+            let h = p.hinge.as_ref()?;
+            let degrees = *case.values.get(&p.name)?;
+            Some((
+                meshing::control_surface::Hinge {
+                    patch: h.patch.clone(),
+                    point_m: h.point_m,
+                    direction: h.axis,
+                },
+                degrees,
+            ))
+        })
+        .collect()
 }
 
 /// Every case's folder, flow settings and record. The error is why a case cannot be made.
@@ -127,6 +162,7 @@ pub fn plan(
             Ok(PlannedCase {
                 dir: study_dir.join(&folder),
                 combination: combination(set, c)?,
+                deflections: deflections(set, c),
                 record: serde_json::json!({
                     "case": c.number,
                     "folder": folder,
@@ -151,11 +187,25 @@ pub fn copy_items(base_case: &Path, planned: &[PlannedCase]) -> Vec<CopyItem> {
         .collect()
 }
 
-/// After the copies: applies each case's settings with the sweep's rewriting and writes its
-/// record. The error names the problem and no path.
-pub fn finish_cases(planned: &[(PathBuf, toml::Table, serde_json::Value)]) -> Result<(), String> {
-    for (dir, combination, record) in planned {
-        run_control::sweep::apply_combination(dir, combination).map_err(|e| e.0)?;
+/// One case's work after its copy: folder, flow settings, record, control surface deflections.
+pub type FinishCase = (
+    PathBuf,
+    toml::Table,
+    serde_json::Value,
+    Vec<(meshing::control_surface::Hinge, f64)>,
+);
+
+/// After the copies: applies each case's settings with the sweep's rewriting, turns its control
+/// surfaces (removing the copied mesh, so the run meshes the case again with the same meshing
+/// settings) and writes its record. The error names the problem and no path.
+pub fn finish_cases(planned: &[FinishCase]) -> Result<(), String> {
+    for (dir, combination, record, deflections) in planned {
+        if !combination.is_empty() {
+            run_control::sweep::apply_combination(dir, combination).map_err(|e| e.0)?;
+        }
+        for (hinge, degrees) in deflections {
+            meshing::control_surface::deflect(dir, hinge, *degrees)?;
+        }
         let text = serde_json::to_vec_pretty(record)
             .map_err(|e| format!("a case record could not be written ({e})"))?;
         std::fs::write(dir.join(CASE_RECORD), text)
@@ -170,4 +220,125 @@ pub struct StudyRun {
     pub dir: PathBuf,
     /// Each case's folder and queue label, in order.
     pub cases: Vec<(PathBuf, String)>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use study::{Factor, Hinge, Parameter, StudyMatrix};
+
+    fn copy_tree(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for e in std::fs::read_dir(from).unwrap().flatten() {
+            let target = to.join(e.file_name());
+            if e.path().is_dir() {
+                copy_tree(&e.path(), &target);
+            } else {
+                std::fs::copy(e.path(), target).unwrap();
+            }
+        }
+    }
+
+    fn facet(out: &mut String, pts: [[f64; 3]; 3]) {
+        out.push_str("facet normal 0 0 0\n  outer loop\n");
+        for p in pts {
+            out.push_str(&format!("    vertex {} {} {}\n", p[0], p[1], p[2]));
+        }
+        out.push_str("  endloop\nendfacet\n");
+    }
+
+    /// PHY-25 / PHY-29: a study of 5 flap angles. Without a hinge the flap is refused with the
+    /// fix; with one, every case's flap surface is turned by its own angle about the hinge
+    /// (measured from the written surface within 0.01 degrees), its copied mesh is removed so
+    /// the run meshes it again, its meshing settings are the base case's byte for byte, and its
+    /// record holds its flap angle.
+    #[test]
+    fn test_phy_29_five_flap_angles_turn_each_case_and_remesh() {
+        let root = crate::study_results::TestDir::new();
+        let base = root.path().join("case");
+        std::fs::create_dir_all(base.join("constant/triSurface")).unwrap();
+        std::fs::create_dir_all(base.join("constant/polyMesh")).unwrap();
+        std::fs::create_dir_all(base.join("system")).unwrap();
+        std::fs::write(
+            base.join("system/snappyHexMeshDict"),
+            "castellatedMesh true;\n",
+        )
+        .unwrap();
+        let mut stl = "solid wing\n".to_string();
+        facet(
+            &mut stl,
+            [[0.0, 0.0, 0.0], [0.7, 0.0, 0.0], [0.7, 1.0, 0.0]],
+        );
+        stl.push_str("endsolid wing\nsolid flap\n");
+        facet(
+            &mut stl,
+            [[0.7, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]],
+        );
+        stl.push_str("endsolid flap\n");
+        std::fs::write(base.join(meshing::control_surface::SURFACE_FILE), stl).unwrap();
+
+        let mut set = ParameterSet::default();
+        set.add(Parameter::new("flap", ParameterKind::Flap, 0.0))
+            .unwrap();
+        let matrix = StudyMatrix::FullFactorial {
+            factors: vec![Factor::new("flap", &[0.0, 5.0, 10.0, 15.0, 20.0])],
+        };
+        let cases = matrix.cases(&set).unwrap();
+        let refused = parameter_blocker(&set, &cases).unwrap();
+        assert!(refused.contains("Set hinge"), "{refused}");
+
+        set.parameters[0].hinge = Some(Hinge {
+            patch: "flap".into(),
+            point_m: [0.7, 0.0, 0.0],
+            axis: [0.0, 1.0, 0.0],
+        });
+        assert_eq!(parameter_blocker(&set, &cases), None);
+        let dir = root.path().join("p.study");
+        let planned = plan(&dir, &set, &cases).unwrap();
+        assert_eq!(planned.len(), 5);
+        for p in &planned {
+            copy_tree(&base, &p.dir);
+        }
+        let finish: Vec<FinishCase> = planned
+            .iter()
+            .map(|p| {
+                (
+                    p.dir.clone(),
+                    p.combination.clone(),
+                    p.record.clone(),
+                    p.deflections.clone(),
+                )
+            })
+            .collect();
+        finish_cases(&finish).unwrap();
+        for (p, angle) in planned.iter().zip([0.0, 5.0, 10.0, 15.0, 20.0]) {
+            let text = std::fs::read_to_string(p.dir.join(meshing::control_surface::SURFACE_FILE))
+                .unwrap();
+            // The flap's trailing-edge point at y = 0 is the second vertex of the flap facet.
+            let flap = text.split("solid flap").nth(1).unwrap();
+            let v: Vec<[f64; 3]> = flap
+                .lines()
+                .filter_map(|l| l.trim().strip_prefix("vertex "))
+                .map(|v| {
+                    let n: Vec<f64> = v.split_whitespace().map(|t| t.parse().unwrap()).collect();
+                    [n[0], n[1], n[2]]
+                })
+                .collect();
+            assert!(text.contains("solid wing\n"));
+            assert!(
+                text.contains("    vertex 0.7 1 0\n"),
+                "the wing is unchanged"
+            );
+            let measured = (-v[1][2]).atan2(v[1][0] - 0.7).to_degrees();
+            assert!((measured - angle).abs() < 0.01, "{angle}: {measured}");
+            assert!(!p.dir.join("constant/polyMesh").exists());
+            assert_eq!(
+                std::fs::read(p.dir.join("system/snappyHexMeshDict")).unwrap(),
+                std::fs::read(base.join("system/snappyHexMeshDict")).unwrap()
+            );
+            let record: serde_json::Value =
+                serde_json::from_slice(&std::fs::read(p.dir.join(CASE_RECORD)).unwrap()).unwrap();
+            assert_eq!(record["parameters"]["flap"], angle);
+        }
+    }
 }
