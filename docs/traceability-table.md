@@ -471,7 +471,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-09 | P1  | 6   | U    | Reference case with known errors                                                                                       | Not started |
 | NUM-10 | P1  | 6   | S    | Three-turbulence-model study                                                                                           | Not started |
 | NUM-11 | P2  | 6   | U    | Linear test function                                                                                                   | Not started |
-| NUM-12 | P0  | 6   | S    | CSV of 100 measured points                                                                                             | Not started |
+| NUM-12 | P0  | 6   | S    | CSV of 100 measured points                                                                                             | Passing     |
 | NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Not started |
 | NUM-14 | P1  | 6   | A    | Help text limits sections                                                                                              | Not started |
 | NUM-15 | P1  | 6   | S    | Credibility record of a run                                                                                            | In progress |

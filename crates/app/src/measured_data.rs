@@ -1,0 +1,338 @@
+//! NUM-12: measured data (wind tunnel, flight test, or any other measurement) read from a CSV
+//! file and compared with a study's CFD results: the plot shows both, and a table gives the
+//! difference at every measured point.
+//!
+//! The file is a table of numbers with one header line naming its columns (`alpha,CL`). Fields
+//! may be separated by commas, semicolons, tabs or spaces; lines starting with `#` are comments.
+//! The plotted parameter and coefficient are found by column name (case does not matter, so
+//! `CL` matches `Cl`); a file of exactly two columns is read as x then y whatever their names.
+//!
+//! The CFD value at a measured point is the study's series value at that x, linearly
+//! interpolated between the two nearest cases (exact at a case's own x). A measured point
+//! outside a series' x range has no CFD value: it is never extrapolated.
+
+use crate::study_results::Series;
+
+/// A measured-data file, read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MeasuredTable {
+    /// The file's name (no folder), for notes and the plot legend.
+    pub file_name: String,
+    /// The header's column names (`column 1`, … when the file has no header).
+    pub columns: Vec<String>,
+    /// Every data row, one number per column.
+    pub rows: Vec<Vec<f64>>,
+}
+
+/// Splits one line into fields on the file's separator.
+fn fields(line: &str, separator: Option<char>) -> Vec<String> {
+    match separator {
+        Some(c) => line.split(c).map(|f| f.trim().to_string()).collect(),
+        None => line.split_whitespace().map(str::to_string).collect(),
+    }
+}
+
+/// Reads a measured-data table. The error names what is wrong and how to fix it (the caller
+/// adds the file's name).
+pub fn parse_measured(text: &str, file_name: &str) -> Result<MeasuredTable, String> {
+    let lines: Vec<(usize, &str)> = text
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .enumerate()
+        .map(|(i, l)| (i + 1, l.trim()))
+        .filter(|(_, l)| !l.is_empty() && !l.starts_with('#'))
+        .collect();
+    let Some(&(_, first)) = lines.first() else {
+        return Err("it has no data. Give one header line, then one line per point".into());
+    };
+    let separator = [',', ';', '\t'].into_iter().find(|c| first.contains(*c));
+    let head = fields(first, separator);
+    let numeric = |f: &[String]| f.iter().all(|v| v.parse::<f64>().is_ok());
+    let (columns, body) = if numeric(&head) {
+        let names = (1..=head.len()).map(|i| format!("column {i}")).collect();
+        (names, &lines[..])
+    } else {
+        (head, &lines[1..])
+    };
+    if columns.len() < 2 {
+        return Err(
+            "it has fewer than two columns. Give the parameter and the coefficient as \
+                    two columns"
+                .into(),
+        );
+    }
+    let mut rows = Vec::with_capacity(body.len());
+    for &(number, line) in body {
+        let f = fields(line, separator);
+        if f.len() != columns.len() {
+            return Err(format!(
+                "line {number} has {} values where the header has {} columns. Give every line \
+                 one value per column",
+                f.len(),
+                columns.len()
+            ));
+        }
+        let values = f
+            .iter()
+            .map(|v| v.parse::<f64>().ok().filter(|x| x.is_finite()))
+            .collect::<Option<Vec<f64>>>()
+            .ok_or_else(|| {
+                format!("line {number} has a value that is not a number. Fix or remove that line")
+            })?;
+        rows.push(values);
+    }
+    if rows.is_empty() {
+        return Err("it has a header but no data lines. Add one line per measured point".into());
+    }
+    Ok(MeasuredTable {
+        file_name: file_name.to_string(),
+        columns,
+        rows,
+    })
+}
+
+impl MeasuredTable {
+    fn column(&self, name: &str) -> Option<usize> {
+        self.columns
+            .iter()
+            .position(|c| c.eq_ignore_ascii_case(name.trim()))
+    }
+
+    /// The measured `(x, y)` points for the plotted parameter `x` and coefficient `y`, in the
+    /// file's order. The error says which column is missing and how to fix it.
+    pub fn points(&self, x: &str, y: &str) -> Result<Vec<[f64; 2]>, String> {
+        let (xi, yi) = match (self.column(x), self.column(y)) {
+            (Some(xi), Some(yi)) => (xi, yi),
+            _ if self.columns.len() == 2 => (0, 1),
+            (xi, _) => {
+                let missing = if xi.is_none() { x } else { y };
+                return Err(format!(
+                    "{} has no column named '{missing}' (its columns are {}). Name its columns \
+                     after the plotted parameter and coefficient ({x}, {y}), or keep only those \
+                     two columns.",
+                    self.file_name,
+                    self.columns.join(", ")
+                ));
+            }
+        };
+        Ok(self.rows.iter().map(|r| [r[xi], r[yi]]).collect())
+    }
+}
+
+/// The value of the polyline `points` (sorted by x) at `x`, linearly interpolated; `None`
+/// outside its x range.
+pub fn interpolate(points: &[[f64; 2]], x: f64) -> Option<f64> {
+    let first = points.first()?;
+    let last = points.last()?;
+    if x < first[0] || x > last[0] {
+        return None;
+    }
+    if let Some(p) = points.iter().find(|p| p[0] == x) {
+        return Some(p[1]);
+    }
+    points.windows(2).find_map(|w| {
+        let ([x0, y0], [x1, y1]) = (w[0], w[1]);
+        (x0 < x && x < x1).then(|| y0 + (y1 - y0) * (x - x0) / (x1 - x0))
+    })
+}
+
+/// NUM-12: the measured points on the plot and their difference-table rows.
+pub type Comparison = (Vec<[f64; 2]>, Vec<Difference>);
+
+/// One row of the difference table.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Difference {
+    /// The CFD series compared with (`all cases`, or the other parameters' values).
+    pub series: String,
+    pub x: f64,
+    pub measured: f64,
+    /// The CFD value at `x`, `None` outside the series' range.
+    pub cfd: Option<f64>,
+    /// `cfd - measured`.
+    pub difference: Option<f64>,
+    /// `(cfd - measured) / |measured| * 100`; `None` when the measured value is zero.
+    pub percent: Option<f64>,
+}
+
+/// NUM-12: the difference at every measured point from every CFD series, series by series.
+pub fn differences(series: &[Series], measured: &[[f64; 2]]) -> Vec<Difference> {
+    let mut out = Vec::with_capacity(series.len() * measured.len());
+    for s in series {
+        for &[x, m] in measured {
+            let cfd = interpolate(&s.points, x);
+            let difference = cfd.map(|c| c - m);
+            let percent = difference.filter(|_| m != 0.0).map(|d| d / m.abs() * 100.0);
+            out.push(Difference {
+                series: s.name.clone(),
+                x,
+                measured: m,
+                cfd,
+                difference,
+                percent,
+            });
+        }
+    }
+    out
+}
+
+/// The difference table as CSV: `series,<x>,measured <y>,CFD <y>,difference,difference %`
+/// (empty cells where there is no CFD value).
+pub fn differences_csv(rows: &[Difference], x: &str, y: &str) -> String {
+    let field = |t: &str| {
+        if t.contains([',', '"', '\n']) {
+            format!("\"{}\"", t.replace('"', "\"\""))
+        } else {
+            t.to_string()
+        }
+    };
+    let num = |v: Option<f64>| v.map(|v| format!("{v}")).unwrap_or_default();
+    let mut out = format!(
+        "series,{},{},{},difference,difference %\n",
+        field(x),
+        field(&format!("measured {y}")),
+        field(&format!("CFD {y}"))
+    );
+    for r in rows {
+        out.push_str(&format!(
+            "{},{},{},{},{},{}\n",
+            field(&r.series),
+            r.x,
+            r.measured,
+            num(r.cfd),
+            num(r.difference),
+            num(r.percent)
+        ));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wind_tunnel_100() -> String {
+        // 100 measured points, alpha -4 .. 15.8 deg in 0.2 steps, CL = 0.11 alpha + 0.02.
+        let mut text = String::from("# Wind tunnel run 42\nalpha,CL\n");
+        for i in 0..100 {
+            let a = -4.0 + 0.2 * i as f64;
+            text.push_str(&format!("{a},{}\n", 0.11 * a + 0.02));
+        }
+        text
+    }
+
+    /// NUM-12 pass criterion: a CSV of 100 measured points loads, and the difference table
+    /// equals a hand calculation.
+    #[test]
+    fn test_num_12_hundred_points_load_and_differences_match_by_hand() {
+        let t = parse_measured(&wind_tunnel_100(), "wt.csv").unwrap();
+        assert_eq!(t.rows.len(), 100);
+        let measured = t.points("alpha", "Cl").unwrap(); // CL matches Cl
+        assert_eq!(measured.len(), 100);
+        // CFD: cases at alpha 0, 4, 8, 12 with CL 0.0, 0.48, 0.90, 1.20.
+        let cfd = Series {
+            name: "all cases".into(),
+            points: vec![[0.0, 0.0], [4.0, 0.48], [8.0, 0.90], [12.0, 1.20]],
+        };
+        let rows = differences(std::slice::from_ref(&cfd), &measured);
+        assert_eq!(rows.len(), 100);
+        // alpha -4 .. -0.2: outside the CFD range, no CFD value.
+        assert!(rows[..20]
+            .iter()
+            .all(|r| r.cfd.is_none() && r.difference.is_none()));
+        // By hand at alpha 5.0 (i = 45): CFD = 0.48 + (0.90 - 0.48) * (5 - 4) / 4 = 0.585;
+        // measured = 0.11 * 5 + 0.02 = 0.57; difference 0.015; 0.015 / 0.57 = 2.6316 %.
+        let r = &rows[45];
+        assert!((r.x - 5.0).abs() < 1e-9);
+        assert!((r.cfd.unwrap() - 0.585).abs() < 1e-12);
+        assert!((r.measured - 0.57).abs() < 1e-12);
+        assert!((r.difference.unwrap() - 0.015).abs() < 1e-12);
+        assert!((r.percent.unwrap() - 2.631_578_947).abs() < 1e-6);
+        // At a case's own alpha (8.0, i = 60): CFD is that case's value exactly.
+        assert!((rows[60].cfd.unwrap() - 0.90).abs() < 1e-12);
+        // Every row against an independent hand calculation.
+        for r in &rows {
+            let Some(c) = r.cfd else { continue };
+            let by_hand = if r.x <= 4.0 {
+                0.12 * r.x
+            } else if r.x <= 8.0 {
+                0.48 + 0.105 * (r.x - 4.0)
+            } else {
+                0.90 + 0.075 * (r.x - 8.0)
+            };
+            assert!(
+                (c - by_hand).abs() < 1e-12,
+                "alpha {}: {c} vs {by_hand}",
+                r.x
+            );
+            assert!((r.difference.unwrap() - (by_hand - r.measured)).abs() < 1e-12);
+        }
+        // Beyond alpha 12: outside again.
+        assert!(rows[81..].iter().all(|r| r.cfd.is_none()));
+    }
+
+    #[test]
+    fn reads_separators_headers_and_comments() {
+        let t = parse_measured("# c\nalpha;Cd;Cl\n0;0.01;0.1\n2;0.012;0.3\n", "a.csv").unwrap();
+        assert_eq!(t.columns, ["alpha", "Cd", "Cl"]);
+        assert_eq!(
+            t.points("alpha", "cl").unwrap(),
+            vec![[0.0, 0.1], [2.0, 0.3]]
+        );
+        let t = parse_measured("0\t0.1\n2\t0.3\n", "b.txt").unwrap();
+        assert_eq!(t.columns, ["column 1", "column 2"]);
+        assert_eq!(
+            t.points("alpha", "Cl").unwrap(),
+            vec![[0.0, 0.1], [2.0, 0.3]]
+        );
+        let t = parse_measured("a b\n1 2\n", "c.dat").unwrap();
+        assert_eq!(t.rows, vec![vec![1.0, 2.0]]);
+    }
+
+    #[test]
+    fn errors_name_the_problem_and_the_fix() {
+        assert!(parse_measured("", "x").unwrap_err().contains("no data"));
+        assert!(parse_measured("alpha\n1\n", "x")
+            .unwrap_err()
+            .contains("two columns"));
+        assert!(parse_measured("a,b\n", "x")
+            .unwrap_err()
+            .contains("no data lines"));
+        let e = parse_measured("a,b\n1,2\n3\n", "x").unwrap_err();
+        assert!(e.contains("line 3 has 1 values"), "{e}");
+        let e = parse_measured("a,b\n1,two\n", "x").unwrap_err();
+        assert!(e.contains("line 2") && e.contains("not a number"), "{e}");
+        let t = parse_measured("alpha,beta,CL\n1,0,0.1\n", "wt.csv").unwrap();
+        let e = t.points("alpha", "Cd").unwrap_err();
+        assert!(e.contains("wt.csv has no column named 'Cd'"), "{e}");
+        assert!(e.contains("alpha, beta, CL"), "{e}");
+    }
+
+    #[test]
+    fn interpolation_never_extrapolates() {
+        let p = [[0.0, 0.0], [2.0, 2.0]];
+        assert_eq!(interpolate(&p, 1.0), Some(1.0));
+        assert_eq!(interpolate(&p, 2.0), Some(2.0));
+        assert_eq!(interpolate(&p, 2.1), None);
+        assert_eq!(interpolate(&p, -0.1), None);
+        assert_eq!(interpolate(&[], 0.0), None);
+        assert_eq!(interpolate(&[[1.0, 5.0]], 1.0), Some(5.0));
+    }
+
+    #[test]
+    fn zero_measured_value_has_no_percent_and_csv_has_empty_cells() {
+        let s = Series {
+            name: "flap = 0, M = 0.3".into(),
+            points: vec![[0.0, 0.1], [4.0, 0.5]],
+        };
+        let rows = differences(&[s], &[[0.0, 0.0], [10.0, 1.0]]);
+        assert_eq!(rows[0].difference, Some(0.1));
+        assert_eq!(rows[0].percent, None);
+        let csv = differences_csv(&rows, "alpha", "Cl");
+        assert_eq!(
+            csv,
+            "series,alpha,measured Cl,CFD Cl,difference,difference %\n\
+             \"flap = 0, M = 0.3\",0,0,0.1,0.1,\n\
+             \"flap = 0, M = 0.3\",10,1,,,\n"
+        );
+    }
+}
