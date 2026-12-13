@@ -673,6 +673,8 @@ struct OrionApp {
     mesh_pick_note: Option<String>,
     /// UIX-35: the query panel's rows for the last pick no input was armed to take.
     mesh_query: Option<Vec<(String, String)>>,
+    /// MSH-41: the Mesh Workspace's mesh statistics section.
+    mesh_statistics: crate::screens::mesh_statistics::MeshStatistics,
     post_viewport: MeshViewport,
     show_about: bool,
     /// The About dialog has had its first frame (it takes focus once, when it opens).
@@ -1195,6 +1197,7 @@ impl OrionApp {
             mesh_pick_armed: None,
             mesh_pick_note: None,
             mesh_query: None,
+            mesh_statistics: Default::default(),
             post_viewport: MeshViewport::new(),
             show_about: false,
             about_focused: false,
@@ -4513,6 +4516,19 @@ impl OrionApp {
                 ui.label(note.as_str());
             }
             self.render_mesh_query(ui);
+            // MSH-41: histograms and percentiles of the mesh's quality, on demand.
+            let mesh_key = self
+                .mesh
+                .pick_topology()
+                .map(|t| std::sync::Arc::as_ptr(&t) as usize);
+            self.mesh_statistics.follow(mesh_key);
+            if populated && self.mesh_statistics.render(ui) {
+                let topology = self
+                    .mesh
+                    .pick_topology()
+                    .ok_or_else(|| "no mesh is loaded".to_string());
+                self.mesh_statistics.start(topology);
+            }
             if !outlines.is_empty() {
                 let names: Vec<&str> = outlines.iter().map(|(n, _)| n.as_str()).collect();
                 ui.label(format!("Drawn in the viewport: {}.", names.join(", ")));
