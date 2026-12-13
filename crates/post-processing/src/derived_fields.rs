@@ -1,5 +1,6 @@
 //! Derived quantities Post-Processing can display on top of the raw `U`/`p` fields:
-//! total pressure, vorticity, Q-criterion, wall shear stress, and y+. TOR-05-qfryvEN.
+//! Mach number, total pressure, vorticity, Q-criterion, wall shear stress, and y+.
+//! TOR-05-qfryvEN, PST-06.
 //!
 //! **Gradient approximation (Key Decision):** vorticity and Q-criterion need the velocity
 //! gradient tensor. Rather than a flux-based Green-Gauss reconstruction (which needs a face
@@ -242,6 +243,8 @@ pub struct WallFaceSample {
 /// a message naming why it is unavailable and what to do — never a silent default.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DerivedFields {
+    /// PST-06: local Mach number per cell, `|U| / sqrt(gamma R T)` (see `mach_numbers`).
+    pub mach: Result<Vec<f64>, String>,
     /// Kinematic total pressure per cell, m²/s².
     pub total_pressure: Result<Vec<f64>, String>,
     /// Vorticity magnitude per cell, 1/s.
@@ -265,6 +268,7 @@ pub fn compute_derived_fields(
     poly_mesh: &PolyMesh,
     fields: &ResultFields,
     nu: Option<f64>,
+    gas: Option<Result<IdealGas, String>>,
 ) -> DerivedFields {
     let n = poly_mesh.cell_centers.len();
     let u = fields.vector_values("U", n).ok_or_else(|| {
@@ -308,6 +312,7 @@ pub fn compute_derived_fields(
         .clone()
         .map(|js| js.into_iter().map(vorticity_magnitude).collect());
     let q_criterion = jacobians.map(|js| js.into_iter().map(q_criterion).collect());
+    let mach = u.clone().and_then(|u| mach_numbers(&u, fields, n, gas));
     let wall = u.and_then(|u| {
         let nu = nu.ok_or_else(|| NU_UNAVAILABLE.to_string())?;
         let mut samples = Vec::new();
@@ -339,10 +344,129 @@ pub fn compute_derived_fields(
         Ok(samples)
     });
     DerivedFields {
+        mach,
         total_pressure,
         vorticity,
         q_criterion,
         wall,
+    }
+}
+
+/// The universal gas constant, J/(kmol K) (OpenFOAM's `RR`).
+pub const UNIVERSAL_GAS_CONSTANT: f64 = 8_314.462_618;
+
+/// PST-06: a perfect gas's specific gas constant and ratio of specific heats, read from the
+/// case's thermophysical properties.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct IdealGas {
+    /// J/(kg K).
+    pub r: f64,
+    pub gamma: f64,
+}
+
+impl IdealGas {
+    /// The speed of sound at `t` kelvin, m/s.
+    pub fn speed_of_sound(&self, t: f64) -> f64 {
+        (self.gamma * self.r * t).sqrt()
+    }
+}
+
+/// The last number of the first entry named `key` (`molWeight 28.9;`, `Cp 1005;`).
+fn entry_value(cleaned: &str, key: &str) -> Option<f64> {
+    cleaned.split(';').find_map(|statement| {
+        let statement = statement.rsplit(['{', '}']).next().unwrap_or(statement);
+        let mut words = statement.split_whitespace();
+        if words.next()? != key {
+            return None;
+        }
+        words.last()?.parse().ok()
+    })
+}
+
+/// PST-06: the gas of a `constant/thermophysicalProperties` (or OpenFOAM 11
+/// `constant/physicalProperties`) text: `molWeight` and `Cp` (hConst) or `Cv` (eConst), so
+/// `R = RR / molWeight` and `gamma = Cp / (Cp - R)`. An error names what is missing.
+pub fn parse_ideal_gas(text: &str) -> Result<IdealGas, String> {
+    let cleaned = crate::poly_mesh::strip_comments(text);
+    let w = entry_value(&cleaned, "molWeight")
+        .filter(|w| *w > 0.0 && w.is_finite())
+        .ok_or("it has no positive molWeight")?;
+    let r = UNIVERSAL_GAS_CONSTANT / w;
+    let gamma = match (entry_value(&cleaned, "Cp"), entry_value(&cleaned, "Cv")) {
+        (Some(cp), _) if cp > r && cp.is_finite() => cp / (cp - r),
+        (_, Some(cv)) if cv > 0.0 && cv.is_finite() => (cv + r) / cv,
+        _ => return Err("it has no Cp above R (or positive Cv)".into()),
+    };
+    Ok(IdealGas { r, gamma })
+}
+
+/// PST-06: reads the case's gas. `None` when the case has no thermophysical properties (an
+/// incompressible case); `Some(Err)` when the file is there but does not give a perfect gas.
+pub fn read_case_ideal_gas(case_dir: &std::path::Path) -> Option<Result<IdealGas, String>> {
+    let mut found = None;
+    for file in [
+        "constant/thermophysicalProperties",
+        "constant/physicalProperties",
+    ] {
+        let Ok(text) = std::fs::read_to_string(case_dir.join(file)) else {
+            continue;
+        };
+        match parse_ideal_gas(&text) {
+            Ok(gas) => return Some(Ok(gas)),
+            // OpenFOAM 11 keeps an incompressible case's nu in physicalProperties too.
+            Err(e) if text.contains("thermoType") => found = Some(Err(format!("{file}: {e}"))),
+            Err(_) => {}
+        }
+    }
+    found
+}
+
+/// PST-06: local Mach number per cell. With a temperature field `T` (K) and the case's gas:
+/// `|U| / sqrt(gamma R T)`; otherwise a Mach field `Ma` the solver wrote is shown as written.
+/// An incompressible case (no `T`, no `Ma`) has no speed of sound: the error says so.
+pub fn mach_numbers(
+    u: &[[f64; 3]],
+    fields: &ResultFields,
+    n: usize,
+    gas: Option<Result<IdealGas, String>>,
+) -> Result<Vec<f64>, String> {
+    let t = fields.scalar_values("T", n);
+    match (t, gas) {
+        (Some(t), Some(Ok(gas))) => u
+            .iter()
+            .zip(&t)
+            .enumerate()
+            .map(|(cell, (u, t))| {
+                if *t > 0.0 && t.is_finite() {
+                    Ok((u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt() / gas.speed_of_sound(*t))
+                } else {
+                    Err(format!(
+                        "unavailable: T is {t} K in cell {cell}, not a positive temperature. \
+                         Re-run the solver to completion, then click Reload Results."
+                    ))
+                }
+            })
+            .collect(),
+        (t, gas) => {
+            if let Some(ma) = fields.scalar_values("Ma", n) {
+                return Ok(ma);
+            }
+            Err(match (t, gas) {
+                (Some(_), Some(Err(e))) => format!(
+                    "unavailable: the gas could not be read ({e}). Give the mixture's \
+                     molWeight and Cp (or Cv) in constant/thermophysicalProperties, then click \
+                     Reload Results."
+                ),
+                (Some(_), _) => "unavailable: the case has T but no \
+                     constant/thermophysicalProperties giving molWeight and Cp. Add them, then \
+                     click Reload Results."
+                    .to_string(),
+                (None, _) => "unavailable: this case has no temperature field T, so it has no \
+                     speed of sound (an incompressible solver). Mach number needs a \
+                     compressible solver such as rhoSimpleFoam."
+                    .to_string(),
+            })
+        }
     }
 }
 
@@ -470,6 +594,68 @@ pub fn wall_shear_and_y_plus(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// PST-06: Mach number on the 10-cell fixture equals the hand calculation within 0.1 %.
+    #[test]
+    fn test_pst_06_mach_number_matches_a_hand_calculation_on_ten_cells() {
+        use crate::field_reader::{FieldData, FieldValue};
+        let air =
+            "thermoType { type hePsiThermo; }\nmixture\n{\n    specie { molWeight 28.96; }\n    \
+                   thermodynamics { Cp 1004.5; Hf 0; }\n}\n";
+        let gas = parse_ideal_gas(air).unwrap();
+        let (_, u) = rotation_grid_fixture(30.0);
+        let t: Vec<f64> = (0..10).map(|i| 250.0 + 10.0 * i as f64).collect();
+        let mut fields = ResultFields::default();
+        fields.fields.insert(
+            "T".into(),
+            FieldData::NonUniform(t.iter().map(|v| FieldValue::Scalar(*v)).collect()),
+        );
+        let ma = mach_numbers(&u, &fields, 10, Some(Ok(gas))).unwrap();
+        for i in 0..10 {
+            // By hand: R = 8314.462618 / 28.96 = 287.1016; gamma = 1004.5 / (1004.5 - R).
+            let r = 8314.462618 / 28.96;
+            let gamma = 1004.5 / (1004.5 - r);
+            let speed = (u[i][0].powi(2) + u[i][1].powi(2)).sqrt();
+            let expected = speed / (gamma * r * t[i]).sqrt();
+            assert!(
+                ((ma[i] - expected) / expected).abs() < 1e-3,
+                "cell {i}: {} vs {expected}",
+                ma[i]
+            );
+        }
+        // One cell by hand: cell 0 centre (0.5, 0.5): |U| = 30 * sqrt(0.5) = 21.2132; T = 250 K;
+        // a = sqrt(1.40000 * 287.1016 * 250) = 317.03; Ma = 0.066912.
+        assert!((ma[0] - 0.066912).abs() / 0.066912 < 1e-3, "{}", ma[0]);
+    }
+
+    #[test]
+    fn test_pst_06_mach_without_temperature_says_why() {
+        let (_, u) = rotation_grid_fixture(1.0);
+        let fields = ResultFields::default();
+        let e = mach_numbers(&u, &fields, 10, None).unwrap_err();
+        assert!(e.contains("no temperature field T"), "{e}");
+        let mut with_ma = ResultFields::default();
+        with_ma.fields.insert(
+            "Ma".into(),
+            crate::field_reader::FieldData::Uniform(crate::field_reader::FieldValue::Scalar(0.3)),
+        );
+        assert_eq!(mach_numbers(&u, &with_ma, 10, None).unwrap(), vec![0.3; 10]);
+    }
+
+    #[test]
+    fn test_pst_06_gas_from_cv_and_missing_entries() {
+        let g = parse_ideal_gas("molWeight 28.9; Cv 717.5;").unwrap();
+        assert!((g.gamma - (717.5 + g.r) / 717.5).abs() < 1e-12);
+        assert!(parse_ideal_gas("Cp 1005;")
+            .unwrap_err()
+            .contains("molWeight"));
+        assert!(parse_ideal_gas("molWeight 28.9;")
+            .unwrap_err()
+            .contains("Cp"));
+        // Comments are ignored.
+        let g = parse_ideal_gas("// Cp 1;\nmolWeight 28.96; Cp 1004.5;").unwrap();
+        assert!((g.gamma - 1.4).abs() < 1e-3);
+    }
 
     #[test]
     fn test_total_pressure_adds_dynamic_head_to_kinematic_static_pressure() {

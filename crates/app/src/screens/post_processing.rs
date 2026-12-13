@@ -80,6 +80,7 @@ pub const FORCE_EMPTY_TEXT: &str = "No wall patches in this case: the Force Brea
 /// jNF7Dy7 already reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DerivedField {
+    Mach,
     TotalPressure,
     Vorticity,
     QCriterion,
@@ -88,7 +89,8 @@ pub enum DerivedField {
 }
 
 impl DerivedField {
-    pub const ALL: [DerivedField; 5] = [
+    pub const ALL: [DerivedField; 6] = [
+        DerivedField::Mach,
         DerivedField::TotalPressure,
         DerivedField::Vorticity,
         DerivedField::QCriterion,
@@ -98,6 +100,7 @@ impl DerivedField {
 
     pub fn label(&self) -> &'static str {
         match self {
+            DerivedField::Mach => "Mach number",
             DerivedField::TotalPressure => "Total pressure",
             DerivedField::Vorticity => "Vorticity",
             DerivedField::QCriterion => "Q-criterion",
@@ -112,7 +115,7 @@ impl DerivedField {
             DerivedField::TotalPressure | DerivedField::WallShearStress => "m²/s²",
             DerivedField::Vorticity => "1/s",
             DerivedField::QCriterion => "1/s²",
-            DerivedField::YPlus => "",
+            DerivedField::YPlus | DerivedField::Mach => "",
         }
     }
 
@@ -1325,6 +1328,7 @@ impl PostProcessing {
             .as_ref()
             .ok_or_else(|| "no case is loaded".to_string())?;
         let values = match field {
+            DerivedField::Mach => &derived.mach,
             DerivedField::TotalPressure => &derived.total_pressure,
             DerivedField::Vorticity => &derived.vorticity,
             DerivedField::QCriterion => &derived.q_criterion,
@@ -3018,11 +3022,12 @@ mod tests {
         assert_eq!(screen.cell_count(), 10);
         assert_eq!(screen.nu, Some(NU));
 
-        // TOR-05-qfryvEN: exactly these five names are listed.
+        // TOR-05-qfryvEN, PST-06: exactly these six names are listed.
         let labels: Vec<&str> = DerivedField::ALL.iter().map(|f| f.label()).collect();
         assert_eq!(
             labels,
             vec![
+                "Mach number",
                 "Total pressure",
                 "Vorticity",
                 "Q-criterion",

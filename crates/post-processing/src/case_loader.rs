@@ -199,7 +199,8 @@ pub fn load_case(case_dir: &Path, cancel: &AtomicBool) -> Result<LoadedCase, Cas
 
     check(cancel)?;
     let nu = crate::derived_fields::read_case_kinematic_viscosity(case_dir);
-    let derived = crate::derived_fields::compute_derived_fields(&poly_mesh, &fields, nu);
+    let gas = crate::derived_fields::read_case_ideal_gas(case_dir);
+    let derived = crate::derived_fields::compute_derived_fields(&poly_mesh, &fields, nu, gas);
 
     check(cancel)?;
     let wall_patches: Vec<String> = poly_mesh.wall_faces.keys().cloned().collect();
