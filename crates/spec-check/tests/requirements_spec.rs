@@ -9,6 +9,6 @@ fn test_ver11_requirements_specification_is_clean() {
     let report = spec_check::check(&text);
     let problems: Vec<String> = report.problems.iter().map(|p| p.to_string()).collect();
     assert!(problems.is_empty(), "{}", problems.join("\n"));
-    // Every requirement table was read (the traceability table counts 364).
-    assert_eq!(report.requirements.len(), 364);
+    // Every requirement table was read (the traceability table counts 379).
+    assert_eq!(report.requirements.len(), 379);
 }

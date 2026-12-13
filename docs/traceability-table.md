@@ -409,7 +409,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-40 | P1  | 7   | S    | Scripted monitor removal, scale-change test on 100 and 150 percent monitors | Not started |
 | UIX-41 | P1  | 1   | S    | Source scan, test-language audit of 20 screens, non-ASCII path run          | Not started |
 
-## 6. Advanced, Numerical, Integration, and Verification Requirements (ADV, NUM, INT, VER)
+## 6. Advanced, Numerical, Integration, Verification, and Standards Requirements (ADV, NUM, INT, VER, MIL)
 
 ### 6.1 Advanced Physics (ADV)
 
@@ -539,9 +539,29 @@ A row with two codes, for example I+S, needs both tests to pass.
 | VER-23 | P1  | 9   | S    | 10 scripted updates, with and without an active run                                   | Not started |
 | VER-24 | P2  | 9   | S    | Test feed of 5 stable and 5 preview releases                                          | Not started |
 
+### 6.5 Military Standards Alignment (MIL)
+
+| ID     | Pri | Ph  | Test | Reference case                                     | Status      |
+|--------|-----|-----|------|----------------------------------------------------|-------------|
+| MIL-01 | P1  | 6   | S    | pitzDaily mesh study V&V report                    | Not started |
+| MIL-02 | P1  | 6   | S    | Study with 3 criteria, 1 set to fail               | Not started |
+| MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | Not started |
+| MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | Not started |
+| MIL-05 | P1  | 6   | U    | Steady RANS run with a symmetry plane              | Not started |
+| MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | Not started |
+| MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | Not started |
+| MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Not started |
+| MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Not started |
+| MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | Not started |
+| MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | Not started |
+| MIL-12 | P1  | 6   | U    | Exported study table                               | Not started |
+| MIL-13 | P1  | 9   | A    | Hazard log review                                  | Not started |
+| MIL-14 | P1  | 9   | A    | Release package                                    | Not started |
+| MIL-15 | P2  | 9   | S    | Standard-user install, file-system monitor         | Not started |
+
 ## 7. Coverage Summary
 
-The table traces 364 requirements: 190 at P0, 144 at P1, and 30 at P2. Each ID appears once, and the count per section matches the specification. A script shall repeat this count on each change to the specification, as part of VER-11.
+The table traces 379 requirements: 190 at P0, 157 at P1, and 32 at P2. Each ID appears once, and the count per section matches the specification. A script shall repeat this count on each change to the specification, as part of VER-11.
 
 ### 7.1 Requirements per Phase and Priority
 
@@ -550,15 +570,15 @@ The table traces 364 requirements: 190 at P0, 144 at P1, and 30 at P2. Each ID a
 | 0     | Toolchain and walking skeleton                           | 8       | 2       | 0      | 10      |
 | 1     | Foundation                                               | 26      | 10      | 0      | 36      |
 | 2     | First run pipeline                                       | 47      | 4       | 0      | 51      |
-| 3     | Reliability, history, and queue                          | 16      | 10      | 0      | 26      |
-| 4     | Solver families                                          | 19      | 7       | 0      | 26      |
+| 3     | Reliability, history, and queue                          | 16      | 11      | 0      | 27      |
+| 4     | Solver families                                          | 19      | 7       | 1      | 27      |
 | 5     | Advanced meshing                                         | 10      | 11      | 1      | 22      |
-| 6     | Studies and numerical trust                              | 20      | 17      | 3      | 40      |
-| 7     | Visualization and post-processing                        | 17      | 22      | 3      | 42      |
+| 6     | Studies and numerical trust                              | 20      | 23      | 3      | 46      |
+| 7     | Visualization and post-processing                        | 17      | 24      | 3      | 44      |
 | 8a    | Internal flow, subsonic, rotors, scripting, formats, HPC | 7       | 25      | 6      | 38      |
-| 8b    | Hypersonic, moving bodies, coupling, specialist physics  | 1       | 12      | 9      | 22      |
-| 9     | Release hardening                                        | 19      | 24      | 8      | 51      |
-|       | **Total**                                                | **190** | **144** | **30** | **364** |
+| 8b    | Hypersonic, moving bodies, coupling, specialist physics  | 1       | 13      | 9      | 23      |
+| 9     | Release hardening                                        | 19      | 27      | 9      | 55      |
+|       | **Total**                                                | **190** | **157** | **32** | **379** |
 
 All 190 P0 requirements are done by the end of Phase 9, which is the release 1.0 gate in the implementation plan. Phase 2 holds the most P0 work, with 47 requirements, so it is the phase most likely to run late.
 
