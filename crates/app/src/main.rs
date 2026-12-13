@@ -28,6 +28,10 @@ fn main() {
             logging::init();
             std::process::exit(cli::export_case(&case, &dest));
         }
+        Some(Command::MergeStudies { first, second, out }) => {
+            logging::init();
+            std::process::exit(cli::merge_studies(&first, &second, &out));
+        }
         Some(Command::ExportPolar { cases, out }) => {
             logging::init();
             std::process::exit(cli::export_polar(&cases, &out));

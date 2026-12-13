@@ -497,7 +497,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-10 | P1  | 8a  | S    | Exported CGNS and VTK in ParaView     | Not started |
 | INT-11 | P2  | 8b  | V    | Reference compressible case in SU2    | Not started |
 | INT-12 | P2  | 8b  | S    | Optimizer with 20 evaluations         | Not started |
-| INT-13 | P1  | 6   | U    | Two merged studies                    | In progress |
+| INT-13 | P1  | 6   | U    | Two merged studies                    | Passing     |
 | INT-14 | P2  | 8b  | V    | Held-out surrogate case               | Not started |
 | INT-15 | P1  | 8a  | S    | Test cluster                          | Not started |
 | INT-16 | P2  | 8a  | S    | Container image run                   | Not started |

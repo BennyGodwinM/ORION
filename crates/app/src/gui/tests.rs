@@ -17226,6 +17226,66 @@ fn test_pst_15_study_results_table_sorts_by_lift() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// INT-13 — Given a study with results and another study's exported table that repeats one of
+/// its settings, When Merge with another study (CSV)… is pressed and the files chosen, Then the
+/// merged file has one row per setting (no duplicate rows) and the note counts the duplicate.
+#[test]
+fn test_int_13_merge_with_another_study_writes_one_table() {
+    let (dir, mut app, ctx) = parameters_app("int13-merge");
+    let study = dir.join("Study.study");
+    for i in 0..3usize {
+        let case = study.join(format!("case-{:03}", i + 1));
+        std::fs::create_dir_all(case.join("postProcessing/fc/0")).unwrap();
+        std::fs::write(
+            case.join(crate::study_run::CASE_RECORD),
+            format!(
+                r#"{{"label":"alpha = {}","parameters":{{"alpha":{}.0}}}}"#,
+                i * 4,
+                i * 4
+            ),
+        )
+        .unwrap();
+        std::fs::write(
+            case.join("postProcessing/fc/0/forceCoeffs.dat"),
+            format!("# Time Cd Cl\n500 0.0{} 0.{}\n", i + 1, i * 4),
+        )
+        .unwrap();
+    }
+    let other = dir.join("wing-b.csv");
+    std::fs::write(
+        &other,
+        "case,settings,alpha,time,Cd,Cl,status\n\
+         case-001,alpha = 8,8,600,0.031,0.81,ok\n\
+         case-002,alpha = 12,12,600,0.05,1.1,ok\n",
+    )
+    .unwrap();
+    let out = dir.join("merged.csv");
+    let (o, t) = (other.clone(), out.clone());
+    app.study_csv_open_dialog = Box::new(move |_| Some(o.clone()));
+    app.study_csv_dialog = Box::new(move |name| {
+        assert_eq!(name, "study-results-merged.csv");
+        Some(t.clone())
+    });
+    let label = crate::screens::study_results::MERGE_LABEL;
+    let output = frames_until_visible(&ctx, &mut app, &["3 of 3 cases have results", label]);
+    click(&ctx, &mut app, &output, label);
+    let _ = frames_until_visible(
+        &ctx,
+        &mut app,
+        &["Merged 4 rows into merged.csv; 1 duplicate row was left out."],
+    );
+    let text = std::fs::read_to_string(&out).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[0], "study,case,settings,alpha,time,Cd,Cl,status");
+    assert_eq!(lines.len(), 5, "{text}");
+    assert_eq!(lines[1], "Study,case-001,alpha = 0,0,500,0.01,0.0,ok");
+    // alpha 8: both studies have it; the newer table's row is kept.
+    assert_eq!(lines[3], "wing-b,case-001,alpha = 8,8,600,0.031,0.81,ok");
+    assert_eq!(lines[4], "wing-b,case-002,alpha = 12,12,600,0.05,1.1,ok");
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Presses Run study and runs frames until the study's copy has ended.
 fn run_study_and_wait(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
     let output = frames_until_visible(ctx, app, &["Run study"]);
