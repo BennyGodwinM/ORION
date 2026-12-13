@@ -718,12 +718,24 @@ fn fv_schemes_text(state: &WizardState) -> String {
          divSchemes\n{{\n    default none;\n    div(phi,U) {div};\n{turbulence_div}    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n}}\n\n\
          laplacianSchemes\n{{\n    default {laplacian};\n}}\n\n\
          interpolationSchemes\n{{\n    default linear;\n}}\n\n\
-         snGradSchemes\n{{\n    default corrected;\n}}\n\n\
+         snGradSchemes\n{{\n    default {sn_grad};\n}}\n\n\
          wallDist\n{{\n    method meshWave;\n}}\n",
         header = foam_file_header("dictionary", "fvSchemes"),
         grad = state.schemes.grad_scheme.trim(),
         laplacian = state.schemes.laplacian_scheme.trim(),
+        sn_grad = sn_grad_scheme(&state.schemes.laplacian_scheme),
     )
+}
+
+/// PHY-18: the surface-normal gradient scheme that matches the Laplacian's non-orthogonal
+/// correction (`Gauss linear limited corrected 0.5` → `limited corrected 0.5`), so the two
+/// agree; `corrected` for a Laplacian that is not `Gauss linear <correction>`.
+fn sn_grad_scheme(laplacian: &str) -> String {
+    let words: Vec<&str> = laplacian.split_whitespace().collect();
+    match words.as_slice() {
+        ["Gauss", "linear", rest @ ..] if !rest.is_empty() => rest.join(" "),
+        _ => "corrected".to_string(),
+    }
 }
 
 /// `fvSolution`'s `residualControl` criteria, which OpenFOAM applies to each field's *Initial*
@@ -3088,5 +3100,17 @@ mod tests {
         assert_eq!(text, "startFrom latestTime;\n");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PHY-18: snGradSchemes follows the Laplacian's correction.
+    #[test]
+    fn test_phy_18_sn_grad_matches_the_laplacian_correction() {
+        assert_eq!(sn_grad_scheme("Gauss linear corrected"), "corrected");
+        assert_eq!(
+            sn_grad_scheme("Gauss linear limited corrected 0.5"),
+            "limited corrected 0.5"
+        );
+        assert_eq!(sn_grad_scheme(" Gauss  linear uncorrected "), "uncorrected");
+        assert_eq!(sn_grad_scheme("Gauss harmonic corrected"), "corrected");
     }
 }

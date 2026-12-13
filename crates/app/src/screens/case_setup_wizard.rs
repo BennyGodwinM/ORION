@@ -14,8 +14,8 @@
 use case_writer::units::{LengthUnit, UnitSystem};
 use case_writer::wizard_state::{
     depends_on_inflow_patch, BoundaryField, ErrorLocation, FieldError, FieldId, MeshPatch,
-    PatchAssignment, PatchRole, SchemeDefaults, SolverControls, SolverFamily, TurbulenceModel,
-    WallTreatment, WizardState, UNASSIGNED_ROLE, WALL_TREATMENT_FIELD,
+    PatchAssignment, PatchRole, SchemeDefaults, SchemePreset, SolverControls, SolverFamily,
+    TurbulenceModel, WallTreatment, WizardState, UNASSIGNED_ROLE, WALL_TREATMENT_FIELD,
 };
 use change_history::{ChangeEntry, FieldChange};
 use geometry::patch::PatchSet;
@@ -1092,6 +1092,41 @@ impl CaseSetupWizard {
 
     fn render_numerics_step(&mut self, ui: &mut egui::Ui) {
         let errors = WizardStep::Numerics.errors(&self.wizard, self.length_unit);
+        // PHY-18: Robust / Balanced / Accurate fill the three scheme fields; editing any of
+        // them afterwards shows Custom.
+        let family = self
+            .wizard
+            .solver_family
+            .unwrap_or(SolverFamily::SteadyIncompressibleRans);
+        let current = self.wizard.schemes.preset(family);
+        let label = ui.label("Scheme preset");
+        let mut picked = None;
+        egui::ComboBox::from_id_source("case_setup_scheme_preset")
+            .selected_text(current.map(|p| p.label()).unwrap_or("Custom"))
+            .show_ui(ui, |ui| {
+                for preset in SchemePreset::ALL {
+                    if crate::widgets::selectable::selectable_label(
+                        ui,
+                        current == Some(preset),
+                        preset.label(),
+                    )
+                    .clicked()
+                    {
+                        picked = Some(preset);
+                    }
+                }
+            })
+            .response
+            .labelled_by(label.id);
+        ui.label(
+            current
+                .map(|p| p.description())
+                .unwrap_or("Custom schemes: your own entries below."),
+        );
+        if let Some(preset) = picked.filter(|p| Some(*p) != current) {
+            self.wizard.schemes.apply_preset(preset, family);
+            self.commit_requested = true;
+        }
         for (id, label) in [
             (FieldId::DivScheme, "Divergence scheme"),
             (FieldId::GradScheme, "Gradient scheme"),
@@ -2287,6 +2322,60 @@ mod tests {
     /// scale show their visible declared defaults), When the user clicks "Solve" without
     /// changing the scheme defaults, Then the written case uses the wizard's declared default
     /// schemes and turbulence model — plus nu = 1.5e-5 and the 0.07 × chord length scale.
+    /// PHY-18: the Numerics step's scheme preset starts at Robust (the defaults), picking
+    /// Balanced fills the three scheme fields, an edit shows Custom, and Solve writes the
+    /// preset's schemes into fvSchemes.
+    #[test]
+    fn test_phy_18_scheme_preset_fills_fields_and_solve_writes_them() {
+        let dir = meshed_case_dir("phy18");
+        let mut h = Harness::new(CaseSetupWizard::default(), dir.clone());
+        h.chord_m = Some(0.2);
+        h.click_text("Select a solver family");
+        h.click_text("Steady incompressible RANS (simpleFoam)");
+        h.click_text("—");
+        h.click_text("Freestream");
+        h.click_text("Next");
+        h.type_into(inlet_velocity_field_id(), "20");
+        h.type_into(field_id(FieldId::TurbulenceIntensity), "5");
+        let output = h.click_text("Next");
+        assert_eq!(h.wizard.current_step(), WizardStep::Numerics);
+        let shown = text_list(&output);
+        assert!(shown.contains(&"Robust".to_string()), "{shown:?}");
+        assert!(shown.contains(&SchemePreset::Robust.description().to_string()));
+
+        h.click_text("Robust");
+        let output = h.click_text("Balanced");
+        let (div, grad, laplacian) =
+            SchemePreset::Balanced.schemes(SolverFamily::SteadyIncompressibleRans);
+        assert_eq!(h.wizard.wizard.schemes.div_scheme, div);
+        assert_eq!(h.wizard.wizard.schemes.grad_scheme, grad);
+        assert_eq!(h.wizard.wizard.schemes.laplacian_scheme, laplacian);
+        assert!(text_list(&output).contains(&SchemePreset::Balanced.description().to_string()));
+
+        h.click_text("Next");
+        h.click_text("Solve");
+        assert!(h.wizard.solved, "{:?}", h.wizard.error_messages);
+        let fv_schemes = std::fs::read_to_string(dir.join("system/fvSchemes")).unwrap();
+        assert!(
+            fv_schemes.contains("div(phi,U) bounded Gauss linearUpwind grad(U);"),
+            "{fv_schemes}"
+        );
+        assert!(fv_schemes.contains("default cellLimited Gauss linear 1;"));
+        assert!(fv_schemes.contains("default Gauss linear limited corrected 0.5;"));
+        case_writer::dict_syntax::check(&fv_schemes).expect("valid dictionary");
+    }
+
+    /// PHY-18: editing a scheme field after picking a preset shows Custom.
+    #[test]
+    fn test_phy_18_editing_a_scheme_shows_custom() {
+        let mut schemes = SchemeDefaults::default();
+        let family = SolverFamily::SteadyIncompressibleRans;
+        schemes.apply_preset(SchemePreset::Accurate, family);
+        assert_eq!(schemes.preset(family), Some(SchemePreset::Accurate));
+        schemes.div_scheme = "Gauss vanLeer".into();
+        assert_eq!(schemes.preset(family), None);
+    }
+
     #[test]
     fn test_tor_03_ikdrvs2_solve_with_untouched_defaults_writes_declared_defaults() {
         use case_writer::wizard_state::{

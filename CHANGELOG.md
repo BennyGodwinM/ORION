@@ -17,6 +17,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- PHY-18: scheme presets (Robust, Balanced, Accurate) on the Case Setup Numerics step. A preset
+  fills the divergence, gradient and Laplacian fields, which stay editable (an edit shows
+  Custom). Robust is the old default. snGradSchemes now follows the Laplacian's non-orthogonal
+  correction. Each preset converges OpenFOAM 11's pitzDailySteady.
 - `orion export-polar <cases> --out <dir>`: the CFD drag polar of a set of finished cases
   (one per angle of attack) as `polar.csv`, `polar.json` and `aero_cfd.toml`, the `[aero_cfd]`
   table AVIDES sizes with. Wind-axis CL/CD/Cm averaged over the last 50 samples, a settled
