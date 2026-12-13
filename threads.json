@@ -2,7 +2,42 @@
  {
   "title": "Publish project Gantt chart on GitHub Pages",
   "state": "working",
-  "updated": "2026-12-13T07:43:00Z"
+  "updated": "2026-12-13T08:12:06Z"
+ },
+ {
+  "title": "Update ORION repo description like ALDER",
+  "state": "blocked",
+  "updated": "2026-12-13T08:11:33Z"
+ },
+ {
+  "title": "Advance ORION roadmap overnight",
+  "state": "working",
+  "updated": "2026-12-13T08:11:15Z"
+ },
+ {
+  "title": "Maintain cross-project contracts file",
+  "state": "review_ready",
+  "updated": "2026-12-13T08:04:56Z"
+ },
+ {
+  "title": "Rewrite README with status and schedule",
+  "state": "done",
+  "updated": "2026-12-13T08:04:43Z"
+ },
+ {
+  "title": "Design an ORION logo",
+  "state": "done",
+  "updated": "2026-12-13T08:03:20Z"
+ },
+ {
+  "title": "Restyle ORION UI like AVIDES",
+  "state": "done",
+  "updated": "2026-12-13T07:49:07Z"
+ },
+ {
+  "title": "Rebrand StokesFOAM to ORION",
+  "state": "done",
+  "updated": "2026-12-13T07:46:45Z"
  },
  {
   "title": "Check OpenFOAM tests without the PC",
@@ -33,20 +68,5 @@
   "title": "Check merge state of overnight PRs",
   "state": "done",
   "updated": "2026-12-11T14:58:57Z"
- },
- {
-  "title": "Finish StokesFOAM code health fixes",
-  "state": "done",
-  "updated": "2026-12-11T14:50:22Z"
- },
- {
-  "title": "Close top MVP spec gaps",
-  "state": "review_ready",
-  "updated": "2026-12-11T14:44:47Z"
- },
- {
-  "title": "Find and fix StokesFOAM bugs and test gaps",
-  "state": "done",
-  "updated": "2026-12-11T14:35:04Z"
  }
 ]

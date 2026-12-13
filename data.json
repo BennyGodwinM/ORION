@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-13T07:44:37Z",
+ "generated": "2026-12-13T08:12:24Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "6a3257e",
+ "develop_sha": "c42b6a6",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -504,7 +504,7 @@
     "TOR-04-GAvLFt0",
     "TOR-04-3mOGcaL"
    ],
-   "description": "StokesFOAM can only drive one OpenFOAM installation today: the WSL2 distribution is hard-coded to \"Ubuntu\" and the environment file to OpenFOAM v2406's `etc/bashrc`, and `Wsl2Bridge::with_openfoam_bashrc` is never called. OpenFOAM 11 (RUN-04, issue #37) is therefore unreachable, and every error that tells the user to \"Open Settings > OpenFOAM\" points at a screen that does not exist (issue #48, TOR-01-zunCHHB). This epic adds Settings > OpenFOAM (S-07), which detects the WSL2 distributions and the OpenFOAM v2406 and OpenFOAM 11 installations in them (RUN-03), lets the user choose one \u2014 or add o",
+   "description": "ORION can only drive one OpenFOAM installation today: the WSL2 distribution is hard-coded to \"Ubuntu\" and the environment file to OpenFOAM v2406's `etc/bashrc`, and `Wsl2Bridge::with_openfoam_bashrc` is never called. OpenFOAM 11 (RUN-04, issue #37) is therefore unreachable, and every error that tells the user to \"Open Settings > OpenFOAM\" points at a screen that does not exist (issue #48, TOR-01-zunCHHB). This epic adds Settings > OpenFOAM (S-07), which detects the WSL2 distributions and the OpenFOAM v2406 and OpenFOAM 11 installations in them (RUN-03), lets the user choose one \u2014 or add one fr",
    "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-5VCJdAl-openfoam-settings.md",
    "issue": null,
    "prs": [
@@ -612,7 +612,7 @@
     "TOR-05-38fDxPS",
     "TOR-05-OmeMQqU"
    ],
-   "description": "Every force and moment StokesFOAM reports today rests on values the user never chose: the moment centre is fixed at (0 0 0) (`dict_writer::MOMENT_CENTRE`), `rhoInf` is 1, drag is +x, lift +y, pitch +z (`DRAG_DIR`, `LIFT_DIR`, `PITCH_AXIS`, `KINEMATIC_RHO_INF` in `crates/case-writer/src/dict_writer.rs`), and the reference length and area are taken in metres even in a millimetre project. These are silent defaults for physical parameters, which the project's numerical rules forbid (issue #39). Worse, OpenFOAM v2406 ignores a `pitchAxis` entry and uses lift \u00d7 drag (= \u2212z for the current axes), so t",
+   "description": "Every force and moment ORION reports today rests on values the user never chose: the moment centre is fixed at (0 0 0) (`dict_writer::MOMENT_CENTRE`), `rhoInf` is 1, drag is +x, lift +y, pitch +z (`DRAG_DIR`, `LIFT_DIR`, `PITCH_AXIS`, `KINEMATIC_RHO_INF` in `crates/case-writer/src/dict_writer.rs`), and the reference length and area are taken in metres even in a millimetre project. These are silent defaults for physical parameters, which the project's numerical rules forbid (issue #39). Worse, OpenFOAM v2406 ignores a `pitchAxis` entry and uses lift \u00d7 drag (= \u2212z for the current axes), so the li",
    "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-KkBQccl-force-moment-references.md",
    "issue": null,
    "prs": [
@@ -3182,6 +3182,96 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 224,
+   "title": "Rename StokesFOAM to ORION",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/224",
+   "created": "2026-12-13T07:46:04Z",
+   "merged": "2026-12-13T07:46:21Z",
+   "closed": "2026-12-13T07:46:21Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-m9ygwr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 225,
+   "title": "Restyle the UI to match AVIDES",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/225",
+   "created": "2026-12-13T07:48:15Z",
+   "merged": "2026-12-13T07:48:32Z",
+   "closed": "2026-12-13T07:48:32Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-2ksm1b",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 226,
+   "title": "Add the ORION logo and app icon",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/226",
+   "created": "2026-12-13T08:01:39Z",
+   "merged": "2026-12-13T08:03:00Z",
+   "closed": "2026-12-13T08:03:00Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-fp4nmb",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 227,
+   "title": "docs: comprehensive README with generated status and schedule",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/227",
+   "created": "2026-12-13T08:04:08Z",
+   "merged": "2026-12-13T08:04:18Z",
+   "closed": "2026-12-13T08:04:18Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-98s9u7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 228,
+   "title": "docs: cross-project contracts file (AVIDES, ALDER)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/228",
+   "created": "2026-12-13T08:04:22Z",
+   "merged": "2026-12-13T08:04:35Z",
+   "closed": "2026-12-13T08:04:35Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-6xrbmm",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 229,
+   "title": "Add INTERFACE-CONTRACT.md (maintained by interface-contracts)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/229",
+   "created": "2026-12-13T08:09:31Z",
+   "merged": null,
+   "closed": null,
+   "draft": false,
+   "base": "main",
+   "head": "claude/interface-contract-file",
+   "author": "BennyGodwinM",
+   "state": "open",
+   "kind": "mvp",
+   "landed": null
   }
  ],
  "issues": [
@@ -5427,8 +5517,8 @@
   "2026-11-22": 187,
   "2026-11-23": 192,
   "2026-12-11": 99,
-  "2026-12-12": 14,
-  "2026-12-13": 1
+  "2026-12-12": 16,
+  "2026-12-13": 10
  },
  "annotations": [
   {
@@ -5471,7 +5561,42 @@
   {
    "title": "Publish project Gantt chart on GitHub Pages",
    "state": "working",
-   "updated": "2026-12-13T07:43:00Z"
+   "updated": "2026-12-13T08:12:06Z"
+  },
+  {
+   "title": "Update ORION repo description like ALDER",
+   "state": "blocked",
+   "updated": "2026-12-13T08:11:33Z"
+  },
+  {
+   "title": "Advance ORION roadmap overnight",
+   "state": "working",
+   "updated": "2026-12-13T08:11:15Z"
+  },
+  {
+   "title": "Maintain cross-project contracts file",
+   "state": "review_ready",
+   "updated": "2026-12-13T08:04:56Z"
+  },
+  {
+   "title": "Rewrite README with status and schedule",
+   "state": "done",
+   "updated": "2026-12-13T08:04:43Z"
+  },
+  {
+   "title": "Design an ORION logo",
+   "state": "done",
+   "updated": "2026-12-13T08:03:20Z"
+  },
+  {
+   "title": "Restyle ORION UI like AVIDES",
+   "state": "done",
+   "updated": "2026-12-13T07:49:07Z"
+  },
+  {
+   "title": "Rebrand StokesFOAM to ORION",
+   "state": "done",
+   "updated": "2026-12-13T07:46:45Z"
   },
   {
    "title": "Check OpenFOAM tests without the PC",
@@ -5502,21 +5627,6 @@
    "title": "Check merge state of overnight PRs",
    "state": "done",
    "updated": "2026-12-11T14:58:57Z"
-  },
-  {
-   "title": "Finish StokesFOAM code health fixes",
-   "state": "done",
-   "updated": "2026-12-11T14:50:22Z"
-  },
-  {
-   "title": "Close top MVP spec gaps",
-   "state": "review_ready",
-   "updated": "2026-12-11T14:44:47Z"
-  },
-  {
-   "title": "Find and fix StokesFOAM bugs and test gaps",
-   "state": "done",
-   "updated": "2026-12-11T14:35:04Z"
   }
  ]
 }
