@@ -1,0 +1,574 @@
+//! PHY-24: named parameters defined before meshing: flow conditions (velocity, Mach number,
+//! altitude), angles (alpha, beta, gamma) and control surface deflections (aileron, flap,
+//! elevator, rudder, gear). Each has a unit and a valid range, and may be set by an expression
+//! over the others (PHY-27).
+
+use crate::expr::{is_reserved, Expr};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// What a parameter is: fixes its unit and the widest range it may have.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ParameterKind {
+    Velocity,
+    Mach,
+    Altitude,
+    Alpha,
+    Beta,
+    Gamma,
+    Aileron,
+    Flap,
+    Elevator,
+    Rudder,
+    Gear,
+}
+
+/// The three groups PHY-24 names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ParameterGroup {
+    FlowCondition,
+    Angle,
+    ControlSurface,
+}
+
+impl ParameterGroup {
+    pub fn label(self) -> &'static str {
+        match self {
+            ParameterGroup::FlowCondition => "Flow condition",
+            ParameterGroup::Angle => "Angle",
+            ParameterGroup::ControlSurface => "Control surface deflection",
+        }
+    }
+}
+
+impl ParameterKind {
+    pub const ALL: [ParameterKind; 11] = [
+        ParameterKind::Velocity,
+        ParameterKind::Mach,
+        ParameterKind::Altitude,
+        ParameterKind::Alpha,
+        ParameterKind::Beta,
+        ParameterKind::Gamma,
+        ParameterKind::Aileron,
+        ParameterKind::Flap,
+        ParameterKind::Elevator,
+        ParameterKind::Rudder,
+        ParameterKind::Gear,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ParameterKind::Velocity => "Velocity",
+            ParameterKind::Mach => "Mach number",
+            ParameterKind::Altitude => "Altitude",
+            ParameterKind::Alpha => "Angle of attack (alpha)",
+            ParameterKind::Beta => "Sideslip (beta)",
+            ParameterKind::Gamma => "Roll (gamma)",
+            ParameterKind::Aileron => "Aileron deflection",
+            ParameterKind::Flap => "Flap deflection",
+            ParameterKind::Elevator => "Elevator deflection",
+            ParameterKind::Rudder => "Rudder deflection",
+            ParameterKind::Gear => "Gear deflection",
+        }
+    }
+
+    pub fn group(self) -> ParameterGroup {
+        match self {
+            ParameterKind::Velocity | ParameterKind::Mach | ParameterKind::Altitude => {
+                ParameterGroup::FlowCondition
+            }
+            ParameterKind::Alpha | ParameterKind::Beta | ParameterKind::Gamma => {
+                ParameterGroup::Angle
+            }
+            _ => ParameterGroup::ControlSurface,
+        }
+    }
+
+    /// The unit the value is in (SI; angles in degrees). Mach number has none.
+    pub fn unit(self) -> &'static str {
+        match self {
+            ParameterKind::Velocity => "m/s",
+            ParameterKind::Mach => "",
+            ParameterKind::Altitude => "m",
+            _ => "deg",
+        }
+    }
+
+    /// The widest valid range, inclusive. Altitude is the 1976 standard atmosphere's (PHY-15);
+    /// alpha and beta stay inside the case wizard's open +/-90 degrees.
+    pub fn limits(self) -> (f64, f64) {
+        match self {
+            ParameterKind::Velocity => (0.0, 10_000.0),
+            ParameterKind::Mach => (0.0, 30.0),
+            ParameterKind::Altitude => (0.0, 86_000.0),
+            ParameterKind::Alpha | ParameterKind::Beta => (-89.0, 89.0),
+            ParameterKind::Gamma => (-180.0, 180.0),
+            ParameterKind::Gear => (0.0, 120.0),
+            _ => (-90.0, 90.0),
+        }
+    }
+
+    /// The default range a new parameter of this kind gets.
+    pub fn default_range(self) -> (f64, f64) {
+        match self {
+            ParameterKind::Velocity => (0.0, 340.0),
+            ParameterKind::Mach => (0.0, 0.9),
+            ParameterKind::Altitude => (0.0, 12_000.0),
+            ParameterKind::Alpha => (-10.0, 20.0),
+            ParameterKind::Beta => (-15.0, 15.0),
+            ParameterKind::Gamma => (-180.0, 180.0),
+            ParameterKind::Gear => (0.0, 90.0),
+            _ => (-30.0, 30.0),
+        }
+    }
+
+    /// A value with its unit, as shown on screen: `25 m/s`, `0.8`, `5 deg`.
+    pub fn with_unit(self, value: f64) -> String {
+        let v = format_number(value);
+        match self.unit() {
+            "" => v,
+            unit => format!("{v} {unit}"),
+        }
+    }
+}
+
+/// A number without trailing zeros: 5, 0.25, 1e-6.
+pub fn format_number(value: f64) -> String {
+    if value == 0.0 {
+        return "0".to_string();
+    }
+    if value.abs() >= 1e-4 && value.abs() < 1e9 {
+        let s = format!("{value:.6}");
+        let s = s.trim_end_matches('0').trim_end_matches('.');
+        s.to_string()
+    } else {
+        format!("{value:e}")
+    }
+}
+
+/// One named parameter.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Parameter {
+    pub name: String,
+    pub kind: ParameterKind,
+    /// The value when no expression sets it.
+    pub value: f64,
+    /// The valid range, inclusive, inside the kind's limits.
+    pub min: f64,
+    pub max: f64,
+    /// PHY-27: an expression over other parameters that sets the value (`2 * trim`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expression: Option<String>,
+}
+
+impl Parameter {
+    /// A new parameter of `kind` at `value`, with the kind's default range widened to hold
+    /// `value` when needed (never past the kind's limits).
+    pub fn new(name: &str, kind: ParameterKind, value: f64) -> Parameter {
+        let (lo, hi) = kind.default_range();
+        let (lim_lo, lim_hi) = kind.limits();
+        Parameter {
+            name: name.trim().to_string(),
+            kind,
+            value,
+            min: lo.min(value).max(lim_lo),
+            max: hi.max(value).min(lim_hi),
+            expression: None,
+        }
+    }
+
+    pub fn unit(&self) -> &'static str {
+        self.kind.unit()
+    }
+
+    /// The valid range as shown on screen: `-10 to 20 deg`.
+    pub fn range_text(&self) -> String {
+        let unit = match self.unit() {
+            "" => String::new(),
+            u => format!(" {u}"),
+        };
+        format!(
+            "{} to {}{unit}",
+            format_number(self.min),
+            format_number(self.max)
+        )
+    }
+
+    /// Why `value` is not valid for this parameter (with the fix), or `None`.
+    pub fn value_problem(&self, value: f64) -> Option<String> {
+        if !value.is_finite() {
+            return Some(format!("{} must be a number.", self.name));
+        }
+        (value < self.min || value > self.max).then(|| {
+            format!(
+                "{} = {} is outside its range of {}. Enter a value in the range or widen the \
+                 range.",
+                self.name,
+                self.kind.with_unit(value),
+                self.range_text()
+            )
+        })
+    }
+}
+
+/// Why `name` cannot name a parameter, or `None`: a letter or `_` first, then letters, digits
+/// or `_`, at most 40 characters, and not a function name.
+pub fn name_problem(name: &str) -> Option<String> {
+    let name = name.trim();
+    let mut chars = name.chars();
+    let first_ok = chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
+    if name.is_empty() {
+        return Some("Enter a name for the parameter.".to_string());
+    }
+    if !first_ok || !chars.all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Some(format!(
+            "'{name}' is not a usable parameter name. Start with a letter and use only letters, \
+             digits and '_' (expressions read it by name)."
+        ));
+    }
+    if name.len() > 40 {
+        return Some("A parameter name can be at most 40 characters.".to_string());
+    }
+    if is_reserved(name) {
+        return Some(format!(
+            "'{name}' is the name of a function in expressions. Choose another name."
+        ));
+    }
+    None
+}
+
+/// The parameters of a project, in the order the user made them.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ParameterSet {
+    pub parameters: Vec<Parameter>,
+}
+
+impl ParameterSet {
+    pub fn get(&self, name: &str) -> Option<&Parameter> {
+        self.parameters.iter().find(|p| p.name == name)
+    }
+
+    pub fn get_mut(&mut self, name: &str) -> Option<&mut Parameter> {
+        self.parameters.iter_mut().find(|p| p.name == name)
+    }
+
+    /// Adds `parameter` after checking it (name, range, value, expression syntax). The error
+    /// names the problem and the fix; nothing is added on an error.
+    pub fn add(&mut self, parameter: Parameter) -> Result<(), String> {
+        let mut parameter = parameter;
+        parameter.name = parameter.name.trim().to_string();
+        if let Some(problem) = name_problem(&parameter.name) {
+            return Err(problem);
+        }
+        if self
+            .parameters
+            .iter()
+            .any(|p| p.name.eq_ignore_ascii_case(&parameter.name))
+        {
+            return Err(format!(
+                "A parameter named '{}' already exists. Choose another name.",
+                parameter.name
+            ));
+        }
+        check_one(&parameter)?;
+        self.parameters.push(parameter);
+        if let Err(e) = self.evaluate() {
+            self.parameters.pop();
+            return Err(e);
+        }
+        Ok(())
+    }
+
+    /// Removes the parameter named `name`. Refused while another parameter's expression reads
+    /// it (the error names those parameters).
+    pub fn remove(&mut self, name: &str) -> Result<Parameter, String> {
+        let readers: Vec<&str> = self
+            .parameters
+            .iter()
+            .filter(|p| {
+                p.expression
+                    .as_deref()
+                    .and_then(|e| Expr::parse(e).ok())
+                    .is_some_and(|e| e.names().contains(name))
+            })
+            .map(|p| p.name.as_str())
+            .collect();
+        if !readers.is_empty() {
+            return Err(format!(
+                "'{name}' is used in the expression of {}. Change that expression first.",
+                readers.join(", ")
+            ));
+        }
+        let index = self
+            .parameters
+            .iter()
+            .position(|p| p.name == name)
+            .ok_or_else(|| format!("There is no parameter named '{name}'."))?;
+        Ok(self.parameters.remove(index))
+    }
+
+    /// Every parameter's value, with expressions worked out in dependency order. Errors (with
+    /// the fix): a circular reference, naming the loop (`a -> b -> a`); an unknown name; a bad
+    /// expression; a result outside the parameter's range.
+    pub fn evaluate(&self) -> Result<BTreeMap<String, f64>, String> {
+        self.evaluate_with(&BTreeMap::new())
+    }
+
+    /// [`Self::evaluate`] with some parameters set to other values first (one case of a study):
+    /// an override replaces the parameter's own value; a parameter with an expression cannot be
+    /// overridden.
+    pub fn evaluate_with(
+        &self,
+        overrides: &BTreeMap<String, f64>,
+    ) -> Result<BTreeMap<String, f64>, String> {
+        for name in overrides.keys() {
+            let Some(p) = self.get(name) else {
+                return Err(format!("There is no parameter named '{name}'."));
+            };
+            if p.expression.is_some() {
+                return Err(format!(
+                    "{name} is set by its expression, so a study cannot vary it. Vary the \
+                     parameters it reads instead."
+                ));
+            }
+        }
+        let mut parsed: BTreeMap<&str, Expr> = BTreeMap::new();
+        for p in &self.parameters {
+            if let Some(text) = &p.expression {
+                let expr = Expr::parse(text)
+                    .map_err(|e| format!("The expression of {} is not valid: {e}.", p.name))?;
+                parsed.insert(p.name.as_str(), expr);
+            }
+        }
+        let mut values: BTreeMap<String, f64> = BTreeMap::new();
+        // Depth-first, with the path kept so a loop can be named in order.
+        fn visit(
+            set: &ParameterSet,
+            parsed: &BTreeMap<&str, Expr>,
+            overrides: &BTreeMap<String, f64>,
+            name: &str,
+            path: &mut Vec<String>,
+            values: &mut BTreeMap<String, f64>,
+        ) -> Result<f64, String> {
+            if let Some(v) = values.get(name) {
+                return Ok(*v);
+            }
+            if let Some(start) = path.iter().position(|n| n == name) {
+                let mut cycle: Vec<&str> = path[start..].iter().map(String::as_str).collect();
+                cycle.push(name);
+                return Err(format!(
+                    "The expressions refer to each other in a circle ({}). Replace one of them \
+                     with a value.",
+                    cycle.join(" -> ")
+                ));
+            }
+            let Some(p) = set.get(name) else {
+                return Err(format!(
+                    "An expression uses '{name}', but there is no parameter of that name. \
+                     Check the spelling or add the parameter."
+                ));
+            };
+            let value = match parsed.get(name) {
+                None => overrides.get(name).copied().unwrap_or(p.value),
+                Some(expr) => {
+                    path.push(name.to_string());
+                    let mut inputs = BTreeMap::new();
+                    for read in expr.names() {
+                        let v = visit(set, parsed, overrides, &read, path, values)?;
+                        inputs.insert(read, v);
+                    }
+                    path.pop();
+                    expr.eval(&|n| inputs.get(n).copied()).map_err(|e| {
+                        format!("The expression of {name} cannot be worked out: {e}.")
+                    })?
+                }
+            };
+            if let Some(problem) = p.value_problem(value) {
+                return Err(problem);
+            }
+            values.insert(name.to_string(), value);
+            Ok(value)
+        }
+        for p in &self.parameters {
+            visit(
+                self,
+                &parsed,
+                overrides,
+                &p.name,
+                &mut Vec::new(),
+                &mut values,
+            )?;
+        }
+        Ok(values)
+    }
+}
+
+/// The checks on one parameter on its own: range inside the kind's limits, min below max,
+/// value in range (when no expression sets it), expression syntax.
+fn check_one(p: &Parameter) -> Result<(), String> {
+    let (lo, hi) = p.kind.limits();
+    if !(p.min.is_finite() && p.max.is_finite()) || p.min >= p.max {
+        return Err(format!(
+            "The range of {} must have its lowest value below its highest.",
+            p.name
+        ));
+    }
+    if p.min < lo || p.max > hi {
+        return Err(format!(
+            "The range of {} goes past what a {} can be ({} to {}). Narrow the range.",
+            p.name,
+            p.kind.label().to_lowercase(),
+            p.kind.with_unit(lo),
+            p.kind.with_unit(hi)
+        ));
+    }
+    match &p.expression {
+        Some(text) => {
+            Expr::parse(text)
+                .map_err(|e| format!("The expression of {} is not valid: {e}.", p.name))?;
+        }
+        None => {
+            if let Some(problem) = p.value_problem(p.value) {
+                return Err(problem);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ten_mixed() -> ParameterSet {
+        let mut set = ParameterSet::default();
+        for (name, kind, value) in [
+            ("V", ParameterKind::Velocity, 60.0),
+            ("M", ParameterKind::Mach, 0.3),
+            ("h", ParameterKind::Altitude, 3000.0),
+            ("alpha", ParameterKind::Alpha, 4.0),
+            ("beta", ParameterKind::Beta, 0.0),
+            ("gamma", ParameterKind::Gamma, 0.0),
+            ("aileron", ParameterKind::Aileron, 5.0),
+            ("flap", ParameterKind::Flap, 20.0),
+            ("elevator", ParameterKind::Elevator, -3.0),
+            ("gear", ParameterKind::Gear, 90.0),
+        ] {
+            set.add(Parameter::new(name, kind, value)).unwrap();
+        }
+        set
+    }
+
+    /// PHY-24: 10 parameters of mixed types (flow conditions, angles, control surfaces) are
+    /// stored (serialized and read back unchanged), and each shows its unit and its valid range.
+    #[test]
+    fn test_phy_24_ten_mixed_parameters_are_stored_with_unit_and_range() {
+        let set = ten_mixed();
+        assert_eq!(set.parameters.len(), 10);
+        let groups: std::collections::BTreeSet<&str> = set
+            .parameters
+            .iter()
+            .map(|p| p.kind.group().label())
+            .collect();
+        assert_eq!(groups.len(), 3, "all three groups are used");
+        let json = serde_json::to_string(&set).unwrap();
+        let back: ParameterSet = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, set);
+        let expected = [
+            ("V", "m/s", "0 to 340 m/s"),
+            ("M", "", "0 to 0.9"),
+            ("h", "m", "0 to 12000 m"),
+            ("alpha", "deg", "-10 to 20 deg"),
+            ("beta", "deg", "-15 to 15 deg"),
+            ("gamma", "deg", "-180 to 180 deg"),
+            ("aileron", "deg", "-30 to 30 deg"),
+            ("flap", "deg", "-30 to 30 deg"),
+            ("elevator", "deg", "-30 to 30 deg"),
+            ("gear", "deg", "0 to 90 deg"),
+        ];
+        for (p, (name, unit, range)) in back.parameters.iter().zip(expected) {
+            assert_eq!(p.name, name);
+            assert_eq!(p.unit(), unit, "{name}");
+            assert_eq!(p.range_text(), range, "{name}");
+        }
+    }
+
+    /// PHY-24: a value outside the range, a range past the kind's limits, a bad or repeated
+    /// name are refused with the fix; nothing is added.
+    #[test]
+    fn test_phy_24_invalid_parameters_are_refused() {
+        let mut set = ten_mixed();
+        let mut p = Parameter::new("alpha2", ParameterKind::Alpha, 4.0);
+        p.value = 25.0;
+        let e = set.add(p).unwrap_err();
+        assert!(e.contains("outside its range of -10 to 20 deg"), "{e}");
+        let mut p = Parameter::new("alpha2", ParameterKind::Alpha, 4.0);
+        p.max = 120.0;
+        assert!(set.add(p).unwrap_err().contains("Narrow the range"));
+        for bad in ["", "2x", "a b", "sin", "pi"] {
+            assert!(set
+                .add(Parameter::new(bad, ParameterKind::Flap, 0.0))
+                .is_err());
+        }
+        let e = set
+            .add(Parameter::new("FLAP", ParameterKind::Flap, 0.0))
+            .unwrap_err();
+        assert!(e.contains("already exists"), "{e}");
+        assert_eq!(set.parameters.len(), 10);
+    }
+
+    /// PHY-27: the spec's example, flap = 2 * trim, is worked out from trim; a circular
+    /// reference is rejected with a message naming the loop, and is not added.
+    #[test]
+    fn test_phy_27_flap_is_twice_trim_and_circles_are_rejected() {
+        let mut set = ParameterSet::default();
+        set.add(Parameter::new("trim", ParameterKind::Elevator, 4.0))
+            .unwrap();
+        let mut flap = Parameter::new("flap", ParameterKind::Flap, 0.0);
+        flap.expression = Some("2 * trim".to_string());
+        set.add(flap).unwrap();
+        assert_eq!(set.evaluate().unwrap()["flap"], 8.0);
+        let overrides = BTreeMap::from([("trim".to_string(), -6.0)]);
+        assert_eq!(set.evaluate_with(&overrides).unwrap()["flap"], -12.0);
+
+        // trim2 = flap / 2 is fine; then flap's expression changed to read trim2 is a circle.
+        let mut t2 = Parameter::new("trim2", ParameterKind::Elevator, 0.0);
+        t2.expression = Some("flap / 2".to_string());
+        set.add(t2).unwrap();
+        set.get_mut("flap").unwrap().expression = Some("2 * trim2".to_string());
+        let e = set.evaluate().unwrap_err();
+        assert!(e.contains("circle (flap -> trim2 -> flap)"), "{e}");
+
+        // A self-reference is refused on add.
+        let mut set = ParameterSet::default();
+        let mut x = Parameter::new("x", ParameterKind::Flap, 0.0);
+        x.expression = Some("x + 1".to_string());
+        let e = set.add(x).unwrap_err();
+        assert!(e.contains("circle (x -> x)"), "{e}");
+        assert!(set.parameters.is_empty());
+    }
+
+    /// An expression result outside the parameter's range is refused, and a parameter read by
+    /// an expression cannot be removed.
+    #[test]
+    fn test_phy_27_expression_range_and_removal() {
+        let mut set = ParameterSet::default();
+        set.add(Parameter::new("trim", ParameterKind::Elevator, 4.0))
+            .unwrap();
+        let mut flap = Parameter::new("flap", ParameterKind::Flap, 0.0);
+        flap.expression = Some("10 * trim".to_string());
+        let e = set.add(flap).unwrap_err();
+        assert!(e.contains("flap = 40 deg is outside its range"), "{e}");
+        let mut flap = Parameter::new("flap", ParameterKind::Flap, 0.0);
+        flap.expression = Some("2 * trim".to_string());
+        set.add(flap).unwrap();
+        let e = set.remove("trim").unwrap_err();
+        assert!(e.contains("used in the expression of flap"), "{e}");
+        set.remove("flap").unwrap();
+        set.remove("trim").unwrap();
+        assert!(set.parameters.is_empty());
+    }
+}

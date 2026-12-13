@@ -4265,6 +4265,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "study"
+version = "0.1.0"
+dependencies = [
+ "case-writer",
+ "geometry",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "syn"
 version = "1.0.109"
 source = "registry+https://github.com/rust-lang/crates.io-index"
