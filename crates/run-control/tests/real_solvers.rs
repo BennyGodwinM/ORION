@@ -780,12 +780,16 @@ fn test_issue_101_real_stop_waits_for_the_solver_to_end_on_both_versions() {
         let at_stop = all_times(&case);
         std::thread::sleep(Duration::from_secs(15));
         assert_eq!(all_times(&case), at_stop, "{label}: written after Stopped");
-        let stopped_at: u32 = at_stop
-            .iter()
-            .flat_map(|(_, t)| t.iter())
-            .filter_map(|t| t.parse().ok())
-            .max()
-            .expect("times written");
+        assert!(
+            at_stop.iter().any(|(_, t)| !t.is_empty()),
+            "{label}: times written"
+        );
+        // The newest whole time: the SIGTERM can cut the newest one off mid-write (seen on
+        // OpenFOAM 11), and Resume then continues from the one before it.
+        let stopped_at: u32 = run_control::session::resume_time_in_processors(&case)
+            .expect("a whole time in the processor folders")
+            .parse()
+            .unwrap();
 
         // Resume at once: the old processor folders are archived (#79), the stopped run's last
         // time is rebuilt at the root, and the run continues from it.

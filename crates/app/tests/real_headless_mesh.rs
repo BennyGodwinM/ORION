@@ -254,7 +254,10 @@ fn real_headless_sweep_divides_mesh_cores_between_concurrent_cases() {
             .unwrap();
         let stderr = String::from_utf8_lossy(&out.stderr);
         eprintln!("{version}: {stderr}");
-        assert_eq!(out.status.code(), Some(0), "{version}: {stderr}");
+        // The coarse wing (2000 mm cells, level 1) meshes through but has no wing faces, so
+        // every case fails 'Named patches' and the sweep exits 1 (#92 review, TOR-04-dOtQK8Z).
+        // Only the core split is checked here.
+        assert_eq!(out.status.code(), Some(1), "{version}: {stderr}");
         assert_eq!(
             String::from_utf8_lossy(&out.stdout).lines().count(),
             4,

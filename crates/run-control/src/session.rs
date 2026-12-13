@@ -487,17 +487,105 @@ fn starts_from_latest_time(case_dir: &Path) -> bool {
 /// re-runs from its start time, or the folders hold nothing newer than the root (mesh-only
 /// leftovers, or a run that was reconstructed). Times below it stay in the archive
 /// (`archive_processor_dirs`), they are never rebuilt here.
+///
+/// Issue #101 (seen on the real OpenFOAM 11): a Stop's SIGTERM can land while the solver is
+/// writing a time, leaving it cut off in the processor folders, so reconstructing it fails. A
+/// time that is visibly incomplete (`processor_time_is_cut_off`) is passed over for the newest
+/// whole one before it; the cut-off one is archived with the rest, never deleted.
 pub fn resume_time_in_processors(case_dir: &Path) -> Option<String> {
-    let (value, name) = processor_dirs(case_dir)
-        .iter()
-        .flat_map(|p| time_dirs(p))
-        .max_by(|a, b| a.0.total_cmp(&b.0))?;
+    if !starts_from_latest_time(case_dir) {
+        return None;
+    }
+    let processors = processor_dirs(case_dir);
+    let mut times: Vec<(f64, String)> = processors.iter().flat_map(|p| time_dirs(p)).collect();
+    times.sort_by(|a, b| b.0.total_cmp(&a.0));
+    times.dedup_by(|a, b| a.1 == b.1);
     let root = time_dirs(case_dir)
         .into_iter()
         .map(|(v, _)| v)
         .max_by(f64::total_cmp);
-    (value > 0.0 && root.is_none_or(|root| value > root) && starts_from_latest_time(case_dir))
-        .then_some(name)
+    for (value, name) in &times {
+        if *value <= 0.0 || root.is_some_and(|root| *value <= root) {
+            return None;
+        }
+        if !processors
+            .iter()
+            .any(|p| processor_time_is_cut_off(p, name))
+        {
+            return Some(name.clone());
+        }
+    }
+    None
+}
+
+/// OpenFOAM's last line of every field file it finishes writing (ASCII and binary alike).
+const FOAM_END_DIVIDER: &str = "// ***";
+
+/// Issue #101: whether `processor/<time>` is visibly cut off by a solver stopped mid-write — a
+/// field file that has OpenFOAM's header but not its closing divider line, or fewer field files
+/// than the newest earlier time of the same processor folder holds. A time this cannot judge
+/// (no such folder, compressed files, nothing earlier to compare with) is not called cut off.
+fn processor_time_is_cut_off(processor: &Path, time: &str) -> bool {
+    let files = |dir: &Path| -> Option<std::collections::BTreeSet<String>> {
+        let entries = std::fs::read_dir(dir).ok()?;
+        Some(
+            entries
+                .flatten()
+                .filter(|e| e.path().is_file())
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect(),
+        )
+    };
+    let dir = processor.join(time);
+    let Some(names) = files(&dir) else {
+        return false;
+    };
+    if names
+        .iter()
+        .filter(|n| !n.ends_with(".gz"))
+        .any(|n| field_file_is_cut_off(&dir.join(n)))
+    {
+        return true;
+    }
+    let Ok(value) = time.parse::<f64>() else {
+        return false;
+    };
+    let earlier = time_dirs(processor)
+        .into_iter()
+        .filter(|(v, _)| *v > 0.0 && *v < value)
+        .max_by(|a, b| a.0.total_cmp(&b.0));
+    earlier
+        .and_then(|(_, name)| files(&processor.join(name)))
+        .is_some_and(|before| names.len() < before.len() && names.is_subset(&before))
+}
+
+/// Whether an OpenFOAM field file was started (its `FoamFile` header is there) but not
+/// finished (its last line is not the closing `// ***…*** //` divider).
+fn field_file_is_cut_off(path: &Path) -> bool {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut head = [0u8; 1024];
+    let Ok(n) = file.read(&mut head) else {
+        return false;
+    };
+    if !String::from_utf8_lossy(&head[..n]).contains("FoamFile") {
+        return false;
+    }
+    let len = file.metadata().map(|m| m.len()).unwrap_or(0);
+    let mut tail = Vec::new();
+    if file.seek(SeekFrom::Start(len.saturating_sub(256))).is_err()
+        || file.read_to_end(&mut tail).is_err()
+    {
+        return false;
+    }
+    let tail = String::from_utf8_lossy(&tail);
+    !tail
+        .trim_end()
+        .rsplit('\n')
+        .next()
+        .is_some_and(|last| last.trim_start().starts_with(FOAM_END_DIVIDER) && last.ends_with("//"))
 }
 
 /// Whether `name` is a collated or ranged processor layout — `processors<N>` or
@@ -3353,6 +3441,53 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         )
         .unwrap();
         assert_eq!(resume_time_in_processors(&dir).as_deref(), Some("1e+02"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Issue #101: a time a stopped solver was still writing (seen on the real OpenFOAM 11: `p`
+    /// cut off, `epsilon` never written) is passed over for the newest whole time before it.
+    #[test]
+    fn test_resume_time_in_processors_passes_over_a_cut_off_time() {
+        let dir = unique_dir("issue-101-cut-off-time");
+        touch(&dir, "0/U");
+        let whole = "FoamFile\n{\n    class volScalarField;\n}\n(\n1\n2\n)\n\n\n// ************************************************************************* //\n";
+        let cut = "FoamFile\n{\n    class volScalarField;\n}\n(\n1\n";
+        let write = |rel: &str, text: &str| {
+            touch(&dir, rel);
+            std::fs::write(dir.join(rel), text).unwrap();
+        };
+        for i in 0..2 {
+            for t in ["35", "36"] {
+                write(&format!("processor{i}/{t}/U"), whole);
+                write(&format!("processor{i}/{t}/p"), whole);
+            }
+            write(&format!("processor{i}/35/epsilon"), whole);
+            write(&format!("processor{i}/36/epsilon"), whole);
+        }
+        assert_eq!(
+            resume_time_in_processors(&dir).as_deref(),
+            Some("36"),
+            "whole"
+        );
+        write("processor0/36/p", cut);
+        assert_eq!(
+            resume_time_in_processors(&dir).as_deref(),
+            Some("35"),
+            "a field file without its closing line"
+        );
+        write("processor0/36/p", whole);
+        std::fs::remove_file(dir.join("processor1/36/epsilon")).unwrap();
+        assert_eq!(
+            resume_time_in_processors(&dir).as_deref(),
+            Some("35"),
+            "a field the time before had is missing"
+        );
+        touch(&dir, "35/U");
+        assert_eq!(
+            resume_time_in_processors(&dir),
+            None,
+            "the newest whole time is already at the root"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

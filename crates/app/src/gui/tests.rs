@@ -7184,6 +7184,9 @@ fn test_tor_04_fyjfdy2_real_one_case_definition_runs_on_both_versions() {
         let control = std::fs::read_to_string(case_dir.join("system/controlDict")).unwrap();
         let control = run_control::sweep::set_top_level_entry(&control, "endTime", "40")
             .expect("endTime set");
+        // REL-12 writes every iterations/20 (50 for the wizard's 1000): at 40 nothing would be.
+        let control = run_control::sweep::set_top_level_entry(&control, "writeInterval", "1")
+            .expect("writeInterval set");
         std::fs::write(case_dir.join("system/controlDict"), control).unwrap();
         app.case_setup.solved = true;
 
@@ -7378,11 +7381,17 @@ fn real_parallel_meshed_case(
     (dir, case_dir, app, outcome.log_text)
 }
 
-/// Sets the case's `controlDict` `endTime`.
+/// Sets the case's `controlDict` `endTime`, writing every iteration and keeping every write:
+/// REL-12's policy for the wizard's 1000 iterations (every 50th, newest 5 kept) would write
+/// nothing at these short end times, and the issue #79 checks count the times written.
 fn set_end_time(case_dir: &Path, end_time: &str) {
     let control = std::fs::read_to_string(case_dir.join("system/controlDict")).unwrap();
     let control = run_control::sweep::set_top_level_entry(&control, "endTime", end_time)
         .expect("endTime set");
+    let control = run_control::sweep::set_top_level_entry(&control, "writeInterval", "1")
+        .expect("writeInterval set");
+    let control = run_control::sweep::set_top_level_entry(&control, "purgeWrite", "0")
+        .expect("purgeWrite set");
     std::fs::write(case_dir.join("system/controlDict"), control).unwrap();
 }
 
@@ -7425,6 +7434,17 @@ fn real_parallel_run(
         }
         if stop_after_samples.is_some_and(|n| app.run_monitoring.samples().len() >= n) {
             app.run_monitoring.stop();
+            // Issue #101: Stop only asks; the run is Stopped (and its record written) once
+            // the solver has really ended.
+            let asked = std::time::Instant::now();
+            while app.run_monitoring.is_running() {
+                assert!(
+                    asked.elapsed() < Duration::from_secs(120),
+                    "{label}: the stop never ended"
+                );
+                app.run_monitoring.poll();
+                std::thread::sleep(Duration::from_millis(50));
+            }
             break;
         }
         std::thread::sleep(Duration::from_millis(100));
