@@ -1,12 +1,52 @@
 [
- {"title": "Publish project Gantt chart on GitHub Pages", "state": "working", "updated": "2026-12-13T06:16:24Z"},
- {"title": "Check OpenFOAM tests without the PC", "state": "working", "updated": "2026-12-13T06:14:31Z"},
- {"title": "Verify develop on Windows", "state": "review_ready", "updated": "2026-12-13T05:09:49Z"},
- {"title": "Finish remaining partial MVP requirements", "state": "done", "updated": "2026-12-13T04:17:35Z"},
- {"title": "Build 3D view picking modes", "state": "done", "updated": "2026-12-13T00:19:25Z"},
- {"title": "Finish remaining MVP requirements", "state": "done", "updated": "2026-12-12T23:46:31Z"},
- {"title": "Check merge state of overnight PRs", "state": "done", "updated": "2026-12-11T14:58:57Z"},
- {"title": "Finish StokesFOAM code health fixes", "state": "done", "updated": "2026-12-11T14:50:22Z"},
- {"title": "Close top MVP spec gaps", "state": "review_ready", "updated": "2026-12-11T14:44:47Z"},
- {"title": "Find and fix StokesFOAM bugs and test gaps", "state": "done", "updated": "2026-12-11T14:35:04Z"}
+ {
+  "title": "Publish project Gantt chart on GitHub Pages",
+  "state": "working",
+  "updated": "2026-12-13T07:10:33Z"
+ },
+ {
+  "title": "Check OpenFOAM tests without the PC",
+  "state": "done",
+  "updated": "2026-12-13T06:41:21Z"
+ },
+ {
+  "title": "Verify develop on Windows",
+  "state": "review_ready",
+  "updated": "2026-12-13T05:09:49Z"
+ },
+ {
+  "title": "Finish remaining partial MVP requirements",
+  "state": "done",
+  "updated": "2026-12-13T04:17:35Z"
+ },
+ {
+  "title": "Build 3D view picking modes",
+  "state": "done",
+  "updated": "2026-12-13T00:19:25Z"
+ },
+ {
+  "title": "Finish remaining MVP requirements",
+  "state": "done",
+  "updated": "2026-12-12T23:46:31Z"
+ },
+ {
+  "title": "Check merge state of overnight PRs",
+  "state": "done",
+  "updated": "2026-12-11T14:58:57Z"
+ },
+ {
+  "title": "Finish StokesFOAM code health fixes",
+  "state": "done",
+  "updated": "2026-12-11T14:50:22Z"
+ },
+ {
+  "title": "Close top MVP spec gaps",
+  "state": "review_ready",
+  "updated": "2026-12-11T14:44:47Z"
+ },
+ {
+  "title": "Find and fix StokesFOAM bugs and test gaps",
+  "state": "done",
+  "updated": "2026-12-11T14:35:04Z"
+ }
 ]
