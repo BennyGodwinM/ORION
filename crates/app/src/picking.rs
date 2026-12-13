@@ -95,6 +95,10 @@ pub struct Selection {
     pub points: Vec<[f32; 3]>,
     /// One line naming the selection, shown under the view.
     pub description: String,
+    /// UIX-35: where the click met the model (`None` for a box region).
+    pub hit: Option<[f64; 3]>,
+    /// UIX-35: for a cell, the mesh face the click met (an index into the mesh's faces).
+    pub cell_face: Option<usize>,
 }
 
 /// The highlighted triangles drawn for a region stop here, so a huge box select still draws
@@ -115,6 +119,8 @@ pub struct CellScene {
     pub topology: Arc<PolyTopology>,
     triangles: Vec<[[f64; 3]; 3]>,
     triangle_cell: Vec<usize>,
+    /// Each triangle's mesh face.
+    triangle_face: Vec<usize>,
     pub centres: Vec<[f64; 3]>,
 }
 
@@ -125,6 +131,7 @@ impl CellScene {
         let mut counts = vec![0usize; n_cells];
         let mut triangles = Vec::new();
         let mut triangle_cell = Vec::new();
+        let mut triangle_face = Vec::new();
         let n_internal = topology.neighbour.len();
         for (f, face) in topology.faces.iter().enumerate() {
             let centre = face_centre(&topology.points, face);
@@ -143,6 +150,7 @@ impl CellScene {
                 for k in 1..face.len() - 1 {
                     triangles.push([p0, topology.points[face[k]], topology.points[face[k + 1]]]);
                     triangle_cell.push(topology.owner[f]);
+                    triangle_face.push(f);
                 }
             }
         }
@@ -155,6 +163,7 @@ impl CellScene {
             topology,
             triangles,
             triangle_cell,
+            triangle_face,
             centres,
         }
     }
@@ -325,6 +334,8 @@ impl PickScene {
                 lines: Vec::new(),
                 points: vec![to32(hit)],
                 description: format!("Point ({})", format_point(hit)),
+                hit: Some(hit),
+                cell_face: None,
             },
             PickMode::Edge => {
                 let edges: Vec<(usize, usize)> = vec![(0, 1), (1, 2), (2, 0)];
@@ -351,6 +362,8 @@ impl PickScene {
                     lines: vec![[to32(a), to32(b)]],
                     points: Vec::new(),
                     description: format!("Edge ({}) to ({})", format_point(a), format_point(b)),
+                    hit: Some(hit),
+                    cell_face: None,
                 }
             }
             PickMode::Face => Selection {
@@ -360,6 +373,8 @@ impl PickScene {
                 lines: Vec::new(),
                 points: Vec::new(),
                 description: format!("Face {t}"),
+                hit: Some(hit),
+                cell_face: None,
             },
             PickMode::Part => {
                 let part = self
@@ -373,6 +388,8 @@ impl PickScene {
                     lines: Vec::new(),
                     points: Vec::new(),
                     description: format!("Part {} ({} faces)", p.name, p.triangles.len()),
+                    hit: Some(hit),
+                    cell_face: None,
                 }
             }
             PickMode::Cell | PickMode::BoxRegion => unreachable!("handled above"),
@@ -392,9 +409,10 @@ impl PickScene {
                 }
             }
         }
-        let (k, _) =
+        let (k, dist) =
             best.ok_or_else(|| "The click missed the mesh. Click on the mesh.".to_string())?;
         let cell = cells.triangle_cell[k];
+        let hit = [0, 1, 2].map(|a| o[a] + d[a] * dist);
         Ok(Selection {
             mode: PickMode::Cell,
             picked: Picked::Cell(cell),
@@ -402,6 +420,8 @@ impl PickScene {
             lines: Vec::new(),
             points: Vec::new(),
             description: format!("Cell {cell}"),
+            hit: Some(hit),
+            cell_face: Some(cells.triangle_face[k]),
         })
     }
 
@@ -486,6 +506,8 @@ impl PickScene {
             lines: Vec::new(),
             points: Vec::new(),
             description,
+            hit: None,
+            cell_face: None,
         })
     }
 }

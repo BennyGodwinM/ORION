@@ -401,7 +401,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | In progress |
 | UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | In progress |
 | UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | In progress |
-| UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | Not started |
+| UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | In progress |
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
 | UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | Not started |
 | UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | Not started |

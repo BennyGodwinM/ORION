@@ -21,6 +21,36 @@ pub struct PolyTopology {
     pub neighbour: Vec<usize>,
 }
 
+/// UIX-35: one cell's facts for the query panel (`PolyTopology::cell_query`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CellFacts {
+    pub centroid: [f64; 3],
+    pub volume: f64,
+    pub max_non_orthogonality_deg: f64,
+    /// The cell's faces (owner or neighbour), ascending.
+    pub faces: Vec<usize>,
+}
+
+fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn norm(a: [f64; 3]) -> f64 {
+    dot(a, a).sqrt()
+}
+
 /// The viewport geometry for a set of highlighted cells: every face bounding one of `cells`,
 /// fan-triangulated.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -155,6 +185,164 @@ impl PolyTopology {
             faces,
             mesh,
         }
+    }
+
+    /// UIX-35: the faces of each of `cells` (owner or neighbour), ascending, in one pass over
+    /// the mesh split across the machine's cores (a 10-million-cell mesh has some 30 million
+    /// faces; the query panel must update in under 200 ms).
+    fn faces_of_each(&self, cells: &[usize]) -> Vec<Vec<usize>> {
+        let n_faces = self.faces.len();
+        let threads = std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .clamp(1, 16)
+            .min(n_faces / 100_000 + 1);
+        let chunk = n_faces.div_ceil(threads);
+        let scan = |from: usize, to: usize| {
+            let mut found = vec![Vec::new(); cells.len()];
+            let owner = &self.owner[from..to];
+            for (k, o) in owner.iter().enumerate() {
+                if let Some(i) = cells.iter().position(|c| c == o) {
+                    found[i].push(from + k);
+                }
+            }
+            let n_internal = self.neighbour.len();
+            if from < n_internal {
+                let neighbour = &self.neighbour[from..to.min(n_internal)];
+                for (k, n) in neighbour.iter().enumerate() {
+                    if let Some(i) = cells.iter().position(|c| c == n) {
+                        found[i].push(from + k);
+                    }
+                }
+            }
+            found
+        };
+        let parts: Vec<Vec<Vec<usize>>> = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..threads)
+                .map(|t| {
+                    let (from, to) = (t * chunk, ((t + 1) * chunk).min(n_faces));
+                    scope.spawn(move || scan(from, to))
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap_or_default())
+                .collect()
+        });
+        let mut out = vec![Vec::new(); cells.len()];
+        for part in parts {
+            for (i, faces) in part.into_iter().enumerate() {
+                out[i].extend(faces);
+            }
+        }
+        for faces in &mut out {
+            faces.sort_unstable();
+        }
+        out
+    }
+
+    /// UIX-35: a polygon face's centre and area vector (the sum of its fan triangles' about the
+    /// vertex average; it points out of the face's owner).
+    pub fn face_centre_and_area(&self, face: usize) -> ([f64; 3], [f64; 3]) {
+        let pts: Vec<[f64; 3]> = self.faces[face].iter().map(|&p| self.points[p]).collect();
+        let n = pts.len().max(1) as f64;
+        let mid = [0, 1, 2].map(|a| pts.iter().map(|p| p[a]).sum::<f64>() / n);
+        let mut area = [0.0; 3];
+        let mut centre = [0.0; 3];
+        let mut total = 0.0;
+        for k in 0..pts.len() {
+            let (a, b) = (pts[k], pts[(k + 1) % pts.len()]);
+            let tri = cross(sub(a, mid), sub(b, mid)).map(|v| v * 0.5);
+            let mag = norm(tri);
+            for i in 0..3 {
+                area[i] += tri[i];
+                centre[i] += mag * (mid[i] + a[i] + b[i]) / 3.0;
+            }
+            total += mag;
+        }
+        let centre = if total > 0.0 {
+            centre.map(|c| c / total)
+        } else {
+            mid
+        };
+        (centre, area)
+    }
+
+    /// UIX-35: a cell's volume and centroid from its faces (tetrahedra from a point inside it
+    /// to each face's fan triangles, signed so the owner's outward faces count positive).
+    fn volume_and_centroid(&self, cell: usize, faces: &[usize]) -> (f64, [f64; 3]) {
+        let geometry: Vec<([f64; 3], [f64; 3], f64)> = faces
+            .iter()
+            .map(|&f| {
+                let (c, s) = self.face_centre_and_area(f);
+                let sign = if self.owner[f] == cell { 1.0 } else { -1.0 };
+                (c, s, sign)
+            })
+            .collect();
+        let n = geometry.len().max(1) as f64;
+        let inside = [0, 1, 2].map(|a| geometry.iter().map(|g| g.0[a]).sum::<f64>() / n);
+        let mut volume = 0.0;
+        let mut moment = [0.0; 3];
+        for (c, s, sign) in &geometry {
+            // A pyramid from `inside` to the face: volume (d . S) / 3, centroid 3/4 of the way.
+            let v = sign * dot(sub(*c, inside), *s) / 3.0;
+            volume += v;
+            for a in 0..3 {
+                moment[a] += v * (0.75 * c[a] + 0.25 * inside[a]);
+            }
+        }
+        let centroid = if volume.abs() > 0.0 {
+            moment.map(|m| m / volume)
+        } else {
+            inside
+        };
+        (volume, centroid)
+    }
+
+    /// UIX-35: what the query panel shows about one cell: its centroid, volume, and the largest
+    /// non-orthogonality (degrees) of its faces, as `checkMesh` measures it (the angle between
+    /// a face's area vector and the line joining the two cell centres; for a boundary face,
+    /// the line from the cell centre to the face centre).
+    pub fn cell_query(&self, cell: usize) -> Result<CellFacts, String> {
+        if cell >= self.n_cells() {
+            return Err(format!("cell {cell} does not exist in this mesh"));
+        }
+        let own = self.faces_of_each(&[cell]).remove(0);
+        let neighbours: Vec<usize> = own
+            .iter()
+            .filter_map(|&f| {
+                let n = *self.neighbour.get(f)?;
+                Some(if n == cell { self.owner[f] } else { n })
+            })
+            .collect();
+        let mut wanted = vec![cell];
+        wanted.extend(neighbours.iter().copied());
+        wanted.dedup();
+        let faces = self.faces_of_each(&wanted);
+        let centres: Vec<[f64; 3]> = wanted
+            .iter()
+            .zip(&faces)
+            .map(|(&c, f)| self.volume_and_centroid(c, f).1)
+            .collect();
+        let centre_of = |c: usize| centres[wanted.iter().position(|&x| x == c).unwrap_or(0)];
+        let (volume, centroid) = self.volume_and_centroid(cell, &own);
+        let mut worst: f64 = 0.0;
+        for &f in &own {
+            let (fc, area) = self.face_centre_and_area(f);
+            let d = match self.neighbour.get(f) {
+                Some(&n) => sub(centre_of(n), centre_of(self.owner[f])),
+                None => sub(fc, centroid),
+            };
+            let cos = dot(d, area) / (norm(d) * norm(area));
+            if cos.is_finite() {
+                worst = worst.max(cos.clamp(-1.0, 1.0).acos().to_degrees());
+            }
+        }
+        Ok(CellFacts {
+            centroid,
+            volume: volume.abs(),
+            max_non_orthogonality_deg: worst,
+            faces: own,
+        })
     }
 
     /// The center (mean of its distinct points) and size (bounding-box diagonal) of `cell`.
@@ -332,6 +520,37 @@ mod tests {
             std::fs::write(path, contents).unwrap();
         }
         dir
+    }
+
+    /// UIX-35: a cell's centroid, volume and non-orthogonality on a row of unit cubes, and on
+    /// a sheared copy where the known answers change.
+    #[test]
+    fn test_uix_35_cell_query_facts() {
+        let dir = write_case("query", &fixtures::block_row_polymesh_files(6));
+        let mut topology = PolyTopology::load(&dir).unwrap();
+        let (centre, size) = topology.cell_center_and_size(2);
+        let facts = topology.cell_query(2).unwrap();
+        for (got, want) in facts.centroid.iter().zip(centre) {
+            assert!((got - want).abs() < 1e-12, "{facts:?}");
+        }
+        let edge = size / 3f64.sqrt();
+        assert!(
+            (facts.volume - edge.powi(3)).abs() < 1e-9 * edge.powi(3),
+            "{facts:?}"
+        );
+        assert!(facts.max_non_orthogonality_deg < 1e-6, "{facts:?}");
+        assert_eq!(facts.faces.len(), 6);
+        assert!(topology.cell_query(6).is_err());
+
+        // Shear every point in x by 0.5 * y: volumes stay the same; faces between the cells
+        // tilt, so the non-orthogonality becomes non-zero.
+        for p in &mut topology.points {
+            p[0] += 0.5 * p[1];
+        }
+        let sheared = topology.cell_query(2).unwrap();
+        assert!((sheared.volume - facts.volume).abs() < 1e-9 * facts.volume);
+        assert!(sheared.max_non_orthogonality_deg > 1.0, "{sheared:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// TOR-02-Yo3vqyT: a face set maps to exactly the cells on either side of its faces, and

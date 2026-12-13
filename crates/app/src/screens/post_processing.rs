@@ -1127,6 +1127,41 @@ impl PostProcessing {
             .collect()
     }
 
+    /// UIX-35: every raw field's own value in `cell` (the cell-centred value the case file
+    /// holds), as (name, display text with units). `None` while no results are loaded or the
+    /// loaded results are for a mesh without that cell.
+    pub fn cell_field_values(&self, cell: usize) -> Option<Vec<(String, String)>> {
+        let fields = self.fields.as_ref()?;
+        let n = self.cell_count();
+        if cell >= n {
+            return None;
+        }
+        Some(
+            self.field_names()
+                .into_iter()
+                .map(|name| {
+                    let unit = self.unit_of(&name);
+                    // Six significant digits: within 0.0005 % of the value in the case file.
+                    let value = fields
+                        .fields
+                        .get(&name)
+                        .and_then(|data| data.value_at(cell));
+                    let text = match value {
+                        Some(post_processing::field_reader::FieldValue::Scalar(v)) => {
+                            with_unit(format_significant(v), &unit)
+                        }
+                        Some(post_processing::field_reader::FieldValue::Vector(v)) => with_unit(
+                            format!("({})", format_vector_significant(v).join(", ")),
+                            &unit,
+                        ),
+                        None => format!("unavailable ({name} has no value for this cell)"),
+                    };
+                    (name, text)
+                })
+                .collect(),
+        )
+    }
+
     /// TOR-05-z7SkUGs: the point readout line, e.g.
     /// `Point (1.20, 0.00, 0.35) · p = -142.3 Pa · U = (18.1, 0.2, -0.4) m/s`.
     pub fn point_readout(&self) -> Option<String> {
