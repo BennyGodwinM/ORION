@@ -4764,7 +4764,20 @@ impl OrionApp {
             return;
         }
         study.matrix.run_note = None;
-        let items = crate::study_run::copy_items(&self.mesh.case_dir, &planned);
+        // PHY-30: when only the flow changes the cases share one mesh.
+        let shared = crate::study_run::shared_mesh(&self.mesh.case_dir, &dir, &planned);
+        if let Err(e) = crate::study_run::make_case_dirs(&planned) {
+            let _ = std::fs::remove_dir_all(&dir);
+            note(
+                &mut study.matrix,
+                format!(
+                    "Could not make the study's case folders ({e}). Check the project folder is \
+                     writable, then press Run study again."
+                ),
+            );
+            return;
+        }
+        let items = crate::study_run::copy_items(&self.mesh.case_dir, &planned, shared.as_deref());
         let finish: Vec<_> = planned
             .iter()
             .map(|p| {
@@ -4787,7 +4800,7 @@ impl OrionApp {
                 project_dir,
                 name,
                 items,
-                Box::new(move || crate::study_run::finish_cases(&finish)),
+                Box::new(move || crate::study_run::finish_cases(&finish, shared.as_deref())),
                 move || {
                     if let Some(ctx) = &wake {
                         ctx.request_repaint();
