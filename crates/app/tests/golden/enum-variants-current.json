@@ -29,6 +29,11 @@
     "Uniform",
     "MapFromPrevious"
   ],
+  "LinearSolverPreset": [
+    "Krylov",
+    "Standard",
+    "Tight"
+  ],
   "OpenFoamVersion": [
     "11",
     "v2406"

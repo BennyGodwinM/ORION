@@ -770,11 +770,6 @@ fn fv_solution_text(
     let potential_flow =
         state.initial_condition == crate::initial_conditions::InitialCondition::PotentialFlow;
     let fields = model.transported_fields();
-    let smooth = |field: &str, tolerance: &str| {
-        format!(
-            "    {field}\n    {{\n        solver smoothSolver;\n        smoother symGaussSeidel;\n        tolerance {tolerance};\n        relTol 0.1;\n    }}\n"
-        )
-    };
     // The same pressure-velocity controls under both names: v2406's simpleFoam reads `SIMPLE`,
     // OpenFOAM 11's incompressibleFluid module reads `PIMPLE`. `pRefCell`/`pRefValue` are read
     // only when no patch fixes the pressure level.
@@ -801,7 +796,7 @@ fn fv_solution_text(
         settings.relaxation_turbulence,
     );
     format!(
-        "{header}solvers\n{{\n    p\n    {{\n        solver GAMG;\n        smoother GaussSeidel;\n        tolerance 1e-06;\n        relTol 0.1;\n    }}\n{u}{turbulence_solvers}{phi}}}\n\n\
+        "{header}solvers\n{{\n{solvers}{phi}}}\n\n\
          SIMPLE\n{loop_controls}\n\
          PIMPLE\n{loop_controls}\n\
          relaxationFactors\n{{\n    fields\n    {{\n        p {xp};\n    }}\n    equations\n    {{\n        U {xu};\n{turbulence_relaxation}    }}\n}}\n{potential}",
@@ -819,16 +814,12 @@ fn fv_solution_text(
                 format!("\n{marker}")
             }
         },
-        u = smooth("U", "1e-08"),
+        solvers = state.linear_solvers.solvers_text(fields),
         phi = if potential_flow {
             crate::initial_conditions::PHI_SOLVER
         } else {
             ""
         },
-        turbulence_solvers = fields
-            .iter()
-            .map(|f| smooth(f, "1e-08"))
-            .collect::<String>(),
         turbulence_relaxation = fields
             .iter()
             .map(|f| format!("        {f} {xt};\n"))
@@ -1805,6 +1796,38 @@ mod tests {
                 let target = std::path::Path::new(&out).join(path);
                 std::fs::create_dir_all(target.parent().unwrap()).unwrap();
                 std::fs::write(target, text).unwrap();
+            }
+        }
+    }
+
+    /// PHY-19: each linear-solver preset writes a valid fvSolution with its solvers for p, U
+    /// and every turbulence field; Standard is the default.
+    #[test]
+    fn test_phy_19_linear_solver_presets_write_valid_fv_solution() {
+        use crate::linear_solvers::LinearSolverPreset;
+        assert_eq!(valid_state().linear_solvers, LinearSolverPreset::Standard);
+        for preset in LinearSolverPreset::ALL {
+            let mut state = valid_state();
+            state.linear_solvers = preset;
+            let files = generated_files(&state, M).expect("valid");
+            let solution = &files
+                .iter()
+                .find(|(p, _)| *p == "system/fvSolution")
+                .unwrap()
+                .1;
+            crate::dict_syntax::check(solution).expect("valid dictionary");
+            assert!(solution.contains(
+                &preset.solvers_text(state.schemes.turbulence_model.transported_fields())
+            ));
+            if let Ok(out) = std::env::var("ORION_DUMP_PHY19") {
+                let target = std::path::Path::new(&out).join(preset.history_value());
+                std::fs::create_dir_all(&target).unwrap();
+                for (path, text) in &files {
+                    if path.starts_with("system/") {
+                        std::fs::write(target.join(path.trim_start_matches("system/")), text)
+                            .unwrap();
+                    }
+                }
             }
         }
     }

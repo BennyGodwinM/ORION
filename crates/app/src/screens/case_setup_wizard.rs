@@ -76,6 +76,8 @@ pub const OVERWRITE_DIALOG_TITLE: &str = "Overwrite edited case files?";
 
 /// PHY-17: the initial-conditions field's label.
 pub const INITIAL_CONDITIONS_LABEL: &str = "Initial conditions";
+/// PHY-19: the linear-solver preset's label.
+pub const LINEAR_SOLVERS_LABEL: &str = "Linear solvers";
 /// PHY-17: the button that picks the previous case to map from.
 pub const CHOOSE_MAP_SOURCE_LABEL: &str = "Choose previous case…";
 /// PHY-17: what a mapped start does, under the choice.
@@ -1404,6 +1406,29 @@ impl CaseSetupWizard {
             };
             self.commit_requested = true;
         }
+
+        // PHY-19: the linear solvers and tolerances.
+        ui.separator();
+        let label = ui.label(LINEAR_SOLVERS_LABEL);
+        let preset = &mut self.wizard.linear_solvers;
+        let mut selected = false;
+        egui::ComboBox::from_id_source("case_setup_linear_solvers")
+            .selected_text(preset.label())
+            .show_ui(ui, |ui| {
+                for candidate in case_writer::linear_solvers::LinearSolverPreset::ALL {
+                    selected |= crate::widgets::selectable::selectable_value(
+                        ui,
+                        preset,
+                        candidate,
+                        candidate.label(),
+                    )
+                    .changed();
+                }
+            })
+            .response
+            .labelled_by(label.id);
+        self.commit_requested |= selected;
+        ui.weak(self.wizard.linear_solvers.description());
 
         // PHY-17: how the flow fields start.
         ui.separator();
@@ -2757,6 +2782,37 @@ mod tests {
             case_writer::initial_conditions::from_case(&dir),
             (InitialCondition::MapFromPrevious, Some(coarse))
         );
+    }
+
+    /// PHY-19: the Numerics step offers the linear-solver presets (Standard first, with its
+    /// description); picking Krylov and solving writes PCG/PBiCGStab into fvSolution.
+    #[test]
+    fn test_phy_19_linear_solver_preset_on_the_numerics_step() {
+        use case_writer::linear_solvers::LinearSolverPreset;
+        let dir = meshed_case_dir("phy19");
+        let mut h = Harness::new(CaseSetupWizard::default(), dir.clone());
+        h.chord_m = Some(0.2);
+        h.click_text("Select a solver family");
+        h.click_text("Steady incompressible RANS (simpleFoam)");
+        h.click_text("—");
+        h.click_text("Freestream");
+        h.click_text("Next");
+        h.type_into(inlet_velocity_field_id(), "20");
+        h.type_into(field_id(FieldId::TurbulenceIntensity), "5");
+        let output = h.click_text("Next");
+        assert_eq!(h.wizard.current_step(), WizardStep::Numerics);
+        assert!(
+            text_list(&output).contains(&LinearSolverPreset::Standard.description().to_string())
+        );
+        h.click_text(LinearSolverPreset::Standard.label());
+        h.click_text(LinearSolverPreset::Krylov.label());
+        assert_eq!(h.wizard.wizard.linear_solvers, LinearSolverPreset::Krylov);
+        h.click_text("Next");
+        h.click_text("Solve");
+        assert!(h.wizard.solved, "{:?}", h.wizard.error_messages);
+        let solution = std::fs::read_to_string(dir.join("system/fvSolution")).unwrap();
+        assert!(solution.contains("solver PCG;"), "{solution}");
+        assert!(solution.contains("solver PBiCGStab;"));
     }
 
     /// PHY-18: editing a scheme field after picking a preset shows Custom.
