@@ -806,6 +806,8 @@ struct OrionApp {
     save_as_job: Option<crate::save_as::CopyJob>,
     /// PHY-29 / PHY-31: the study's case folders being copied (Run study).
     study_run: Option<crate::study_run::StudyRun>,
+    /// PHY-32: the Study results section under the Study matrix.
+    study_results: crate::screens::study_results::StudyResultsView,
     /// Set when the switch confirmation is cancelled: the restored banner's action takes focus.
     refocus_project_banner: bool,
     /// Issue #57: the last Undo/Redo refusal put in `project_banner`, so the next successful
@@ -1270,6 +1272,7 @@ impl OrionApp {
             save_as_dialog: Box::new(save_as_dialog),
             save_as_job: None,
             study_run: None,
+            study_results: Default::default(),
             switch_confirm_banner: None,
             refocus_project_banner: false,
             undo_refusal: None,
@@ -4655,6 +4658,18 @@ impl OrionApp {
                 study.matrix.export_csv_to(&study.set, &path);
             }
         }
+        // PHY-32: Study results (plot, table, CSV) from the study's case folders.
+        ui.add_space(8.0);
+        let (project_dir, name) = self.project_dir_and_name();
+        let study_dir = crate::study_run::study_dir(&project_dir, &name);
+        self.study_results
+            .ensure_read(&study_dir, Some(ui.ctx().clone()));
+        self.study_results.render(ui, &study_dir);
+        if std::mem::take(&mut self.study_results.export_request) {
+            if let Some(path) = (self.study_csv_dialog)("study-results.csv") {
+                self.study_results.export_csv_to(&path);
+            }
+        }
     }
 
     /// PHY-29 / PHY-31: Run study. Copies the written case once per study case into
@@ -4767,6 +4782,7 @@ impl OrionApp {
                         .add_with_name(dir.clone(), label.clone());
                 }
                 tracing::info!("run study: {} cases queued", run.cases.len());
+                self.study_results.refresh(&run.dir, self.wake_ctx.clone());
                 Ok(format!(
                     "Queued {} from '{folder}'. Open Run & Monitoring and press Run queue to run \
                      them.",
