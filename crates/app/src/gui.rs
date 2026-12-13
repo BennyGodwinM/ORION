@@ -3803,6 +3803,29 @@ impl OrionApp {
                     for line in ABOUT_OPENFOAM_NOTICE {
                         ui.add(egui::Label::new(line).wrap());
                     }
+                    // INT-19: every library the build uses, with its licence.
+                    let libraries = third_party_libraries();
+                    egui::CollapsingHeader::new(format!(
+                        "{ABOUT_LIBRARIES_HEADING} ({})",
+                        libraries.len()
+                    ))
+                    .id_source("about_libraries")
+                    .show(ui, |ui| {
+                        egui::ScrollArea::vertical()
+                            .max_height(220.0)
+                            .show(ui, |ui| {
+                                egui::Grid::new("about_libraries_grid").striped(true).show(
+                                    ui,
+                                    |ui| {
+                                        for (name, version, licence) in &libraries {
+                                            ui.label(format!("{name} {version}"));
+                                            ui.label(*licence);
+                                            ui.end_row();
+                                        }
+                                    },
+                                );
+                            });
+                    });
                     let close = ui.button("Close");
                     if first_frame {
                         close.request_focus();
@@ -3959,6 +3982,25 @@ fn mesh_log_open_problem(cause: &str, log_path: &Path) -> String {
 /// version. Pulled out as a pure function so it's testable with no window required.
 fn about_dialog_version_text() -> String {
     format!("ORION v{}", env!("CARGO_PKG_VERSION"))
+}
+
+/// INT-19: the About window's library list heading.
+const ABOUT_LIBRARIES_HEADING: &str = "Open-source libraries and their licences";
+
+/// INT-19: the libraries the shipped build uses (name, version, SPDX licence), generated from
+/// the dependency graph and checked by `spec-check`'s `third_party_licences` test.
+const THIRD_PARTY_LICENCES: &str = include_str!("third_party_licences.txt");
+
+fn third_party_libraries() -> Vec<(&'static str, &'static str, &'static str)> {
+    THIRD_PARTY_LICENCES
+        .lines()
+        .map(|l| l.trim_end_matches('\r'))
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter_map(|l| {
+            let mut parts = l.splitn(3, '\t');
+            Some((parts.next()?, parts.next()?, parts.next()?))
+        })
+        .collect()
 }
 
 /// The width the About dialog's text wraps at — inside the 1024 x 768 minimum window.

@@ -57,3 +57,13 @@ as `MIT OR Apache-2.0` lists alternatives; each identifier in it must be here):
 | `Zlib` | zlib |
 
 No closed-source tool or library is needed to complete the pitzDaily workflow.
+
+### Per-library list in the About window (INT-19)
+
+Help > About lists every crate the shipped build uses (normal dependencies of the `app` package
+on x86_64-pc-windows-msvc), with its version and licence expression. The list is
+`crates/app/src/third_party_licences.txt`, compiled into the app. `cargo test -p spec-check
+--test third_party_licences` rebuilds it from `cargo metadata` and fails when the file is out
+of date; regenerate it with `ORION_UPDATE_LICENCES=1 cargo test -p spec-check --test
+third_party_licences` (on a non-Windows machine, run `cargo fetch` first). INT-19 also asks
+for a reviewer to approve the list.
