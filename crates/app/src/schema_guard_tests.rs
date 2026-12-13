@@ -282,6 +282,12 @@ fn populated_change_entry() -> change_history::ChangeEntry {
         suppresses: Some(1),
         resolves: Some(2),
         restores: Some(3),
+        snapshot: Some("s1".to_string()),
+        before_snapshot: Some("s0".to_string()),
+        category: Some("domain".to_string()),
+        touches: vec!["geometry.domain.upstream_chords".to_string()],
+        rolls_back_to: Some(4),
+        undoes_rollback: Some(5),
     }
 }
 

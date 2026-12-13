@@ -13,6 +13,11 @@ use std::path::{Path, PathBuf};
 /// The exact text a missing item shows (TOR-07-96GojK7).
 pub const NOT_DONE: &str = "Not Done";
 
+/// TOR-06-7j3FtMm: the flag a record carries, in its card and in its report lines, when the mesh
+/// the results were built on is out of date (a rollback or suppression changed what it was built
+/// from). The line reads `<FLAG>: <what changed and the next action>`.
+pub const OUT_OF_DATE_MESH_FLAG: &str = "Built on an out-of-date mesh";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ItemKind {
     MeshConvergence,
@@ -78,6 +83,9 @@ pub struct CredibilityRecord {
     pub run_id: String,
     /// Always all four items, in `ItemKind::ALL` order.
     pub items: Vec<CredibilityItem>,
+    /// TOR-06-7j3FtMm: set when the results were built on an out-of-date mesh — the sentence
+    /// naming the change (see `OUT_OF_DATE_MESH_FLAG`); `None` while the mesh is current.
+    pub out_of_date_mesh: Option<String>,
 }
 
 impl CredibilityRecord {
@@ -88,13 +96,40 @@ impl CredibilityRecord {
             .expect("a credibility record always lists all four items")
     }
 
+    /// TOR-06-7j3FtMm: this record with the out-of-date-mesh flag set (or cleared).
+    pub fn with_out_of_date_mesh(mut self, detail: Option<String>) -> Self {
+        self.out_of_date_mesh = detail;
+        self
+    }
+
     /// TOR-07-6iiNBJ9: the record as plain-text report lines (heading, then one line per item).
+    /// TOR-06-7j3FtMm: a record built on an out-of-date mesh has the flag line right after the
+    /// heading.
     pub fn report_lines(&self) -> Vec<String> {
         let mut lines = vec![format!("Credibility record — run {}", self.run_id)];
+        if let Some(detail) = &self.out_of_date_mesh {
+            lines.push(flag_line(detail));
+        }
         for item in &self.items {
             lines.push(format!("{}: {}", item.kind.label(), item.status.text()));
         }
         lines
+    }
+}
+
+/// The report line for a record built on an out-of-date mesh.
+pub fn flag_line(detail: &str) -> String {
+    format!("{OUT_OF_DATE_MESH_FLAG}: {detail}")
+}
+
+/// Sets, replaces or removes the out-of-date-mesh flag line in report lines already attached to
+/// a report (TOR-06-7j3FtMm: a record attached before the mesh went out of date must say so, and
+/// one attached before a re-mesh must stop saying so). The line goes right after the heading.
+pub fn apply_flag_to_lines(lines: &mut Vec<String>, detail: Option<&str>) {
+    let prefix = format!("{OUT_OF_DATE_MESH_FLAG}: ");
+    lines.retain(|l| !l.starts_with(&prefix));
+    if let Some(detail) = detail {
+        lines.insert(1.min(lines.len()), flag_line(detail));
     }
 }
 
@@ -225,6 +260,7 @@ pub fn build_record(
             .zip(statuses)
             .map(|(kind, status)| CredibilityItem { kind, status })
             .collect(),
+        out_of_date_mesh: None,
     })
 }
 
@@ -444,6 +480,46 @@ pub(crate) mod tests {
         assert_eq!(lines[0], "Credibility record — run run-7");
         assert_eq!(lines.len(), 5);
         assert_eq!(lines[4], "Validation basis: Not Done");
+    }
+
+    /// TOR-06-7j3FtMm: a record built on an out-of-date mesh says so in its report lines, right
+    /// after the heading; a current one has no such line; the flag can be added to and removed
+    /// from lines already attached to a report.
+    #[test]
+    fn test_tor_06_7j3ftmm_record_flags_an_out_of_date_mesh_in_its_report_lines() {
+        let record = build_record(
+            &converged_run("run-7"),
+            MeshStudy::NoStudy,
+            &RunBases::default(),
+        )
+        .unwrap();
+        assert_eq!(record.out_of_date_mesh, None);
+        assert!(!record
+            .report_lines()
+            .iter()
+            .any(|l| l.contains(OUT_OF_DATE_MESH_FLAG)));
+
+        let detail = "change #4 (Domain upstream) was suppressed";
+        let flagged = record
+            .clone()
+            .with_out_of_date_mesh(Some(detail.to_string()));
+        let lines = flagged.report_lines();
+        assert_eq!(lines.len(), 6);
+        assert_eq!(lines[1], format!("{OUT_OF_DATE_MESH_FLAG}: {detail}"));
+
+        let mut attached = record.report_lines();
+        apply_flag_to_lines(&mut attached, Some(detail));
+        assert_eq!(attached, lines);
+        apply_flag_to_lines(&mut attached, Some("change #5 (x) was rolled back"));
+        assert_eq!(
+            attached
+                .iter()
+                .filter(|l| l.starts_with(OUT_OF_DATE_MESH_FLAG))
+                .count(),
+            1
+        );
+        apply_flag_to_lines(&mut attached, None);
+        assert_eq!(attached, record.report_lines());
     }
 
     #[test]
