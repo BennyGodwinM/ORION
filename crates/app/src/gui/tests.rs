@@ -17031,6 +17031,51 @@ fn test_phy_34_one_added_alpha_value_makes_exactly_one_new_case() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PHY-34 — Given a study made from the written case, When Case Setup's case changes (a scheme
+/// edited), Then each case's record holds the digest it was made from, Run study says the
+/// existing cases were made from an earlier Case Setup, and Study results marks them out of date.
+#[test]
+fn test_phy_34_cases_from_an_earlier_case_setup_are_marked_out_of_date() {
+    let (dir, mut app, ctx) = study_run_app("phy34-out-of-date");
+    vary_alpha(&mut app, "0, 4");
+    run_study_and_wait(&ctx, &mut app);
+    let study = dir.join("Study.study");
+    let current = crate::study_run::case_setup_digest(&app.mesh.case_dir).unwrap();
+    for n in 1..=2 {
+        let record: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(study.join(format!("case-{n:03}/{}", crate::study_run::CASE_RECORD)))
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(record[crate::study_run::CASE_SETUP_KEY], current.as_str());
+    }
+    let output = frames_until_visible(&ctx, &mut app, &["0 of 2 cases have results"]);
+    assert!(!text_list(&output)
+        .iter()
+        .any(|t| t.contains("earlier Case Setup")));
+    let schemes = app.mesh.case_dir.join("system/fvSchemes");
+    let text = std::fs::read_to_string(&schemes).unwrap_or_default();
+    std::fs::write(&schemes, format!("{text}\n// edited\n")).unwrap();
+    let output = run_study_and_wait(&ctx, &mut app);
+    assert!(
+        text_list(&output).iter().any(|t| t.starts_with(
+            "Every case in the matrix is already in 'Study.study', so nothing new was made. \
+             2 cases were made from an earlier Case Setup"
+        )),
+        "{:?}",
+        text_list(&output)
+    );
+    let output = frames_until_visible(&ctx, &mut app, &["Refresh"]);
+    let output = click(&ctx, &mut app, &output, "Refresh");
+    drop(output);
+    let expected = crate::screens::study_results::out_of_date_text(&["case-001", "case-002"]);
+    let output = frames_until_visible(&ctx, &mut app, &[expected.as_str()]);
+    assert!(text_list(&output)
+        .iter()
+        .any(|t| t == "case-001 (out of date)"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Presses Run study and runs frames until the study's copy has ended.
 fn run_study_and_wait(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
     let output = frames_until_visible(ctx, app, &["Run study"]);

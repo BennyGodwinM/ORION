@@ -4678,6 +4678,7 @@ impl OrionApp {
         ui.add_space(8.0);
         let (project_dir, name) = self.project_dir_and_name();
         let study_dir = crate::study_run::study_dir(&project_dir, &name);
+        self.study_results.base_case = Some(self.mesh.case_dir.clone());
         self.study_results
             .ensure_read(&study_dir, Some(ui.ctx().clone()));
         self.study_results.render(ui, &study_dir);
@@ -4761,6 +4762,7 @@ impl OrionApp {
         } else {
             None
         };
+        let digest = crate::study_run::case_setup_digest(&self.mesh.case_dir);
         let (planned, update) = match &existing {
             Some(existing) => {
                 for f in &existing.unfinished {
@@ -4791,9 +4793,22 @@ impl OrionApp {
                     String::new()
                 };
                 if up.new.is_empty() {
+                    let stale = digest
+                        .as_deref()
+                        .map_or(0, |d| existing.out_of_date(d).len());
+                    let stale = if stale > 0 {
+                        format!(
+                            " {} {} made from an earlier Case Setup (out of date: see Study \
+                             results).",
+                            crate::screens::study_matrix::cases_text(stale),
+                            if stale == 1 { "was" } else { "were" }
+                        )
+                    } else {
+                        String::new()
+                    };
                     study.matrix.run_note = Some(Ok(format!(
                         "Every case in the matrix is already in '{folder}', so nothing new was \
-                         made.{kept}"
+                         made.{kept}{stale}"
                     )));
                     return;
                 }
@@ -4819,6 +4834,30 @@ impl OrionApp {
                 }
                 (planned, None)
             }
+        };
+        // PHY-34: each new case records the Case Setup it was made from; an update says how
+        // many existing cases were made from an earlier one.
+        let mut planned = planned;
+        if let Some(d) = &digest {
+            for p in &mut planned {
+                p.record[crate::study_run::CASE_SETUP_KEY] = serde_json::json!(d);
+            }
+        }
+        let update = match (update, &existing, &digest) {
+            (Some(text), Some(existing), Some(d)) => {
+                let stale = existing.out_of_date(d).len();
+                Some(if stale > 0 {
+                    format!(
+                        "{text} {} {} made from an earlier Case Setup (out of date: see Study \
+                         results).",
+                        crate::screens::study_matrix::cases_text(stale),
+                        if stale == 1 { "was" } else { "were" }
+                    )
+                } else {
+                    text
+                })
+            }
+            (update, _, _) => update,
         };
         study.matrix.run_note = None;
         // PHY-30: when only the flow changes the cases share one mesh (an update reuses it).

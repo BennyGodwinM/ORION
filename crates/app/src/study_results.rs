@@ -50,6 +50,8 @@ pub struct CaseResult {
     pub parameters: BTreeMap<String, f64>,
     /// The coefficients, or why there are none (naming the next action).
     pub outcome: Result<Coefficients, String>,
+    /// PHY-34: the Case Setup digest the case was made from (none in older studies).
+    pub case_setup: Option<String>,
 }
 
 /// Every case of a study.
@@ -60,12 +62,28 @@ pub struct StudyResults {
     pub parameter_names: Vec<String>,
     /// Every coefficient column any case's file has, in first-seen order.
     pub coefficient_names: Vec<String>,
+    /// PHY-34: the digest of the case Case Setup has written now (`None`: unknown, no case).
+    pub current_case_setup: Option<String>,
 }
 
 impl StudyResults {
     /// How many cases have coefficients.
     pub fn with_results(&self) -> usize {
         self.cases.iter().filter(|c| c.outcome.is_ok()).count()
+    }
+
+    /// PHY-34: the folders of the cases (with a readable record) not made from the current
+    /// Case Setup. Empty when the current Case Setup is unknown.
+    pub fn out_of_date(&self) -> Vec<&str> {
+        let Some(current) = &self.current_case_setup else {
+            return Vec::new();
+        };
+        self.cases
+            .iter()
+            .filter(|c| !c.label.is_empty() || !c.parameters.is_empty())
+            .filter(|c| c.case_setup.as_ref() != Some(current))
+            .map(|c| c.folder.as_str())
+            .collect()
     }
 
     /// The parameters whose value differs between cases, in name order.
@@ -174,6 +192,7 @@ pub fn read_study(study_dir: &Path) -> Result<StudyResults, String> {
         let record = std::fs::read(dir.join(crate::study_run::CASE_RECORD))
             .ok()
             .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+        let case_setup = record.as_ref().and_then(crate::study_run::record_digest);
         let (label, parameters, record_ok) = match &record {
             Some(r) => (
                 r.get("label")
@@ -209,6 +228,7 @@ pub fn read_study(study_dir: &Path) -> Result<StudyResults, String> {
             label,
             parameters,
             outcome,
+            case_setup,
         });
     }
     results.parameter_names = parameter_names.into_iter().collect();
