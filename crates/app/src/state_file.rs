@@ -18,6 +18,9 @@ use std::thread::JoinHandle;
 /// The state file's name inside the per-user app-data folder.
 pub const STATE_FILE_NAME: &str = "app-state.json";
 
+/// The app-data folder name before the rename to ORION; its state file is copied over once.
+pub const LEGACY_APP_DIR_NAME: &str = "StokesFOAM";
+
 /// A state file and its backup copy.
 #[derive(Clone, Debug)]
 pub struct StateFile {
@@ -25,17 +28,53 @@ pub struct StateFile {
 }
 
 impl StateFile {
-    /// `%APPDATA%\StokesFOAM\app-state.json`. `None` (with a warning) if Windows reports no
+    /// `%APPDATA%\ORION\app-state.json`. `None` (with a warning) if Windows reports no
     /// per-user app-data folder — then nothing is saved or restored.
     pub fn in_app_data() -> Option<Self> {
         match dirs::config_dir() {
-            Some(dir) => Some(Self::at(dir.join("StokesFOAM").join(STATE_FILE_NAME))),
+            Some(dir) => {
+                let state = Self::at(dir.join("ORION").join(STATE_FILE_NAME));
+                state.copy_legacy_from(&dir.join(LEGACY_APP_DIR_NAME).join(STATE_FILE_NAME));
+                Some(state)
+            }
             None => {
                 tracing::warn!(
                     "no per-user app-data folder; window state and the last project will not \
                      be remembered"
                 );
                 None
+            }
+        }
+    }
+
+    /// First launch after the rename to ORION: copies the state StokesFOAM saved
+    /// (`%APPDATA%\StokesFOAM\app-state.json` and its backup) to this file's place, so window
+    /// layout, recent projects and the last project carry over. Copies, never moves, so an
+    /// older build still finds its own file. Does nothing once this file or its backup exists.
+    pub fn copy_legacy_from(&self, legacy: &Path) {
+        if self.path.exists() || self.backup_path().exists() {
+            return;
+        }
+        let legacy = Self::at(legacy);
+        let pairs = [
+            (legacy.path.clone(), self.path.clone()),
+            (legacy.backup_path(), self.backup_path()),
+        ];
+        if !pairs.iter().any(|(from, _)| from.is_file()) {
+            return;
+        }
+        if let Some(parent) = self.path.parent() {
+            if let Err(e) = std::fs::create_dir_all(parent) {
+                tracing::warn!("the app-data folder could not be created: {e}");
+                return;
+            }
+        }
+        for (from, to) in pairs.iter().filter(|(from, _)| from.is_file()) {
+            match std::fs::copy(from, to) {
+                Ok(_) => tracing::info!("carried over the app state saved by StokesFOAM"),
+                Err(e) => {
+                    tracing::warn!("the app state saved by StokesFOAM could not be copied: {e}")
+                }
             }
         }
     }
@@ -95,7 +134,7 @@ impl StateSaver {
     pub fn new(file: StateFile) -> io::Result<Self> {
         let (sender, receiver) = mpsc::channel::<Vec<u8>>();
         let worker = std::thread::Builder::new()
-            .name("stokesfoam-state-saver".into())
+            .name("orion-state-saver".into())
             .spawn(move || {
                 while let Ok(mut bytes) = receiver.recv() {
                     while let Ok(newer) = receiver.try_recv() {
@@ -162,7 +201,7 @@ mod tests {
     fn temp_file(label: &str) -> StateFile {
         static N: AtomicU32 = AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-state-{label}-{}-{}",
+            "orion-state-{label}-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));
@@ -172,6 +211,30 @@ mod tests {
 
     fn cleanup(file: &StateFile) {
         let _ = std::fs::remove_dir_all(file.path().parent().unwrap().parent().unwrap());
+    }
+
+    /// The rename to ORION: the state StokesFOAM saved is copied over on the first launch, and
+    /// never over a state ORION has saved since.
+    #[test]
+    fn the_stokesfoam_state_is_carried_over_once() {
+        let file = temp_file("legacy");
+        let root = file
+            .path()
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .to_path_buf();
+        let legacy = root.join(LEGACY_APP_DIR_NAME).join(STATE_FILE_NAME);
+        std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+        std::fs::write(&legacy, json(&state("Old Wing"))).unwrap();
+        file.copy_legacy_from(&legacy);
+        assert_eq!(file.load::<State>(), Some(state("Old Wing")));
+        assert!(legacy.is_file(), "copied, not moved");
+        std::fs::write(file.path(), json(&state("New Wing"))).unwrap();
+        file.copy_legacy_from(&legacy);
+        assert_eq!(file.load::<State>(), Some(state("New Wing")));
+        cleanup(&file);
     }
 
     /// A save round-trips through the real files on disk (directory created on first save).

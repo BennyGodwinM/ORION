@@ -1,4 +1,4 @@
-//! Epic 5VCJdAl: the OpenFOAM installations StokesFOAM can drive — finding them in WSL2
+//! Epic 5VCJdAl: the OpenFOAM installations ORION can drive — finding them in WSL2
 //! distributions, checking a folder the user chose, and the per-version "dialect" (which
 //! solver program runs a steady incompressible case).
 //!
@@ -10,7 +10,7 @@
 use serde::{Deserialize, Serialize};
 use std::process::{Command, Stdio};
 
-/// The OpenFOAM versions StokesFOAM drives (RUN-03 / RUN-04). Any other version found is
+/// The OpenFOAM versions ORION drives (RUN-03 / RUN-04). Any other version found is
 /// refused by name rather than guessed at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum OpenFoamVersion {
@@ -135,7 +135,7 @@ pub const DETECT_SCRIPT: &str = r#"for __sf_f in /usr/lib/openfoam/openfoam*/etc
 pub const FOLDER_PROBE_SCRIPT: &str = r#"__sf_d="$1"; set --; if [ ! -f "$__sf_d/etc/bashrc" ]; then printf 'NOBASHRC\n'; exit 0; fi; __sf_v=$( . "$__sf_d/etc/bashrc" >/dev/null 2>&1; printf '%s' "$WM_PROJECT_VERSION" ); printf '%s\t%s\n' "$__sf_v" "$__sf_d""#;
 
 /// `$0` for the probe scripts.
-pub const PROBE_SCRIPT_NAME: &str = "stokesfoam-probe";
+pub const PROBE_SCRIPT_NAME: &str = "orion-probe";
 
 /// The marker `FOLDER_PROBE_SCRIPT` prints for a folder without `etc/bashrc`.
 pub const NO_BASHRC_MARKER: &str = "NOBASHRC";
@@ -162,7 +162,7 @@ fn probe_argv(distribution: &str, script: &str, folder: Option<&str>) -> Vec<Str
         "sh".to_string(),
         "-c".to_string(),
         SHELL_WRAPPER.to_string(),
-        "stokesfoam-shell".to_string(),
+        "orion-shell".to_string(),
         script.to_string(),
         PROBE_SCRIPT_NAME.to_string(),
     ];
@@ -570,13 +570,13 @@ mod tests {
     /// argv elements after the script, never inside it.
     #[test]
     fn test_tor_04_jhw5k1v_probe_argv_keeps_paths_out_of_the_script() {
-        let hostile = "/tmp/sf-inj/OF$(id>/tmp/stokesfoam-injected)/OpenFOAM-11";
+        let hostile = "/tmp/sf-inj/OF$(id>/tmp/orion-injected)/OpenFOAM-11";
         let argv = folder_probe_argv("Ubuntu", hostile);
         assert_eq!(argv[5], SHELL_WRAPPER);
         assert_eq!(argv[7], FOLDER_PROBE_SCRIPT);
-        assert!(!SHELL_WRAPPER.contains("stokesfoam-injected"));
+        assert!(!SHELL_WRAPPER.contains("orion-injected"));
         assert_eq!(argv.last().unwrap(), hostile);
-        assert!(!FOLDER_PROBE_SCRIPT.contains("stokesfoam-injected"));
+        assert!(!FOLDER_PROBE_SCRIPT.contains("orion-injected"));
         assert!(FOLDER_PROBE_SCRIPT.starts_with(r#"__sf_d="$1"; set --;"#));
         let argv = detect_argv("Ubuntu; rm -rf ~");
         assert_eq!(argv[1], "Ubuntu; rm -rf ~");
@@ -606,12 +606,12 @@ mod tests {
             Ok(("Ubuntu".to_string(), "/opt".to_string()))
         );
         // WSL shows `>` as U+F03E, `|` as U+F07C (verified on \\wsl.localhost).
-        let shown = "\\\\wsl.localhost\\Ubuntu\\tmp\\sf-inj\\OF$(id\u{F03E}\\tmp\\stokesfoam-injected)\\OpenFOAM-11";
+        let shown = "\\\\wsl.localhost\\Ubuntu\\tmp\\sf-inj\\OF$(id\u{F03E}\\tmp\\orion-injected)\\OpenFOAM-11";
         assert_eq!(
             wsl_unc_to_distro_path(Path::new(shown)),
             Ok((
                 "Ubuntu".to_string(),
-                "/tmp/sf-inj/OF$(id>/tmp/stokesfoam-injected)/OpenFOAM-11".to_string()
+                "/tmp/sf-inj/OF$(id>/tmp/orion-injected)/OpenFOAM-11".to_string()
             ))
         );
         assert_eq!(

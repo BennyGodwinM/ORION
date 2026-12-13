@@ -1,4 +1,4 @@
-//! Detects whether another copy of StokesFOAM is already running, so a second launch can
+//! Detects whether another copy of ORION is already running, so a second launch can
 //! focus the first window instead of starting a second instance (TOR-01-mT5p854).
 
 use single_instance::SingleInstance;
@@ -17,7 +17,7 @@ pub struct InstanceGuard {
 
 /// Named per-app (not per-test) so a real second launch of the installed app is detected;
 /// tests pass an explicit name so they don't collide with a developer's own running instance.
-pub const DEFAULT_LOCK_NAME: &str = "stokesfoam-single-instance";
+pub const DEFAULT_LOCK_NAME: &str = "orion-single-instance";
 
 /// Issue #146: the lock name for a launch with its own app-data folder (`--app-data`): one per
 /// folder, so a system check's launches never collide with the user's copy or with each other.
@@ -116,7 +116,7 @@ fn signal_focus_with(lock_name: &str, timings: Timings) -> bool {
     // Issue #155: the recorded port may by now belong to someone else (a killed instance's port
     // is free for the OS to hand out again), so connecting proves nothing. Only this lock's
     // listener sends this lock's acknowledgement; anything else — silence, another answer,
-    // another StokesFOAM instance's — is "no running instance", and the launch carries on with
+    // another ORION instance's — is "no running instance", and the launch carries on with
     // the stale-lock path of issue #53.
     let _ = stream.set_write_timeout(Some(timings.ack));
     if stream.write_all(&focus_request(lock_name)).is_err() {
@@ -165,12 +165,12 @@ const ACK_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// Issue #155: what a second launch sends: this lock's name, on one line.
 fn focus_request(lock_name: &str) -> Vec<u8> {
-    format!("stokesfoam focus {lock_name}\n").into_bytes()
+    format!("orion focus {lock_name}\n").into_bytes()
 }
 
 /// Issue #155: what only this lock's listener answers a valid request with.
 fn focus_ack(lock_name: &str) -> Vec<u8> {
-    format!("stokesfoam focused {lock_name}\n").into_bytes()
+    format!("orion focused {lock_name}\n").into_bytes()
 }
 
 /// The longest line of the focus exchange: a lock name's request or acknowledgement fits in it.
@@ -497,7 +497,7 @@ mod tests {
     #[test]
     fn test_issue_146_an_unresolvable_folder_is_an_error_naming_it() {
         let missing = std::env::temp_dir()
-            .join(format!("stokesfoam-no-such-folder-{}", std::process::id()))
+            .join(format!("orion-no-such-folder-{}", std::process::id()))
             .join("missing-data");
         let message = lock_name_for(&missing).unwrap_err();
         assert!(
@@ -507,7 +507,7 @@ mod tests {
         );
         assert!(message.contains("then run again."), "{message}");
         assert!(
-            !message.contains("stokesfoam-no-such-folder"),
+            !message.contains("orion-no-such-folder"),
             "the folder's name only, never its path: {message}"
         );
     }
@@ -517,8 +517,7 @@ mod tests {
     /// different folder is a different lock.
     #[test]
     fn test_issue_146_lock_name_is_the_same_for_every_spelling_of_a_folder() {
-        let root =
-            std::env::temp_dir().join(format!("stokesfoam-lock-name-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("orion-lock-name-{}", std::process::id()));
         let folder = root.join("Data");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::create_dir_all(root.join("detour")).unwrap();
@@ -549,7 +548,7 @@ mod tests {
     /// the first guard is still alive observes that it is not the first instance.
     #[test]
     fn test_second_acquire_is_not_first() {
-        let lock_name = format!("stokesfoam-test-{}", std::process::id());
+        let lock_name = format!("orion-test-{}", std::process::id());
         let first = acquire(&lock_name);
         assert!(
             first.is_first,
@@ -568,7 +567,7 @@ mod tests {
     /// up, not just the lock-acquisition half.
     #[test]
     fn test_second_instance_signal_focuses_first() {
-        let lock_name = format!("stokesfoam-test-signal-{}", std::process::id());
+        let lock_name = format!("orion-test-signal-{}", std::process::id());
         let mut first = acquire(&lock_name);
         assert!(first.is_first);
         // The listener must really be up (it was silently missing when a hashed fixed port
@@ -597,7 +596,7 @@ mod tests {
     /// instead of exiting silently.
     #[test]
     fn test_launch_waits_out_a_killed_instance_and_starts() {
-        let lock_name = format!("stokesfoam-test-killed-{}", std::process::id());
+        let lock_name = format!("orion-test-killed-{}", std::process::id());
         let mut dead = acquire(&lock_name);
         assert!(dead.is_first);
         drop(dead.listener.take()); // it no longer answers
@@ -624,7 +623,7 @@ mod tests {
     /// once the wait runs out (the launch then names the problem and the fix).
     #[test]
     fn test_launch_reports_a_holder_that_never_answers() {
-        let lock_name = format!("stokesfoam-test-stuck-{}", std::process::id());
+        let lock_name = format!("orion-test-stuck-{}", std::process::id());
         let mut stuck = acquire(&lock_name);
         drop(stuck.listener.take());
         let launch = acquire_or_focus(&lock_name, std::time::Duration::from_millis(300));
@@ -635,7 +634,7 @@ mod tests {
     /// TOR-01-mT5p854 — a running instance that answers is focused, and the launch exits.
     #[test]
     fn test_launch_focuses_a_running_instance() {
-        let lock_name = format!("stokesfoam-test-running-{}", std::process::id());
+        let lock_name = format!("orion-test-running-{}", std::process::id());
         let mut first = acquire(&lock_name);
         let (tx, rx) = std::sync::mpsc::channel();
         spawn_focus_listener(&mut first, move || {
@@ -685,10 +684,10 @@ mod tests {
     /// listener (the OS hands freed ports out again), When a second launch signals focus, Then
     /// the stranger's silence is not "focused": `signal_focus` is false. The same for a stranger
     /// that answers with something other than this lock's acknowledgement, and for another
-    /// StokesFOAM instance (a different lock name) — whose window is not focused either.
+    /// ORION instance (a different lock name) — whose window is not focused either.
     #[test]
     fn test_issue_155_a_stranger_on_the_recorded_port_is_not_the_instance() {
-        let lock_name = format!("stokesfoam-test-stranger-{}", std::process::id());
+        let lock_name = format!("orion-test-stranger-{}", std::process::id());
 
         // 1. A listener that never answers.
         let (port, connected) = decoy_listener();
@@ -720,8 +719,8 @@ mod tests {
         });
         assert!(!signal_focus(&lock_name), "an old-style one-byte answer");
 
-        // 3. Another StokesFOAM instance, under another lock name: it must not be focused.
-        let other_name = format!("stokesfoam-test-other-{}", std::process::id());
+        // 3. Another ORION instance, under another lock name: it must not be focused.
+        let other_name = format!("orion-test-other-{}", std::process::id());
         let mut other = acquire(&other_name);
         let (tx, rx) = std::sync::mpsc::channel();
         spawn_focus_listener(&mut other, move || {
@@ -767,7 +766,7 @@ mod tests {
     /// and starts (the issue #53 path); it never reports "focused" and exits.
     #[test]
     fn test_issue_155_launch_does_not_exit_on_a_stale_port_file() {
-        let lock_name = format!("stokesfoam-test-stale-port-{}", std::process::id());
+        let lock_name = format!("orion-test-stale-port-{}", std::process::id());
         let mut dead = acquire(&lock_name);
         assert!(dead.is_first);
         drop(dead.listener.take());
@@ -801,7 +800,7 @@ mod tests {
         label: &str,
         timings: Timings,
     ) -> (String, InstanceGuard, std::sync::mpsc::Receiver<()>, u16) {
-        let lock_name = format!("stokesfoam-test-{label}-{}", std::process::id());
+        let lock_name = format!("orion-test-{label}-{}", std::process::id());
         let mut first = acquire(&lock_name);
         assert!(first.is_first);
         let port = first

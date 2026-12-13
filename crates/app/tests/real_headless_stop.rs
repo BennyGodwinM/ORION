@@ -77,7 +77,7 @@ fn write_sweep(
     rows: &[&str],
 ) {
     let mut text = format!(
-        "project = \"project/Study.stokesfoam.json\"\nbase_case = \"{base}\"\n\
+        "project = \"project/Study.orion.json\"\nbase_case = \"{base}\"\n\
          concurrency = {concurrency}\n"
     );
     if let Some(minutes) = timeout {
@@ -91,7 +91,7 @@ fn write_sweep(
 }
 
 fn headless(folder: &Path, installation: &OpenFoamInstallation) -> std::process::Command {
-    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_stokesfoam"));
+    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_orion"));
     cmd.current_dir(folder)
         .args(["run-script", "sweep.toml", "--headless", "--openfoam"])
         .arg(installation.key())

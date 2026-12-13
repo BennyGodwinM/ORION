@@ -121,7 +121,7 @@ mod tests {
         let dir = std::env::temp_dir();
         let free = free_bytes(&dir).expect("temp dir volume");
         assert!(free > 0);
-        let missing = dir.join("stokesfoam-no-such-dir").join("case");
+        let missing = dir.join("orion-no-such-dir").join("case");
         assert!(free_bytes(&missing).is_ok());
     }
 }

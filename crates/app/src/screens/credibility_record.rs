@@ -471,7 +471,7 @@ pub(crate) mod tests {
         let text = render_text(&mut panel, &legacy, &base);
         assert!(
             text.contains(
-                "Not Done — the latest convergence study was saved by an earlier StokesFOAM \
+                "Not Done — the latest convergence study was saved by an earlier ORION \
                  version that did not record its run; start a new study"
             ),
             "{text}"

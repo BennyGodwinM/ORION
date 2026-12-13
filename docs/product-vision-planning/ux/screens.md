@@ -1,4 +1,4 @@
-# StokesFOAM — Screen Inventory
+# ORION — Screen Inventory
 
 **Document Version:** 1.0
 **Date:** 2026-11-13
@@ -150,6 +150,6 @@ flowchart LR
 ### Scenario 6: Headless Overnight Run
 ```mermaid
 flowchart LR
-  CLI(["Terminal: stokesfoam run-script sweep.toml --headless"]) -->|"20 cases run unattended, no screen"| CLIdone(["Process exits 0"])
+  CLI(["Terminal: orion run-script sweep.toml --headless"]) -->|"20 cases run unattended, no screen"| CLIdone(["Process exits 0"])
   CLIdone -->|"Open project in GUI next morning"| S04["S-04 Run & Monitoring — Run History"]
 ```

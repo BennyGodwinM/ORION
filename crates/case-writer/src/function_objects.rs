@@ -17,7 +17,16 @@
 use std::path::Path;
 
 /// The marker line every function object this module writes carries.
-pub const OWNER_MARKER: &str = "// StokesFOAM: PHY-21 function object (rewritten on Solve)";
+pub const OWNER_MARKER: &str = "// ORION: PHY-21 function object (rewritten on Solve)";
+
+/// `OWNER_MARKER` as entries written before the rename to ORION (StokesFOAM) carry it: still
+/// this module's, so they are rewritten (with the new marker) like any other.
+pub const LEGACY_OWNER_MARKER: &str = "// StokesFOAM: PHY-21 function object (rewritten on Solve)";
+
+fn is_owner_line(line: &str) -> bool {
+    let line = line.trim();
+    line == OWNER_MARKER || line == LEGACY_OWNER_MARKER
+}
 
 /// The entry names (also the `postProcessing/<name>` output folders).
 pub const PROBES_ENTRY: &str = "probes";
@@ -146,7 +155,7 @@ pub fn surfaces_text(patches: &[String]) -> String {
 
 fn is_ours(text: &str, name: &str) -> bool {
     crate::functions_block::functions_entry_body(text, name)
-        .is_some_and(|body| body.lines().any(|l| l.trim() == OWNER_MARKER))
+        .is_some_and(|body| body.lines().any(is_owner_line))
 }
 
 /// `controlDict` text with this module's entries rewritten for `config`: every entry it wrote
@@ -206,7 +215,7 @@ pub fn set_residuals_type_in(text: &str, dialect: ResidualsDialect) -> String {
     let Some(body) = crate::functions_block::functions_entry_body(text, RESIDUALS_ENTRY) else {
         return text.to_string();
     };
-    if !body.lines().any(|l| l.trim() == OWNER_MARKER) {
+    if !body.lines().any(is_owner_line) {
         return text.to_string();
     }
     let new_body: String = body

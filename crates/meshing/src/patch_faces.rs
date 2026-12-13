@@ -174,7 +174,7 @@ pub fn named_patches_in_case(case_dir: &Path) -> Result<Vec<String>, String> {
     }
     let path = case_dir.join("constant/triSurface/geometry.stl");
     let text = crate::foam_files::read_case_text(&path)
-        .map_err(|e| format!("{e} Every case StokesFOAM writes has this file."))?;
+        .map_err(|e| format!("{e} Every case ORION writes has this file."))?;
     let mut names = Vec::new();
     for line in text.lines() {
         let mut words = line.split_whitespace();
@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn test_tor_02_eiousox_named_patches_read_back_from_the_written_case() {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-named-patches-in-case-{}",
+            "orion-named-patches-in-case-{}",
             std::process::id()
         ));
         std::fs::create_dir_all(dir.join("constant/triSurface")).unwrap();
@@ -228,7 +228,7 @@ mod tests {
     #[test]
     fn test_tor_02_eiousox_case_not_written_by_the_app_has_no_named_patches() {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-named-patches-foreign-{}",
+            "orion-named-patches-foreign-{}",
             std::process::id()
         ));
         std::fs::create_dir_all(dir.join("constant/triSurface")).unwrap();
@@ -284,10 +284,8 @@ mod tests {
     }
 
     fn case_with_boundary(label: &str, text: Option<&str>) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-patch-faces-{label}-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-patch-faces-{label}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("constant/polyMesh")).unwrap();
         if let Some(text) = text {

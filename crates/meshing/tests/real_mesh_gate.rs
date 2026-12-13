@@ -2,7 +2,7 @@
 //! OpenFOAM itself treats as a mesh error. A good snappyHexMesh mesh passes, even though
 //! `checkMesh -allGeometry` flags its refinement-transition cells as concave. A bad mesh still
 //! fails. Everything is run on real OpenFOAM v2406 and OpenFOAM 11 in WSL2 `Ubuntu`, with
-//! StokesFOAM's own runner (`runner::run_mesh_sequence`, on 4 cores at most) and parser.
+//! ORION's own runner (`runner::run_mesh_sequence`, on 4 cores at most) and parser.
 //! Nothing is mocked.
 //!
 //! The good meshes are cross-checked against plain `checkMesh` (no `-allGeometry`), which must
@@ -108,7 +108,7 @@ fn assert_good_mesh_passes(
     dir: &Path,
     outcome: &MeshRunOutcome,
 ) -> Vec<String> {
-    std::fs::write(dir.join("stokesfoam-mesh.log"), &outcome.log_text).unwrap();
+    std::fs::write(dir.join("orion-mesh.log"), &outcome.log_text).unwrap();
     assert_eq!(
         outcome.stage_failed, None,
         "{version} {what}: {:?}\n{}",
@@ -259,7 +259,7 @@ fn real_issue_81_wing_box_snappy_mesh_passes_the_gate_on_both_versions() {
 }
 
 /// The motorBike reference case (implementation plan §7.1): each version's own tutorial
-/// geometry and dicts, meshed by StokesFOAM's runner on 4 cores. The gate's verdict equals
+/// geometry and dicts, meshed by ORION's runner on 4 cores. The gate's verdict equals
 /// plain checkMesh's verdict on the same mesh, and the `-allGeometry` advisories never decide
 /// it: there is no "Other checkMesh checks" row, and every failed row is a named check that
 /// plain checkMesh also flagged with `***`. (Seen on v2406: the tutorial mesh has 17 faces with
@@ -292,7 +292,7 @@ fn real_issue_81_motorbike_gate_agrees_with_plain_checkmesh_on_both_versions() {
             CORES,
             &AtomicBool::new(false),
         );
-        std::fs::write(dir.join("stokesfoam-mesh.log"), &outcome.log_text).unwrap();
+        std::fs::write(dir.join("orion-mesh.log"), &outcome.log_text).unwrap();
         assert_eq!(
             outcome.stage_failed, None,
             "{version} motorBike: {:?}\n{}",
@@ -409,7 +409,7 @@ fn write_sheared_case(dir: &Path, write_format: &str) {
 /// Issue #112: a case OpenFOAM wrote in binary format highlights the same failed cells as the
 /// same case written in ascii, on real v2406 and OpenFOAM 11. The sheared block is meshed and
 /// checked by the real `blockMesh` and `checkMesh -allGeometry` in both formats; the
-/// binary files are confirmed to really be binary; StokesFOAM's reader then loads the mesh and
+/// binary files are confirmed to really be binary; ORION's reader then loads the mesh and
 /// each failed check's set, and the topology and the highlighted cells equal the ascii case's.
 #[test]
 #[ignore = "needs WSL2 with OpenFOAM v2406 and OpenFOAM 11"]
@@ -478,7 +478,7 @@ fn real_issue_112_binary_case_highlights_the_same_cells_as_ascii_on_both_version
 
 /// A bad mesh still fails: a blockMesh hex block sheared 80 degrees (non-orthogonality about
 /// 80 degrees between its cells, above the 70-degree limit), checked by real `checkMesh
-/// -allGeometry` and read by StokesFOAM's parser, fails the Non-orthogonality row.
+/// -allGeometry` and read by ORION's parser, fails the Non-orthogonality row.
 #[test]
 #[ignore = "needs WSL2 with OpenFOAM v2406 and OpenFOAM 11"]
 fn real_issue_81_a_bad_mesh_still_fails_the_gate_on_both_versions() {

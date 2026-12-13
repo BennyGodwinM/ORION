@@ -18,7 +18,7 @@ pub const CHECKMESH_PASS: &str = include_str!("../fixtures/checkMesh-pass.txt");
 /// lines naming the sets `checkMesh` writes for them.
 pub const CHECKMESH_FAIL_3: &str = include_str!("../fixtures/checkMesh-fail-3.txt");
 
-/// Issue #81: real `checkMesh -allGeometry` output, copied verbatim from a StokesFOAM serial
+/// Issue #81: real `checkMesh -allGeometry` output, copied verbatim from a ORION serial
 /// mesh of the wing box (base 250 mm, `wing` 2/2, snap and layers) on OpenFOAM v2406 in WSL2.
 /// Every named check is OK. The only `***` line is `Concave cells (using face planes)` (237
 /// cells, snappyHexMesh's refinement-transition cells), so it ends with "Failed 1 mesh checks.".

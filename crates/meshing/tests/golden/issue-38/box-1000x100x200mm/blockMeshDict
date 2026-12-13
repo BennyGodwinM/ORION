@@ -6,7 +6,7 @@ FoamFile
     object      blockMeshDict;
 }
 
-// StokesFOAM: every length in this case is in metres (converted from the project's unit).
+// ORION: every length in this case is in metres (converted from the project's unit).
 scale   1;
 
 vertices

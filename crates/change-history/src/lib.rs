@@ -900,7 +900,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-change-history-test-{label}-{}-{n}",
+            "orion-change-history-test-{label}-{}-{n}",
             std::process::id()
         ))
     }

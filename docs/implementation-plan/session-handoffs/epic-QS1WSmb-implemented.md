@@ -127,6 +127,6 @@ None against the TOR text. See Key Decisions for the documented approximations t
 - **Clippy:** PASS (`cargo clippy --workspace --all-targets -- -D warnings`)
 - **Fmt:** PASS (`cargo fmt --all --check`)
 - **Tests:** PASS — full workspace `cargo test --workspace`, 0 failed
-- **Run tool:** PASS (`cargo run -- --version` → `stokesfoam v0.1.0`)
+- **Run tool:** PASS (`cargo run -- --version` → `orion v0.1.0`)
 - **Mechanical checks:** both TOR IDs grep a hit under `crates/`; no stub/placeholder/todo left
   in changed files; `tor-lifecycle sweep` found nothing retargeting these IDs

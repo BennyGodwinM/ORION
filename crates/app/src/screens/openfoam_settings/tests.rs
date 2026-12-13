@@ -264,12 +264,12 @@ fn test_tor_04_adowizv_browse_refuses_a_windows_folder() {
 /// later passes as a positional parameter.
 #[test]
 fn test_tor_04_jhw5k1v_browse_keeps_the_exact_linux_path() {
-    let hostile = "/tmp/sf-inj/OF$(id>/tmp/stokesfoam-injected)/OpenFOAM-11";
+    let hostile = "/tmp/sf-inj/OF$(id>/tmp/orion-injected)/OpenFOAM-11";
     let probe = FixtureProbe::reference().with_install("Ubuntu", hostile, "11");
     let mut s = screen_with(&probe, OpenFoamChoice::default());
     s.folder_picker = Box::new(|| {
         Some(PathBuf::from(
-            "\\\\wsl.localhost\\Ubuntu\\tmp\\sf-inj\\OF$(id\u{F03E}\\tmp\\stokesfoam-injected)\\OpenFOAM-11",
+            "\\\\wsl.localhost\\Ubuntu\\tmp\\sf-inj\\OF$(id\u{F03E}\\tmp\\orion-injected)\\OpenFOAM-11",
         ))
     });
     let ctx = egui::Context::default();

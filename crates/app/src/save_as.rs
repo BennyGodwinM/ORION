@@ -13,16 +13,17 @@ use std::sync::{mpsc, Arc};
 
 /// The file name the Save As dialog suggests for a copy of project `name`.
 pub fn suggested_file_name(name: &str) -> String {
-    format!("{} copy.stokesfoam.json", name.trim())
+    format!("{} copy.orion.json", name.trim())
 }
 
 /// The project name a path picked in the Save As dialog names: the file name without
-/// `.stokesfoam.json` (or without `.json`, which a file-type filter may add on its own).
+/// `.orion.json` (or without `.json`, which a file-type filter may add on its own).
 pub fn name_from_picked_path(path: &Path) -> Option<(PathBuf, String)> {
     let dir = path.parent()?.to_path_buf();
     let file = path.file_name()?.to_str()?;
     let name = file
-        .strip_suffix(".stokesfoam.json")
+        .strip_suffix(".orion.json")
+        .or_else(|| file.strip_suffix(".stokesfoam.json"))
         .or_else(|| file.strip_suffix(".json"))
         .unwrap_or(file)
         .trim()
@@ -36,7 +37,7 @@ pub fn destination_problem(dir: &Path, name: &str) -> Option<String> {
         return Some(problem);
     }
     let name = name.trim();
-    let taken = dir.join(format!("{name}.stokesfoam.json")).exists()
+    let taken = project_store::project_file::project_exists(dir, name)
         || crate::project::case_dir(dir, name).exists()
         || !crate::project::leftover_files(dir, name).is_empty()
         || crate::project::record_files(dir, name)
@@ -279,7 +280,7 @@ mod tests {
         use std::sync::atomic::AtomicU32;
         static N: AtomicU32 = AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-save-as-{label}-{}-{}",
+            "orion-save-as-{label}-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));
@@ -292,14 +293,14 @@ mod tests {
     fn picked_path_names_the_project() {
         let base = Path::new("projects");
         for (file, name) in [
-            ("Wing 2.stokesfoam.json", "Wing 2"),
+            ("Wing 2.orion.json", "Wing 2"),
             ("Wing 2.json", "Wing 2"),
             ("Wing 2", "Wing 2"),
         ] {
             let (dir, got) = name_from_picked_path(&base.join(file)).unwrap();
             assert_eq!((dir.as_path(), got.as_str()), (base, name), "{file}");
         }
-        assert_eq!(suggested_file_name(" Wing "), "Wing copy.stokesfoam.json");
+        assert_eq!(suggested_file_name(" Wing "), "Wing copy.orion.json");
     }
 
     /// BAS-01: Save As refuses a name already used in the folder — by a project file, a case
@@ -308,7 +309,7 @@ mod tests {
     fn a_name_in_use_is_refused() {
         let dir = unique_dir("taken");
         assert_eq!(destination_problem(&dir, "Fresh"), None);
-        std::fs::write(dir.join("A.stokesfoam.json"), "{}").unwrap();
+        std::fs::write(dir.join("A.orion.json"), "{}").unwrap();
         std::fs::create_dir(crate::project::case_dir(&dir, "B")).unwrap();
         std::fs::write(change_history::history_path(&dir, "C"), "").unwrap();
         for name in ["A", "B", "C"] {

@@ -14,7 +14,7 @@
 
 ## Description
 
-StokesFOAM can only drive one OpenFOAM installation today: the WSL2 distribution is hard-coded to
+ORION can only drive one OpenFOAM installation today: the WSL2 distribution is hard-coded to
 "Ubuntu" and the environment file to OpenFOAM v2406's `etc/bashrc`, and
 `Wsl2Bridge::with_openfoam_bashrc` is never called. OpenFOAM 11 (RUN-04, issue #37) is therefore
 unreachable, and every error that tells the user to "Open Settings > OpenFOAM" points at a screen

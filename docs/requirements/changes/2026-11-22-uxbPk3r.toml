@@ -3,7 +3,7 @@ date = 2026-11-22
 kind = "supersede"
 title = "Two-version run is compared with the same case run by hand, not with each version's pitzDaily tutorial"
 reason = """
-Implementing Epic 5VCJdAl showed the old Then clause cannot be met by any implementation. The app meshes imported geometry with blockMesh and snappyHexMesh inside a domain box, and the Case Setup Wizard writes its own schemes and solver settings, so a case set up in the app never reproduces a tutorial's hand-built blockMesh case; and OpenFOAM 11's incompressibleFluid/pitzDaily tutorial is transient (Euler, endTime 0.3), not a steady case. The successor keeps every other clause and compares each run with the same case run by hand with that version's own solver (simpleFoam for v2406, foamRun -solver incompressibleFluid for OpenFOAM 11), which is what shows StokesFOAM drives each version faithfully."""
+Implementing Epic 5VCJdAl showed the old Then clause cannot be met by any implementation. The app meshes imported geometry with blockMesh and snappyHexMesh inside a domain box, and the Case Setup Wizard writes its own schemes and solver settings, so a case set up in the app never reproduces a tutorial's hand-built blockMesh case; and OpenFOAM 11's incompressibleFluid/pitzDaily tutorial is transient (Euler, endTime 0.3), not a steady case. The successor keeps every other clause and compares each run with the same case run by hand with that version's own solver (simpleFoam for v2406, foamRun -solver incompressibleFluid for OpenFOAM 11), which is what shows ORION drives each version faithfully."""
 approved_via = "epic-branch"
 approved_by = "BennyGodwinM"
 refs = ["epic 5VCJdAl", "issue #48"]

@@ -473,7 +473,7 @@
           {
             "scenario": "S1",
             "step": 6,
-            "paraphrase": "Clicking Mesh runs blockMesh then snappyHexMesh from the case StokesFOAM wrote, so the written refinement entry decides the mesh."
+            "paraphrase": "Clicking Mesh runs blockMesh then snappyHexMesh from the case ORION wrote, so the written refinement entry decides the mesh."
           }
         ],
         "claude_md": []

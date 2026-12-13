@@ -201,7 +201,7 @@ fn write_binary_grid_stl(nx: u32, ny: u32) -> std::path::PathBuf {
             push_tri([[x, y, 0.0], [x + 1.0, y + 1.0, 0.0], [x, y + 1.0, 0.0]]);
         }
     }
-    let path = std::env::temp_dir().join(format!("stokesfoam-1m-{}.stl", std::process::id()));
+    let path = std::env::temp_dir().join(format!("orion-1m-{}.stl", std::process::id()));
     std::fs::write(&path, bytes).unwrap();
     path
 }
@@ -230,7 +230,7 @@ fn test_import_one_million_triangle_binary_stl() {
 /// "Retry" button through the real banner rendering path.
 #[test]
 fn test_unsupported_format_shows_message_and_retry() {
-    let path = std::env::temp_dir().join(format!("stokesfoam-bad-{}.obj", std::process::id()));
+    let path = std::env::temp_dir().join(format!("orion-bad-{}.obj", std::process::id()));
     std::fs::write(&path, "o cube").unwrap();
     let mut screen = GeometryWorkspace::default();
     screen.import_from_path(&path);

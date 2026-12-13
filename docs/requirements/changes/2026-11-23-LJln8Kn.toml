@@ -20,5 +20,5 @@ Scenario: [TOR-01-RtqU4xu] The About dialog shall show the OpenFOAM licence, sta
     Given the application is open
     When the user chooses Help > About
     Then the About dialog should name OpenFOAM and its licence, the GNU General Public License version 3
-    And it should state that OpenFOAM runs as a separate program and is not linked into StokesFOAM
-    And it should state that StokesFOAM is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation"""
+    And it should state that OpenFOAM runs as a separate program and is not linked into ORION
+    And it should state that ORION is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation"""

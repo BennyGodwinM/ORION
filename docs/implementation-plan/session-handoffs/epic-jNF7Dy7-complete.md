@@ -16,7 +16,7 @@ Count: 4 (undisclosed: 4, waived: 0, fixed at wrapup: 4, amended: 0, pending: 0)
 ## What Was Built
 
 The Post-Processing screen (S-05) loads a converged run's mesh and fields — including runs
-StokesFOAM did not start — on a background thread with progress and Cancel, colours the boundary
+ORION did not start — on a background thread with progress and Cancel, colours the boundary
 surface by the selected field, and lists each field's min/max/mean with units. "Add Cut Plane"
 draws a plane through the real 3D camera and a click (or keyboard pick) reports the field value
 at that point. "Export Report…" writes a report with the case name, solver, cell count, field
@@ -79,6 +79,6 @@ Every anchor has an app-level test that drives S-05 (button clicks, viewport poi
 
 ## Known Issues / Follow-ups
 
-- The point value uses the nearest-centred cell rather than a true point-in-cell test (exact for the hex meshes StokesFOAM produces).
+- The point value uses the nearest-centred cell rather than a true point-in-cell test (exact for the hex meshes ORION produces).
 - The report preview has no credibility-record line — nothing stores credibility data yet (Epic KbcEj8T's surface).
 - The coloured mesh's GPU output is checked by triangle count and colours in tests; the rendered image needs a manual `cargo run` look.

@@ -1,6 +1,8 @@
-# StokesFOAM
+# ORION
 
-A Windows-native OpenFOAM GUI: geometry import, meshing, case setup, run
+**ORION** (OpenFOAM Research and Integrated Optimization Navigator) is a
+Windows-native OpenFOAM GUI for aerospace design and research work, not limited
+to any one flow regime: geometry import, meshing, case setup, run
 control, live monitoring, post-processing, and numerical-trust tooling for
 CFD workflows, built on a Rust/C++ core (`uom`, OpenCASCADE, VTK) with a
 WSL2 bridge to OpenFOAM.
@@ -14,7 +16,7 @@ WSL2 bridge to OpenFOAM.
 
 ## Project board
 
-Work is tracked on the [StokesFOAM project board](https://github.com/users/BennyGodwinM/projects/2),
+Work is tracked on the [ORION project board](https://github.com/users/BennyGodwinM/projects/2),
 organized by implementation phase (0 through 9, with 8a/8b) as milestones,
 with one issue per requirement group/step from the implementation plan.
 
@@ -39,3 +41,11 @@ See `docs/implementation-plan.md` §1 for build-order principles and
 ## Development
 
 See [CLAUDE.md](CLAUDE.md) for the project's development workflow conventions.
+
+## Formerly StokesFOAM
+
+ORION was called StokesFOAM until December 2026. It still opens projects saved under the
+old name (`<name>.stokesfoam.json` is renamed to `<name>.orion.json` the first time it is
+opened), reads the old settings folder `%APPDATA%\StokesFOAM`, recognizes case files that
+StokesFOAM wrote, and accepts the old `STOKESFOAM_*` environment variables when the
+`ORION_*` one is not set.

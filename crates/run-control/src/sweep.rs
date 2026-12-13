@@ -4,7 +4,7 @@
 //! A sweep file is TOML:
 //!
 //! ```toml
-//! project = "Wing Study.stokesfoam.json"   # the project whose Run History records the runs
+//! project = "Wing Study.orion.json"   # the project whose Run History records the runs
 //! base_case = "wing-case"                  # copied once per combination
 //! concurrency = 2                          # at most this many cases run at once
 //! case_timeout_minutes = 120               # optional: ONE budget for the whole case (mesh plus
@@ -126,7 +126,7 @@ struct RawSweepFile {
 pub const MAX_CORES_PER_CASE: i64 = 1024;
 
 /// The project file suffix, shared with the GUI's project files.
-pub const PROJECT_FILE_SUFFIX: &str = ".stokesfoam.json";
+pub const PROJECT_FILE_SUFFIX: &str = project_store::project_file::PROJECT_FILE_SUFFIX;
 
 /// Parses and validates a sweep file. Every error here is an invocation error (the CLI exits 2)
 /// and names the problem and the next action.
@@ -219,11 +219,10 @@ pub fn parse_sweep_file(path: &Path) -> Result<SweepFile, SweepError> {
     let project_name = project
         .file_name()
         .and_then(|n| n.to_str())
-        .and_then(|n| n.strip_suffix(PROJECT_FILE_SUFFIX))
-        .filter(|n| !n.is_empty())
+        .and_then(project_store::project_file::project_name_from_file_name)
         .ok_or_else(|| {
             SweepError(format!(
-                "sweep file is invalid: project '{}' is not a StokesFOAM project file. Set \
+                "sweep file is invalid: project '{}' is not a ORION project file. Set \
                  project to the project's {PROJECT_FILE_SUFFIX} file, then try again.",
                 short_name(&project)
             ))
@@ -893,7 +892,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-sweep-test-{label}-{}-{n}",
+            "orion-sweep-test-{label}-{}-{n}",
             std::process::id()
         ))
     }
@@ -923,7 +922,7 @@ mod tests {
         let folder = unique_dir("sweep-folder");
         std::fs::create_dir_all(&folder).unwrap();
         let mut text = format!(
-            "project = \"Study.stokesfoam.json\"\nbase_case = {:?}\nconcurrency = {concurrency}\n",
+            "project = \"Study.orion.json\"\nbase_case = {:?}\nconcurrency = {concurrency}\n",
             base_case.to_string_lossy()
         );
         for row in rows {
@@ -1130,14 +1129,14 @@ mod tests {
         for (project, expected) in [
             (
                 "notes.txt",
-                "project 'notes.txt' is not a StokesFOAM project file",
+                "project 'notes.txt' is not a ORION project file",
             ),
             (
-                "elsewhere/Study.stokesfoam.json",
+                "elsewhere/Study.orion.json",
                 "the project folder 'elsewhere' does not exist",
             ),
         ] {
-            let text = original.replace("Study.stokesfoam.json", project);
+            let text = original.replace("Study.orion.json", project);
             std::fs::write(folder.join("sweep.toml"), text).unwrap();
             let err = parse_sweep_file(&sweep_path).unwrap_err();
             assert!(err.0.contains(expected), "{err}");
@@ -1156,7 +1155,7 @@ mod tests {
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(
             folder.join("sweep.toml"),
-            "project = \"P.stokesfoam.json\"\nbase_case = \"cases/wing\"\nconcurrency = 1\n\
+            "project = \"P.orion.json\"\nbase_case = \"cases/wing\"\nconcurrency = 1\n\
              [[combinations]]\nend_time = 1\n",
         )
         .unwrap();
@@ -1339,10 +1338,8 @@ mod pre_solve_tests {
     use wsl2_bridge::OpenFoamVersion;
 
     fn case_dir(label: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-pre-solve-{label}-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-pre-solve-{label}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("system")).unwrap();
         std::fs::write(dir.join("system/controlDict"), "endTime 10;\n").unwrap();
@@ -1474,7 +1471,7 @@ mod pre_solve_tests {
             std::fs::write(
                 folder.join("sweep.toml"),
                 format!(
-                    "project = \"P.stokesfoam.json\"\nbase_case = \"b\"\nconcurrency = 1\n\
+                    "project = \"P.orion.json\"\nbase_case = \"b\"\nconcurrency = 1\n\
                      {extra}\n[[combinations]]\nend_time = 1\n"
                 ),
             )
@@ -1551,7 +1548,7 @@ mod pre_solve_tests {
             std::fs::write(
                 folder.join("sweep.toml"),
                 format!(
-                    "project = \"P.stokesfoam.json\"\nbase_case = \"b\"\nconcurrency = 1\n\
+                    "project = \"P.orion.json\"\nbase_case = \"b\"\nconcurrency = 1\n\
                      {extra}\n[[combinations]]\nend_time = 1\n"
                 ),
             )

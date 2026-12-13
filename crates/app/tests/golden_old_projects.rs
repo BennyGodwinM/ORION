@@ -21,7 +21,8 @@ fn golden_dir(commit: &str) -> PathBuf {
         .join(commit)
 }
 
-/// Loads `<name>.stokesfoam.json` exactly as the app opens a project file.
+/// Loads `<name>.stokesfoam.json` (the project file name before the ORION rename) exactly as
+/// the app opens a project file.
 fn load_project(commit: &str, name: &str) -> ProjectState {
     let path = golden_dir(commit).join(format!("{name}.stokesfoam.json"));
     let (state, _saved_at) = project_store::autosave::load_stamped::<ProjectState>(&path)

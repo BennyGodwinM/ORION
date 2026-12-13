@@ -28,7 +28,7 @@ fn force_stop_logged(backend: &mut (impl Backend + ?Sized), log_text: &mut Strin
         Ok(()) => true,
         Err(e) => {
             log_text.push_str(&format!(
-                "StokesFOAM: the mesher could not be ended: {}. Run 'wsl --shutdown' in a \
+                "ORION: the mesher could not be ended: {}. Run 'wsl --shutdown' in a \
                  terminal to end it before meshing again\n",
                 e.describe()
             ));
@@ -69,7 +69,7 @@ fn stop_and_wait(
                 let sent = force_stop_logged(backend, log_text);
                 killed_at = Some(std::time::Instant::now());
                 if sent {
-                    log_text.push_str("StokesFOAM: Kill now; the mesher was ended at once\n");
+                    log_text.push_str("ORION: Kill now; the mesher was ended at once\n");
                 }
             }
             None if began.elapsed() >= timeout => {
@@ -77,14 +77,14 @@ fn stop_and_wait(
                 killed_at = Some(std::time::Instant::now());
                 if sent {
                     log_text.push_str(&format!(
-                        "StokesFOAM: the mesher did not stop within {} s, so it was ended\n",
+                        "ORION: the mesher did not stop within {} s, so it was ended\n",
                         timeout.as_secs()
                     ));
                 }
             }
             Some(at) if at.elapsed() >= grace => {
                 log_text.push_str(
-                    "StokesFOAM: the mesher could not be confirmed stopped and may still be \
+                    "ORION: the mesher could not be confirmed stopped and may still be \
                      running. Run 'wsl --shutdown' in a terminal to end it before meshing again\n",
                 );
                 return false;
@@ -326,7 +326,7 @@ fn attach_failed_cells(case_dir: &Path, checks: &mut [QualityCheck], log_text: &
             Ok(cells) => check.failed_cells = cells,
             Err(e) => {
                 log_text.push_str(&format!(
-                    "StokesFOAM: could not read the failed cells for {}: {e}\n",
+                    "ORION: could not read the failed cells for {}: {e}\n",
                     check.name
                 ));
                 check.failed_cells_problem = Some(e);
@@ -650,10 +650,7 @@ fn run_sequence(
                 }
                 BackendError::ProcessError(message) => FailureCause::CouldNotStart(message),
             };
-            log_text.push_str(&format!(
-                "StokesFOAM: {} could not start\n",
-                stage.program()
-            ));
+            log_text.push_str(&format!("ORION: {} could not start\n", stage.program()));
             return MeshRunOutcome::failed(stage, cause, log_text, checks);
         }
 
@@ -670,7 +667,7 @@ fn run_sequence(
                     // confirms the mesher is gone.
                     if let Err(e) = wsl2_bridge::mark_unconfirmed(case_dir) {
                         log_text.push_str(&format!(
-                            "StokesFOAM: the case folder could not be marked ({e}), so nothing \n                             stops a new run in it: do not start anything in this case until the \n                             mesher is gone
+                            "ORION: the case folder could not be marked ({e}), so nothing \n                             stops a new run in it: do not start anything in this case until the \n                             mesher is gone
 "
                         ));
                     }
@@ -778,7 +775,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, O::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-runner-test-{label}-{}-{n}",
+            "orion-runner-test-{label}-{}-{n}",
             std::process::id()
         ))
     }

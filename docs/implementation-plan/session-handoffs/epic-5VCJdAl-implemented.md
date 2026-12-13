@@ -59,7 +59,7 @@ Why the requirement had to change: the app meshes imported geometry with snappyH
 - Only v2406 and 11 are supported. Browse… refuses any other version by name.
 - **Dialect:** OpenFOAM 11 runs `foamRun -solver incompressibleFluid` with the module passed explicitly, so the solver log's `Exec` line names it. The case writer already writes both versions' dictionaries.
 - **No default installation anywhere.** Every backend is made for an explicit installation, and refusals happen before any backend is made.
-- **While startup detection is still running:** a saved choice is used at once. A saved choice that is missing is caught by the bridge's exit 120 and named. With nothing saved, Mesh/Run show "StokesFOAM is still looking for OpenFOAM installations in WSL2."
+- **While startup detection is still running:** a saved choice is used at once. A saved choice that is missing is caught by the bridge's exit 120 and named. With nothing saved, Mesh/Run show "ORION is still looking for OpenFOAM installations in WSL2."
 
 **How the app finds and remembers it**
 - **Open Settings:** `ErrorBanner::ui` records the request in egui temp data, and the shell opens S-07 the same frame. This covers every banner, present and future, whose text names "Settings > OpenFOAM".
@@ -115,7 +115,7 @@ Implementer's own assessment; `/peak-workflow:wrapup-epic` re-verifies independe
 - `cargo fmt --check`: PASS.
 - `cargo clippy --workspace --all-targets -D warnings` (debug and release): PASS.
 - `cargo test --workspace`, twice: PASS.
-- `cargo build --release`: PASS. `stokesfoam --version` prints `stokesfoam v0.1.0` (exit 0).
+- `cargo build --release`: PASS. `orion --version` prints `orion v0.1.0` (exit 0).
 
 **Real WSL2 and real solvers** (Ubuntu, v2406 at `/usr/lib/openfoam/openfoam2406`, 11 at `/opt/openfoam11`)
 - `real_wsl.rs`: 3/3 pass.
@@ -149,7 +149,7 @@ Implementer's own assessment; `/peak-workflow:wrapup-epic` re-verifies independe
 
   The stop came through the 120 s fallback (see Key Decisions).
 
-**On screen** (release `stokesfoam.exe`)
+**On screen** (release `orion.exe`)
 - File menu shows `Settings…` with no accelerator.
 - S-07 lists Ubuntu with both installations and names the broken `OpenFOAM` distribution with its next action.
 - Escape closes it.

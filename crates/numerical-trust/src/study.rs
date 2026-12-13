@@ -1001,7 +1001,7 @@ pub(crate) mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-numerical-trust-{label}-{}-{n}",
+            "orion-numerical-trust-{label}-{}-{n}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1522,7 +1522,7 @@ pub(crate) mod tests {
             !log.contains(root_text.as_ref()),
             "a full path was logged:\n{log}"
         );
-        assert!(!log.contains("stokesfoam-numerical-trust"), "{log}");
+        assert!(!log.contains("orion-numerical-trust"), "{log}");
         let _ = std::fs::remove_dir_all(&root);
     }
 

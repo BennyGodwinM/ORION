@@ -360,7 +360,7 @@ pub fn load_error_banner(error: CaseLoadError) -> ErrorBanner {
         ),
         CaseLoadError::Compressed(file) => (
             format!(
-                "Could not read the case: {file} is compressed (.gz), which StokesFOAM does not \
+                "Could not read the case: {file} is compressed (.gz), which ORION does not \
                  read."
             ),
             "Set writeCompression off in system/controlDict and run the case again, or \
@@ -368,7 +368,7 @@ pub fn load_error_banner(error: CaseLoadError) -> ErrorBanner {
         ),
         CaseLoadError::UnsupportedLayout(file) => (
             format!(
-                "Could not read the case: {file} holds a binary layout StokesFOAM does not read \
+                "Could not read the case: {file} holds a binary layout ORION does not read \
                  (binary faces that are not a faceCompactList, or a field that is not a scalar \
                  or vector list)."
             ),
@@ -1040,7 +1040,7 @@ impl PostProcessing {
                 position, status, ..
             } => format!("Run {position} · {}", status.label()),
             RunSignal::NoRecord => format!(
-                "Run outside StokesFOAM (not in this project's Run History) · final time {}",
+                "Run outside ORION (not in this project's Run History) · final time {}",
                 self.time_name
             ),
         }
@@ -2106,7 +2106,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-post-processing-screen-test-{label}-{}-{n}",
+            "orion-post-processing-screen-test-{label}-{}-{n}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -2414,7 +2414,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&case_dir);
     }
 
-    /// Issue #134: a final time named by `.stokesfoam-reconstructing` that is not a whole copy of
+    /// Issue #134: a final time named by `.orion-reconstructing` that is not a whole copy of
     /// the processor results is refused with its own message (not shown as the result) — even
     /// though its `U` and `p` are complete — and once the time is whole (the marker is stale
     /// after a crash and a by-hand reconstruct), it loads.

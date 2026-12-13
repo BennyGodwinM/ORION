@@ -54,5 +54,5 @@ running window.
 ## Verification Results (self-assessment)
 
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`
-(twice), `cargo build --release`, `cargo run -- --version` (`stokesfoam v0.1.0`): pass.
+(twice), `cargo build --release`, `cargo run -- --version` (`orion v0.1.0`): pass.
 Real: `real_tor_02_xkybvaw_shells_set_the_cell_levels_at_0_1_0_5_and_1_0_chord` passes on both versions.

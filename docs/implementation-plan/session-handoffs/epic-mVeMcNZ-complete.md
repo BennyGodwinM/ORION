@@ -14,7 +14,7 @@ Count: 2 (undisclosed: 0, waived: 2, fixed at wrapup: 0, amended: 0, pending: 0)
 ## What Was Built
 
 The Rust workspace (`crates/app`, `crates/wsl2-bridge`, `crates/stub-backend`), a working
-`stokesfoam` binary with `--version`/`--help`/exit codes and a `run-script --headless` CLI entry
+`orion` binary with `--version`/`--help`/exit codes and a `run-script --headless` CLI entry
 point, a native-Windows GUI (`egui`/`eframe`/`wgpu`, `egui_dock` docking layout, `muda` native
 menu bar, `rfd` native file dialogs), a theme-token system with WCAG-passing contrast in both
 themes, and the Geometry Workspace (S-01) reference screen proving every baseline UX and Tool

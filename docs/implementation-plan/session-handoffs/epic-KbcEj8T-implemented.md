@@ -108,7 +108,7 @@ None
 - Tests (`cargo test --workspace`): PASS
   - 115 in `app` (13 new), 21 in `numerical-trust` (new), 1 new in `post-processing`, 2 new in `meshing`; all other crates unchanged and green.
   - One intermittent pre-existing menu test is noted under Key Decisions.
-- Run (`cargo run -- --version`): PASS — `stokesfoam v0.1.0`, exit 0.
+- Run (`cargo run -- --version`): PASS — `orion v0.1.0`, exit 0.
 - UX Baseline (UI epic):
   - Screen states: PASS. The convergence region has Loading ("Running convergence study — mesh N of 3: …"), Empty ("No convergence study yet for this case."), Error (named problem plus next action), and Populated. The credibility card has Loading, Empty ("No runs yet — run the solver to create a credibility record."), Error, and Populated.
   - Keyboard & focus: PASS. The form opens with focus on the safe "Cancel", Escape closes it, and every control is a standard focusable egui widget.

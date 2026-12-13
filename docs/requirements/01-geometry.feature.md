@@ -11,18 +11,18 @@ Feature: 1.0 Geometry Import and Preparation
 Scenario: [TOR-01-uC0G9EH] The application shall display its name and semantic version in an About dialog opened from Help > About
     Given the application is running
     When the user opens the Help menu and activates "About"
-    Then a dialog should be visible containing text matching /StokesFOAM v\d+\.\d+\.\d+/
+    Then a dialog should be visible containing text matching /ORION v\d+\.\d+\.\d+/
 
 Scenario: [TOR-01-SXtfmvw] The tool shall report its name and semantic version to standard output when invoked with --version, exiting with code 0
     Given the user passes the commandline args '--version'
     When the Tool is Run
-    Then the standard output should contain a line matching /^stokesfoam v\d+\.\d+\.\d+$/
+    Then the standard output should contain a line matching /^orion v\d+\.\d+\.\d+$/
     And the exit code should be 0
 
 Scenario: [TOR-01-L7NStxy] The application shall emit a log line at startup containing its name and semantic version
     Given the application is launched
     When the first log line is read
-    Then the log should contain a line matching /StokesFOAM v\d+\.\d+\.\d+ starting/
+    Then the log should contain a line matching /ORION v\d+\.\d+\.\d+ starting/
 
 Scenario: [TOR-01-p7EFKC0] The application shall emit log records at DEBUG, INFO, WARN, and ERROR levels as human-readable plain text to stderr
     Given the application is running with logging enabled
@@ -33,7 +33,7 @@ Scenario: [TOR-01-WdZJz4m] The tool shall exit with code 2 on invalid invocation
     Given the user passes the commandline args '--bogus-flag'
     When the Tool is Run
     Then the exit code should be 2
-    And the standard error should contain the string "Try 'stokesfoam --help' for usage."
+    And the standard error should contain the string "Try 'orion --help' for usage."
 
 Scenario: [TOR-01-wCJb3Tc] The tool shall write parseable automation output to standard output and diagnostics to standard error
     Given the user passes the commandline args 'run-script sweep.toml --headless'
@@ -246,8 +246,8 @@ Scenario: [TOR-01-6mzIe5M] The About dialog shall show the OpenFOAM licence, sta
     Given the application is open
     When the user chooses Help > About
     Then the About dialog should name OpenFOAM and its licence, the GNU General Public License version 3 or later
-    And it should state that OpenFOAM runs as a separate program and is not linked into StokesFOAM
-    And it should state that StokesFOAM is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation
+    And it should state that OpenFOAM runs as a separate program and is not linked into ORION
+    And it should state that ORION is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation
 
 Scenario: [TOR-01-6l9iSS9] The Settings > General screen shall let the user choose the theme Dark, Light, or Follow system, apply the choice with no restart, and keep it after a restart
     Given Settings > General (S-08) is open and the theme is "Dark"

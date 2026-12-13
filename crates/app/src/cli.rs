@@ -1,12 +1,12 @@
 use clap::Parser;
 
-/// StokesFOAM — a Windows-native OpenFOAM GUI with a headless automation mode.
+/// ORION — a Windows-native OpenFOAM GUI with a headless automation mode.
 ///
 /// Running with no subcommand launches the GUI. `--headless <SCRIPT>` is shorthand for
 /// `run-script <SCRIPT> --headless`.
 #[derive(Parser, Debug)]
 #[command(
-    name = "stokesfoam",
+    name = "orion",
     version = concat!("v", env!("CARGO_PKG_VERSION")),
     disable_help_subcommand = true,
     args_conflicts_with_subcommands = true
@@ -311,7 +311,7 @@ pub const EXIT_SUCCESS: i32 = 0;
 pub const EXIT_OPERATIONAL_FAILURE: i32 = 1;
 pub const EXIT_INVALID_INVOCATION: i32 = 2;
 
-/// PRJ-07: `stokesfoam export-case <CASE> <DEST>`. Returns the exit code.
+/// PRJ-07: `orion export-case <CASE> <DEST>`. Returns the exit code.
 pub fn export_case(case: &std::path::Path, dest: &std::path::Path) -> i32 {
     let wsl = wsl2_bridge::windows_to_wsl_path(case).ok();
     match crate::case_export::export_case(case, dest, wsl.as_deref()) {
@@ -856,7 +856,7 @@ pub fn invalid_invocation_message(err: &clap::Error) -> String {
             .unwrap_or("the command line is not valid");
         first.trim_start_matches("error: ").trim().to_string()
     });
-    format!("Error: {problem}.\nTry 'stokesfoam --help' for usage.")
+    format!("Error: {problem}.\nTry 'orion --help' for usage.")
 }
 
 /// Where a sweep's case variants are written: `<sweep folder>/<stem>-variants`, as a full
@@ -982,7 +982,7 @@ pub fn prepare_app_data(dir: &std::path::Path) -> Result<(), String> {
 }
 
 /// Parses argv, handling `--version`/`--help` via clap's own exit (stdout, code 0), and
-/// printing a StokesFOAM-specific usage hint on any other parse failure before exiting 2.
+/// printing a ORION-specific usage hint on any other parse failure before exiting 2.
 ///
 /// Satisfies TOR-01-SXtfmvw (--version) and TOR-01-WdZJz4m (exit 2 on invalid invocation).
 pub fn parse() -> Cli {
@@ -1042,16 +1042,16 @@ mod tests {
             invalid_invocation_message(&err)
         };
         assert_eq!(
-            message(&["stokesfoam", "--bogus"]),
-            "Error: unknown option '--bogus'.\nTry 'stokesfoam --help' for usage."
+            message(&["orion", "--bogus"]),
+            "Error: unknown option '--bogus'.\nTry 'orion --help' for usage."
         );
-        let missing = message(&["stokesfoam", "run-script"]);
+        let missing = message(&["orion", "run-script"]);
         assert!(
             missing.starts_with("Error: missing required argument"),
             "{missing}"
         );
         assert!(missing.contains("<FILE>"), "{missing}");
-        let unknown = message(&["stokesfoam", "frobnicate"]);
+        let unknown = message(&["orion", "frobnicate"]);
         assert!(
             unknown.starts_with("Error: unknown command 'frobnicate'"),
             "{unknown}"
@@ -1061,7 +1061,7 @@ mod tests {
     /// An app-written case with no mesh yet (blockMeshDict + snappyHexMeshDict).
     fn unmeshed_case(label: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-headless-gate-{label}-{}",
+            "orion-headless-gate-{label}-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

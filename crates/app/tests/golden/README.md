@@ -37,5 +37,5 @@ These files are *not* historical, they record the current format at the time of 
 Fix the code, not the golden files. A new field needs `#[serde(default)]` (or a migration); a
 renamed or removed variant or field needs a serde alias or migration. Add a golden file from the
 old format when a format changes in a way the old files cannot express. Then update the snapshots
-with `STOKESFOAM_BLESS_SCHEMA=1 cargo test -p app --lib issue_118`. Never edit or regenerate a
+with `ORION_BLESS_SCHEMA=1 cargo test -p app --lib issue_118`. Never edit or regenerate a
 historical golden file.

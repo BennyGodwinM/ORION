@@ -85,7 +85,7 @@ None.
 - **Fmt:** PASS (`cargo fmt --all --check`)
 - **Tests:** PASS — 108 tests across the workspace (app lib 55, geometry 25, meshing 9, two
   app integration-test binaries 9+4, stub-backend 4, wsl2-bridge 2, remaining targets 0), 0 failed
-- **Run tool:** PASS (`cargo run -- --version` → `stokesfoam v0.1.0`)
+- **Run tool:** PASS (`cargo run -- --version` → `orion v0.1.0`)
 - **Mechanical checks:** every TOR ID greps a hit under `crates/`; the stub/placeholder/todo scan
   over changed/new files found only the designed `stub-backend` crate/module name and one
   pre-existing documented simplification (`case_writer.rs`'s fixed background-cell count,

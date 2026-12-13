@@ -39,7 +39,7 @@ const PREPARE_FAILURE_PREFIX: &str = "could not prepare the meshes";
 
 /// The stable id scope of the "New Convergence Study…" button (Keyboard & focus baseline).
 pub fn open_button_id() -> egui::Id {
-    egui::Id::new("stokesfoam.convergence_study.open_button")
+    egui::Id::new("orion.convergence_study.open_button")
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,7 +155,7 @@ impl Default for ConvergenceStudyPanel {
         Self {
             project_dir: std::env::temp_dir(),
             project_name: "untitled".to_string(),
-            base_case: std::env::temp_dir().join("stokesfoam-case"),
+            base_case: std::env::temp_dir().join("orion-case"),
             store: StudyStore::default(),
             load_error: None,
             start_error: None,
@@ -748,7 +748,7 @@ pub(crate) mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-convergence-panel-{label}-{}-{n}",
+            "orion-convergence-panel-{label}-{}-{n}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

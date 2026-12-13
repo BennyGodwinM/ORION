@@ -90,7 +90,7 @@ pub fn remove_functions_entry(text: &str, name: &str) -> String {
 }
 
 /// The `{ ... }` block (braces included) of the function-object entry `name`, if present — so a
-/// caller can tell an entry StokesFOAM wrote (it carries a StokesFOAM marker comment) from one
+/// caller can tell an entry ORION wrote (it carries a ORION marker comment) from one
 /// the user wrote under a similar name.
 pub fn functions_entry_body<'a>(text: &'a str, name: &str) -> Option<&'a str> {
     entry_span(text, name).map(|(_, open, end)| text[open..end].trim_end_matches('\n'))

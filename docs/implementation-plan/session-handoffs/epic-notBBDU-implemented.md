@@ -77,7 +77,7 @@ None.
 - Format (`cargo fmt --all --check`): PASS
 - Tests (`cargo test --workspace`): PASS — 76 tests in `app` (incl. 6 new TOR tests + 1 migrated
   mesh-override test), 11 in `change-history`, all other crates unchanged and green
-- Run (`cargo run -- --version`): PASS — `stokesfoam v0.1.0`, exit 0
+- Run (`cargo run -- --version`): PASS — `orion v0.1.0`, exit 0
 - UX Baseline (UI epic): screen states PASS (Loading/Empty/Error/Populated all implemented and
   reachable); keyboard & focus PASS (dependency-conflict dialog traps Escape, defaults focus to
   the safe "Cancel", mirroring the existing mesh-override dialog pattern); forms N/A (no form

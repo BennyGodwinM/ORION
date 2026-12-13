@@ -11,13 +11,19 @@ use std::path::{Path, PathBuf};
 
 /// The file in the case folder that names the final time a running reconstruct is writing at
 /// the case root. It exists only between the start of `reconstructPar` and its successful end.
-pub const MARKER: &str = ".stokesfoam-reconstructing";
+pub const MARKER: &str = ".orion-reconstructing";
+
+/// `MARKER` as builds from before the rename to ORION (StokesFOAM) wrote it. Read here; a run
+/// start renames it to `MARKER` (`wsl2_bridge::migrate_legacy_case_markers`).
+pub const LEGACY_MARKER: &str = ".stokesfoam-reconstructing";
 
 /// The times the marker names (one per line; issue #79's resume reconstruct and a normal one
 /// both write it): plain numbers, nothing else — a line is never used as a path unless it parses
 /// as a finite number.
 pub fn marked_times(case_dir: &Path) -> Vec<String> {
-    let Ok(text) = std::fs::read_to_string(case_dir.join(MARKER)) else {
+    let Ok(text) = std::fs::read_to_string(case_dir.join(MARKER))
+        .or_else(|_| std::fs::read_to_string(case_dir.join(LEGACY_MARKER)))
+    else {
         return Vec::new();
     };
     text.lines()
@@ -143,7 +149,7 @@ mod tests {
         use std::sync::atomic::{AtomicU32, Ordering};
         static N: AtomicU32 = AtomicU32::new(0);
         let d = std::env::temp_dir().join(format!(
-            "stokesfoam-marker-test-{label}-{}-{}",
+            "orion-marker-test-{label}-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));

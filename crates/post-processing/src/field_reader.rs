@@ -320,7 +320,7 @@ fn parse_binary_field(
         "List<vector>" => 3,
         other => {
             return Err(foam_files::FileProblem::unsupported(format!(
-                "it holds a binary '{other}' list, which StokesFOAM does not read (only scalar \
+                "it holds a binary '{other}' list, which ORION does not read (only scalar \
                  and vector fields)"
             ))
             .for_file(path)
@@ -389,7 +389,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-post-processing-test-{label}-{}-{n}",
+            "orion-post-processing-test-{label}-{}-{n}",
             std::process::id()
         ))
     }

@@ -466,10 +466,8 @@ endsolid bad
             vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
             triangles: vec![[0, 1, 2]],
         };
-        let path = std::env::temp_dir().join(format!(
-            "stokesfoam-write-roundtrip-{}.stl",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("orion-write-roundtrip-{}.stl", std::process::id()));
         write(&mesh, &path).expect("write should succeed");
         let read_back = parse(&path).expect("parse should succeed");
         let _ = std::fs::remove_file(&path);

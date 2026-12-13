@@ -14,7 +14,7 @@ pub(super) fn unique_dir(label: &str) -> PathBuf {
     static COUNTER: AtomicU32 = AtomicU32::new(0);
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
     std::env::temp_dir().join(format!(
-        "stokesfoam-mesh-resolution-{label}-{}-{n}",
+        "orion-mesh-resolution-{label}-{}-{n}",
         std::process::id()
     ))
 }

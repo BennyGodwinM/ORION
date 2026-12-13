@@ -1,4 +1,4 @@
-# StokesFOAM — Concept of Operations (ConOps)
+# ORION — Concept of Operations (ConOps)
 
 **Document Version:** 1.2
 **Date:** 2026-11-17
@@ -8,7 +8,7 @@
 
 ## 1. Purpose & Scope
 
-This document describes how StokesFOAM operates from the user's point of view: current-state
+This document describes how ORION operates from the user's point of view: current-state
 pain points, the proposed system, user roles, detailed operational scenarios, system interfaces,
 functional summary, operational constraints, and glossary. It is the companion to
 `product-vision.md` and the source `/peak-workflow:capture-requirements` derives TOR requirements
@@ -36,7 +36,7 @@ Core pain points:
 
 ## 3. Proposed System ("To-Be")
 
-StokesFOAM presents geometry import, meshing, case setup, run control, monitoring, and
+ORION presents geometry import, meshing, case setup, run control, monitoring, and
 post-processing as one continuous, change-tracked workflow. Every step that can be validated
 before an expensive operation starts (mesh quality before solving, case completeness before
 running) is validated and blocks with a specific, actionable message rather than letting the
@@ -152,7 +152,7 @@ accepted.
 **Steps:**
 1. On History & Trust (S-06), engineer clicks "New Convergence Study…," picks the case, sets a
    refinement ratio (e.g. √2) from the select control.
-2. StokesFOAM generates 2 additional meshes at that ratio and queues all 3 runs (n/a — no screen
+2. ORION generates 2 additional meshes at that ratio and queues all 3 runs (n/a — no screen
    during the queued runs themselves; progress surfaces back on S-06).
 3. On completion, S-06 shows the computed Richardson extrapolation and Grid Convergence Index
    (GCI) for the chosen output quantities.
@@ -197,7 +197,7 @@ accepted.
 **Goal:** Queue and run all 20 with no GUI interaction, inspect results in the morning
 
 **Steps:**
-1. From a terminal, runs `stokesfoam run-script sweep.toml --headless` naming the base case and
+1. From a terminal, runs `orion run-script sweep.toml --headless` naming the base case and
    the parameter sweep (n/a — no screen, CLI mode).
 2. The tool validates the script, generates 20 case variants on disk, and queues them (2
    concurrent, per a configured limit) (n/a — no screen, CLI mode).
@@ -270,7 +270,7 @@ Never Happen" hazard table does not apply.
 | y-plus | Dimensionless wall distance used to judge boundary-layer mesh resolution |
 | GCI | Grid Convergence Index — a Richardson-extrapolation-based estimate of discretization error |
 | MRF / AMI | Multiple Reference Frame / Arbitrary Mesh Interface — OpenFOAM's two rotating-zone techniques |
-| Credibility record | StokesFOAM's explicit record of what numerical-trust checks were and weren't done for a result |
+| Credibility record | ORION's explicit record of what numerical-trust checks were and weren't done for a result |
 | Change history | The ordered log of edits a project has had, supporting undo and selective rollback/replay |
 | WSL2 | Windows Subsystem for Linux v2 — runs the real OpenFOAM solver on Windows |
 | Stub backend | A fake OpenFOAM used in tests that writes known logs/time directories without a real solve |

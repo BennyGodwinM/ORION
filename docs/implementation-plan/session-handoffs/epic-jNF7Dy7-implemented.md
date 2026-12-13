@@ -73,7 +73,7 @@ None.
 - **Clippy:** PASS (`cargo clippy --workspace --all-targets -- -D warnings`)
 - **Fmt:** PASS (`cargo fmt --all --check`)
 - **Tests:** PASS — 179 tests across the workspace, 0 failed
-- **Run tool:** PASS (`cargo run -- --version` → `stokesfoam v0.1.0`)
+- **Run tool:** PASS (`cargo run -- --version` → `orion v0.1.0`)
 - **Mechanical checks:** every TOR ID greps a hit under `crates/`; the stub/placeholder/todo scan
   over changed/new files found only pre-existing "not placeholders" negated comments in
   `gui.rs`; `tor-lifecycle sweep` was skipped (no retargeted/amended IDs this run)

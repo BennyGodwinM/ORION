@@ -8,7 +8,7 @@ native file dialog now actually imports the picked STL file instead of discardin
 (click / shift-click range) feeds a right-click "Name as patch…" action; a domain-box form
 (upstream/downstream chord multiples) and an "Add Refinement Box" button use the imported mesh's
 bounding box; the New Project dialog gained a units selector and now writes a real
-`<name>.stokesfoam.json` file on "Create".
+`<name>.orion.json` file on "Create".
 
 ## Deferrals
 
@@ -56,7 +56,7 @@ None — every implemented TOR matches its Given/When/Then as written.
   bounding-box X-extent as the chord length — a disclosed approximation, since no aerodynamic
   chord-line is derivable from a raw STL.
 - **Project file is a plain write, not yet atomic/autosaved.** `project::create()` writes
-  `<name>.stokesfoam.json` directly; the atomic-write/autosave/crash-recovery machinery is
+  `<name>.orion.json` directly; the atomic-write/autosave/crash-recovery machinery is
   Epic l44GpCB's (Not Started) and wraps this later.
 - Design skills used: `frontend-design:frontend-design` (geometry-tree, patch-list,
   domain/refinement form regions — kept within the existing graphite/instrument-blue token

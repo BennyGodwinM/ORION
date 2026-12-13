@@ -17,7 +17,7 @@ pub fn init() {
     tracing::subscriber::set_global_default(subscriber(filter))
         .expect("logging is initialised once, at startup");
 
-    tracing::info!("StokesFOAM v{} starting", env!("CARGO_PKG_VERSION"));
+    tracing::info!("ORION v{} starting", env!("CARGO_PKG_VERSION"));
 }
 
 /// The subscriber `init` installs: every line goes to stderr and (issue #53) into the recent

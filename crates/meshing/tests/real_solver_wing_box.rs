@@ -1,6 +1,6 @@
 //! Real-solver validation for Epic wrFr73e (issue #55). The wing box reference case
 //! (`docs/requirements/fixtures/wing-box.md`) is meshed on real OpenFOAM v2406 and OpenFOAM 11
-//! in WSL2 `Ubuntu`, with the case written by StokesFOAM's own `case_writer::write_case` and
+//! in WSL2 `Ubuntu`, with the case written by ORION's own `case_writer::write_case` and
 //! run by its own `runner::run_mesh_sequence`. Nothing here is mocked.
 //!
 //! These tests need WSL2 with both OpenFOAM installs, so they are `#[ignore]`d in the normal
@@ -339,7 +339,7 @@ fn real_full_pipeline_wing_has_faces_and_layer_report() {
         let mut bridge = Wsl2Bridge::for_installation(&installation);
         let outcome =
             run_mesh_sequence(&mut bridge, &installation, &dir, 4, &AtomicBool::new(false));
-        std::fs::write(dir.join("stokesfoam-mesh.log"), &outcome.log_text).unwrap();
+        std::fs::write(dir.join("orion-mesh.log"), &outcome.log_text).unwrap();
         assert_eq!(
             outcome.stage_failed, None,
             "{version}: {:?}\n{}",
@@ -389,7 +389,7 @@ fn last_cells_after(log: &str, prefix: &str) -> usize {
         .unwrap_or_else(|| panic!("no `{prefix}` line in:\n{log}"))
 }
 
-/// Issue #95: a parallel mesh (2 cores) made by StokesFOAM's own runner ends with the snappy
+/// Issue #95: a parallel mesh (2 cores) made by ORION's own runner ends with the snappy
 /// mesh at the case root on real v2406 and OpenFOAM 11, not the blockMesh background. On
 /// OpenFOAM 11 `reconstructParMesh` is a stub that reconstructs nothing, so the runner must use
 /// `reconstructPar -constant` there (`runner::reconstruct_program`). checkMesh, which reads the
@@ -405,7 +405,7 @@ fn real_issue_95_parallel_mesh_reaches_the_case_root_on_both_versions() {
         let mut bridge = Wsl2Bridge::for_installation(&installation);
         let outcome =
             run_mesh_sequence(&mut bridge, &installation, &dir, 2, &AtomicBool::new(false));
-        std::fs::write(dir.join("stokesfoam-mesh.log"), &outcome.log_text).unwrap();
+        std::fs::write(dir.join("orion-mesh.log"), &outcome.log_text).unwrap();
         assert_eq!(
             outcome.stage_failed, None,
             "{version}: {:?}\n{}",
@@ -594,7 +594,7 @@ fn real_tor_02_eiousox_unresolved_wing_fails_named_patches() {
             // 4 cores: a 1-core run is a separate known problem (`mpirun -np 1 … -parallel`
             // aborts on v2406).
             run_mesh_sequence(&mut bridge, &installation, &dir, 4, &AtomicBool::new(false));
-        std::fs::write(dir.join("stokesfoam-mesh.log"), &outcome.log_text).unwrap();
+        std::fs::write(dir.join("orion-mesh.log"), &outcome.log_text).unwrap();
         let boundary = read_boundary(&dir);
         let check = named_patches_check(&dir, &["wing".to_string()]).unwrap();
         println!(
@@ -642,7 +642,7 @@ fn background_cell_count(base: f64) -> usize {
     counts.iter().map(|&n| n as usize).product()
 }
 
-/// Issue #80: with a core count of 1, StokesFOAM's own runner meshes the wing box serially on
+/// Issue #80: with a core count of 1, ORION's own runner meshes the wing box serially on
 /// real v2406 and OpenFOAM 11 — no decomposePar, no mpirun, no `-parallel`, no reconstruct —
 /// and the snappy mesh (with `wing` faces, more cells than the background) is at the case
 /// root, checked by checkMesh. Before the fix v2406 aborted `mpirun -np 1 snappyHexMesh
@@ -656,7 +656,7 @@ fn real_issue_80_one_core_meshes_serially_on_both_versions() {
         let mut bridge = Wsl2Bridge::for_installation(&installation);
         let outcome =
             run_mesh_sequence(&mut bridge, &installation, &dir, 1, &AtomicBool::new(false));
-        std::fs::write(dir.join("stokesfoam-mesh.log"), &outcome.log_text).unwrap();
+        std::fs::write(dir.join("orion-mesh.log"), &outcome.log_text).unwrap();
         assert_eq!(
             outcome.stage_failed, None,
             "{version}: {:?}\n{}",
@@ -723,7 +723,7 @@ fn real_issue_80_one_core_remesh_after_a_4_core_mesh_on_both_versions() {
         write(&dir, &wing_settings(250.0, 2, 2), &[]);
         let mut bridge = Wsl2Bridge::for_installation(&installation);
         let first = run_mesh_sequence(&mut bridge, &installation, &dir, 4, &AtomicBool::new(false));
-        std::fs::write(dir.join("stokesfoam-mesh-4.log"), &first.log_text).unwrap();
+        std::fs::write(dir.join("orion-mesh-4.log"), &first.log_text).unwrap();
         assert_eq!(
             first.stage_failed, None,
             "{version} 4-core: {:?}\n{}",
@@ -739,7 +739,7 @@ fn real_issue_80_one_core_remesh_after_a_4_core_mesh_on_both_versions() {
         let mut bridge = Wsl2Bridge::for_installation(&installation);
         let second =
             run_mesh_sequence(&mut bridge, &installation, &dir, 1, &AtomicBool::new(false));
-        std::fs::write(dir.join("stokesfoam-mesh-1.log"), &second.log_text).unwrap();
+        std::fs::write(dir.join("orion-mesh-1.log"), &second.log_text).unwrap();
         assert_eq!(
             second.stage_failed, None,
             "{version} 1-core re-mesh: {:?}\n{}",

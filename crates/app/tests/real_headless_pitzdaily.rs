@@ -112,7 +112,7 @@ fn block_mesh(installation: &OpenFoamInstallation, case: &Path, dict: &str) {
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
 fn test_pr_106_real_headless_refuses_unmeshable_and_decomposed_cases() {
     let root = std::env::temp_dir().join(format!(
-        "stokesfoam-real-headless-refusals-{}",
+        "orion-real-headless-refusals-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -153,13 +153,13 @@ fn test_pr_106_real_headless_refuses_unmeshable_and_decomposed_cases() {
         }
         std::fs::write(
             dir.join("sweep.toml"),
-            "project = \"project/P.stokesfoam.json\"\nbase_case = \"pitzDaily\"\n\
+            "project = \"project/P.orion.json\"\nbase_case = \"pitzDaily\"\n\
              concurrency = 1\n\n[[combinations]]\n",
         )
         .unwrap();
         let state = dir.join("app-state.json");
         std::fs::write(&state, "{}").unwrap();
-        let out = std::process::Command::new(env!("CARGO_BIN_EXE_stokesfoam"))
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_orion"))
             .current_dir(&dir)
             .args(["run-script", "sweep.toml", "--headless", "--openfoam"])
             .arg(format!("Ubuntu:{label}"))
@@ -214,7 +214,7 @@ fn test_pr_106_real_headless_refuses_unmeshable_and_decomposed_cases() {
 
 fn pitzdaily_on_both_versions(meshed_by_hand: bool) {
     let root = std::env::temp_dir().join(format!(
-        "stokesfoam-real-headless-pitzdaily-{}-{}",
+        "orion-real-headless-pitzdaily-{}-{}",
         if meshed_by_hand { "meshed" } else { "unmeshed" },
         std::process::id()
     ));
@@ -285,14 +285,14 @@ fn pitzdaily_on_both_versions(meshed_by_hand: bool) {
             &sweep,
             // Pinned: exactly one combination row that sets no parameter — the variant is the
             // tutorial unchanged.
-            "project = \"project/PitzDaily.stokesfoam.json\"\nbase_case = \"pitzDaily\"\n\
+            "project = \"project/PitzDaily.orion.json\"\nbase_case = \"pitzDaily\"\n\
              concurrency = 1\n\n[[combinations]]\n",
         )
         .unwrap();
         // No saved choice: the installation is the one `--openfoam` names.
         let state = dir.join("app-state.json");
         std::fs::write(&state, "{}").unwrap();
-        let out = std::process::Command::new(env!("CARGO_BIN_EXE_stokesfoam"))
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_orion"))
             .current_dir(&dir)
             .args(["run-script", "sweep.toml", "--headless", "--openfoam"])
             .arg(format!("Ubuntu:{label}"))

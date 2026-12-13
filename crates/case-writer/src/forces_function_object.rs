@@ -8,12 +8,17 @@
 use crate::wizard_state::ForceReferences;
 use std::path::Path;
 
-/// Issue #39 / TOR-05-OmeMQqU: the comment line every force function object StokesFOAM writes
+/// Issue #39 / TOR-05-OmeMQqU: the comment line every force function object ORION writes
 /// carries. It records that `rhoInf` is the freestream density the user entered (so the forces
 /// are in N and moments in N·m, even when that density is exactly 1 kg/m³), which tells such a
 /// case apart from one written before Epic KkBQccl, whose `rhoInf 1` meant per-unit-density
 /// (kinematic) values. OpenFOAM ignores the comment; `forces_reader` reads it.
 pub const DENSITY_MARKER: &str =
+    "// ORION: rhoInf is the freestream density entered in Case Setup (kg/m^3)";
+
+/// `DENSITY_MARKER` as force function objects written before the rename to ORION (StokesFOAM)
+/// carry it; read, never written.
+pub const LEGACY_DENSITY_MARKER: &str =
     "// StokesFOAM: rhoInf is the freestream density entered in Case Setup (kg/m^3)";
 
 /// TOR-05-V23A6L9: the significant digits every force function object writes its output with —
@@ -22,14 +27,18 @@ pub const DENSITY_MARKER: &str =
 /// same value.
 pub const FORCE_OUTPUT_PRECISION: u32 = 12;
 
-/// Issue #97: the comment line every `<patch>_forces` block StokesFOAM writes carries, followed
+/// Issue #97: the comment line every `<patch>_forces` block ORION writes carries, followed
 /// by that block's own entry name — so switching monitoring off removes exactly the entries the
 /// app wrote, even after their patch has left the mesh, and never a user's copy saved under
 /// another name (its marker still names the original).
-pub const OWNER_MARKER: &str = "// StokesFOAM: wrote this function object as ";
+pub const OWNER_MARKER: &str = "// ORION: wrote this function object as ";
+
+/// `OWNER_MARKER` as `<patch>_forces` blocks written before the rename to ORION (StokesFOAM)
+/// carry it; read, never written.
+pub const LEGACY_OWNER_MARKER: &str = "// StokesFOAM: wrote this function object as ";
 
 /// Issue #97: whether the `functions` entry `name`, with block `body` (braces included), is a
-/// `forces` function object StokesFOAM wrote — in any of the forms it has written:
+/// `forces` function object ORION wrote — in any of the forms it has written:
 /// - since issue #97: an `OWNER_MARKER` line naming `name` itself — and a block with any owner
 ///   marker is decided by it alone (issue #108);
 /// - Epic KkBQccl (no owner marker): the `DENSITY_MARKER` line and `patches (<p>);` where
@@ -39,7 +48,7 @@ pub const OWNER_MARKER: &str = "// StokesFOAM: wrote this function object as ";
 ///   `CofR (x y z)`, `writeControl writeTime`, `writeInterval 1`, and nothing else.
 ///
 /// A block the user wrote or copied under another `_forces` name matches none of them.
-pub fn is_stokesfoam_forces_entry(name: &str, body: &str) -> bool {
+pub fn is_orion_forces_entry(name: &str, body: &str) -> bool {
     let Some(patch) = name.strip_suffix("_forces") else {
         return false;
     };
@@ -51,16 +60,24 @@ pub fn is_stokesfoam_forces_entry(name: &str, body: &str) -> bool {
     // Issue #108: a block that carries an owner marker is decided by it alone — a user's copy
     // saved under another name (and perhaps pointed at another patch) still names the entry it
     // was copied from, so it is the user's, whatever the older rules below would say.
-    let owner = OWNER_MARKER.trim_end();
+    let (owner, legacy_owner) = (OWNER_MARKER.trim_end(), LEGACY_OWNER_MARKER.trim_end());
     let owners: Vec<&str> = lines
         .iter()
-        .filter_map(|l| l.strip_prefix(owner).map(str::trim))
+        .filter_map(|l| {
+            l.strip_prefix(owner)
+                .or_else(|| l.strip_prefix(legacy_owner))
+                .map(str::trim)
+        })
         .collect();
     if !owners.is_empty() {
         return owners.contains(&name);
     }
     let own_patches = format!("patches ({patch});");
-    if lines.iter().any(|l| l == DENSITY_MARKER) && lines.contains(&own_patches) {
+    if lines
+        .iter()
+        .any(|l| l == DENSITY_MARKER || l == LEGACY_DENSITY_MARKER)
+        && lines.contains(&own_patches)
+    {
         return true;
     }
     let cofr_ok = |l: &str| {
@@ -183,7 +200,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-forces-fo-test-{label}-{}-{n}",
+            "orion-forces-fo-test-{label}-{}-{n}",
             std::process::id()
         ))
     }
@@ -289,5 +306,16 @@ mod tests {
         assert_eq!(text, "application simpleFoam;\n");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The rename to ORION: a block StokesFOAM wrote (old owner or density marker) is still the
+    /// app's, and a user's copy under another name still is not.
+    #[test]
+    fn test_orion_rename_stokesfoam_blocks_are_still_ours() {
+        let owned = format!("{{\n    {LEGACY_OWNER_MARKER}walls_forces\n    type forces;\n}}");
+        assert!(is_orion_forces_entry("walls_forces", &owned));
+        assert!(!is_orion_forces_entry("fin_forces", &owned));
+        let dense = format!("{{\n    {LEGACY_DENSITY_MARKER}\n    patches (walls);\n}}");
+        assert!(is_orion_forces_entry("walls_forces", &dense));
     }
 }

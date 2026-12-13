@@ -204,7 +204,7 @@ impl Default for RunMonitoring {
             history: RunHistory::default(),
             current_run_id: None,
             case_dir: crate::project::unsaved_case_dir(),
-            history_path: std::env::temp_dir().join("stokesfoam.runs.json"),
+            history_path: std::env::temp_dir().join("orion.runs.json"),
             deleted_ids: HashSet::new(),
             cores: CoreCountField::detect(),
             decomposition: Default::default(),
@@ -302,7 +302,7 @@ fn failure_banner(failure: &RunFailure, log: &str) -> ErrorBanner {
         }
         RunFailure::EndedUnobserved { program } => ErrorBanner::new(
             format!(
-                "The solver process stopped unexpectedly: {program} ended while StokesFOAM was \
+                "The solver process stopped unexpectedly: {program} ended while ORION was \
                  closed, without finishing its run."
             ),
             "Open the run's log from Run History to see why, fix the cause, then click Retry.",
@@ -1605,7 +1605,7 @@ impl RunMonitoring {
                 self.error = Some(ErrorBanner::new(
                     format!(
                         "Could not reconnect to the solver of run {}, which was running when \
-                         StokesFOAM closed: {}.",
+                         ORION closed: {}.",
                         record.id,
                         e.describe()
                     ),
@@ -1788,10 +1788,8 @@ mod tests {
     #[test]
     fn test_wrapper_exit_codes_name_missing_openfoam_and_127_stays_an_exit_code() {
         let failure_for = |code: i32| {
-            let dir = std::env::temp_dir().join(format!(
-                "stokesfoam-wrapper-exit-{code}-{}",
-                std::process::id()
-            ));
+            let dir = std::env::temp_dir()
+                .join(format!("orion-wrapper-exit-{code}-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             let backend = StubBackend::new().with_exit_code(code);
             let mut session = run_control::session::RunSession::start(
@@ -1908,7 +1906,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-run-monitoring-test-{label}-{}-{n}",
+            "orion-run-monitoring-test-{label}-{}-{n}",
             std::process::id()
         ))
     }
@@ -2401,9 +2399,7 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         assert_eq!(after, [1, 2, 3], "continues with no gap");
         let log = screen.session.as_ref().unwrap().log_text();
         assert!(
-            log.contains(
-                "StokesFOAM: restarting from the latest time: time 2 (earlier results kept)"
-            ),
+            log.contains("ORION: restarting from the latest time: time 2 (earlier results kept)"),
             "{log}"
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -2452,7 +2448,7 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         assert_eq!(screen.history.records.len(), 2, "a new record");
         let log = screen.session.as_ref().unwrap().log_text();
         assert!(
-            log.starts_with("StokesFOAM: restarting from the selected time: time 100"),
+            log.starts_with("ORION: restarting from the selected time: time 100"),
             "{log}"
         );
         screen.poll();
@@ -2502,7 +2498,7 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         let log = screen.session.as_ref().unwrap().log_text();
         assert!(
             log.starts_with(
-                "StokesFOAM: restarting from the start: time 0 (2 later result folder(s) cleared)"
+                "ORION: restarting from the start: time 0 (2 later result folder(s) cleared)"
             ),
             "{log}"
         );
