@@ -1,4 +1,5 @@
 pub mod convergence;
+pub mod convergence_report;
 pub mod failure_cause;
 pub mod force_coeffs;
 pub mod history;
