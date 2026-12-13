@@ -671,6 +671,8 @@ struct OrionApp {
     mesh_pick_armed: Option<crate::picking::PickTarget>,
     /// UIX-36: what the last pick in the Mesh Workspace view did, or why it did nothing.
     mesh_pick_note: Option<String>,
+    /// UIX-35: the query panel's rows for the last pick no input was armed to take.
+    mesh_query: Option<Vec<(String, String)>>,
     post_viewport: MeshViewport,
     show_about: bool,
     /// The About dialog has had its first frame (it takes focus once, when it opens).
@@ -1192,6 +1194,7 @@ impl OrionApp {
             mesh_pick_key: None,
             mesh_pick_armed: None,
             mesh_pick_note: None,
+            mesh_query: None,
             post_viewport: MeshViewport::new(),
             show_about: false,
             about_focused: false,
@@ -4324,6 +4327,64 @@ impl OrionApp {
         self.mesh_pick_key = Some(key);
     }
 
+    /// UIX-35: the query panel's rows for a pick in the Mesh Workspace view: the mesh (in the
+    /// project's unit), its patches, and the loaded results' values when they are for this mesh.
+    pub(crate) fn query_rows(
+        &mut self,
+        selection: &crate::picking::Selection,
+    ) -> Vec<(String, String)> {
+        let topology = self.mesh.pick_topology();
+        let patches = meshing::patch_faces::read_boundary(&self.mesh.case_dir).unwrap_or_default();
+        let unit = self.mesh.length_unit.map_or("", |u| u.label());
+        let fields = match (&selection.picked, &topology) {
+            (crate::picking::Picked::Cell(cell), Some(t))
+                if self.post_processing.case_dir == self.mesh.case_dir
+                    && self.post_processing.cell_count() == t.n_cells() =>
+            {
+                self.post_processing.cell_field_values(*cell)
+            }
+            _ => None,
+        };
+        let scene = self.viewport.pick_scene().cloned();
+        crate::cell_query::rows(
+            selection,
+            scene.as_deref(),
+            topology.as_deref(),
+            &patches,
+            unit,
+            fields,
+        )
+    }
+
+    /// UIX-35: the query panel under the Mesh Workspace view, with Close.
+    fn render_mesh_query(&mut self, ui: &mut egui::Ui) {
+        let Some(rows) = &self.mesh_query else {
+            return;
+        };
+        let mut close = false;
+        egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.strong(crate::cell_query::QUERY_HEADING);
+                if ui.button("Close").clicked() {
+                    close = true;
+                }
+            });
+            egui::Grid::new("mesh_query_grid")
+                .num_columns(2)
+                .striped(true)
+                .show(ui, |ui| {
+                    for (label, value) in rows {
+                        ui.label(label.as_str());
+                        ui.label(value.as_str());
+                        ui.end_row();
+                    }
+                });
+        });
+        if close {
+            self.mesh_query = None;
+        }
+    }
+
     /// UIX-36: arms `target` in the Mesh Workspace view, or disarms it when already armed.
     fn arm_mesh_pick(&mut self, target: crate::picking::PickTarget) {
         if self.mesh_pick_armed == Some(target) {
@@ -4346,8 +4407,11 @@ impl OrionApp {
             return;
         };
         let Some(target) = self.mesh_pick_armed.take() else {
+            // UIX-35: a pick nothing is waiting for opens the query panel.
+            self.mesh_query = Some(self.query_rows(&selection));
             return;
         };
+        self.mesh_query = None;
         self.mesh_pick_note = Some(match (target, &selection.picked) {
             (PickTarget::CellSet, Picked::Cell(cell)) => match self.mesh.pick_cell_set(*cell) {
                 Ok(name) => format!("Showing cell set {name}."),
@@ -4448,6 +4512,7 @@ impl OrionApp {
             if let Some(note) = &self.mesh_pick_note {
                 ui.label(note.as_str());
             }
+            self.render_mesh_query(ui);
             if !outlines.is_empty() {
                 let names: Vec<&str> = outlines.iter().map(|(n, _)| n.as_str()).collect();
                 ui.label(format!("Drawn in the viewport: {}.", names.join(", ")));

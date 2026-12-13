@@ -16029,3 +16029,50 @@ fn test_rel_10_damaged_project_file_is_found_and_a_backup_is_offered() {
     assert!(dir.join(format!("{name}.orion.json.damaged")).is_file());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// UIX-35: a cell picked in the Mesh Workspace view with no input armed opens the query panel:
+/// the six items, read from the case's own mesh and boundary file.
+#[test]
+fn test_uix_35_mesh_workspace_cell_pick_opens_the_query_panel() {
+    let dir = unique_dir("uix-35-query");
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, "Query");
+    let case_dir = dir.join("case");
+    for (rel, text) in stub_backend::fixtures::block_row_polymesh_files(6) {
+        let path = case_dir.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    app.mesh.case_dir = case_dir;
+    app.mesh.length_unit = Some(meshing::case_writer::LengthUnit::Metre);
+    app.mesh.state = MeshScreenState::Populated;
+    let topology = app.mesh.pick_topology().expect("the case's mesh loads");
+    let scene = crate::picking::PickScene::new(
+        geometry::mesh::TriangleMesh {
+            vertices: Vec::new(),
+            triangles: Vec::new(),
+        },
+        &[],
+        Some(crate::picking::CellScene::new(topology)),
+    );
+    let selection = scene
+        .pick_ray(
+            crate::picking::PickMode::Cell,
+            [4.5, 0.5, 9.0],
+            [0.0, 0.0, -1.0],
+        )
+        .unwrap();
+    let rows = app.query_rows(&selection);
+    let text = crate::cell_query::rows_text(&rows);
+    let labels: Vec<&str> = rows.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(labels, crate::cell_query::CELL_ITEMS, "{text}");
+    assert!(text.contains("Cell ID: 4"), "{text}");
+    assert!(
+        text.contains("Coordinates: (4.500000, 0.500000, 1.000000) m"),
+        "{text}"
+    );
+    assert!(text.contains("Patch: domain"), "{text}");
+    assert!(text.contains("Size: volume 1 m³"), "{text}");
+    assert!(text.contains(crate::cell_query::NO_RESULTS), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
