@@ -28,6 +28,8 @@ pub struct LoadedCase {
     /// TOR-05-vVxfHwY: the Force Breakdown, read here once per load (and again on Retry /
     /// Reload Results), never per frame.
     pub forces: crate::forces_reader::ForceBreakdownState,
+    /// NUM-04: the wall-treatment check (y+ against each wall's model), or why there is none.
+    pub wall_check: Result<crate::wall_treatment::WallTreatmentCheck, String>,
     /// Issue #134 review: the reconstruct marker names this time but there is no processor copy
     /// to check it against, so it may be incomplete — shown as a warning on S-05.
     pub unchecked_time: Option<String>,
@@ -207,8 +209,14 @@ pub fn load_case(case_dir: &Path, cancel: &AtomicBool) -> Result<LoadedCase, Cas
     let forces =
         crate::forces_reader::read_force_breakdown(case_dir, &wall_patches, fields.unit("p"));
 
+    let wall_check = match &derived.wall {
+        Ok(samples) => crate::wall_treatment::check_case(case_dir, &time_name, samples),
+        Err(e) => Err(format!("No wall treatment check: y+ is {e}")),
+    };
+
     check(cancel)?;
     Ok(LoadedCase {
+        wall_check,
         nu,
         derived,
         forces,

@@ -463,7 +463,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-01 | P0  | 6   | U    | Converged and drifting synthetic runs                                                                                  | Passing     |
 | NUM-02 | P1  | 6   | U    | Synthetic signal with known drift                                                                                      | Passing     |
 | NUM-03 | P0  | 6   | V    | Closed-form duct                                                                                                       | Not started |
-| NUM-04 | P0  | 5   | U    | Mesh with out-of-range region                                                                                          | Not started |
+| NUM-04 | P0  | 5   | U    | Mesh with out-of-range region                                                                                          | Passing     |
 | NUM-05 | P0  | 6   | I    | Cylinder in cross flow log                                                                                             | Not started |
 | NUM-06 | P1  | 6   | V    | Three time steps, ratio 2                                                                                              | Not started |
 | NUM-07 | P1  | 6   | U    | Synthetic transient of 2 s                                                                                             | Passing     |

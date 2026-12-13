@@ -58,6 +58,29 @@ pub const FIELD_SELECTOR_LABEL: &str = "Field";
 /// TOR-05-vVxfHwY: the Force Breakdown table's (collapsible) caption — clicking it opens the
 /// table.
 pub const FORCE_BREAKDOWN_TITLE: &str = "Force Breakdown";
+/// NUM-04: the wall-treatment check section's title.
+pub const WALL_CHECK_TITLE: &str = "Wall treatment check";
+
+/// NUM-04: a percentage to one decimal place (`14.9 %`).
+pub fn format_percent(p: f64) -> String {
+    format!("{p:.1} %")
+}
+
+/// NUM-04: the check's one-line result, naming the fix when faces are out of range.
+pub fn wall_check_summary(faces: usize, out: usize, percent: f64) -> String {
+    if faces == 0 {
+        "No wall patch has a wall model with a known y+ range, so nothing was checked.".into()
+    } else if out == 0 {
+        format!("All {faces} wall faces checked have y+ in the range their wall model needs.")
+    } else {
+        format!(
+            "{out} of {faces} wall faces ({}) have y+ outside the range their wall model needs. \
+             Change the first-layer height on the Mesh tab (Meshing guidance gives it for a \
+             y+ target), or change the wall treatment in Case Setup.",
+            format_percent(percent)
+        )
+    }
+}
 /// TOR-05-vVxfHwY: the table's column headers.
 pub const FORCE_TABLE_HEADERS: [&str; 6] = [
     "Patch",
@@ -252,6 +275,8 @@ pub struct PostProcessing {
     /// TOR-05-vVxfHwY: the Force Breakdown, read once by the background loader (again on
     /// Retry / Reload Results).
     pub forces: Option<ForceBreakdownState>,
+    /// NUM-04: the loaded case's wall-treatment check.
+    pub wall_check: Option<Result<post_processing::wall_treatment::WallTreatmentCheck, String>>,
     /// `derived_fields::resolved_axes` of the loaded mesh, for point reconstruction.
     resolved_axes: [bool; 3],
     /// The loaded mesh's bounding box.
@@ -312,6 +337,7 @@ impl Default for PostProcessing {
             nu: None,
             derived: None,
             forces: None,
+            wall_check: None,
             resolved_axes: [false; 3],
             bounds: None,
             view: ViewCache::default(),
@@ -511,6 +537,7 @@ impl PostProcessing {
         self.nu = None;
         self.derived = None;
         self.forces = None;
+        self.wall_check = None;
         self.resolved_axes = [false; 3];
         self.bounds = None;
         self.cut_plane = None;
@@ -760,6 +787,7 @@ impl PostProcessing {
                 self.unchecked_time = loaded.unchecked_time;
                 self.derived = Some(loaded.derived);
                 self.forces = Some(loaded.forces);
+                self.wall_check = Some(loaded.wall_check);
                 if !self.field_names().contains(&self.color_field) {
                     self.color_field = "p".to_string();
                 }
@@ -1699,7 +1727,73 @@ impl PostProcessing {
         if self.render_force_breakdown(ui) {
             action.reload = true;
         }
+        ui.separator();
+        self.render_wall_check(ui);
         action
+    }
+
+    /// NUM-04: the wall-treatment check: the percentage of wall faces whose y+ is outside the
+    /// range their wall model needs, in total and per wall patch.
+    pub fn render_wall_check(&self, ui: &mut egui::Ui) {
+        let heading = match &self.wall_check {
+            Some(Ok(c)) if c.totals().0 > 0 => format!(
+                "{WALL_CHECK_TITLE}: {} of wall faces out of range",
+                format_percent(c.percent())
+            ),
+            _ => WALL_CHECK_TITLE.to_string(),
+        };
+        egui::CollapsingHeader::new(egui::RichText::new(heading).strong())
+            .id_source("wall_treatment_check")
+            .default_open(false)
+            .show(ui, |ui| match &self.wall_check {
+                None => {
+                    ui.label("No case is loaded.");
+                }
+                Some(Err(e)) => {
+                    ui.label(e.as_str());
+                }
+                Some(Ok(c)) => {
+                    let (faces, out) = c.totals();
+                    ui.label(wall_check_summary(faces, out, c.percent()));
+                    egui::Grid::new("wall_treatment_grid")
+                        .striped(true)
+                        .show(ui, |ui| {
+                            for h in [
+                                "Patch",
+                                "Wall model",
+                                "Needs y+",
+                                "y+ min to max",
+                                "Faces out of range",
+                            ] {
+                                ui.strong(h);
+                            }
+                            ui.end_row();
+                            for p in &c.patches {
+                                ui.label(p.patch.as_str());
+                                ui.label(p.model.as_deref().unwrap_or("none given in nut"));
+                                match p.range {
+                                    Some(r) if r.min > 0.0 => {
+                                        ui.label(format!("{} to {} ({})", r.min, r.max, r.label))
+                                    }
+                                    Some(r) => ui.label(format!("{} or less ({})", r.max, r.label)),
+                                    None => ui.label("not checked: no known range"),
+                                };
+                                ui.label(format!("{:.3} to {:.3}", p.y_plus_min, p.y_plus_max));
+                                if p.range.is_some() {
+                                    ui.label(format!(
+                                        "{} of {} ({})",
+                                        p.out_of_range,
+                                        p.faces,
+                                        format_percent(p.percent())
+                                    ));
+                                } else {
+                                    ui.label("—");
+                                }
+                                ui.end_row();
+                            }
+                        });
+                }
+            });
     }
 
     /// TOR-05-qfryvEN: the field selector — lists the five derived fields and shows the
@@ -2238,6 +2332,16 @@ pub(crate) mod fixtures {
 
 #[cfg(test)]
 mod tests {
+    /// NUM-04: the check's summary names the percentage and, when faces are out, the fix.
+    #[test]
+    fn test_num_04_wall_check_summary_names_percentage_and_fix() {
+        let s = super::wall_check_summary(1000, 149, 14.9);
+        assert!(s.starts_with("149 of 1000 wall faces (14.9 %) have y+ outside"), "{s}");
+        assert!(s.contains("Mesh tab") && s.contains("Case Setup"), "{s}");
+        assert!(super::wall_check_summary(5, 0, 0.0).starts_with("All 5 wall faces"));
+        assert!(super::wall_check_summary(0, 0, 0.0).contains("nothing was checked"));
+    }
+
     use super::fixtures::{self, linear_p, linear_u, KINEMATIC, PASCALS};
 
     /// Issue #151: an unreadable or still-being-written file is named in the banner, with its
