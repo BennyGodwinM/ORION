@@ -409,7 +409,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-40 | P1  | 7   | S    | Scripted monitor removal, scale-change test on 100 and 150 percent monitors | Not started |
 | UIX-41 | P1  | 1   | S    | Source scan, test-language audit of 20 screens, non-ASCII path run          | Not started |
 
-## 6. Advanced, Numerical, Integration, Verification, and Standards Requirements (ADV, NUM, INT, VER, MIL)
+## 6. Advanced, Numerical, Integration, Verification, and Standards Requirements (ADV, NUM, INT, VER, MIL, FAA)
 
 ### 6.1 Advanced Physics (ADV)
 
@@ -559,9 +559,25 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-14 | P1  | 9   | A    | Release package                                    | Not started |
 | MIL-15 | P2  | 9   | S    | Standard-user install, file-system monitor         | Not started |
 
+### 6.6 FAA Certification Support (FAA)
+
+| ID     | Pri | Ph  | Test | Reference case                                     | Status      |
+|--------|-----|-----|------|----------------------------------------------------|-------------|
+| FAA-01 | P1  | 6   | S    | Study linked to 14 CFR 25.301(b)                   | Not started |
+| FAA-02 | P1  | 6   | U    | Validation set Mach 0.2 to 0.6, runs at 0.5 and 0.8 | Not started |
+| FAA-03 | P1  | 6   | U    | Reference data set with known uncertainty parts    | Not started |
+| FAA-04 | P1  | 6   | S    | Study with a compliance link                       | Not started |
+| FAA-05 | P1  | 3   | G    | pitzDaily case written 10 times                    | Not started |
+| FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Not started |
+| FAA-07 | P1  | 9   | A    | Release notes review                               | Not started |
+| FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | Not started |
+| FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | Not started |
+| FAA-10 | P2  | 6   | S    | Envelope with 6 corner points at 2 altitudes       | Not started |
+| FAA-11 | P2  | 8b  | I    | Ice-accretion case record and exported shape       | Not started |
+
 ## 7. Coverage Summary
 
-The table traces 379 requirements: 190 at P0, 157 at P1, and 32 at P2. Each ID appears once, and the count per section matches the specification. A script shall repeat this count on each change to the specification, as part of VER-11.
+The table traces 390 requirements: 190 at P0, 165 at P1, and 35 at P2. Each ID appears once, and the count per section matches the specification. A script shall repeat this count on each change to the specification, as part of VER-11.
 
 ### 7.1 Requirements per Phase and Priority
 
@@ -570,15 +586,15 @@ The table traces 379 requirements: 190 at P0, 157 at P1, and 32 at P2. Each ID a
 | 0     | Toolchain and walking skeleton                           | 8       | 2       | 0      | 10      |
 | 1     | Foundation                                               | 26      | 10      | 0      | 36      |
 | 2     | First run pipeline                                       | 47      | 4       | 0      | 51      |
-| 3     | Reliability, history, and queue                          | 16      | 11      | 0      | 27      |
+| 3     | Reliability, history, and queue                          | 16      | 12      | 0      | 28      |
 | 4     | Solver families                                          | 19      | 7       | 1      | 27      |
 | 5     | Advanced meshing                                         | 10      | 11      | 1      | 22      |
-| 6     | Studies and numerical trust                              | 20      | 23      | 3      | 46      |
+| 6     | Studies and numerical trust                              | 20      | 27      | 4      | 51      |
 | 7     | Visualization and post-processing                        | 17      | 24      | 3      | 44      |
 | 8a    | Internal flow, subsonic, rotors, scripting, formats, HPC | 7       | 25      | 6      | 38      |
-| 8b    | Hypersonic, moving bodies, coupling, specialist physics  | 1       | 13      | 9      | 23      |
-| 9     | Release hardening                                        | 19      | 27      | 9      | 55      |
-|       | **Total**                                                | **190** | **157** | **32** | **379** |
+| 8b    | Hypersonic, moving bodies, coupling, specialist physics  | 1       | 13      | 10     | 24      |
+| 9     | Release hardening                                        | 19      | 30      | 10     | 59      |
+|       | **Total**                                                | **190** | **165** | **35** | **390** |
 
 All 190 P0 requirements are done by the end of Phase 9, which is the release 1.0 gate in the implementation plan. Phase 2 holds the most P0 work, with 47 requirements, so it is the phase most likely to run late.
 
