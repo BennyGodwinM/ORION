@@ -23,6 +23,79 @@ pub fn is_incomplete(dir: &Path) -> bool {
 /// The file each case folder keeps its values in.
 pub const CASE_RECORD: &str = "study_case.json";
 
+/// PHY-34: the key of a case record that holds the Case Setup digest the case was made from.
+pub const CASE_SETUP_KEY: &str = "case_setup_sha256";
+
+/// PHY-34: a digest of the written case's inputs (what Case Setup and meshing wrote): every
+/// file under `0/`, `constant/` and `system/` by relative path, length and content, except the
+/// mesh (`constant/polyMesh`), which adds only each file's path, length and modified time, so
+/// a large mesh is not read. Results, logs and processor folders are not inputs, nor are what
+/// running the case itself writes (`startFrom` in controlDict, `decomposeParDict`). Cases made
+/// from an earlier digest are out of date. `None` when the case has none of those folders.
+pub fn case_setup_digest(base_case: &Path) -> Option<String> {
+    fn walk(dir: &Path, rel: &str, out: &mut Vec<(String, PathBuf)>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let child = format!("{rel}/{}", entry.file_name().to_string_lossy());
+            if entry.path().is_dir() {
+                walk(&entry.path(), &child, out);
+            } else {
+                out.push((child, entry.path()));
+            }
+        }
+    }
+    let mut files = Vec::new();
+    for folder in ["0", "constant", "system"] {
+        walk(&base_case.join(folder), folder, &mut files);
+    }
+    if files.is_empty() {
+        return None;
+    }
+    files.sort();
+    let mut bytes = Vec::new();
+    // A parallel run writes decomposeParDict for its core count: not a change to the setup.
+    files.retain(|(rel, _)| rel != "system/decomposeParDict");
+    for (rel, path) in &files {
+        bytes.extend_from_slice(rel.as_bytes());
+        bytes.push(0);
+        if rel.starts_with("constant/polyMesh/") {
+            let meta = std::fs::metadata(path).ok();
+            let len = meta.as_ref().map_or(0, |m| m.len());
+            let modified = meta
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_nanos());
+            bytes.extend_from_slice(&len.to_le_bytes());
+            bytes.extend_from_slice(&modified.to_le_bytes());
+        } else {
+            let mut content = std::fs::read(path).unwrap_or_default();
+            if rel == "system/controlDict" {
+                // A resumed run sets startFrom; that is not a change to the setup.
+                let text = String::from_utf8_lossy(&content);
+                content = text
+                    .lines()
+                    .filter(|l| !l.trim_start().starts_with("startFrom"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+                    .into_bytes();
+            }
+            bytes.extend_from_slice(&(content.len() as u64).to_le_bytes());
+            bytes.extend_from_slice(&content);
+        }
+    }
+    Some(project_store::snapshots::sha256_hex(&bytes))
+}
+
+/// PHY-34: the record's Case Setup digest.
+pub fn record_digest(record: &serde_json::Value) -> Option<String> {
+    record
+        .get(CASE_SETUP_KEY)
+        .and_then(|d| d.as_str())
+        .map(str::to_string)
+}
+
 /// Why Run study cannot start because Case Setup has not written a case, or `None`.
 pub fn case_blocker(case_dir: &Path) -> Option<String> {
     (!case_dir.join("system/controlDict").is_file() || !case_dir.join("0/U").is_file()).then(|| {
@@ -212,6 +285,20 @@ pub struct ExistingStudy {
     pub cases: Vec<(String, std::collections::BTreeMap<String, f64>)>,
     pub highest: usize,
     pub unfinished: Vec<String>,
+    /// PHY-34: each finished case's Case Setup digest, by folder (cases made before digests
+    /// were recorded have none).
+    pub digests: std::collections::BTreeMap<String, String>,
+}
+
+impl ExistingStudy {
+    /// PHY-34: the finished cases not made from the Case Setup whose digest is `current`.
+    pub fn out_of_date(&self, current: &str) -> Vec<String> {
+        self.cases
+            .iter()
+            .filter(|(f, _)| self.digests.get(f).map(String::as_str) != Some(current))
+            .map(|(f, _)| f.clone())
+            .collect()
+    }
 }
 
 fn case_number(folder: &str) -> Option<usize> {
@@ -226,12 +313,19 @@ pub fn existing_study(study_dir: &Path) -> Option<ExistingStudy> {
             continue;
         };
         found.highest = found.highest.max(n);
-        let values = std::fs::read(entry.path().join(CASE_RECORD))
+        let record = std::fs::read(entry.path().join(CASE_RECORD))
             .ok()
-            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+        let values = record
+            .as_ref()
             .and_then(|r| serde_json::from_value(r.get("parameters")?.clone()).ok());
         match values {
-            Some(v) => found.cases.push((folder, v)),
+            Some(v) => {
+                if let Some(d) = record.as_ref().and_then(record_digest) {
+                    found.digests.insert(folder.clone(), d);
+                }
+                found.cases.push((folder, v))
+            }
             None => found.unfinished.push(folder),
         }
     }
@@ -412,6 +506,87 @@ mod tests {
             out.push_str(&format!("    vertex {} {} {}\n", p[0], p[1], p[2]));
         }
         out.push_str("  endloop\nendfacet\n");
+    }
+
+    /// PHY-34: the Case Setup digest changes when a setup file changes or the mesh is
+    /// rewritten, and not for what running the case writes (results, time folders, logs,
+    /// startFrom, decomposeParDict); a study's cases with another digest (or none) are out of
+    /// date.
+    #[test]
+    fn test_phy_34_case_setup_digest_and_out_of_date_cases() {
+        let tmp = crate::study_results::TestDir::new();
+        let base = tmp.path().join("case");
+        for d in ["0", "constant/polyMesh", "system"] {
+            std::fs::create_dir_all(base.join(d)).unwrap();
+        }
+        std::fs::write(base.join("0/U"), "internalField uniform (10 0 0);\n").unwrap();
+        std::fs::write(base.join("constant/polyMesh/points"), "(0 0 0)\n").unwrap();
+        std::fs::write(
+            base.join("system/controlDict"),
+            "application simpleFoam;\nstartFrom startTime;\nendTime 500;\n",
+        )
+        .unwrap();
+        std::fs::write(
+            base.join("system/fvSchemes"),
+            "ddtSchemes { default steadyState; }\n",
+        )
+        .unwrap();
+        assert_eq!(case_setup_digest(&tmp.path().join("none")), None);
+        let first = case_setup_digest(&base).unwrap();
+        // Running the case: results, a time folder, a log, a resume and a parallel run.
+        std::fs::create_dir_all(base.join("100")).unwrap();
+        std::fs::write(base.join("100/U"), "x").unwrap();
+        std::fs::create_dir_all(base.join("postProcessing/fc/0")).unwrap();
+        std::fs::write(base.join("log.simpleFoam"), "x").unwrap();
+        std::fs::write(
+            base.join("system/decomposeParDict"),
+            "numberOfSubdomains 4;\n",
+        )
+        .unwrap();
+        std::fs::write(
+            base.join("system/controlDict"),
+            "application simpleFoam;\nstartFrom       latestTime;\nendTime 500;\n",
+        )
+        .unwrap();
+        assert_eq!(case_setup_digest(&base).unwrap(), first);
+        // A setup change.
+        std::fs::write(
+            base.join("system/fvSchemes"),
+            "ddtSchemes { default Euler; }\n",
+        )
+        .unwrap();
+        let second = case_setup_digest(&base).unwrap();
+        assert_ne!(second, first);
+        // A new mesh (same name, another length).
+        std::fs::write(base.join("constant/polyMesh/points"), "(0 0 0)\n(1 0 0)\n").unwrap();
+        assert_ne!(case_setup_digest(&base).unwrap(), second);
+
+        let study = tmp.path().join("p.study");
+        for (folder, digest) in [
+            ("case-001", Some(&first)),
+            ("case-002", Some(&second)),
+            ("case-003", None),
+        ] {
+            std::fs::create_dir_all(study.join(folder)).unwrap();
+            let mut record = serde_json::json!({"parameters": {"alpha": 1.0}});
+            if let Some(d) = digest {
+                record[CASE_SETUP_KEY] = serde_json::json!(d);
+            }
+            std::fs::write(study.join(folder).join(CASE_RECORD), record.to_string()).unwrap();
+        }
+        let existing = existing_study(&study).unwrap();
+        assert_eq!(existing.out_of_date(&second), vec!["case-001", "case-003"]);
+        let results = crate::study_results::read_study(&study).unwrap();
+        assert_eq!(
+            results.out_of_date(),
+            Vec::<&str>::new(),
+            "no current digest: none flagged"
+        );
+        let results = crate::study_results::StudyResults {
+            current_case_setup: Some(second.clone()),
+            ..results
+        };
+        assert_eq!(results.out_of_date(), vec!["case-001", "case-003"]);
     }
 
     /// PHY-25 / PHY-29: a study of 5 flap angles. Without a hinge the flap is refused with the

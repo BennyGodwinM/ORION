@@ -15,6 +15,30 @@ pub const EMPTY_TEXT: &str = "No study results yet. Press Run study above, run t
 pub const LOADING_TEXT: &str = "Reading the study's results…";
 pub const REFRESH_LABEL: &str = "Refresh";
 pub const EXPORT_LABEL: &str = "Export results (CSV)…";
+/// PHY-34: what an out-of-date case's row says after its folder name.
+pub const OUT_OF_DATE: &str = "out of date";
+
+/// PHY-34: the note over the table naming the cases made from an earlier Case Setup, and how
+/// to make them again.
+pub fn out_of_date_text(folders: &[&str]) -> String {
+    let n = folders.len();
+    let listed = if n > 5 {
+        format!("{} and {} more", folders[..5].join(", "), n - 5)
+    } else {
+        folders.join(", ")
+    };
+    format!(
+        "{} {} made from an earlier Case Setup, so {} results do not reflect the current setup \
+         ({listed}). Delete {} case {} and press Run study to make {} again.",
+        crate::screens::study_matrix::cases_text(n),
+        if n == 1 { "was" } else { "were" },
+        if n == 1 { "its" } else { "their" },
+        if n == 1 { "that" } else { "those" },
+        if n == 1 { "folder" } else { "folders" },
+        if n == 1 { "it" } else { "them" },
+    )
+}
+
 /// The table shows at most this many cases.
 pub const TABLE_CAP: usize = 500;
 
@@ -43,10 +67,14 @@ pub struct StudyResultsView {
     /// Set when Export results is pressed; the app asks where to save.
     pub export_request: bool,
     pub export_note: Option<Result<String, String>>,
+    /// PHY-34: the case Case Setup writes (the study's base), whose inputs each case is
+    /// compared with to find the out-of-date ones. Set by the app each frame.
+    pub base_case: Option<PathBuf>,
 }
 
-/// Reads `dir` the way the background read does.
-pub fn read_state(dir: &Path) -> ResultsState {
+/// Reads `dir` the way the background read does; `base_case` (the case Case Setup writes) is
+/// what each case's recorded Case Setup is compared with (PHY-34).
+pub fn read_state(dir: &Path, base_case: Option<&Path>) -> ResultsState {
     if !dir.is_dir() {
         return ResultsState::Empty;
     }
@@ -59,7 +87,10 @@ pub fn read_state(dir: &Path) -> ResultsState {
     }
     match crate::study_results::read_study(dir) {
         Ok(r) if r.cases.is_empty() => ResultsState::Empty,
-        Ok(r) => ResultsState::Populated(r),
+        Ok(mut r) => {
+            r.current_case_setup = base_case.and_then(crate::study_run::case_setup_digest);
+            ResultsState::Populated(r)
+        }
         Err(e) => ResultsState::Error(e),
     }
 }
@@ -69,8 +100,9 @@ impl StudyResultsView {
     pub fn refresh(&mut self, dir: &Path, wake: Option<egui::Context>) {
         let (tx, rx) = mpsc::channel();
         let path = dir.to_path_buf();
+        let base = self.base_case.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(read_state(&path));
+            let _ = tx.send(read_state(&path, base.as_deref()));
             if let Some(ctx) = wake {
                 ctx.request_repaint();
             }
@@ -199,6 +231,10 @@ impl StudyResultsView {
             r.with_results(),
             crate::screens::study_matrix::cases_text(r.cases.len())
         ));
+        let stale = r.out_of_date();
+        if !stale.is_empty() {
+            ui.colored_label(ui.visuals().warn_fg_color, out_of_date_text(&stale));
+        }
         if r.with_results() > 0 && !r.parameter_names.is_empty() {
             ui.horizontal(|ui| {
                 let l = ui.label("Plot");
@@ -270,7 +306,11 @@ impl StudyResultsView {
                         }
                         ui.end_row();
                         for case in r.cases.iter().take(TABLE_CAP) {
-                            ui.label(&case.folder);
+                            if stale.contains(&case.folder.as_str()) {
+                                ui.label(format!("{} ({OUT_OF_DATE})", case.folder));
+                            } else {
+                                ui.label(&case.folder);
+                            }
                             ui.label(&case.label);
                             for p in &r.parameter_names {
                                 ui.label(case.parameters.get(p).map_or(String::new(), |v| {
@@ -312,7 +352,7 @@ mod tests {
     fn test_phy_32_section_states_and_defaults() {
         let tmp = crate::study_results::TestDir::new();
         let dir = tmp.path().join("p.study");
-        assert_eq!(read_state(&dir), ResultsState::Empty);
+        assert_eq!(read_state(&dir, None), ResultsState::Empty);
         let case = dir.join("case-001");
         std::fs::create_dir_all(case.join("postProcessing/fc/0")).unwrap();
         std::fs::write(
