@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-13T09:14:21Z",
+ "generated": "2026-12-13T10:14:54Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "bbf21cf",
+ "develop_sha": "05408fe",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 378,
-   "Passing": 10,
-   "In progress": 2
+   "Not started": 277,
+   "In progress": 62,
+   "Passing": 51
   },
   "families": {
    "ADV": {
@@ -3480,6 +3480,201 @@
    "kind": "epic",
    "epic": "czhzI0d",
    "landed": "develop"
+  },
+  {
+   "number": 243,
+   "title": "docs: refresh README status and overnight features",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/243",
+   "created": "2026-12-13T09:16:28Z",
+   "merged": "2026-12-13T09:16:31Z",
+   "closed": "2026-12-13T09:16:31Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-98s9u7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 244,
+   "title": "NUM-17: non-physical value check with flagged cells in the viewport",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/244",
+   "created": "2026-12-13T09:16:32Z",
+   "merged": "2026-12-13T09:16:36Z",
+   "closed": "2026-12-13T09:16:36Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 245,
+   "title": "NUM-07: suggest when averaging should start in a transient run",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/245",
+   "created": "2026-12-13T09:23:38Z",
+   "merged": "2026-12-13T09:23:42Z",
+   "closed": "2026-12-13T09:23:42Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 246,
+   "title": "MIL-05: assumptions and limitations register in the credibility record",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/246",
+   "created": "2026-12-13T09:28:37Z",
+   "merged": "2026-12-13T09:28:41Z",
+   "closed": "2026-12-13T09:28:41Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 247,
+   "title": "MIL-02: intended use and acceptability criteria in the credibility record",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/247",
+   "created": "2026-12-13T09:32:44Z",
+   "merged": "2026-12-13T09:32:48Z",
+   "closed": "2026-12-13T09:32:49Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 248,
+   "title": "feat(MIL-07): handling markings on the window and every export",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/248",
+   "created": "2026-12-13T09:42:07Z",
+   "merged": "2026-12-13T09:42:11Z",
+   "closed": "2026-12-13T09:42:11Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 249,
+   "title": "docs(traceability): phase 0-3 statuses from existing tests",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/249",
+   "created": "2026-12-13T09:45:54Z",
+   "merged": "2026-12-13T09:45:58Z",
+   "closed": "2026-12-13T09:45:58Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 250,
+   "title": "feat(PHY-39): link each run to its exact inputs and rebuild them",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/250",
+   "created": "2026-12-13T09:53:30Z",
+   "merged": "2026-12-13T09:53:34Z",
+   "closed": "2026-12-13T09:53:34Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 251,
+   "title": "feat(BAS-11): diagnostics log file with times and 100 MB rotation",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/251",
+   "created": "2026-12-13T09:55:14Z",
+   "merged": "2026-12-13T09:55:18Z",
+   "closed": "2026-12-13T09:55:18Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 252,
+   "title": "feat(RUN-18): estimated time remaining with its accuracy",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/252",
+   "created": "2026-12-13T09:58:59Z",
+   "merged": "2026-12-13T09:59:03Z",
+   "closed": "2026-12-13T09:59:03Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 253,
+   "title": "feat(RUN-13): divergence guard keeps the last good time",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/253",
+   "created": "2026-12-13T10:04:13Z",
+   "merged": "2026-12-13T10:04:18Z",
+   "closed": "2026-12-13T10:04:18Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 254,
+   "title": "feat(REL-14): resume skips a cut-off final time",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/254",
+   "created": "2026-12-13T10:07:29Z",
+   "merged": "2026-12-13T10:07:33Z",
+   "closed": "2026-12-13T10:07:33Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 255,
+   "title": "feat(RUN-11): wall-time limit stops a run with a final write",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/255",
+   "created": "2026-12-13T10:10:28Z",
+   "merged": "2026-12-13T10:10:32Z",
+   "closed": "2026-12-13T10:10:32Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -5726,7 +5921,7 @@
   "2026-11-23": 192,
   "2026-12-11": 99,
   "2026-12-12": 16,
-  "2026-12-13": 34
+  "2026-12-13": 60
  },
  "annotations": [
   {
@@ -5769,17 +5964,17 @@
   {
    "title": "Rewrite README with status and schedule",
    "state": "working",
-   "updated": "2026-12-13T09:13:45Z"
+   "updated": "2026-12-13T10:14:35Z"
   },
   {
    "title": "Publish project Gantt chart on GitHub Pages",
    "state": "working",
-   "updated": "2026-12-13T09:13:44Z"
+   "updated": "2026-12-13T10:14:33Z"
   },
   {
    "title": "Continue ORION roadmap overnight (part 2)",
    "state": "working",
-   "updated": "2026-12-13T09:13:01Z"
+   "updated": "2026-12-13T10:12:54Z"
   },
   {
    "title": "Advance ORION roadmap overnight",
