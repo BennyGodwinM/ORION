@@ -5641,6 +5641,17 @@ impl OrionApp {
     }
 }
 
+/// The ORION mark (`assets/brand/icons/orion-256.png`), embedded so the window and taskbar
+/// show it without any file next to the executable. The `.exe` file icon comes from
+/// `assets/brand/icons/orion.ico` through the app crate's `build.rs`.
+const APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/brand/icons/orion-256.png");
+
+/// The window and taskbar icon. A decode failure (only possible if the embedded file were
+/// corrupt) falls back to eframe's default icon rather than stopping the launch.
+fn app_icon() -> egui::IconData {
+    eframe::icon_data::from_png_bytes(APP_ICON_PNG).unwrap_or_default()
+}
+
 /// The main window's options. TOR-01-vMMxqON: the window state is restored by
 /// `sync_window_placement` from `PersistedState` alone (with off-screen clamping); eframe is
 /// built without its `persistence` feature, so it never saves or restores anything itself.
@@ -5648,7 +5659,8 @@ fn native_options() -> eframe::NativeOptions {
     eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_min_inner_size([MIN_WINDOW_SIZE.0, MIN_WINDOW_SIZE.1])
-            .with_title("ORION"),
+            .with_title("ORION")
+            .with_icon(std::sync::Arc::new(app_icon())),
         // Issue #73: eframe reports the Windows dark/light setting (and its changes) to the app
         // (`OrionApp::note_system_theme`); the app draws its own colours over eframe's
         // plain reset (`OrionApp::apply_theme`).

@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/orion-wordmark-dark.svg">
+    <img src="assets/brand/orion-wordmark-light.svg" alt="ORION" width="320">
+  </picture>
+</p>
+
 # ORION
 
 **ORION** (OpenFOAM Research and Integrated Optimization Navigator) is a Windows-native
@@ -280,6 +287,7 @@ in [`docs/implementation-plan/`](docs/implementation-plan/), and the
 - [Architecture](docs/architecture.md) and [design notes](docs/design-notes.md)
 - [Verification records](docs/verification/)
 - [Changelog](CHANGELOG.md)
+- [Brand assets](assets/brand/README.md): the ORION logo, wordmarks, and app icons
 
 ## Contributing
 

@@ -11210,6 +11210,16 @@ fn test_tor_01_gyehbsc_follow_system_tracks_windows_changes_without_polling() {
     assert!(native_options().follow_system_theme);
 }
 
+/// The embedded ORION mark decodes to a 256 x 256 icon and the main window uses it.
+#[test]
+fn window_uses_the_embedded_orion_icon() {
+    let icon = app_icon();
+    assert_eq!((icon.width, icon.height), (256, 256));
+    assert_eq!(icon.rgba.len(), 256 * 256 * 4);
+    let window_icon = native_options().viewport.icon.expect("window icon set");
+    assert_eq!(window_icon.width, 256);
+}
+
 /// Issue #73 review — the pages hand the control that opened Settings to each other, so that
 /// closing either returns focus to it (UX Baseline "Keyboard & focus"): from a banner's "Open
 /// Settings" → Settings > OpenFOAM → General settings… → Close, and → OpenFOAM settings… → Close.
