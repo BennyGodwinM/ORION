@@ -112,8 +112,9 @@ pub const UNITS_UNKNOWN: &str = "(units unknown)";
 /// compressible RANS/LES) always writes — a time directory missing either is still being
 /// written (or was never finished), so it is `Incomplete`, never shown half-read.
 pub const REQUIRED_FIELDS: [&str; 2] = ["U", "p"];
-/// Turbulence fields read when present (laminar cases have none).
-pub const OPTIONAL_FIELDS: [&str; 2] = ["k", "epsilon"];
+/// Fields read when present: turbulence (laminar cases have none), and, for compressible
+/// cases, temperature, density and a written Mach number (NUM-17 checks them).
+pub const OPTIONAL_FIELDS: [&str; 6] = ["k", "epsilon", "omega", "T", "rho", "Ma"];
 
 impl ResultFields {
     /// Every field's per-cell scalar values, `None` if the field is absent, not scalar, or has
