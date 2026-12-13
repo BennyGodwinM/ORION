@@ -2336,7 +2336,10 @@ mod tests {
     #[test]
     fn test_num_04_wall_check_summary_names_percentage_and_fix() {
         let s = super::wall_check_summary(1000, 149, 14.9);
-        assert!(s.starts_with("149 of 1000 wall faces (14.9 %) have y+ outside"), "{s}");
+        assert!(
+            s.starts_with("149 of 1000 wall faces (14.9 %) have y+ outside"),
+            "{s}"
+        );
         assert!(s.contains("Mesh tab") && s.contains("Case Setup"), "{s}");
         assert!(super::wall_check_summary(5, 0, 0.0).starts_with("All 5 wall faces"));
         assert!(super::wall_check_summary(0, 0, 0.0).contains("nothing was checked"));
