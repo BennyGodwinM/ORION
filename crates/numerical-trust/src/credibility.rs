@@ -86,6 +86,9 @@ pub struct CredibilityRecord {
     /// TOR-06-7j3FtMm: set when the results were built on an out-of-date mesh — the sentence
     /// naming the change (see `OUT_OF_DATE_MESH_FLAG`); `None` while the mesh is current.
     pub out_of_date_mesh: Option<String>,
+    /// MIL-05: the assumptions and limitations register, once the application has set it
+    /// (`with_assumptions`); `None` leaves it out of the report lines.
+    pub assumptions: Option<Vec<crate::assumptions::Assumption>>,
 }
 
 impl CredibilityRecord {
@@ -102,6 +105,12 @@ impl CredibilityRecord {
         self
     }
 
+    /// MIL-05: this record with its assumptions and limitations register.
+    pub fn with_assumptions(mut self, entries: Vec<crate::assumptions::Assumption>) -> Self {
+        self.assumptions = Some(entries);
+        self
+    }
+
     /// TOR-07-6iiNBJ9: the record as plain-text report lines (heading, then one line per item).
     /// TOR-06-7j3FtMm: a record built on an out-of-date mesh has the flag line right after the
     /// heading.
@@ -112,6 +121,9 @@ impl CredibilityRecord {
         }
         for item in &self.items {
             lines.push(format!("{}: {}", item.kind.label(), item.status.text()));
+        }
+        if let Some(entries) = &self.assumptions {
+            lines.extend(crate::assumptions::report_lines(entries));
         }
         lines
     }
@@ -144,6 +156,10 @@ pub struct RunBases {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CredibilityStore {
     pub runs: BTreeMap<String, RunBases>,
+    /// MIL-05: the assumptions and limitations the user added to the project's register (the
+    /// ones that follow from the setup are worked out, not stored).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub user_assumptions: Vec<String>,
 }
 
 impl CredibilityStore {
@@ -261,6 +277,7 @@ pub fn build_record(
             .map(|(kind, status)| CredibilityItem { kind, status })
             .collect(),
         out_of_date_mesh: None,
+        assumptions: None,
     })
 }
 

@@ -2,6 +2,7 @@
 //! Pass/Fail verdict with an asymptotic-range check, the simulation credibility record, and
 //! the built-in validation reference library it cites.
 
+pub mod assumptions;
 pub mod credibility;
 pub mod gci;
 pub mod reference_library;

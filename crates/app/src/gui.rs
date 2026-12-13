@@ -4453,6 +4453,52 @@ impl OrionApp {
         );
     }
 
+    /// MIL-05: what Case Setup and the mesh's patches say, for the assumptions register. The
+    /// patches are the mesh's own (its boundary file) once it exists, else the ones meshing
+    /// will create; a boundary that cannot be read lists no patches.
+    pub(crate) fn setup_facts(&self) -> numerical_trust::assumptions::SetupFacts {
+        use case_writer::wizard_state::{SolverFamily, TurbulenceModel, WallTreatment};
+        let wizard = &self.case_setup.wizard;
+        let mut facts = numerical_trust::assumptions::SetupFacts::default();
+        if let Some(family) = wizard.solver_family {
+            match family {
+                SolverFamily::SteadyIncompressibleRans => {
+                    facts.steady = Some(true);
+                    facts.compressible = Some(false);
+                }
+            }
+            facts.turbulence_model = Some(
+                match wizard.schemes.turbulence_model {
+                    TurbulenceModel::KEpsilon => "k-epsilon",
+                    TurbulenceModel::KOmegaSst => "k-omega SST",
+                    TurbulenceModel::SpalartAllmaras => "Spalart-Allmaras",
+                }
+                .to_string(),
+            );
+            facts.wall_functions = Some(wizard.wall_treatment == WallTreatment::WallFunctions);
+            // In SI whatever unit system the fields are typed in.
+            if let Ok(inputs) = wizard.physical_inputs() {
+                facts.kinematic_viscosity = Some(case_writer::wizard_state::default_text(
+                    inputs.kinematic_viscosity_m2ps,
+                ));
+            }
+        }
+        let patches = crate::screens::case_setup_wizard::mesh_patches(
+            &self.mesh.case_dir,
+            &self.geometry.patches,
+        )
+        .unwrap_or_default();
+        for patch in patches {
+            match patch.patch_type.as_deref() {
+                Some("symmetry" | "symmetryPlane") => facts.symmetry_patches.push(patch.name),
+                Some("empty") => facts.empty_patches.push(patch.name),
+                Some("wedge") => facts.wedge_patches.push(patch.name),
+                _ => {}
+            }
+        }
+        facts
+    }
+
     /// TOR-04-alxx3vv / TOR-04-J9U9MFT / TOR-04-TOXhzlQ / TOR-04-g5MAzhl / TOR-04-62vW5Nx /
     /// TOR-04-5XAwmFI / TOR-08-HqCeiax: the Run & Monitoring screen's Empty/Loading/Error/
     /// Populated states, with the Run History (and its Lock/Re-run/Delete controls) on the
@@ -4840,6 +4886,11 @@ impl OrionApp {
         }
         // Layout floor: the change log has no height limit and the trust regions sit below
         // it, so the screen body scrolls — every control stays reachable at 1024 × 768.
+        // MIL-05: the register follows Case Setup and the mesh while the record is open.
+        if self.history_trust.credibility.visible {
+            let facts = self.setup_facts();
+            self.history_trust.credibility.set_setup_facts(facts);
+        }
         HistoryTrust::scroll_area().show(ui, |ui| {
             self.render_history_trust_change_log(ui);
             // The convergence-study and credibility-record regions do not depend on the change
