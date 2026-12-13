@@ -3,6 +3,7 @@
 //! `Card` regions (`docs/product-vision-planning/ux/wireframes/S-06-history-trust.html`).
 //! TOR-07-NFsnsuB / TOR-07-m4G4lEn / TOR-07-oj6yD5f.
 
+use crate::screens::post_processing::format_significant;
 use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::modal::{self, ModalFocus};
 use numerical_trust::study::{
@@ -612,6 +613,13 @@ impl ConvergenceStudyPanel {
                         }
                     }
                     Self::render_case_table(ui, study);
+                    // MSH-40: each quantity against cell size, with the extrapolated value
+                    // at zero cell size and the GCI error bars.
+                    for result in &study.results {
+                        if let Some(plot) = numerical_trust::plot::quantity_plot(study, result) {
+                            Self::render_plot(ui, result.quantity.label(), &plot);
+                        }
+                    }
                 }
             }
         }
@@ -632,6 +640,96 @@ impl ConvergenceStudyPanel {
         if let Some(id) = self.open_button {
             ui.memory_mut(|m| m.request_focus(id));
         }
+    }
+
+    /// MSH-40: the heading of a quantity's convergence plot.
+    pub fn plot_heading(label: &str) -> String {
+        format!("{label} against cell size (extrapolated to zero cell size)")
+    }
+
+    /// MSH-40: one quantity's plot (mesh values, GCI error bars, extrapolated value at h = 0)
+    /// and the same numbers as a table under it.
+    fn render_plot(ui: &mut egui::Ui, label: &str, plot: &numerical_trust::plot::QuantityPlot) {
+        let heading = Self::plot_heading(label);
+        ui.label(egui::RichText::new(&heading).strong());
+        let accent = ui.visuals().hyperlink_color;
+        let extrapolated_color = ui.visuals().warn_fg_color;
+        egui_plot::Plot::new(("convergence_plot", label))
+            .height(180.0)
+            .x_axis_label("Cell size h = N^(-1/d)")
+            .y_axis_label(label)
+            .allow_scroll(false)
+            .allow_drag(false)
+            .include_x(0.0)
+            .show(ui, |plot_ui| {
+                let values: Vec<[f64; 2]> = plot.meshes.iter().map(|p| [p.h, p.value]).collect();
+                plot_ui.line(
+                    egui_plot::Line::new(egui_plot::PlotPoints::from(values.clone()))
+                        .color(accent)
+                        .name(label),
+                );
+                plot_ui.points(
+                    egui_plot::Points::new(egui_plot::PlotPoints::from(values))
+                        .radius(4.0_f32)
+                        .color(accent)
+                        .name(label),
+                );
+                for point in &plot.meshes {
+                    if let Some(e) = point.error {
+                        plot_ui.line(
+                            egui_plot::Line::new(egui_plot::PlotPoints::from(vec![
+                                [point.h, point.value - e],
+                                [point.h, point.value + e],
+                            ]))
+                            .color(accent)
+                            .name("GCI error bar"),
+                        );
+                    }
+                }
+                if let Some(fine) = plot.meshes.last() {
+                    plot_ui.line(
+                        egui_plot::Line::new(egui_plot::PlotPoints::from(vec![
+                            [fine.h, fine.value],
+                            [plot.extrapolated.0, plot.extrapolated.1],
+                        ]))
+                        .color(extrapolated_color)
+                        .style(egui_plot::LineStyle::dashed_dense())
+                        .name("Extrapolated"),
+                    );
+                }
+                plot_ui.points(
+                    egui_plot::Points::new(egui_plot::PlotPoints::from(vec![[
+                        plot.extrapolated.0,
+                        plot.extrapolated.1,
+                    ]]))
+                    .radius(5.0_f32)
+                    .shape(egui_plot::MarkerShape::Diamond)
+                    .color(extrapolated_color)
+                    .name("Extrapolated"),
+                );
+            });
+        egui::Grid::new(("convergence_plot_table", label))
+            .striped(true)
+            .show(ui, |ui| {
+                for header in ["Mesh", "Cells", "h", label, "± GCI"] {
+                    ui.label(header);
+                }
+                ui.end_row();
+                for p in &plot.meshes {
+                    ui.label(&p.name);
+                    ui.label(p.cells.to_string());
+                    ui.label(format_significant(p.h));
+                    ui.label(format_significant(p.value));
+                    ui.label(p.error.map_or("—".to_string(), format_significant));
+                    ui.end_row();
+                }
+                ui.label("Extrapolated");
+                ui.label("—");
+                ui.label("0");
+                ui.label(format_significant(plot.extrapolated.1));
+                ui.label("—");
+                ui.end_row();
+            });
     }
 
     fn render_case_table(ui: &mut egui::Ui, study: &ConvergenceStudy) {
@@ -882,6 +980,12 @@ pub(crate) mod tests {
         for (i, cells) in [1_000.0, 8_000.0, 64_000.0].into_iter().enumerate() {
             s.cases[i].cell_count = Some(cells as usize);
             s.cases[i].status = CaseStatus::Done;
+            // The values the results below are computed from (Cd, Cl, Cm: c = 2, 3, 4).
+            s.cases[i].final_values = Some(numerical_trust::study::ForceValues {
+                cd: 0.5 + 2.0 * h2(cells),
+                cl: 0.5 + 3.0 * h2(cells),
+                cm: 0.5 + 4.0 * h2(cells),
+            });
         }
         s.results = quantities
             .iter()
@@ -1141,6 +1245,43 @@ pub(crate) mod tests {
         // And it renders without the Empty/Loading text.
         let ctx = egui::Context::default();
         frame(&ctx, vec![], |ui| panel.render(ui));
+    }
+
+    /// MSH-40: a completed study shows each quantity's plot against cell size, with the
+    /// extrapolated value at zero cell size in the table under it.
+    #[test]
+    fn test_msh_40_completed_study_shows_the_plot_and_its_table() {
+        let root = unique_dir("msh40");
+        let mut panel = ConvergenceStudyPanel {
+            current: Some(completed_2_to_1_study(&root, &[OutputQuantity::Cd])),
+            ..Default::default()
+        };
+        let ctx = egui::Context::default();
+        let mut texts = Vec::new();
+        for _ in 0..2 {
+            ctx.begin_frame(egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1024.0, 1400.0),
+                )),
+                ..Default::default()
+            });
+            egui::CentralPanel::default().show(&ctx, |ui| panel.render(ui));
+            let output = ctx.end_frame();
+            texts = output
+                .shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                    _ => None,
+                })
+                .collect();
+        }
+        let heading = ConvergenceStudyPanel::plot_heading("Cd");
+        assert!(texts.contains(&heading), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "Extrapolated"), "{texts:?}");
+        // The table's extrapolated value is the computed one (0.5 for this exact series).
+        assert!(texts.iter().any(|t| t == "0.5"), "{texts:?}");
     }
 
     /// TOR-07-oj6yD5f: Given a completed study and a stated GCI tolerance of 3 %, When the
