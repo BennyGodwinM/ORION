@@ -5101,6 +5101,7 @@ impl OrionApp {
         let mut history_action = None;
         // REL-16: the stored times shown are those of the open project's case.
         self.run_monitoring.project_case_dir = Some(self.mesh.case_dir.clone());
+        self.run_monitoring.initial_condition = self.case_setup.wizard.initial_condition;
         // Epic czhzI0d (TOR-06-7j3FtMm / TOR-06-CGM1u0g): the out-of-date-mesh text.
         self.drop_stale_out_of_date_refusal();
         crate::widgets::out_of_date_notice::show(ui, self.mesh.out_of_date.as_ref());

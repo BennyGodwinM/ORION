@@ -635,6 +635,13 @@ pub struct WizardState {
     /// given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub physics: Option<crate::physics::PhysicsChoice>,
+    /// PHY-17: how the flow fields start. Older project files start uniform, as they always
+    /// did (and a uniform start is not saved, so their files are unchanged).
+    #[serde(
+        default,
+        skip_serializing_if = "crate::initial_conditions::InitialCondition::is_uniform"
+    )]
+    pub initial_condition: crate::initial_conditions::InitialCondition,
 }
 
 /// PHY-21: the optional function objects, each off until the user picks it.
@@ -1972,6 +1979,10 @@ impl WizardState {
             WALL_TREATMENT_FIELD.to_string(),
             self.wall_treatment.history_value().to_string(),
         ));
+        values.push((
+            crate::initial_conditions::INITIAL_CONDITIONS_FIELD.to_string(),
+            self.initial_condition.history_value().to_string(),
+        ));
         for (id, name) in
             &HISTORY_FIELDS[SCHEME_HISTORY_FIELDS_START..SOLVER_CONTROL_HISTORY_FIELDS_START]
         {
@@ -2079,6 +2090,13 @@ impl WizardState {
                     ))
                 }
             };
+            return Ok(true);
+        }
+        if field == crate::initial_conditions::INITIAL_CONDITIONS_FIELD {
+            self.initial_condition =
+                crate::initial_conditions::InitialCondition::from_history_value(value).ok_or_else(
+                    || format!("'{value}' is not an initial condition this wizard offers"),
+                )?;
             return Ok(true);
         }
         if field == WALL_TREATMENT_FIELD {

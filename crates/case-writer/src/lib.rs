@@ -4,6 +4,7 @@ pub mod dict_writer;
 pub mod forces_function_object;
 pub mod function_objects;
 mod functions_block;
+pub mod initial_conditions;
 pub mod physics;
 pub mod preflight;
 pub mod units;

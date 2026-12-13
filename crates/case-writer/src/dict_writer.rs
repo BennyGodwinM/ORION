@@ -223,7 +223,10 @@ fn files_text(
 
     let mut files: Vec<(&str, String)> = vec![
         ("system/fvSchemes", fv_schemes_text(state)),
-        ("system/fvSolution", fv_solution_text(model, settings)),
+        (
+            "system/fvSolution",
+            fv_solution_text(model, settings, !state.initial_condition.is_uniform()),
+        ),
         (
             "constant/transportProperties",
             transport_properties_text(inputs),
@@ -715,12 +718,17 @@ fn fv_schemes_text(state: &WizardState) -> String {
     format!(
         "{header}ddtSchemes\n{{\n    default steadyState;\n}}\n\n\
          gradSchemes\n{{\n    default {grad};\n}}\n\n\
-         divSchemes\n{{\n    default none;\n    div(phi,U) {div};\n{turbulence_div}    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n}}\n\n\
+         divSchemes\n{{\n    default none;\n    div(phi,U) {div};\n{turbulence_div}    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n{writep}}}\n\n\
          laplacianSchemes\n{{\n    default {laplacian};\n}}\n\n\
          interpolationSchemes\n{{\n    default linear;\n}}\n\n\
          snGradSchemes\n{{\n    default {sn_grad};\n}}\n\n\
          wallDist\n{{\n    method meshWave;\n}}\n",
         header = foam_file_header("dictionary", "fvSchemes"),
+        writep = if state.initial_condition.is_uniform() {
+            ""
+        } else {
+            crate::initial_conditions::WRITEP_DIV_SCHEME
+        },
         grad = state.schemes.grad_scheme.trim(),
         laplacian = state.schemes.laplacian_scheme.trim(),
         sn_grad = sn_grad_scheme(&state.schemes.laplacian_scheme),
@@ -750,7 +758,13 @@ pub const RESIDUAL_CONTROL_TURBULENCE: f64 = 1e-5;
 /// PHY-07: the residual targets and relaxation factors are the user's values, written exactly as
 /// entered (Rust's shortest round-trip form of the parsed number), and SIMPLEC adds
 /// `consistent yes;` to the pressure-velocity loop.
-fn fv_solution_text(model: TurbulenceModel, settings: &SolverSettings) -> String {
+/// PHY-17: `potential_flow` adds what `potentialFoam` reads (the `Phi` solver and the
+/// `potentialFlow` dictionary).
+fn fv_solution_text(
+    model: TurbulenceModel,
+    settings: &SolverSettings,
+    potential_flow: bool,
+) -> String {
     let fields = model.transported_fields();
     let smooth = |field: &str, tolerance: &str| {
         format!(
@@ -783,12 +797,22 @@ fn fv_solution_text(model: TurbulenceModel, settings: &SolverSettings) -> String
         settings.relaxation_turbulence,
     );
     format!(
-        "{header}solvers\n{{\n    p\n    {{\n        solver GAMG;\n        smoother GaussSeidel;\n        tolerance 1e-06;\n        relTol 0.1;\n    }}\n{u}{turbulence_solvers}}}\n\n\
+        "{header}solvers\n{{\n    p\n    {{\n        solver GAMG;\n        smoother GaussSeidel;\n        tolerance 1e-06;\n        relTol 0.1;\n    }}\n{u}{turbulence_solvers}{phi}}}\n\n\
          SIMPLE\n{loop_controls}\n\
          PIMPLE\n{loop_controls}\n\
-         relaxationFactors\n{{\n    fields\n    {{\n        p {xp};\n    }}\n    equations\n    {{\n        U {xu};\n{turbulence_relaxation}    }}\n}}\n",
+         relaxationFactors\n{{\n    fields\n    {{\n        p {xp};\n    }}\n    equations\n    {{\n        U {xu};\n{turbulence_relaxation}    }}\n}}\n{potential}",
         header = foam_file_header("dictionary", "fvSolution"),
+        potential = if potential_flow {
+            format!("\n{}", crate::initial_conditions::potential_flow_dict())
+        } else {
+            String::new()
+        },
         u = smooth("U", "1e-08"),
+        phi = if potential_flow {
+            crate::initial_conditions::PHI_SOLVER
+        } else {
+            ""
+        },
         turbulence_solvers = fields
             .iter()
             .map(|f| smooth(f, "1e-08"))
@@ -1733,6 +1757,46 @@ mod tests {
     /// PHY-22: every file Solve writes — the previewed ones and the edited controlDict, with
     /// force monitoring on and off, for each turbulence model — passes the raw editor's syntax
     /// check, so an unedited preview can always be saved.
+    /// PHY-17: a potential-flow start writes what potentialFoam reads (the Phi solver inside
+    /// `solvers`, the `potentialFlow` dictionary, the `div(div(phi,U))` scheme for -writep),
+    /// every file still passing the syntax check; a uniform start writes none of it.
+    #[test]
+    fn test_phy_17_potential_flow_writes_what_potential_foam_reads() {
+        use crate::initial_conditions::InitialCondition;
+        let mut state = valid_state();
+        let uniform = generated_files(&state, M).expect("valid");
+        let text = |files: &[(&str, String)], path: &str| {
+            files.iter().find(|(p, _)| *p == path).unwrap().1.clone()
+        };
+        assert!(!text(&uniform, "system/fvSolution").contains("Phi"));
+        assert!(!text(&uniform, "system/fvSolution").contains("potentialFlow"));
+        assert!(!text(&uniform, "system/fvSchemes").contains("div(div(phi,U))"));
+        state.initial_condition = InitialCondition::PotentialFlow;
+        let potential = generated_files(&state, M).expect("valid");
+        let solution = text(&potential, "system/fvSolution");
+        let solvers = &solution[..solution.find("SIMPLE").unwrap()];
+        assert!(
+            solvers.contains("    Phi\n    {\n        solver GAMG;"),
+            "{solution}"
+        );
+        assert!(solution.contains("potentialFlow\n{\n    nNonOrthogonalCorrectors 3;\n}"));
+        assert!(
+            text(&potential, "system/fvSchemes").contains("    div(div(phi,U)) Gauss linear;\n}")
+        );
+        for (path, text) in &potential {
+            if let Err(e) = crate::dict_syntax::check(text) {
+                panic!("{path}: {e}");
+            }
+        }
+        if let Ok(out) = std::env::var("ORION_DUMP_PHY17") {
+            for (path, text) in &potential {
+                let target = std::path::Path::new(&out).join(path);
+                std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+                std::fs::write(target, text).unwrap();
+            }
+        }
+    }
+
     #[test]
     fn test_phy22_every_written_file_passes_the_syntax_check() {
         for model in TurbulenceModel::ALL {
