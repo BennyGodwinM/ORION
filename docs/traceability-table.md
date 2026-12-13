@@ -60,10 +60,10 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ARC-02 | P0  | 1   | R    | Installer size measurement                | Not started |
 | ARC-03 | P0  | 0   | R    | 20 cold starts on reference machine       | Not started |
 | ARC-04 | P0  | 0   | R    | 5-million-triangle test mesh              | Not started |
-| ARC-05 | P0  | 3   | F+R  | Stub backend with scripted logs           | Not started |
-| ARC-06 | P0  | 0   | I    | pitzDaily and stub backend                | Not started |
-| ARC-07 | P0  | 2   | S    | pitzDaily exported to plain WSL terminal  | Not started |
-| ARC-08 | P1  | 1   | I    | Project file round trip, version N to N+1 | Not started |
+| ARC-05 | P0  | 3   | F+R  | Stub backend with scripted logs           | In progress |
+| ARC-06 | P0  | 0   | I    | pitzDaily and stub backend                | In progress |
+| ARC-07 | P0  | 2   | S    | pitzDaily exported to plain WSL terminal  | In progress |
+| ARC-08 | P1  | 1   | I    | Project file round trip, version N to N+1 | In progress |
 | ARC-09 | P1  | 1   | R    | Idle project open for 10 minutes          | Not started |
 | ARC-10 | P1  | 0   | U+I  | Per-module build in CI                    | Not started |
 
@@ -71,61 +71,61 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                             | Status      |
 |--------|-----|-----|------|--------------------------------------------|-------------|
-| BAS-01 | P0  | 1   | S    | State comparison after save and open       | Not started |
-| BAS-02 | P0  | 1   | S    | Scripted UI close prompt                   | Not started |
-| BAS-03 | P0  | 1   | P    | 100 scripted edits, undo and redo          | Not started |
-| BAS-04 | P0  | 1   | S    | Missing-file recent list                   | Not started |
-| BAS-05 | P0  | 1   | S    | Scripted shortcut test                     | Not started |
+| BAS-01 | P0  | 1   | S    | State comparison after save and open       | Passing     |
+| BAS-02 | P0  | 1   | S    | Scripted UI close prompt                   | Passing     |
+| BAS-03 | P0  | 1   | P    | 100 scripted edits, undo and redo          | Passing     |
+| BAS-04 | P0  | 1   | S    | Missing-file recent list                   | Passing     |
+| BAS-05 | P0  | 1   | S    | Scripted shortcut test                     | In progress |
 | BAS-06 | P0  | 1   | F    | 20 injected faults                         | Not started |
-| BAS-07 | P0  | 1   | I    | Stub backend with long operations          | Not started |
+| BAS-07 | P0  | 1   | I    | Stub backend with long operations          | Passing     |
 | BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | Not started |
-| BAS-09 | P0  | 1   | U    | SI to Imperial conversion table            | Not started |
-| BAS-10 | P0  | 1   | U    | 30 invalid-input cases                     | Not started |
+| BAS-09 | P0  | 1   | U    | SI to Imperial conversion table            | In progress |
+| BAS-10 | P0  | 1   | U    | 30 invalid-input cases                     | In progress |
 | BAS-11 | P1  | 1   | I    | Log rotation at 100 MB                     | Not started |
-| BAS-12 | P1  | 1   | S    | Settings restart test                      | Not started |
+| BAS-12 | P1  | 1   | S    | Settings restart test                      | Passing     |
 | BAS-13 | P1  | 9   | A    | Tooltip lint in CI                         | Not started |
-| BAS-14 | P1  | 1   | S    | Layout restart test                        | Not started |
-| BAS-15 | P0  | 1   | S    | 1080p at 100 percent and 4K at 200 percent | Not started |
-| BAS-16 | P0  | 1   | S    | Clean machine with no OpenFOAM             | Not started |
+| BAS-14 | P1  | 1   | S    | Layout restart test                        | Passing     |
+| BAS-15 | P0  | 1   | S    | 1080p at 100 percent and 4K at 200 percent | In progress |
+| BAS-16 | P0  | 1   | S    | Clean machine with no OpenFOAM             | In progress |
 
 ### 2.3 Reliability (REL)
 
 | ID     | Pri | Ph  | Test | Reference case                                  | Status      |
 |--------|-----|-----|------|-------------------------------------------------|-------------|
-| REL-01 | P0  | 1   | F    | 1,000-trial stop test                           | Not started |
-| REL-02 | P0  | 1   | F    | Hand-corrupted recovery file                    | Not started |
-| REL-03 | P0  | 1   | F    | 1,000 simulated power cuts                      | Not started |
-| REL-04 | P0  | 1   | R    | 500 MB project autosave                         | Not started |
-| REL-05 | P0  | 1   | F+S  | Forced stop and relaunch                        | Not started |
+| REL-01 | P0  | 1   | F    | 1,000-trial stop test                           | Passing     |
+| REL-02 | P0  | 1   | F    | Hand-corrupted recovery file                    | In progress |
+| REL-03 | P0  | 1   | F    | 1,000 simulated power cuts                      | Passing     |
+| REL-04 | P0  | 1   | R    | 500 MB project autosave                         | In progress |
+| REL-05 | P0  | 1   | F+S  | Forced stop and relaunch                        | Passing     |
 | REL-06 | P0  | 3   | F    | Forced Windows shutdown during solve            | Not started |
 | REL-07 | P1  | 1   | S    | 10-version restore comparison                   | Not started |
 | REL-08 | P1  | 3   | F    | Stop during meshing, motorBike                  | Not started |
-| REL-09 | P0  | 1   | F    | Full disk in test virtual machine               | Not started |
+| REL-09 | P0  | 1   | F    | Full disk in test virtual machine               | In progress |
 | REL-10 | P1  | 1   | F    | One flipped bit in project file                 | Not started |
-| REL-11 | P0  | 3   | F+S  | pitzDaily with GUI stopped mid-solve            | Not started |
-| REL-12 | P0  | 3   | F    | Solver stopped at random iteration              | Not started |
-| REL-13 | P0  | 3   | F    | GUI crash with 10,000-iteration history         | Not started |
+| REL-11 | P0  | 3   | F+S  | pitzDaily with GUI stopped mid-solve            | In progress |
+| REL-12 | P0  | 3   | F    | Solver stopped at random iteration              | Passing     |
+| REL-13 | P0  | 3   | F    | GUI crash with 10,000-iteration history         | Passing     |
 | REL-14 | P1  | 3   | F    | Hand-truncated time directory                   | Not started |
-| REL-15 | P0  | 3   | V    | Stopped and resumed steady run vs uninterrupted | Not started |
+| REL-15 | P0  | 3   | V    | Stopped and resumed steady run vs uninterrupted | In progress |
 | REL-16 | P1  | 3   | I    | 10 GB storage limit                             | Not started |
-| REL-17 | P0  | 3   | S    | Three close choices during solve                | Not started |
+| REL-17 | P0  | 3   | S    | Three close choices during solve                | In progress |
 
 ### 2.4 Project and Case Management (PRJ)
 
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
-| PRJ-01 | P0  | 1   | S    | Zip, move, open on clean machine         | Not started |
+| PRJ-01 | P0  | 1   | S    | Zip, move, open on clean machine         | In progress |
 | PRJ-02 | P0  | 4   | S    | One template per solver family           | Not started |
 | PRJ-03 | P1  | 6   | R    | 2 GB case copy                           | Not started |
 | PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | Not started |
-| PRJ-05 | P0  | 3   | I    | Three runs, history vs logs              | Not started |
+| PRJ-05 | P0  | 3   | I    | Three runs, history vs logs              | In progress |
 | PRJ-06 | P1  | 8a  | S    | motorBike import                         | Not started |
-| PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | Not started |
-| PRJ-08 | P0  | 1   | S    | Scripted right-click menus               | Not started |
-| PRJ-09 | P0  | 2   | U+V  | Flat plate reference area change         | Not started |
+| PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | In progress |
+| PRJ-08 | P0  | 1   | S    | Scripted right-click menus               | Passing     |
+| PRJ-09 | P0  | 2   | U+V  | Flat plate reference area change         | Passing     |
 | PRJ-10 | P2  | 9   | S    | Notes persistence                        | Not started |
 | PRJ-11 | P2  | 9   | R    | Search of 100 cases                      | Not started |
-| PRJ-12 | P1  | 3   | S    | Locked run re-run attempt                | Not started |
+| PRJ-12 | P1  | 3   | S    | Locked run re-run attempt                | Passing     |
 
 ## 3. Geometry and Meshing Requirements (GEO, MSH)
 
@@ -133,23 +133,23 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                | Status      |
 |--------|-----|-----|------|-----------------------------------------------|-------------|
-| GEO-01 | P0  | 2   | U+R  | 1-million-triangle binary STL                 | Not started |
+| GEO-01 | P0  | 2   | U+R  | 1-million-triangle binary STL                 | In progress |
 | GEO-02 | P0  | 8a  | U+V  | Reference STEP assembly                       | Not started |
 | GEO-03 | P1  | 8a  | U    | One file per format                           | Not started |
-| GEO-04 | P0  | 2   | U    | 1000 mm part, unit selection                  | Not started |
-| GEO-05 | P0  | 2   | P    | Rotation and inverse rotation                 | Not started |
-| GEO-06 | P0  | 2   | U    | STL with 5 injected holes, clean sphere       | Not started |
-| GEO-07 | P1  | 2   | U    | STL with 5 injected holes                     | Not started |
-| GEO-08 | P0  | 2   | G    | 10 named face groups                          | Not started |
-| GEO-09 | P0  | 2   | U    | Unit cube                                     | Not started |
-| GEO-10 | P0  | 2   | U    | Unit cube                                     | Not started |
+| GEO-04 | P0  | 2   | U    | 1000 mm part, unit selection                  | Passing     |
+| GEO-05 | P0  | 2   | P    | Rotation and inverse rotation                 | Passing     |
+| GEO-06 | P0  | 2   | U    | STL with 5 injected holes, clean sphere       | Passing     |
+| GEO-07 | P1  | 2   | U    | STL with 5 injected holes                     | In progress |
+| GEO-08 | P0  | 2   | G    | 10 named face groups                          | In progress |
+| GEO-09 | P0  | 2   | U    | Unit cube                                     | In progress |
+| GEO-10 | P0  | 2   | U    | Unit cube                                     | Passing     |
 | GEO-11 | P1  | 8a  | U    | Unit cube and unit sphere                     | Not started |
-| GEO-12 | P0  | 2   | U+G  | 10 chord upstream, 20 chord downstream domain | Not started |
-| GEO-13 | P0  | 2   | U    | Typed-size shapes                             | Not started |
+| GEO-12 | P0  | 2   | U+G  | 10 chord upstream, 20 chord downstream domain | In progress |
+| GEO-13 | P0  | 2   | U    | Typed-size shapes                             | Passing     |
 | GEO-14 | P1  | 7   | R    | Sphere clip plane at 60 FPS                   | Not started |
 | GEO-15 | P2  | 8a  | U    | Block with cylinder subtract                  | Not started |
 | GEO-16 | P1  | 8a  | R    | 10-million-triangle STL                       | Not started |
-| GEO-17 | P0  | 2   | P    | 50 chained geometry edits                     | Not started |
+| GEO-17 | P0  | 2   | P    | 50 chained geometry edits                     | In progress |
 
 ### 3.2 Mesh Types and Dimensionality (MSH-01 to MSH-08)
 
@@ -157,7 +157,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|------------------------------------------|-------------|
 | MSH-01 | P0  | 5   | S    | Same body in five mesh types             | Not started |
 | MSH-02 | P0  | 2   | S    | O-grid around a cylinder                 | Not started |
-| MSH-03 | P0  | 2   | S    | motorBike                                | Not started |
+| MSH-03 | P0  | 2   | S    | motorBike                                | In progress |
 | MSH-04 | P1  | 5   | S    | Tetrahedral mesh converted to polyhedral | Not started |
 | MSH-05 | P1  | 5   | I+S  | Gmsh-made mesh import                    | Not started |
 | MSH-06 | P0  | 5   | S    | 2D airfoil                               | Not started |
@@ -168,16 +168,16 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case              | Status      |
 |--------|-----|-----|------|-----------------------------|-------------|
-| MSH-09 | P0  | 2   | S    | Wing surface at level 5     | Not started |
-| MSH-10 | P0  | 2   | S    | Box and sphere zones        | Not started |
+| MSH-09 | P0  | 2   | S    | Wing surface at level 5     | In progress |
+| MSH-10 | P0  | 2   | S    | Box and sphere zones        | In progress |
 | MSH-11 | P0  | 5   | S    | Three zones, size histogram | Not started |
 | MSH-12 | P0  | 5   | S    | Distance shells on airfoil  | Not started |
-| MSH-13 | P0  | 2   | V    | Flat plate y-plus           | Not started |
-| MSH-14 | P0  | 2   | G    | motorBike layer log         | Not started |
+| MSH-13 | P0  | 2   | V    | Flat plate y-plus           | In progress |
+| MSH-14 | P0  | 2   | G    | motorBike layer log         | Passing     |
 | MSH-15 | P1  | 5   | V    | Bow-shock case              | Not started |
 | MSH-16 | P1  | 5   | S    | 1,000-step cell-limit test  | Not started |
 | MSH-17 | P2  | 5   | S    | Remesh from previous result | Not started |
-| MSH-18 | P0  | 2   | U    | 5 reference geometries      | Not started |
+| MSH-18 | P0  | 2   | U    | 5 reference geometries      | In progress |
 
 ### 3.4 Solver-Aware Guidance (MSH-19 to MSH-25)
 
@@ -205,12 +205,12 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                    | Status      |
 |--------|-----|-----|------|-----------------------------------|-------------|
-| MSH-31 | P0  | 2   | S    | Skewed test mesh                  | Not started |
-| MSH-32 | P0  | 2   | U    | Skewed test mesh                  | Not started |
-| MSH-33 | P0  | 2   | S    | Skewed test mesh                  | Not started |
+| MSH-31 | P0  | 2   | S    | Skewed test mesh                  | In progress |
+| MSH-32 | P0  | 2   | U    | Skewed test mesh                  | Passing     |
+| MSH-33 | P0  | 2   | S    | Skewed test mesh                  | In progress |
 | MSH-34 | P1  | 5   | U    | 5 known failure patterns          | Not started |
 | MSH-35 | P1  | 5   | S    | Exported VTK mesh in ParaView     | Not started |
-| MSH-36 | P0  | 2   | S    | Skewed test mesh, override record | Not started |
+| MSH-36 | P0  | 2   | S    | Skewed test mesh, override record | Passing     |
 
 ### 3.7 Mesh Convergence and Quality Studies (MSH-37 to MSH-44)
 
@@ -235,9 +235,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-02 | P0  | 4   | S    | UI control audit per family         | Not started |
 | PHY-03 | P0  | 4   | G    | LES case without averaging time     | Not started |
 | PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Not started |
-| PHY-05 | P0  | 2   | U    | Inlet turbulence hand calculation   | Not started |
+| PHY-05 | P0  | 2   | U    | Inlet turbulence hand calculation   | In progress |
 | PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | Not started |
-| PHY-07 | P0  | 2   | G    | motorBike fvSolution                | Not started |
+| PHY-07 | P0  | 2   | G    | motorBike fvSolution                | Passing     |
 | PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Not started |
 | PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Not started |
 | PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | Not started |
@@ -249,16 +249,16 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
-| PHY-14 | P0  | 2   | I    | Smoke test of every offered type         | Not started |
+| PHY-14 | P0  | 2   | I    | Smoke test of every offered type         | In progress |
 | PHY-15 | P0  | 4   | U    | Standard atmosphere table, 10,000 m      | Passing     |
-| PHY-16 | P0  | 2   | U    | Alpha 5 degrees, beta 2 degrees          | Not started |
+| PHY-16 | P0  | 2   | U    | Alpha 5 degrees, beta 2 degrees          | Passing     |
 | PHY-17 | P0  | 4   | S    | Coarse-to-fine mapping case              | Not started |
 | PHY-18 | P0  | 4   | S    | Three scheme presets on tutorial         | Passing     |
 | PHY-19 | P0  | 4   | S    | One tutorial per family                  | Not started |
-| PHY-20 | P0  | 2   | V    | Flat plate                               | Not started |
-| PHY-21 | P0  | 2   | G+S  | pitzDaily controlDict                    | Not started |
-| PHY-22 | P0  | 2   | U    | Syntax error in raw editor               | Not started |
-| PHY-23 | P0  | 2   | U    | Case with one missing boundary condition | Not started |
+| PHY-20 | P0  | 2   | V    | Flat plate                               | In progress |
+| PHY-21 | P0  | 2   | G+S  | pitzDaily controlDict                    | In progress |
+| PHY-22 | P0  | 2   | U    | Syntax error in raw editor               | Passing     |
+| PHY-23 | P0  | 2   | U    | Case with one missing boundary condition | Passing     |
 
 ### 4.3 Parametric Models and Studies (PHY-24 to PHY-34)
 
@@ -280,36 +280,36 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                       | Status      |
 |--------|-----|-----|------|--------------------------------------|-------------|
-| PHY-35 | P0  | 3   | P    | 200 scripted edits                   | Not started |
+| PHY-35 | P0  | 3   | P    | 200 scripted edits                   | In progress |
 | PHY-36 | P0  | 3   | P+S  | 10-change history, suppress change 3 | Passing     |
 | PHY-37 | P0  | 3   | U    | Patch creation suppressed            | Passing     |
 | PHY-38 | P0  | 3   | P    | Rollback then undo                   | Passing     |
 | PHY-39 | P0  | 3   | S    | Re-make input case from a run        | Not started |
-| PHY-40 | P1  | 3   | U    | Two-state comparison                 | Not started |
+| PHY-40 | P1  | 3   | U    | Two-state comparison                 | In progress |
 | PHY-41 | P2  | 9   | S    | Comment and bookmark persistence     | Not started |
-| PHY-42 | P1  | 3   | F    | Forced stop with history             | Not started |
+| PHY-42 | P1  | 3   | F    | Forced stop with history             | In progress |
 
 ### 4.5 Run Control (RUN)
 
 | ID     | Pri | Ph  | Test | Reference case                         | Status      |
 |--------|-----|-----|------|----------------------------------------|-------------|
-| RUN-01 | P0  | 2   | S    | pitzDaily                              | Not started |
-| RUN-02 | P0  | 2   | S    | pitzDaily, each stage alone            | Not started |
+| RUN-01 | P0  | 2   | S    | pitzDaily                              | In progress |
+| RUN-02 | P0  | 2   | S    | pitzDaily, each stage alone            | In progress |
 | RUN-03 | P0  | 0   | I    | OpenFOAM v2406 and OpenFOAM 11         | Passing     |
 | RUN-04 | P1  | 2   | G+S  | pitzDaily on both OpenFOAM lines       | Passing     |
-| RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | Not started |
+| RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | In progress |
 | RUN-06 | P1  | 8a  | U    | Decomposed mesh imbalance              | Not started |
-| RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | Not started |
-| RUN-08 | P0  | 2   | S    | End-time change during run             | Not started |
-| RUN-09 | P0  | 2   | S    | Restart from latest, chosen, and start | Not started |
-| RUN-10 | P0  | 3   | I    | 8 queued cases                         | Not started |
+| RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | In progress |
+| RUN-08 | P0  | 2   | S    | End-time change during run             | In progress |
+| RUN-09 | P0  | 2   | S    | Restart from latest, chosen, and start | Passing     |
+| RUN-10 | P0  | 3   | I    | 8 queued cases                         | Passing     |
 | RUN-11 | P1  | 3   | I    | Wall-time limit                        | Not started |
-| RUN-12 | P0  | 2   | F    | 6 injected failure types               | Not started |
+| RUN-12 | P0  | 2   | F    | 6 injected failure types               | Passing     |
 | RUN-13 | P1  | 3   | F    | Deliberately unstable case             | Not started |
 | RUN-14 | P2  | 8a  | S    | Test Slurm cluster                     | Not started |
 | RUN-15 | P2  | 8a  | S    | GPU-capable build                      | Not started |
 | RUN-16 | P1  | 3   | I    | Finish, fail, converge events          | Not started |
-| RUN-17 | P0  | 2   | I+R  | 1-million-line log                     | Not started |
+| RUN-17 | P0  | 2   | I+R  | 1-million-line log                     | Passing     |
 | RUN-18 | P1  | 3   | V    | 2,000-iteration steady run             | Not started |
 
 ## 5. Monitoring, Post-Processing, and Interface Requirements (MON, PST, UIX)
@@ -318,17 +318,17 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                         | Status      |
 |--------|-----|-----|------|----------------------------------------|-------------|
-| MON-01 | P0  | 2   | I    | Stub backend scripted log              | Not started |
-| MON-02 | P0  | 2   | I    | 10,000-iteration scripted log          | Not started |
-| MON-03 | P0  | 2   | S    | Variable clear and restart test        | Not started |
+| MON-01 | P0  | 2   | I    | Stub backend scripted log              | In progress |
+| MON-02 | P0  | 2   | I    | 10,000-iteration scripted log          | In progress |
+| MON-03 | P0  | 2   | S    | Variable clear and restart test        | In progress |
 | MON-04 | P1  | 7   | I    | 100 sampled iterations                 | Not started |
 | MON-05 | P0  | 7   | I    | motorBike postProcessing file          | Not started |
 | MON-06 | P1  | 7   | S    | Probe added during run                 | Not started |
 | MON-07 | P1  | 7   | I    | Scripted log with min and max          | Not started |
 | MON-08 | P0  | 7   | I    | Converging and diverging scripted logs | Not started |
-| MON-09 | P0  | 2   | R    | 1-hour run with 20 variables           | Not started |
+| MON-09 | P0  | 2   | R    | 1-hour run with 20 variables           | In progress |
 | MON-10 | P1  | 7   | R    | 5-million-point history                | Not started |
-| MON-11 | P0  | 2   | S    | Cursor value check                     | Not started |
+| MON-11 | P0  | 2   | S    | Cursor value check                     | In progress |
 | MON-12 | P1  | 7   | S    | CSV row count check                    | Not started |
 | MON-13 | P0  | 7   | S    | motorBike cut plane during run         | Not started |
 | MON-14 | P0  | 7   | I    | Written and unwritten variable lists   | Not started |
@@ -338,7 +338,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MON-18 | P0  | 7   | A    | Colour bar audit                       | Not started |
 | MON-19 | P1  | 7   | U    | Iso-surface of set pressure            | Not started |
 | MON-20 | P1  | 7   | R    | 10-million-cell low-quality mode       | Not started |
-| MON-21 | P0  | 2   | F    | 10,000-write read stress test          | Not started |
+| MON-21 | P0  | 2   | F    | 10,000-write read stress test          | In progress |
 | MON-22 | P1  | 7   | F    | 3 injected problems                    | Not started |
 | MON-23 | P2  | 7   | S    | Saved layout reload                    | Not started |
 
@@ -389,20 +389,20 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-20 | P1  | 9   | S    | Hover test on 200 links, link check                                         | Not started |
 | UIX-21 | P1  | 9   | A    | Example manifest check, 2 or more per solver type and application           | Not started |
 | UIX-22 | P1  | 9   | S    | 10 guides followed, 100 help buttons                                        | Not started |
-| UIX-23 | P0  | 1   | S    | Theme switch timing, 10 OS theme changes                                    | Not started |
+| UIX-23 | P0  | 1   | S    | Theme switch timing, 10 OS theme changes                                    | In progress |
 | UIX-24 | P1  | 7   | A    | Contrast scan of 20 screens in 2 themes                                     | Not started |
 | UIX-25 | P1  | 7   | S    | 10-token theme file, 20 invalid theme files                                 | Not started |
-| UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | Not started |
+| UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | In progress |
 | UIX-27 | P1  | 7   | S    | 20 settings, 20 rebound commands, 10 conflicts                              | Not started |
 | UIX-28 | P1  | 7   | S    | Palette timing, 50 menu commands                                            | Not started |
-| UIX-29 | P0  | 1   | A    | 1920 by 1080 screenshot, brand and icon licence scan                        | Not started |
+| UIX-29 | P0  | 1   | A    | 1920 by 1080 screenshot, brand and icon licence scan                        | In progress |
 | UIX-30 | P1  | 7   | A    | Theme switch on 3D view, plots, wiki; 20-screen scan                        | Not started |
-| UIX-31 | P1  | 1   | A    | Icon audit, 12 common icons, 5-user naming test                             | Not started |
-| UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | Not started |
-| UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | Not started |
-| UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | Not started |
+| UIX-31 | P1  | 1   | A    | Icon audit, 12 common icons, 5-user naming test                             | In progress |
+| UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | In progress |
+| UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | In progress |
+| UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | In progress |
 | UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | Not started |
-| UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Not started |
+| UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
 | UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | Not started |
 | UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | Not started |
 | UIX-39 | P1  | 9   | S    | Example manifests, network trace of a full session                          | Not started |
@@ -485,7 +485,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                        | Status      |
 |--------|-----|-----|------|---------------------------------------|-------------|
-| INT-01 | P0  | 0   | A    | Bill of materials, pitzDaily workflow | Not started |
+| INT-01 | P0  | 0   | A    | Bill of materials, pitzDaily workflow | In progress |
 | INT-02 | P0  | 8a  | S    | Scripted full workflow                | Not started |
 | INT-03 | P0  | 8a  | S    | Machine with no display, pitzDaily    | Not started |
 | INT-04 | P1  | 8a  | S    | Recorded session of 50 actions        | Not started |
@@ -524,7 +524,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | VER-08 | P0  | 9   | S    | Uninstall with test projects                                                          | Not started |
 | VER-09 | P1  | 9   | P    | Limit and out-of-range values                                                         | Not started |
 | VER-10 | P1  | 9   | S    | Usability test, 5 new users                                                           | Not started |
-| VER-11 | P0  | 0   | A    | Document script check                                                                 | Not started |
+| VER-11 | P0  | 0   | A    | Document script check                                                                 | Passing     |
 | VER-12 | P1  | 9   | A    | This traceability table                                                               | Not started |
 | VER-13 | P1  | 9   | A    | Release notes and known issues                                                        | Not started |
 | VER-14 | P2  | 9   | S    | Forced crash consent prompt                                                           | Not started |
