@@ -483,6 +483,8 @@ pub enum ErrorLocation {
     WallTreatment,
     /// Writing the case to disk (not a form field).
     CaseDirectory,
+    /// PHY-17: the initial conditions (a mapped start with no previous case chosen).
+    InitialConditions,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -642,6 +644,9 @@ pub struct WizardState {
         skip_serializing_if = "crate::initial_conditions::InitialCondition::is_uniform"
     )]
     pub initial_condition: crate::initial_conditions::InitialCondition,
+    /// PHY-17: the previous case a mapped start maps from (its folder).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map_source: Option<std::path::PathBuf>,
 }
 
 /// PHY-21: the optional function objects, each off until the user picks it.
@@ -1737,7 +1742,29 @@ impl WizardState {
         .into_iter()
         .flatten()
         .chain(self.solver_control_errors())
+        .chain(self.initial_conditions_error())
         .collect()
+    }
+
+    /// PHY-17: the name of the previous case's folder a mapped start maps from.
+    pub fn map_source_name(&self) -> Option<String> {
+        self.map_source
+            .as_deref()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+    }
+
+    /// PHY-17: a mapped start needs the previous case to map from.
+    pub fn initial_conditions_error(&self) -> Option<FieldError> {
+        (self.initial_condition == crate::initial_conditions::InitialCondition::MapFromPrevious
+            && self.map_source.is_none())
+        .then(|| FieldError {
+            location: ErrorLocation::InitialConditions,
+            message: "There is no previous case to map from. Press Choose previous case and \
+                      pick a case folder of the same domain that has been run, or choose \
+                      another start."
+                .to_string(),
+        })
     }
 
     /// Parses and validates every physical input; all failures are reported, in field order.
@@ -1983,6 +2010,12 @@ impl WizardState {
             crate::initial_conditions::INITIAL_CONDITIONS_FIELD.to_string(),
             self.initial_condition.history_value().to_string(),
         ));
+        if let Some(name) = self.map_source_name() {
+            values.push((
+                crate::initial_conditions::MAP_SOURCE_FIELD.to_string(),
+                name,
+            ));
+        }
         for (id, name) in
             &HISTORY_FIELDS[SCHEME_HISTORY_FIELDS_START..SOLVER_CONTROL_HISTORY_FIELDS_START]
         {
@@ -2091,6 +2124,17 @@ impl WizardState {
                 }
             };
             return Ok(true);
+        }
+        if field == crate::initial_conditions::MAP_SOURCE_FIELD {
+            // Only the folder's name is recorded, so only the case chosen now can be kept.
+            return if self.map_source_name().as_deref() == Some(value) {
+                Ok(true)
+            } else {
+                Err(format!(
+                    "the previous case '{value}' cannot be chosen again from the history; \
+                     choose it under Initial conditions"
+                ))
+            };
         }
         if field == crate::initial_conditions::INITIAL_CONDITIONS_FIELD {
             self.initial_condition =

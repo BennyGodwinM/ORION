@@ -225,7 +225,7 @@ fn files_text(
         ("system/fvSchemes", fv_schemes_text(state)),
         (
             "system/fvSolution",
-            fv_solution_text(model, settings, !state.initial_condition.is_uniform()),
+            fv_solution_text(model, settings, state),
         ),
         (
             "constant/transportProperties",
@@ -724,7 +724,9 @@ fn fv_schemes_text(state: &WizardState) -> String {
          snGradSchemes\n{{\n    default {sn_grad};\n}}\n\n\
          wallDist\n{{\n    method meshWave;\n}}\n",
         header = foam_file_header("dictionary", "fvSchemes"),
-        writep = if state.initial_condition.is_uniform() {
+        writep = if state.initial_condition
+            != crate::initial_conditions::InitialCondition::PotentialFlow
+        {
             ""
         } else {
             crate::initial_conditions::WRITEP_DIV_SCHEME
@@ -758,13 +760,15 @@ pub const RESIDUAL_CONTROL_TURBULENCE: f64 = 1e-5;
 /// PHY-07: the residual targets and relaxation factors are the user's values, written exactly as
 /// entered (Rust's shortest round-trip form of the parsed number), and SIMPLEC adds
 /// `consistent yes;` to the pressure-velocity loop.
-/// PHY-17: `potential_flow` adds what `potentialFoam` reads (the `Phi` solver and the
-/// `potentialFlow` dictionary).
+/// PHY-17: a potential-flow start adds what `potentialFoam` reads (the `Phi` solver and the
+/// `potentialFlow` dictionary); a potential-flow or mapped start adds the marker the run reads.
 fn fv_solution_text(
     model: TurbulenceModel,
     settings: &SolverSettings,
-    potential_flow: bool,
+    state: &WizardState,
 ) -> String {
+    let potential_flow =
+        state.initial_condition == crate::initial_conditions::InitialCondition::PotentialFlow;
     let fields = model.transported_fields();
     let smooth = |field: &str, tolerance: &str| {
         format!(
@@ -802,10 +806,18 @@ fn fv_solution_text(
          PIMPLE\n{loop_controls}\n\
          relaxationFactors\n{{\n    fields\n    {{\n        p {xp};\n    }}\n    equations\n    {{\n        U {xu};\n{turbulence_relaxation}    }}\n}}\n{potential}",
         header = foam_file_header("dictionary", "fvSolution"),
-        potential = if potential_flow {
-            format!("\n{}", crate::initial_conditions::potential_flow_dict())
-        } else {
-            String::new()
+        potential = {
+            let marker = crate::initial_conditions::marker(
+                state.initial_condition,
+                state.map_source.as_deref(),
+            );
+            if potential_flow {
+                format!("\n{marker}{}", crate::initial_conditions::potential_flow_dict())
+            } else if marker.is_empty() {
+                String::new()
+            } else {
+                format!("\n{marker}")
+            }
         },
         u = smooth("U", "1e-08"),
         phi = if potential_flow {

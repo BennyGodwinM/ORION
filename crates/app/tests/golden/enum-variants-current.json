@@ -26,7 +26,8 @@
   ],
   "InitialCondition": [
     "PotentialFlow",
-    "Uniform"
+    "Uniform",
+    "MapFromPrevious"
   ],
   "OpenFoamVersion": [
     "11",
