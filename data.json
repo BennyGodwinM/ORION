@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-13T13:17:54Z",
+ "generated": "2026-12-13T14:18:51Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "c916690",
+ "develop_sha": "9152282",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 259,
-   "In progress": 66,
-   "Passing": 65
+   "Not started": 231,
+   "In progress": 87,
+   "Passing": 72
   },
   "families": {
    "ADV": {
@@ -4050,6 +4050,186 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 281,
+   "title": "docs: refresh README status and parametric studies (PRs 273-280)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/281",
+   "created": "2026-12-13T13:18:05Z",
+   "merged": "2026-12-13T13:18:09Z",
+   "closed": "2026-12-13T13:18:09Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-98s9u7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 282,
+   "title": "feat(study): PHY-30 flow-only studies share one mesh",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/282",
+   "created": "2026-12-13T13:21:39Z",
+   "merged": "2026-12-13T13:21:44Z",
+   "closed": "2026-12-13T13:21:44Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-o8kxtx",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 283,
+   "title": "feat(study): PHY-34 Run study updates an existing study incrementally",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/283",
+   "created": "2026-12-13T13:26:42Z",
+   "merged": "2026-12-13T13:26:46Z",
+   "closed": "2026-12-13T13:26:46Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-o8kxtx",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 284,
+   "title": "docs(traceability): audit phases 4-7 statuses",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/284",
+   "created": "2026-12-13T13:30:46Z",
+   "merged": "2026-12-13T13:30:50Z",
+   "closed": "2026-12-13T13:30:50Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-o8kxtx",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 285,
+   "title": "feat(monitor): MON-08 converged / not converged / diverging per plotted value",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/285",
+   "created": "2026-12-13T13:38:10Z",
+   "merged": "2026-12-13T13:38:13Z",
+   "closed": "2026-12-13T13:38:13Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-o8kxtx",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 286,
+   "title": "feat(case-setup): PHY-01 physics wizard maps every combination to a solver",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/286",
+   "created": "2026-12-13T13:43:49Z",
+   "merged": "2026-12-13T13:43:53Z",
+   "closed": "2026-12-13T13:43:53Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-o8kxtx",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 287,
+   "title": "feat(case-setup): PHY-11/12 Help Me Choose recommends the physics setup",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/287",
+   "created": "2026-12-13T13:48:22Z",
+   "merged": "2026-12-13T13:48:26Z",
+   "closed": "2026-12-13T13:48:26Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-o8kxtx",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 288,
+   "title": "feat(study): PHY-25 hinge point in the project's length unit",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/288",
+   "created": "2026-12-13T13:56:19Z",
+   "merged": "2026-12-13T13:56:23Z",
+   "closed": "2026-12-13T13:56:23Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-u177u6",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 289,
+   "title": "feat(study): PHY-34 mark cases from an earlier Case Setup out of date",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/289",
+   "created": "2026-12-13T14:01:53Z",
+   "merged": "2026-12-13T14:01:57Z",
+   "closed": "2026-12-13T14:01:57Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-u177u6",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 290,
+   "title": "feat(study): PHY-34 remake out-of-date cases after a confirmation",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/290",
+   "created": "2026-12-13T14:07:02Z",
+   "merged": "2026-12-13T14:07:06Z",
+   "closed": "2026-12-13T14:07:06Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-u177u6",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 291,
+   "title": "feat(study): PST-15 sort the Study results table by any column",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/291",
+   "created": "2026-12-13T14:12:05Z",
+   "merged": "2026-12-13T14:12:09Z",
+   "closed": "2026-12-13T14:12:09Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-u177u6",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 292,
+   "title": "feat(numerical-trust): MSH-37 cell counts must match the refinement ratio within 5%",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/292",
+   "created": "2026-12-13T14:16:51Z",
+   "merged": "2026-12-13T14:16:55Z",
+   "closed": "2026-12-13T14:16:55Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-u177u6",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -6296,7 +6476,7 @@
   "2026-11-23": 192,
   "2026-12-11": 99,
   "2026-12-12": 16,
-  "2026-12-13": 110
+  "2026-12-13": 134
  },
  "annotations": [
   {
@@ -6339,17 +6519,22 @@
   {
    "title": "Rewrite README with status and schedule",
    "state": "working",
-   "updated": "2026-12-13T13:17:35Z"
-  },
-  {
-   "title": "Continue ORION roadmap overnight (part 5)",
-   "state": "working",
-   "updated": "2026-12-13T13:17:35Z"
+   "updated": "2026-12-13T14:18:30Z"
   },
   {
    "title": "Publish project Gantt chart on GitHub Pages",
    "state": "working",
-   "updated": "2026-12-13T13:17:33Z"
+   "updated": "2026-12-13T14:18:29Z"
+  },
+  {
+   "title": "Continue ORION roadmap (part 6)",
+   "state": "working",
+   "updated": "2026-12-13T14:17:57Z"
+  },
+  {
+   "title": "Continue ORION roadmap overnight (part 5)",
+   "state": "done",
+   "updated": "2026-12-13T13:49:08Z"
   },
   {
    "title": "Continue ORION roadmap overnight (part 4)",
@@ -6400,11 +6585,6 @@
    "title": "Rebrand StokesFOAM to ORION",
    "state": "done",
    "updated": "2026-12-13T07:46:45Z"
-  },
-  {
-   "title": "Check OpenFOAM tests without the PC",
-   "state": "done",
-   "updated": "2026-12-13T07:28:49Z"
   }
  ]
 }
