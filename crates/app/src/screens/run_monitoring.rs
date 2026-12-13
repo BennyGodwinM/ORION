@@ -266,6 +266,10 @@ pub struct RunMonitoring {
     pub divergence_guard_enabled: bool,
     pub divergence_limit_text: String,
     pub divergence_limit_error: Option<String>,
+    /// RUN-11: the run's wall-time limit in minutes as typed (empty: no limit), with the
+    /// problem shown next to it when it is not a positive number.
+    pub wall_time_text: String,
+    pub wall_time_error: Option<String>,
     /// UX Baseline "Forms": the last Apply's validation error, shown next to its field.
     pub convergence_error: Option<(ConvergenceField, String)>,
     focus_convergence_field: Option<ConvergenceField>,
@@ -352,6 +356,8 @@ impl Default for RunMonitoring {
             divergence_guard_enabled: true,
             divergence_limit_text: format!("{}", run_control::divergence::DEFAULT_RESIDUAL_LIMIT),
             divergence_limit_error: None,
+            wall_time_text: String::new(),
+            wall_time_error: None,
             convergence_error: None,
             focus_convergence_field: None,
             run_message: None,
@@ -595,6 +601,7 @@ impl RunMonitoring {
             Ok(mut session) => {
                 session.convergence_criterion = self.convergence_criterion;
                 session.divergence_guard = self.divergence_guard();
+                session.wall_time_limit = self.wall_time_limit();
                 if let Some(line) = &restart_line {
                     session.prepend_log_line(line);
                 }
@@ -775,6 +782,18 @@ impl RunMonitoring {
             RunEvent::Stopped => {
                 // REL-09: a disk-space stop keeps its own message (free space, then Resume).
                 let note = session.stop_note.clone().filter(|_| !self.disk_paused);
+                // RUN-11: a stop at the wall-time limit says so.
+                if let (None, Some(limit)) = (&note, &session.wall_time_reached) {
+                    self.run_message = Some(ErrorBanner::new(
+                        format!(
+                            "The run reached its wall-time limit of {limit} and was stopped \
+                             with a final write."
+                        ),
+                        "Click Resume to continue from that time; raise or clear the limit \
+                         first if the run needs longer.",
+                        "Dismiss",
+                    ));
+                }
                 // RUN-13: a divergence stop says why and what to change.
                 if let (Some(note), Some(_)) = (&note, &session.diverged) {
                     self.run_message = Some(ErrorBanner::new(
@@ -1070,6 +1089,18 @@ impl RunMonitoring {
             .filter(|v| v.is_finite() && *v > 0.0)
             .unwrap_or(run_control::divergence::DEFAULT_RESIDUAL_LIMIT);
         Some(run_control::divergence::DivergenceGuard { residual_limit })
+    }
+
+    /// RUN-11: the wall-time limit a new run starts with; `None` when the field is empty or not
+    /// valid (the field says so).
+    pub fn wall_time_limit(&self) -> Option<std::time::Duration> {
+        let text = self.wall_time_text.trim();
+        if text.is_empty() || wall_time_problem(text).is_some() {
+            return None;
+        }
+        text.parse::<f64>()
+            .ok()
+            .map(|minutes| std::time::Duration::from_secs_f64(minutes * 60.0))
     }
 
     /// RUN-18: feeds the run's latest solver time to the estimator and returns the line shown
@@ -1454,6 +1485,27 @@ impl RunMonitoring {
                 if let Some(error) = &self.divergence_limit_error {
                     ui.colored_label(ui.visuals().error_fg_color, error);
                 }
+            }
+        });
+        // RUN-11: the wall-time limit (empty: none).
+        ui.horizontal(|ui| {
+            let label = ui.label(WALL_TIME_LABEL);
+            let response = ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.wall_time_text)
+                        .desired_width(60.0)
+                        .hint_text("none"),
+                )
+                .labelled_by(label.id)
+                .on_hover_text(
+                    "The run stops with a final write once the solver has run this long. \
+                     Leave empty for no limit.",
+                );
+            if response.changed() {
+                self.wall_time_error = wall_time_problem(&self.wall_time_text);
+            }
+            if let Some(error) = &self.wall_time_error {
+                ui.colored_label(ui.visuals().error_fg_color, error);
             }
         });
         ui.checkbox(&mut self.convergence_enabled, "Stop on monitored quantity");
@@ -1934,6 +1986,7 @@ impl RunMonitoring {
                 );
                 session.convergence_criterion = self.convergence_criterion;
                 session.divergence_guard = self.divergence_guard();
+                session.wall_time_limit = self.wall_time_limit();
                 self.current_run_id = Some(record.id.clone());
                 self.recorded_process = true;
                 self.session = Some(session);
@@ -2127,6 +2180,26 @@ pub fn divergence_limit_problem(text: &str) -> Option<String> {
             "Enter a positive number such as 10. Until then the limit is {}.",
             run_control::divergence::DEFAULT_RESIDUAL_LIMIT
         )),
+    }
+}
+
+/// RUN-11: the wall-time limit's label.
+pub const WALL_TIME_LABEL: &str = "Wall-time limit (minutes)";
+
+/// RUN-11: what is wrong with a typed wall-time limit, with the fix; `None` when it is empty
+/// (no limit) or valid.
+pub fn wall_time_problem(text: &str) -> Option<String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    match text.parse::<f64>() {
+        Ok(v) if v.is_finite() && v > 0.0 && v <= 525_600.0 => None,
+        _ => Some(
+            "Enter the minutes as a positive number such as 90, or leave it empty for no \
+             limit. Until then there is no limit."
+                .to_string(),
+        ),
     }
 }
 
@@ -3268,6 +3341,59 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         let message = screen.run_message.as_ref().unwrap().display_text();
         assert!(message.contains("only 0.2 GB is free"), "{message}");
         assert!(message.contains("Resume"), "{message}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// RUN-11: with a wall-time limit typed, a run that goes past it is stopped with a final
+    /// write and the screen says why; an invalid limit is named next to its field and means no
+    /// limit; empty means no limit.
+    #[test]
+    fn test_run_11_wall_time_limit_stops_the_run_and_says_why() {
+        let mut screen = RunMonitoring {
+            cores: CoreCountField::fixed(1),
+            ..RunMonitoring::default()
+        };
+        assert_eq!(screen.wall_time_limit(), None, "empty: no limit");
+        screen.wall_time_text = "0.001".into();
+        assert_eq!(
+            screen.wall_time_limit(),
+            Some(std::time::Duration::from_millis(60))
+        );
+        let dir = unique_dir("run11-wall");
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        std::fs::write(dir.join("system/controlDict"), "startFrom startTime;\n").unwrap();
+        let backend = StubBackend::new()
+            .with_keeps_running()
+            .with_write_now_final_time("12");
+        screen.begin_run(
+            &dir,
+            dir.join("test.runs.json"),
+            "2026-12-13T10:00:00Z".to_string(),
+            &test_install(),
+            || Box::new(backend),
+        );
+        for _ in 0..3000 {
+            screen.poll();
+            if screen.history.records[0].status == RunStatusRecord::Stopped {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        assert_eq!(screen.history.records[0].status, RunStatusRecord::Stopped);
+        let message = screen.run_message.as_ref().unwrap().display_text();
+        assert!(
+            message.starts_with(
+                "The run reached its wall-time limit of 0 s and was stopped with a final write."
+            ),
+            "{message}"
+        );
+        assert!(dir.join("12").is_dir(), "final write made");
+        assert!(wall_time_problem("ninety")
+            .unwrap()
+            .starts_with("Enter the minutes"));
+        assert_eq!(wall_time_problem(" "), None);
+        screen.wall_time_text = "-5".into();
+        assert_eq!(screen.wall_time_limit(), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

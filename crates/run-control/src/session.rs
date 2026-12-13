@@ -234,6 +234,13 @@ pub struct RunSession {
     pub divergence_guard: Option<crate::divergence::DivergenceGuard>,
     /// RUN-13: why the guard stopped the run, once it has.
     pub diverged: Option<String>,
+    /// RUN-11: the longest the solver may run (wall clock, from when it started solving);
+    /// past it the run stops with a final write. Set directly after `start()` returns.
+    pub wall_time_limit: Option<std::time::Duration>,
+    /// RUN-11: when the solver started solving (for the wall-time limit).
+    solving_since: std::time::Instant,
+    /// RUN-11: set once the wall-time limit stopped the run — the limit's text.
+    pub wall_time_reached: Option<String>,
     /// The residual targets "Converged" is judged against: the case's own `fvSolution`
     /// `residualControl` (the wizard's values), read when the session is assembled.
     pub residual_targets: ResidualTargets,
@@ -1243,6 +1250,9 @@ impl RunSession {
             convergence_criterion: None,
             divergence_guard: None,
             diverged: None,
+            wall_time_limit: None,
+            solving_since: std::time::Instant::now(),
+            wall_time_reached: None,
             converged_criterion_name: None,
             residual_targets: ResidualTargets::for_case(case_dir),
             final_write_timeout: FINAL_WRITE_TIMEOUT,
@@ -1650,6 +1660,8 @@ impl RunSession {
                 match start_result {
                     Ok(()) => {
                         self.stage = Stage::Solving;
+                        // RUN-11: the wall-time limit counts from the solve, not the decompose.
+                        self.solving_since = std::time::Instant::now();
                         RunEvent::Progress
                     }
                     Err(e) => self.fail(RunFailure::from_start_error(e)),
@@ -1711,7 +1723,7 @@ impl RunSession {
         let diverging = self.check_divergence(&finished);
         self.add_samples(finished);
         progressed |= self.poll_force_coeffs();
-        if diverging {
+        if diverging || self.check_wall_time() {
             return RunEvent::Progress;
         }
 
@@ -1753,6 +1765,27 @@ impl RunSession {
             None if progressed => RunEvent::Progress,
             None => RunEvent::NoChange,
         }
+    }
+
+    /// RUN-11: once the solver has run longer than `wall_time_limit`, stops it with a final
+    /// write (as Stop does) and says why in the log.
+    fn check_wall_time(&mut self) -> bool {
+        let Some(limit) = self.wall_time_limit else {
+            return false;
+        };
+        if self.wall_time_reached.is_some() || self.solving_since.elapsed() < limit {
+            return false;
+        }
+        let text = crate::eta::duration_text(limit.as_secs_f64());
+        self.log_text.push_str(&format!(
+            "ORION: the run reached its wall-time limit of {text}; stopping with a final write\n"
+        ));
+        tracing::info!("run stopped at its wall-time limit");
+        self.wall_time_reached = Some(text);
+        if let Err(e) = self.stop_with_final_write() {
+            self.stop_note = Some(e);
+        }
+        true
     }
 
     /// RUN-13: when the guard is on and a new sample trips it, stops the solver at once (no
@@ -4284,6 +4317,42 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
             "{control}"
         );
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// RUN-11: a run that goes past its wall-time limit stops with a final write, and the log
+    /// says why.
+    #[test]
+    fn test_run_11_wall_time_limit_stops_with_a_final_write_and_a_reason() {
+        let dir = converging_case("run-11-wall-time");
+        let backend = StubBackend::new()
+            .with_keeps_running()
+            .with_write_now_final_time("37");
+        let mut session =
+            RunSession::start(&v2406(), &dir, Box::new(backend), 1).expect("should start");
+        session.wall_time_limit = Some(std::time::Duration::from_millis(50));
+        let _ = session.poll();
+        assert!(session.wall_time_reached.is_none(), "not yet");
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        let began = std::time::Instant::now();
+        let mut event = RunEvent::NoChange;
+        while began.elapsed() < std::time::Duration::from_secs(5) {
+            event = session.poll();
+            if event == RunEvent::Stopped {
+                break;
+            }
+        }
+        assert_eq!(event, RunEvent::Stopped);
+        assert!(
+            session.log_text().contains(
+                "ORION: the run reached its wall-time limit of 0 s; stopping with a final write"
+            ),
+            "{}",
+            session.log_text()
+        );
+        assert!(dir.join("37").is_dir(), "the final write was made");
+        let control = std::fs::read_to_string(dir.join("system/controlDict")).unwrap();
+        assert!(!control.contains("writeNow"), "{control}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
