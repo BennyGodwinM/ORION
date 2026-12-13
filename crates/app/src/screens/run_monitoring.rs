@@ -225,6 +225,10 @@ pub struct RunMonitoring {
     pub state: ScreenState,
     pub error: Option<ErrorBanner>,
     pub run_started_at: Option<std::time::Instant>,
+    /// RUN-18: the time-remaining estimate of the run in progress, and the controlDict end time
+    /// it aims at (re-read every few seconds, since it can be changed mid-run, RUN-08).
+    eta: run_control::eta::EtaEstimator,
+    eta_end_time: Option<(f64, std::time::Instant)>,
     session: Option<RunSession>,
     pub history: RunHistory,
     current_run_id: Option<String>,
@@ -323,6 +327,8 @@ impl Default for RunMonitoring {
             state: ScreenState::Empty,
             error: None,
             run_started_at: None,
+            eta: Default::default(),
+            eta_end_time: None,
             session: None,
             history: RunHistory::default(),
             current_run_id: None,
@@ -616,6 +622,8 @@ impl RunMonitoring {
                 self.error = None;
                 self.load_live_values();
                 self.run_started_at = Some(std::time::Instant::now());
+                self.eta = Default::default();
+                self.eta_end_time = None;
                 self.state = ScreenState::Loading;
             }
             Err(e) => {
@@ -1009,6 +1017,10 @@ impl RunMonitoring {
             if values != run_control::live_panel::LiveValues::default() {
                 ui.label(values.panel_text());
             }
+            // RUN-18: the time left, from the recent iteration speed, with its accuracy.
+            if let Some(text) = self.time_remaining_text(values.time.as_deref()) {
+                ui.label(text);
+            }
         }
         ui.horizontal(|ui| {
             ui.label(self.status_text());
@@ -1025,6 +1037,35 @@ impl RunMonitoring {
         {
             ui.colored_label(ui.visuals().warn_fg_color, note);
         }
+    }
+
+    /// RUN-18: feeds the run's latest solver time to the estimator and returns the line shown
+    /// under the live values: "Time remaining: About 4 min 20 s left (± 8 %)", or that it is
+    /// still being measured. `None` when no run is in progress.
+    fn time_remaining_text(&mut self, time: Option<&str>) -> Option<String> {
+        if !self.is_running() || self.is_stopping() {
+            return None;
+        }
+        let started = self.run_started_at?;
+        if let Some(t) = time.and_then(|t| t.trim().parse::<f64>().ok()) {
+            self.eta.observe(t, started.elapsed().as_secs_f64());
+        }
+        let stale = self
+            .eta_end_time
+            .is_none_or(|(_, read)| read.elapsed() > std::time::Duration::from_secs(3));
+        if stale {
+            let end = run_control::live_parameters::current_value(
+                &self.case_dir,
+                run_control::live_parameters::LiveParameter::EndTime,
+            )
+            .and_then(|v| v.trim().parse::<f64>().ok());
+            self.eta_end_time = end.map(|e| (e, std::time::Instant::now()));
+        }
+        let (end, _) = self.eta_end_time?;
+        Some(match self.eta.estimate(end) {
+            Some(estimate) => format!("{TIME_REMAINING_LABEL} {}", estimate.text()),
+            None => format!("{TIME_REMAINING_LABEL} measuring the iteration speed…"),
+        })
     }
 
     /// REL-09: checks the free space on `case_dir`'s drive. Under 1 GB returns the banner that
@@ -1842,6 +1883,8 @@ impl RunMonitoring {
                 self.run_message = None;
                 self.load_live_values();
                 self.run_started_at = Some(std::time::Instant::now());
+                self.eta = Default::default();
+                self.eta_end_time = None;
                 self.state = ScreenState::Loading;
                 true
             }
@@ -2013,6 +2056,9 @@ enum RowControl {
     Delete,
     RebuildInputs,
 }
+
+/// RUN-18: the start of the time-remaining line.
+pub const TIME_REMAINING_LABEL: &str = "Time remaining:";
 
 /// PHY-39: the Run History control that writes a run's exact inputs into a new folder.
 pub const REBUILD_INPUTS_LABEL: &str = "Inputs…";

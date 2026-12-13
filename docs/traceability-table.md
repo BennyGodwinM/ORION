@@ -310,7 +310,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | RUN-15 | P2  | 8a  | S    | GPU-capable build                      | Not started |
 | RUN-16 | P1  | 3   | I    | Finish, fail, converge events          | Not started |
 | RUN-17 | P0  | 2   | I+R  | 1-million-line log                     | Passing     |
-| RUN-18 | P1  | 3   | V    | 2,000-iteration steady run             | Not started |
+| RUN-18 | P1  | 3   | V    | 2,000-iteration steady run             | Passing     |
 
 ## 5. Monitoring, Post-Processing, and Interface Requirements (MON, PST, UIX)
 
