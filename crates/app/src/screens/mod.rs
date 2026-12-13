@@ -9,6 +9,7 @@ pub mod history_trust;
 pub mod import_units;
 pub mod log_view;
 pub mod mesh_resolution;
+pub mod mesh_statistics;
 pub mod mesh_workspace;
 pub mod openfoam_settings;
 pub mod plot_series;
