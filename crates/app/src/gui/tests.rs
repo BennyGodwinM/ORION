@@ -17179,6 +17179,40 @@ fn test_phy_25_set_hinge_binds_a_flap_to_its_patch() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PHY-25 — Given a millimetre project and a flap hinged at x = 0.25 m, When Case Setup shows
+/// the hinge row, Then the hinge point reads 250 in "Hinge point (mm)" (the project's unit), and
+/// the stored point stays exactly 0.25 m while it is not edited.
+#[test]
+fn test_phy_25_hinge_point_is_shown_in_the_project_length_unit() {
+    let (dir, mut app, ctx) = parameters_app("phy25-hinge-unit");
+    if let Some(p) = app.geometry.project.as_mut() {
+        p.units = crate::project::Units::Millimeters;
+    }
+    add_parameter(&mut app, "flap", study::ParameterKind::Flap, "0", "");
+    app.geometry.patches.patches.push(geometry::patch::Patch {
+        name: "flap".to_string(),
+        face_indices: vec![0],
+        kind: geometry::patch::PatchKind::Wall,
+    });
+    let mut hinge = study::Hinge::new("flap");
+    hinge.point_m = [0.25, 0.0, 0.0];
+    app.case_setup.study.set.parameters[0].hinge = Some(hinge);
+    let output = frames_until_visible(&ctx, &mut app, &["Hinge point (mm)"]);
+    let texts = text_list(&output);
+    assert!(texts.iter().any(|t| t == "250"), "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "Hinge point (m)"), "{texts:?}");
+    assert_eq!(
+        app.case_setup.study.set.parameters[0]
+            .hinge
+            .as_ref()
+            .unwrap()
+            .point_m,
+        [0.25, 0.0, 0.0]
+    );
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PHY-29 — Given no case written by Case Setup, When the study matrix shows, Then Run study is
 /// disabled and says a case must be written first.
 #[test]
