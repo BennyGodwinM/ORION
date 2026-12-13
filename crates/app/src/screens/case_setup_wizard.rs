@@ -75,6 +75,8 @@ pub const OVERWRITE_DIALOG_TITLE: &str = "Overwrite edited case files?";
 
 #[derive(Default)]
 pub struct CaseSetupWizard {
+    /// PHY-11 / PHY-12: Help Me Choose (its answers and last recommendation).
+    pub help: HelpMeChoose,
     /// The Case Setup files as ORION last left them (kept by `gui.rs`); a file that
     /// differs on disk was edited by someone else, and Solve asks before overwriting it.
     pub files_as_written: Option<crate::case_files::SetupFileStamps>,
@@ -307,7 +309,7 @@ impl CaseSetupWizard {
         match self.state {
             ScreenState::Empty => {
                 let physics = self.wizard.physics.get_or_insert(DEFAULT_PHYSICS);
-                render_physics_wizard(ui, physics);
+                render_physics_wizard(ui, physics, &mut self.help);
                 ui.separator();
                 if let Some(family) = Self::render_empty_state(ui) {
                     match mesh_patches(case_dir, geometry) {
@@ -3375,7 +3377,11 @@ pub fn physics_summary(choice: case_writer::physics::PhysicsChoice) -> Result<Ve
 
 /// PHY-01: the physics wizard: physics type, time treatment and turbulence approach, and the
 /// solver they give.
-fn render_physics_wizard(ui: &mut egui::Ui, choice: &mut case_writer::physics::PhysicsChoice) {
+fn render_physics_wizard(
+    ui: &mut egui::Ui,
+    choice: &mut case_writer::physics::PhysicsChoice,
+    help: &mut HelpMeChoose,
+) {
     use case_writer::physics::{PhysicsType, TimeTreatment, TurbulenceApproach};
     ui.strong(PHYSICS_HEADING);
     egui::Grid::new("case_setup_physics_grid").show(ui, |ui| {
@@ -3438,6 +3444,188 @@ fn render_physics_wizard(ui: &mut egui::Ui, choice: &mut case_writer::physics::P
             ui.colored_label(ui.visuals().error_fg_color, reason);
         }
     }
+    if ui
+        .button(HELP_ME_CHOOSE_LABEL)
+        .on_hover_text("Answer five questions and get a recommended solver and setup")
+        .clicked()
+    {
+        help.open = !help.open;
+    }
+    if help.open {
+        help.render(ui, choice);
+    }
+}
+
+/// PHY-11: the button that starts Help Me Choose.
+pub const HELP_ME_CHOOSE_LABEL: &str = "Help Me Choose";
+pub const RECOMMEND_LABEL: &str = "Recommend";
+pub const ACCEPT_LABEL: &str = "Accept recommendation";
+
+/// PHY-11 / PHY-12: Help Me Choose: five questions, a recommendation with its reasons, and
+/// Accept, which fills the Physics answers (each still changeable). Changing an answer and
+/// pressing Recommend again gives a new recommendation.
+pub struct HelpMeChoose {
+    pub open: bool,
+    pub answers: case_writer::physics::HelpAnswers,
+    pub recommendation: Option<case_writer::physics::Recommendation>,
+    pub accepted: bool,
+}
+
+impl Default for HelpMeChoose {
+    fn default() -> Self {
+        use case_writer::physics::*;
+        HelpMeChoose {
+            open: false,
+            answers: HelpAnswers {
+                speed: FlowSpeed::LowSpeed,
+                geometry: FlowGeometry::ExternalBody,
+                behaviour: Behaviour::Steady,
+                goal: Goal::Forces,
+                compute: Compute::Desktop,
+            },
+            recommendation: None,
+            accepted: false,
+        }
+    }
+}
+
+fn help_combo<T: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    label: &str,
+    id: &str,
+    value: &mut T,
+    options: &[(T, &str)],
+) -> bool {
+    let before = *value;
+    let l = ui.label(label);
+    let selected = options
+        .iter()
+        .find(|(o, _)| *o == *value)
+        .map_or("", |(_, t)| *t);
+    egui::ComboBox::from_id_source(id)
+        .selected_text(selected)
+        .show_ui(ui, |ui| {
+            for (o, t) in options {
+                crate::widgets::selectable::selectable_value(ui, value, *o, *t);
+            }
+        })
+        .response
+        .labelled_by(l.id);
+    ui.end_row();
+    *value != before
+}
+
+impl HelpMeChoose {
+    /// Recommend: works out the recommendation for the current answers.
+    pub fn recommend(&mut self) {
+        self.recommendation = Some(case_writer::physics::recommend(self.answers));
+        self.accepted = false;
+    }
+
+    /// Accept: fills the Physics answers from the recommendation.
+    pub fn accept(&mut self, choice: &mut case_writer::physics::PhysicsChoice) {
+        if let Some(r) = &self.recommendation {
+            *choice = r.choice;
+            self.accepted = true;
+        }
+    }
+
+    fn render(&mut self, ui: &mut egui::Ui, choice: &mut case_writer::physics::PhysicsChoice) {
+        use case_writer::physics::*;
+        let mut changed = false;
+        egui::Grid::new("help_me_choose_grid").show(ui, |ui| {
+            let a = &mut self.answers;
+            changed |= help_combo(
+                ui,
+                "Flow speed",
+                "help_speed",
+                &mut a.speed,
+                &[
+                    (FlowSpeed::Creeping, "Very slow or tiny (Re below 2,000)"),
+                    (FlowSpeed::LowSpeed, "Below Mach 0.3"),
+                    (FlowSpeed::Transonic, "Mach 0.3 to 1.2"),
+                    (FlowSpeed::Supersonic, "Mach 1.2 to 5"),
+                    (FlowSpeed::Hypersonic, "Mach 5 and above"),
+                ],
+            );
+            changed |= help_combo(
+                ui,
+                "Geometry",
+                "help_geometry",
+                &mut a.geometry,
+                &[
+                    (FlowGeometry::ExternalBody, "Flow around a body"),
+                    (FlowGeometry::Internal, "Flow inside a duct, intake or room"),
+                    (FlowGeometry::FreeSurface, "A free surface (liquid and gas)"),
+                    (FlowGeometry::Combustor, "Burning fuel"),
+                    (
+                        FlowGeometry::ParticleLaden,
+                        "Particles or droplets in the flow",
+                    ),
+                ],
+            );
+            changed |= help_combo(
+                ui,
+                "Steady or unsteady",
+                "help_behaviour",
+                &mut a.behaviour,
+                &[
+                    (Behaviour::Steady, "It settles (attached flow, cruise)"),
+                    (
+                        Behaviour::Unsteady,
+                        "It keeps changing (shedding, separation)",
+                    ),
+                ],
+            );
+            changed |= help_combo(
+                ui,
+                "What you want to learn",
+                "help_goal",
+                &mut a.goal,
+                &[
+                    (Goal::Forces, "Forces and moments"),
+                    (Goal::Pressures, "Surface pressures and flow patterns"),
+                    (Goal::UnsteadyLoads, "Unsteady loads, buffet or noise"),
+                    (Goal::HeatTransfer, "Heat transfer and temperatures"),
+                ],
+            );
+            changed |= help_combo(
+                ui,
+                "Compute available",
+                "help_compute",
+                &mut a.compute,
+                &[
+                    (Compute::Desktop, "A desktop (up to 8 cores)"),
+                    (Compute::Workstation, "A workstation (16 to 64 cores)"),
+                    (Compute::Cluster, "A cluster (hundreds of cores)"),
+                ],
+            );
+        });
+        if changed {
+            self.recommendation = None;
+            self.accepted = false;
+        }
+        if ui.button(RECOMMEND_LABEL).clicked() {
+            self.recommend();
+        }
+        if let Some(r) = &self.recommendation {
+            let solver = solver_for(r.choice).map(|s| s.v2406).unwrap_or("");
+            ui.strong(format!(
+                "Recommended: {}, {}, {} ({solver})",
+                r.choice.physics.label(),
+                r.choice.time.label(),
+                r.choice.turbulence.label()
+            ));
+            for reason in &r.reasons {
+                ui.label(format!("• {reason}"));
+            }
+            if self.accepted {
+                ui.label("Accepted: the Physics answers above are filled in. Change any of them, or the questions, at any time.");
+            } else if ui.button(ACCEPT_LABEL).clicked() {
+                self.accept(choice);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -3473,5 +3661,41 @@ mod physics_wizard_tests {
         assert!(physics_summary(steady_les)
             .unwrap_err()
             .contains("Choose Transient"));
+    }
+}
+
+#[cfg(test)]
+mod help_me_choose_tests {
+    use super::*;
+    use case_writer::physics::*;
+
+    /// PHY-12: Accept fills every Physics answer from the recommendation; each can then be
+    /// changed; changing a question and pressing Recommend again gives a new recommendation.
+    #[test]
+    fn test_phy_12_accept_fills_the_answers_and_they_stay_changeable() {
+        let mut help = HelpMeChoose::default();
+        let mut choice = DEFAULT_PHYSICS;
+        help.answers.speed = FlowSpeed::Transonic;
+        help.answers.behaviour = Behaviour::Unsteady;
+        help.answers.goal = Goal::UnsteadyLoads;
+        help.answers.compute = Compute::Cluster;
+        help.recommend();
+        help.accept(&mut choice);
+        assert_eq!(
+            choice,
+            PhysicsChoice {
+                physics: PhysicsType::Compressible,
+                time: TimeTreatment::Transient,
+                turbulence: TurbulenceApproach::Des,
+            }
+        );
+        assert!(help.accepted);
+        choice.turbulence = TurbulenceApproach::Rans;
+        assert!(physics_summary(choice).unwrap()[0].starts_with("Solver: rhoPimpleFoam"));
+        help.answers.speed = FlowSpeed::Hypersonic;
+        help.recommend();
+        assert!(!help.accepted);
+        help.accept(&mut choice);
+        assert_eq!(choice.physics, PhysicsType::Hypersonic);
     }
 }

@@ -241,8 +241,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Not started |
 | PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Not started |
 | PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | Not started |
-| PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Not started |
-| PHY-12 | P0  | 4   | S    | Accepted recommendation             | Not started |
+| PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Passing     |
+| PHY-12 | P0  | 4   | S    | Accepted recommendation             | Passing     |
 | PHY-13 | P1  | 4   | S    | RANS to LES switch                  | Not started |
 
 ### 4.2 Boundary and Initial Conditions, Numerics (PHY-14 to PHY-23)

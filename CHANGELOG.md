@@ -17,6 +17,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- PHY-11 / PHY-12: Help Me Choose under the Physics questions: five questions (flow speed,
+  geometry, steady or unsteady, what to learn, compute available) give a recommended physics
+  type, time treatment and turbulence approach with a reason for each; Accept fills the Physics
+  answers, which stay changeable, and changed questions can be run again.
 - PHY-01: a Physics wizard at the start of Case Setup: physics type (incompressible,
   compressible, hypersonic, multiphase, heat transfer, combustion, particles), steady or
   transient, and laminar / RANS / LES / DES. Each answer names its solver in both OpenFOAM
