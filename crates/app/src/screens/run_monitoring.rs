@@ -57,6 +57,11 @@ pub enum RestartChoice {
     Start,
 }
 
+/// NUM-01: the heading of the end-of-run convergence report.
+pub const CONVERGENCE_REPORT_HEADING: &str = "Convergence report";
+/// NUM-01: the coefficient tolerance the report uses when the tolerance field is not valid.
+pub const DEFAULT_REPORT_TOLERANCE_PERCENT: f64 = 0.1;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ScreenState {
     Loading,
@@ -1049,6 +1054,26 @@ impl RunMonitoring {
             .and_then(|s| s.archive_note.as_deref())
     }
 
+    /// NUM-01 / NUM-02: the end-of-run convergence report — final residuals against the case's
+    /// `residualControl` targets, and each force coefficient's variation over the last 10
+    /// percent of iterations against the tolerance under "Stop on convergence" (0.1 percent
+    /// when that field is not a valid number), with its estimated iterative error.
+    pub fn convergence_report(&self) -> run_control::convergence_report::ConvergenceReport {
+        let tolerance = self
+            .convergence_tolerance_percent
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|t| t.is_finite() && *t > 0.0)
+            .unwrap_or(DEFAULT_REPORT_TOLERANCE_PERCENT);
+        run_control::convergence_report::convergence_report(
+            self.samples().last(),
+            &run_control::residual::ResidualTargets::for_case(&self.case_dir),
+            self.force_coeff_samples(),
+            tolerance,
+        )
+    }
+
     pub fn samples(&self) -> &[run_control::residual::ResidualSample] {
         self.session.as_ref().map(|s| s.samples()).unwrap_or(&[])
     }
@@ -1285,6 +1310,24 @@ impl RunMonitoring {
                     action.run_clicked = true;
                 }
             }
+        }
+
+        // NUM-01: once a run has ended, its convergence report.
+        if matches!(
+            self.run_status(),
+            Some(
+                RunStatus::Converged | RunStatus::Finished | RunStatus::Stopped | RunStatus::Failed
+            )
+        ) && !self.samples().is_empty()
+        {
+            egui::CollapsingHeader::new(CONVERGENCE_REPORT_HEADING)
+                .id_source("run_convergence_report")
+                .default_open(true)
+                .show(ui, |ui| {
+                    for line in self.convergence_report().lines() {
+                        ui.label(line);
+                    }
+                });
         }
 
         // MON-03: one checkbox per field the solver solves; a cleared field's line is gone
@@ -1935,6 +1978,73 @@ mod tests {
              Settings > OpenFOAM to choose a distribution, then click Retry."
         );
         assert_eq!(banner.action_label, "Retry");
+    }
+
+    /// NUM-01: once a run converges, the screen shows its convergence report with a PASS
+    /// verdict and each field's final residual against its target; a finished run whose
+    /// pressure residual is above target reports FAIL and names it.
+    #[test]
+    fn test_num_01_ended_run_shows_its_convergence_report() {
+        for (p_residual, verdict) in [("0.00005", "PASS"), ("0.003", "FAIL")] {
+            let mut screen = RunMonitoring {
+                cores: CoreCountField::fixed(1),
+                ..RunMonitoring::default()
+            };
+            let dir = unique_dir("num01");
+            std::fs::create_dir_all(&dir).unwrap();
+            let backend = StubBackend::new()
+                .with_output_per_poll(vec![lines(&format!(
+                    "Time = 1
+smoothSolver:  Solving for Ux, Initial residual = 0.000005, Final residual = 0.0000005, No Iterations 3
+smoothSolver:  Solving for Uy, Initial residual = 0.000005, Final residual = 0.0000005, No Iterations 3
+GAMG:  Solving for p, Initial residual = {p_residual}, Final residual = 0.000005, No Iterations 5"
+                ))])
+                .with_exit_code(0);
+            screen.begin_run(
+                &dir,
+                dir.join("test.runs.json"),
+                "2026-12-13T09:14:00Z".to_string(),
+                &test_install(),
+                || Box::new(backend),
+            );
+            for _ in 0..50 {
+                if screen.run_status() != Some(RunStatus::Running) {
+                    break;
+                }
+                screen.poll();
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            let report = screen.convergence_report();
+            assert_eq!(report.passes, verdict == "PASS", "{:?}", report.lines());
+            let ctx = egui::Context::default();
+            let mut texts = Vec::new();
+            for _ in 0..2 {
+                let output = ctx.run(egui::RawInput::default(), |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        screen.render_populated_state(ui);
+                    });
+                });
+                texts = output
+                    .shapes
+                    .iter()
+                    .filter_map(|c| match &c.shape {
+                        egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                        _ => None,
+                    })
+                    .collect();
+            }
+            assert!(
+                texts.iter().any(|t| t == CONVERGENCE_REPORT_HEADING),
+                "{texts:?}"
+            );
+            let verdict_line = format!("Convergence verdict: {verdict}");
+            assert!(texts.contains(&verdict_line), "{texts:?}");
+            assert!(
+                texts.iter().any(|t| t.starts_with("  p final residual")),
+                "{texts:?}"
+            );
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     /// TOR-04-5XAwmFI: a converged run is recorded in history with its log path, and the

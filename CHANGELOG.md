@@ -17,6 +17,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- NUM-01 / NUM-02: a Convergence report on Run & Monitoring once a run ends: each field's
+  final residual against its residualControl target, each force coefficient's variation over
+  the last 10 % of iterations against the tolerance, an estimated iterative error per
+  coefficient (Aitken extrapolation of the tail, plus oscillation), and a PASS/FAIL verdict
+  that names what failed.
 - MIL-03: exported reports and polar files carry the configuration identity: ORION version
   and build id (the source commit, embedded at build time), the OpenFOAM version (from the
   solver log, else the chosen installation), the WSL2 distribution and a SHA-256 of the case's
