@@ -241,6 +241,12 @@ pub struct RunSession {
     solving_since: std::time::Instant,
     /// RUN-11: set once the wall-time limit stopped the run — the limit's text.
     pub wall_time_reached: Option<String>,
+    /// RUN-11: the memory cap in bytes for the solver and everything it started; above it the
+    /// run stops with a final write. Read every couple of seconds in the background, so a
+    /// sudden spike between two readings is not caught. Set directly after `start()` returns.
+    pub memory_limit: Option<u64>,
+    /// RUN-11: set once the memory cap stopped the run — what was used and the cap, as text.
+    pub memory_limit_reached: Option<String>,
     /// The residual targets "Converged" is judged against: the case's own `fvSolution`
     /// `residualControl` (the wizard's values), read when the session is assembled.
     pub residual_targets: ResidualTargets,
@@ -352,6 +358,11 @@ fn write_control_dict(path: &Path, text: &str) -> std::io::Result<()> {
 fn is_stop_at_line(line: &str) -> bool {
     line.strip_prefix("stopAt")
         .is_some_and(|rest| rest.starts_with(|c: char| c.is_whitespace()))
+}
+
+/// RUN-11: a memory size in GB with two decimals (`3.25 GB`).
+pub fn gigabytes_text(bytes: u64) -> String {
+    format!("{:.2} GB", bytes as f64 / 1_000_000_000.0)
 }
 
 /// TOR-04-vLvHbD1: sets `case_dir/system/controlDict`'s top-level `stopAt` to `value` (adding
@@ -1259,6 +1270,8 @@ impl RunSession {
             wall_time_limit: None,
             solving_since: std::time::Instant::now(),
             wall_time_reached: None,
+            memory_limit: None,
+            memory_limit_reached: None,
             converged_criterion_name: None,
             residual_targets: ResidualTargets::for_case(case_dir),
             final_write_timeout: FINAL_WRITE_TIMEOUT,
@@ -1729,7 +1742,7 @@ impl RunSession {
         let diverging = self.check_divergence(&finished);
         self.add_samples(finished);
         progressed |= self.poll_force_coeffs();
-        if diverging || self.check_wall_time() {
+        if diverging || self.check_wall_time() || self.check_memory_limit() {
             return RunEvent::Progress;
         }
 
@@ -1788,6 +1801,37 @@ impl RunSession {
         ));
         tracing::info!("run stopped at its wall-time limit");
         self.wall_time_reached = Some(text);
+        if let Err(e) = self.stop_with_final_write() {
+            self.stop_note = Some(e);
+        }
+        true
+    }
+
+    /// RUN-11: once the solver uses more memory than `memory_limit`, stops it with a final
+    /// write (as Stop does) and says why in the log.
+    fn check_memory_limit(&mut self) -> bool {
+        let Some(limit) = self.memory_limit else {
+            return false;
+        };
+        if self.memory_limit_reached.is_some() || self.wall_time_reached.is_some() {
+            return false;
+        }
+        let Some(used) = self.backend.memory_used_bytes() else {
+            return false;
+        };
+        if used <= limit {
+            return false;
+        }
+        let text = format!(
+            "it used {} of memory, above its cap of {}",
+            gigabytes_text(used),
+            gigabytes_text(limit)
+        );
+        self.log_text.push_str(&format!(
+            "ORION: the run reached its memory cap ({text}); stopping with a final write\n"
+        ));
+        tracing::info!("run stopped at its memory cap");
+        self.memory_limit_reached = Some(text);
         if let Err(e) = self.stop_with_final_write() {
             self.stop_note = Some(e);
         }
@@ -4359,6 +4403,61 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         assert!(dir.join("37").is_dir(), "the final write was made");
         let control = std::fs::read_to_string(dir.join("system/controlDict")).unwrap();
         assert!(!control.contains("writeNow"), "{control}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// RUN-11: a run that uses more memory than its cap stops with a final write, and the log
+    /// says why with what it used and the cap.
+    #[test]
+    fn test_run_11_memory_cap_stops_with_a_final_write_and_a_reason() {
+        let dir = converging_case("run-11-memory");
+        let backend = StubBackend::new()
+            .with_keeps_running()
+            .with_write_now_final_time("37")
+            .with_memory_bytes(3_000_000_000);
+        let mut session =
+            RunSession::start(&v2406(), &dir, Box::new(backend), 1).expect("should start");
+        session.memory_limit = Some(2_000_000_000);
+        let began = std::time::Instant::now();
+        let mut event = RunEvent::NoChange;
+        while began.elapsed() < std::time::Duration::from_secs(5) {
+            event = session.poll();
+            if event == RunEvent::Stopped {
+                break;
+            }
+        }
+        assert_eq!(event, RunEvent::Stopped);
+        assert_eq!(
+            session.memory_limit_reached.as_deref(),
+            Some("it used 3.00 GB of memory, above its cap of 2.00 GB")
+        );
+        assert!(
+            session
+                .log_text()
+                .contains("ORION: the run reached its memory cap"),
+            "{}",
+            session.log_text()
+        );
+        assert!(dir.join("37").is_dir(), "the final write was made");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// RUN-11: under its cap the run is left alone.
+    #[test]
+    fn test_run_11_memory_under_the_cap_does_not_stop_the_run() {
+        let dir = converging_case("run-11-memory-under");
+        let backend = StubBackend::new()
+            .with_keeps_running()
+            .with_memory_bytes(1_000_000_000);
+        let mut session =
+            RunSession::start(&v2406(), &dir, Box::new(backend), 1).expect("should start");
+        session.memory_limit = Some(2_000_000_000);
+        for _ in 0..20 {
+            let _ = session.poll();
+        }
+        assert_eq!(session.status, RunStatus::Running);
+        assert!(session.memory_limit_reached.is_none());
+        let _ = session.cancel();
         let _ = std::fs::remove_dir_all(&dir);
     }
 

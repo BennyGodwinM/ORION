@@ -12,6 +12,8 @@
 //! cores_per_case = 4                       # optional (RUN-01): each case's solver decomposed
 //!                                          # over this many cores; 1 (the default) runs it
 //!                                          # single-process
+//! memory_cap_gb = 16                       # optional (RUN-11): a case's solver using more
+//!                                          # memory than this stops with a final write
 //!
 //! [[combinations]]
 //! end_time = 500
@@ -108,6 +110,8 @@ pub struct SweepFile {
     /// (`decomposePar`, `mpirun -np`, `reconstructPar`), the same pipeline the GUI's Solve runs.
     /// 1, the default, runs every case single-process.
     pub cores_per_case: u32,
+    /// RUN-11: `memory_cap_gb` in bytes — a case's solver using more stops with a final write.
+    pub memory_cap: Option<u64>,
     pub combinations: Vec<toml::Table>,
 }
 
@@ -119,6 +123,7 @@ struct RawSweepFile {
     concurrency: usize,
     case_timeout_minutes: Option<toml::Value>,
     cores_per_case: Option<toml::Value>,
+    memory_cap_gb: Option<toml::Value>,
     combinations: Vec<toml::Table>,
 }
 
@@ -163,6 +168,24 @@ pub fn parse_sweep_file(path: &Path) -> Result<SweepFile, SweepError> {
                     "sweep file is invalid: case_timeout_minutes is {value}, which is not a \
                      positive number of minutes. Give it a number greater than 0, or remove it \
                      for no time limit, then try again."
+                ))
+            })?)
+        }
+    };
+    let memory_cap = match &raw.memory_cap_gb {
+        None => None,
+        Some(value) => {
+            let gb = match value {
+                toml::Value::Integer(i) => Some(*i as f64),
+                toml::Value::Float(f) => Some(*f),
+                _ => None,
+            }
+            .filter(|g| g.is_finite() && (0.1..=100_000.0).contains(g));
+            Some(gb.map(|g| (g * 1_000_000_000.0) as u64).ok_or_else(|| {
+                SweepError(format!(
+                    "sweep file is invalid: memory_cap_gb is {value}, which is not a number of \
+                     GB of 0.1 or more. Give it the memory each case's solver may use, or \
+                     remove it for no cap, then try again."
                 ))
             })?)
         }
@@ -243,6 +266,7 @@ pub fn parse_sweep_file(path: &Path) -> Result<SweepFile, SweepError> {
         concurrency: raw.concurrency,
         case_timeout,
         cores_per_case,
+        memory_cap,
         combinations: raw.combinations,
     })
 }
@@ -485,6 +509,8 @@ pub struct SweepControl {
     pub divergence_guard: Option<crate::divergence::DivergenceGuard>,
     /// RUN-11: each case's solver is stopped, with a final write, once it has solved this long.
     pub wall_time_limit: Option<Duration>,
+    /// RUN-11: each case's solver is stopped, with a final write, above this memory (bytes).
+    pub memory_limit: Option<u64>,
 }
 
 /// How often a case's watchdog checks for Ctrl+C and its timeout.
@@ -721,6 +747,7 @@ pub(crate) fn run_one_case(
     // RUN-13 / RUN-11: the same guard and wall-time limit a GUI Solve runs under.
     session.divergence_guard = control.divergence_guard;
     session.wall_time_limit = control.wall_time_limit;
+    session.memory_limit = control.memory_limit;
     let mut stop_problem = None;
     while session.status == RunStatus::Running {
         if stop.load(Ordering::SeqCst) {
@@ -778,6 +805,11 @@ pub(crate) fn run_one_case(
                     (None, Some(limit)) => format!(
                         "reached its wall-time limit of {limit} and was stopped with a final \
                          write (see run.log); raise the limit, then run it again to continue"
+                    ),
+                    (None, None) if session.memory_limit_reached.is_some() => format!(
+                        "reached its memory cap ({}) and was stopped with a final write (see \
+                         run.log); raise the cap or use more cores, then run it again",
+                        session.memory_limit_reached.clone().unwrap_or_default()
                     ),
                     (None, None) => session
                         .failure
@@ -1717,6 +1749,20 @@ mod pre_solve_tests {
                 "{bad}: {err}"
             );
             assert!(err.0.ends_with("then try again."), "{bad}: {err}");
+        }
+        // RUN-11: memory_cap_gb is optional; when given it must be 0.1 GB or more.
+        assert_eq!(parse("").unwrap().memory_cap, None);
+        assert_eq!(
+            parse("memory_cap_gb = 16").unwrap().memory_cap,
+            Some(16_000_000_000)
+        );
+        for bad in ["0", "-2", "\"big\""] {
+            let err = parse(&format!("memory_cap_gb = {bad}")).unwrap_err();
+            assert!(
+                err.0
+                    .starts_with("sweep file is invalid: memory_cap_gb is "),
+                "{bad}: {err}"
+            );
         }
         let _ = std::fs::remove_dir_all(&folder);
     }

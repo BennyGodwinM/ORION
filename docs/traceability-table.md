@@ -303,7 +303,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | RUN-08 | P0  | 2   | S    | End-time change during run             | In progress |
 | RUN-09 | P0  | 2   | S    | Restart from latest, chosen, and start | Passing     |
 | RUN-10 | P0  | 3   | I    | 8 queued cases                         | Passing     |
-| RUN-11 | P1  | 3   | I    | Wall-time limit                        | In progress |
+| RUN-11 | P1  | 3   | I    | Wall-time limit                        | Passing     |
 | RUN-12 | P0  | 2   | F    | 6 injected failure types               | Passing     |
 | RUN-13 | P1  | 3   | F    | Deliberately unstable case             | Passing     |
 | RUN-14 | P2  | 8a  | S    | Test Slurm cluster                     | Not started |

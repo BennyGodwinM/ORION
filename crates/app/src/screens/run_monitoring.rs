@@ -270,6 +270,10 @@ pub struct RunMonitoring {
     /// problem shown next to it when it is not a positive number.
     pub wall_time_text: String,
     pub wall_time_error: Option<String>,
+    /// RUN-11: the run's memory cap in GB as typed (empty: none), with the problem shown next
+    /// to it when it is not a positive number.
+    pub memory_cap_text: String,
+    pub memory_cap_error: Option<String>,
     /// REL-16: the limit for the stored time folders in GB as typed (empty: none), the last
     /// reading of what they take (refreshed every few seconds while no run is in progress),
     /// the removal waiting for confirmation, and the outcome of the last removal.
@@ -375,6 +379,8 @@ impl Default for RunMonitoring {
             divergence_limit_error: None,
             wall_time_text: String::new(),
             wall_time_error: None,
+            memory_cap_text: String::new(),
+            memory_cap_error: None,
             storage_limit_text: String::new(),
             storage_limit_error: None,
             storage: None,
@@ -627,6 +633,7 @@ impl RunMonitoring {
                 session.convergence_criterion = self.convergence_criterion;
                 session.divergence_guard = self.divergence_guard();
                 session.wall_time_limit = self.wall_time_limit();
+                session.memory_limit = self.memory_limit_bytes();
                 if let Some(line) = &restart_line {
                     session.prepend_log_line(line);
                 }
@@ -816,6 +823,18 @@ impl RunMonitoring {
                         ),
                         "Click Resume to continue from that time; raise or clear the limit \
                          first if the run needs longer.",
+                        "Dismiss",
+                    ));
+                }
+                // RUN-11: a stop at the memory cap says so.
+                if let (None, Some(reached)) = (&note, &session.memory_limit_reached) {
+                    self.run_message = Some(ErrorBanner::new(
+                        format!(
+                            "The run reached its memory cap ({reached}) and was stopped with \
+                             a final write."
+                        ),
+                        "Raise the cap or run on more cores, then click Resume to continue \
+                         from that time.",
                         "Dismiss",
                     ));
                 }
@@ -1297,6 +1316,18 @@ impl RunMonitoring {
             .map(|minutes| std::time::Duration::from_secs_f64(minutes * 60.0))
     }
 
+    /// RUN-11: the memory cap a new run starts with, in bytes; `None` when the field is empty
+    /// or not valid (the field says so).
+    pub fn memory_limit_bytes(&self) -> Option<u64> {
+        let text = self.memory_cap_text.trim();
+        if text.is_empty() || memory_cap_problem(text).is_some() {
+            return None;
+        }
+        text.parse::<f64>()
+            .ok()
+            .map(|gb| (gb * 1_000_000_000.0) as u64)
+    }
+
     /// RUN-18: feeds the run's latest solver time to the estimator and returns the line shown
     /// under the live values: "Time remaining: About 4 min 20 s left (± 8 %)", or that it is
     /// still being measured. `None` when no run is in progress.
@@ -1699,6 +1730,28 @@ impl RunMonitoring {
                 self.wall_time_error = wall_time_problem(&self.wall_time_text);
             }
             if let Some(error) = &self.wall_time_error {
+                ui.colored_label(ui.visuals().error_fg_color, error);
+            }
+        });
+        // RUN-11: the memory cap (empty: none).
+        ui.horizontal(|ui| {
+            let label = ui.label(MEMORY_CAP_LABEL);
+            let response = ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.memory_cap_text)
+                        .desired_width(60.0)
+                        .hint_text("none"),
+                )
+                .labelled_by(label.id)
+                .on_hover_text(
+                    "The run stops with a final write once the solver (all its processes) \
+                     uses more memory than this. Memory is read every 2 seconds, so a sudden \
+                     spike can pass before it is seen. Leave empty for no cap.",
+                );
+            if response.changed() {
+                self.memory_cap_error = memory_cap_problem(&self.memory_cap_text);
+            }
+            if let Some(error) = &self.memory_cap_error {
                 ui.colored_label(ui.visuals().error_fg_color, error);
             }
         });
@@ -2182,6 +2235,7 @@ impl RunMonitoring {
                 session.convergence_criterion = self.convergence_criterion;
                 session.divergence_guard = self.divergence_guard();
                 session.wall_time_limit = self.wall_time_limit();
+                session.memory_limit = self.memory_limit_bytes();
                 self.current_run_id = Some(record.id.clone());
                 self.recorded_process = true;
                 self.session = Some(session);
@@ -2416,6 +2470,26 @@ pub fn wall_time_problem(text: &str) -> Option<String> {
         _ => Some(
             "Enter the minutes as a positive number such as 90, or leave it empty for no \
              limit. Until then there is no limit."
+                .to_string(),
+        ),
+    }
+}
+
+/// RUN-11: the memory cap field's label.
+pub const MEMORY_CAP_LABEL: &str = "Memory cap (GB)";
+
+/// RUN-11: what is wrong with a typed memory cap, with the fix; `None` when it is empty (no
+/// cap) or valid.
+pub fn memory_cap_problem(text: &str) -> Option<String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    match text.parse::<f64>() {
+        Ok(v) if v.is_finite() && (0.1..=100_000.0).contains(&v) => None,
+        _ => Some(
+            "Enter the GB as a number of 0.1 or more, such as 16, or leave it empty for no \
+             cap. Until then there is no cap."
                 .to_string(),
         ),
     }
@@ -3654,6 +3728,23 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
     /// RUN-11: with a wall-time limit typed, a run that goes past it is stopped with a final
     /// write and the screen says why; an invalid limit is named next to its field and means no
     /// limit; empty means no limit.
+    /// RUN-11: the memory cap field: empty is no cap; a number of GB becomes bytes; anything
+    /// else names the fix and sets no cap.
+    #[test]
+    fn test_run_11_memory_cap_field() {
+        let mut screen = RunMonitoring::default();
+        assert_eq!(screen.memory_limit_bytes(), None, "empty: no cap");
+        screen.memory_cap_text = "16".into();
+        assert_eq!(screen.memory_limit_bytes(), Some(16_000_000_000));
+        screen.memory_cap_text = "lots".into();
+        assert_eq!(screen.memory_limit_bytes(), None);
+        assert!(memory_cap_problem("lots")
+            .unwrap()
+            .contains("leave it empty for no cap"));
+        assert!(memory_cap_problem("0").is_some());
+        assert_eq!(memory_cap_problem(" "), None);
+    }
+
     #[test]
     fn test_run_11_wall_time_limit_stops_the_run_and_says_why() {
         let mut screen = RunMonitoring {

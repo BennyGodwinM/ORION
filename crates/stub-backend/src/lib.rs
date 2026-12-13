@@ -85,6 +85,8 @@ pub struct StubBackend {
     /// (under each `processorN` for a `-parallel` run, else at the case root) and exits 0 — what
     /// a real solver does when it re-reads a modified controlDict.
     write_now_final_time: Option<String>,
+    /// RUN-11: the memory the running program reports using (`memory_used_bytes`).
+    memory_bytes: Option<u64>,
     /// The `-case` directory and `-parallel` flag of the run in flight.
     current_case_dir: Option<PathBuf>,
     current_parallel: bool,
@@ -152,6 +154,7 @@ impl StubBackend {
             observations: Arc::new(Mutex::new(Vec::new())),
             golden_snappy_log: false,
             write_now_final_time: None,
+            memory_bytes: None,
             current_case_dir: None,
             current_parallel: false,
             current_program: String::new(),
@@ -221,6 +224,12 @@ impl StubBackend {
     /// after its configured output until it is told to write and stop (or is cancelled).
     pub fn with_write_now_final_time(mut self, time: impl Into<String>) -> Self {
         self.write_now_final_time = Some(time.into());
+        self
+    }
+
+    /// RUN-11: the running program reports using `bytes` of memory.
+    pub fn with_memory_bytes(mut self, bytes: u64) -> Self {
+        self.memory_bytes = Some(bytes);
         self
     }
 
@@ -595,6 +604,11 @@ impl Backend for StubBackend {
 
     fn process_id(&self) -> Option<u32> {
         self.running.load(Ordering::SeqCst).then_some(STUB_PID)
+    }
+
+    fn memory_used_bytes(&mut self) -> Option<u64> {
+        self.memory_bytes
+            .filter(|_| self.running.load(Ordering::SeqCst))
     }
 
     /// REL-11: plays the reattached solver like a started one — the output configured for its
