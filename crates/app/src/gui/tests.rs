@@ -15111,6 +15111,17 @@ fn test_tor_08_ikpl4la_save_as_copies_the_project_and_switches_to_it() {
     app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 37.0);
     assert!(app.has_unsaved_changes());
     let original_bytes = std::fs::read(project_file_path(&dir, name)).unwrap();
+    // The change history and run inputs point into the snapshot store by hash.
+    let object = project_store::snapshots::SnapshotStore::open(&dir, name)
+        .unwrap()
+        .put_object(b"mesh bytes a rollback needs")
+        .unwrap();
+    std::fs::create_dir_all(project_store::versions::versions_dir(&dir, name)).unwrap();
+    std::fs::write(
+        project_store::versions::versions_dir(&dir, name).join("save-00000000000000000001.json"),
+        "{}",
+    )
+    .unwrap();
 
     // A name already in use is refused, naming the fix; nothing starts.
     save_as_to(&mut app, &dir, name);
@@ -15137,6 +15148,19 @@ fn test_tor_08_ikpl4la_save_as_copies_the_project_and_switches_to_it() {
         "(0 0 0)"
     );
     assert!(change_history::history_path(&dir, copy).is_file());
+    // The copy has its own snapshot store holding what its history points at, and starts its
+    // own earlier versions instead of carrying the original's.
+    assert_eq!(
+        project_store::snapshots::SnapshotStore::open(&dir, copy)
+            .unwrap()
+            .get_object(&object)
+            .unwrap(),
+        b"mesh bytes a rollback needs"
+    );
+    assert!(project_store::versions::list(&dir, copy)
+        .unwrap()
+        .iter()
+        .all(|v| !v.path.ends_with("save-00000000000000000001.json")));
     let runs = run_control::history::RunHistory::load(
         &run_control::history::history_file_for_project(&dir, copy),
     )
