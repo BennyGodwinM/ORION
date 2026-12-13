@@ -230,6 +230,10 @@ pub struct RunSession {
     pub convergence_criterion: Option<ConvergenceCriterion>,
     /// The name of the criterion that triggered a monitored-quantity convergence, once one has.
     pub converged_criterion_name: Option<String>,
+    /// RUN-13: the optional divergence guard. Set directly after `start()` returns.
+    pub divergence_guard: Option<crate::divergence::DivergenceGuard>,
+    /// RUN-13: why the guard stopped the run, once it has.
+    pub diverged: Option<String>,
     /// The residual targets "Converged" is judged against: the case's own `fvSolution`
     /// `residualControl` (the wizard's values), read when the session is assembled.
     pub residual_targets: ResidualTargets,
@@ -1189,6 +1193,8 @@ impl RunSession {
             status: RunStatus::Running,
             failure: None,
             convergence_criterion: None,
+            divergence_guard: None,
+            diverged: None,
             converged_criterion_name: None,
             residual_targets: ResidualTargets::for_case(case_dir),
             final_write_timeout: FINAL_WRITE_TIMEOUT,
@@ -1654,8 +1660,12 @@ impl RunSession {
         let finished = self.accumulator.feed(&lines);
         self.check_residual_format();
         progressed |= !finished.is_empty();
+        let diverging = self.check_divergence(&finished);
         self.add_samples(finished);
         progressed |= self.poll_force_coeffs();
+        if diverging {
+            return RunEvent::Progress;
+        }
 
         if self.check_monitored_convergence() {
             return if self.status == RunStatus::Converged {
@@ -1695,6 +1705,30 @@ impl RunSession {
             None if progressed => RunEvent::Progress,
             None => RunEvent::NoChange,
         }
+    }
+
+    /// RUN-13: when the guard is on and a new sample trips it, stops the solver at once (no
+    /// final write: the fields are already bad) and records why. `finish_stop` then sets the
+    /// bad times aside so the case resumes from the last good one.
+    fn check_divergence(&mut self, new: &[ResidualSample]) -> bool {
+        let Some(guard) = self.divergence_guard else {
+            return false;
+        };
+        if self.diverged.is_some() {
+            return false;
+        }
+        let Some(reason) = new.iter().find_map(|s| guard.check(s)) else {
+            return false;
+        };
+        self.log_text.push_str(&format!(
+            "ORION: divergence guard: {reason}; stopping the solver without a write\n"
+        ));
+        tracing::warn!("divergence guard stopped the run: {reason}");
+        self.diverged = Some(reason);
+        if let Err(e) = self.cancel() {
+            self.stop_note = Some(e);
+        }
+        true
     }
 
     /// Sets the final status once the solver (and, for a parallel run, its reconstruct stage)
@@ -2028,6 +2062,42 @@ impl RunSession {
         match then {
             AfterStop::Stopped => {
                 self.status = RunStatus::Stopped;
+                // RUN-13: a diverged run keeps its last good time as the one it resumes from.
+                if let Some(reason) = self.diverged.clone() {
+                    self.stop_note = Some(
+                        match crate::divergence::set_aside_bad_times(&self.case_dir) {
+                            Ok((aside, latest)) => {
+                                let kept = latest.map_or_else(
+                                    || "No good time was written yet.".to_string(),
+                                    |t| {
+                                        format!(
+                                            "The case resumes from time {t}, the last good one."
+                                        )
+                                    },
+                                );
+                                let aside = if aside.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!(
+                                        " Times holding non-finite values were renamed \
+                                         <time>.diverged: {}.",
+                                        aside.join(", ")
+                                    )
+                                };
+                                format!(
+                                    "Stopped by the divergence guard: {reason}. {kept}{aside} \
+                                     Lower the time step or the relaxation factors, or check \
+                                     the boundary conditions, then Resume."
+                                )
+                            }
+                            Err(e) => format!(
+                                "Stopped by the divergence guard: {reason}. The written times \
+                                 could not be checked for non-finite values ({e}); check the \
+                                 latest time before resuming."
+                            ),
+                        },
+                    );
+                }
                 if let Err(e) = ensure_resumable(&self.case_dir) {
                     self.stop_note = Some(e);
                 }
@@ -4166,6 +4236,87 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
             "{control}"
         );
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// RUN-13: with the guard on, a case that blows up is stopped as soon as a residual passes
+    /// the limit, without a final write; the time written with NaN in it is set aside, and the
+    /// case resumes from the last good time.
+    #[test]
+    fn test_run_13_unstable_case_stops_and_keeps_the_last_good_time() {
+        let dir = converging_case("run-13-diverge");
+        std::fs::create_dir_all(dir.join("0")).unwrap();
+        std::fs::write(dir.join("0/U"), "internalField uniform (1 0 0);\n").unwrap();
+        std::fs::create_dir_all(dir.join("50")).unwrap();
+        std::fs::write(dir.join("50/U"), "internalField uniform (1 0 0);\n").unwrap();
+        // The solver wrote time 100 just as it went unstable.
+        std::fs::create_dir_all(dir.join("100")).unwrap();
+        std::fs::write(
+            dir.join("100/U"),
+            "internalField nonuniform List<vector> 2((1 0 0)(-nan 0 0));\n",
+        )
+        .unwrap();
+        let line = |i: u32, r: &str| {
+            vec![
+                format!("Time = {i}"),
+                format!(
+                    "smoothSolver:  Solving for Ux, Initial residual = {r}, Final residual = {r}, No Iterations 2"
+                ),
+            ]
+        };
+        let backend = StubBackend::new()
+            .with_output_per_poll(vec![
+                line(99, "0.01"),
+                line(100, "0.5"),
+                line(101, "3.2e4"),
+                line(102, "nan"),
+                line(103, "nan"),
+            ])
+            .with_keeps_running();
+        let running = backend.running_flag();
+        let mut session =
+            RunSession::start(&v2406(), &dir, Box::new(backend), 1).expect("should start");
+        session.divergence_guard = Some(crate::divergence::DivergenceGuard::default());
+        let began = std::time::Instant::now();
+        let mut event = RunEvent::NoChange;
+        while began.elapsed() < std::time::Duration::from_secs(5) {
+            event = session.poll();
+            if event == RunEvent::Stopped {
+                break;
+            }
+        }
+        assert_eq!(event, RunEvent::Stopped);
+        assert!(
+            !running.load(std::sync::atomic::Ordering::SeqCst),
+            "solver ended"
+        );
+        let reason = session.diverged.clone().unwrap();
+        assert!(
+            reason.contains("Ux initial residual reached 3.200e4 at iteration"),
+            "{reason}"
+        );
+        // The stop was asked for as soon as the iteration over the limit was complete, before
+        // the solver went on to the NaN steps that followed.
+        let log = session.log_text();
+        let guard_at = log.find("ORION: divergence guard").unwrap();
+        assert!(
+            log.find("Time = 103").is_none_or(|at| at > guard_at),
+            "{log}"
+        );
+        let note = session.stop_note.clone().unwrap();
+        assert!(
+            note.contains("resumes from time 50, the last good one."),
+            "{note}"
+        );
+        assert!(note.contains("<time>.diverged: 100."), "{note}");
+        assert!(dir.join("100.diverged/U").is_file());
+        assert!(dir.join("50/U").is_file());
+        let control = std::fs::read_to_string(dir.join("system/controlDict")).unwrap();
+        assert!(!control.contains("writeNow"), "no final write: {control}");
+        assert!(
+            control.contains("startFrom       latestTime;\n"),
+            "{control}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

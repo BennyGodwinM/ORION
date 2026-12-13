@@ -1,6 +1,7 @@
 pub mod averaging_start;
 pub mod convergence;
 pub mod convergence_report;
+pub mod divergence;
 pub mod eta;
 pub mod failure_cause;
 pub mod force_coeffs;

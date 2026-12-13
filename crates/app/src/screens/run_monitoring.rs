@@ -261,6 +261,11 @@ pub struct RunMonitoring {
     )>,
     pub convergence_window: String,
     pub convergence_enabled: bool,
+    /// RUN-13: whether the divergence guard is on (it is by default), and its residual limit
+    /// as typed, with the problem shown next to it when it is not a positive number.
+    pub divergence_guard_enabled: bool,
+    pub divergence_limit_text: String,
+    pub divergence_limit_error: Option<String>,
     /// UX Baseline "Forms": the last Apply's validation error, shown next to its field.
     pub convergence_error: Option<(ConvergenceField, String)>,
     focus_convergence_field: Option<ConvergenceField>,
@@ -344,6 +349,9 @@ impl Default for RunMonitoring {
             report_cache: None,
             convergence_window: "100".to_string(),
             convergence_enabled: false,
+            divergence_guard_enabled: true,
+            divergence_limit_text: format!("{}", run_control::divergence::DEFAULT_RESIDUAL_LIMIT),
+            divergence_limit_error: None,
             convergence_error: None,
             focus_convergence_field: None,
             run_message: None,
@@ -586,6 +594,7 @@ impl RunMonitoring {
         match RunSession::start_with(installation, case_dir, make_backend(), num_cores, true) {
             Ok(mut session) => {
                 session.convergence_criterion = self.convergence_criterion;
+                session.divergence_guard = self.divergence_guard();
                 if let Some(line) = &restart_line {
                     session.prepend_log_line(line);
                 }
@@ -766,7 +775,15 @@ impl RunMonitoring {
             RunEvent::Stopped => {
                 // REL-09: a disk-space stop keeps its own message (free space, then Resume).
                 let note = session.stop_note.clone().filter(|_| !self.disk_paused);
-                if let Some(note) = note {
+                // RUN-13: a divergence stop says why and what to change.
+                if let (Some(note), Some(_)) = (&note, &session.diverged) {
+                    self.run_message = Some(ErrorBanner::new(
+                        note.clone(),
+                        "Click Resume to continue from the last good time once the case is \
+                         changed.",
+                        "Dismiss",
+                    ));
+                } else if let Some(note) = note {
                     self.run_message = Some(ErrorBanner::new(
                         format!("The run was stopped, but not cleanly: {note}"),
                         "Click Resume to continue from the last written time.",
@@ -1037,6 +1054,22 @@ impl RunMonitoring {
         {
             ui.colored_label(ui.visuals().warn_fg_color, note);
         }
+    }
+
+    /// RUN-13: the guard a new run starts with: `None` when it is off; the typed limit, or the
+    /// default while the typed one is not valid (the field says so).
+    pub fn divergence_guard(&self) -> Option<run_control::divergence::DivergenceGuard> {
+        if !self.divergence_guard_enabled {
+            return None;
+        }
+        let residual_limit = self
+            .divergence_limit_text
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or(run_control::divergence::DEFAULT_RESIDUAL_LIMIT);
+        Some(run_control::divergence::DivergenceGuard { residual_limit })
     }
 
     /// RUN-18: feeds the run's latest solver time to the estimator and returns the line shown
@@ -1399,6 +1432,30 @@ impl RunMonitoring {
             self.save_decomposition();
         }
 
+        // RUN-13: the divergence guard, on one line.
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut self.divergence_guard_enabled, DIVERGENCE_GUARD_LABEL)
+                .on_hover_text(
+                    "Stops the solver, without a write, when an initial residual passes the \
+                     limit or is not a number, and keeps the last good time.",
+                );
+            if self.divergence_guard_enabled {
+                let label = ui.label(DIVERGENCE_LIMIT_LABEL);
+                let response = ui
+                    .add(
+                        egui::TextEdit::singleline(&mut self.divergence_limit_text)
+                            .desired_width(60.0),
+                    )
+                    .labelled_by(label.id);
+                if response.changed() {
+                    self.divergence_limit_error =
+                        divergence_limit_problem(&self.divergence_limit_text);
+                }
+                if let Some(error) = &self.divergence_limit_error {
+                    ui.colored_label(ui.visuals().error_fg_color, error);
+                }
+            }
+        });
         ui.checkbox(&mut self.convergence_enabled, "Stop on monitored quantity");
         if self.convergence_enabled {
             let focus = self.focus_convergence_field.take();
@@ -1876,6 +1933,7 @@ impl RunMonitoring {
                     "reconnected to a solver that kept running while the app was closed"
                 );
                 session.convergence_criterion = self.convergence_criterion;
+                session.divergence_guard = self.divergence_guard();
                 self.current_run_id = Some(record.id.clone());
                 self.recorded_process = true;
                 self.session = Some(session);
@@ -2055,6 +2113,21 @@ enum RowControl {
     Rerun,
     Delete,
     RebuildInputs,
+}
+
+/// RUN-13: the divergence guard's controls.
+pub const DIVERGENCE_GUARD_LABEL: &str = "Stop if the run diverges";
+pub const DIVERGENCE_LIMIT_LABEL: &str = "Residual limit";
+
+/// RUN-13: what is wrong with a typed residual limit, with the fix; `None` when it is valid.
+pub fn divergence_limit_problem(text: &str) -> Option<String> {
+    match text.trim().parse::<f64>() {
+        Ok(v) if v.is_finite() && v > 0.0 => None,
+        _ => Some(format!(
+            "Enter a positive number such as 10. Until then the limit is {}.",
+            run_control::divergence::DEFAULT_RESIDUAL_LIMIT
+        )),
+    }
 }
 
 /// RUN-18: the start of the time-remaining line.
@@ -3195,6 +3268,83 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         let message = screen.run_message.as_ref().unwrap().display_text();
         assert!(message.contains("only 0.2 GB is free"), "{message}");
         assert!(message.contains("Resume"), "{message}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// RUN-13: the guard is on by default; a run that blows up is stopped by it, the screen
+    /// says why and that the last good time is kept, and the run is recorded Stopped. An
+    /// invalid limit is named next to its field and the default is used meanwhile; off means
+    /// no guard.
+    #[test]
+    fn test_run_13_guard_stops_a_diverging_run_and_says_why() {
+        let mut screen = RunMonitoring {
+            cores: CoreCountField::fixed(1),
+            ..RunMonitoring::default()
+        };
+        assert_eq!(
+            screen.divergence_guard(),
+            Some(run_control::divergence::DivergenceGuard::default())
+        );
+        let dir = unique_dir("run13-guard");
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        std::fs::write(dir.join("system/controlDict"), "startFrom startTime;\n").unwrap();
+        std::fs::create_dir_all(dir.join("0")).unwrap();
+        std::fs::write(dir.join("0/U"), "internalField uniform (1 0 0);\n").unwrap();
+        let line = |i: u32, r: &str| {
+            vec![
+                format!("Time = {i}"),
+                format!(
+                    "smoothSolver:  Solving for Ux, Initial residual = {r}, Final residual = {r}, No Iterations 2"
+                ),
+            ]
+        };
+        let backend = StubBackend::new()
+            .with_output_per_poll(vec![line(1, "0.5"), line(2, "4e3"), line(3, "nan")])
+            .with_keeps_running();
+        screen.begin_run(
+            &dir,
+            dir.join("test.runs.json"),
+            "2026-12-13T09:00:00Z".to_string(),
+            &test_install(),
+            || Box::new(backend),
+        );
+        for _ in 0..2000 {
+            screen.poll();
+            if !screen.is_running() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        assert_eq!(screen.history.records[0].status, RunStatusRecord::Stopped);
+        let message = screen.run_message.as_ref().unwrap().display_text();
+        assert!(
+            message.starts_with(
+                "Stopped by the divergence guard: the Ux initial residual reached 4.000e3"
+            ),
+            "{message}"
+        );
+        assert!(
+            message.contains("resumes from time 0, the last good one."),
+            "{message}"
+        );
+        assert!(message.contains("Resume"), "{message}");
+
+        screen.divergence_limit_text = "-1".into();
+        assert!(divergence_limit_problem("-1")
+            .unwrap()
+            .starts_with("Enter a positive number"));
+        assert_eq!(divergence_limit_problem("100"), None);
+        assert_eq!(
+            screen.divergence_guard().map(|g| g.residual_limit),
+            Some(run_control::divergence::DEFAULT_RESIDUAL_LIMIT)
+        );
+        screen.divergence_limit_text = "100".into();
+        assert_eq!(
+            screen.divergence_guard().map(|g| g.residual_limit),
+            Some(100.0)
+        );
+        screen.divergence_guard_enabled = false;
+        assert_eq!(screen.divergence_guard(), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
