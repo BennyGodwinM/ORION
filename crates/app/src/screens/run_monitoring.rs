@@ -59,6 +59,9 @@ pub enum RestartChoice {
 
 /// NUM-01: the heading of the end-of-run convergence report.
 pub const CONVERGENCE_REPORT_HEADING: &str = "Convergence report";
+/// NUM-01: what a cached convergence report was computed from (residual and coefficient sample
+/// counts, tolerance text, case folder).
+type ReportKey = (usize, usize, String, std::path::PathBuf);
 /// NUM-01: the coefficient tolerance the report uses when the tolerance field is not valid.
 pub const DEFAULT_REPORT_TOLERANCE_PERCENT: f64 = 0.1;
 
@@ -141,6 +144,11 @@ pub struct RunMonitoring {
     /// in-progress edit isn't silently coerced.
     pub convergence_quantity: MonitoredQuantity,
     pub convergence_tolerance_percent: String,
+    /// NUM-01: the last convergence report and what it was computed from.
+    report_cache: Option<(
+        ReportKey,
+        run_control::convergence_report::ConvergenceReport,
+    )>,
     pub convergence_window: String,
     pub convergence_enabled: bool,
     /// UX Baseline "Forms": the last Apply's validation error, shown next to its field.
@@ -217,6 +225,7 @@ impl Default for RunMonitoring {
             convergence_criterion: None,
             convergence_quantity: MonitoredQuantity::Cd,
             convergence_tolerance_percent: "0.1".to_string(),
+            report_cache: None,
             convergence_window: "100".to_string(),
             convergence_enabled: false,
             convergence_error: None,
@@ -1074,6 +1083,25 @@ impl RunMonitoring {
         )
     }
 
+    /// `convergence_report`, recomputed only when the run's samples or the tolerance change
+    /// (it reads the case's fvSolution).
+    fn cached_convergence_report(&mut self) -> run_control::convergence_report::ConvergenceReport {
+        let key = (
+            self.samples().len(),
+            self.force_coeff_samples().len(),
+            self.convergence_tolerance_percent.clone(),
+            self.case_dir.clone(),
+        );
+        match &self.report_cache {
+            Some((k, report)) if *k == key => report.clone(),
+            _ => {
+                let report = self.convergence_report();
+                self.report_cache = Some((key, report.clone()));
+                report
+            }
+        }
+    }
+
     pub fn samples(&self) -> &[run_control::residual::ResidualSample] {
         self.session.as_ref().map(|s| s.samples()).unwrap_or(&[])
     }
@@ -1312,7 +1340,8 @@ impl RunMonitoring {
             }
         }
 
-        // NUM-01: once a run has ended, its convergence report.
+        // NUM-01: once a run has ended, its convergence report — the verdict in the heading,
+        // the details folded (open, they would push Run History down the screen).
         if matches!(
             self.run_status(),
             Some(
@@ -1320,11 +1349,16 @@ impl RunMonitoring {
             )
         ) && !self.samples().is_empty()
         {
-            egui::CollapsingHeader::new(CONVERGENCE_REPORT_HEADING)
+            let report = self.cached_convergence_report();
+            let heading = format!(
+                "{CONVERGENCE_REPORT_HEADING}: {}",
+                if report.passes { "PASS" } else { "FAIL" }
+            );
+            egui::CollapsingHeader::new(heading)
                 .id_source("run_convergence_report")
-                .default_open(true)
+                .default_open(false)
                 .show(ui, |ui| {
-                    for line in self.convergence_report().lines() {
+                    for line in report.lines().into_iter().skip(1) {
                         ui.label(line);
                     }
                 });
@@ -2033,15 +2067,15 @@ GAMG:  Solving for p, Initial residual = {p_residual}, Final residual = 0.000005
                     })
                     .collect();
             }
+            let heading = format!("{CONVERGENCE_REPORT_HEADING}: {verdict}");
+            assert!(texts.contains(&heading), "{texts:?}");
             assert!(
-                texts.iter().any(|t| t == CONVERGENCE_REPORT_HEADING),
-                "{texts:?}"
-            );
-            let verdict_line = format!("Convergence verdict: {verdict}");
-            assert!(texts.contains(&verdict_line), "{texts:?}");
-            assert!(
-                texts.iter().any(|t| t.starts_with("  p final residual")),
-                "{texts:?}"
+                report
+                    .lines()
+                    .iter()
+                    .any(|t| t.starts_with("  p final residual")),
+                "{:?}",
+                report.lines()
             );
             let _ = std::fs::remove_dir_all(&dir);
         }
