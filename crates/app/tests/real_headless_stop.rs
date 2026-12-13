@@ -134,7 +134,8 @@ fn real_headless_solve_times_out_and_the_sweep_moves_on() {
     for (installation, tutorial, dict) in installations() {
         let label = installation.version.label();
         let folder = pitzdaily_folder("headless-timeout-solve", &installation, tutorial, dict);
-        // With no residualControl, case 1 solves all 2000 iterations (several minutes) — it
+        // With no residualControl, case 1 would solve all 20000 iterations (well past the
+        // minute even on a fast machine, where 2000 took under 30 s) — it
         // cannot converge early and finish inside the minute; case 2 solves 5 (seconds). The
         // base is meshed here, by hand, so the minute is all solving: checkMesh -allGeometry on
         // /mnt/c alone can take most of a minute on a busy machine (stopping while meshing is
@@ -150,7 +151,7 @@ fn real_headless_solve_times_out_and_the_sweep_moves_on() {
             "pitzDaily",
             1,
             Some("1"),
-            &["end_time = 2000", "end_time = 5"],
+            &["end_time = 20000", "end_time = 5"],
         );
         let started = Instant::now();
         let out = headless(&folder, &installation).output().unwrap();
@@ -213,7 +214,8 @@ fn real_headless_mesh_times_out() {
     for (installation, _, _) in installations() {
         let label = installation.version.label();
         let folder = wing_folder(&installation);
-        write_sweep(&folder, "wing", 4, Some("1.5"), &["end_time = 1"; 4]);
+        // 15 s: on a fast machine each 1-core wing mesh (about 340k cells) ends in under 40 s.
+        write_sweep(&folder, "wing", 4, Some("0.25"), &["end_time = 1"; 4]);
         let out = headless(&folder, &installation).output().unwrap();
         let stderr = String::from_utf8_lossy(&out.stderr);
         eprintln!("{label}: {stderr}");
@@ -240,7 +242,7 @@ fn real_headless_mesh_times_out() {
             );
             assert!(
                 stderr.contains(&format!(
-                    "case-{n:04}: failed (timed out after 1.5 minutes while meshing with {stage} \
+                    "case-{n:04}: failed (timed out after 0.25 minutes while meshing with {stage} \
                      (see mesh.log) and was stopped; "
                 )),
                 "{label} case {n}: {stderr}"

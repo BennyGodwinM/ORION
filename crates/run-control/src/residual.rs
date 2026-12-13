@@ -185,17 +185,40 @@ impl ResidualTargets {
             if !(value.is_finite() && value > 0.0) {
                 continue;
             }
-            match name.trim_matches('"') {
-                "p" | "p_rgh" => targets.p = value,
-                "U" => targets.u = value,
-                "k" | "epsilon" | "omega" | "nuTilda" if !turbulence_set => {
-                    targets.turbulence = value;
-                    turbulence_set = true;
+            for name in residual_control_names(name) {
+                match name {
+                    "p" | "p_rgh" => targets.p = value,
+                    "U" => targets.u = value,
+                    "k" | "epsilon" | "omega" | "nuTilda" if !turbulence_set => {
+                        targets.turbulence = value;
+                        turbulence_set = true;
+                    }
+                    _ => {}
                 }
-                _ => {}
             }
         }
         targets
+    }
+}
+
+/// The field names one `residualControl` key names: a plain name (`p`, `"U"`), or a quoted
+/// alternation such as `"(k|epsilon|omega|f|v2)"` — the form OpenFOAM's own tutorials use (e.g.
+/// pitzDaily). Any other regex (`"U.*"`, `"(U|k).*"`) names nothing: its fields are not guessed.
+fn residual_control_names(key: &str) -> Vec<&str> {
+    let plain = |s: &str| {
+        !s.is_empty()
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+    };
+    let key = key.trim_matches('"');
+    if plain(key) {
+        return vec![key];
+    }
+    match key.strip_prefix('(').and_then(|k| k.strip_suffix(')')) {
+        Some(inner) if inner.split('|').all(|n| plain(n) && !n.contains('.')) => {
+            inner.split('|').collect()
+        }
+        _ => Vec::new(),
     }
 }
 
@@ -443,9 +466,49 @@ GAMG:  Solving for p, Initial residual = 0.00001, Final residual = 0.000001, No 
             ResidualTargets::from_fv_solution("solvers {}"),
             ResidualTargets::default()
         );
-        let tighter = "residualControl\n{\n    p 1e-6;\n    \"(U|k)\" 1e-7;\n}\n";
+        let tighter = "residualControl\n{\n    p 1e-6;\n    \"U.*\" 1e-7;\n}\n";
         let t = ResidualTargets::from_fv_solution(tighter);
         assert_eq!(t.p, 1e-6);
-        assert_eq!(t.u, VELOCITY_CRITERION, "a regex key is not guessed at");
+        assert_eq!(
+            t.u, VELOCITY_CRITERION,
+            "a wildcard regex key is not guessed at"
+        );
+    }
+
+    /// OpenFOAM's own pitzDaily (v2406 and 11) names its turbulence fields with a quoted
+    /// alternation; its target is read, so the run its solver stops as converged is Converged.
+    #[test]
+    fn test_targets_read_a_quoted_alternation_key() {
+        let tutorial = "residualControl\n{\n    p               1e-2;\n    U               1e-3;\n    \"(k|epsilon|omega|f|v2)\" 1e-3;\n}\n";
+        assert_eq!(
+            ResidualTargets::from_fv_solution(tutorial),
+            ResidualTargets {
+                p: 1e-2,
+                u: 1e-3,
+                turbulence: 1e-3
+            }
+        );
+        let both = "residualControl\n{\n    \"(U|k)\" 1e-7;\n}\n";
+        let t = ResidualTargets::from_fv_solution(both);
+        assert_eq!((t.u, t.turbulence), (1e-7, 1e-7));
+        assert_eq!(t.p, PRESSURE_CRITERION);
+        // The last sample v2406's pitzDaily stopped on (residualControl met, iteration 281).
+        let mut sample = ResidualSample {
+            iteration: 281,
+            ..Default::default()
+        };
+        for (f, r) in [
+            ("Ux", 0.000121693),
+            ("Uy", 0.000983823),
+            ("epsilon", 0.000120858),
+            ("k", 0.000226125),
+            ("p", 0.000785893),
+        ] {
+            sample.fields.insert(f.into(), r);
+        }
+        assert!(is_converged_with(
+            &sample,
+            &ResidualTargets::from_fv_solution(tutorial)
+        ));
     }
 }

@@ -169,8 +169,9 @@ fn test_pr_106_real_headless_refuses_unmeshable_and_decomposed_cases() {
             .unwrap();
         let stderr = String::from_utf8_lossy(&out.stderr);
         eprintln!("{label} {tutorial}: {stderr}");
-        // The sweep ran; the case failed with its cause (no case was stopped).
-        assert_eq!(out.status.code(), Some(0), "{label}: {stderr}");
+        // The sweep ran; the case failed with its cause (no case was stopped), so the sweep
+        // exits 1 like any sweep with a failed case (#92 review, TOR-04-dOtQK8Z).
+        assert_eq!(out.status.code(), Some(1), "{label}: {stderr}");
         assert_eq!(
             String::from_utf8_lossy(&out.stdout).trim(),
             "case-0001: failed"
