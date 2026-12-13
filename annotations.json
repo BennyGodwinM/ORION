@@ -1,0 +1,8 @@
+[
+ {"date": "2026-11-12", "label": "Plan baseline", "detail": "Requirements spec, traceability table (364 requirements: 190 P0) and the 11-phase implementation plan set the MVP scope."},
+ {"date": "2026-11-13", "label": "Milestones", "detail": "Phase 0 to 9 (8a/8b) milestones and the first epic issues created on GitHub."},
+ {"date": "2026-11-23", "label": "15 of 16 MVP epics complete", "detail": "Every Phase 1 to 3 epic except czhzI0d (roll back and suppress every kind of change) is Complete."},
+ {"date": "2026-12-10", "label": "MVP gap sprint", "detail": "Overnight work closing spec-vs-code gaps: draft PRs 207 to 218."},
+ {"date": "2026-12-11", "label": "MVP gap audit", "detail": "95 Phase 0-3 P0 requirements checked against develop: 16 implemented, 54 partial, 20 missing, 5 not judgeable. Follow-up PRs 210 to 218 land the fixes."},
+ {"date": "2026-12-13", "label": "All audited MVP gaps on develop", "detail": "PR 219 (residual targets, SI/Imperial, refinement shapes, layouts, icons) and PR 221 (UIX-36 pick modes) merged."}
+]

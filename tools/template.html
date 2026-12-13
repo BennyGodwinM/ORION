@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StokesFOAM project Gantt chart</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #e7e7e7;
+  --line: #d4d4d4;
+  --good: #0aac23; --good-ink: #006c10; --prog: #257de0; --prog-ink: #1757ac;
+  --closed: #a8a8a8; --none: #c9c9c9; --today: #dc3c3d;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
+  --band: #f3f3f3; --anno: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030;
+    --line: #3a3a3a;
+    --good: #0aac23; --good-ink: #5fd36f; --prog: #338ced; --prog-ink: #84b9f3;
+    --closed: #6b6b6b; --none: #4a4a4a; --today: #eb6263;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888;
+    --band: #222222; --anno: #9887ef;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1500px; margin: 0 auto; padding: 24px 20px 60px; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 18px; margin: 36px 0 4px; }
+.sub, .note { color: var(--ink-2); }
+.note { font-size: 12.5px; margin: 2px 0 10px; }
+a { color: var(--prog-ink); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 18px 0 6px; }
+.tile .v { font-size: 26px; font-weight: 650; }
+.tile .l { color: var(--ink-2); font-size: 12.5px; }
+.tile .d { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 10px 0; }
+.controls label { font-size: 13px; color: var(--ink-2); display: inline-flex; gap: 5px; align-items: center; }
+select, input[type=search], button { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--prog); outline-offset: 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--ink-2); margin: 4px 0 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 18px; height: 10px; border-radius: 3px; display: inline-block; }
+#gantt-wrap { overflow-x: auto; }
+svg text { fill: var(--ink); font-size: 12px; }
+svg .muted { fill: var(--ink-2); }
+svg .grp { font-weight: 650; font-size: 12.5px; cursor: pointer; }
+.bar { cursor: pointer; }
+.bar:hover, .bar:focus { stroke: var(--ink); stroke-width: 1.5; outline: none; }
+#tip { position: fixed; pointer-events: none; z-index: 10; max-width: 420px; background: var(--surface);
+  color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px;
+  box-shadow: 0 4px 18px rgba(0,0,0,.18); display: none; }
+#tip b { display: block; margin-bottom: 3px; }
+#tip .k { color: var(--ink-2); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 600; font-size: 12px; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.pill.good { color: var(--good-ink); border-color: var(--good); }
+.pill.prog { color: var(--prog-ink); border-color: var(--prog); }
+.pill.none { color: var(--ink-2); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px; }
+.hbar { display: flex; height: 14px; border-radius: 4px; overflow: hidden; gap: 2px; background: transparent; min-width: 120px; }
+.hbar i { display: block; height: 100%; }
+details summary { cursor: pointer; }
+.tors { columns: 2 380px; font-size: 12.5px; margin: 6px 0 4px; padding-left: 18px; }
+.ok { color: var(--good-ink); }
+#epics td:nth-child(n+4):nth-child(-n+6) { white-space: nowrap; }
+footer { margin-top: 40px; font-size: 12px; color: var(--ink-2); }
+.sr { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>StokesFOAM project Gantt chart</h1>
+  <div class="sub" id="subtitle"></div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <h2>Timeline</h2>
+  <p class="note">Phases and epics come from the planning docs on <code>develop</code>; pull request bars run from opening to merge or close (open ones run to now). Hover a bar for details, click it to open it on GitHub. Click a group name to expand or pack it.</p>
+  <div class="controls">
+    <label>Range <select id="range">
+      <option value="all">Whole project</option>
+      <option value="nov">MVP epics (Nov 12 to 25)</option>
+      <option value="dec">Gap closure (Dec 9 to now)</option>
+      <option value="14">Last 14 days</option>
+      <option value="7">Last 7 days</option>
+    </select></label>
+    <label><input type="checkbox" id="f-merged" checked> Merged / complete</label>
+    <label><input type="checkbox" id="f-open" checked> Open / in progress</label>
+    <label><input type="checkbox" id="f-closed" checked> Closed without merge</label>
+    <label>Find <input type="search" id="q" placeholder="PR number, epic id, title"></label>
+    <button id="expand">Expand all</button> <button id="collapse">Pack all</button>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="card" id="gantt-wrap"><svg id="gantt" role="img" aria-label="Gantt chart of phases, epics and pull requests"></svg></div>
+
+  <h2>Roadmap by phase</h2>
+  <p class="note">Requirement counts per phase and priority come from the traceability table (section 7.1). Phases 4 to 9 have no epics planned yet, so they have no dates on the timeline.</p>
+  <div class="card"><table id="phases"></table></div>
+
+  <div class="grid2">
+    <div>
+      <h2>Requirement coverage (TORs)</h2>
+      <p class="note">Testable requirements (TOR scenarios) per feature file: verified in a Complete epic, assigned to an epic but not verified yet, or not assigned to any epic.</p>
+      <div class="card"><table id="coverage"></table></div>
+    </div>
+    <div>
+      <h2>Specification requirements by family</h2>
+      <p class="note">All 364 specification requirements by family and priority (traceability table). <span id="trace-drift"></span></p>
+      <div class="card"><table id="families"></table></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div><h2>Commits per day on develop</h2><div class="card"><svg id="commits" role="img" aria-label="Commits per day"></svg></div></div>
+    <div><h2>Pull requests merged per day</h2><div class="card"><svg id="merges" role="img" aria-label="Pull requests merged per day"></svg></div></div>
+  </div>
+
+  <h2>Epics</h2>
+  <p class="note">Status, dates and verified TORs from each epic's status sidecar; open the row for its description and requirement list.</p>
+  <div class="card"><table id="epics"></table></div>
+
+  <h2>Open pull requests</h2>
+  <div class="card"><table id="openprs"></table></div>
+
+  <div id="threads-sec">
+    <h2>Work in progress</h2>
+    <p class="note">Current work threads and their state at the last refresh.</p>
+    <div class="card"><table id="threads"></table></div>
+  </div>
+
+  <h2>Key events</h2>
+  <div class="card"><table id="events"></table></div>
+
+  <h2>All pull requests (table view)</h2>
+  <details class="card"><summary>Show every pull request as a table</summary><table id="allprs"></table></details>
+
+  <footer id="footer"></footer>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+const D = /*__DATA__*/null;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+const DAY = 864e5;
+const NOW = new Date(D.generated);
+const T = (s) => s ? new Date(s.length === 10 ? s + "T12:00:00Z" : s) : null;
+const fmtD = (d) => d ? d.toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}) : "—";
+const fmtDT = (d) => d ? d.toLocaleString(undefined, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) : "—";
+const days = (a, b) => Math.max(0, (b - a) / DAY);
+const durTxt = (a, b) => { const h = (b - a) / 36e5; return h < 48 ? `${h.toFixed(1)} h` : `${(h/24).toFixed(1)} days`; };
+const ghBase = `https://github.com/${D.repo}`;
+
+/* ---------- status vocabulary (icon + label, never colour alone) ---------- */
+const ST = {
+  merged: {icon: "✓", label: "Merged", fill: "var(--good)"},
+  complete: {icon: "✓", label: "Complete", fill: "var(--good)"},
+  open: {icon: "◐", label: "Open", fill: "var(--prog)"},
+  progress: {icon: "◐", label: "In progress", fill: "var(--prog)"},
+  closed: {icon: "✕", label: "Closed without merge", fill: "var(--closed)"},
+  none: {icon: "○", label: "Not started", fill: "none"},
+};
+function epicState(e) {
+  if (e.status === "Complete") return "complete";
+  const openPr = e.prs.some(n => (D.prs.find(p => p.number === n) || {}).state === "open");
+  if (e.status !== "Not Started" || openPr) return "progress";
+  return "none";
+}
+function epicStateText(e) {
+  const s = epicState(e);
+  if (s === "progress" && e.status === "Not Started") return "In progress (PR open; sidecar says Not Started)";
+  return e.status;
+}
+
+/* ---------- header and tiles ---------- */
+const prs = D.prs, epics = D.epics;
+const merged = prs.filter(p => p.state === "merged"), openPrs = prs.filter(p => p.state === "open");
+const tors = D.tors, verifiedT = epics.reduce((n, e) => n + e.verified.length, 0);
+const epicsDone = epics.filter(e => e.status === "Complete").length;
+const first = new Date(Math.min(...epics.map(e => T(e.start)).filter(Boolean), ...prs.map(p => T(p.created))));
+$("#subtitle").innerHTML = `Repository <a href="${ghBase}">${esc(D.repo)}</a> · develop at <a href="${ghBase}/commit/${D.develop_sha}"><code>${D.develop_sha}</code></a> · refreshed ${esc(NOW.toLocaleString(undefined, {dateStyle: "medium", timeStyle: "short"}))} (your time)`;
+const mvpP0 = D.phases.filter(p => ["0","1","2","3"].includes(p.phase)).reduce((n, p) => n + p.p0, 0);
+const totalP0 = D.phases.reduce((n, p) => n + p.p0, 0), totalReq = D.phases.reduce((n, p) => n + p.total, 0);
+const tiles = [
+  [`${epicsDone} / ${epics.length}`, "MVP epics complete", `Phases 1 to 3 · ${epics.length - epicsDone} remaining`],
+  [`${verifiedT} / ${tors.length}`, "TORs verified", `${Math.round(100 * verifiedT / tors.length)}% of testable requirements`],
+  [`${merged.length}`, "Pull requests merged", `${merged.filter(p => p.landed === "develop").length} into develop directly`],
+  [`${openPrs.length}`, "Pull requests open", openPrs.map(p => "#" + p.number).join(", ") || "none"],
+  [`${D.issues.filter(i => i.state === "open").length} / ${D.issues.length}`, "Issues open", "of all issues filed"],
+  [`${mvpP0} / ${totalP0}`, "P0 requirements in MVP phases", `Phases 0 to 3 · ${totalReq} requirements in all`],
+  [`${Math.round(days(first, NOW))}`, "Days since first PR", `Started ${fmtD(first)}`],
+];
+$("#tiles").innerHTML = tiles.map(t => `<div class="card tile"><div class="v">${esc(t[0])}</div><div class="l">${esc(t[1])}</div><div class="d">${esc(t[2])}</div></div>`).join("");
+
+/* ---------- gantt rows ---------- */
+const KIND = {
+  epic: "Epic pull requests", mvp: "MVP gap closure (Claude threads)", hotfix: "Hotfixes",
+  docs: "Docs and requirements", other: "Release and chores",
+};
+function prState(p) { return p.state; }
+function prTip(p) {
+  const end = T(p.merged || p.closed) || NOW;
+  const where = p.state === "merged" ? (p.landed === "develop" ? "merged into develop" : `merged into ${p.landed} (stacked)`) : (p.state === "open" ? (p.draft ? "open, draft" : "open") : "closed without merge");
+  return `<b>#${p.number} ${esc(p.title)}</b>
+    <div><span class="k">State</span> ${ST[p.state].icon} ${esc(where)}</div>
+    <div><span class="k">Branch</span> ${esc(p.head)} → ${esc(p.base)}</div>
+    <div><span class="k">Opened</span> ${fmtDT(T(p.created))} · <span class="k">${p.state === "open" ? "Open for" : "Took"}</span> ${durTxt(T(p.created), end)}</div>
+    ${p.epic ? `<div><span class="k">Epic</span> ${esc(p.epic)}</div>` : ""}
+    ${p.issue ? `<div><span class="k">Issue</span> #${p.issue}${p.milestone ? " · " + esc(p.milestone) : ""}</div>` : ""}`;
+}
+function epicTip(e) {
+  const s = epicState(e);
+  return `<b>Epic ${e.id}: ${esc(e.name)}</b>
+    <div><span class="k">Phase</span> ${esc(e.phase)} · ${esc(e.phase_name)}</div>
+    <div><span class="k">Status</span> ${ST[s].icon} ${esc(epicStateText(e))}</div>
+    <div><span class="k">Planned</span> ${esc(e.planned || "—")} · <span class="k">Implemented</span> ${esc(e.implemented || "—")} · <span class="k">Completed</span> ${esc(e.completed || "—")}</div>
+    <div><span class="k">TORs</span> ${e.verified.length} of ${e.requirements.length} verified</div>
+    <div><span class="k">PRs</span> ${e.prs.map(n => "#" + n).join(", ") || "none"}</div>
+    ${e.deps.length ? `<div><span class="k">Depends on</span> ${e.deps.map(esc).join(", ")}</div>` : ""}`;
+}
+function buildGroups() {
+  const groups = [];
+  // Phases: span of their epics
+  const phaseRows = D.phases.map(ph => {
+    const es = epics.filter(e => e.phase === ph.phase);
+    const starts = es.map(e => e.start && new Date(e.start + "T00:00:00Z")).filter(Boolean);
+    const allDone = es.length && es.every(e => e.status === "Complete");
+    const ends = es.map(e => e.end ? new Date(e.end + "T23:59:00Z") : NOW);
+    const ms = D.milestones.find(m => m.title.startsWith(`Phase ${ph.phase}:`));
+    const row = {label: `Phase ${ph.phase} · ${ph.name}`, url: ms && ms.url, search: `phase ${ph.phase} ${ph.name}`};
+    if (!starts.length && ph.phase === "0") return {...row, unscheduled: true, note: `built inside the Phase 1 walking skeleton epic (mVeMcNZ) · ${ph.total} requirements (${ph.p0} P0)`, tip: ""};
+    if (!starts.length) return {...row, unscheduled: true, note: `not scheduled yet · ${ph.total} requirements (${ph.p0} P0)`,
+      tip: `<b>Phase ${ph.phase}: ${esc(ph.name)}</b><div>No epics planned yet. ${ph.total} requirements: ${ph.p0} P0, ${ph.p1} P1, ${ph.p2} P2.</div>`};
+    const s = allDone ? "complete" : "progress";
+    return {...row, bars: [{start: new Date(Math.min(...starts)), end: new Date(Math.max(...ends)), state: s, open: !allDone}],
+      tip: `<b>Phase ${ph.phase}: ${esc(ph.name)}</b><div>${ST[s].icon} ${es.filter(e => e.status === "Complete").length} of ${es.length} epics complete</div><div>${ph.total} requirements: ${ph.p0} P0, ${ph.p1} P1, ${ph.p2} P2</div>${ms ? `<div><span class="k">Milestone issues</span> ${ms.closed} closed, ${ms.open} open</div>` : ""}`};
+  });
+  groups.push({key: "phases", name: "Phases", rows: phaseRows, packable: false});
+  const epicRows = [...epics].sort((a, b) => (a.start || "9").localeCompare(b.start || "9") || a.phase.localeCompare(b.phase)).map(e => {
+    const s = epicState(e);
+    const start = e.start ? new Date(e.start + "T00:00:00Z") : NOW, end = e.end ? new Date(e.end + "T23:59:00Z") : NOW;
+    const marks = [];
+    if (e.implemented) marks.push({at: T(e.implemented), label: "Implemented"});
+    if (e.completed) marks.push({at: T(e.completed), label: "Completed"});
+    return {label: `${ST[s].icon} ${e.id} · ${e.name}`, url: e.spec, search: `${e.id} ${e.name} epic`, state: s,
+      bars: [{start, end, state: s, open: s !== "complete"}], marks, tip: epicTip(e)};
+  });
+  groups.push({key: "epics", name: "Epics", rows: epicRows, packable: false});
+  for (const k of Object.keys(KIND)) {
+    const list = prs.filter(p => p.kind === k);
+    if (!list.length) continue;
+    groups.push({key: k, name: `${KIND[k]} (${list.length})`, packable: true, rows: list.map(p => ({
+      label: `${ST[p.state].icon} #${p.number} ${p.title}`, url: p.url, state: p.state,
+      search: `#${p.number} ${p.number} ${p.title} ${p.head} ${p.epic || ""}`,
+      bars: [{start: T(p.created), end: T(p.merged || p.closed) || NOW, state: p.state, open: p.state === "open", draft: p.draft, stacked: p.state === "merged" && p.landed !== "develop"}],
+      tip: prTip(p)}))});
+  }
+  return groups;
+}
+const GROUPS = buildGroups();
+const expanded = {phases: true, epics: true, mvp: true, epic: false, hotfix: false, docs: false, other: true};
+
+$("#legend").innerHTML = [
+  ["var(--good)", "✓ Merged / complete"], ["var(--prog)", "◐ Open / in progress"],
+  ["var(--closed)", "✕ Closed without merge"], ["transparent;border:1.5px dashed var(--ink-2)", "○ Not started"],
+].map(([c, l]) => `<span><i class="sw" style="background:${c}"></i>${l}</span>`).join("") +
+  `<span><i class="sw" style="background:var(--good);opacity:.5"></i>Merged into a stacked branch, not develop</span>` +
+  `<span>◆ implemented / completed</span><span><i class="sw" style="background:var(--today);width:2px"></i>Now</span><span><i class="sw" style="background:var(--anno);width:2px"></i>Key event</span>`;
+
+function rangeDomain() {
+  const v = $("#range").value;
+  const end = new Date(NOW.getTime() + DAY);
+  if (v === "nov") return [T("2026-11-11"), T("2026-11-26")];
+  if (v === "dec") return [T("2026-12-09"), end];
+  if (v === "14" || v === "7") return [new Date(NOW - (+v) * DAY), end];
+  return [new Date(first.getTime() - DAY), end];
+}
+function stateVisible(s) {
+  const m = {merged: "#f-merged", complete: "#f-merged", open: "#f-open", progress: "#f-open", closed: "#f-closed", none: "#f-open"};
+  return !m[s] || $(m[s]).checked;
+}
+function pack(rows) {
+  const lanes = [];
+  for (const r of [...rows].sort((a, b) => a.bars[0].start - b.bars[0].start)) {
+    const s = r.bars[0].start.getTime(), e = Math.max(r.bars[0].end.getTime(), s + 6 * 36e5);
+    let lane = lanes.find(l => l.end < s);
+    if (!lane && lanes.length >= 8) lane = lanes.reduce((a, b) => (a.end < b.end ? a : b));
+    if (!lane) { lane = {end: 0, rows: []}; lanes.push(lane); }
+    lane.rows.push(r); lane.end = e;
+  }
+  return lanes;
+}
+
+const tip = $("#tip");
+function showTip(html, ev) {
+  tip.innerHTML = html; tip.style.display = "block";
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.style.display = "none"; }
+
+function drawGantt() {
+  const svg = $("#gantt");
+  const W = Math.max(1100, $("#gantt-wrap").clientWidth - 34);
+  const LW = 360, RH = 20, PAD = 30, X0 = LW + 10, X1 = W - 14;
+  const [d0, d1] = rangeDomain();
+  const x = (d) => X0 + (X1 - X0) * (d - d0) / (d1 - d0);
+  const q = $("#q").value.trim().toLowerCase();
+  let y = PAD + 6, out = [], rowsOut = [];
+  const ticks = [];
+  const spanDays = (d1 - d0) / DAY, step = spanDays > 40 ? 7 : spanDays > 16 ? 2 : 1;
+  for (let t = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate() + 1)); t < d1; t = new Date(t.getTime() + DAY)) {
+    const dIdx = Math.round(t / DAY);
+    if (step === 7 ? t.getUTCDay() === 1 : dIdx % step === 0) ticks.push(t);
+  }
+  for (const g of GROUPS) {
+    let rows = g.rows.filter(r => (!r.state || stateVisible(r.state)) && (!q || r.search.toLowerCase().includes(q)));
+    rows = rows.filter(r => r.unscheduled || r.bars.some(b => b.end >= d0 && b.start <= d1));
+    if (!rows.length) continue;
+    const isExp = !g.packable || expanded[g.key] || q;
+    out.push(`<g><rect x="0" y="${y}" width="${W}" height="${RH + 4}" fill="var(--band)"></rect>
+      <text class="grp" x="8" y="${y + 16}" tabindex="0" role="button" aria-expanded="${!!isExp}" data-g="${g.key}">${g.packable ? (isExp ? "▾ " : "▸ ") : ""}${esc(g.name)}${g.packable && !isExp ? " · packed (up to 8 lanes, click to list each)" : ""}</text></g>`);
+    y += RH + 8;
+    const lanes = isExp ? rows.map(r => ({rows: [r], label: r.label})) : pack(rows).map((l, i) => ({rows: l.rows, label: ""}));
+    for (const lane of lanes) {
+      if (lane.label) {
+        const lab = lane.label.length > 54 ? lane.label.slice(0, 53) + "…" : lane.label;
+        const r0 = lane.rows[0];
+        out.push(r0.url ? `<a href="${esc(r0.url)}" target="_blank" rel="noopener"><text x="8" y="${y + 14}" class="muted">${esc(lab)}</text></a>` : `<text x="8" y="${y + 14}" class="muted">${esc(lab)}</text>`);
+      }
+      out.push(`<line x1="${X0}" x2="${X1}" y1="${y + RH}" y2="${y + RH}" stroke="var(--grid)" stroke-width=".5"></line>`);
+      for (const r of lane.rows) {
+        rowsOut.push(r);
+        const idx = rowsOut.length - 1;
+        if (r.unscheduled) {
+          out.push(`<text x="${X0 + 6}" y="${y + 14}" class="muted" font-style="italic">${esc(r.note)}</text>`);
+          continue;
+        }
+        for (const b of r.bars) {
+          const xs = Math.max(X0, x(b.start)), xe = Math.min(X1, x(b.end));
+          if (xe < X0 || xs > X1) continue;
+          const w = Math.max(4, xe - xs);
+          const s = ST[b.state];
+          const fill = b.state === "none" ? "none" : s.fill;
+          const dash = b.state === "none" || b.draft ? `stroke="var(--ink-2)" stroke-dasharray="4 3" stroke-width="1.2"` : "";
+          out.push(`<rect class="bar" data-i="${idx}" tabindex="0" role="link" aria-label="${esc(r.label)}" x="${xs}" y="${y + 4}" width="${w}" height="${RH - 8}" rx="3" fill="${fill}" ${b.stacked ? `opacity=".5"` : ""} ${dash}></rect>`);
+          if (b.open && xe >= X1 - 1) out.push(`<text x="${X1 - 2}" y="${y + 14}" text-anchor="end" class="muted">→</text>`);
+        }
+        for (const m of r.marks || []) {
+          const mx = x(m.at);
+          if (mx < X0 || mx > X1) continue;
+          out.push(`<path d="M${mx} ${y + 3} l5 7 l-5 7 l-5 -7 z" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.2"><title>${m.label} ${fmtD(m.at)}</title></path>`);
+        }
+      }
+      y += RH;
+    }
+    y += 8;
+  }
+  const H = y + 10;
+  // axis, grid, now line, annotations (drawn first so bars sit on top)
+  const axis = [];
+  for (const t of ticks) {
+    const tx = x(t);
+    axis.push(`<line x1="${tx}" x2="${tx}" y1="${PAD}" y2="${H}" stroke="var(--grid)"></line><text x="${tx}" y="${PAD - 10}" text-anchor="middle" class="muted">${t.toLocaleDateString(undefined, {month: "short", day: "numeric", timeZone: "UTC"})}</text>`);
+  }
+  for (const a of D.annotations || []) {
+    const ax = x(T(a.date));
+    if (ax < X0 || ax > X1) continue;
+    axis.push(`<line x1="${ax}" x2="${ax}" y1="${PAD}" y2="${H}" stroke="var(--anno)" stroke-dasharray="2 3"></line><circle class="bar" data-a="${esc(a.label)}" tabindex="0" cx="${ax}" cy="${PAD - 2}" r="5" fill="var(--anno)"><title>${esc(a.label)}: ${esc(a.detail)}</title></circle>`);
+  }
+  const nx = x(NOW);
+  if (nx >= X0 && nx <= X1) axis.push(`<line x1="${nx}" x2="${nx}" y1="${PAD - 4}" y2="${H}" stroke="var(--today)" stroke-width="1.5"></line><text x="${nx + 4}" y="${H - 4}" fill="var(--today)" style="fill:var(--today)">now</text>`);
+  svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = axis.join("") + out.join("");
+  svg.querySelectorAll("rect.bar").forEach(el => {
+    const r = rowsOut[+el.dataset.i];
+    el.addEventListener("mousemove", ev => showTip(r.tip, ev));
+    el.addEventListener("mouseleave", hideTip);
+    el.addEventListener("focus", () => { const b = el.getBoundingClientRect(); showTip(r.tip, {clientX: b.left, clientY: b.bottom}); });
+    el.addEventListener("blur", hideTip);
+    const go = () => r.url && window.open(r.url, "_blank", "noopener");
+    el.addEventListener("click", go);
+    el.addEventListener("keydown", ev => { if (ev.key === "Enter") go(); });
+  });
+  svg.querySelectorAll("text.grp").forEach(el => {
+    const tog = () => { const k = el.dataset.g; if (k in expanded) { expanded[k] = !expanded[k]; drawGantt(); } };
+    el.addEventListener("click", tog);
+    el.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); tog(); } });
+  });
+}
+["#range", "#f-merged", "#f-open", "#f-closed"].forEach(s => $(s).addEventListener("change", drawGantt));
+$("#q").addEventListener("input", drawGantt);
+$("#expand").onclick = () => { for (const k in expanded) expanded[k] = true; drawGantt(); };
+$("#collapse").onclick = () => { for (const k of ["epic", "hotfix", "docs", "mvp", "other"]) expanded[k] = false; drawGantt(); };
+addEventListener("resize", () => { clearTimeout(window._rz); window._rz = setTimeout(drawGantt, 150); });
+drawGantt();
+
+/* ---------- phases table ---------- */
+const maxTot = Math.max(...D.phases.map(p => p.total));
+$("#phases").innerHTML = `<tr><th>Phase</th><th>Name</th><th class="n">P0</th><th class="n">P1</th><th class="n">P2</th><th>Requirements (P0 · P1 · P2)</th><th>Epics</th><th>Milestone issues</th><th>Status</th></tr>` +
+  D.phases.map(ph => {
+    const es = epics.filter(e => e.phase === ph.phase), done = es.filter(e => e.status === "Complete").length;
+    const ms = D.milestones.find(m => m.title.startsWith(`Phase ${ph.phase}:`));
+    const s = !es.length ? "none" : done === es.length ? "complete" : "progress";
+    const w = (n) => (100 * n / maxTot).toFixed(1) + "%";
+    const st = s === "none" ? (["0"].includes(ph.phase) ? "Folded into Phase 1 epic" : "Not planned yet") : s === "complete" ? "Complete" : "In progress";
+    return `<tr><td>${esc(ph.phase)}</td><td>${ms ? `<a href="${ms.url}">${esc(ph.name)}</a>` : esc(ph.name)}</td><td class="n">${ph.p0}</td><td class="n">${ph.p1}</td><td class="n">${ph.p2}</td>
+      <td><div class="hbar" title="P0 ${ph.p0}, P1 ${ph.p1}, P2 ${ph.p2}"><i style="width:${w(ph.p0)};background:var(--s1)"></i><i style="width:${w(ph.p1)};background:var(--s2)"></i><i style="width:${w(ph.p2)};background:var(--s3)"></i></div></td>
+      <td>${es.length ? `${done} / ${es.length}` : "—"}</td><td>${ms ? `${ms.closed} closed, ${ms.open} open` : "—"}</td>
+      <td><span class="pill ${s === "complete" ? "good" : s === "progress" ? "prog" : "none"}">${ST[s].icon} ${st}</span></td></tr>`;
+  }).join("") + `<tr><td colspan="9" class="note"><span><i class="sw" style="background:var(--s1)"></i> P0 (MVP)</span> &nbsp; <span><i class="sw" style="background:var(--s2)"></i> P1 (version 1.0)</span> &nbsp; <span><i class="sw" style="background:var(--s3)"></i> P2 (later)</span></td></tr>`;
+
+/* ---------- coverage ---------- */
+$("#coverage").innerHTML = `<tr><th>Feature file</th><th class="n">Verified</th><th class="n">Assigned</th><th class="n">Total</th><th>Coverage</th></tr>` +
+  Object.entries(D.coverage).map(([k, c]) => {
+    const w = (n) => (100 * n / c.total).toFixed(1) + "%";
+    return `<tr><td>${esc(k)}</td><td class="n">${c.verified}</td><td class="n">${c.assigned}</td><td class="n">${c.total}</td>
+      <td><div class="hbar" title="${c.verified} verified, ${c.assigned - c.verified} assigned not verified, ${c.total - c.assigned} unassigned"><i style="width:${w(c.verified)};background:var(--good)"></i><i style="width:${w(c.assigned - c.verified)};background:var(--prog)"></i><i style="width:${w(c.total - c.assigned)};background:var(--none)"></i></div></td></tr>`;
+  }).join("") + `<tr><td colspan="5" class="note"><i class="sw" style="background:var(--good)"></i> ✓ verified &nbsp; <i class="sw" style="background:var(--prog)"></i> ◐ assigned, not verified &nbsp; <i class="sw" style="background:var(--none)"></i> ○ no epic yet</td></tr>`;
+const fam = D.trace.families, famMax = Math.max(...Object.values(fam).map(f => (f.P0||0)+(f.P1||0)+(f.P2||0)));
+$("#families").innerHTML = `<tr><th>Family</th><th class="n">P0</th><th class="n">P1</th><th class="n">P2</th><th>Share</th></tr>` +
+  Object.entries(fam).map(([k, f]) => { const w = (n) => (100 * (n||0) / famMax).toFixed(1) + "%";
+    return `<tr><td>${esc(k)}</td><td class="n">${f.P0||0}</td><td class="n">${f.P1||0}</td><td class="n">${f.P2||0}</td><td><div class="hbar"><i style="width:${w(f.P0)};background:var(--s1)"></i><i style="width:${w(f.P1)};background:var(--s2)"></i><i style="width:${w(f.P2)};background:var(--s3)"></i></div></td></tr>`; }).join("");
+const ts = D.trace.status;
+$("#trace-drift").textContent = `The table's own Status column lists ${Object.entries(ts).map(([k, v]) => `${v} ${k}`).join(", ")}; it has not been updated as epics completed, so use the TOR coverage for progress.`;
+
+/* ---------- daily bar charts (one measure each) ---------- */
+function dayBars(sel, counts, color, unit) {
+  const svg = $(sel), W = Math.max(420, svg.parentElement.clientWidth - 34), H = 170, L = 34, B = 24, Tp = 10;
+  const d0 = new Date(first.getTime()), keys = [];
+  for (let t = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate()); t <= NOW.getTime(); t += DAY) keys.push(new Date(t).toISOString().slice(0, 10));
+  const max = Math.max(1, ...keys.map(k => counts[k] || 0));
+  const bw = (W - L - 6) / keys.length, yv = (v) => H - B - (H - B - Tp) * v / max;
+  const nice = max > 100 ? 50 : max > 20 ? 10 : max > 8 ? 2 : 1;
+  let s = "";
+  for (let v = 0; v <= max; v += nice) s += `<line x1="${L}" x2="${W}" y1="${yv(v)}" y2="${yv(v)}" stroke="var(--grid)"></line><text x="${L - 4}" y="${yv(v) + 4}" text-anchor="end" class="muted" font-size="11">${v}</text>`;
+  keys.forEach((k, i) => {
+    const v = counts[k] || 0, x0 = L + 3 + i * bw;
+    if (v) s += `<rect x="${x0 + 1}" y="${yv(v)}" width="${Math.max(1.5, bw - 2)}" height="${H - B - yv(v)}" rx="2" fill="${color}"><title>${k}: ${v} ${unit}</title></rect>`;
+    if (new Date(k + "T00:00:00Z").getUTCDay() === 1) s += `<text x="${x0 + bw / 2}" y="${H - 6}" text-anchor="middle" class="muted" font-size="11">${new Date(k + "T12:00:00Z").toLocaleDateString(undefined, {month: "short", day: "numeric", timeZone: "UTC"})}</text>`;
+  });
+  svg.setAttribute("width", W); svg.setAttribute("height", H); svg.innerHTML = s;
+}
+const mergesPerDay = {};
+for (const p of merged) { const k = p.merged.slice(0, 10); mergesPerDay[k] = (mergesPerDay[k] || 0) + 1; }
+dayBars("#commits", D.commits, "var(--s1)", "commits");
+dayBars("#merges", mergesPerDay, "var(--good)", "PRs merged");
+
+/* ---------- epics table ---------- */
+const torById = Object.fromEntries(tors.map(t => [t.id, t]));
+const prLink = (n) => { const p = prs.find(x => x.number === n); return p ? `<a href="${p.url}" title="${esc(p.title)}">#${n}</a>${p.state === "open" ? " (open)" : ""}` : "#" + n; };
+$("#epics").innerHTML = `<tr><th>Epic</th><th>Phase</th><th>Status</th><th>Planned</th><th>Implemented</th><th>Completed</th><th class="n">TORs verified</th><th>PRs</th><th>Issue</th></tr>` +
+  [...epics].sort((a, b) => a.phase.localeCompare(b.phase) || (a.start || "").localeCompare(b.start || "")).map(e => {
+    const s = epicState(e);
+    const list = e.requirements.map(id => { const t = torById[id]; const v = e.verified.includes(id);
+      return `<li><span class="${v ? "ok" : ""}">${v ? "✓" : "○"} ${esc(id)}</span> ${esc(t ? t.title : "(not found in feature files)")}</li>`; }).join("");
+    return `<tr><td><details><summary><b>${esc(e.id)}</b> · ${esc(e.name)}</summary>
+        <p class="note">${esc(e.description)}</p>${e.deps.length ? `<p class="note">Depends on ${e.deps.map(esc).join(", ")}</p>` : ""}
+        <ul class="tors">${list}</ul><a href="${e.spec}">Epic spec</a></details></td>
+      <td>${esc(e.phase)}</td><td><span class="pill ${s === "complete" ? "good" : s === "progress" ? "prog" : "none"}">${ST[s].icon} ${esc(epicStateText(e))}</span></td>
+      <td>${esc(e.planned || "—")}</td><td>${esc(e.implemented || "—")}</td><td>${esc(e.completed || "—")}</td>
+      <td class="n">${e.verified.length} / ${e.requirements.length}</td><td>${e.prs.map(prLink).join(" ") || "—"}</td>
+      <td>${e.issue ? `<a href="${e.issue.url}">#${e.issue.number}</a> ${e.issue.state}` : "—"}</td></tr>`;
+  }).join("");
+
+/* ---------- open PRs, threads, events, all PRs ---------- */
+$("#openprs").innerHTML = openPrs.length ? `<tr><th>PR</th><th>Title</th><th>Branch</th><th>Opened</th><th class="n">Age</th></tr>` + openPrs.map(p =>
+  `<tr><td><a href="${p.url}">#${p.number}</a>${p.draft ? " <span class='pill none'>draft</span>" : ""}</td><td>${esc(p.title)}</td><td><code>${esc(p.head)}</code> → <code>${esc(p.base)}</code></td><td>${fmtD(T(p.created))}</td><td class="n">${durTxt(T(p.created), NOW)}</td></tr>`).join("")
+  : `<tr><td>No open pull requests.</td></tr>`;
+if (D.threads && D.threads.length) {
+  const sp = {working: "prog", review_ready: "prog", blocked: "prog", done: "good"};
+  $("#threads").innerHTML = `<tr><th>Work item</th><th>State</th><th>Last activity</th></tr>` + D.threads.map(t =>
+    `<tr><td>${esc(t.title)}</td><td><span class="pill ${sp[t.state] || "none"}">${esc((t.state || "").replace("_", " "))}</span></td><td>${t.updated ? fmtDT(T(t.updated)) : "—"}</td></tr>`).join("");
+} else $("#threads-sec").style.display = "none";
+$("#events").innerHTML = `<tr><th>Date</th><th>Event</th><th>Detail</th></tr>` + (D.annotations || []).map(a =>
+  `<tr><td>${fmtD(T(a.date))}</td><td>${esc(a.label)}</td><td>${esc(a.detail)}</td></tr>`).join("");
+$("#allprs").innerHTML = `<tr><th>PR</th><th>Group</th><th>State</th><th>Title</th><th>Opened</th><th>Merged / closed</th><th>Into</th></tr>` +
+  [...prs].reverse().map(p => `<tr><td><a href="${p.url}">#${p.number}</a></td><td>${esc(KIND[p.kind])}</td><td>${ST[p.state].icon} ${esc(ST[p.state].label)}</td><td>${esc(p.title)}</td><td>${fmtD(T(p.created))}</td><td>${fmtD(T(p.merged || p.closed))}</td><td><code>${esc(p.base)}</code></td></tr>`).join("");
+$("#footer").innerHTML = `Generated by <code>tools/build_gantt.py</code> on this site branch from the planning docs on develop (${D.develop_sha}) and the GitHub REST API. Raw data: <a href="data.json">data.json</a>.`;
+</script>
+</body>
+</html>

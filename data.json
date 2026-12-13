@@ -1,0 +1,5450 @@
+{
+ "generated": "2026-12-13T06:16:38Z",
+ "repo": "BennyGodwinM/StokesFOAM",
+ "develop_sha": "6bf0f18",
+ "epics": [
+  {
+   "id": "mVeMcNZ",
+   "name": "Walking skeleton",
+   "phase": "1",
+   "phase_name": "Foundation",
+   "deps": [],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-12",
+   "implemented": "2026-11-12",
+   "completed": "2026-11-12",
+   "requirements": [
+    "TOR-01-uC0G9EH",
+    "TOR-01-SXtfmvw",
+    "TOR-01-L7NStxy",
+    "TOR-01-p7EFKC0",
+    "TOR-01-WdZJz4m",
+    "TOR-01-wCJb3Tc",
+    "TOR-01-zunCHHB",
+    "TOR-01-3Vko3rn",
+    "TOR-01-5d8QhcF",
+    "TOR-01-21o2j3S",
+    "TOR-01-KWk35x0",
+    "TOR-01-lC7e5HY",
+    "TOR-01-1Dpr8YH",
+    "TOR-01-4yTl4vG",
+    "TOR-01-BFxMmJO",
+    "TOR-01-xluKxx4",
+    "TOR-01-x9cOO3y",
+    "TOR-01-pjmjYL8",
+    "TOR-01-i2wX5oD",
+    "TOR-01-vMMxqON",
+    "TOR-01-mT5p854",
+    "TOR-01-3pa5mhK"
+   ],
+   "verified": [
+    "TOR-01-uC0G9EH",
+    "TOR-01-SXtfmvw",
+    "TOR-01-L7NStxy",
+    "TOR-01-p7EFKC0",
+    "TOR-01-WdZJz4m",
+    "TOR-01-zunCHHB",
+    "TOR-01-5d8QhcF",
+    "TOR-01-21o2j3S",
+    "TOR-01-KWk35x0",
+    "TOR-01-lC7e5HY",
+    "TOR-01-1Dpr8YH",
+    "TOR-01-4yTl4vG",
+    "TOR-01-BFxMmJO",
+    "TOR-01-xluKxx4",
+    "TOR-01-x9cOO3y",
+    "TOR-01-pjmjYL8",
+    "TOR-01-i2wX5oD",
+    "TOR-01-vMMxqON",
+    "TOR-01-mT5p854",
+    "TOR-01-3pa5mhK"
+   ],
+   "description": "This epic stands the application up end to end with no domain logic: the Rust/C++ workspace, the WSL2 bridge and its stub-backend twin, a native GPU viewport, the app shell (workflow bar, theme, docking layout), and the Geometry Workspace (S-01) as the one reference screen that proves every baseline UX and tool-hygiene requirement. It resolves every `TBD \u2014 set by the walking-skeleton epic` line in `CLAUDE.md` (the GPU graphics API and the native UI toolkit), confirming any value that requires a real decision with the user rather than picking silently. `docs/architecture.md` is updated to recor",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-1-foundation/epic-mVeMcNZ-walking-skeleton.md",
+   "issue": {
+    "number": 1,
+    "title": "Epic mVeMcNZ: Walking Skeleton",
+    "state": "closed",
+    "created": "2026-11-13T04:25:08Z",
+    "closed": "2026-11-13T06:21:53Z",
+    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/1",
+    "milestone": "Phase 1: Foundation",
+    "labels": []
+   },
+   "prs": [
+    10
+   ],
+   "start": "2026-11-12",
+   "end": "2026-11-13"
+  },
+  {
+   "id": "5SBgt9C",
+   "name": "Geometry Import & Preparation",
+   "phase": "2",
+   "phase_name": "First Solve",
+   "deps": [
+    "mVeMcNZ"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-12",
+   "implemented": "2026-11-12",
+   "completed": "2026-11-13",
+   "requirements": [
+    "TOR-01-SSU1p1F",
+    "TOR-01-YJ2wc3w",
+    "TOR-01-aTvQGp0",
+    "TOR-01-Qok6h54",
+    "TOR-01-fYqRRO5",
+    "TOR-01-38BVSPM",
+    "TOR-01-HVR247g",
+    "TOR-01-Mni3Uff",
+    "TOR-01-uyJdbzz"
+   ],
+   "verified": [
+    "TOR-01-SSU1p1F",
+    "TOR-01-YJ2wc3w",
+    "TOR-01-aTvQGp0",
+    "TOR-01-Qok6h54",
+    "TOR-01-fYqRRO5",
+    "TOR-01-38BVSPM",
+    "TOR-01-HVR247g",
+    "TOR-01-Mni3Uff",
+    "TOR-01-uyJdbzz"
+   ],
+   "description": "This epic adds the actual geometry capability on top of the Geometry Workspace shell the walking skeleton shipped: importing an STL, running the watertight check and repair, naming patches by selection, and defining the domain and refinement shapes. This is the first step of Scenario 1 (\"First Solve\") in the ConOps, and the entry point for every later capability in Phase 2 \u2014 nothing downstream can mesh or solve without a prepared geometry.",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-5SBgt9C-geometry-import.md",
+   "issue": {
+    "number": 2,
+    "title": "Epic 5SBgt9C: Geometry Import & Preparation",
+    "state": "closed",
+    "created": "2026-11-13T04:25:10Z",
+    "closed": "2026-11-18T07:11:42Z",
+    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/2",
+    "milestone": "Phase 2: First Run Pipeline",
+    "labels": []
+   },
+   "prs": [
+    11
+   ],
+   "start": "2026-11-12",
+   "end": "2026-11-17"
+  },
+  {
+   "id": "REIorbV",
+   "name": "Mesh Generation & Quality Gate",
+   "phase": "2",
+   "phase_name": "First Solve",
+   "deps": [
+    "5SBgt9C"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-12",
+   "implemented": "2026-11-17",
+   "completed": "2026-11-18",
+   "requirements": [
+    "TOR-02-yyvFKQN",
+    "TOR-02-eWkXWt8",
+    "TOR-02-8ZWRzWX",
+    "TOR-02-O3QQncJ",
+    "TOR-02-Yo3vqyT",
+    "TOR-02-tJ0k0k0",
+    "TOR-02-hE7TqDN",
+    "TOR-02-U0wFzhR"
+   ],
+   "verified": [
+    "TOR-02-yyvFKQN",
+    "TOR-02-eWkXWt8",
+    "TOR-02-8ZWRzWX",
+    "TOR-02-O3QQncJ",
+    "TOR-02-Yo3vqyT",
+    "TOR-02-tJ0k0k0",
+    "TOR-02-hE7TqDN",
+    "TOR-02-U0wFzhR"
+   ],
+   "description": "This epic generates a mesh via blockMesh and snappyHexMesh and gates solving behind an automated mesh-quality check \u2014 the plan's stated principle that no solve ever runs on a mesh whose quality problems were not seen and consciously accepted (ConOps Scenario 3). It introduces the Mesh Workspace (S-02).",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-REIorbV-mesh-generation.md",
+   "issue": {
+    "number": 3,
+    "title": "Epic REIorbV: Mesh Generation & Quality Gate",
+    "state": "closed",
+    "created": "2026-11-13T04:25:11Z",
+    "closed": "2026-11-18T22:20:38Z",
+    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/3",
+    "milestone": "Phase 2: First Run Pipeline",
+    "labels": []
+   },
+   "prs": [
+    12,
+    27
+   ],
+   "start": "2026-11-12",
+   "end": "2026-11-19"
+  },
+  {
+   "id": "OD4mavv",
+   "name": "Case Setup Wizard",
+   "phase": "2",
+   "phase_name": "First Solve",
+   "deps": [
+    "REIorbV"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-12",
+   "implemented": "2026-11-17",
+   "completed": "2026-11-18",
+   "requirements": [
+    "TOR-03-gpGbgWg",
+    "TOR-03-tJKl1WO",
+    "TOR-03-IKDRVS2",
+    "TOR-03-sQ3UyPe",
+    "TOR-03-2PuprqL",
+    "TOR-03-uvQrkP0"
+   ],
+   "verified": [
+    "TOR-03-gpGbgWg",
+    "TOR-03-tJKl1WO",
+    "TOR-03-IKDRVS2",
+    "TOR-03-sQ3UyPe",
+    "TOR-03-2PuprqL",
+    "TOR-03-uvQrkP0"
+   ],
+   "description": "This epic replaces hand-edited OpenFOAM dictionaries with a validated wizard for the MVP's single solver family (steady incompressible RANS / simpleFoam): boundary conditions, turbulence, and scheme defaults. It is the step in ConOps Scenario 1 where \"zero manual file edits\" is proven \u2014 the wizard must write a complete, valid case with no dictionary requiring a hand edit.",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-OD4mavv-case-setup-wizard.md",
+   "issue": {
+    "number": 4,
+    "title": "Epic OD4mavv: Case Setup Wizard",
+    "state": "closed",
+    "created": "2026-11-13T04:25:13Z",
+    "closed": "2026-11-18T22:57:48Z",
+    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/4",
+    "milestone": "Phase 2: First Run Pipeline",
+    "labels": []
+   },
+   "prs": [
+    15,
+    29
+   ],
+   "start": "2026-11-12",
+   "end": "2026-11-19"
+  },
+  {
+   "id": "YptOlU9",
+   "name": "Run Control & Monitoring",
+   "phase": "2",
+   "phase_name": "First Solve",
+   "deps": [
+    "OD4mavv"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-12",
+   "implemented": "2026-11-17",
+   "completed": "2026-11-18",
+   "requirements": [
+    "TOR-04-alxx3vv",
+    "TOR-04-J9U9MFT",
+    "TOR-04-TOXhzlQ",
+    "TOR-04-g5MAzhl",
+    "TOR-04-62vW5Nx",
+    "TOR-04-5XAwmFI",
+    "TOR-04-QSCqMYm",
+    "TOR-04-UKZ58Gn",
+    "TOR-04-S1KOUGW",
+    "TOR-01-wCJb3Tc",
+    "TOR-01-3Vko3rn"
+   ],
+   "verified": [
+    "TOR-04-alxx3vv",
+    "TOR-04-J9U9MFT",
+    "TOR-04-TOXhzlQ",
+    "TOR-04-g5MAzhl",
+    "TOR-04-62vW5Nx",
+    "TOR-04-5XAwmFI",
+    "TOR-04-QSCqMYm",
+    "TOR-04-UKZ58Gn",
+    "TOR-04-S1KOUGW",
+    "TOR-01-wCJb3Tc",
+    "TOR-01-3Vko3rn"
+   ],
+   "description": "This epic starts and controls the solver process, shows live residuals, and introduces headless (scripted) runs for unattended automation \u2014 the \"no screen\" half of ConOps Scenario 6. Interactive and headless runs share one Run History so a headless overnight run is as inspectable as one watched interactively.",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-YptOlU9-run-control.md",
+   "issue": {
+    "number": 5,
+    "title": "Epic YptOlU9: Run Control & Monitoring",
+    "state": "closed",
+    "created": "2026-11-13T04:25:15Z",
+    "closed": "2026-11-19T01:00:51Z",
+    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/5",
+    "milestone": "Phase 2: First Run Pipeline",
+    "labels": []
+   },
+   "prs": [
+    16,
+    33
+   ],
+   "start": "2026-11-12",
+   "end": "2026-11-19"
+  },
+  {
+   "id": "jNF7Dy7",
+   "name": "Post-Processing",
+   "phase": "2",
+   "phase_name": "First Solve",
+   "deps": [
+    "YptOlU9"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-12",
+   "implemented": "2026-11-18",
+   "completed": "2026-11-18",
+   "requirements": [
+    "TOR-05-jOrfkkV",
+    "TOR-05-z7SkUGs",
+    "TOR-05-7Bqk6Wh",
+    "TOR-05-QgkX7gX",
+    "TOR-05-NdYX1ws"
+   ],
+   "verified": [
+    "TOR-05-jOrfkkV",
+    "TOR-05-z7SkUGs",
+    "TOR-05-7Bqk6Wh",
+    "TOR-05-QgkX7gX",
+    "TOR-05-NdYX1ws"
+   ],
+   "description": "This epic closes out ConOps Scenario 1: reading a converged run's fields, adding a cut plane, reading off a point value, and exporting a short report. It also independently supports reading a case the application did not run (e.g. from a plain WSL terminal), so results are never locked to having used the GUI to solve.",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-jNF7Dy7-post-processing.md",
+   "issue": {
+    "number": 6,
+    "title": "Epic jNF7Dy7: Post-Processing",
+    "state": "closed",
+    "created": "2026-11-13T04:25:16Z",
+    "closed": "2026-11-19T01:38:33Z",
+    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/6",
+    "milestone": "Phase 2: First Run Pipeline",
+    "labels": []
+   },
+   "prs": [
+    17,
+    34
+   ],
+   "start": "2026-11-12",
+   "end": "2026-11-19"
+  },
+  {
+   "id": "cWg5k62",
+   "name": "Geometry, Mesh & Run Depth",
+   "phase": "2",
+   "phase_name": "First Solve",
+   "deps": [
+    "5SBgt9C",
+    "REIorbV",
+    "YptOlU9"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-17",
+   "implemented": "2026-11-18",
+   "completed": "2026-11-18",
+   "requirements": [
+    "TOR-01-gjbVCHn",
+    "TOR-01-15Ha9W0",
+    "TOR-02-LHT4CV6",
+    "TOR-02-Ioz8qju",
+    "TOR-02-u3UOhXx",
+    "TOR-02-beIdTso",
+    "TOR-04-PAzJ5Rl",
+    "TOR-04-vLvHbD1",
+    "TOR-04-RGQuJRC"
+   ],
+   "verified": [
+    "TOR-01-gjbVCHn",
+    "TOR-01-15Ha9W0",
+    "TOR-02-LHT4CV6",
+    "TOR-02-Ioz8qju",
+    "TOR-02-u3UOhXx",
+    "TOR-02-beIdTso",
+    "TOR-04-PAzJ5Rl",
+    "TOR-04-vLvHbD1",
+    "TOR-04-RGQuJRC"
+   ],
+   "description": "A comparison against STAR-CCM+ (`docs/product-vision-planning/star-ccm-plus-comparison.md`) found that ConOps Scenario 1 promises things no requirement covered, and two more capabilities were promoted into MVP scope (discovery changelog 2026-11-18-073256). The vision promises boundary-layer feedback before a long mesh run, live force monitoring, and parallel decomposition. This epic delivers them on three screens that already exist.",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-cWg5k62-geometry-mesh-and-run-depth.md",
+   "issue": {
+    "number": 19,
+    "title": "Epic cWg5k62: Geometry, Mesh & Run Depth",
+    "state": "closed",
+    "created": "2026-11-18T07:38:00Z",
+    "closed": "2026-11-19T02:59:53Z",
+    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/19",
+    "milestone": "Phase 2: First Run Pipeline",
+    "labels": []
+   },
+   "prs": [
+    24,
+    35
+   ],
+   "start": "2026-11-17",
+   "end": "2026-11-19"
+  },
+  {
+   "id": "QS1WSmb",
+   "name": "Results Depth \u2014 Derived Fields & Force Breakdown",
+   "phase": "2",
+   "phase_name": "First Solve",
+   "deps": [
+    "jNF7Dy7"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-17",
+   "implemented": "2026-11-18",
+   "completed": "2026-11-18",
+   "requirements": [
+    "TOR-05-qfryvEN",
+    "TOR-05-2qbyXRx"
+   ],
+   "verified": [
+    "TOR-05-qfryvEN",
+    "TOR-05-2qbyXRx"
+   ],
+   "description": "The vision's minimal post-processing scope names \"derived quantities\", and its first goal is force coefficients that match a manual OpenFOAM run. No requirement covered either until the STAR-CCM+ comparison (`docs/product-vision-planning/star-ccm-plus-comparison.md`).",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-QS1WSmb-results-depth.md",
+   "issue": {
+    "number": 20,
+    "title": "Epic QS1WSmb: Results Depth \u2014 Derived Fields & Force Breakdown",
+    "state": "closed",
+    "created": "2026-11-18T07:38:03Z",
+    "closed": "2026-11-18T15:36:32Z",
+    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/20",
+    "milestone": "Phase 2: First Run Pipeline",
+    "labels": []
+   },
+   "prs": [
+    23,
+    36
+   ],
+   "start": "2026-11-17",
+   "end": "2026-11-19"
+  },
+  {
+   "id": "5VCJdAl",
+   "name": "Settings > OpenFOAM \u2014 Choosing the OpenFOAM Installation",
+   "phase": "2",
+   "phase_name": "First Solve",
+   "deps": [
+    "REIorbV",
+    "YptOlU9",
+    "KbcEj8T"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-22",
+   "implemented": "2026-11-22",
+   "completed": "2026-11-22",
+   "requirements": [
+    "TOR-04-pSBKRkN",
+    "TOR-04-bUeOlDv",
+    "TOR-04-YAONFMQ",
+    "TOR-04-Vu65wfm",
+    "TOR-04-N2PnXRl",
+    "TOR-04-ADOwizv",
+    "TOR-04-jhW5K1V",
+    "TOR-04-tELvvgt",
+    "TOR-04-WPrADCJ",
+    "TOR-04-WjjeUwT",
+    "TOR-04-YpbpMsh",
+    "TOR-04-MVwrYN1",
+    "TOR-04-b7idm8a",
+    "TOR-04-xubz6h0",
+    "TOR-04-LbVVre3",
+    "TOR-04-8860YfY",
+    "TOR-04-uNb7Htu",
+    "TOR-04-FYjFDY2",
+    "TOR-04-AIcOrC3",
+    "TOR-04-egM57yq",
+    "TOR-04-b66ezBU",
+    "TOR-04-oIYjuop",
+    "TOR-04-Dlcn7iN",
+    "TOR-04-RwbAli4",
+    "TOR-04-wjEjkTu",
+    "TOR-04-GAvLFt0",
+    "TOR-04-3mOGcaL"
+   ],
+   "verified": [
+    "TOR-04-pSBKRkN",
+    "TOR-04-bUeOlDv",
+    "TOR-04-YAONFMQ",
+    "TOR-04-Vu65wfm",
+    "TOR-04-N2PnXRl",
+    "TOR-04-ADOwizv",
+    "TOR-04-jhW5K1V",
+    "TOR-04-tELvvgt",
+    "TOR-04-WPrADCJ",
+    "TOR-04-WjjeUwT",
+    "TOR-04-YpbpMsh",
+    "TOR-04-MVwrYN1",
+    "TOR-04-b7idm8a",
+    "TOR-04-xubz6h0",
+    "TOR-04-LbVVre3",
+    "TOR-04-8860YfY",
+    "TOR-04-uNb7Htu",
+    "TOR-04-FYjFDY2",
+    "TOR-04-AIcOrC3",
+    "TOR-04-egM57yq",
+    "TOR-04-b66ezBU",
+    "TOR-04-oIYjuop",
+    "TOR-04-Dlcn7iN",
+    "TOR-04-RwbAli4",
+    "TOR-04-wjEjkTu",
+    "TOR-04-GAvLFt0",
+    "TOR-04-3mOGcaL"
+   ],
+   "description": "StokesFOAM can only drive one OpenFOAM installation today: the WSL2 distribution is hard-coded to \"Ubuntu\" and the environment file to OpenFOAM v2406's `etc/bashrc`, and `Wsl2Bridge::with_openfoam_bashrc` is never called. OpenFOAM 11 (RUN-04, issue #37) is therefore unreachable, and every error that tells the user to \"Open Settings > OpenFOAM\" points at a screen that does not exist (issue #48, TOR-01-zunCHHB). This epic adds Settings > OpenFOAM (S-07), which detects the WSL2 distributions and the OpenFOAM v2406 and OpenFOAM 11 installations in them (RUN-03), lets the user choose one \u2014 or add o",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-5VCJdAl-openfoam-settings.md",
+   "issue": null,
+   "prs": [
+    74,
+    78,
+    90
+   ],
+   "start": "2026-11-22",
+   "end": "2026-11-22"
+  },
+  {
+   "id": "wrFr73e",
+   "name": "Mesh Resolution \u2014 Base Cell Size, Surface Levels & Refinement Zones",
+   "phase": "2",
+   "phase_name": "First Solve",
+   "deps": [
+    "REIorbV",
+    "5SBgt9C",
+    "cWg5k62"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-22",
+   "implemented": "2026-11-22",
+   "completed": "2026-11-23",
+   "requirements": [
+    "TOR-02-92ZLqEt",
+    "TOR-02-uCWaKpo",
+    "TOR-02-YcWdTQp",
+    "TOR-02-lPT1Yub",
+    "TOR-02-MJCfHfs",
+    "TOR-02-5mrbAla",
+    "TOR-02-vxorSeC",
+    "TOR-02-EioUsOx",
+    "TOR-02-nR3Jm1M",
+    "TOR-02-JUj2d4X"
+   ],
+   "verified": [
+    "TOR-02-92ZLqEt",
+    "TOR-02-uCWaKpo",
+    "TOR-02-YcWdTQp",
+    "TOR-02-lPT1Yub",
+    "TOR-02-MJCfHfs",
+    "TOR-02-5mrbAla",
+    "TOR-02-vxorSeC",
+    "TOR-02-EioUsOx",
+    "TOR-02-nR3Jm1M",
+    "TOR-02-JUj2d4X"
+   ],
+   "description": "Default meshing never resolves the body (issue #55, P0). `case_writer.rs` builds the background block from a fixed `BACKGROUND_CELLS_PER_AXIS = 20` across the whole domain (cells of about 1550 \u00d7 1005 \u00d7 1005 mm for a 1000 mm wing in a 31-chord domain). It also writes `level (0 0)` for every surface and refinement box. The wing never intersects a cell, and the mesh keeps only the `domain` patch. The quality gate still passes, so Case Setup unlocks with no wall patch to assign. This blocks every downstream on-screen requirement: patch roles, run, post-processing, and GCI.",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-wrFr73e-mesh-resolution.md",
+   "issue": null,
+   "prs": [
+    77,
+    86,
+    188
+   ],
+   "start": "2026-11-22",
+   "end": "2026-11-24"
+  },
+  {
+   "id": "KkBQccl",
+   "name": "Force & Moment References \u2014 Moment Centre, Density, Axes",
+   "phase": "2",
+   "phase_name": "First Solve",
+   "deps": [
+    "OD4mavv",
+    "cWg5k62",
+    "QS1WSmb"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-22",
+   "implemented": "2026-11-22",
+   "completed": "2026-11-23",
+   "requirements": [
+    "TOR-03-U7VCOFp",
+    "TOR-03-N4s1gMg",
+    "TOR-03-Wd0rSt2",
+    "TOR-03-vR41Xtr",
+    "TOR-03-M4puXO2",
+    "TOR-03-CalFuzr",
+    "TOR-03-PgMEjaV",
+    "TOR-03-hwXMIep",
+    "TOR-03-96e74mF",
+    "TOR-05-vVxfHwY",
+    "TOR-05-V23A6L9",
+    "TOR-05-iCIHWPF",
+    "TOR-05-38fDxPS",
+    "TOR-05-OmeMQqU"
+   ],
+   "verified": [
+    "TOR-03-U7VCOFp",
+    "TOR-03-N4s1gMg",
+    "TOR-03-Wd0rSt2",
+    "TOR-03-vR41Xtr",
+    "TOR-03-M4puXO2",
+    "TOR-03-CalFuzr",
+    "TOR-03-PgMEjaV",
+    "TOR-03-hwXMIep",
+    "TOR-03-96e74mF",
+    "TOR-05-vVxfHwY",
+    "TOR-05-V23A6L9",
+    "TOR-05-iCIHWPF",
+    "TOR-05-38fDxPS",
+    "TOR-05-OmeMQqU"
+   ],
+   "description": "Every force and moment StokesFOAM reports today rests on values the user never chose: the moment centre is fixed at (0 0 0) (`dict_writer::MOMENT_CENTRE`), `rhoInf` is 1, drag is +x, lift +y, pitch +z (`DRAG_DIR`, `LIFT_DIR`, `PITCH_AXIS`, `KINEMATIC_RHO_INF` in `crates/case-writer/src/dict_writer.rs`), and the reference length and area are taken in metres even in a millimetre project. These are silent defaults for physical parameters, which the project's numerical rules forbid (issue #39). Worse, OpenFOAM v2406 ignores a `pitchAxis` entry and uses lift \u00d7 drag (= \u2212z for the current axes), so t",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-KkBQccl-force-moment-references.md",
+   "issue": null,
+   "prs": [
+    87,
+    96,
+    189
+   ],
+   "start": "2026-11-22",
+   "end": "2026-11-24"
+  },
+  {
+   "id": "hjPfSiw",
+   "name": "Distance Refinement Shells \u2014 Graded Cell Size Outward from the Surface",
+   "phase": "2",
+   "phase_name": "First Solve",
+   "deps": [
+    "wrFr73e"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-23",
+   "implemented": "2026-11-23",
+   "completed": "2026-11-23",
+   "requirements": [
+    "TOR-02-ejYjM26",
+    "TOR-02-YpaSDLh",
+    "TOR-02-UBV5rQX",
+    "TOR-02-xKYbvAw",
+    "TOR-02-K2a4FJF",
+    "TOR-02-EOJS2ka",
+    "TOR-02-nzsfaB6",
+    "TOR-02-WZVw1wj"
+   ],
+   "verified": [
+    "TOR-02-ejYjM26",
+    "TOR-02-YpaSDLh",
+    "TOR-02-UBV5rQX",
+    "TOR-02-xKYbvAw",
+    "TOR-02-K2a4FJF",
+    "TOR-02-EOJS2ka",
+    "TOR-02-nzsfaB6",
+    "TOR-02-WZVw1wj"
+   ],
+   "description": "MSH-12 (P0): the application builds distance-based refinement shells, each growing outward from a surface at a ratio the user sets, so cell size grades from fine at the body to coarse far away without the user hand-writing snappyHexMesh dictionaries. It was deferred from the mesh resolution epic (issue #55) by PM decision and is planned here from issue #76 and the eight requirements the owner-delegated PM approved.",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-hjPfSiw-distance-refinement-shells.md",
+   "issue": {
+    "number": 76,
+    "title": "Epic hjPfSiw: distance refinement shells (MSH-12)",
+    "state": "closed",
+    "created": "2026-11-22T18:47:59Z",
+    "closed": "2026-11-23T20:36:53Z",
+    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/76",
+    "milestone": "Phase 2: First Run Pipeline",
+    "labels": []
+   },
+   "prs": [
+    159,
+    174
+   ],
+   "start": "2026-11-23",
+   "end": "2026-11-23"
+  },
+  {
+   "id": "l44GpCB",
+   "name": "Reliability: Autosave, Crash Recovery, Project Integrity",
+   "phase": "3",
+   "phase_name": "Reliability & Trust",
+   "deps": [
+    "mVeMcNZ"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-12",
+   "implemented": "2026-11-17",
+   "completed": "2026-11-18",
+   "requirements": [
+    "TOR-08-EV9wIAO",
+    "TOR-08-9pSr1Ek",
+    "TOR-08-jXiRL4l",
+    "TOR-08-LkkHBWw",
+    "TOR-08-YN7t1Kz",
+    "TOR-08-DCa18VD",
+    "TOR-08-4IgNFBl",
+    "TOR-08-HqCeiax"
+   ],
+   "verified": [
+    "TOR-08-EV9wIAO",
+    "TOR-08-9pSr1Ek",
+    "TOR-08-jXiRL4l",
+    "TOR-08-LkkHBWw",
+    "TOR-08-YN7t1Kz",
+    "TOR-08-DCa18VD",
+    "TOR-08-4IgNFBl",
+    "TOR-08-HqCeiax"
+   ],
+   "description": "This epic makes the application safe for real use, independent of which capability the user is in: autosave, crash detection and recovery, atomic writes, undo/redo state integrity, and run locking. It implements ConOps Scenario 2 (\"Recovering From a Crash\") and the plan's stated principle that autosave and atomic writes must exist before the many setup panels do. It only depends on the walking skeleton, so it can be worked in parallel with the Phase 2 capability chain.",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-l44GpCB-reliability.md",
+   "issue": {
+    "number": 7,
+    "title": "Epic l44GpCB: Reliability: Autosave, Crash Recovery, Project Integrity",
+    "state": "closed",
+    "created": "2026-11-13T04:25:18Z",
+    "closed": "2026-11-18T23:39:33Z",
+    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/7",
+    "milestone": "Phase 3: Reliability, History, and Queue",
+    "labels": []
+   },
+   "prs": [
+    13,
+    14,
+    31
+   ],
+   "start": "2026-11-12",
+   "end": "2026-11-19"
+  },
+  {
+   "id": "notBBDU",
+   "name": "Change History & Rollback",
+   "phase": "3",
+   "phase_name": "Reliability & Trust",
+   "deps": [
+    "OD4mavv"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-12",
+   "implemented": "2026-11-17",
+   "completed": "2026-11-18",
+   "requirements": [
+    "TOR-06-euXu5ZG",
+    "TOR-06-4WlJ8AX",
+    "TOR-06-iTPXv3J",
+    "TOR-06-XJQfbcf",
+    "TOR-06-yOALijI",
+    "TOR-06-gIrS165"
+   ],
+   "verified": [
+    "TOR-06-euXu5ZG",
+    "TOR-06-4WlJ8AX",
+    "TOR-06-iTPXv3J",
+    "TOR-06-XJQfbcf",
+    "TOR-06-yOALijI",
+    "TOR-06-gIrS165"
+   ],
+   "description": "This epic records every edit to a case and lets any single one be suppressed and replayed without redoing unrelated work (ConOps Scenario 5) \u2014 including detecting and surfacing a dependency between changes rather than silently breaking one. It introduces the History & Trust screen (S-06), whose base layout (the Change History table) this epic owns; Epic KbcEj8T extends the same screen with the mesh-convergence and credibility-record regions.",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-notBBDU-change-history.md",
+   "issue": {
+    "number": 8,
+    "title": "Epic notBBDU: Change History & Rollback",
+    "state": "closed",
+    "created": "2026-11-13T04:25:20Z",
+    "closed": "2026-11-19T00:18:56Z",
+    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/8",
+    "milestone": "Phase 3: Reliability, History, and Queue",
+    "labels": []
+   },
+   "prs": [
+    22,
+    32
+   ],
+   "start": "2026-11-12",
+   "end": "2026-11-19"
+  },
+  {
+   "id": "KbcEj8T",
+   "name": "Numerical Trust (Mesh Convergence / GCI)",
+   "phase": "3",
+   "phase_name": "Reliability & Trust",
+   "deps": [
+    "notBBDU",
+    "REIorbV",
+    "YptOlU9"
+   ],
+   "status": "Complete",
+   "owner": "BennyGodwinM",
+   "planned": "2026-11-12",
+   "implemented": "2026-11-18",
+   "completed": "2026-11-18",
+   "requirements": [
+    "TOR-07-NFsnsuB",
+    "TOR-07-m4G4lEn",
+    "TOR-07-oj6yD5f",
+    "TOR-07-96GojK7",
+    "TOR-07-6iiNBJ9",
+    "TOR-07-vX3k9qZ"
+   ],
+   "verified": [
+    "TOR-07-NFsnsuB",
+    "TOR-07-m4G4lEn",
+    "TOR-07-oj6yD5f",
+    "TOR-07-96GojK7",
+    "TOR-07-6iiNBJ9",
+    "TOR-07-vX3k9qZ"
+   ],
+   "description": "This epic implements the plan's principle that no result is used without an error estimate: a mesh-convergence/GCI study against a chosen refinement ratio, a Pass/Fail verdict with an asymptotic-range check, and an explicit credibility record (mesh convergence, iterative convergence, code-verification basis, validation basis) that names any missing item rather than omitting it. It implements ConOps Scenario 4 (\"Trusting the Result\").",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-KbcEj8T-numerical-trust.md",
+   "issue": {
+    "number": 9,
+    "title": "Epic KbcEj8T: Numerical Trust / GCI",
+    "state": "closed",
+    "created": "2026-11-13T04:25:22Z",
+    "closed": "2026-11-19T02:45:46Z",
+    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/9",
+    "milestone": "Phase 3: Reliability, History, and Queue",
+    "labels": []
+   },
+   "prs": [
+    25
+   ],
+   "start": "2026-11-12",
+   "end": "2026-11-19"
+  },
+  {
+   "id": "czhzI0d",
+   "name": "Roll Back & Suppress Every Kind of Change",
+   "phase": "3",
+   "phase_name": "Reliability & Trust",
+   "deps": [
+    "notBBDU",
+    "5SBgt9C",
+    "REIorbV",
+    "YptOlU9",
+    "l44GpCB",
+    "KbcEj8T"
+   ],
+   "status": "Not Started",
+   "owner": null,
+   "planned": "2026-11-23",
+   "implemented": null,
+   "completed": null,
+   "requirements": [
+    "TOR-06-emazp5M",
+    "TOR-06-9hxOvqI",
+    "TOR-06-nwapp4B",
+    "TOR-06-q2GCtyK",
+    "TOR-06-sbcGu8z",
+    "TOR-06-tMERj3f",
+    "TOR-06-iTokSQT",
+    "TOR-06-feyOd4Z",
+    "TOR-06-kfpL0JN",
+    "TOR-06-saEGFwr",
+    "TOR-06-cBTXGNl",
+    "TOR-06-xNpQNiR",
+    "TOR-06-rQSTdKm",
+    "TOR-06-0qWIpUu",
+    "TOR-06-qWNiC3n",
+    "TOR-06-7j3FtMm",
+    "TOR-06-CGM1u0g",
+    "TOR-06-EA4pCRv",
+    "TOR-06-xudsVCW",
+    "TOR-06-1nZkFiD"
+   ],
+   "verified": [],
+   "description": "Since #49 the change history records geometry, patch, domain, box, material-point and mesh-setting edits, but suppression only rebuilds Case Setup values, and there is no roll-back at all (PHY-36 to PHY-38, UIX-11). This epic makes every recorded kind suppressible, adds roll-back to any point with undo, and does it the only way that can be exact: a **snapshot of the case after every recorded change**, stored in the project (plain text, large files such as geometry stored once by content hash), replayed from \u2014 never reconstructed from the human-readable history labels, which by design (#49) hol",
+   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-czhzI0d-rollback-and-suppression.md",
+   "issue": null,
+   "prs": [
+    186,
+    196
+   ],
+   "start": "2026-11-23",
+   "end": null
+  }
+ ],
+ "phases": [
+  {
+   "phase": "0",
+   "name": "Toolchain and walking skeleton",
+   "p0": 8,
+   "p1": 2,
+   "p2": 0,
+   "total": 10
+  },
+  {
+   "phase": "1",
+   "name": "Foundation",
+   "p0": 26,
+   "p1": 10,
+   "p2": 0,
+   "total": 36
+  },
+  {
+   "phase": "2",
+   "name": "First run pipeline",
+   "p0": 47,
+   "p1": 4,
+   "p2": 0,
+   "total": 51
+  },
+  {
+   "phase": "3",
+   "name": "Reliability, history, and queue",
+   "p0": 16,
+   "p1": 10,
+   "p2": 0,
+   "total": 26
+  },
+  {
+   "phase": "4",
+   "name": "Solver families",
+   "p0": 19,
+   "p1": 7,
+   "p2": 0,
+   "total": 26
+  },
+  {
+   "phase": "5",
+   "name": "Advanced meshing",
+   "p0": 10,
+   "p1": 11,
+   "p2": 1,
+   "total": 22
+  },
+  {
+   "phase": "6",
+   "name": "Studies and numerical trust",
+   "p0": 20,
+   "p1": 17,
+   "p2": 3,
+   "total": 40
+  },
+  {
+   "phase": "7",
+   "name": "Visualization and post-processing",
+   "p0": 17,
+   "p1": 22,
+   "p2": 3,
+   "total": 42
+  },
+  {
+   "phase": "8a",
+   "name": "Internal flow, subsonic, rotors, scripting, formats, HPC",
+   "p0": 7,
+   "p1": 25,
+   "p2": 6,
+   "total": 38
+  },
+  {
+   "phase": "8b",
+   "name": "Hypersonic, moving bodies, coupling, specialist physics",
+   "p0": 1,
+   "p1": 12,
+   "p2": 9,
+   "total": 22
+  },
+  {
+   "phase": "9",
+   "name": "Release hardening",
+   "p0": 19,
+   "p1": 24,
+   "p2": 8,
+   "total": 51
+  }
+ ],
+ "trace": {
+  "rows": 364,
+  "status": {
+   "Not started": 362,
+   "Passing": 2
+  },
+  "families": {
+   "ADV": {
+    "P1": 26,
+    "P0": 7,
+    "P2": 7
+   },
+   "ARC": {
+    "P0": 7,
+    "P1": 3
+   },
+   "BAS": {
+    "P0": 12,
+    "P1": 4
+   },
+   "GEO": {
+    "P0": 11,
+    "P1": 5,
+    "P2": 1
+   },
+   "INT": {
+    "P0": 8,
+    "P1": 11,
+    "P2": 5
+   },
+   "MON": {
+    "P0": 14,
+    "P1": 8,
+    "P2": 1
+   },
+   "MSH": {
+    "P0": 27,
+    "P1": 15,
+    "P2": 2
+   },
+   "NUM": {
+    "P0": 8,
+    "P1": 9,
+    "P2": 3
+   },
+   "PHY": {
+    "P0": 32,
+    "P1": 9,
+    "P2": 1
+   },
+   "PRJ": {
+    "P0": 6,
+    "P1": 3,
+    "P2": 3
+   },
+   "PST": {
+    "P0": 10,
+    "P1": 5,
+    "P2": 1
+   },
+   "REL": {
+    "P0": 12,
+    "P1": 5
+   },
+   "RUN": {
+    "P0": 10,
+    "P1": 6,
+    "P2": 2
+   },
+   "UIX": {
+    "P0": 14,
+    "P1": 25,
+    "P2": 2
+   },
+   "VER": {
+    "P0": 12,
+    "P1": 10,
+    "P2": 2
+   }
+  }
+ },
+ "milestones": [
+  {
+   "number": 1,
+   "title": "Phase 0: Toolchain and Walking Skeleton",
+   "state": "open",
+   "open": 0,
+   "closed": 0,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/1",
+   "due": null
+  },
+  {
+   "number": 2,
+   "title": "Phase 1: Foundation",
+   "state": "open",
+   "open": 0,
+   "closed": 1,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/2",
+   "due": null
+  },
+  {
+   "number": 3,
+   "title": "Phase 2: First Run Pipeline",
+   "state": "open",
+   "open": 0,
+   "closed": 11,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/3",
+   "due": null
+  },
+  {
+   "number": 4,
+   "title": "Phase 3: Reliability, History, and Queue",
+   "state": "open",
+   "open": 1,
+   "closed": 3,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/4",
+   "due": null
+  },
+  {
+   "number": 5,
+   "title": "Phase 4: Solver Families",
+   "state": "open",
+   "open": 0,
+   "closed": 0,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/5",
+   "due": null
+  },
+  {
+   "number": 6,
+   "title": "Phase 5: Advanced Meshing",
+   "state": "open",
+   "open": 0,
+   "closed": 0,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/6",
+   "due": null
+  },
+  {
+   "number": 7,
+   "title": "Phase 6: Parametric Studies and Numerical Trust",
+   "state": "open",
+   "open": 0,
+   "closed": 0,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/7",
+   "due": null
+  },
+  {
+   "number": 8,
+   "title": "Phase 7: Visualization and Post-Processing",
+   "state": "open",
+   "open": 0,
+   "closed": 0,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/8",
+   "due": null
+  },
+  {
+   "number": 9,
+   "title": "Phase 8a: Internal Flow, Subsonic, Rotors, Integration",
+   "state": "open",
+   "open": 0,
+   "closed": 0,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/9",
+   "due": null
+  },
+  {
+   "number": 10,
+   "title": "Phase 8b: Hypersonic, Moving Bodies, Coupling, Specialist Physics",
+   "state": "open",
+   "open": 0,
+   "closed": 0,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/10",
+   "due": null
+  },
+  {
+   "number": 11,
+   "title": "Phase 9: Release Hardening",
+   "state": "open",
+   "open": 0,
+   "closed": 0,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/11",
+   "due": null
+  }
+ ],
+ "prs": [
+  {
+   "number": 10,
+   "title": "epic(mVeMcNZ): Walking Skeleton",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/10",
+   "created": "2026-11-13T06:03:50Z",
+   "merged": "2026-11-13T06:05:46Z",
+   "closed": "2026-11-13T06:05:46Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-mVeMcNZ-walking-skeleton",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "mVeMcNZ",
+   "landed": "develop"
+  },
+  {
+   "number": 11,
+   "title": "epic(5SBgt9C): Geometry Import & Preparation",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/11",
+   "created": "2026-11-13T15:38:37Z",
+   "merged": "2026-11-17T06:55:02Z",
+   "closed": "2026-11-17T06:55:02Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-5SBgt9C-geometry-import",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "5SBgt9C",
+   "landed": "develop"
+  },
+  {
+   "number": 12,
+   "title": "epic(REIorbV): Mesh Generation & Quality Gate",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/12",
+   "created": "2026-11-17T07:47:23Z",
+   "merged": "2026-11-17T07:48:06Z",
+   "closed": "2026-11-17T07:48:06Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-REIorbV-mesh-generation",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "REIorbV",
+   "landed": "develop"
+  },
+  {
+   "number": 13,
+   "title": "epic(l44GpCB): Reliability - Autosave, Crash Recovery, Project Integrity",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/13",
+   "created": "2026-11-17T08:11:49Z",
+   "merged": "2026-11-17T08:12:06Z",
+   "closed": "2026-11-17T08:12:06Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-l44GpCB-reliability",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "l44GpCB",
+   "landed": "develop"
+  },
+  {
+   "number": 14,
+   "title": "fix(epic-l44GpCB): validate untrusted project state before applying it",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/14",
+   "created": "2026-11-17T08:16:38Z",
+   "merged": "2026-11-17T08:16:53Z",
+   "closed": "2026-11-17T08:16:53Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/l44GpCB-security-review",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "l44GpCB",
+   "landed": "develop"
+  },
+  {
+   "number": 15,
+   "title": "epic(OD4mavv): Case Setup Wizard",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/15",
+   "created": "2026-11-17T15:21:51Z",
+   "merged": "2026-11-17T15:22:03Z",
+   "closed": "2026-11-17T15:22:03Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-OD4mavv-case-setup-wizard",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "OD4mavv",
+   "landed": "develop"
+  },
+  {
+   "number": 16,
+   "title": "epic(YptOlU9): Run Control & Monitoring",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/16",
+   "created": "2026-11-18T05:59:37Z",
+   "merged": "2026-11-18T07:10:08Z",
+   "closed": "2026-11-18T07:10:08Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-YptOlU9-run-control",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "YptOlU9",
+   "landed": "develop"
+  },
+  {
+   "number": 17,
+   "title": "epic(jNF7Dy7): Post-Processing",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/17",
+   "created": "2026-11-18T07:35:31Z",
+   "merged": "2026-11-18T07:43:15Z",
+   "closed": "2026-11-18T07:43:15Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-jNF7Dy7-post-processing",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "jNF7Dy7",
+   "landed": "develop"
+  },
+  {
+   "number": 18,
+   "title": "docs: STAR-CCM+ gap analysis \u2014 11 TORs, 2 epics, vision 1.1",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/18",
+   "created": "2026-11-18T07:37:35Z",
+   "merged": "2026-11-18T07:43:08Z",
+   "closed": "2026-11-18T07:43:08Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/star-ccm-gap-analysis",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "docs",
+   "landed": "develop"
+  },
+  {
+   "number": 21,
+   "title": "docs: stop citing superseded TOR-01-C1IHBpC",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/21",
+   "created": "2026-11-18T07:40:59Z",
+   "merged": "2026-11-18T07:42:48Z",
+   "closed": "2026-11-18T07:42:48Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/design-notes-stale-tor-citation",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "landed": "develop"
+  },
+  {
+   "number": 22,
+   "title": "Epic notBBDU: Change History & Rollback",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/22",
+   "created": "2026-11-18T14:28:56Z",
+   "merged": "2026-11-18T14:56:43Z",
+   "closed": "2026-11-18T14:56:43Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-notBBDU-change-history",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "notBBDU",
+   "landed": "develop"
+  },
+  {
+   "number": 23,
+   "title": "epic(QS1WSmb): Results Depth \u2014 Derived Fields & Force Breakdown",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/23",
+   "created": "2026-11-18T15:02:11Z",
+   "merged": "2026-11-18T15:36:30Z",
+   "closed": "2026-11-18T15:36:30Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-QS1WSmb-results-depth",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "QS1WSmb",
+   "landed": "develop"
+  },
+  {
+   "number": 24,
+   "title": "epic(cWg5k62): Geometry, Mesh & Run Depth",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/24",
+   "created": "2026-11-18T15:16:49Z",
+   "merged": "2026-11-18T15:50:11Z",
+   "closed": "2026-11-18T15:50:12Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-cWg5k62-geometry-mesh-and-run-depth",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "cWg5k62",
+   "landed": "develop"
+  },
+  {
+   "number": 25,
+   "title": "epic(KbcEj8T): Numerical Trust (Mesh Convergence / GCI)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/25",
+   "created": "2026-11-18T20:00:02Z",
+   "merged": "2026-11-19T02:45:18Z",
+   "closed": "2026-11-19T02:45:18Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-KbcEj8T-numerical-trust",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "KbcEj8T",
+   "landed": "develop"
+  },
+  {
+   "number": 26,
+   "title": "fix(convergence-study): prepare study meshes off the UI thread",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/26",
+   "created": "2026-11-18T22:15:09Z",
+   "merged": "2026-11-19T02:45:00Z",
+   "closed": "2026-11-19T02:45:00Z",
+   "draft": false,
+   "base": "feature/epic-KbcEj8T-numerical-trust",
+   "head": "hotfix/convergence-study-prepare-off-ui-thread",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "landed": "feature/epic-KbcEj8T-numerical-trust"
+  },
+  {
+   "number": 27,
+   "title": "epic(REIorbV): Mesh Generation & Quality Gate",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/27",
+   "created": "2026-11-18T22:20:15Z",
+   "merged": "2026-11-19T04:23:34Z",
+   "closed": "2026-11-19T04:23:34Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-REIorbV-mesh-generation",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "REIorbV",
+   "landed": "develop"
+  },
+  {
+   "number": 28,
+   "title": "docs: LaTeX user, reference, theory and developer manual",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/28",
+   "created": "2026-11-18T22:48:20Z",
+   "merged": null,
+   "closed": "2026-11-23T05:43:02Z",
+   "draft": true,
+   "base": "develop",
+   "head": "docs/stokesfoam-manual",
+   "author": "BennyGodwinM",
+   "state": "closed",
+   "kind": "docs",
+   "landed": null
+  },
+  {
+   "number": 29,
+   "title": "epic(OD4mavv): Case Setup Wizard",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/29",
+   "created": "2026-11-18T22:57:43Z",
+   "merged": "2026-11-19T04:23:56Z",
+   "closed": "2026-11-19T04:23:56Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-OD4mavv-case-setup-wizard",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "OD4mavv",
+   "landed": "develop"
+  },
+  {
+   "number": 30,
+   "title": "fix: write the material point as locationInMesh and keep pre-#24 projects loadable",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/30",
+   "created": "2026-11-18T23:06:27Z",
+   "merged": null,
+   "closed": "2026-11-23T05:56:32Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/material-point-location-in-mesh",
+   "author": "BennyGodwinM",
+   "state": "closed",
+   "kind": "hotfix",
+   "landed": null
+  },
+  {
+   "number": 31,
+   "title": "epic(l44GpCB): Reliability: Autosave, Crash Recovery, Project Integrity",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/31",
+   "created": "2026-11-18T23:39:28Z",
+   "merged": "2026-11-19T04:24:16Z",
+   "closed": "2026-11-19T04:24:16Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-l44GpCB-reliability",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "l44GpCB",
+   "landed": "develop"
+  },
+  {
+   "number": 32,
+   "title": "epic(notBBDU): Change History & Rollback",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/32",
+   "created": "2026-11-19T00:18:53Z",
+   "merged": "2026-11-19T04:24:37Z",
+   "closed": "2026-11-19T04:24:37Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-notBBDU-change-history",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "notBBDU",
+   "landed": "develop"
+  },
+  {
+   "number": 33,
+   "title": "epic(YptOlU9): Run Control & Monitoring",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/33",
+   "created": "2026-11-19T01:00:47Z",
+   "merged": "2026-11-19T04:24:57Z",
+   "closed": "2026-11-19T04:24:57Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-YptOlU9-run-control",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "YptOlU9",
+   "landed": "develop"
+  },
+  {
+   "number": 34,
+   "title": "epic(jNF7Dy7): Post-Processing",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/34",
+   "created": "2026-11-19T01:38:29Z",
+   "merged": "2026-11-19T04:25:18Z",
+   "closed": "2026-11-19T04:25:18Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-jNF7Dy7-post-processing",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "jNF7Dy7",
+   "landed": "develop"
+  },
+  {
+   "number": 35,
+   "title": "epic(cWg5k62): Geometry, Mesh & Run Depth",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/35",
+   "created": "2026-11-19T02:59:49Z",
+   "merged": "2026-11-19T07:25:04Z",
+   "closed": "2026-11-19T07:25:04Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-cWg5k62-geometry-mesh-and-run-depth",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "cWg5k62",
+   "landed": "develop"
+  },
+  {
+   "number": 36,
+   "title": "epic(QS1WSmb): Results Depth \u2014 Derived Fields & Force Breakdown",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/36",
+   "created": "2026-11-19T04:10:03Z",
+   "merged": "2026-11-19T07:29:44Z",
+   "closed": "2026-11-19T07:29:44Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-QS1WSmb-results-depth",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "QS1WSmb",
+   "landed": "develop"
+  },
+  {
+   "number": 45,
+   "title": "fix(cli): absolute case paths for relative sweeps; name invalid options; name missing OpenFOAM",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/45",
+   "created": "2026-11-19T07:44:12Z",
+   "merged": "2026-11-19T15:45:18Z",
+   "closed": "2026-11-19T15:45:18Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/cli-run-validation",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "landed": "develop"
+  },
+  {
+   "number": 56,
+   "title": "fix: write minimal fvSchemes and fvSolution for meshing so snappyHexMesh runs",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/56",
+   "created": "2026-11-19T15:39:43Z",
+   "merged": "2026-11-19T16:06:51Z",
+   "closed": "2026-11-19T16:06:51Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-54-meshing-fvschemes-fvsolution",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 54,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 58,
+   "title": "fix: readable selected items \u2014 selection fill is a tint, text stays accent",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/58",
+   "created": "2026-11-22T07:54:15Z",
+   "merged": "2026-11-22T08:29:13Z",
+   "closed": "2026-11-22T08:29:13Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-47-selected-text-contrast",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 47,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 59,
+   "title": "fix: write the meshing case in metres for mm and inch projects",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/59",
+   "created": "2026-11-22T08:21:46Z",
+   "merged": "2026-11-22T08:46:02Z",
+   "closed": "2026-11-22T08:46:02Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-38-mm-inch-case-si",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 38,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 60,
+   "title": "fix: route File > Quit through the same clean-exit path as File > Close",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/60",
+   "created": "2026-11-22T08:28:50Z",
+   "merged": "2026-11-22T10:04:08Z",
+   "closed": "2026-11-22T10:04:08Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-50-file-quit-does-nothing",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 50,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 61,
+   "title": "docs(requirements): force and moment reference TORs (PHY-20, PST-08) for #39",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/61",
+   "created": "2026-11-22T08:34:23Z",
+   "merged": "2026-11-22T21:18:59Z",
+   "closed": "2026-11-22T21:18:59Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/issue-39-force-reference-inputs",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "docs",
+   "issue": 39,
+   "milestone": "Phase 2: First Run Pipeline",
+   "landed": "develop"
+  },
+  {
+   "number": 64,
+   "title": "fix: persist window placement and the last project so relaunch and crash recovery work",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/64",
+   "created": "2026-11-22T08:55:11Z",
+   "merged": "2026-11-22T09:51:49Z",
+   "closed": "2026-11-22T09:51:49Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-46-window-state-persistence",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 46,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 67,
+   "title": "fix: closing a minimized window (taskbar Close, Alt+F4) exits at once",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/67",
+   "created": "2026-11-22T10:01:00Z",
+   "merged": "2026-11-22T10:30:32Z",
+   "closed": "2026-11-22T10:30:32Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-66-close-while-minimized",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 66,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 68,
+   "title": "fix: restore window size at the same apparent size across DPI scales",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/68",
+   "created": "2026-11-22T10:13:07Z",
+   "merged": "2026-11-22T10:50:42Z",
+   "closed": "2026-11-22T10:50:42Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-65-mixed-dpi-restore",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 65,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 71,
+   "title": "fix: keep the window's client area at least 1024x768, menu bar included",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/71",
+   "created": "2026-11-22T10:34:40Z",
+   "merged": "2026-11-22T11:03:04Z",
+   "closed": "2026-11-22T11:03:04Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-70-first-launch-min-size",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 70,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 72,
+   "title": "docs(requirements): OpenFOAM installation choice TORs (RUN-03, RUN-04, BAS-12) for #48",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/72",
+   "created": "2026-11-22T10:58:48Z",
+   "merged": "2026-11-22T11:22:51Z",
+   "closed": "2026-11-22T11:22:51Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/issue-48-openfoam-settings-reqs",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "docs",
+   "issue": 48,
+   "milestone": "Phase 2: First Run Pipeline",
+   "landed": "develop"
+  },
+  {
+   "number": 74,
+   "title": "docs(plan): add epic 5VCJdAl \u2014 Settings > OpenFOAM (choosing the OpenFOAM installation)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/74",
+   "created": "2026-11-22T11:26:00Z",
+   "merged": "2026-11-22T11:26:37Z",
+   "closed": "2026-11-22T11:26:37Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/add-openfoam-settings",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "5VCJdAl",
+   "landed": "develop"
+  },
+  {
+   "number": 75,
+   "title": "docs(requirements): mesh resolution TORs for #55 (MSH-09/10/12 + 0-face gate)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/75",
+   "created": "2026-11-22T18:41:16Z",
+   "merged": "2026-11-22T19:00:22Z",
+   "closed": "2026-11-22T19:00:22Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/issue-55-mesh-refinement",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "docs",
+   "issue": 55,
+   "milestone": "Phase 2: First Run Pipeline",
+   "landed": "develop"
+  },
+  {
+   "number": 77,
+   "title": "docs(plan): add epic wrFr73e \u2014 mesh resolution (#55)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/77",
+   "created": "2026-11-22T19:04:27Z",
+   "merged": "2026-11-22T19:04:52Z",
+   "closed": "2026-11-22T19:04:52Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/add-mesh-resolution",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "wrFr73e",
+   "landed": "develop"
+  },
+  {
+   "number": 78,
+   "title": "Epic 5VCJdAl part A: Settings > OpenFOAM and the chosen installation everywhere",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/78",
+   "created": "2026-11-22T19:47:28Z",
+   "merged": "2026-11-22T21:21:40Z",
+   "closed": "2026-11-22T21:21:40Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-5VCJdAl-openfoam-settings-part-a",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "5VCJdAl",
+   "landed": "develop"
+  },
+  {
+   "number": 85,
+   "title": "docs(requirements): TOR-04-3mOGcaL headless pitzDaily on both OpenFOAM lines",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/85",
+   "created": "2026-11-22T21:15:04Z",
+   "merged": "2026-11-22T21:36:13Z",
+   "closed": "2026-11-22T21:36:13Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/headless-pitzdaily-tor",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "docs",
+   "landed": "develop"
+  },
+  {
+   "number": 86,
+   "title": "feat(epic-wrFr73e): mesh resolution \u2014 base cell size, surface levels, zones, Named patches gate (#55)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/86",
+   "created": "2026-11-22T21:15:37Z",
+   "merged": "2026-11-23T02:02:27Z",
+   "closed": "2026-11-23T02:02:27Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-wrFr73e-mesh-resolution",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "wrFr73e",
+   "landed": "develop"
+  },
+  {
+   "number": 87,
+   "title": "docs(plan): add epic KkBQccl \u2014 Force & Moment References (#39, #63)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/87",
+   "created": "2026-11-22T21:21:14Z",
+   "merged": "2026-11-22T21:22:36Z",
+   "closed": "2026-11-22T21:22:36Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/add-force-moment-references",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "KkBQccl",
+   "landed": "develop"
+  },
+  {
+   "number": 88,
+   "title": "ci: cut Actions minutes (skip docs, drop develop push, cancel stale, cache)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/88",
+   "created": "2026-11-22T21:25:22Z",
+   "merged": "2026-11-22T21:41:51Z",
+   "closed": "2026-11-22T21:41:51Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/ci-minutes-budget",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "landed": "develop"
+  },
+  {
+   "number": 90,
+   "title": "Epic 5VCJdAl part B: headless --openfoam, headless meshing, review follow-ups",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/90",
+   "created": "2026-11-22T21:41:56Z",
+   "merged": "2026-11-22T22:43:59Z",
+   "closed": "2026-11-22T22:43:59Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-5VCJdAl-openfoam-settings",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "5VCJdAl",
+   "landed": "develop"
+  },
+  {
+   "number": 96,
+   "title": "feat(epic-KkBQccl): force & moment references \u2014 moment centre, density, axes (#39, #63)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/96",
+   "created": "2026-11-22T22:53:48Z",
+   "merged": "2026-11-22T23:19:50Z",
+   "closed": "2026-11-22T23:19:50Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-KkBQccl-force-moment-references",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "KkBQccl",
+   "landed": "develop"
+  },
+  {
+   "number": 99,
+   "title": "epic(5VCJdAl): Settings > OpenFOAM \u2014 Choosing the OpenFOAM Installation",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/99",
+   "created": "2026-11-23T01:21:35Z",
+   "merged": "2026-11-23T01:22:22Z",
+   "closed": "2026-11-23T01:22:23Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/wrapup-epic-5VCJdAl",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "docs",
+   "landed": "develop"
+  },
+  {
+   "number": 102,
+   "title": "fix: mesh serially on 1 core instead of mpirun -np 1 snappyHexMesh -parallel (#80)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/102",
+   "created": "2026-11-23T03:17:06Z",
+   "merged": "2026-11-23T03:29:28Z",
+   "closed": "2026-11-23T03:29:28Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-80-one-core-mesh-serial",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 80,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 103,
+   "title": "test: OF11 parallel mesh reaches the case root (#95); #102 review nits",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/103",
+   "created": "2026-11-23T04:04:48Z",
+   "merged": "2026-11-23T04:08:53Z",
+   "closed": "2026-11-23T04:08:53Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-95-of11-parallel-mesh-reaches-root",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 95,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 104,
+   "title": "fix: refusal banner clears as soon as an OpenFOAM installation is chosen (#98)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/104",
+   "created": "2026-11-23T04:42:26Z",
+   "merged": "2026-11-23T07:16:47Z",
+   "closed": "2026-11-23T07:16:47Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-98-refusal-clears-on-install-choice",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 98,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 105,
+   "title": "fix: force-monitoring off edge cases \u2014 safe writePrecision restore, orphaned <patch>_forces (#97)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/105",
+   "created": "2026-11-23T04:43:22Z",
+   "merged": "2026-11-23T05:15:42Z",
+   "closed": "2026-11-23T05:15:42Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-97-force-monitoring-off-edge-cases",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 97,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 106,
+   "title": "fix: headless sweep meshes blockMesh-only cases before solving (#94)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/106",
+   "created": "2026-11-23T04:50:37Z",
+   "merged": "2026-11-23T07:00:01Z",
+   "closed": "2026-11-23T07:00:01Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-94-blockmesh-only-cases-meshed",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 94,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 107,
+   "title": "fix: credibility record's mesh-convergence item is tied to the selected run (#40)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/107",
+   "created": "2026-11-23T04:54:42Z",
+   "merged": "2026-11-23T05:53:12Z",
+   "closed": "2026-11-23T05:53:12Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-40-credibility-mesh-convergence-run",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 40,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 109,
+   "title": "fix: reconstruct only the latest/new times after a parallel solve; S-04 shows the stage (#84)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/109",
+   "created": "2026-11-23T05:17:48Z",
+   "merged": "2026-11-23T07:39:28Z",
+   "closed": "2026-11-23T07:39:28Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-84-reconstruct-only-new-times",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 84,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 111,
+   "title": "fix: Mesh Check gate ignores -allGeometry advisory checks (#81)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/111",
+   "created": "2026-11-23T05:24:09Z",
+   "merged": "2026-11-23T07:28:51Z",
+   "closed": "2026-11-23T07:28:51Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-81-allgeometry-gate",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 81,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 114,
+   "title": "test: deterministic native-menu tests \u2014 read labels into owned buffers (#91)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/114",
+   "created": "2026-11-23T05:50:06Z",
+   "merged": "2026-11-23T06:08:42Z",
+   "closed": "2026-11-23T06:08:42Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-91-native-menu-test-flake",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 91,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 116,
+   "title": "fix: numerical-trust study writes INFO/WARN/ERROR log lines (#42)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/116",
+   "created": "2026-11-23T05:52:04Z",
+   "merged": "2026-11-23T06:34:25Z",
+   "closed": "2026-11-23T06:34:25Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-42-numerical-trust-logging",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 42,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 117,
+   "title": "fix: projects saved before layer coverage was persisted load again (from #30)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/117",
+   "created": "2026-11-23T05:56:30Z",
+   "merged": "2026-11-23T05:58:22Z",
+   "closed": "2026-11-23T05:58:22Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/legacy-project-layer-coverage",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "landed": "develop"
+  },
+  {
+   "number": 119,
+   "title": "fix: convergence study supports 2D cases (#41)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/119",
+   "created": "2026-11-23T06:10:45Z",
+   "merged": "2026-11-23T06:16:05Z",
+   "closed": "2026-11-23T06:16:05Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-41-convergence-study-2d",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 41,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 120,
+   "title": "fix: UI polish from the on-screen pass (#53)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/120",
+   "created": "2026-11-23T06:23:31Z",
+   "merged": "2026-11-23T06:31:51Z",
+   "closed": "2026-11-23T06:31:51Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-53-ui-polish",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 53,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 126,
+   "title": "fix: Undo/Redo keeps case files on disk consistent, or refuses with a named reason (#57)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/126",
+   "created": "2026-11-23T06:36:21Z",
+   "merged": "2026-11-23T08:34:09Z",
+   "closed": "2026-11-23T08:34:10Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-57-undo-keeps-case-files-consistent",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 57,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 127,
+   "title": "fix: force-monitoring edge cases \u2014 owner-marker precedence, single-word $ restore, trailing entries (#108)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/127",
+   "created": "2026-11-23T06:42:40Z",
+   "merged": "2026-11-23T06:47:53Z",
+   "closed": "2026-11-23T06:47:53Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-108-force-monitoring-edge-cases",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 108,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 128,
+   "title": "fix: change history records geometry, mesh and setup edits, not only Case Setup (#49)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/128",
+   "created": "2026-11-23T06:49:15Z",
+   "merged": "2026-11-23T11:01:58Z",
+   "closed": "2026-11-23T11:01:59Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-49-change-history-all-edits",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 49,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 129,
+   "title": "fix: headless sweep splits cores across concurrent cases instead of oversubscribing (#93)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/129",
+   "created": "2026-11-23T07:07:58Z",
+   "merged": "2026-11-23T07:18:12Z",
+   "closed": "2026-11-23T07:18:12Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-93-sweep-mesh-core-split",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 93,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 131,
+   "title": "fix: Add Refinement Box encloses fluid around and behind the body (#83)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/131",
+   "created": "2026-11-23T07:08:57Z",
+   "merged": "2026-11-23T08:53:24Z",
+   "closed": "2026-11-23T08:53:25Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-83-refinement-box-encloses-fluid",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 83,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 132,
+   "title": "fix: Mesh Workspace refreshes refinement-box bounds when a box is moved or resized (#100)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/132",
+   "created": "2026-11-23T07:09:03Z",
+   "merged": "2026-11-23T07:23:56Z",
+   "closed": "2026-11-23T07:23:57Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-100-stale-box-bounds",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 100,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 133,
+   "title": "docs(requirements): TORs for About GPL notice, theme/units/autosave settings, dock layout restore (#52, #73, #124)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/133",
+   "created": "2026-11-23T07:35:43Z",
+   "merged": "2026-11-23T08:11:52Z",
+   "closed": "2026-11-23T08:11:52Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/about-settings-layout-tors",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "docs",
+   "landed": "develop"
+  },
+  {
+   "number": 135,
+   "title": "test: deterministic 2D study test; quote-aware writePrecision split (#127 follow-ups)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/135",
+   "created": "2026-11-23T07:49:56Z",
+   "merged": "2026-11-23T08:25:57Z",
+   "closed": "2026-11-23T08:25:57Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/flaky-2d-study-test",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "landed": "develop"
+  },
+  {
+   "number": 136,
+   "title": "test: flush the project writer before deleting the test folder",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/136",
+   "created": "2026-11-23T07:49:58Z",
+   "merged": "2026-11-23T08:26:10Z",
+   "closed": "2026-11-23T08:26:10Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/flaky-background-save-test",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "landed": "develop"
+  },
+  {
+   "number": 139,
+   "title": "fix: parallel solve after a parallel mesh decomposes cleanly; resume and re-run too (#79)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/139",
+   "created": "2026-11-23T08:33:40Z",
+   "merged": "2026-11-23T10:48:17Z",
+   "closed": "2026-11-23T10:48:17Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-79-parallel-solve-after-parallel-mesh",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 79,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 140,
+   "title": "fix: headless sweep stops a hung case at a timeout or on Ctrl+C (#92)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/140",
+   "created": "2026-11-23T08:33:42Z",
+   "merged": "2026-11-23T09:22:07Z",
+   "closed": "2026-11-23T09:22:07Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-92-headless-timeout-ctrl-c",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 92,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 142,
+   "title": "docs(requirements): TOR-04-S1KOUGW superseded by TOR-04-dOtQK8Z \u2014 headless exit 0/1/2 (CR-hK3vYm9)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/142",
+   "created": "2026-11-23T08:39:13Z",
+   "merged": "2026-11-23T08:39:18Z",
+   "closed": "2026-11-23T08:39:18Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/tor-04-s1kougw-exit-codes",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "docs",
+   "landed": "develop"
+  },
+  {
+   "number": 143,
+   "title": "test: recover-prompt timing asserts the app's own startup, not the harness (#130)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/143",
+   "created": "2026-11-23T08:48:08Z",
+   "merged": "2026-11-23T09:00:08Z",
+   "closed": "2026-11-23T09:00:08Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-130-recover-prompt-timing",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 130,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 145,
+   "title": "docs(requirements): supersede TOR-01-gjbVCHn \u2192 TOR-01-puC1MPt (CR-BPGlP17, issue #44)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/145",
+   "created": "2026-11-23T08:56:34Z",
+   "merged": "2026-11-23T08:56:38Z",
+   "closed": "2026-11-23T08:56:38Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/amend-tor-01-gjbvchn",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "docs",
+   "landed": "develop"
+  },
+  {
+   "number": 147,
+   "title": "fix: New Project switches projects properly and never overwrites an existing one (#138)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/147",
+   "created": "2026-11-23T09:09:05Z",
+   "merged": "2026-11-23T09:17:14Z",
+   "closed": "2026-11-23T09:17:14Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-138-new-project-switches-project",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 138,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 148,
+   "title": "fix: Wrap Surface makes one outer shell; reports both deviation directions (#44, TOR-01-puC1MPt)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/148",
+   "created": "2026-11-23T09:15:59Z",
+   "merged": "2026-11-23T09:42:38Z",
+   "closed": "2026-11-23T09:42:39Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-44-wrap-single-shell",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 44,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 150,
+   "title": "fix: pre-SI mm/inch cases explain Suggested Fix and missing blockMeshDict; wrap units via LengthUnit (#62)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/150",
+   "created": "2026-11-23T09:51:24Z",
+   "merged": "2026-11-23T09:59:50Z",
+   "closed": "2026-11-23T09:59:50Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-62-pre-si-mm-inch-messages",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 62,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 152,
+   "title": "fix: failed-cell highlighting reads binary-format meshes (#112)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/152",
+   "created": "2026-11-23T10:16:22Z",
+   "merged": "2026-11-23T11:13:57Z",
+   "closed": "2026-11-23T11:13:57Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-112-binary-polymesh-highlight",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 112,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 154,
+   "title": "fix: UI polish follow-ups from #120/#104/#131 reviews (#125)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/154",
+   "created": "2026-11-23T10:17:53Z",
+   "merged": "2026-11-23T10:38:42Z",
+   "closed": "2026-11-23T10:38:42Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-125-ui-polish-followups",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 125,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 157,
+   "title": "feat: About dialog shows the OpenFOAM GPL notice (#52, TOR-01-RtqU4xu)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/157",
+   "created": "2026-11-23T11:19:23Z",
+   "merged": "2026-11-23T11:34:19Z",
+   "closed": "2026-11-23T11:34:19Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-52-about-openfoam-notice",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 52,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 158,
+   "title": "docs(requirements): add distance refinement shells TORs (MSH-12, issue #76)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/158",
+   "created": "2026-11-23T11:27:56Z",
+   "merged": "2026-11-23T11:28:34Z",
+   "closed": "2026-11-23T11:28:34Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/msh-12-distance-shells",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "docs",
+   "landed": "develop"
+  },
+  {
+   "number": 159,
+   "title": "docs(plan): epic hjPfSiw \u2014 distance refinement shells (#76)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/159",
+   "created": "2026-11-23T11:30:54Z",
+   "merged": "2026-11-23T11:30:59Z",
+   "closed": "2026-11-23T11:30:59Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/add-distance-refinement-shells",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "hjPfSiw",
+   "landed": "develop"
+  },
+  {
+   "number": 160,
+   "title": "fix: second launch only treats its own instance's ack as 'focused' (#155)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/160",
+   "created": "2026-11-23T11:31:53Z",
+   "merged": "2026-11-23T12:02:38Z",
+   "closed": "2026-11-23T12:02:38Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-155-single-instance-ack",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 155,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 162,
+   "title": "feat: Settings > General \u2014 theme, default unit, autosave interval (#73)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/162",
+   "created": "2026-11-23T11:42:33Z",
+   "merged": "2026-11-23T12:30:58Z",
+   "closed": "2026-11-23T12:30:58Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-73-settings-general",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 73,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 164,
+   "title": "docs(requirements): supersede TOR-01-RtqU4xu \u2192 TOR-01-6mzIe5M \u2014 GPL v3 or later (CR-LJln8Kn, #161)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/164",
+   "created": "2026-11-23T12:03:15Z",
+   "merged": "2026-11-23T12:03:19Z",
+   "closed": "2026-11-23T12:03:19Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/amend-tor-01-rtqu4xu",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "docs",
+   "landed": "develop"
+  },
+  {
+   "number": 165,
+   "title": "fix: About says GPL v3 or later and credits the OpenFOAM trademark (#161)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/165",
+   "created": "2026-11-23T12:03:24Z",
+   "merged": "2026-11-23T12:03:47Z",
+   "closed": "2026-11-23T12:03:47Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/about-notice-gpl-or-later-trademark",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "landed": "develop"
+  },
+  {
+   "number": 166,
+   "title": "fix: Post-Processing reads binary-format meshes and fields; named refusal for compressed (#153)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/166",
+   "created": "2026-11-23T12:17:59Z",
+   "merged": "2026-11-23T12:52:33Z",
+   "closed": "2026-11-23T12:52:33Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-153-postprocessing-binary",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 153,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 168,
+   "title": "feat: restore the docking layout on relaunch (#124, TOR-01-2br2JLj)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/168",
+   "created": "2026-11-23T12:51:58Z",
+   "merged": "2026-11-23T13:46:32Z",
+   "closed": "2026-11-23T13:46:32Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-124-dock-layout-restore",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 124,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 169,
+   "title": "fix: Stop waits for the solver/mesher to exit; post-processing treats marked times as incomplete (#101, #134)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/169",
+   "created": "2026-11-23T13:18:02Z",
+   "merged": "2026-11-24T02:51:35Z",
+   "closed": "2026-11-24T02:51:36Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-101-stop-waits-for-solver-exit",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 101,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 170,
+   "title": "fix: case-relative file errors with cause and next action; typed post-processing error kinds (#151)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/170",
+   "created": "2026-11-23T13:26:14Z",
+   "merged": "2026-11-23T13:51:01Z",
+   "closed": "2026-11-23T13:51:01Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-151-case-relative-errors",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 151,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 171,
+   "title": "fix: box-select near a dock edge no longer resizes the panels (#123)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/171",
+   "created": "2026-11-23T13:44:47Z",
+   "merged": "2026-11-23T19:58:29Z",
+   "closed": "2026-11-23T19:58:29Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-123-box-select-dock-edge",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 123,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 172,
+   "title": "fix: project switch keeps every project's files intact (#149)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/172",
+   "created": "2026-11-23T17:19:30Z",
+   "merged": "2026-11-23T22:12:55Z",
+   "closed": "2026-11-23T22:12:55Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-149-project-switch-integrity",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 149,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 173,
+   "title": "fix: every user-facing error names the file without a full path, plus the next action (#151 part 2)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/173",
+   "created": "2026-11-23T17:19:33Z",
+   "merged": "2026-11-23T18:33:14Z",
+   "closed": "2026-11-23T18:33:14Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-151-error-paths-rest",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 151,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 174,
+   "title": "feat: Epic hjPfSiw \u2014 distance refinement shells (MSH-12, #76)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/174",
+   "created": "2026-11-23T17:19:36Z",
+   "merged": "2026-11-23T20:36:51Z",
+   "closed": "2026-11-23T20:36:51Z",
+   "draft": false,
+   "base": "develop",
+   "head": "feature/epic-hjPfSiw-distance-refinement-shells",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "hjPfSiw",
+   "landed": "develop"
+  },
+  {
+   "number": 178,
+   "title": "fix: a slow local client can no longer hold the single-instance listener (#163)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/178",
+   "created": "2026-11-23T19:28:02Z",
+   "merged": "2026-11-23T20:22:12Z",
+   "closed": "2026-11-23T20:22:13Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-163-single-instance-read-deadline",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 163,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 179,
+   "title": "test: system-level check that the recover prompt appears within 3 s of launch (#146)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/179",
+   "created": "2026-11-23T20:37:53Z",
+   "merged": "2026-11-23T21:19:05Z",
+   "closed": "2026-11-23T21:19:05Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-146-recover-prompt-system-check",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 146,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 180,
+   "title": "test: golden old-format project files guard every saved-format change (#118)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/180",
+   "created": "2026-11-23T21:25:46Z",
+   "merged": "2026-11-23T23:59:50Z",
+   "closed": "2026-11-23T23:59:50Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-118-golden-old-project",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 118,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 182,
+   "title": "keyboard: disabled controls no longer end the Tab order; gutters reachable (#177)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/182",
+   "created": "2026-11-23T21:44:43Z",
+   "merged": "2026-11-23T22:55:36Z",
+   "closed": "2026-11-23T22:55:36Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-177-keyboard-reachable-gutters",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 177,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 184,
+   "title": "fix: focus lands on the open tab after a confirmed discard (#183)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/184",
+   "created": "2026-11-23T23:09:25Z",
+   "merged": "2026-11-23T23:18:11Z",
+   "closed": "2026-11-23T23:18:11Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-183-focus-after-discard",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 183,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 185,
+   "title": "docs(requirements): rollback and suppression TORs for #156",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/185",
+   "created": "2026-11-23T23:19:22Z",
+   "merged": "2026-11-23T23:19:26Z",
+   "closed": "2026-11-23T23:19:27Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/issue-156-suppress-rollback-tors",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "docs",
+   "issue": 156,
+   "milestone": "Phase 3: Reliability, History, and Queue",
+   "landed": "develop"
+  },
+  {
+   "number": 186,
+   "title": "docs(plan): Epic czhzI0d \u2014 roll back and suppress every kind of change (#156)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/186",
+   "created": "2026-11-23T23:23:36Z",
+   "merged": "2026-11-23T23:23:43Z",
+   "closed": "2026-11-23T23:23:43Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/epic-156-suppress-rollback",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "czhzI0d",
+   "landed": "develop"
+  },
+  {
+   "number": 188,
+   "title": "docs: wrap up epic wrFr73e (mesh resolution) \u2014 10/10 TOR PASS",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/188",
+   "created": "2026-11-24T00:31:31Z",
+   "merged": "2026-11-24T00:31:37Z",
+   "closed": "2026-11-24T00:31:37Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/wrapup-epic-wrFr73e",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "wrFr73e",
+   "landed": "develop"
+  },
+  {
+   "number": 189,
+   "title": "docs: wrap up epic KkBQccl (force references) \u2014 14/14 TOR PASS",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/189",
+   "created": "2026-11-24T00:31:45Z",
+   "merged": "2026-11-24T00:31:49Z",
+   "closed": "2026-11-24T00:31:49Z",
+   "draft": false,
+   "base": "develop",
+   "head": "docs/wrapup-epic-KkBQccl-verify",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "KkBQccl",
+   "landed": "develop"
+  },
+  {
+   "number": 191,
+   "title": "test: schema guard covers every data variant, value kinds, aliases and hand-written Serialize (#187)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/191",
+   "created": "2026-11-24T00:34:27Z",
+   "merged": "2026-11-24T00:47:58Z",
+   "closed": "2026-11-24T00:47:58Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-187-schema-guard-followups",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 187,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 192,
+   "title": "test: load-proof gates \u2014 assert progress and bytes, not wall-clock (#144, #175)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/192",
+   "created": "2026-11-24T01:08:15Z",
+   "merged": "2026-11-24T02:06:42Z",
+   "closed": "2026-11-24T02:06:43Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/issue-144-wallclock-flakes",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "issue": 144,
+   "milestone": null,
+   "landed": "develop"
+  },
+  {
+   "number": 196,
+   "title": "Epic czhzI0d: roll back & suppress every kind of change (v0.2.0)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/196",
+   "created": "2026-12-11T05:46:58Z",
+   "merged": null,
+   "closed": null,
+   "draft": true,
+   "base": "develop",
+   "head": "feature/epic-czhzI0d-rollback-and-suppression",
+   "author": "BennyGodwinM",
+   "state": "open",
+   "kind": "epic",
+   "epic": "czhzI0d",
+   "landed": null
+  },
+  {
+   "number": 198,
+   "title": "chore: license the project under MIT",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/198",
+   "created": "2026-12-11T06:14:15Z",
+   "merged": null,
+   "closed": null,
+   "draft": true,
+   "base": "develop",
+   "head": "hotfix/mit-license",
+   "author": "BennyGodwinM",
+   "state": "open",
+   "kind": "hotfix",
+   "landed": null
+  },
+  {
+   "number": 203,
+   "title": "chore: release management \u2014 CHANGELOG 0.1.0, release process, release workflow",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/203",
+   "created": "2026-12-11T06:24:25Z",
+   "merged": null,
+   "closed": null,
+   "draft": true,
+   "base": "develop",
+   "head": "chore/release-management",
+   "author": "BennyGodwinM",
+   "state": "open",
+   "kind": "other",
+   "landed": null
+  },
+  {
+   "number": 206,
+   "title": "Fix two test failures on the roll-back and suppression branch",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/206",
+   "created": "2026-12-11T06:50:25Z",
+   "merged": "2026-12-11T08:15:28Z",
+   "closed": "2026-12-11T08:15:28Z",
+   "draft": true,
+   "base": "feature/epic-czhzI0d-rollback-and-suppression",
+   "head": "claude/project-thread-ocjet1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "feature/epic-czhzI0d-rollback-and-suppression"
+  },
+  {
+   "number": 207,
+   "title": "Code health: convergence criteria, stale force files, STL/repair fixes, crash and data-safety fixes",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/207",
+   "created": "2026-12-11T07:28:13Z",
+   "merged": "2026-12-11T14:46:11Z",
+   "closed": "2026-12-11T14:46:11Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-ykoad8",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 208,
+   "title": "Close MVP spec gaps: per-project case, Stop with final write, close prompt, domain patches, 60 s autosave",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/208",
+   "created": "2026-12-11T07:33:38Z",
+   "merged": "2026-12-11T14:54:46Z",
+   "closed": "2026-12-11T14:54:47Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-qkz6bf",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 209,
+   "title": "Code health: repair volume, forces re-run files, temp/lock races, foamRun stub, wrap index bound",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/209",
+   "created": "2026-12-11T08:09:16Z",
+   "merged": "2026-12-11T14:50:09Z",
+   "closed": "2026-12-11T14:50:09Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-td6lm5",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 210,
+   "title": "Build missing MVP requirements: solver controls, flow angles, failure causes, disk space, recent projects, feature edges, live run parameters, residual choice",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/210",
+   "created": "2026-12-11T08:23:37Z",
+   "merged": "2026-12-11T14:11:42Z",
+   "closed": "2026-12-11T14:11:42Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-812zjb",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 211,
+   "title": "feat: MVP requirements GEO-05, PHY-22, PRJ-07, VER-11, MON-09, RUN-10, PRJ-08",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/211",
+   "created": "2026-12-11T08:57:33Z",
+   "merged": "2026-12-11T14:12:09Z",
+   "closed": "2026-12-11T14:12:09Z",
+   "draft": false,
+   "base": "claude/project-thread-812zjb",
+   "head": "claude/project-thread-dj3zjj",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "claude/project-thread-812zjb"
+  },
+  {
+   "number": 212,
+   "title": "REL-11: reconnect to a solver that kept running after the GUI closed",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/212",
+   "created": "2026-12-11T09:49:52Z",
+   "merged": "2026-12-11T14:12:28Z",
+   "closed": "2026-12-11T14:12:28Z",
+   "draft": false,
+   "base": "claude/project-thread-dj3zjj",
+   "head": "claude/project-thread-gj60ou",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "claude/project-thread-dj3zjj"
+  },
+  {
+   "number": 213,
+   "title": "Explicit Save, Save As (BAS-01/02) and geometry patch types (GEO-08)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/213",
+   "created": "2026-12-11T10:20:09Z",
+   "merged": "2026-12-11T14:12:43Z",
+   "closed": "2026-12-11T14:12:43Z",
+   "draft": false,
+   "base": "claude/project-thread-qkz6bf",
+   "head": "claude/project-thread-h26tr5",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "claude/project-thread-qkz6bf"
+  },
+  {
+   "number": 214,
+   "title": "feat: complete partial MVP P0s MON-02, RUN-05, MSH-36, MSH-03, PRJ-05, MON-01, GEO-04",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/214",
+   "created": "2026-12-11T10:21:36Z",
+   "merged": "2026-12-11T14:12:54Z",
+   "closed": "2026-12-11T14:12:54Z",
+   "draft": false,
+   "base": "claude/project-thread-gj60ou",
+   "head": "claude/project-thread-n29rcy",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "claude/project-thread-gj60ou"
+  },
+  {
+   "number": 215,
+   "title": "Complete more partial MVP requirements: RUN-09, REL-15, RUN-17, REL-12, BAS-07, PHY-23, overwrite confirm, ARC-06, GEO-06",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/215",
+   "created": "2026-12-11T10:39:56Z",
+   "merged": "2026-12-11T14:21:37Z",
+   "closed": "2026-12-11T14:21:37Z",
+   "draft": false,
+   "base": "claude/project-thread-n29rcy",
+   "head": "claude/project-thread-f4mm7a",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "claude/project-thread-n29rcy"
+  },
+  {
+   "number": 216,
+   "title": "Complete PARTIAL MVP P0s: PRJ-09, PHY-21, MSH-33 and follow-ups",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/216",
+   "created": "2026-12-11T11:35:53Z",
+   "merged": "2026-12-13T04:17:09Z",
+   "closed": "2026-12-13T04:17:09Z",
+   "draft": false,
+   "base": "claude/project-thread-f4mm7a",
+   "head": "claude/project-thread-nz2q4l",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "claude/project-thread-f4mm7a"
+  },
+  {
+   "number": 217,
+   "title": "Complete PARTIAL MVP P0s: REL-05, MSH-13/14/18, PHY-05/14, INT-01, BAS-16",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/217",
+   "created": "2026-12-11T12:27:39Z",
+   "merged": "2026-12-11T14:19:29Z",
+   "closed": "2026-12-11T14:19:29Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-0qjrjp",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 218,
+   "title": "Partial P0s round 5: RUN-01 multi-core headless sweep, RUN-02 post only, REL-13 crash test",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/218",
+   "created": "2026-12-11T12:57:09Z",
+   "merged": "2026-12-11T14:18:43Z",
+   "closed": "2026-12-11T14:18:43Z",
+   "draft": false,
+   "base": "claude/project-thread-0qjrjp",
+   "head": "claude/project-thread-i49ixz",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "claude/project-thread-0qjrjp"
+  },
+  {
+   "number": 219,
+   "title": "Finish MVP gaps: residual targets, SI/Imperial, refinement shapes, layouts, icons",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/219",
+   "created": "2026-12-12T17:13:47Z",
+   "merged": "2026-12-12T23:46:23Z",
+   "closed": "2026-12-12T23:46:23Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l3e2yd",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 220,
+   "title": "feat(ui): UIX-36 pick modes in the 3D view",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/220",
+   "created": "2026-12-12T17:54:27Z",
+   "merged": "2026-12-12T23:46:33Z",
+   "closed": "2026-12-12T23:46:34Z",
+   "draft": false,
+   "base": "claude/project-thread-l3e2yd",
+   "head": "claude/project-thread-ozrk4i",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "claude/project-thread-l3e2yd"
+  },
+  {
+   "number": 221,
+   "title": "feat(ui): UIX-36 pick modes in the 3D view",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/221",
+   "created": "2026-12-12T23:46:51Z",
+   "merged": "2026-12-13T00:19:08Z",
+   "closed": "2026-12-13T00:19:08Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-ozrk4i",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 222,
+   "title": "Hotfix/windows test run",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/222",
+   "created": "2026-12-13T00:18:52Z",
+   "merged": "2026-12-13T04:13:23Z",
+   "closed": "2026-12-13T04:13:23Z",
+   "draft": false,
+   "base": "develop",
+   "head": "hotfix/windows-test-run",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "hotfix",
+   "landed": "develop"
+  }
+ ],
+ "issues": [
+  {
+   "number": 205,
+   "title": "Resume after Stop picks a half-written processor time",
+   "state": "open",
+   "created": "2026-12-11T06:31:58Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/205",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 204,
+   "title": "Diverged run is reported as \"Converged\"",
+   "state": "open",
+   "created": "2026-12-11T06:31:57Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/204",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 202,
+   "title": "Release v0.2.0",
+   "state": "open",
+   "created": "2026-12-11T06:23:35Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/202",
+   "milestone": null,
+   "labels": [
+    "release"
+   ]
+  },
+  {
+   "number": 201,
+   "title": "Release v0.1.0",
+   "state": "open",
+   "created": "2026-12-11T06:23:34Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/201",
+   "milestone": null,
+   "labels": [
+    "release"
+   ]
+  },
+  {
+   "number": 200,
+   "title": "Import dialog offers STEP files that are then refused",
+   "state": "open",
+   "created": "2026-12-11T06:14:32Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/200",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 199,
+   "title": "Edit menu",
+   "state": "open",
+   "created": "2026-12-11T06:14:31Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/199",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 197,
+   "title": "ParaView integration: discovery, open in ParaView, state files, live/Catalyst, VTK/CGNS export, batch rendering",
+   "state": "open",
+   "created": "2026-12-11T06:01:34Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/197",
+   "milestone": null,
+   "labels": []
+  },
+  {
+   "number": 195,
+   "title": "Performance: multi-threading and UI-thread audit",
+   "state": "open",
+   "created": "2026-12-11T05:42:30Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/195",
+   "milestone": null,
+   "labels": []
+  },
+  {
+   "number": 194,
+   "title": "User guide: GitHub Pages site, PDF and LaTeX, styled like the app",
+   "state": "open",
+   "created": "2026-12-11T05:42:29Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/194",
+   "milestone": null,
+   "labels": []
+  },
+  {
+   "number": 193,
+   "title": "Stop can truncate the newest processor time (SIGTERM mid-write), so Resume fails \u2014 use the safe stop trigger",
+   "state": "open",
+   "created": "2026-11-24T01:18:47Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/193",
+   "milestone": null,
+   "labels": []
+  },
+  {
+   "number": 190,
+   "title": "Cm differs 5.6% between OpenFOAM v2406 and 11 on the same mesh (force references real test)",
+   "state": "open",
+   "created": "2026-11-24T00:32:36Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/190",
+   "milestone": null,
+   "labels": []
+  },
+  {
+   "number": 187,
+   "title": "Schema guard: check every enum data-variant's payload fields and value types",
+   "state": "closed",
+   "created": "2026-11-23T23:52:17Z",
+   "closed": "2026-11-24T00:47:59Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/187",
+   "milestone": null,
+   "labels": []
+  },
+  {
+   "number": 183,
+   "title": "Focus after confirming 'Discard the record' goes nowhere (Tab restarts at the menu bar)",
+   "state": "closed",
+   "created": "2026-11-23T22:45:11Z",
+   "closed": "2026-11-23T23:18:13Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/183",
+   "milestone": null,
+   "labels": []
+  },
+  {
+   "number": 181,
+   "title": "egui 0.28: a disabled widget takes Tab focus and drops it (workaround in widgets::skippable; re-check on egui upgrade)",
+   "state": "open",
+   "created": "2026-11-23T21:29:57Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/181",
+   "milestone": null,
+   "labels": []
+  },
+  {
+   "number": 177,
+   "title": "Dock gutters (panel resize) are not reachable by keyboard",
+   "state": "closed",
+   "created": "2026-11-23T19:15:18Z",
+   "closed": "2026-11-23T22:55:38Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/177",
+   "milestone": null,
+   "labels": []
+  },
+  {
+   "number": 176,
+   "title": "Message nits from the #173 review: numeric-folder time fallback, '1 cells' plural",
+   "state": "open",
+   "created": "2026-11-23T18:33:00Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/176",
+   "milestone": null,
+   "labels": []
+  },
+  {
+   "number": 175,
+   "title": "Flaky gate: test_mesh_stamp_of_a_large_mesh_is_quick fails under load (50 ms wall-clock bound)",
+   "state": "closed",
+   "created": "2026-11-23T17:44:54Z",
+   "closed": "2026-11-24T02:06:46Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/175",
+   "milestone": null,
+   "labels": []
+  },
+  {
+   "number": 167,
+   "title": "Owner on-screen checks pending (items automated tests cannot prove)",
+   "state": "open",
+   "created": "2026-11-23T12:31:08Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/167",
+   "milestone": null,
+   "labels": [
+    "documentation"
+   ]
+  },
+  {
+   "number": 163,
+   "title": "Single-instance listener: per-read timeout lets a slow local client hold it ~100 s",
+   "state": "closed",
+   "created": "2026-11-23T12:02:46Z",
+   "closed": "2026-11-23T20:22:14Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/163",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 161,
+   "title": "About notice: OpenFOAM is GPL v3 *or later*; add the OpenFOAM trademark attribution",
+   "state": "closed",
+   "created": "2026-11-23T11:34:29Z",
+   "closed": "2026-11-23T12:03:51Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/161",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 156,
+   "title": "Suppress / roll back geometry and mesh-setting changes (PHY-36; completes TOR-06-iTPXv3J, TOR-06-XJQfbcf for non-Case-Setup entries)",
+   "state": "open",
+   "created": "2026-11-23T10:27:11Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/156",
+   "milestone": "Phase 3: Reliability, History, and Queue",
+   "labels": [
+    "enhancement"
+   ]
+  },
+  {
+   "number": 155,
+   "title": "Second launch can 'focus' a stranger: signal_focus trusts whatever answers on the recorded port, then exits silently",
+   "state": "closed",
+   "created": "2026-11-23T10:17:55Z",
+   "closed": "2026-11-23T12:02:40Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/155",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 153,
+   "title": "Post-processing polyMesh/field readers are ascii-only: binary-format cases can't be post-processed",
+   "state": "closed",
+   "created": "2026-11-23T10:16:25Z",
+   "closed": "2026-11-23T12:52:35Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/153",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 151,
+   "title": "Error messages show full file paths with no next action ('could not read <path>')",
+   "state": "closed",
+   "created": "2026-11-23T09:59:59Z",
+   "closed": "2026-11-23T18:33:16Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/151",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 149,
+   "title": "Project switch integrity: failed history flush leaks into the next project's log; create TOCTOU; lock ignores other instances",
+   "state": "closed",
+   "created": "2026-11-23T09:17:23Z",
+   "closed": "2026-11-23T22:12:56Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/149",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 146,
+   "title": "System-level check: recover prompt visible within 3 s of process launch (TOR-08-9pSR1Ek)",
+   "state": "open",
+   "created": "2026-11-23T09:00:20Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/146",
+   "milestone": null,
+   "labels": [
+    "enhancement"
+   ]
+  },
+  {
+   "number": 144,
+   "title": "mesh_workspace::test_issue_38_* fail under heavy load: fixed 5 s wait in wait_for_run",
+   "state": "closed",
+   "created": "2026-11-23T08:48:10Z",
+   "closed": "2026-11-24T02:06:44Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/144",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 141,
+   "title": "Undo vs case files (#57) follow-ups: hand-edit baseline, atomic restore, parallel undo check",
+   "state": "open",
+   "created": "2026-11-23T08:34:14Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/141",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 138,
+   "title": "New Project while a project is open never switches projects: saves keep going to the old project's file",
+   "state": "closed",
+   "created": "2026-11-23T08:26:22Z",
+   "closed": "2026-11-23T09:17:16Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/138",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 137,
+   "title": "Deferred from PR #133: installer GPL notice, named/built-in layouts, searchable settings and rebindable shortcuts (INT-20, UIX-26, UIX-27)",
+   "state": "open",
+   "created": "2026-11-23T08:11:21Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/137",
+   "milestone": null,
+   "labels": [
+    "enhancement"
+   ]
+  },
+  {
+   "number": 134,
+   "title": "Reconstruct marker: post-processing can show a marked (partial) time; marker can discard a user's hand-reconstructed time",
+   "state": "closed",
+   "created": "2026-11-23T07:39:36Z",
+   "closed": "2026-11-24T02:51:38Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/134",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 130,
+   "title": "Intermittent test failure: test_tor_08_9psr1ek_recover_prompt_visible_within_3s_on_every_tab (3 s wall-clock under load)",
+   "state": "closed",
+   "created": "2026-11-23T07:08:03Z",
+   "closed": "2026-11-23T09:00:10Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/130",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 125,
+   "title": "UI polish follow-ups from the #120 review",
+   "state": "closed",
+   "created": "2026-11-23T06:32:43Z",
+   "closed": "2026-11-23T10:38:44Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/125",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 124,
+   "title": "Docking layout is never persisted or restored on relaunch (BAS-14, UIX-26) \u2014 and no TOR covers it",
+   "state": "closed",
+   "created": "2026-11-23T06:32:30Z",
+   "closed": "2026-11-23T13:46:34Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/124",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 123,
+   "title": "Box-select near a dock edge resizes the panels instead of selecting",
+   "state": "closed",
+   "created": "2026-11-23T06:23:56Z",
+   "closed": "2026-11-23T19:58:31Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/123",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 122,
+   "title": "Repair: the reported volume change for an open mesh depends on the coordinate origin",
+   "state": "open",
+   "created": "2026-11-23T06:23:45Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/122",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 121,
+   "title": "3D viewport renders a flat outline instead of a shaded model",
+   "state": "open",
+   "created": "2026-11-23T06:23:33Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/121",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 118,
+   "title": "Golden old-format project file test: guard every future field/enum change against breaking old projects",
+   "state": "closed",
+   "created": "2026-11-23T05:58:25Z",
+   "closed": "2026-11-23T23:59:52Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/118",
+   "milestone": null,
+   "labels": [
+    "enhancement"
+   ]
+  },
+  {
+   "number": 115,
+   "title": "Intermittent test failure: window_close test_close_reaches_handler_restored_when_minimized (compares the desktop foreground window)",
+   "state": "open",
+   "created": "2026-11-23T05:50:33Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/115",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 113,
+   "title": "Regenerate the StokesFOAM manual against the current develop before the first release",
+   "state": "open",
+   "created": "2026-11-23T05:42:29Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/113",
+   "milestone": null,
+   "labels": [
+    "documentation"
+   ]
+  },
+  {
+   "number": 112,
+   "title": "Failed-cell highlighting errors on binary-format cases (points/sets readers are ascii-only)",
+   "state": "closed",
+   "created": "2026-11-23T05:24:11Z",
+   "closed": "2026-11-23T11:13:58Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/112",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 110,
+   "title": "After a parallel run, intermediate times exist only in processor*: show it and offer in-app reconstruct",
+   "state": "open",
+   "created": "2026-11-23T05:21:55Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/110",
+   "milestone": null,
+   "labels": [
+    "enhancement"
+   ]
+  },
+  {
+   "number": 108,
+   "title": "Force monitoring: owner-marker precedence, single-word $ restore, and trailing entries after writePrecision",
+   "state": "closed",
+   "created": "2026-11-23T05:15:48Z",
+   "closed": "2026-11-23T06:47:55Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/108",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 101,
+   "title": "P0: Stop reports Stopped and offers Resume before the solver exits (OpenFOAM 11 wrote another time after Stop)",
+   "state": "closed",
+   "created": "2026-11-23T03:08:51Z",
+   "closed": "2026-11-24T02:51:37Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/101",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 100,
+   "title": "Mesh Workspace shows stale refinement-box bounds after an S-01 box is moved or resized",
+   "state": "closed",
+   "created": "2026-11-23T02:02:40Z",
+   "closed": "2026-11-23T07:23:58Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/100",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 98,
+   "title": "Mesh / Run refusal banner stays after an OpenFOAM installation is chosen: S-02 and S-04 have no Mesh/Run until relaunch",
+   "state": "closed",
+   "created": "2026-11-23T01:08:04Z",
+   "closed": "2026-11-23T07:16:48Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/98",
+   "milestone": null,
+   "labels": []
+  },
+  {
+   "number": 97,
+   "title": "Force monitoring off: writePrecision restore edge cases and orphaned <patch>_forces",
+   "state": "closed",
+   "created": "2026-11-22T23:09:21Z",
+   "closed": "2026-11-23T05:15:44Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/97",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 95,
+   "title": "Meshing on OpenFOAM 11: reconstructParMesh is a stub, so the parallel mesh never reaches the case root",
+   "state": "closed",
+   "created": "2026-11-22T22:46:30Z",
+   "closed": "2026-11-23T04:08:55Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/95",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 94,
+   "title": "Headless sweep skips meshing for blockMesh-only cases",
+   "state": "closed",
+   "created": "2026-11-22T22:44:29Z",
+   "closed": "2026-11-23T07:00:02Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/94",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 93,
+   "title": "Headless sweep oversubscribes cores: each concurrent case meshes on physical-1 cores",
+   "state": "closed",
+   "created": "2026-11-22T22:44:22Z",
+   "closed": "2026-11-23T07:18:14Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/93",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 92,
+   "title": "Headless meshing cannot be cancelled and has no timeout",
+   "state": "closed",
+   "created": "2026-11-22T22:44:14Z",
+   "closed": "2026-11-23T09:22:09Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/92",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 91,
+   "title": "Intermittent test failure: test_file_menu_has_open_project_with_ctrl_o (\"File menu exists\" native Win32 lookup)",
+   "state": "closed",
+   "created": "2026-11-22T21:59:59Z",
+   "closed": "2026-11-23T06:08:43Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/91",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 89,
+   "title": "Convergence stop never takes effect on real WSL2: stopAt writeNow edit on /mnt/c ignored, always ends via 120 s kill",
+   "state": "open",
+   "created": "2026-11-22T21:41:31Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/89",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 84,
+   "title": "Parallel solve: reconstructPar rebuilds every written time (10+ min), and S-04 shows Running meanwhile",
+   "state": "closed",
+   "created": "2026-11-22T21:12:17Z",
+   "closed": "2026-11-23T07:39:29Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/84",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 83,
+   "title": "\"Add Refinement Box\" makes a box the size of the body, so it refines no fluid cells",
+   "state": "closed",
+   "created": "2026-11-22T20:28:46Z",
+   "closed": "2026-11-23T08:53:26Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/83",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 82,
+   "title": "Meshing with a core count of 1 aborts: mpirun -np 1 snappyHexMesh -parallel",
+   "state": "closed",
+   "created": "2026-11-22T20:28:45Z",
+   "closed": "2026-11-22T21:07:44Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/82",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 81,
+   "title": "Mesh Check gate fails every snappyHexMesh mesh: checkMesh -allGeometry concave-cells check flags refinement-transition cells",
+   "state": "closed",
+   "created": "2026-11-22T20:28:15Z",
+   "closed": "2026-11-23T07:28:52Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/81",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 80,
+   "title": "Meshing on 1 core runs `mpirun -np 1 snappyHexMesh -parallel`, which real v2406 aborts",
+   "state": "closed",
+   "created": "2026-11-22T19:48:15Z",
+   "closed": "2026-11-23T03:29:29Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/80",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 79,
+   "title": "The first parallel solve after a parallel mesh fails: decomposePar refuses the existing processor* folders",
+   "state": "closed",
+   "created": "2026-11-22T19:48:13Z",
+   "closed": "2026-11-23T10:48:18Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/79",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 76,
+   "title": "Epic hjPfSiw: distance refinement shells (MSH-12)",
+   "state": "closed",
+   "created": "2026-11-22T18:47:59Z",
+   "closed": "2026-11-23T20:36:53Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/76",
+   "milestone": "Phase 2: First Run Pipeline",
+   "labels": []
+  },
+  {
+   "number": 73,
+   "title": "Settings for theme, default units and autosave interval (rest of BAS-12)",
+   "state": "closed",
+   "created": "2026-11-22T11:02:54Z",
+   "closed": "2026-11-23T12:30:59Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/73",
+   "milestone": null,
+   "labels": []
+  },
+  {
+   "number": 70,
+   "title": "First-launch window client area is 1024\u00d7748, below the 1024\u00d7768 minimum (menu bar added after creation)",
+   "state": "closed",
+   "created": "2026-11-22T10:27:18Z",
+   "closed": "2026-11-22T11:03:05Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/70",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 69,
+   "title": "Release checklist: manual two-monitor mixed-DPI window restore check",
+   "state": "open",
+   "created": "2026-11-22T10:16:21Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/69",
+   "milestone": null,
+   "labels": [
+    "enhancement"
+   ]
+  },
+  {
+   "number": 66,
+   "title": "Taskbar Close and Alt+F4 are ignored while the window is minimized (eframe 0.28 holds the close)",
+   "state": "closed",
+   "created": "2026-11-22T09:37:05Z",
+   "closed": "2026-11-22T10:30:34Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/66",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 65,
+   "title": "Window restore keeps physical pixel size across monitors with different DPI scaling",
+   "state": "closed",
+   "created": "2026-11-22T09:26:00Z",
+   "closed": "2026-11-22T10:50:43Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/65",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 63,
+   "title": "Cm has the wrong sign on OpenFOAM v2406: pitch axis is lift\u00d7drag (\u2212z), Review declares +z",
+   "state": "closed",
+   "created": "2026-11-22T08:42:57Z",
+   "closed": "2026-11-22T21:22:38Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/63",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 62,
+   "title": "Pre-SI mm/inch cases: Suggested Fix is silent; wrap resolution converts mm by hand",
+   "state": "closed",
+   "created": "2026-11-22T08:35:15Z",
+   "closed": "2026-11-23T09:59:51Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/62",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 57,
+   "title": "Undo restores app state but not case files on disk: Ctrl+Z after a re-mesh reopens Run on a case that cannot solve",
+   "state": "closed",
+   "created": "2026-11-19T16:00:13Z",
+   "closed": "2026-11-23T08:34:11Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/57",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 55,
+   "title": "Default meshing never resolves the geometry: 20-cell background and refinement level (0 0)",
+   "state": "closed",
+   "created": "2026-11-19T15:37:40Z",
+   "closed": "2026-11-24T00:32:29Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/55",
+   "milestone": "Phase 2: First Run Pipeline",
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 54,
+   "title": "Meshing never succeeds on real OpenFOAM: no system/fvSchemes or fvSolution written",
+   "state": "closed",
+   "created": "2026-11-19T08:15:07Z",
+   "closed": "2026-11-19T16:06:53Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/54",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 53,
+   "title": "UI polish from the on-screen pass",
+   "state": "closed",
+   "created": "2026-11-19T08:09:04Z",
+   "closed": "2026-11-23T06:31:53Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/53",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 52,
+   "title": "About dialog is missing the OpenFOAM GPL notice (INT-20)",
+   "state": "closed",
+   "created": "2026-11-19T08:09:01Z",
+   "closed": "2026-11-23T11:34:21Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/52",
+   "milestone": null,
+   "labels": [
+    "enhancement"
+   ]
+  },
+  {
+   "number": 51,
+   "title": "Geometry Workspace: no way to re-import, no File > New/Save/Import, project location never chosen",
+   "state": "open",
+   "created": "2026-11-19T08:08:59Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/51",
+   "milestone": null,
+   "labels": [
+    "enhancement"
+   ]
+  },
+  {
+   "number": 50,
+   "title": "File > Quit does nothing on Windows",
+   "state": "closed",
+   "created": "2026-11-19T08:08:56Z",
+   "closed": "2026-11-22T10:04:10Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/50",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 49,
+   "title": "Change history records only Case Setup edits",
+   "state": "closed",
+   "created": "2026-11-19T08:08:53Z",
+   "closed": "2026-11-23T11:02:00Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/49",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 48,
+   "title": "No Settings screen to choose the OpenFOAM install, so the solver error's next step is a dead end",
+   "state": "closed",
+   "created": "2026-11-19T08:08:50Z",
+   "closed": "2026-11-23T01:21:47Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/48",
+   "milestone": "Phase 2: First Run Pipeline",
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 47,
+   "title": "Selected items are unreadable: selection text colour equals selection fill",
+   "state": "closed",
+   "created": "2026-11-19T08:08:47Z",
+   "closed": "2026-11-22T08:29:14Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/47",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 46,
+   "title": "Window state and crash recovery never persist: eframe built without the persistence feature",
+   "state": "closed",
+   "created": "2026-11-19T08:08:43Z",
+   "closed": "2026-11-22T09:51:50Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/46",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 44,
+   "title": "Wrap Surface produces a hollow double shell; material point in the cavity passes the inside check",
+   "state": "closed",
+   "created": "2026-11-19T07:03:31Z",
+   "closed": "2026-11-23T09:42:41Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/44",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 43,
+   "title": "Forces reader: confirm the force.dat layout against real v2406 and OpenFOAM 11 output",
+   "state": "closed",
+   "created": "2026-11-19T07:01:46Z",
+   "closed": "2026-11-23T04:43:45Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/43",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 42,
+   "title": "numerical-trust crate writes no log lines",
+   "state": "closed",
+   "created": "2026-11-19T07:01:22Z",
+   "closed": "2026-11-23T06:34:26Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/42",
+   "milestone": null,
+   "labels": [
+    "enhancement"
+   ]
+  },
+  {
+   "number": 41,
+   "title": "Convergence study: support 2D cases",
+   "state": "closed",
+   "created": "2026-11-19T07:01:20Z",
+   "closed": "2026-11-23T06:16:07Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/41",
+   "milestone": null,
+   "labels": [
+    "enhancement"
+   ]
+  },
+  {
+   "number": 40,
+   "title": "Credibility record: mesh-convergence item is not tied to the selected run",
+   "state": "closed",
+   "created": "2026-11-19T07:01:19Z",
+   "closed": "2026-11-23T05:53:14Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/40",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 39,
+   "title": "Forces: moment centre is fixed at (0 0 0) \u2014 make it a project input",
+   "state": "closed",
+   "created": "2026-11-19T07:01:17Z",
+   "closed": "2026-11-24T00:32:33Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/39",
+   "milestone": "Phase 2: First Run Pipeline",
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 38,
+   "title": "Case writer: mm/inch projects may produce a non-SI OpenFOAM case",
+   "state": "closed",
+   "created": "2026-11-19T07:01:13Z",
+   "closed": "2026-11-22T08:46:04Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/38",
+   "milestone": null,
+   "labels": [
+    "bug"
+   ]
+  },
+  {
+   "number": 37,
+   "title": "Validation: run the \u00a77.1 reference cases against the real WSL2 OpenFOAM backend",
+   "state": "open",
+   "created": "2026-11-19T07:01:11Z",
+   "closed": null,
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/37",
+   "milestone": null,
+   "labels": [
+    "enhancement"
+   ]
+  },
+  {
+   "number": 20,
+   "title": "Epic QS1WSmb: Results Depth \u2014 Derived Fields & Force Breakdown",
+   "state": "closed",
+   "created": "2026-11-18T07:38:03Z",
+   "closed": "2026-11-18T15:36:32Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/20",
+   "milestone": "Phase 2: First Run Pipeline",
+   "labels": []
+  },
+  {
+   "number": 19,
+   "title": "Epic cWg5k62: Geometry, Mesh & Run Depth",
+   "state": "closed",
+   "created": "2026-11-18T07:38:00Z",
+   "closed": "2026-11-19T02:59:53Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/19",
+   "milestone": "Phase 2: First Run Pipeline",
+   "labels": []
+  },
+  {
+   "number": 9,
+   "title": "Epic KbcEj8T: Numerical Trust / GCI",
+   "state": "closed",
+   "created": "2026-11-13T04:25:22Z",
+   "closed": "2026-11-19T02:45:46Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/9",
+   "milestone": "Phase 3: Reliability, History, and Queue",
+   "labels": []
+  },
+  {
+   "number": 8,
+   "title": "Epic notBBDU: Change History & Rollback",
+   "state": "closed",
+   "created": "2026-11-13T04:25:20Z",
+   "closed": "2026-11-19T00:18:56Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/8",
+   "milestone": "Phase 3: Reliability, History, and Queue",
+   "labels": []
+  },
+  {
+   "number": 7,
+   "title": "Epic l44GpCB: Reliability: Autosave, Crash Recovery, Project Integrity",
+   "state": "closed",
+   "created": "2026-11-13T04:25:18Z",
+   "closed": "2026-11-18T23:39:33Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/7",
+   "milestone": "Phase 3: Reliability, History, and Queue",
+   "labels": []
+  },
+  {
+   "number": 6,
+   "title": "Epic jNF7Dy7: Post-Processing",
+   "state": "closed",
+   "created": "2026-11-13T04:25:16Z",
+   "closed": "2026-11-19T01:38:33Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/6",
+   "milestone": "Phase 2: First Run Pipeline",
+   "labels": []
+  },
+  {
+   "number": 5,
+   "title": "Epic YptOlU9: Run Control & Monitoring",
+   "state": "closed",
+   "created": "2026-11-13T04:25:15Z",
+   "closed": "2026-11-19T01:00:51Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/5",
+   "milestone": "Phase 2: First Run Pipeline",
+   "labels": []
+  },
+  {
+   "number": 4,
+   "title": "Epic OD4mavv: Case Setup Wizard",
+   "state": "closed",
+   "created": "2026-11-13T04:25:13Z",
+   "closed": "2026-11-18T22:57:48Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/4",
+   "milestone": "Phase 2: First Run Pipeline",
+   "labels": []
+  },
+  {
+   "number": 3,
+   "title": "Epic REIorbV: Mesh Generation & Quality Gate",
+   "state": "closed",
+   "created": "2026-11-13T04:25:11Z",
+   "closed": "2026-11-18T22:20:38Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/3",
+   "milestone": "Phase 2: First Run Pipeline",
+   "labels": []
+  },
+  {
+   "number": 2,
+   "title": "Epic 5SBgt9C: Geometry Import & Preparation",
+   "state": "closed",
+   "created": "2026-11-13T04:25:10Z",
+   "closed": "2026-11-18T07:11:42Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/2",
+   "milestone": "Phase 2: First Run Pipeline",
+   "labels": []
+  },
+  {
+   "number": 1,
+   "title": "Epic mVeMcNZ: Walking Skeleton",
+   "state": "closed",
+   "created": "2026-11-13T04:25:08Z",
+   "closed": "2026-11-13T06:21:53Z",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/1",
+   "milestone": "Phase 1: Foundation",
+   "labels": []
+  }
+ ],
+ "tors": [
+  {
+   "id": "TOR-01-15Ha9W0",
+   "title": "The Geometry Workspace shall reject a wrap resolution that is zero or negative, naming the problem and the fix, and run no wrap",
+   "area": "01-geometry",
+   "epic": "cWg5k62"
+  },
+  {
+   "id": "TOR-01-1Dpr8YH",
+   "title": "The application shall show a visible progress indicator within 1 second of starting any operation longer than 1 second, and offer a cancel control for any operation longer than 10 seconds",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-21o2j3S",
+   "title": "The application shall allow every interactive control to be reached and operated by keyboard alone with no keyboard trap, show a visible focus indicator not obscured by sticky UI, and move focus into a modal dialog on open, keep Tab within it, and return focus to the invoking control on close",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-2br2JLj",
+   "title": "The application shall save the docking layout of its panels and restore it on the next start",
+   "area": "01-geometry",
+   "epic": null
+  },
+  {
+   "id": "TOR-01-38BVSPM",
+   "title": "The Geometry Workspace shall name a selected face group as a patch via the right-click context menu",
+   "area": "01-geometry",
+   "epic": "5SBgt9C"
+  },
+  {
+   "id": "TOR-01-3Vko3rn",
+   "title": "The tool shall emit user-facing error messages to standard error that name the problem AND the next user action",
+   "area": "01-geometry",
+   "epic": "YptOlU9"
+  },
+  {
+   "id": "TOR-01-3pa5mhK",
+   "title": "The application shall use the platform's native file dialog with file-type filters for Open, Save, and Export",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-4yTl4vG",
+   "title": "The application shall keep every control visible and usable at the declared minimum window size of 1024x768, and refuse to resize the window below it",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-5d8QhcF",
+   "title": "The application shall render an explicit loading, empty, error, and populated state on every data-bearing screen, each distinguishable by visible text",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-6l9iSS9",
+   "title": "The Settings > General screen shall let the user choose the theme Dark, Light, or Follow system, apply the choice with no restart, and keep it after a restart",
+   "area": "01-geometry",
+   "epic": null
+  },
+  {
+   "id": "TOR-01-6mzIe5M",
+   "title": "The About dialog shall show the OpenFOAM licence, state that OpenFOAM runs as a separate program and is not linked into the application, and state that the application is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation",
+   "area": "01-geometry",
+   "epic": null
+  },
+  {
+   "id": "TOR-01-9BmPO3r",
+   "title": "The Settings > General screen shall set the default length unit for new projects, which the New Project dialog preselects, and keep it after a restart",
+   "area": "01-geometry",
+   "epic": null
+  },
+  {
+   "id": "TOR-01-BFxMmJO",
+   "title": "The application shall render body text at a contrast ratio of at least 4.5:1 and control boundaries and focus indicators at least 3:1 against adjacent colors",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-HVR247g",
+   "title": "The Geometry Workspace shall support box-select to name multiple faces as one patch in a single action",
+   "area": "01-geometry",
+   "epic": "5SBgt9C"
+  },
+  {
+   "id": "TOR-01-KWk35x0",
+   "title": "The application shall associate a label with every form field, identify an invalid field in text naming the problem and the fix, and move focus to the first invalid field on a failed submission",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-L7NStxy",
+   "title": "The application shall emit a log line at startup containing its name and semantic version",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-Mni3Uff",
+   "title": "The Geometry Workspace shall define a domain box using chord multiples upstream and downstream of the geometry",
+   "area": "01-geometry",
+   "epic": "5SBgt9C"
+  },
+  {
+   "id": "TOR-01-Qok6h54",
+   "title": "The Geometry Workspace shall repair open-edge loops and report the count fixed and the resulting volume change",
+   "area": "01-geometry",
+   "epic": "5SBgt9C"
+  },
+  {
+   "id": "TOR-01-SSU1p1F",
+   "title": "The application shall create a new project with the chosen name and unit system from the New Project dialog",
+   "area": "01-geometry",
+   "epic": "5SBgt9C"
+  },
+  {
+   "id": "TOR-01-SXtfmvw",
+   "title": "The tool shall report its name and semantic version to standard output when invoked with --version, exiting with code 0",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-WdZJz4m",
+   "title": "The tool shall exit with code 2 on invalid invocation",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-YJ2wc3w",
+   "title": "The Geometry Workspace shall import a binary STL file and display its triangle count and a watertight-check result",
+   "area": "01-geometry",
+   "epic": "5SBgt9C"
+  },
+  {
+   "id": "TOR-01-aTvQGp0",
+   "title": "The Geometry Workspace shall report the exact count of open-edge loops found by the watertight check",
+   "area": "01-geometry",
+   "epic": "5SBgt9C"
+  },
+  {
+   "id": "TOR-01-fYqRRO5",
+   "title": "The Geometry Workspace shall reject an unsupported file format with a named problem and a retry action",
+   "area": "01-geometry",
+   "epic": "5SBgt9C"
+  },
+  {
+   "id": "TOR-01-g7DEJr1",
+   "title": "The Geometry Workspace shall let the user give each named patch a type of wall, inlet, outlet, or symmetry, used by meshing and Case Setup (GEO-08)",
+   "area": "01-geometry",
+   "epic": null
+  },
+  {
+   "id": "TOR-01-gyEHbsC",
+   "title": "The application shall follow the Windows dark or light mode while the theme is set to Follow system, with no restart",
+   "area": "01-geometry",
+   "epic": null
+  },
+  {
+   "id": "TOR-01-i2wX5oD",
+   "title": "The application shall bind each primary command to the platform's standard CmdOrCtrl accelerator and display the accelerator on its menu item",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-lC7e5HY",
+   "title": "The application shall require an explicit confirmation before every irreversible action, with the safe option as the default and Escape cancelling",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-mT5p854",
+   "title": "The application shall focus and restore the running window when launched a second time instead of starting a second instance",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-p7EFKC0",
+   "title": "The application shall emit log records at DEBUG, INFO, WARN, and ERROR levels as human-readable plain text to stderr",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-pjmjYL8",
+   "title": "The application shall provide a menu bar with the platform's standard menus and standard roles for Undo, Redo, Cut, Copy, Paste, Select All, Close, Minimize, and Quit",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-puC1MPt",
+   "title": "The Geometry Workspace shall replace a surface that Repair cannot close with a watertight wrapped surface at the user's wrap resolution, and report its largest deviation from the original in each direction",
+   "area": "01-geometry",
+   "epic": null
+  },
+  {
+   "id": "TOR-01-uC0G9EH",
+   "title": "The application shall display its name and semantic version in an About dialog opened from Help > About",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-uyJdbzz",
+   "title": "The Geometry Workspace shall add a refinement box around the geometry via the \"Add Refinement Box\" button",
+   "area": "01-geometry",
+   "epic": "5SBgt9C"
+  },
+  {
+   "id": "TOR-01-vMMxqON",
+   "title": "The application shall restore the main window's last size, position, and maximized state on relaunch, clamped to a visible display",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-wCJb3Tc",
+   "title": "The tool shall write parseable automation output to standard output and diagnostics to standard error",
+   "area": "01-geometry",
+   "epic": "YptOlU9"
+  },
+  {
+   "id": "TOR-01-x9cOO3y",
+   "title": "The application shall give every window a unique title, exactly one visible H1 matching it, and a primary navigation whose current item is marked",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-xluKxx4",
+   "title": "The application shall disable or replace with an instant transition all non-essential animation when the OS reduce-motion preference is set",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-01-zunCHHB",
+   "title": "The application shall display user-facing error messages on screen that name the problem AND the next user action",
+   "area": "01-geometry",
+   "epic": "mVeMcNZ"
+  },
+  {
+   "id": "TOR-02-5mrbAla",
+   "title": "The Mesh Workspace shall list each refinement box added on the Geometry Workspace (S-01) as a box refinement zone whose level is shown as an editable value, labelled as the default until the user changes it",
+   "area": "02-meshing",
+   "epic": "wrFr73e"
+  },
+  {
+   "id": "TOR-02-8ZWRzWX",
+   "title": "The Mesh Workspace shall report the failing stage when mesh generation fails, with a link to the log",
+   "area": "02-meshing",
+   "epic": "REIorbV"
+  },
+  {
+   "id": "TOR-02-92ZLqEt",
+   "title": "The Mesh Workspace shall build the background mesh from a global base cell size that the user sets, dividing each domain axis into the domain length divided by the base cell size rounded up, and show the achieved background cell size along each axis",
+   "area": "02-meshing",
+   "epic": "wrFr73e"
+  },
+  {
+   "id": "TOR-02-EOJS2ka",
+   "title": "The Mesh Workspace shall refuse to mesh when the estimated cell count of the refinement shells exceeds the case's maximum cell count, naming the estimate, the limit, and the fix, and start no mesh process",
+   "area": "02-meshing",
+   "epic": "hjPfSiw"
+  },
+  {
+   "id": "TOR-02-EioUsOx",
+   "title": "The Mesh Workspace shall fail the mesh check when any patch named on the Geometry Workspace (S-01) ends up with 0 faces in the mesh, naming the patch, the cause, and the next action, and offer no override for that failure",
+   "area": "02-meshing",
+   "epic": "wrFr73e"
+  },
+  {
+   "id": "TOR-02-Ioz8qju",
+   "title": "The Mesh Workspace shall calculate the first boundary-layer thickness for a target y-plus from the freestream speed, the reference length, and the fluid properties",
+   "area": "02-meshing",
+   "epic": "cWg5k62"
+  },
+  {
+   "id": "TOR-02-JUj2d4X",
+   "title": "The Mesh Workspace shall require a one-line justification to override a failed quality gate whose failed checks do not include the \"Named patches\" check, and record the override in the change history",
+   "area": "02-meshing",
+   "epic": "wrFr73e"
+  },
+  {
+   "id": "TOR-02-K2a4FJF",
+   "title": "The Mesh Workspace shall reject an empty or invalid refinement shell setting with an error next to the field that names the problem and the fix, and start no mesh process",
+   "area": "02-meshing",
+   "epic": "hjPfSiw"
+  },
+  {
+   "id": "TOR-02-LHT4CV6",
+   "title": "The Mesh Workspace shall block mesh generation when the material point lies inside the geometry or outside the domain, naming the problem and the fix",
+   "area": "02-meshing",
+   "epic": "cWg5k62"
+  },
+  {
+   "id": "TOR-02-MJCfHfs",
+   "title": "The Mesh Workspace shall refine the cells inside each refinement zone (box, sphere, cylinder, or closed surface) to the zone's own level, leaving cells outside the transition buffer at the base cell size",
+   "area": "02-meshing",
+   "epic": "wrFr73e"
+  },
+  {
+   "id": "TOR-02-O3QQncJ",
+   "title": "The Mesh Workspace shall show pass/fail per quality check with the exact measured value and limit",
+   "area": "02-meshing",
+   "epic": "REIorbV"
+  },
+  {
+   "id": "TOR-02-UBV5rQX",
+   "title": "The Mesh Workspace shall write the refinement shells and the automatic near-surface refinement as one distance refinement entry for the geometry, whose level at each distance is the higher of the two",
+   "area": "02-meshing",
+   "epic": "hjPfSiw"
+  },
+  {
+   "id": "TOR-02-WZVw1wj",
+   "title": "The Mesh Workspace shall record the refinement shells a mesh run used, or that they were off, in the change history",
+   "area": "02-meshing",
+   "epic": "hjPfSiw"
+  },
+  {
+   "id": "TOR-02-YcWdTQp",
+   "title": "The Mesh Workspace shall reject an invalid base cell size or surface refinement level with an error next to the field that names the problem and the fix, and start no mesh process",
+   "area": "02-meshing",
+   "epic": "wrFr73e"
+  },
+  {
+   "id": "TOR-02-Yo3vqyT",
+   "title": "The Mesh Workspace shall highlight exactly the cells that failed a selected check when the user clicks it",
+   "area": "02-meshing",
+   "epic": "REIorbV"
+  },
+  {
+   "id": "TOR-02-YpaSDLh",
+   "title": "The Mesh Workspace shall list each refinement shell's distance, in mm and in chords, and level as the user sets the shell fields, counting down one level per shell from the surface's Max level, and shall keep the automatic near-surface refinement visible as a separate read-only row",
+   "area": "02-meshing",
+   "epic": "hjPfSiw"
+  },
+  {
+   "id": "TOR-02-beIdTso",
+   "title": "The Mesh Workspace shall run snappyHexMesh in parallel on the project's core count and reconstruct the mesh before the quality check",
+   "area": "02-meshing",
+   "epic": "cWg5k62"
+  },
+  {
+   "id": "TOR-02-eWkXWt8",
+   "title": "The Mesh Workspace shall offer a cancel control once mesh generation exceeds 10 seconds",
+   "area": "02-meshing",
+   "epic": "REIorbV"
+  },
+  {
+   "id": "TOR-02-ejYjM26",
+   "title": "The Mesh Workspace shall offer distance-based refinement shells for the geometry surface, off by default, with a \"Shell inner distance\", a \"Growth ratio\", and a \"Shell count\" that the user sets, and shall show the chord, the geometry's X extent, that shell distances are measured against",
+   "area": "02-meshing",
+   "epic": "hjPfSiw"
+  },
+  {
+   "id": "TOR-02-hE7TqDN",
+   "title": "The Mesh Workspace shall keep the Case Setup workflow-bar tab disabled until the mesh passes every check or an override is recorded",
+   "area": "02-meshing",
+   "epic": "REIorbV"
+  },
+  {
+   "id": "TOR-02-lPT1Yub",
+   "title": "The Mesh Workspace shall refine each named patch's surface cells to its set level, giving a castellated cell edge equal to the achieved base cell size divided by 2 to the power of the level within 1 percent",
+   "area": "02-meshing",
+   "epic": "wrFr73e"
+  },
+  {
+   "id": "TOR-02-nR3Jm1M",
+   "title": "The Mesh Workspace shall block mesh generation when the domain does not strictly enclose every patch named on the Geometry Workspace (S-01), naming the patch and the fix",
+   "area": "02-meshing",
+   "epic": "wrFr73e"
+  },
+  {
+   "id": "TOR-02-nzsfaB6",
+   "title": "The Mesh Workspace shall keep the refinement shell settings with the project, and shall open a project saved without any as \"Refinement shells: off\"",
+   "area": "02-meshing",
+   "epic": "hjPfSiw"
+  },
+  {
+   "id": "TOR-02-tJ0k0k0",
+   "title": "The Mesh Workspace shall offer a documented suggested fix for a known failure pattern",
+   "area": "02-meshing",
+   "epic": "REIorbV"
+  },
+  {
+   "id": "TOR-02-u3UOhXx",
+   "title": "The Mesh Workspace shall report, for each wall patch, the achieved boundary-layer thickness as a percentage of the requested thickness, equal to the snappyHexMesh layer report",
+   "area": "02-meshing",
+   "epic": "cWg5k62"
+  },
+  {
+   "id": "TOR-02-uCWaKpo",
+   "title": "The Mesh Workspace shall fill the base cell size and each named patch's surface refinement levels with defaults derived from the geometry that resolve every named patch, shown as editable values before meshing and recorded in the change history when a mesh run uses them",
+   "area": "02-meshing",
+   "epic": "wrFr73e"
+  },
+  {
+   "id": "TOR-02-vxorSeC",
+   "title": "The Mesh Workspace shall reject a refinement zone that cannot be meshed, naming the problem and the fix, and start no mesh process",
+   "area": "02-meshing",
+   "epic": "wrFr73e"
+  },
+  {
+   "id": "TOR-02-xKYbvAw",
+   "title": "The Mesh Workspace shall refine the cells around the geometry to the refinement shell levels, giving cell levels at 0.1, 0.5, and 1.0 chord from the surface that follow the levels the shells set within one refinement level",
+   "area": "02-meshing",
+   "epic": "hjPfSiw"
+  },
+  {
+   "id": "TOR-02-yyvFKQN",
+   "title": "The Mesh Workspace shall generate a mesh by running blockMesh then snappyHexMesh, with a live progress indicator",
+   "area": "02-meshing",
+   "epic": "REIorbV"
+  },
+  {
+   "id": "TOR-03-2PuprqL",
+   "title": "The Case Setup Wizard shall write a complete, valid OpenFOAM case from the wizard's entered values with no manual dictionary edit required",
+   "area": "03-case-setup",
+   "epic": "OD4mavv"
+  },
+  {
+   "id": "TOR-03-96e74mF",
+   "title": "The Case Setup Wizard shall refuse a lift direction whose unit vector has a dot product with the drag direction's unit vector greater than 1e-6 in magnitude, naming the problem and the fix",
+   "area": "03-case-setup",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-03-CalFuzr",
+   "title": "The Case Setup Wizard shall, for an incompressible solver, write the freestream density the user enters into every forces and forceCoeffs function object as rhoInf with rho rhoInf, so that the kinematic pressure is scaled to newtons",
+   "area": "03-case-setup",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-03-IKDRVS2",
+   "title": "The Case Setup Wizard shall accept a default turbulence model and numerical schemes when the user does not override them",
+   "area": "03-case-setup",
+   "epic": "OD4mavv"
+  },
+  {
+   "id": "TOR-03-M4puXO2",
+   "title": "The Case Setup Wizard shall write the reference length and reference area the user enters, in the project's length unit and its square, into the forceCoeffs function object as lRef in metres and Aref in square metres, with magUInf equal to the inlet speed",
+   "area": "03-case-setup",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-03-N4s1gMg",
+   "title": "The Case Setup Wizard shall, with force and moment monitoring switched on, require a moment centre, a freestream density, a reference length, a reference area, and drag and lift directions, show every one of them empty with no prefilled value, and name a missing value and its unit",
+   "area": "03-case-setup",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-03-PgMEjaV",
+   "title": "The Case Setup Wizard shall write the drag and lift directions the user enters into the forceCoeffs function object as unit vectors, with the pitch axis derived as lift x drag, so that OpenFOAM v2406 and OpenFOAM 11 report the same pitching moment",
+   "area": "03-case-setup",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-03-U7VCOFp",
+   "title": "The Case Setup Wizard shall keep force and moment monitoring off until the user switches it on, and with it off shall require none of its inputs and write no forces or forceCoeffs function object",
+   "area": "03-case-setup",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-03-Wd0rSt2",
+   "title": "The Case Setup Wizard shall refuse a freestream density that is not greater than zero, naming the problem and the unit",
+   "area": "03-case-setup",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-03-gpGbgWg",
+   "title": "The Case Setup Wizard shall show an empty state offering a solver-family selector until one is chosen",
+   "area": "03-case-setup",
+   "epic": "OD4mavv"
+  },
+  {
+   "id": "TOR-03-hwXMIep",
+   "title": "The Case Setup Wizard shall refuse a drag or lift direction whose length is below 1e-9, naming the problem and the fix",
+   "area": "03-case-setup",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-03-sQ3UyPe",
+   "title": "The Case Setup Wizard shall keep \"Solve\" disabled until every required field across every wizard step passes validation",
+   "area": "03-case-setup",
+   "epic": "OD4mavv"
+  },
+  {
+   "id": "TOR-03-tJKl1WO",
+   "title": "The Case Setup Wizard shall identify a required field left empty, naming the problem and the unit, and move focus to it",
+   "area": "03-case-setup",
+   "epic": "OD4mavv"
+  },
+  {
+   "id": "TOR-03-uvQrkP0",
+   "title": "The Case Setup Wizard shall block saving a case whose boundary-condition fields are incomplete, naming the missing patch and field",
+   "area": "03-case-setup",
+   "epic": "OD4mavv"
+  },
+  {
+   "id": "TOR-03-vR41Xtr",
+   "title": "The Case Setup Wizard shall write the moment centre the user enters, in the project's length unit, into every forces and forceCoeffs function object as the centre of rotation in metres",
+   "area": "03-case-setup",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-04-3mOGcaL",
+   "title": "The tool shall run the pitzDaily tutorial headless to completion on OpenFOAM v2406 and on OpenFOAM 11, each chosen with --openfoam, matching that tutorial run by hand with that version's own solver",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-5XAwmFI",
+   "title": "The Run & Monitoring screen shall list every run \u2014 interactive and headless \u2014 in a Run History table with its actual log available",
+   "area": "04-run-control",
+   "epic": "YptOlU9"
+  },
+  {
+   "id": "TOR-04-62vW5Nx",
+   "title": "The Run & Monitoring screen shall render an empty state offering a Run button before any run exists",
+   "area": "04-run-control",
+   "epic": "YptOlU9"
+  },
+  {
+   "id": "TOR-04-8860YfY",
+   "title": "The tool shall exit with code 1 and start nothing when no OpenFOAM installation is found in any WSL2 distribution",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-ADOwizv",
+   "title": "The Settings > OpenFOAM screen shall refuse a folder chosen with \"Browse\u2026\" that is not inside a WSL2 distribution, naming the problem and the fix",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-AIcOrC3",
+   "title": "The Settings > OpenFOAM screen shall show what is missing and what to do next when no WSL2 distribution is installed",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-Dlcn7iN",
+   "title": "The application shall not start a solver run while several OpenFOAM installations are found and none is chosen, and shall say how to choose one",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-FYjFDY2",
+   "title": "The application shall run a case to completion on OpenFOAM v2406 and on OpenFOAM 11 from the same case definition, matching that case run by hand with each version's own solver",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-GAvLFt0",
+   "title": "The application shall start neither meshing nor a solver run while the chosen OpenFOAM installation no longer exists, and shall say how to choose another",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-J9U9MFT",
+   "title": "The Run & Monitoring screen shall stop a running solver and leave a restartable state when the user clicks Stop",
+   "area": "04-run-control",
+   "epic": "YptOlU9"
+  },
+  {
+   "id": "TOR-04-LbVVre3",
+   "title": "The tool shall exit with code 1 and start nothing when several OpenFOAM installations are found, none is chosen, and no --openfoam option is given",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-MVwrYN1",
+   "title": "The tool shall run a headless script with the OpenFOAM installation chosen in Settings > OpenFOAM when no --openfoam option is given",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-N2PnXRl",
+   "title": "The Settings > OpenFOAM screen shall refuse a folder chosen with \"Browse\u2026\" that has no etc/bashrc, naming the problem and the fix",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-PAzJ5Rl",
+   "title": "The Run & Monitoring screen shall plot the lift, drag, and moment coefficients live against iteration",
+   "area": "04-run-control",
+   "epic": "cWg5k62"
+  },
+  {
+   "id": "TOR-04-QSCqMYm",
+   "title": "The tool shall validate a sweep script and generate one case variant per combination when invoked with run-script --headless",
+   "area": "04-run-control",
+   "epic": "YptOlU9"
+  },
+  {
+   "id": "TOR-04-RGQuJRC",
+   "title": "The Run & Monitoring screen shall run the solver in parallel on a user-chosen core count, defaulting to the number of physical cores minus one, and reconstruct the result",
+   "area": "04-run-control",
+   "epic": "cWg5k62"
+  },
+  {
+   "id": "TOR-04-RwbAli4",
+   "title": "The application shall not start a solver run while no OpenFOAM installation is found, and shall say how to add one",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-TOXhzlQ",
+   "title": "The Run & Monitoring screen shall mark a run Converged once its residuals drop below the configured convergence criterion",
+   "area": "04-run-control",
+   "epic": "YptOlU9"
+  },
+  {
+   "id": "TOR-04-UKZ58Gn",
+   "title": "The tool shall respect the configured concurrency limit during a headless run, and shall not stop the remaining cases when one fails",
+   "area": "04-run-control",
+   "epic": "YptOlU9"
+  },
+  {
+   "id": "TOR-04-Vu65wfm",
+   "title": "The Settings > OpenFOAM screen shall add an OpenFOAM installation from a non-standard location chosen with \"Browse\u2026\" in the native folder dialog, reading the WSL2 distribution and the Linux path from the dialog's \\\\wsl.localhost path",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-WPrADCJ",
+   "title": "The application shall open the Settings > OpenFOAM screen from the \"Open Settings\" action of every error that names Settings > OpenFOAM",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-WjjeUwT",
+   "title": "The Settings > OpenFOAM screen shall save the chosen WSL2 distribution and OpenFOAM installation, and the application shall keep using it after a restart",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-YAONFMQ",
+   "title": "The Settings > OpenFOAM screen shall find an OpenFOAM installation added after it was opened when the user activates \"Refresh\"",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-YpbpMsh",
+   "title": "The application shall mesh and run the solver with the OpenFOAM installation chosen in Settings > OpenFOAM, for interactive runs and convergence-study runs alike",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-alxx3vv",
+   "title": "The Run & Monitoring screen shall start the solver and update the live residual plot on every solver iteration",
+   "area": "04-run-control",
+   "epic": "YptOlU9"
+  },
+  {
+   "id": "TOR-04-b66ezBU",
+   "title": "The application shall not start meshing while several OpenFOAM installations are found and none is chosen, and shall say how to choose one",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-b7idm8a",
+   "title": "The tool shall run a headless script with the OpenFOAM installation named by the --openfoam option instead of the one chosen in Settings > OpenFOAM",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-bUeOlDv",
+   "title": "The application shall choose the OpenFOAM installation automatically whenever installations are detected \u2014 at startup or on \"Refresh\" \u2014 and exactly one is found while none is chosen, so that meshing, runs, and headless runs use it without the user opening Settings > OpenFOAM",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-dOtQK8Z",
+   "title": "The tool shall exit 0 when every headless case ran to completion regardless of convergence, exit 1 when any case failed, timed out or was cancelled, and exit 2 on an invalid invocation",
+   "area": "04-run-control",
+   "epic": null
+  },
+  {
+   "id": "TOR-04-egM57yq",
+   "title": "The Settings > OpenFOAM screen shall show what is missing and what to do next when a WSL2 distribution has no OpenFOAM installation",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-g5MAzhl",
+   "title": "The Run & Monitoring screen shall show the named cause when the solver process stops unexpectedly",
+   "area": "04-run-control",
+   "epic": "YptOlU9"
+  },
+  {
+   "id": "TOR-04-jhW5K1V",
+   "title": "The application shall pass an OpenFOAM installation path to the WSL2 shell exactly as written, so that shell characters in it are never run as commands",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-oIYjuop",
+   "title": "The application shall not start meshing while no OpenFOAM installation is found, and shall say how to add one",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-pSBKRkN",
+   "title": "The Settings > OpenFOAM screen (S-07) shall list each installed WSL2 distribution and every OpenFOAM installation found in it at the standard install locations of OpenFOAM v2406 and OpenFOAM 11, with its version, without the user typing a path",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-tELvvgt",
+   "title": "The application shall open the Settings > OpenFOAM screen from the File > Settings\u2026 menu item, which shows no accelerator",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-uNb7Htu",
+   "title": "The tool shall exit with code 1 and start nothing when the OpenFOAM installation chosen in Settings > OpenFOAM no longer exists",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-vLvHbD1",
+   "title": "The Run & Monitoring screen shall mark a run Converged and stop it with a final write when a monitored quantity varies by less than the user's tolerance over the user's iteration window",
+   "area": "04-run-control",
+   "epic": "cWg5k62"
+  },
+  {
+   "id": "TOR-04-wjEjkTu",
+   "title": "The Settings > OpenFOAM screen shall name a chosen OpenFOAM installation that no longer exists as missing, and shall not switch the choice to another installation by itself",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-04-xubz6h0",
+   "title": "The tool shall exit with code 2 and start nothing when the --openfoam option names an installation that does not exist",
+   "area": "04-run-control",
+   "epic": "5VCJdAl"
+  },
+  {
+   "id": "TOR-05-38fDxPS",
+   "title": "Post-Processing shall show an explicit empty state in the Force Breakdown table for a run solved with force and moment monitoring off, naming how to get forces",
+   "area": "05-post-processing",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-05-7Bqk6Wh",
+   "title": "Post-Processing shall export a report containing the case values and metadata",
+   "area": "05-post-processing",
+   "epic": "jNF7Dy7"
+  },
+  {
+   "id": "TOR-05-NdYX1ws",
+   "title": "Post-Processing shall show a named error and a retry control when the result time directory is incomplete",
+   "area": "05-post-processing",
+   "epic": "jNF7Dy7"
+  },
+  {
+   "id": "TOR-05-OmeMQqU",
+   "title": "Post-Processing shall give an incompressible run's Force Breakdown forces in N and moments in N\u00b7m whatever freestream density Case Setup set, including exactly 1 kg/m^3",
+   "area": "05-post-processing",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-05-QgkX7gX",
+   "title": "Post-Processing shall render an empty state linking back to Run & Monitoring before any converged run exists",
+   "area": "05-post-processing",
+   "epic": "jNF7Dy7"
+  },
+  {
+   "id": "TOR-05-V23A6L9",
+   "title": "Post-Processing shall report each patch's moments about the moment centre set in Case Setup, as OpenFOAM's forces output computes them about that centre, equal to the moments about the origin transferred by M' = M - r x F",
+   "area": "05-post-processing",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-05-iCIHWPF",
+   "title": "Post-Processing shall report each patch's drag, lift, and pitching moment along the drag direction, lift direction, and pitch axis set in Case Setup",
+   "area": "05-post-processing",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-05-jOrfkkV",
+   "title": "Post-Processing shall open and read the results of a run the application did not start",
+   "area": "05-post-processing",
+   "epic": "jNF7Dy7"
+  },
+  {
+   "id": "TOR-05-qfryvEN",
+   "title": "Post-Processing shall compute total pressure, vorticity, Q-criterion, wall shear stress, and y-plus as fields the user can display",
+   "area": "05-post-processing",
+   "epic": "QS1WSmb"
+  },
+  {
+   "id": "TOR-05-vVxfHwY",
+   "title": "Post-Processing shall report force and moment totals for each named patch and for the whole model, split into pressure and viscous parts, for a run solved with force and moment monitoring on",
+   "area": "05-post-processing",
+   "epic": "KkBQccl"
+  },
+  {
+   "id": "TOR-05-z7SkUGs",
+   "title": "Post-Processing shall add a cut plane and report the field value at a user-picked point",
+   "area": "05-post-processing",
+   "epic": "jNF7Dy7"
+  },
+  {
+   "id": "TOR-06-0qWIpUu",
+   "title": "The application shall keep every snapshot across a restart and a force-stop so that rollback still works afterwards",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-1nZkFiD",
+   "title": "The application shall recover a rollback that was interrupted by a crash to the state before the rollback",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-4WlJ8AX",
+   "title": "The History & Trust screen shall render an empty state when no changes have been recorded yet",
+   "area": "06-change-history",
+   "epic": "notBBDU"
+  },
+  {
+   "id": "TOR-06-7j3FtMm",
+   "title": "The application shall mark the existing mesh and every result built on it as out of date when a rollback or suppression changes what they were built from",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-9hxOvqI",
+   "title": "The History & Trust screen shall keep rolled-back changes for audit only, add a new edit after the rollback entry, and offer no way to re-apply one of them on its own",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-CGM1u0g",
+   "title": "The application shall refuse to run the solver on an out-of-date mesh and name the change and the next action",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-EA4pCRv",
+   "title": "The application shall clear the out-of-date mark only when a state comparison shows the case equals the state the mesh was built from",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-XJQfbcf",
+   "title": "The History & Trust screen shall detect and name a dependency before suppressing a change it is depended on",
+   "area": "06-change-history",
+   "epic": "notBBDU"
+  },
+  {
+   "id": "TOR-06-cBTXGNl",
+   "title": "The History & Trust screen shall state in visible text, for every row, whether the change can be suppressed and why not when it cannot",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-emazp5M",
+   "title": "The History & Trust screen shall roll the case back to the state after any chosen change, with zero differences from that state",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-euXu5ZG",
+   "title": "The History & Trust screen shall record every edit in order with its old value, new value, and timestamp",
+   "area": "06-change-history",
+   "epic": "notBBDU"
+  },
+  {
+   "id": "TOR-06-feyOd4Z",
+   "title": "The History & Trust screen shall suppress a mesh-setting change and rebuild the case as if it had never been made",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-gIrS165",
+   "title": "The History & Trust screen shall record the suppression itself as a new entry in the change history",
+   "area": "06-change-history",
+   "epic": "notBBDU"
+  },
+  {
+   "id": "TOR-06-iTPXv3J",
+   "title": "The History & Trust screen shall rebuild the case by replaying every change except the suppressed one, and show the resulting diff",
+   "area": "06-change-history",
+   "epic": "notBBDU"
+  },
+  {
+   "id": "TOR-06-iTokSQT",
+   "title": "The History & Trust screen shall suppress a domain, refinement box, or material point change and rebuild the case as if it had never been made",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-kfpL0JN",
+   "title": "The History & Trust screen shall name every later change that depends on a geometry import before suppressing it, and drop nothing without a message",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-nwapp4B",
+   "title": "The History & Trust screen shall record each rollback as its own entry in the change history",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-q2GCtyK",
+   "title": "The History & Trust screen shall undo a rollback and restore the exact state from before it",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-qWNiC3n",
+   "title": "The History & Trust screen shall show the size of the snapshot store",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-rQSTdKm",
+   "title": "The application shall store a large geometry file once however many snapshots include it",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-saEGFwr",
+   "title": "The History & Trust screen shall name every mesh-setting change that depends on a refinement box before suppressing the box",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-sbcGu8z",
+   "title": "The History & Trust screen shall suppress a geometry import or replacement and rebuild the case as if it had never been made",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-tMERj3f",
+   "title": "The History & Trust screen shall suppress a patch creation, rename, or deletion and rebuild the case as if it had never been made",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-xNpQNiR",
+   "title": "The application shall keep a plain-text snapshot of the case after every recorded change inside the project, with no absolute path in it",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-xudsVCW",
+   "title": "The History & Trust screen shall refuse a rollback or suppression while the mesher or solver is running and name the running job and how to stop it",
+   "area": "06-change-history",
+   "epic": "czhzI0d"
+  },
+  {
+   "id": "TOR-06-yOALijI",
+   "title": "The History & Trust screen shall apply a suppression once the user resolves a named dependency conflict",
+   "area": "06-change-history",
+   "epic": "notBBDU"
+  },
+  {
+   "id": "TOR-07-6iiNBJ9",
+   "title": "The History & Trust screen shall attach the credibility record to the exported report when the user clicks Attach to Report",
+   "area": "07-numerical-trust",
+   "epic": "KbcEj8T"
+  },
+  {
+   "id": "TOR-07-96GojK7",
+   "title": "The History & Trust screen shall list all four credibility-record items and mark any missing one as Not Done",
+   "area": "07-numerical-trust",
+   "epic": "KbcEj8T"
+  },
+  {
+   "id": "TOR-07-NFsnsuB",
+   "title": "The History & Trust screen shall generate two additional meshes at a chosen refinement ratio and queue all three runs for a convergence study",
+   "area": "07-numerical-trust",
+   "epic": "KbcEj8T"
+  },
+  {
+   "id": "TOR-07-m4G4lEn",
+   "title": "The History & Trust screen shall compute a Grid Convergence Index using Richardson extrapolation for the chosen output quantities once all three runs complete",
+   "area": "07-numerical-trust",
+   "epic": "KbcEj8T"
+  },
+  {
+   "id": "TOR-07-oj6yD5f",
+   "title": "The History & Trust screen shall show a Pass/Fail verdict against a stated tolerance, plus an asymptotic-range check",
+   "area": "07-numerical-trust",
+   "epic": "KbcEj8T"
+  },
+  {
+   "id": "TOR-07-vX3k9qZ",
+   "title": "The credibility record shall name the basis and tolerance for every validation-library reference it cites",
+   "area": "07-numerical-trust",
+   "epic": "KbcEj8T"
+  },
+  {
+   "id": "TOR-08-4IgNFBl",
+   "title": "The application shall leave no half-written project file after a simulated power cut during a save",
+   "area": "08-reliability",
+   "epic": "l44GpCB"
+  },
+  {
+   "id": "TOR-08-9pSr1Ek",
+   "title": "The application shall detect an unclean shutdown and show a Recover Project? prompt within 3 seconds of relaunch",
+   "area": "08-reliability",
+   "epic": "l44GpCB"
+  },
+  {
+   "id": "TOR-08-DCa18VD",
+   "title": "The application shall return to the exact matching state after undoing and redoing a sequence of edits",
+   "area": "08-reliability",
+   "epic": "l44GpCB"
+  },
+  {
+   "id": "TOR-08-EV9wIAO",
+   "title": "The application shall autosave the project silently at the set interval (60 seconds by default, REL-01) with no interruption to the user",
+   "area": "08-reliability",
+   "epic": "l44GpCB"
+  },
+  {
+   "id": "TOR-08-HqCeiax",
+   "title": "The application shall refuse to re-run or delete a locked run",
+   "area": "08-reliability",
+   "epic": "l44GpCB"
+  },
+  {
+   "id": "TOR-08-LkkHBWw",
+   "title": "The application shall name on a banner what, if anything, could not be recovered",
+   "area": "08-reliability",
+   "epic": "l44GpCB"
+  },
+  {
+   "id": "TOR-08-UzI6Vgm",
+   "title": "The application shall autosave at the interval of 1 to 60 seconds set in Settings > General and keep that interval after a restart",
+   "area": "08-reliability",
+   "epic": null
+  },
+  {
+   "id": "TOR-08-YN7t1Kz",
+   "title": "The application shall save and reopen a project with zero differences in state",
+   "area": "08-reliability",
+   "epic": "l44GpCB"
+  },
+  {
+   "id": "TOR-08-etZNIuv",
+   "title": "The Settings > General screen shall refuse an autosave interval that is not a whole number of seconds from 1 to 60, naming the problem and the fix next to the field",
+   "area": "08-reliability",
+   "epic": null
+  },
+  {
+   "id": "TOR-08-fGp7jsF",
+   "title": "The application shall autosave only unsaved changes, and only to recovery copies, never over the saved project",
+   "area": "08-reliability",
+   "epic": null
+  },
+  {
+   "id": "TOR-08-gt80cPn",
+   "title": "The application shall show an unsaved-changes marker in the title bar and ask Save, Discard, or Cancel before closing or leaving a project with unsaved changes",
+   "area": "08-reliability",
+   "epic": null
+  },
+  {
+   "id": "TOR-08-iKPL4lA",
+   "title": "The application shall save a copy of the open project under a new name with File > Save As and switch to it",
+   "area": "08-reliability",
+   "epic": null
+  },
+  {
+   "id": "TOR-08-jXiRL4l",
+   "title": "The application shall recover a project to within 60 seconds of its state before a crash",
+   "area": "08-reliability",
+   "epic": "l44GpCB"
+  }
+ ],
+ "coverage": {
+  "01-geometry": {
+   "total": 39,
+   "verified": 32,
+   "assigned": 32,
+   "complete_epic": 32
+  },
+  "02-meshing": {
+   "total": 29,
+   "verified": 29,
+   "assigned": 29,
+   "complete_epic": 29
+  },
+  "03-case-setup": {
+   "total": 15,
+   "verified": 15,
+   "assigned": 15,
+   "complete_epic": 15
+  },
+  "04-run-control": {
+   "total": 39,
+   "verified": 38,
+   "assigned": 38,
+   "complete_epic": 38
+  },
+  "05-post-processing": {
+   "total": 11,
+   "verified": 11,
+   "assigned": 11,
+   "complete_epic": 11
+  },
+  "06-change-history": {
+   "total": 26,
+   "verified": 6,
+   "assigned": 26,
+   "complete_epic": 6
+  },
+  "07-numerical-trust": {
+   "total": 6,
+   "verified": 6,
+   "assigned": 6,
+   "complete_epic": 6
+  },
+  "08-reliability": {
+   "total": 13,
+   "verified": 8,
+   "assigned": 8,
+   "complete_epic": 8
+  }
+ },
+ "commits": {
+  "2026-11-18": 26,
+  "2026-11-19": 6,
+  "2026-11-21": 1,
+  "2026-11-22": 187,
+  "2026-11-23": 192,
+  "2026-12-11": 99,
+  "2026-12-12": 13
+ },
+ "annotations": [
+  {
+   "date": "2026-11-12",
+   "label": "Plan baseline",
+   "detail": "Requirements spec, traceability table (364 requirements: 190 P0) and the 11-phase implementation plan set the MVP scope."
+  },
+  {
+   "date": "2026-11-13",
+   "label": "Milestones",
+   "detail": "Phase 0 to 9 (8a/8b) milestones and the first epic issues created on GitHub."
+  },
+  {
+   "date": "2026-11-23",
+   "label": "15 of 16 MVP epics complete",
+   "detail": "Every Phase 1 to 3 epic except czhzI0d (roll back and suppress every kind of change) is Complete."
+  },
+  {
+   "date": "2026-12-10",
+   "label": "MVP gap sprint",
+   "detail": "Overnight work closing spec-vs-code gaps: draft PRs 207 to 218."
+  },
+  {
+   "date": "2026-12-11",
+   "label": "MVP gap audit",
+   "detail": "95 Phase 0-3 P0 requirements checked against develop: 16 implemented, 54 partial, 20 missing, 5 not judgeable. Follow-up PRs 210 to 218 land the fixes."
+  },
+  {
+   "date": "2026-12-13",
+   "label": "All audited MVP gaps on develop",
+   "detail": "PR 219 (residual targets, SI/Imperial, refinement shapes, layouts, icons) and PR 221 (UIX-36 pick modes) merged."
+  }
+ ],
+ "threads": []
+}
