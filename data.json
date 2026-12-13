@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-13T10:15:11Z",
+ "generated": "2026-12-13T11:16:13Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "05408fe",
+ "develop_sha": "3a9609e",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 277,
+   "Not started": 272,
    "In progress": 62,
-   "Passing": 51
+   "Passing": 56
   },
   "families": {
    "ADV": {
@@ -3681,15 +3681,120 @@
    "title": "feat(REL-16): results storage limit and removal of older times",
    "url": "https://github.com/BennyGodwinM/ORION/pull/256",
    "created": "2026-12-13T10:15:05Z",
-   "merged": null,
-   "closed": null,
+   "merged": "2026-12-13T10:15:09Z",
+   "closed": "2026-12-13T10:15:09Z",
    "draft": false,
    "base": "develop",
    "head": "claude/project-thread-4c65v1",
    "author": "BennyGodwinM",
-   "state": "open",
+   "state": "merged",
    "kind": "mvp",
-   "landed": null
+   "landed": "develop"
+  },
+  {
+   "number": 257,
+   "title": "docs: refresh README status and features (PRs 244-255)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/257",
+   "created": "2026-12-13T10:15:26Z",
+   "merged": "2026-12-13T10:15:30Z",
+   "closed": "2026-12-13T10:15:30Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-98s9u7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 258,
+   "title": "Run queue and headless sweeps: record inputs, divergence guard, wall-time limit",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/258",
+   "created": "2026-12-13T10:25:17Z",
+   "merged": "2026-12-13T10:25:25Z",
+   "closed": "2026-12-13T10:25:25Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-v6h0f7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 259,
+   "title": "RUN-11: memory cap for runs, queue and headless sweeps",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/259",
+   "created": "2026-12-13T10:31:58Z",
+   "merged": "2026-12-13T10:32:05Z",
+   "closed": "2026-12-13T10:32:05Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-v6h0f7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 260,
+   "title": "REL-07: keep and restore the last 10 autosaves and 5 saves",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/260",
+   "created": "2026-12-13T10:39:15Z",
+   "merged": "2026-12-13T10:39:23Z",
+   "closed": "2026-12-13T10:39:23Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-v6h0f7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 261,
+   "title": "REL-10: checksum project and recovery files; offer a backup when damaged",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/261",
+   "created": "2026-12-13T10:45:31Z",
+   "merged": "2026-12-13T10:45:38Z",
+   "closed": "2026-12-13T10:45:38Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-v6h0f7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 262,
+   "title": "BAS-06: fault-injection test (25 faults) and a clearer missing-file message",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/262",
+   "created": "2026-12-13T10:58:20Z",
+   "merged": "2026-12-13T10:58:27Z",
+   "closed": "2026-12-13T10:58:27Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-v6h0f7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 263,
+   "title": "UIX-35: query panel for picks in the 3D view (cell: 6 items)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/263",
+   "created": "2026-12-13T11:13:00Z",
+   "merged": "2026-12-13T11:13:07Z",
+   "closed": "2026-12-13T11:13:07Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-v6h0f7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -5936,7 +6041,7 @@
   "2026-11-23": 192,
   "2026-12-11": 99,
   "2026-12-12": 16,
-  "2026-12-13": 60
+  "2026-12-13": 76
  },
  "annotations": [
   {
@@ -5979,17 +6084,22 @@
   {
    "title": "Rewrite README with status and schedule",
    "state": "working",
-   "updated": "2026-12-13T10:14:35Z"
+   "updated": "2026-12-13T11:15:51Z"
   },
   {
    "title": "Publish project Gantt chart on GitHub Pages",
    "state": "working",
-   "updated": "2026-12-13T10:14:33Z"
+   "updated": "2026-12-13T11:15:49Z"
+  },
+  {
+   "title": "Continue ORION roadmap overnight (part 3)",
+   "state": "working",
+   "updated": "2026-12-13T11:15:13Z"
   },
   {
    "title": "Continue ORION roadmap overnight (part 2)",
-   "state": "working",
-   "updated": "2026-12-13T10:12:54Z"
+   "state": "blocked",
+   "updated": "2026-12-13T10:15:52Z"
   },
   {
    "title": "Advance ORION roadmap overnight",
@@ -6040,11 +6150,6 @@
    "title": "Finish remaining partial MVP requirements",
    "state": "done",
    "updated": "2026-12-13T04:17:35Z"
-  },
-  {
-   "title": "Build 3D view picking modes",
-   "state": "done",
-   "updated": "2026-12-13T00:19:25Z"
   }
  ]
 }

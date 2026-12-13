@@ -2,17 +2,22 @@
  {
   "title": "Rewrite README with status and schedule",
   "state": "working",
-  "updated": "2026-12-13T10:14:35Z"
+  "updated": "2026-12-13T11:15:51Z"
  },
  {
   "title": "Publish project Gantt chart on GitHub Pages",
   "state": "working",
-  "updated": "2026-12-13T10:14:33Z"
+  "updated": "2026-12-13T11:15:49Z"
+ },
+ {
+  "title": "Continue ORION roadmap overnight (part 3)",
+  "state": "working",
+  "updated": "2026-12-13T11:15:13Z"
  },
  {
   "title": "Continue ORION roadmap overnight (part 2)",
-  "state": "working",
-  "updated": "2026-12-13T10:12:54Z"
+  "state": "blocked",
+  "updated": "2026-12-13T10:15:52Z"
  },
  {
   "title": "Advance ORION roadmap overnight",
@@ -63,10 +68,5 @@
   "title": "Finish remaining partial MVP requirements",
   "state": "done",
   "updated": "2026-12-13T04:17:35Z"
- },
- {
-  "title": "Build 3D view picking modes",
-  "state": "done",
-  "updated": "2026-12-13T00:19:25Z"
  }
 ]
