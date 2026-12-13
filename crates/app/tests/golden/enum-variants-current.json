@@ -47,6 +47,15 @@
     "Symmetry",
     "Wall"
   ],
+  "PhysicsType": [
+    "Combustion",
+    "Compressible",
+    "HeatTransfer",
+    "Hypersonic",
+    "Incompressible",
+    "Multiphase",
+    "Particles"
+  ],
   "StudyMatrix": [
     "Explicit",
     "FullFactorial",
@@ -56,6 +65,16 @@
     "Dark",
     "FollowSystem",
     "Light"
+  ],
+  "TimeTreatment": [
+    "Steady",
+    "Transient"
+  ],
+  "TurbulenceApproach": [
+    "Des",
+    "Laminar",
+    "Les",
+    "Rans"
   ],
   "UnitSystem": [
     "Imperial",
