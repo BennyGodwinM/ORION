@@ -105,7 +105,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | REL-11 | P0  | 3   | F+S  | pitzDaily with GUI stopped mid-solve            | In progress |
 | REL-12 | P0  | 3   | F    | Solver stopped at random iteration              | Passing     |
 | REL-13 | P0  | 3   | F    | GUI crash with 10,000-iteration history         | Passing     |
-| REL-14 | P1  | 3   | F    | Hand-truncated time directory                   | Not started |
+| REL-14 | P1  | 3   | F    | Hand-truncated time directory                   | Passing     |
 | REL-15 | P0  | 3   | V    | Stopped and resumed steady run vs uninterrupted | In progress |
 | REL-16 | P1  | 3   | I    | 10 GB storage limit                             | Not started |
 | REL-17 | P0  | 3   | S    | Three close choices during solve                | In progress |
