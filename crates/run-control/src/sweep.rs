@@ -481,6 +481,10 @@ pub struct SweepControl {
     /// PHY-39: the project (folder, name) whose snapshot store keeps each case's inputs as its
     /// solver starts; `None` records none.
     pub inputs_store: Option<(PathBuf, String)>,
+    /// RUN-13: the divergence guard each case's solver runs under; `None` runs without one.
+    pub divergence_guard: Option<crate::divergence::DivergenceGuard>,
+    /// RUN-11: each case's solver is stopped, with a final write, once it has solved this long.
+    pub wall_time_limit: Option<Duration>,
 }
 
 /// How often a case's watchdog checks for Ctrl+C and its timeout.
@@ -714,6 +718,9 @@ pub(crate) fn run_one_case(
                 return outcome;
             }
         };
+    // RUN-13 / RUN-11: the same guard and wall-time limit a GUI Solve runs under.
+    session.divergence_guard = control.divergence_guard;
+    session.wall_time_limit = control.wall_time_limit;
     let mut stop_problem = None;
     while session.status == RunStatus::Running {
         if stop.load(Ordering::SeqCst) {
@@ -758,13 +765,26 @@ pub(crate) fn run_one_case(
                 outcome.failure = Some(text);
             }
             None => {
-                outcome.failure = Some(
-                    session
+                outcome.failure = Some(match (&session.diverged, &session.wall_time_reached) {
+                    // RUN-13: the guard's reason, and what was kept (the session's stop note).
+                    (Some(reason), _) => match &session.stop_note {
+                        Some(note) => note.clone(),
+                        None => format!(
+                            "stopped by the divergence guard: {reason}; change the case \
+                             (smaller time step, more robust schemes), then run it again"
+                        ),
+                    },
+                    // RUN-11: stopped with a final write at the wall-time limit.
+                    (None, Some(limit)) => format!(
+                        "reached its wall-time limit of {limit} and was stopped with a final \
+                         write (see run.log); raise the limit, then run it again to continue"
+                    ),
+                    (None, None) => session
                         .failure
                         .as_ref()
                         .map(|f| f.to_string())
                         .unwrap_or_else(|| "the run stopped".to_string()),
-                );
+                });
             }
         },
     }
@@ -1588,6 +1608,83 @@ mod pre_solve_tests {
         let _ = std::fs::remove_dir_all(&project);
     }
 
+    /// RUN-13 (headless and queued runs): a case run under the sweep's divergence guard is
+    /// stopped as soon as a residual passes the limit, and fails naming the guard.
+    #[test]
+    fn test_run_13_headless_case_runs_under_the_divergence_guard() {
+        let dir = case_dir("run13-sweep");
+        let line = |i: u32, r: &str| {
+            vec![
+                format!("Time = {i}"),
+                format!(
+                    "smoothSolver:  Solving for Ux, Initial residual = {r}, Final residual = {r}, No Iterations 2"
+                ),
+            ]
+        };
+        let backend = StubBackend::new()
+            .with_output_per_poll(vec![line(1, "0.5"), line(2, "3.2e4"), line(3, "nan")])
+            .with_keeps_running();
+        let pre_solve: PreSolve = Arc::new(|_, _, _, _| Ok(None));
+        let control = SweepControl {
+            divergence_guard: Some(crate::divergence::DivergenceGuard::default()),
+            ..SweepControl::default()
+        };
+        let outcome = run_one_case(
+            0,
+            dir.clone(),
+            &v11(),
+            Box::new(backend),
+            &pre_solve,
+            &control,
+        );
+        assert!(outcome.failed);
+        let failure = outcome.failure.unwrap_or_default();
+        assert!(failure.contains("divergence guard"), "{failure}");
+        assert!(failure.contains("3.200e4"), "{failure}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// RUN-10 + PHY-39 / RUN-11: a queued case records its inputs in the project's store, and a
+    /// queue run under a wall-time limit stops the case and says why.
+    #[test]
+    fn test_run_10_queued_case_records_inputs_and_honours_the_wall_time_limit() {
+        let dir = case_dir("queue-inputs");
+        let project = case_dir("queue-inputs-project");
+        let before = post_processing::provenance::case_inputs_sha256(&dir).unwrap();
+        let queue = crate::queue::RunQueue::new();
+        let id = queue.add(dir.clone());
+        let settings = SweepControl {
+            inputs_store: Some((project.clone(), "P".to_string())),
+            wall_time_limit: Some(Duration::from_millis(50)),
+            ..SweepControl::default()
+        };
+        queue.start(
+            v11(),
+            Arc::new(|| {
+                Box::new(
+                    StubBackend::new()
+                        .with_keeps_running()
+                        .with_write_now_final_time("37"),
+                ) as Box<dyn Backend + Send>
+            }),
+            Arc::new(|_, _, _, _| Ok(None)),
+            Arc::new(|| {}),
+            settings,
+        );
+        assert!(queue.wait_idle(Duration::from_secs(30)));
+        let entry = queue.entries().into_iter().find(|e| e.id == id).unwrap();
+        let inputs = entry.inputs.expect("inputs recorded");
+        assert_eq!(inputs.inputs_sha256, before);
+        match &entry.state {
+            crate::queue::QueueState::Failed(why) => {
+                assert!(why.to_lowercase().contains("wall"), "{why}")
+            }
+            other => panic!("expected the wall-time stop, got {other:?}"),
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&project);
+    }
+
     /// Issue #92: `case_timeout_minutes` is optional; when given it must be a positive number.
     #[test]
     fn test_issue_92_case_timeout_minutes_is_parsed_and_validated() {
@@ -1630,6 +1727,7 @@ mod pre_solve_tests {
             case_timeout: timeout_ms.map(Duration::from_millis),
             cores: 1,
             inputs_store: None,
+            ..SweepControl::default()
         }
     }
 

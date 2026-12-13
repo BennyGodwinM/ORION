@@ -27,6 +27,18 @@ pub const START_LABEL: &str = "Run queue";
 pub const EMPTY_TEXT: &str =
     "No cases queued. Add a case folder to run it after the others, one at a time.";
 
+/// PHY-39: an entry's state, plus the short hash of the inputs its solver started from.
+pub fn state_text(entry: &run_control::queue::QueueEntry) -> String {
+    match &entry.inputs {
+        Some(inputs) => format!(
+            "{} (inputs {})",
+            entry.state.label(),
+            &inputs.inputs_sha256[..12.min(inputs.inputs_sha256.len())]
+        ),
+        None => entry.state.label(),
+    }
+}
+
 impl RunQueuePanel {
     pub fn ui(&mut self, ui: &mut egui::Ui) -> QueueAction {
         let mut action = QueueAction::default();
@@ -50,7 +62,7 @@ impl RunQueuePanel {
                     .collect();
                 for (row, entry) in entries.iter().enumerate() {
                     ui.label(format!("{}. {}", row + 1, entry.name));
-                    ui.label(entry.state.label());
+                    ui.label(state_text(entry));
                     ui.push_id(("queue_priority", entry.id), |ui| {
                         ui.horizontal(|ui| {
                             if entry.state == QueueState::Queued {

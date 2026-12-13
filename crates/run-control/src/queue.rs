@@ -65,6 +65,9 @@ pub struct QueueEntry {
     pub name: String,
     pub priority: Priority,
     pub state: QueueState,
+    /// PHY-39: the exact inputs the case's solver started from, once it has started (only when
+    /// the queue runs with an inputs store).
+    pub inputs: Option<crate::run_inputs::RunInputs>,
 }
 
 #[derive(Default)]
@@ -134,6 +137,7 @@ impl RunQueue {
             name,
             priority,
             state: QueueState::Queued,
+            inputs: None,
         });
         inner.reorder();
         id
@@ -250,6 +254,7 @@ impl RunQueue {
     fn finish(&self, id: u64, outcome: &CaseOutcome, stopped_by_user: bool) {
         let mut inner = self.inner.lock().unwrap();
         if let Some(i) = inner.position(id) {
+            inner.entries[i].inputs = outcome.inputs.clone();
             inner.entries[i].state = if stopped_by_user {
                 QueueState::Failed("cancelled while running and stopped".into())
             } else if outcome.converged {
@@ -270,13 +275,16 @@ impl RunQueue {
 
     /// Starts running the queue on a worker thread, if it is not already running: the cases run
     /// one at a time, in order, until none is queued. `on_change` is called (from the worker)
-    /// whenever an entry changes state, e.g. to repaint the window.
+    /// whenever an entry changes state, e.g. to repaint the window. `settings` gives every case
+    /// its inputs store (PHY-39), divergence guard (RUN-13), wall-time limit (RUN-11) and cores;
+    /// its `cancel` flag is not used (each case has its own Cancel).
     pub fn start(
         &self,
         installation: OpenFoamInstallation,
         make_backend: MakeBackend,
         pre_solve: PreSolve,
         on_change: Arc<dyn Fn() + Send + Sync>,
+        settings: SweepControl,
     ) -> bool {
         {
             let mut inner = self.inner.lock().unwrap();
@@ -292,8 +300,8 @@ impl RunQueue {
                 let control = SweepControl {
                     cancel: Arc::clone(&stop),
                     case_timeout: None,
-                    cores: 1,
-                    inputs_store: None,
+                    cores: settings.cores.max(1),
+                    ..settings.clone()
                 };
                 let backend = make_backend();
                 let outcome = crate::sweep::run_one_case(
@@ -382,6 +390,7 @@ mod tests {
             }),
             no_mesh(),
             Arc::new(|| {}),
+            SweepControl::default(),
         );
         assert!(queue.wait_idle(std::time::Duration::from_secs(30)));
         assert_eq!(queue.started_order(), expected);
@@ -430,6 +439,7 @@ mod tests {
                 Ok(None)
             }),
             Arc::new(|| {}),
+            SweepControl::default(),
         );
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while queue.entries()[0].state != QueueState::Running {
