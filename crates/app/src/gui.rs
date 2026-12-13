@@ -884,6 +884,9 @@ struct OrionApp {
     study_csv_dialog: ReportPathPicker,
     /// INT-13: the native Open dialog for another study's results table.
     study_csv_open_dialog: ReportPathPicker,
+    /// INT-06: the native Save / Open dialogs for a case setup text file.
+    setup_file_save_dialog: ReportPathPicker,
+    setup_file_open_dialog: ReportPathPicker,
     /// PRJ-07: asks where to export the case — given the default folder name, returns the new
     /// folder to create (a native folder picker; tests substitute a scratch folder).
     case_export_dialog: ReportPathPicker,
@@ -1009,6 +1012,18 @@ fn save_cases_csv_dialog(default_name: &str) -> Option<PathBuf> {
         .set_file_name(default_name)
         .add_filter("CSV (comma-separated values)", &["csv"])
         .save_file()
+}
+
+/// INT-06: the native Save (or Open) dialog for a case setup text file, filtered to TOML.
+fn setup_file_dialog(default_name: &str, save: bool) -> Option<PathBuf> {
+    let dialog = rfd::FileDialog::new()
+        .add_filter("ORION case setup (TOML)", &["toml"])
+        .set_file_name(default_name);
+    if save {
+        dialog.set_title("Export case setup").save_file()
+    } else {
+        dialog.set_title("Import case setup").pick_file()
+    }
 }
 
 /// INT-13: the native Open dialog for another study's exported results table.
@@ -1334,6 +1349,8 @@ impl OrionApp {
             report_save_dialog: Box::new(save_report_dialog),
             study_csv_dialog: Box::new(save_cases_csv_dialog),
             study_csv_open_dialog: Box::new(open_study_csv_dialog),
+            setup_file_save_dialog: Box::new(|name| setup_file_dialog(name, true)),
+            setup_file_open_dialog: Box::new(|name| setup_file_dialog(name, false)),
             marking: Default::default(),
             versions: Default::default(),
             case_export_dialog: Box::new(export_case_dialog),
@@ -4648,6 +4665,19 @@ impl OrionApp {
             &self.geometry.patches,
             self.geometry.chord_meters(),
         );
+        // INT-06: the case setup as a text file, both ways.
+        ui.add_space(4.0);
+        self.case_setup.render_setup_file_row(ui);
+        if std::mem::take(&mut self.case_setup.setup_export_request) {
+            if let Some(path) = (self.setup_file_save_dialog)("case-setup.toml") {
+                self.case_setup.export_setup_to(&path);
+            }
+        }
+        if std::mem::take(&mut self.case_setup.setup_import_request) {
+            if let Some(path) = (self.setup_file_open_dialog)("case-setup.toml") {
+                self.case_setup.import_setup_from(&path);
+            }
+        }
         // PHY-17: Choose previous case… asks for the folder a mapped start maps from.
         if std::mem::take(&mut self.case_setup.map_source_request) {
             if let Some(dir) = (self.map_source_dialog)() {

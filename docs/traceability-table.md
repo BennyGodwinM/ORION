@@ -490,7 +490,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-03 | P0  | 8a  | S    | Machine with no display, pitzDaily    | Not started |
 | INT-04 | P1  | 8a  | S    | Recorded session of 50 actions        | Not started |
 | INT-05 | P1  | 8a  | S    | Sample plugin                         | Not started |
-| INT-06 | P0  | 8a  | G    | Two setups differing in one value     | Not started |
+| INT-06 | P0  | 8a  | G    | Two setups differing in one value     | Passing     |
 | INT-07 | P1  | 8a  | S    | One-dimension CAD change              | Not started |
 | INT-08 | P1  | 8a  | U    | Named dimension changed by 10 percent | Not started |
 | INT-09 | P1  | 8a  | I    | Mesh round trip through each format   | Not started |

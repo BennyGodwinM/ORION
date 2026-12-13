@@ -16,6 +16,7 @@ pub mod recent_projects;
 pub mod recover_compare;
 pub mod save_as;
 pub mod screens;
+pub mod setup_file;
 pub mod single_instance;
 pub mod state_file;
 pub mod state_history;

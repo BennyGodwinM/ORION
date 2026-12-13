@@ -17369,6 +17369,76 @@ fn test_num_12_measured_data_on_the_plot_with_a_difference_table() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// INT-06 — Given a Case Setup, When Export setup (text)… is pressed, the exported file is
+/// edited in one line (inlet velocity 10 -> 25) and Import setup (text)… loads it, Then the
+/// file differs from the export in that one line, the wizard has the new value, and the change
+/// history records it.
+#[test]
+fn test_int_06_export_and_import_case_setup_text() {
+    let (dir, name, mut app) = project_with_case_setup("int06-setup");
+    app.case_setup.wizard.inlet_velocity_text = "10".into();
+    app.case_setup.rebaseline_history();
+    let ctx = egui::Context::default();
+    let file = dir.join("setup.toml");
+    let (f1, f2) = (file.clone(), file.clone());
+    app.setup_file_save_dialog = Box::new(move |name| {
+        assert_eq!(name, "case-setup.toml");
+        Some(f1.clone())
+    });
+    app.setup_file_open_dialog = Box::new(move |_| Some(f2.clone()));
+    let export = crate::screens::case_setup_wizard::SETUP_EXPORT_LABEL;
+    let output = frames_until_visible(&ctx, &mut app, &[export]);
+    click(&ctx, &mut app, &output, export);
+    let _ = frames_until_visible(&ctx, &mut app, &["Exported the case setup to setup.toml."]);
+    let exported = std::fs::read_to_string(&file).unwrap();
+    assert!(
+        exported.contains("inlet_velocity_text = \"10\"\n"),
+        "{exported}"
+    );
+    let edited = exported.replace(
+        "inlet_velocity_text = \"10\"",
+        "inlet_velocity_text = \"25\"",
+    );
+    let differing = exported
+        .lines()
+        .zip(edited.lines())
+        .filter(|(a, b)| a != b)
+        .count();
+    assert_eq!(differing, 1);
+    std::fs::write(&file, &edited).unwrap();
+    let import = crate::screens::case_setup_wizard::SETUP_IMPORT_LABEL;
+    let output = frames_until_visible(&ctx, &mut app, &[import]);
+    click(&ctx, &mut app, &output, import);
+    let _ = frames_until_visible(
+        &ctx,
+        &mut app,
+        &["Imported setup.toml. Review the setup, then press Solve to write the case."],
+    );
+    assert_eq!(app.case_setup.wizard.inlet_velocity_text, "25");
+    frame(&ctx, &mut app, vec![]);
+    let log = change_history::ChangeLog::load(&dir, name).unwrap();
+    assert!(
+        log.entries()
+            .iter()
+            .any(|e| e.old_value.as_deref() == Some("10") && e.new_value.as_deref() == Some("25")),
+        "the import is in the change history"
+    );
+    // A file that is not a setup is refused, naming the file and the fix; nothing changes.
+    std::fs::write(&file, "hello = 1\n").unwrap();
+    let output = frames_until_visible(&ctx, &mut app, &[import]);
+    click(&ctx, &mut app, &output, import);
+    let _ = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[
+            "Could not import setup.toml: it is not an ORION case setup (no orion_case_setup \
+           line). Choose a file made by Export setup (text).",
+        ],
+    );
+    assert_eq!(app.case_setup.wizard.inlet_velocity_text, "25");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Presses Run study and runs frames until the study's copy has ended.
 fn run_study_and_wait(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
     let output = frames_until_visible(ctx, app, &["Run study"]);

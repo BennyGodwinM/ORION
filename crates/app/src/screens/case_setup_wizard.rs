@@ -84,6 +84,17 @@ pub const CHOOSE_MAP_SOURCE_LABEL: &str = "Choose previous case…";
 pub const MAP_NOTE: &str = "Each run that starts from the beginning first maps the latest \
     solution of the previous case (the same domain and patches, any mesh) onto this mesh with \
     mapFields. A resumed run keeps the fields it reached.";
+/// INT-06: the setup file buttons.
+pub const SETUP_EXPORT_LABEL: &str = "Export setup (text)…";
+pub const SETUP_IMPORT_LABEL: &str = "Import setup (text)…";
+
+/// A path's file name for a note (never the whole path).
+fn file_name_of(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 /// PHY-17: what a potential-flow start does, under the choice.
 pub const POTENTIAL_FLOW_NOTE: &str = "Each run that starts from the beginning first runs \
     potentialFoam, which replaces the uniform U and p in 0/ with a potential-flow solution. A \
@@ -93,6 +104,11 @@ pub const POTENTIAL_FLOW_NOTE: &str = "Each run that starts from the beginning f
 pub struct CaseSetupWizard {
     /// PHY-17: set when Choose previous case is pressed; the app asks for the folder.
     pub map_source_request: bool,
+    /// INT-06: Export setup (text)… / Import setup (text)… were pressed (the app asks for
+    /// the file), and what the last one did.
+    pub setup_export_request: bool,
+    pub setup_import_request: bool,
+    pub setup_note: Option<Result<String, String>>,
     /// PHY-11 / PHY-12: Help Me Choose (its answers and last recommendation).
     pub help: HelpMeChoose,
     /// The Case Setup files as ORION last left them (kept by `gui.rs`); a file that
@@ -635,6 +651,111 @@ impl CaseSetupWizard {
     /// Puts edits whose write failed back, ahead of whatever is committed next.
     pub fn requeue_pending_history(&mut self, entries: Vec<ChangeEntry>) {
         self.unsaved_history = entries;
+    }
+
+    /// INT-06: the Export/Import setup buttons and the last one's note.
+    pub fn render_setup_file_row(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            if ui
+                .button(SETUP_EXPORT_LABEL)
+                .on_hover_text("Save every Case Setup input as a text file, one setting per line")
+                .clicked()
+            {
+                self.setup_export_request = true;
+            }
+            let can_import = self.state == ScreenState::Populated;
+            let import = crate::widgets::skippable::add_enabled_skippable(
+                ui,
+                can_import,
+                egui::Button::new(SETUP_IMPORT_LABEL),
+            );
+            if import.clicked() {
+                self.setup_import_request = true;
+            }
+        });
+        match &self.setup_note {
+            Some(Ok(note)) => {
+                ui.label(note.as_str());
+            }
+            Some(Err(e)) => {
+                ui.colored_label(ui.visuals().error_fg_color, e.as_str());
+            }
+            None => {}
+        }
+    }
+
+    /// INT-06: writes the setup to `path` as text, with a note saying what happened.
+    pub fn export_setup_to(&mut self, path: &Path) {
+        let name = file_name_of(path);
+        self.setup_note = Some(
+            crate::setup_file::to_text(&self.wizard)
+                .and_then(|text| {
+                    project_store::atomic_write::atomic_write(path, text.as_bytes())
+                        .map_err(|e| format!("{name} could not be written ({e})"))
+                })
+                .map(|()| format!("Exported the case setup to {name}."))
+                .map_err(|e| {
+                    format!(
+                        "Could not export the case setup: {e}. Choose a folder you can write to."
+                    )
+                }),
+        );
+    }
+
+    /// INT-06: replaces the setup with the one in `path` (patch roles only for this mesh's
+    /// patches), recording each changed setting in the change history. A written case goes
+    /// back to the wizard so the imported setup is reviewed and written with Solve.
+    pub fn import_setup_from(&mut self, path: &Path) {
+        let name = file_name_of(path);
+        if self.state != ScreenState::Populated {
+            self.setup_note = Some(Err(
+                "Generate the mesh first, then import the case setup.".to_string()
+            ));
+            return;
+        }
+        let imported = std::fs::read_to_string(path)
+            .map_err(|e| format!("Could not read {name} ({e}). Choose a file you can open."))
+            .and_then(|text| {
+                crate::setup_file::from_text(&text).map_err(|e| {
+                    format!(
+                        "Could not import {name}: {e}. Choose a file made by {}.",
+                        SETUP_EXPORT_LABEL.trim_end_matches('…')
+                    )
+                })
+            });
+        let imported = match imported {
+            Ok(w) => w,
+            Err(e) => {
+                self.setup_note = Some(Err(e));
+                return;
+            }
+        };
+        if self.committed_values.is_none() {
+            self.rebaseline_history();
+        }
+        let (merged, missing) = crate::setup_file::merge_into_current(&self.wizard, imported);
+        let changed = self.wizard != merged;
+        self.wizard = merged;
+        self.commit_edits();
+        if self.solved {
+            self.solved = false;
+            self.step_index = 0;
+            self.show_step_errors = false;
+        }
+        let mut note = if !changed {
+            format!("Imported {name}: it matches the current setup.")
+        } else {
+            format!("Imported {name}. Review the setup, then press Solve to write the case.")
+        };
+        if !missing.is_empty() {
+            note.push_str(&format!(
+                " This mesh has no patch named {}, so {} role{} not used.",
+                missing.join(", "),
+                if missing.len() == 1 { "its" } else { "their" },
+                if missing.len() == 1 { " was" } else { "s were" },
+            ));
+        }
+        self.setup_note = Some(Ok(note));
     }
 
     /// TOR-06-iTPXv3J: the wizard state a History & Trust rebuild would produce — every changed
