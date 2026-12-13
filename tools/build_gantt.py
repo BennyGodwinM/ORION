@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build the StokesFOAM project Gantt chart (index.html + data.json).
+"""Build the ORION project Gantt chart (index.html + data.json).
 
 Repeatable: every run re-reads the planning docs from origin/develop and the live
 GitHub state (PRs, issues, milestones) through the `gh api` REST CLI, then writes a
 self-contained static page. No third-party Python packages.
 
 Usage (from the root of the gh-pages-style site branch):
-    python3 tools/build_gantt.py --repo /path/to/StokesFOAM [--threads threads.json]
+    python3 tools/build_gantt.py --repo /path/to/ORION [--threads threads.json]
 
 Inputs kept on the site branch:
     annotations.json  curated timeline events (date, label, detail), optional
@@ -21,7 +21,7 @@ import subprocess
 import sys
 from collections import Counter, defaultdict
 
-GH_REPO = "BennyGodwinM/StokesFOAM"
+GH_REPO = "BennyGodwinM/ORION"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.dirname(HERE)
 
@@ -147,7 +147,7 @@ def classify(pr, epic_ids, issues):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--repo", required=True, help="local clone of StokesFOAM")
+    ap.add_argument("--repo", required=True, help="local clone of ORION")
     ap.add_argument("--ref", default="origin/develop")
     ap.add_argument("--threads", default=os.path.join(SITE, "threads.json"))
     ap.add_argument("--no-fetch", action="store_true")

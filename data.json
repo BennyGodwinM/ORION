@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-13T07:10:51Z",
- "repo": "BennyGodwinM/StokesFOAM",
- "develop_sha": "6bf0f18",
+ "generated": "2026-12-13T07:44:37Z",
+ "repo": "BennyGodwinM/ORION",
+ "develop_sha": "6a3257e",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -61,14 +61,14 @@
     "TOR-01-3pa5mhK"
    ],
    "description": "This epic stands the application up end to end with no domain logic: the Rust/C++ workspace, the WSL2 bridge and its stub-backend twin, a native GPU viewport, the app shell (workflow bar, theme, docking layout), and the Geometry Workspace (S-01) as the one reference screen that proves every baseline UX and tool-hygiene requirement. It resolves every `TBD \u2014 set by the walking-skeleton epic` line in `CLAUDE.md` (the GPU graphics API and the native UI toolkit), confirming any value that requires a real decision with the user rather than picking silently. `docs/architecture.md` is updated to recor",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-1-foundation/epic-mVeMcNZ-walking-skeleton.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-1-foundation/epic-mVeMcNZ-walking-skeleton.md",
    "issue": {
     "number": 1,
     "title": "Epic mVeMcNZ: Walking Skeleton",
     "state": "closed",
     "created": "2026-11-13T04:25:08Z",
     "closed": "2026-11-13T06:21:53Z",
-    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/1",
+    "url": "https://github.com/BennyGodwinM/ORION/issues/1",
     "milestone": "Phase 1: Foundation",
     "labels": []
    },
@@ -114,14 +114,14 @@
     "TOR-01-uyJdbzz"
    ],
    "description": "This epic adds the actual geometry capability on top of the Geometry Workspace shell the walking skeleton shipped: importing an STL, running the watertight check and repair, naming patches by selection, and defining the domain and refinement shapes. This is the first step of Scenario 1 (\"First Solve\") in the ConOps, and the entry point for every later capability in Phase 2 \u2014 nothing downstream can mesh or solve without a prepared geometry.",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-5SBgt9C-geometry-import.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-5SBgt9C-geometry-import.md",
    "issue": {
     "number": 2,
     "title": "Epic 5SBgt9C: Geometry Import & Preparation",
     "state": "closed",
     "created": "2026-11-13T04:25:10Z",
     "closed": "2026-11-18T07:11:42Z",
-    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/2",
+    "url": "https://github.com/BennyGodwinM/ORION/issues/2",
     "milestone": "Phase 2: First Run Pipeline",
     "labels": []
    },
@@ -165,14 +165,14 @@
     "TOR-02-U0wFzhR"
    ],
    "description": "This epic generates a mesh via blockMesh and snappyHexMesh and gates solving behind an automated mesh-quality check \u2014 the plan's stated principle that no solve ever runs on a mesh whose quality problems were not seen and consciously accepted (ConOps Scenario 3). It introduces the Mesh Workspace (S-02).",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-REIorbV-mesh-generation.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-REIorbV-mesh-generation.md",
    "issue": {
     "number": 3,
     "title": "Epic REIorbV: Mesh Generation & Quality Gate",
     "state": "closed",
     "created": "2026-11-13T04:25:11Z",
     "closed": "2026-11-18T22:20:38Z",
-    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/3",
+    "url": "https://github.com/BennyGodwinM/ORION/issues/3",
     "milestone": "Phase 2: First Run Pipeline",
     "labels": []
    },
@@ -213,14 +213,14 @@
     "TOR-03-uvQrkP0"
    ],
    "description": "This epic replaces hand-edited OpenFOAM dictionaries with a validated wizard for the MVP's single solver family (steady incompressible RANS / simpleFoam): boundary conditions, turbulence, and scheme defaults. It is the step in ConOps Scenario 1 where \"zero manual file edits\" is proven \u2014 the wizard must write a complete, valid case with no dictionary requiring a hand edit.",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-OD4mavv-case-setup-wizard.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-OD4mavv-case-setup-wizard.md",
    "issue": {
     "number": 4,
     "title": "Epic OD4mavv: Case Setup Wizard",
     "state": "closed",
     "created": "2026-11-13T04:25:13Z",
     "closed": "2026-11-18T22:57:48Z",
-    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/4",
+    "url": "https://github.com/BennyGodwinM/ORION/issues/4",
     "milestone": "Phase 2: First Run Pipeline",
     "labels": []
    },
@@ -271,14 +271,14 @@
     "TOR-01-3Vko3rn"
    ],
    "description": "This epic starts and controls the solver process, shows live residuals, and introduces headless (scripted) runs for unattended automation \u2014 the \"no screen\" half of ConOps Scenario 6. Interactive and headless runs share one Run History so a headless overnight run is as inspectable as one watched interactively.",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-YptOlU9-run-control.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-YptOlU9-run-control.md",
    "issue": {
     "number": 5,
     "title": "Epic YptOlU9: Run Control & Monitoring",
     "state": "closed",
     "created": "2026-11-13T04:25:15Z",
     "closed": "2026-11-19T01:00:51Z",
-    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/5",
+    "url": "https://github.com/BennyGodwinM/ORION/issues/5",
     "milestone": "Phase 2: First Run Pipeline",
     "labels": []
    },
@@ -317,14 +317,14 @@
     "TOR-05-NdYX1ws"
    ],
    "description": "This epic closes out ConOps Scenario 1: reading a converged run's fields, adding a cut plane, reading off a point value, and exporting a short report. It also independently supports reading a case the application did not run (e.g. from a plain WSL terminal), so results are never locked to having used the GUI to solve.",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-jNF7Dy7-post-processing.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-jNF7Dy7-post-processing.md",
    "issue": {
     "number": 6,
     "title": "Epic jNF7Dy7: Post-Processing",
     "state": "closed",
     "created": "2026-11-13T04:25:16Z",
     "closed": "2026-11-19T01:38:33Z",
-    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/6",
+    "url": "https://github.com/BennyGodwinM/ORION/issues/6",
     "milestone": "Phase 2: First Run Pipeline",
     "labels": []
    },
@@ -373,14 +373,14 @@
     "TOR-04-RGQuJRC"
    ],
    "description": "A comparison against STAR-CCM+ (`docs/product-vision-planning/star-ccm-plus-comparison.md`) found that ConOps Scenario 1 promises things no requirement covered, and two more capabilities were promoted into MVP scope (discovery changelog 2026-11-18-073256). The vision promises boundary-layer feedback before a long mesh run, live force monitoring, and parallel decomposition. This epic delivers them on three screens that already exist.",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-cWg5k62-geometry-mesh-and-run-depth.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-cWg5k62-geometry-mesh-and-run-depth.md",
    "issue": {
     "number": 19,
     "title": "Epic cWg5k62: Geometry, Mesh & Run Depth",
     "state": "closed",
     "created": "2026-11-18T07:38:00Z",
     "closed": "2026-11-19T02:59:53Z",
-    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/19",
+    "url": "https://github.com/BennyGodwinM/ORION/issues/19",
     "milestone": "Phase 2: First Run Pipeline",
     "labels": []
    },
@@ -413,14 +413,14 @@
     "TOR-05-2qbyXRx"
    ],
    "description": "The vision's minimal post-processing scope names \"derived quantities\", and its first goal is force coefficients that match a manual OpenFOAM run. No requirement covered either until the STAR-CCM+ comparison (`docs/product-vision-planning/star-ccm-plus-comparison.md`).",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-QS1WSmb-results-depth.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-QS1WSmb-results-depth.md",
    "issue": {
     "number": 20,
     "title": "Epic QS1WSmb: Results Depth \u2014 Derived Fields & Force Breakdown",
     "state": "closed",
     "created": "2026-11-18T07:38:03Z",
     "closed": "2026-11-18T15:36:32Z",
-    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/20",
+    "url": "https://github.com/BennyGodwinM/ORION/issues/20",
     "milestone": "Phase 2: First Run Pipeline",
     "labels": []
    },
@@ -505,7 +505,7 @@
     "TOR-04-3mOGcaL"
    ],
    "description": "StokesFOAM can only drive one OpenFOAM installation today: the WSL2 distribution is hard-coded to \"Ubuntu\" and the environment file to OpenFOAM v2406's `etc/bashrc`, and `Wsl2Bridge::with_openfoam_bashrc` is never called. OpenFOAM 11 (RUN-04, issue #37) is therefore unreachable, and every error that tells the user to \"Open Settings > OpenFOAM\" points at a screen that does not exist (issue #48, TOR-01-zunCHHB). This epic adds Settings > OpenFOAM (S-07), which detects the WSL2 distributions and the OpenFOAM v2406 and OpenFOAM 11 installations in them (RUN-03), lets the user choose one \u2014 or add o",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-5VCJdAl-openfoam-settings.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-5VCJdAl-openfoam-settings.md",
    "issue": null,
    "prs": [
     74,
@@ -555,7 +555,7 @@
     "TOR-02-JUj2d4X"
    ],
    "description": "Default meshing never resolves the body (issue #55, P0). `case_writer.rs` builds the background block from a fixed `BACKGROUND_CELLS_PER_AXIS = 20` across the whole domain (cells of about 1550 \u00d7 1005 \u00d7 1005 mm for a 1000 mm wing in a 31-chord domain). It also writes `level (0 0)` for every surface and refinement box. The wing never intersects a cell, and the mesh keeps only the `domain` patch. The quality gate still passes, so Case Setup unlocks with no wall patch to assign. This blocks every downstream on-screen requirement: patch roles, run, post-processing, and GCI.",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-wrFr73e-mesh-resolution.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-wrFr73e-mesh-resolution.md",
    "issue": null,
    "prs": [
     77,
@@ -613,7 +613,7 @@
     "TOR-05-OmeMQqU"
    ],
    "description": "Every force and moment StokesFOAM reports today rests on values the user never chose: the moment centre is fixed at (0 0 0) (`dict_writer::MOMENT_CENTRE`), `rhoInf` is 1, drag is +x, lift +y, pitch +z (`DRAG_DIR`, `LIFT_DIR`, `PITCH_AXIS`, `KINEMATIC_RHO_INF` in `crates/case-writer/src/dict_writer.rs`), and the reference length and area are taken in metres even in a millimetre project. These are silent defaults for physical parameters, which the project's numerical rules forbid (issue #39). Worse, OpenFOAM v2406 ignores a `pitchAxis` entry and uses lift \u00d7 drag (= \u2212z for the current axes), so t",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-KkBQccl-force-moment-references.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-KkBQccl-force-moment-references.md",
    "issue": null,
    "prs": [
     87,
@@ -657,14 +657,14 @@
     "TOR-02-WZVw1wj"
    ],
    "description": "MSH-12 (P0): the application builds distance-based refinement shells, each growing outward from a surface at a ratio the user sets, so cell size grades from fine at the body to coarse far away without the user hand-writing snappyHexMesh dictionaries. It was deferred from the mesh resolution epic (issue #55) by PM decision and is planned here from issue #76 and the eight requirements the owner-delegated PM approved.",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-hjPfSiw-distance-refinement-shells.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-hjPfSiw-distance-refinement-shells.md",
    "issue": {
     "number": 76,
     "title": "Epic hjPfSiw: distance refinement shells (MSH-12)",
     "state": "closed",
     "created": "2026-11-22T18:47:59Z",
     "closed": "2026-11-23T20:36:53Z",
-    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/76",
+    "url": "https://github.com/BennyGodwinM/ORION/issues/76",
     "milestone": "Phase 2: First Run Pipeline",
     "labels": []
    },
@@ -709,14 +709,14 @@
     "TOR-08-HqCeiax"
    ],
    "description": "This epic makes the application safe for real use, independent of which capability the user is in: autosave, crash detection and recovery, atomic writes, undo/redo state integrity, and run locking. It implements ConOps Scenario 2 (\"Recovering From a Crash\") and the plan's stated principle that autosave and atomic writes must exist before the many setup panels do. It only depends on the walking skeleton, so it can be worked in parallel with the Phase 2 capability chain.",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-l44GpCB-reliability.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-l44GpCB-reliability.md",
    "issue": {
     "number": 7,
     "title": "Epic l44GpCB: Reliability: Autosave, Crash Recovery, Project Integrity",
     "state": "closed",
     "created": "2026-11-13T04:25:18Z",
     "closed": "2026-11-18T23:39:33Z",
-    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/7",
+    "url": "https://github.com/BennyGodwinM/ORION/issues/7",
     "milestone": "Phase 3: Reliability, History, and Queue",
     "labels": []
    },
@@ -758,14 +758,14 @@
     "TOR-06-gIrS165"
    ],
    "description": "This epic records every edit to a case and lets any single one be suppressed and replayed without redoing unrelated work (ConOps Scenario 5) \u2014 including detecting and surfacing a dependency between changes rather than silently breaking one. It introduces the History & Trust screen (S-06), whose base layout (the Change History table) this epic owns; Epic KbcEj8T extends the same screen with the mesh-convergence and credibility-record regions.",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-notBBDU-change-history.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-notBBDU-change-history.md",
    "issue": {
     "number": 8,
     "title": "Epic notBBDU: Change History & Rollback",
     "state": "closed",
     "created": "2026-11-13T04:25:20Z",
     "closed": "2026-11-19T00:18:56Z",
-    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/8",
+    "url": "https://github.com/BennyGodwinM/ORION/issues/8",
     "milestone": "Phase 3: Reliability, History, and Queue",
     "labels": []
    },
@@ -808,14 +808,14 @@
     "TOR-07-vX3k9qZ"
    ],
    "description": "This epic implements the plan's principle that no result is used without an error estimate: a mesh-convergence/GCI study against a chosen refinement ratio, a Pass/Fail verdict with an asymptotic-range check, and an explicit credibility record (mesh convergence, iterative convergence, code-verification basis, validation basis) that names any missing item rather than omitting it. It implements ConOps Scenario 4 (\"Trusting the Result\").",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-KbcEj8T-numerical-trust.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-KbcEj8T-numerical-trust.md",
    "issue": {
     "number": 9,
     "title": "Epic KbcEj8T: Numerical Trust / GCI",
     "state": "closed",
     "created": "2026-11-13T04:25:22Z",
     "closed": "2026-11-19T02:45:46Z",
-    "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/9",
+    "url": "https://github.com/BennyGodwinM/ORION/issues/9",
     "milestone": "Phase 3: Reliability, History, and Queue",
     "labels": []
    },
@@ -867,7 +867,7 @@
    ],
    "verified": [],
    "description": "Since #49 the change history records geometry, patch, domain, box, material-point and mesh-setting edits, but suppression only rebuilds Case Setup values, and there is no roll-back at all (PHY-36 to PHY-38, UIX-11). This epic makes every recorded kind suppressible, adds roll-back to any point with undo, and does it the only way that can be exact: a **snapshot of the case after every recorded change**, stored in the project (plain text, large files such as geometry stored once by content hash), replayed from \u2014 never reconstructed from the human-readable history labels, which by design (#49) hol",
-   "spec": "https://github.com/BennyGodwinM/StokesFOAM/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-czhzI0d-rollback-and-suppression.md",
+   "spec": "https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-czhzI0d-rollback-and-suppression.md",
    "issue": null,
    "prs": [
     186,
@@ -1055,7 +1055,7 @@
    "state": "open",
    "open": 0,
    "closed": 0,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/1",
+   "url": "https://github.com/BennyGodwinM/ORION/milestone/1",
    "due": null
   },
   {
@@ -1064,7 +1064,7 @@
    "state": "open",
    "open": 0,
    "closed": 1,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/2",
+   "url": "https://github.com/BennyGodwinM/ORION/milestone/2",
    "due": null
   },
   {
@@ -1073,7 +1073,7 @@
    "state": "open",
    "open": 0,
    "closed": 11,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/3",
+   "url": "https://github.com/BennyGodwinM/ORION/milestone/3",
    "due": null
   },
   {
@@ -1082,7 +1082,7 @@
    "state": "open",
    "open": 1,
    "closed": 3,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/4",
+   "url": "https://github.com/BennyGodwinM/ORION/milestone/4",
    "due": null
   },
   {
@@ -1091,7 +1091,7 @@
    "state": "open",
    "open": 0,
    "closed": 0,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/5",
+   "url": "https://github.com/BennyGodwinM/ORION/milestone/5",
    "due": null
   },
   {
@@ -1100,7 +1100,7 @@
    "state": "open",
    "open": 0,
    "closed": 0,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/6",
+   "url": "https://github.com/BennyGodwinM/ORION/milestone/6",
    "due": null
   },
   {
@@ -1109,7 +1109,7 @@
    "state": "open",
    "open": 0,
    "closed": 0,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/7",
+   "url": "https://github.com/BennyGodwinM/ORION/milestone/7",
    "due": null
   },
   {
@@ -1118,7 +1118,7 @@
    "state": "open",
    "open": 0,
    "closed": 0,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/8",
+   "url": "https://github.com/BennyGodwinM/ORION/milestone/8",
    "due": null
   },
   {
@@ -1127,7 +1127,7 @@
    "state": "open",
    "open": 0,
    "closed": 0,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/9",
+   "url": "https://github.com/BennyGodwinM/ORION/milestone/9",
    "due": null
   },
   {
@@ -1136,7 +1136,7 @@
    "state": "open",
    "open": 0,
    "closed": 0,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/10",
+   "url": "https://github.com/BennyGodwinM/ORION/milestone/10",
    "due": null
   },
   {
@@ -1145,7 +1145,7 @@
    "state": "open",
    "open": 0,
    "closed": 0,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/milestone/11",
+   "url": "https://github.com/BennyGodwinM/ORION/milestone/11",
    "due": null
   }
  ],
@@ -1153,7 +1153,7 @@
   {
    "number": 10,
    "title": "epic(mVeMcNZ): Walking Skeleton",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/10",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/10",
    "created": "2026-11-13T06:03:50Z",
    "merged": "2026-11-13T06:05:46Z",
    "closed": "2026-11-13T06:05:46Z",
@@ -1169,7 +1169,7 @@
   {
    "number": 11,
    "title": "epic(5SBgt9C): Geometry Import & Preparation",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/11",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/11",
    "created": "2026-11-13T15:38:37Z",
    "merged": "2026-11-17T06:55:02Z",
    "closed": "2026-11-17T06:55:02Z",
@@ -1185,7 +1185,7 @@
   {
    "number": 12,
    "title": "epic(REIorbV): Mesh Generation & Quality Gate",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/12",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/12",
    "created": "2026-11-17T07:47:23Z",
    "merged": "2026-11-17T07:48:06Z",
    "closed": "2026-11-17T07:48:06Z",
@@ -1201,7 +1201,7 @@
   {
    "number": 13,
    "title": "epic(l44GpCB): Reliability - Autosave, Crash Recovery, Project Integrity",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/13",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/13",
    "created": "2026-11-17T08:11:49Z",
    "merged": "2026-11-17T08:12:06Z",
    "closed": "2026-11-17T08:12:06Z",
@@ -1217,7 +1217,7 @@
   {
    "number": 14,
    "title": "fix(epic-l44GpCB): validate untrusted project state before applying it",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/14",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/14",
    "created": "2026-11-17T08:16:38Z",
    "merged": "2026-11-17T08:16:53Z",
    "closed": "2026-11-17T08:16:53Z",
@@ -1233,7 +1233,7 @@
   {
    "number": 15,
    "title": "epic(OD4mavv): Case Setup Wizard",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/15",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/15",
    "created": "2026-11-17T15:21:51Z",
    "merged": "2026-11-17T15:22:03Z",
    "closed": "2026-11-17T15:22:03Z",
@@ -1249,7 +1249,7 @@
   {
    "number": 16,
    "title": "epic(YptOlU9): Run Control & Monitoring",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/16",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/16",
    "created": "2026-11-18T05:59:37Z",
    "merged": "2026-11-18T07:10:08Z",
    "closed": "2026-11-18T07:10:08Z",
@@ -1265,7 +1265,7 @@
   {
    "number": 17,
    "title": "epic(jNF7Dy7): Post-Processing",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/17",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/17",
    "created": "2026-11-18T07:35:31Z",
    "merged": "2026-11-18T07:43:15Z",
    "closed": "2026-11-18T07:43:15Z",
@@ -1281,7 +1281,7 @@
   {
    "number": 18,
    "title": "docs: STAR-CCM+ gap analysis \u2014 11 TORs, 2 epics, vision 1.1",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/18",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/18",
    "created": "2026-11-18T07:37:35Z",
    "merged": "2026-11-18T07:43:08Z",
    "closed": "2026-11-18T07:43:08Z",
@@ -1296,7 +1296,7 @@
   {
    "number": 21,
    "title": "docs: stop citing superseded TOR-01-C1IHBpC",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/21",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/21",
    "created": "2026-11-18T07:40:59Z",
    "merged": "2026-11-18T07:42:48Z",
    "closed": "2026-11-18T07:42:48Z",
@@ -1311,7 +1311,7 @@
   {
    "number": 22,
    "title": "Epic notBBDU: Change History & Rollback",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/22",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/22",
    "created": "2026-11-18T14:28:56Z",
    "merged": "2026-11-18T14:56:43Z",
    "closed": "2026-11-18T14:56:43Z",
@@ -1327,7 +1327,7 @@
   {
    "number": 23,
    "title": "epic(QS1WSmb): Results Depth \u2014 Derived Fields & Force Breakdown",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/23",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/23",
    "created": "2026-11-18T15:02:11Z",
    "merged": "2026-11-18T15:36:30Z",
    "closed": "2026-11-18T15:36:30Z",
@@ -1343,7 +1343,7 @@
   {
    "number": 24,
    "title": "epic(cWg5k62): Geometry, Mesh & Run Depth",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/24",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/24",
    "created": "2026-11-18T15:16:49Z",
    "merged": "2026-11-18T15:50:11Z",
    "closed": "2026-11-18T15:50:12Z",
@@ -1359,7 +1359,7 @@
   {
    "number": 25,
    "title": "epic(KbcEj8T): Numerical Trust (Mesh Convergence / GCI)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/25",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/25",
    "created": "2026-11-18T20:00:02Z",
    "merged": "2026-11-19T02:45:18Z",
    "closed": "2026-11-19T02:45:18Z",
@@ -1375,7 +1375,7 @@
   {
    "number": 26,
    "title": "fix(convergence-study): prepare study meshes off the UI thread",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/26",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/26",
    "created": "2026-11-18T22:15:09Z",
    "merged": "2026-11-19T02:45:00Z",
    "closed": "2026-11-19T02:45:00Z",
@@ -1390,7 +1390,7 @@
   {
    "number": 27,
    "title": "epic(REIorbV): Mesh Generation & Quality Gate",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/27",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/27",
    "created": "2026-11-18T22:20:15Z",
    "merged": "2026-11-19T04:23:34Z",
    "closed": "2026-11-19T04:23:34Z",
@@ -1406,7 +1406,7 @@
   {
    "number": 28,
    "title": "docs: LaTeX user, reference, theory and developer manual",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/28",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/28",
    "created": "2026-11-18T22:48:20Z",
    "merged": null,
    "closed": "2026-11-23T05:43:02Z",
@@ -1421,7 +1421,7 @@
   {
    "number": 29,
    "title": "epic(OD4mavv): Case Setup Wizard",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/29",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/29",
    "created": "2026-11-18T22:57:43Z",
    "merged": "2026-11-19T04:23:56Z",
    "closed": "2026-11-19T04:23:56Z",
@@ -1437,7 +1437,7 @@
   {
    "number": 30,
    "title": "fix: write the material point as locationInMesh and keep pre-#24 projects loadable",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/30",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/30",
    "created": "2026-11-18T23:06:27Z",
    "merged": null,
    "closed": "2026-11-23T05:56:32Z",
@@ -1452,7 +1452,7 @@
   {
    "number": 31,
    "title": "epic(l44GpCB): Reliability: Autosave, Crash Recovery, Project Integrity",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/31",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/31",
    "created": "2026-11-18T23:39:28Z",
    "merged": "2026-11-19T04:24:16Z",
    "closed": "2026-11-19T04:24:16Z",
@@ -1468,7 +1468,7 @@
   {
    "number": 32,
    "title": "epic(notBBDU): Change History & Rollback",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/32",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/32",
    "created": "2026-11-19T00:18:53Z",
    "merged": "2026-11-19T04:24:37Z",
    "closed": "2026-11-19T04:24:37Z",
@@ -1484,7 +1484,7 @@
   {
    "number": 33,
    "title": "epic(YptOlU9): Run Control & Monitoring",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/33",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/33",
    "created": "2026-11-19T01:00:47Z",
    "merged": "2026-11-19T04:24:57Z",
    "closed": "2026-11-19T04:24:57Z",
@@ -1500,7 +1500,7 @@
   {
    "number": 34,
    "title": "epic(jNF7Dy7): Post-Processing",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/34",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/34",
    "created": "2026-11-19T01:38:29Z",
    "merged": "2026-11-19T04:25:18Z",
    "closed": "2026-11-19T04:25:18Z",
@@ -1516,7 +1516,7 @@
   {
    "number": 35,
    "title": "epic(cWg5k62): Geometry, Mesh & Run Depth",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/35",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/35",
    "created": "2026-11-19T02:59:49Z",
    "merged": "2026-11-19T07:25:04Z",
    "closed": "2026-11-19T07:25:04Z",
@@ -1532,7 +1532,7 @@
   {
    "number": 36,
    "title": "epic(QS1WSmb): Results Depth \u2014 Derived Fields & Force Breakdown",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/36",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/36",
    "created": "2026-11-19T04:10:03Z",
    "merged": "2026-11-19T07:29:44Z",
    "closed": "2026-11-19T07:29:44Z",
@@ -1548,7 +1548,7 @@
   {
    "number": 45,
    "title": "fix(cli): absolute case paths for relative sweeps; name invalid options; name missing OpenFOAM",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/45",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/45",
    "created": "2026-11-19T07:44:12Z",
    "merged": "2026-11-19T15:45:18Z",
    "closed": "2026-11-19T15:45:18Z",
@@ -1563,7 +1563,7 @@
   {
    "number": 56,
    "title": "fix: write minimal fvSchemes and fvSolution for meshing so snappyHexMesh runs",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/56",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/56",
    "created": "2026-11-19T15:39:43Z",
    "merged": "2026-11-19T16:06:51Z",
    "closed": "2026-11-19T16:06:51Z",
@@ -1580,7 +1580,7 @@
   {
    "number": 58,
    "title": "fix: readable selected items \u2014 selection fill is a tint, text stays accent",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/58",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/58",
    "created": "2026-11-22T07:54:15Z",
    "merged": "2026-11-22T08:29:13Z",
    "closed": "2026-11-22T08:29:13Z",
@@ -1597,7 +1597,7 @@
   {
    "number": 59,
    "title": "fix: write the meshing case in metres for mm and inch projects",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/59",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/59",
    "created": "2026-11-22T08:21:46Z",
    "merged": "2026-11-22T08:46:02Z",
    "closed": "2026-11-22T08:46:02Z",
@@ -1614,7 +1614,7 @@
   {
    "number": 60,
    "title": "fix: route File > Quit through the same clean-exit path as File > Close",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/60",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/60",
    "created": "2026-11-22T08:28:50Z",
    "merged": "2026-11-22T10:04:08Z",
    "closed": "2026-11-22T10:04:08Z",
@@ -1631,7 +1631,7 @@
   {
    "number": 61,
    "title": "docs(requirements): force and moment reference TORs (PHY-20, PST-08) for #39",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/61",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/61",
    "created": "2026-11-22T08:34:23Z",
    "merged": "2026-11-22T21:18:59Z",
    "closed": "2026-11-22T21:18:59Z",
@@ -1648,7 +1648,7 @@
   {
    "number": 64,
    "title": "fix: persist window placement and the last project so relaunch and crash recovery work",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/64",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/64",
    "created": "2026-11-22T08:55:11Z",
    "merged": "2026-11-22T09:51:49Z",
    "closed": "2026-11-22T09:51:49Z",
@@ -1665,7 +1665,7 @@
   {
    "number": 67,
    "title": "fix: closing a minimized window (taskbar Close, Alt+F4) exits at once",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/67",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/67",
    "created": "2026-11-22T10:01:00Z",
    "merged": "2026-11-22T10:30:32Z",
    "closed": "2026-11-22T10:30:32Z",
@@ -1682,7 +1682,7 @@
   {
    "number": 68,
    "title": "fix: restore window size at the same apparent size across DPI scales",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/68",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/68",
    "created": "2026-11-22T10:13:07Z",
    "merged": "2026-11-22T10:50:42Z",
    "closed": "2026-11-22T10:50:42Z",
@@ -1699,7 +1699,7 @@
   {
    "number": 71,
    "title": "fix: keep the window's client area at least 1024x768, menu bar included",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/71",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/71",
    "created": "2026-11-22T10:34:40Z",
    "merged": "2026-11-22T11:03:04Z",
    "closed": "2026-11-22T11:03:04Z",
@@ -1716,7 +1716,7 @@
   {
    "number": 72,
    "title": "docs(requirements): OpenFOAM installation choice TORs (RUN-03, RUN-04, BAS-12) for #48",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/72",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/72",
    "created": "2026-11-22T10:58:48Z",
    "merged": "2026-11-22T11:22:51Z",
    "closed": "2026-11-22T11:22:51Z",
@@ -1733,7 +1733,7 @@
   {
    "number": 74,
    "title": "docs(plan): add epic 5VCJdAl \u2014 Settings > OpenFOAM (choosing the OpenFOAM installation)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/74",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/74",
    "created": "2026-11-22T11:26:00Z",
    "merged": "2026-11-22T11:26:37Z",
    "closed": "2026-11-22T11:26:37Z",
@@ -1749,7 +1749,7 @@
   {
    "number": 75,
    "title": "docs(requirements): mesh resolution TORs for #55 (MSH-09/10/12 + 0-face gate)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/75",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/75",
    "created": "2026-11-22T18:41:16Z",
    "merged": "2026-11-22T19:00:22Z",
    "closed": "2026-11-22T19:00:22Z",
@@ -1766,7 +1766,7 @@
   {
    "number": 77,
    "title": "docs(plan): add epic wrFr73e \u2014 mesh resolution (#55)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/77",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/77",
    "created": "2026-11-22T19:04:27Z",
    "merged": "2026-11-22T19:04:52Z",
    "closed": "2026-11-22T19:04:52Z",
@@ -1782,7 +1782,7 @@
   {
    "number": 78,
    "title": "Epic 5VCJdAl part A: Settings > OpenFOAM and the chosen installation everywhere",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/78",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/78",
    "created": "2026-11-22T19:47:28Z",
    "merged": "2026-11-22T21:21:40Z",
    "closed": "2026-11-22T21:21:40Z",
@@ -1798,7 +1798,7 @@
   {
    "number": 85,
    "title": "docs(requirements): TOR-04-3mOGcaL headless pitzDaily on both OpenFOAM lines",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/85",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/85",
    "created": "2026-11-22T21:15:04Z",
    "merged": "2026-11-22T21:36:13Z",
    "closed": "2026-11-22T21:36:13Z",
@@ -1813,7 +1813,7 @@
   {
    "number": 86,
    "title": "feat(epic-wrFr73e): mesh resolution \u2014 base cell size, surface levels, zones, Named patches gate (#55)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/86",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/86",
    "created": "2026-11-22T21:15:37Z",
    "merged": "2026-11-23T02:02:27Z",
    "closed": "2026-11-23T02:02:27Z",
@@ -1829,7 +1829,7 @@
   {
    "number": 87,
    "title": "docs(plan): add epic KkBQccl \u2014 Force & Moment References (#39, #63)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/87",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/87",
    "created": "2026-11-22T21:21:14Z",
    "merged": "2026-11-22T21:22:36Z",
    "closed": "2026-11-22T21:22:36Z",
@@ -1845,7 +1845,7 @@
   {
    "number": 88,
    "title": "ci: cut Actions minutes (skip docs, drop develop push, cancel stale, cache)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/88",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/88",
    "created": "2026-11-22T21:25:22Z",
    "merged": "2026-11-22T21:41:51Z",
    "closed": "2026-11-22T21:41:51Z",
@@ -1860,7 +1860,7 @@
   {
    "number": 90,
    "title": "Epic 5VCJdAl part B: headless --openfoam, headless meshing, review follow-ups",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/90",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/90",
    "created": "2026-11-22T21:41:56Z",
    "merged": "2026-11-22T22:43:59Z",
    "closed": "2026-11-22T22:43:59Z",
@@ -1876,7 +1876,7 @@
   {
    "number": 96,
    "title": "feat(epic-KkBQccl): force & moment references \u2014 moment centre, density, axes (#39, #63)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/96",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/96",
    "created": "2026-11-22T22:53:48Z",
    "merged": "2026-11-22T23:19:50Z",
    "closed": "2026-11-22T23:19:50Z",
@@ -1892,7 +1892,7 @@
   {
    "number": 99,
    "title": "epic(5VCJdAl): Settings > OpenFOAM \u2014 Choosing the OpenFOAM Installation",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/99",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/99",
    "created": "2026-11-23T01:21:35Z",
    "merged": "2026-11-23T01:22:22Z",
    "closed": "2026-11-23T01:22:23Z",
@@ -1907,7 +1907,7 @@
   {
    "number": 102,
    "title": "fix: mesh serially on 1 core instead of mpirun -np 1 snappyHexMesh -parallel (#80)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/102",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/102",
    "created": "2026-11-23T03:17:06Z",
    "merged": "2026-11-23T03:29:28Z",
    "closed": "2026-11-23T03:29:28Z",
@@ -1924,7 +1924,7 @@
   {
    "number": 103,
    "title": "test: OF11 parallel mesh reaches the case root (#95); #102 review nits",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/103",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/103",
    "created": "2026-11-23T04:04:48Z",
    "merged": "2026-11-23T04:08:53Z",
    "closed": "2026-11-23T04:08:53Z",
@@ -1941,7 +1941,7 @@
   {
    "number": 104,
    "title": "fix: refusal banner clears as soon as an OpenFOAM installation is chosen (#98)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/104",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/104",
    "created": "2026-11-23T04:42:26Z",
    "merged": "2026-11-23T07:16:47Z",
    "closed": "2026-11-23T07:16:47Z",
@@ -1958,7 +1958,7 @@
   {
    "number": 105,
    "title": "fix: force-monitoring off edge cases \u2014 safe writePrecision restore, orphaned <patch>_forces (#97)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/105",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/105",
    "created": "2026-11-23T04:43:22Z",
    "merged": "2026-11-23T05:15:42Z",
    "closed": "2026-11-23T05:15:42Z",
@@ -1975,7 +1975,7 @@
   {
    "number": 106,
    "title": "fix: headless sweep meshes blockMesh-only cases before solving (#94)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/106",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/106",
    "created": "2026-11-23T04:50:37Z",
    "merged": "2026-11-23T07:00:01Z",
    "closed": "2026-11-23T07:00:01Z",
@@ -1992,7 +1992,7 @@
   {
    "number": 107,
    "title": "fix: credibility record's mesh-convergence item is tied to the selected run (#40)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/107",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/107",
    "created": "2026-11-23T04:54:42Z",
    "merged": "2026-11-23T05:53:12Z",
    "closed": "2026-11-23T05:53:12Z",
@@ -2009,7 +2009,7 @@
   {
    "number": 109,
    "title": "fix: reconstruct only the latest/new times after a parallel solve; S-04 shows the stage (#84)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/109",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/109",
    "created": "2026-11-23T05:17:48Z",
    "merged": "2026-11-23T07:39:28Z",
    "closed": "2026-11-23T07:39:28Z",
@@ -2026,7 +2026,7 @@
   {
    "number": 111,
    "title": "fix: Mesh Check gate ignores -allGeometry advisory checks (#81)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/111",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/111",
    "created": "2026-11-23T05:24:09Z",
    "merged": "2026-11-23T07:28:51Z",
    "closed": "2026-11-23T07:28:51Z",
@@ -2043,7 +2043,7 @@
   {
    "number": 114,
    "title": "test: deterministic native-menu tests \u2014 read labels into owned buffers (#91)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/114",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/114",
    "created": "2026-11-23T05:50:06Z",
    "merged": "2026-11-23T06:08:42Z",
    "closed": "2026-11-23T06:08:42Z",
@@ -2060,7 +2060,7 @@
   {
    "number": 116,
    "title": "fix: numerical-trust study writes INFO/WARN/ERROR log lines (#42)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/116",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/116",
    "created": "2026-11-23T05:52:04Z",
    "merged": "2026-11-23T06:34:25Z",
    "closed": "2026-11-23T06:34:25Z",
@@ -2077,7 +2077,7 @@
   {
    "number": 117,
    "title": "fix: projects saved before layer coverage was persisted load again (from #30)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/117",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/117",
    "created": "2026-11-23T05:56:30Z",
    "merged": "2026-11-23T05:58:22Z",
    "closed": "2026-11-23T05:58:22Z",
@@ -2092,7 +2092,7 @@
   {
    "number": 119,
    "title": "fix: convergence study supports 2D cases (#41)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/119",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/119",
    "created": "2026-11-23T06:10:45Z",
    "merged": "2026-11-23T06:16:05Z",
    "closed": "2026-11-23T06:16:05Z",
@@ -2109,7 +2109,7 @@
   {
    "number": 120,
    "title": "fix: UI polish from the on-screen pass (#53)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/120",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/120",
    "created": "2026-11-23T06:23:31Z",
    "merged": "2026-11-23T06:31:51Z",
    "closed": "2026-11-23T06:31:51Z",
@@ -2126,7 +2126,7 @@
   {
    "number": 126,
    "title": "fix: Undo/Redo keeps case files on disk consistent, or refuses with a named reason (#57)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/126",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/126",
    "created": "2026-11-23T06:36:21Z",
    "merged": "2026-11-23T08:34:09Z",
    "closed": "2026-11-23T08:34:10Z",
@@ -2143,7 +2143,7 @@
   {
    "number": 127,
    "title": "fix: force-monitoring edge cases \u2014 owner-marker precedence, single-word $ restore, trailing entries (#108)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/127",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/127",
    "created": "2026-11-23T06:42:40Z",
    "merged": "2026-11-23T06:47:53Z",
    "closed": "2026-11-23T06:47:53Z",
@@ -2160,7 +2160,7 @@
   {
    "number": 128,
    "title": "fix: change history records geometry, mesh and setup edits, not only Case Setup (#49)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/128",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/128",
    "created": "2026-11-23T06:49:15Z",
    "merged": "2026-11-23T11:01:58Z",
    "closed": "2026-11-23T11:01:59Z",
@@ -2177,7 +2177,7 @@
   {
    "number": 129,
    "title": "fix: headless sweep splits cores across concurrent cases instead of oversubscribing (#93)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/129",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/129",
    "created": "2026-11-23T07:07:58Z",
    "merged": "2026-11-23T07:18:12Z",
    "closed": "2026-11-23T07:18:12Z",
@@ -2194,7 +2194,7 @@
   {
    "number": 131,
    "title": "fix: Add Refinement Box encloses fluid around and behind the body (#83)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/131",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/131",
    "created": "2026-11-23T07:08:57Z",
    "merged": "2026-11-23T08:53:24Z",
    "closed": "2026-11-23T08:53:25Z",
@@ -2211,7 +2211,7 @@
   {
    "number": 132,
    "title": "fix: Mesh Workspace refreshes refinement-box bounds when a box is moved or resized (#100)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/132",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/132",
    "created": "2026-11-23T07:09:03Z",
    "merged": "2026-11-23T07:23:56Z",
    "closed": "2026-11-23T07:23:57Z",
@@ -2228,7 +2228,7 @@
   {
    "number": 133,
    "title": "docs(requirements): TORs for About GPL notice, theme/units/autosave settings, dock layout restore (#52, #73, #124)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/133",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/133",
    "created": "2026-11-23T07:35:43Z",
    "merged": "2026-11-23T08:11:52Z",
    "closed": "2026-11-23T08:11:52Z",
@@ -2243,7 +2243,7 @@
   {
    "number": 135,
    "title": "test: deterministic 2D study test; quote-aware writePrecision split (#127 follow-ups)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/135",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/135",
    "created": "2026-11-23T07:49:56Z",
    "merged": "2026-11-23T08:25:57Z",
    "closed": "2026-11-23T08:25:57Z",
@@ -2258,7 +2258,7 @@
   {
    "number": 136,
    "title": "test: flush the project writer before deleting the test folder",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/136",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/136",
    "created": "2026-11-23T07:49:58Z",
    "merged": "2026-11-23T08:26:10Z",
    "closed": "2026-11-23T08:26:10Z",
@@ -2273,7 +2273,7 @@
   {
    "number": 139,
    "title": "fix: parallel solve after a parallel mesh decomposes cleanly; resume and re-run too (#79)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/139",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/139",
    "created": "2026-11-23T08:33:40Z",
    "merged": "2026-11-23T10:48:17Z",
    "closed": "2026-11-23T10:48:17Z",
@@ -2290,7 +2290,7 @@
   {
    "number": 140,
    "title": "fix: headless sweep stops a hung case at a timeout or on Ctrl+C (#92)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/140",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/140",
    "created": "2026-11-23T08:33:42Z",
    "merged": "2026-11-23T09:22:07Z",
    "closed": "2026-11-23T09:22:07Z",
@@ -2307,7 +2307,7 @@
   {
    "number": 142,
    "title": "docs(requirements): TOR-04-S1KOUGW superseded by TOR-04-dOtQK8Z \u2014 headless exit 0/1/2 (CR-hK3vYm9)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/142",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/142",
    "created": "2026-11-23T08:39:13Z",
    "merged": "2026-11-23T08:39:18Z",
    "closed": "2026-11-23T08:39:18Z",
@@ -2322,7 +2322,7 @@
   {
    "number": 143,
    "title": "test: recover-prompt timing asserts the app's own startup, not the harness (#130)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/143",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/143",
    "created": "2026-11-23T08:48:08Z",
    "merged": "2026-11-23T09:00:08Z",
    "closed": "2026-11-23T09:00:08Z",
@@ -2339,7 +2339,7 @@
   {
    "number": 145,
    "title": "docs(requirements): supersede TOR-01-gjbVCHn \u2192 TOR-01-puC1MPt (CR-BPGlP17, issue #44)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/145",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/145",
    "created": "2026-11-23T08:56:34Z",
    "merged": "2026-11-23T08:56:38Z",
    "closed": "2026-11-23T08:56:38Z",
@@ -2354,7 +2354,7 @@
   {
    "number": 147,
    "title": "fix: New Project switches projects properly and never overwrites an existing one (#138)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/147",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/147",
    "created": "2026-11-23T09:09:05Z",
    "merged": "2026-11-23T09:17:14Z",
    "closed": "2026-11-23T09:17:14Z",
@@ -2371,7 +2371,7 @@
   {
    "number": 148,
    "title": "fix: Wrap Surface makes one outer shell; reports both deviation directions (#44, TOR-01-puC1MPt)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/148",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/148",
    "created": "2026-11-23T09:15:59Z",
    "merged": "2026-11-23T09:42:38Z",
    "closed": "2026-11-23T09:42:39Z",
@@ -2388,7 +2388,7 @@
   {
    "number": 150,
    "title": "fix: pre-SI mm/inch cases explain Suggested Fix and missing blockMeshDict; wrap units via LengthUnit (#62)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/150",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/150",
    "created": "2026-11-23T09:51:24Z",
    "merged": "2026-11-23T09:59:50Z",
    "closed": "2026-11-23T09:59:50Z",
@@ -2405,7 +2405,7 @@
   {
    "number": 152,
    "title": "fix: failed-cell highlighting reads binary-format meshes (#112)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/152",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/152",
    "created": "2026-11-23T10:16:22Z",
    "merged": "2026-11-23T11:13:57Z",
    "closed": "2026-11-23T11:13:57Z",
@@ -2422,7 +2422,7 @@
   {
    "number": 154,
    "title": "fix: UI polish follow-ups from #120/#104/#131 reviews (#125)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/154",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/154",
    "created": "2026-11-23T10:17:53Z",
    "merged": "2026-11-23T10:38:42Z",
    "closed": "2026-11-23T10:38:42Z",
@@ -2439,7 +2439,7 @@
   {
    "number": 157,
    "title": "feat: About dialog shows the OpenFOAM GPL notice (#52, TOR-01-RtqU4xu)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/157",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/157",
    "created": "2026-11-23T11:19:23Z",
    "merged": "2026-11-23T11:34:19Z",
    "closed": "2026-11-23T11:34:19Z",
@@ -2456,7 +2456,7 @@
   {
    "number": 158,
    "title": "docs(requirements): add distance refinement shells TORs (MSH-12, issue #76)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/158",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/158",
    "created": "2026-11-23T11:27:56Z",
    "merged": "2026-11-23T11:28:34Z",
    "closed": "2026-11-23T11:28:34Z",
@@ -2471,7 +2471,7 @@
   {
    "number": 159,
    "title": "docs(plan): epic hjPfSiw \u2014 distance refinement shells (#76)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/159",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/159",
    "created": "2026-11-23T11:30:54Z",
    "merged": "2026-11-23T11:30:59Z",
    "closed": "2026-11-23T11:30:59Z",
@@ -2487,7 +2487,7 @@
   {
    "number": 160,
    "title": "fix: second launch only treats its own instance's ack as 'focused' (#155)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/160",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/160",
    "created": "2026-11-23T11:31:53Z",
    "merged": "2026-11-23T12:02:38Z",
    "closed": "2026-11-23T12:02:38Z",
@@ -2504,7 +2504,7 @@
   {
    "number": 162,
    "title": "feat: Settings > General \u2014 theme, default unit, autosave interval (#73)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/162",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/162",
    "created": "2026-11-23T11:42:33Z",
    "merged": "2026-11-23T12:30:58Z",
    "closed": "2026-11-23T12:30:58Z",
@@ -2521,7 +2521,7 @@
   {
    "number": 164,
    "title": "docs(requirements): supersede TOR-01-RtqU4xu \u2192 TOR-01-6mzIe5M \u2014 GPL v3 or later (CR-LJln8Kn, #161)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/164",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/164",
    "created": "2026-11-23T12:03:15Z",
    "merged": "2026-11-23T12:03:19Z",
    "closed": "2026-11-23T12:03:19Z",
@@ -2536,7 +2536,7 @@
   {
    "number": 165,
    "title": "fix: About says GPL v3 or later and credits the OpenFOAM trademark (#161)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/165",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/165",
    "created": "2026-11-23T12:03:24Z",
    "merged": "2026-11-23T12:03:47Z",
    "closed": "2026-11-23T12:03:47Z",
@@ -2551,7 +2551,7 @@
   {
    "number": 166,
    "title": "fix: Post-Processing reads binary-format meshes and fields; named refusal for compressed (#153)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/166",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/166",
    "created": "2026-11-23T12:17:59Z",
    "merged": "2026-11-23T12:52:33Z",
    "closed": "2026-11-23T12:52:33Z",
@@ -2568,7 +2568,7 @@
   {
    "number": 168,
    "title": "feat: restore the docking layout on relaunch (#124, TOR-01-2br2JLj)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/168",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/168",
    "created": "2026-11-23T12:51:58Z",
    "merged": "2026-11-23T13:46:32Z",
    "closed": "2026-11-23T13:46:32Z",
@@ -2585,7 +2585,7 @@
   {
    "number": 169,
    "title": "fix: Stop waits for the solver/mesher to exit; post-processing treats marked times as incomplete (#101, #134)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/169",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/169",
    "created": "2026-11-23T13:18:02Z",
    "merged": "2026-11-24T02:51:35Z",
    "closed": "2026-11-24T02:51:36Z",
@@ -2602,7 +2602,7 @@
   {
    "number": 170,
    "title": "fix: case-relative file errors with cause and next action; typed post-processing error kinds (#151)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/170",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/170",
    "created": "2026-11-23T13:26:14Z",
    "merged": "2026-11-23T13:51:01Z",
    "closed": "2026-11-23T13:51:01Z",
@@ -2619,7 +2619,7 @@
   {
    "number": 171,
    "title": "fix: box-select near a dock edge no longer resizes the panels (#123)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/171",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/171",
    "created": "2026-11-23T13:44:47Z",
    "merged": "2026-11-23T19:58:29Z",
    "closed": "2026-11-23T19:58:29Z",
@@ -2636,7 +2636,7 @@
   {
    "number": 172,
    "title": "fix: project switch keeps every project's files intact (#149)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/172",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/172",
    "created": "2026-11-23T17:19:30Z",
    "merged": "2026-11-23T22:12:55Z",
    "closed": "2026-11-23T22:12:55Z",
@@ -2653,7 +2653,7 @@
   {
    "number": 173,
    "title": "fix: every user-facing error names the file without a full path, plus the next action (#151 part 2)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/173",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/173",
    "created": "2026-11-23T17:19:33Z",
    "merged": "2026-11-23T18:33:14Z",
    "closed": "2026-11-23T18:33:14Z",
@@ -2670,7 +2670,7 @@
   {
    "number": 174,
    "title": "feat: Epic hjPfSiw \u2014 distance refinement shells (MSH-12, #76)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/174",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/174",
    "created": "2026-11-23T17:19:36Z",
    "merged": "2026-11-23T20:36:51Z",
    "closed": "2026-11-23T20:36:51Z",
@@ -2686,7 +2686,7 @@
   {
    "number": 178,
    "title": "fix: a slow local client can no longer hold the single-instance listener (#163)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/178",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/178",
    "created": "2026-11-23T19:28:02Z",
    "merged": "2026-11-23T20:22:12Z",
    "closed": "2026-11-23T20:22:13Z",
@@ -2703,7 +2703,7 @@
   {
    "number": 179,
    "title": "test: system-level check that the recover prompt appears within 3 s of launch (#146)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/179",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/179",
    "created": "2026-11-23T20:37:53Z",
    "merged": "2026-11-23T21:19:05Z",
    "closed": "2026-11-23T21:19:05Z",
@@ -2720,7 +2720,7 @@
   {
    "number": 180,
    "title": "test: golden old-format project files guard every saved-format change (#118)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/180",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/180",
    "created": "2026-11-23T21:25:46Z",
    "merged": "2026-11-23T23:59:50Z",
    "closed": "2026-11-23T23:59:50Z",
@@ -2737,7 +2737,7 @@
   {
    "number": 182,
    "title": "keyboard: disabled controls no longer end the Tab order; gutters reachable (#177)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/182",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/182",
    "created": "2026-11-23T21:44:43Z",
    "merged": "2026-11-23T22:55:36Z",
    "closed": "2026-11-23T22:55:36Z",
@@ -2754,7 +2754,7 @@
   {
    "number": 184,
    "title": "fix: focus lands on the open tab after a confirmed discard (#183)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/184",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/184",
    "created": "2026-11-23T23:09:25Z",
    "merged": "2026-11-23T23:18:11Z",
    "closed": "2026-11-23T23:18:11Z",
@@ -2771,7 +2771,7 @@
   {
    "number": 185,
    "title": "docs(requirements): rollback and suppression TORs for #156",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/185",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/185",
    "created": "2026-11-23T23:19:22Z",
    "merged": "2026-11-23T23:19:26Z",
    "closed": "2026-11-23T23:19:27Z",
@@ -2788,7 +2788,7 @@
   {
    "number": 186,
    "title": "docs(plan): Epic czhzI0d \u2014 roll back and suppress every kind of change (#156)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/186",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/186",
    "created": "2026-11-23T23:23:36Z",
    "merged": "2026-11-23T23:23:43Z",
    "closed": "2026-11-23T23:23:43Z",
@@ -2804,7 +2804,7 @@
   {
    "number": 188,
    "title": "docs: wrap up epic wrFr73e (mesh resolution) \u2014 10/10 TOR PASS",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/188",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/188",
    "created": "2026-11-24T00:31:31Z",
    "merged": "2026-11-24T00:31:37Z",
    "closed": "2026-11-24T00:31:37Z",
@@ -2820,7 +2820,7 @@
   {
    "number": 189,
    "title": "docs: wrap up epic KkBQccl (force references) \u2014 14/14 TOR PASS",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/189",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/189",
    "created": "2026-11-24T00:31:45Z",
    "merged": "2026-11-24T00:31:49Z",
    "closed": "2026-11-24T00:31:49Z",
@@ -2836,7 +2836,7 @@
   {
    "number": 191,
    "title": "test: schema guard covers every data variant, value kinds, aliases and hand-written Serialize (#187)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/191",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/191",
    "created": "2026-11-24T00:34:27Z",
    "merged": "2026-11-24T00:47:58Z",
    "closed": "2026-11-24T00:47:58Z",
@@ -2853,7 +2853,7 @@
   {
    "number": 192,
    "title": "test: load-proof gates \u2014 assert progress and bytes, not wall-clock (#144, #175)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/192",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/192",
    "created": "2026-11-24T01:08:15Z",
    "merged": "2026-11-24T02:06:42Z",
    "closed": "2026-11-24T02:06:43Z",
@@ -2870,7 +2870,7 @@
   {
    "number": 196,
    "title": "Epic czhzI0d: roll back & suppress every kind of change (v0.2.0)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/196",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/196",
    "created": "2026-12-11T05:46:58Z",
    "merged": null,
    "closed": null,
@@ -2886,7 +2886,7 @@
   {
    "number": 198,
    "title": "chore: license the project under MIT",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/198",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/198",
    "created": "2026-12-11T06:14:15Z",
    "merged": null,
    "closed": null,
@@ -2901,7 +2901,7 @@
   {
    "number": 203,
    "title": "chore: release management \u2014 CHANGELOG 0.1.0, release process, release workflow",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/203",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/203",
    "created": "2026-12-11T06:24:25Z",
    "merged": null,
    "closed": null,
@@ -2916,7 +2916,7 @@
   {
    "number": 206,
    "title": "Fix two test failures on the roll-back and suppression branch",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/206",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/206",
    "created": "2026-12-11T06:50:25Z",
    "merged": "2026-12-11T08:15:28Z",
    "closed": "2026-12-11T08:15:28Z",
@@ -2931,7 +2931,7 @@
   {
    "number": 207,
    "title": "Code health: convergence criteria, stale force files, STL/repair fixes, crash and data-safety fixes",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/207",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/207",
    "created": "2026-12-11T07:28:13Z",
    "merged": "2026-12-11T14:46:11Z",
    "closed": "2026-12-11T14:46:11Z",
@@ -2946,7 +2946,7 @@
   {
    "number": 208,
    "title": "Close MVP spec gaps: per-project case, Stop with final write, close prompt, domain patches, 60 s autosave",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/208",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/208",
    "created": "2026-12-11T07:33:38Z",
    "merged": "2026-12-11T14:54:46Z",
    "closed": "2026-12-11T14:54:47Z",
@@ -2961,7 +2961,7 @@
   {
    "number": 209,
    "title": "Code health: repair volume, forces re-run files, temp/lock races, foamRun stub, wrap index bound",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/209",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/209",
    "created": "2026-12-11T08:09:16Z",
    "merged": "2026-12-11T14:50:09Z",
    "closed": "2026-12-11T14:50:09Z",
@@ -2976,7 +2976,7 @@
   {
    "number": 210,
    "title": "Build missing MVP requirements: solver controls, flow angles, failure causes, disk space, recent projects, feature edges, live run parameters, residual choice",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/210",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/210",
    "created": "2026-12-11T08:23:37Z",
    "merged": "2026-12-11T14:11:42Z",
    "closed": "2026-12-11T14:11:42Z",
@@ -2991,7 +2991,7 @@
   {
    "number": 211,
    "title": "feat: MVP requirements GEO-05, PHY-22, PRJ-07, VER-11, MON-09, RUN-10, PRJ-08",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/211",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/211",
    "created": "2026-12-11T08:57:33Z",
    "merged": "2026-12-11T14:12:09Z",
    "closed": "2026-12-11T14:12:09Z",
@@ -3006,7 +3006,7 @@
   {
    "number": 212,
    "title": "REL-11: reconnect to a solver that kept running after the GUI closed",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/212",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/212",
    "created": "2026-12-11T09:49:52Z",
    "merged": "2026-12-11T14:12:28Z",
    "closed": "2026-12-11T14:12:28Z",
@@ -3021,7 +3021,7 @@
   {
    "number": 213,
    "title": "Explicit Save, Save As (BAS-01/02) and geometry patch types (GEO-08)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/213",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/213",
    "created": "2026-12-11T10:20:09Z",
    "merged": "2026-12-11T14:12:43Z",
    "closed": "2026-12-11T14:12:43Z",
@@ -3036,7 +3036,7 @@
   {
    "number": 214,
    "title": "feat: complete partial MVP P0s MON-02, RUN-05, MSH-36, MSH-03, PRJ-05, MON-01, GEO-04",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/214",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/214",
    "created": "2026-12-11T10:21:36Z",
    "merged": "2026-12-11T14:12:54Z",
    "closed": "2026-12-11T14:12:54Z",
@@ -3051,7 +3051,7 @@
   {
    "number": 215,
    "title": "Complete more partial MVP requirements: RUN-09, REL-15, RUN-17, REL-12, BAS-07, PHY-23, overwrite confirm, ARC-06, GEO-06",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/215",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/215",
    "created": "2026-12-11T10:39:56Z",
    "merged": "2026-12-11T14:21:37Z",
    "closed": "2026-12-11T14:21:37Z",
@@ -3066,7 +3066,7 @@
   {
    "number": 216,
    "title": "Complete PARTIAL MVP P0s: PRJ-09, PHY-21, MSH-33 and follow-ups",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/216",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/216",
    "created": "2026-12-11T11:35:53Z",
    "merged": "2026-12-13T04:17:09Z",
    "closed": "2026-12-13T04:17:09Z",
@@ -3081,7 +3081,7 @@
   {
    "number": 217,
    "title": "Complete PARTIAL MVP P0s: REL-05, MSH-13/14/18, PHY-05/14, INT-01, BAS-16",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/217",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/217",
    "created": "2026-12-11T12:27:39Z",
    "merged": "2026-12-11T14:19:29Z",
    "closed": "2026-12-11T14:19:29Z",
@@ -3096,7 +3096,7 @@
   {
    "number": 218,
    "title": "Partial P0s round 5: RUN-01 multi-core headless sweep, RUN-02 post only, REL-13 crash test",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/218",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/218",
    "created": "2026-12-11T12:57:09Z",
    "merged": "2026-12-11T14:18:43Z",
    "closed": "2026-12-11T14:18:43Z",
@@ -3111,7 +3111,7 @@
   {
    "number": 219,
    "title": "Finish MVP gaps: residual targets, SI/Imperial, refinement shapes, layouts, icons",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/219",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/219",
    "created": "2026-12-12T17:13:47Z",
    "merged": "2026-12-12T23:46:23Z",
    "closed": "2026-12-12T23:46:23Z",
@@ -3126,7 +3126,7 @@
   {
    "number": 220,
    "title": "feat(ui): UIX-36 pick modes in the 3D view",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/220",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/220",
    "created": "2026-12-12T17:54:27Z",
    "merged": "2026-12-12T23:46:33Z",
    "closed": "2026-12-12T23:46:34Z",
@@ -3141,7 +3141,7 @@
   {
    "number": 221,
    "title": "feat(ui): UIX-36 pick modes in the 3D view",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/221",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/221",
    "created": "2026-12-12T23:46:51Z",
    "merged": "2026-12-13T00:19:08Z",
    "closed": "2026-12-13T00:19:08Z",
@@ -3156,7 +3156,7 @@
   {
    "number": 222,
    "title": "Hotfix/windows test run",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/222",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/222",
    "created": "2026-12-13T00:18:52Z",
    "merged": "2026-12-13T04:13:23Z",
    "closed": "2026-12-13T04:13:23Z",
@@ -3171,17 +3171,17 @@
   {
    "number": 223,
    "title": "Fix real-OpenFOAM test failures (v2406 and OpenFOAM 11)",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/223",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/223",
    "created": "2026-12-13T06:40:58Z",
-   "merged": null,
-   "closed": null,
-   "draft": true,
+   "merged": "2026-12-13T07:28:38Z",
+   "closed": "2026-12-13T07:28:38Z",
+   "draft": false,
    "base": "develop",
    "head": "claude/project-thread-c1ydhe",
    "author": "BennyGodwinM",
-   "state": "open",
+   "state": "merged",
    "kind": "mvp",
-   "landed": null
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -3191,7 +3191,7 @@
    "state": "open",
    "created": "2026-12-11T06:31:58Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/205",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/205",
    "milestone": null,
    "labels": [
     "bug"
@@ -3203,7 +3203,7 @@
    "state": "open",
    "created": "2026-12-11T06:31:57Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/204",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/204",
    "milestone": null,
    "labels": [
     "bug"
@@ -3215,7 +3215,7 @@
    "state": "open",
    "created": "2026-12-11T06:23:35Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/202",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/202",
    "milestone": null,
    "labels": [
     "release"
@@ -3227,7 +3227,7 @@
    "state": "open",
    "created": "2026-12-11T06:23:34Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/201",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/201",
    "milestone": null,
    "labels": [
     "release"
@@ -3239,7 +3239,7 @@
    "state": "open",
    "created": "2026-12-11T06:14:32Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/200",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/200",
    "milestone": null,
    "labels": [
     "bug"
@@ -3251,7 +3251,7 @@
    "state": "open",
    "created": "2026-12-11T06:14:31Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/199",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/199",
    "milestone": null,
    "labels": [
     "bug"
@@ -3263,7 +3263,7 @@
    "state": "open",
    "created": "2026-12-11T06:01:34Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/197",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/197",
    "milestone": null,
    "labels": []
   },
@@ -3273,7 +3273,7 @@
    "state": "open",
    "created": "2026-12-11T05:42:30Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/195",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/195",
    "milestone": null,
    "labels": []
   },
@@ -3283,7 +3283,7 @@
    "state": "open",
    "created": "2026-12-11T05:42:29Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/194",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/194",
    "milestone": null,
    "labels": []
   },
@@ -3293,7 +3293,7 @@
    "state": "open",
    "created": "2026-11-24T01:18:47Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/193",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/193",
    "milestone": null,
    "labels": []
   },
@@ -3303,7 +3303,7 @@
    "state": "open",
    "created": "2026-11-24T00:32:36Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/190",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/190",
    "milestone": null,
    "labels": []
   },
@@ -3313,7 +3313,7 @@
    "state": "closed",
    "created": "2026-11-23T23:52:17Z",
    "closed": "2026-11-24T00:47:59Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/187",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/187",
    "milestone": null,
    "labels": []
   },
@@ -3323,7 +3323,7 @@
    "state": "closed",
    "created": "2026-11-23T22:45:11Z",
    "closed": "2026-11-23T23:18:13Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/183",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/183",
    "milestone": null,
    "labels": []
   },
@@ -3333,7 +3333,7 @@
    "state": "open",
    "created": "2026-11-23T21:29:57Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/181",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/181",
    "milestone": null,
    "labels": []
   },
@@ -3343,7 +3343,7 @@
    "state": "closed",
    "created": "2026-11-23T19:15:18Z",
    "closed": "2026-11-23T22:55:38Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/177",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/177",
    "milestone": null,
    "labels": []
   },
@@ -3353,7 +3353,7 @@
    "state": "open",
    "created": "2026-11-23T18:33:00Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/176",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/176",
    "milestone": null,
    "labels": []
   },
@@ -3363,7 +3363,7 @@
    "state": "closed",
    "created": "2026-11-23T17:44:54Z",
    "closed": "2026-11-24T02:06:46Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/175",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/175",
    "milestone": null,
    "labels": []
   },
@@ -3373,7 +3373,7 @@
    "state": "open",
    "created": "2026-11-23T12:31:08Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/167",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/167",
    "milestone": null,
    "labels": [
     "documentation"
@@ -3385,7 +3385,7 @@
    "state": "closed",
    "created": "2026-11-23T12:02:46Z",
    "closed": "2026-11-23T20:22:14Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/163",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/163",
    "milestone": null,
    "labels": [
     "bug"
@@ -3397,7 +3397,7 @@
    "state": "closed",
    "created": "2026-11-23T11:34:29Z",
    "closed": "2026-11-23T12:03:51Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/161",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/161",
    "milestone": null,
    "labels": [
     "bug"
@@ -3409,7 +3409,7 @@
    "state": "open",
    "created": "2026-11-23T10:27:11Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/156",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/156",
    "milestone": "Phase 3: Reliability, History, and Queue",
    "labels": [
     "enhancement"
@@ -3421,7 +3421,7 @@
    "state": "closed",
    "created": "2026-11-23T10:17:55Z",
    "closed": "2026-11-23T12:02:40Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/155",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/155",
    "milestone": null,
    "labels": [
     "bug"
@@ -3433,7 +3433,7 @@
    "state": "closed",
    "created": "2026-11-23T10:16:25Z",
    "closed": "2026-11-23T12:52:35Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/153",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/153",
    "milestone": null,
    "labels": [
     "bug"
@@ -3445,7 +3445,7 @@
    "state": "closed",
    "created": "2026-11-23T09:59:59Z",
    "closed": "2026-11-23T18:33:16Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/151",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/151",
    "milestone": null,
    "labels": [
     "bug"
@@ -3457,7 +3457,7 @@
    "state": "closed",
    "created": "2026-11-23T09:17:23Z",
    "closed": "2026-11-23T22:12:56Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/149",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/149",
    "milestone": null,
    "labels": [
     "bug"
@@ -3469,7 +3469,7 @@
    "state": "open",
    "created": "2026-11-23T09:00:20Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/146",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/146",
    "milestone": null,
    "labels": [
     "enhancement"
@@ -3481,7 +3481,7 @@
    "state": "closed",
    "created": "2026-11-23T08:48:10Z",
    "closed": "2026-11-24T02:06:44Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/144",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/144",
    "milestone": null,
    "labels": [
     "bug"
@@ -3493,7 +3493,7 @@
    "state": "open",
    "created": "2026-11-23T08:34:14Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/141",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/141",
    "milestone": null,
    "labels": [
     "bug"
@@ -3505,7 +3505,7 @@
    "state": "closed",
    "created": "2026-11-23T08:26:22Z",
    "closed": "2026-11-23T09:17:16Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/138",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/138",
    "milestone": null,
    "labels": [
     "bug"
@@ -3517,7 +3517,7 @@
    "state": "open",
    "created": "2026-11-23T08:11:21Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/137",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/137",
    "milestone": null,
    "labels": [
     "enhancement"
@@ -3529,7 +3529,7 @@
    "state": "closed",
    "created": "2026-11-23T07:39:36Z",
    "closed": "2026-11-24T02:51:38Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/134",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/134",
    "milestone": null,
    "labels": [
     "bug"
@@ -3541,7 +3541,7 @@
    "state": "closed",
    "created": "2026-11-23T07:08:03Z",
    "closed": "2026-11-23T09:00:10Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/130",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/130",
    "milestone": null,
    "labels": [
     "bug"
@@ -3553,7 +3553,7 @@
    "state": "closed",
    "created": "2026-11-23T06:32:43Z",
    "closed": "2026-11-23T10:38:44Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/125",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/125",
    "milestone": null,
    "labels": [
     "bug"
@@ -3565,7 +3565,7 @@
    "state": "closed",
    "created": "2026-11-23T06:32:30Z",
    "closed": "2026-11-23T13:46:34Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/124",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/124",
    "milestone": null,
    "labels": [
     "bug"
@@ -3577,7 +3577,7 @@
    "state": "closed",
    "created": "2026-11-23T06:23:56Z",
    "closed": "2026-11-23T19:58:31Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/123",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/123",
    "milestone": null,
    "labels": [
     "bug"
@@ -3589,7 +3589,7 @@
    "state": "open",
    "created": "2026-11-23T06:23:45Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/122",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/122",
    "milestone": null,
    "labels": [
     "bug"
@@ -3601,7 +3601,7 @@
    "state": "open",
    "created": "2026-11-23T06:23:33Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/121",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/121",
    "milestone": null,
    "labels": [
     "bug"
@@ -3613,7 +3613,7 @@
    "state": "closed",
    "created": "2026-11-23T05:58:25Z",
    "closed": "2026-11-23T23:59:52Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/118",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/118",
    "milestone": null,
    "labels": [
     "enhancement"
@@ -3625,7 +3625,7 @@
    "state": "open",
    "created": "2026-11-23T05:50:33Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/115",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/115",
    "milestone": null,
    "labels": [
     "bug"
@@ -3637,7 +3637,7 @@
    "state": "open",
    "created": "2026-11-23T05:42:29Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/113",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/113",
    "milestone": null,
    "labels": [
     "documentation"
@@ -3649,7 +3649,7 @@
    "state": "closed",
    "created": "2026-11-23T05:24:11Z",
    "closed": "2026-11-23T11:13:58Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/112",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/112",
    "milestone": null,
    "labels": [
     "bug"
@@ -3661,7 +3661,7 @@
    "state": "open",
    "created": "2026-11-23T05:21:55Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/110",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/110",
    "milestone": null,
    "labels": [
     "enhancement"
@@ -3673,7 +3673,7 @@
    "state": "closed",
    "created": "2026-11-23T05:15:48Z",
    "closed": "2026-11-23T06:47:55Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/108",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/108",
    "milestone": null,
    "labels": [
     "bug"
@@ -3685,7 +3685,7 @@
    "state": "closed",
    "created": "2026-11-23T03:08:51Z",
    "closed": "2026-11-24T02:51:37Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/101",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/101",
    "milestone": null,
    "labels": [
     "bug"
@@ -3697,7 +3697,7 @@
    "state": "closed",
    "created": "2026-11-23T02:02:40Z",
    "closed": "2026-11-23T07:23:58Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/100",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/100",
    "milestone": null,
    "labels": [
     "bug"
@@ -3709,7 +3709,7 @@
    "state": "closed",
    "created": "2026-11-23T01:08:04Z",
    "closed": "2026-11-23T07:16:48Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/98",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/98",
    "milestone": null,
    "labels": []
   },
@@ -3719,7 +3719,7 @@
    "state": "closed",
    "created": "2026-11-22T23:09:21Z",
    "closed": "2026-11-23T05:15:44Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/97",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/97",
    "milestone": null,
    "labels": [
     "bug"
@@ -3731,7 +3731,7 @@
    "state": "closed",
    "created": "2026-11-22T22:46:30Z",
    "closed": "2026-11-23T04:08:55Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/95",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/95",
    "milestone": null,
    "labels": [
     "bug"
@@ -3743,7 +3743,7 @@
    "state": "closed",
    "created": "2026-11-22T22:44:29Z",
    "closed": "2026-11-23T07:00:02Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/94",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/94",
    "milestone": null,
    "labels": [
     "bug"
@@ -3755,7 +3755,7 @@
    "state": "closed",
    "created": "2026-11-22T22:44:22Z",
    "closed": "2026-11-23T07:18:14Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/93",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/93",
    "milestone": null,
    "labels": [
     "bug"
@@ -3767,7 +3767,7 @@
    "state": "closed",
    "created": "2026-11-22T22:44:14Z",
    "closed": "2026-11-23T09:22:09Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/92",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/92",
    "milestone": null,
    "labels": [
     "bug"
@@ -3779,7 +3779,7 @@
    "state": "closed",
    "created": "2026-11-22T21:59:59Z",
    "closed": "2026-11-23T06:08:43Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/91",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/91",
    "milestone": null,
    "labels": [
     "bug"
@@ -3791,7 +3791,7 @@
    "state": "open",
    "created": "2026-11-22T21:41:31Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/89",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/89",
    "milestone": null,
    "labels": [
     "bug"
@@ -3803,7 +3803,7 @@
    "state": "closed",
    "created": "2026-11-22T21:12:17Z",
    "closed": "2026-11-23T07:39:29Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/84",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/84",
    "milestone": null,
    "labels": [
     "bug"
@@ -3815,7 +3815,7 @@
    "state": "closed",
    "created": "2026-11-22T20:28:46Z",
    "closed": "2026-11-23T08:53:26Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/83",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/83",
    "milestone": null,
    "labels": [
     "bug"
@@ -3827,7 +3827,7 @@
    "state": "closed",
    "created": "2026-11-22T20:28:45Z",
    "closed": "2026-11-22T21:07:44Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/82",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/82",
    "milestone": null,
    "labels": [
     "bug"
@@ -3839,7 +3839,7 @@
    "state": "closed",
    "created": "2026-11-22T20:28:15Z",
    "closed": "2026-11-23T07:28:52Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/81",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/81",
    "milestone": null,
    "labels": [
     "bug"
@@ -3851,7 +3851,7 @@
    "state": "closed",
    "created": "2026-11-22T19:48:15Z",
    "closed": "2026-11-23T03:29:29Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/80",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/80",
    "milestone": null,
    "labels": [
     "bug"
@@ -3863,7 +3863,7 @@
    "state": "closed",
    "created": "2026-11-22T19:48:13Z",
    "closed": "2026-11-23T10:48:18Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/79",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/79",
    "milestone": null,
    "labels": [
     "bug"
@@ -3875,7 +3875,7 @@
    "state": "closed",
    "created": "2026-11-22T18:47:59Z",
    "closed": "2026-11-23T20:36:53Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/76",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/76",
    "milestone": "Phase 2: First Run Pipeline",
    "labels": []
   },
@@ -3885,7 +3885,7 @@
    "state": "closed",
    "created": "2026-11-22T11:02:54Z",
    "closed": "2026-11-23T12:30:59Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/73",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/73",
    "milestone": null,
    "labels": []
   },
@@ -3895,7 +3895,7 @@
    "state": "closed",
    "created": "2026-11-22T10:27:18Z",
    "closed": "2026-11-22T11:03:05Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/70",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/70",
    "milestone": null,
    "labels": [
     "bug"
@@ -3907,7 +3907,7 @@
    "state": "open",
    "created": "2026-11-22T10:16:21Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/69",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/69",
    "milestone": null,
    "labels": [
     "enhancement"
@@ -3919,7 +3919,7 @@
    "state": "closed",
    "created": "2026-11-22T09:37:05Z",
    "closed": "2026-11-22T10:30:34Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/66",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/66",
    "milestone": null,
    "labels": [
     "bug"
@@ -3931,7 +3931,7 @@
    "state": "closed",
    "created": "2026-11-22T09:26:00Z",
    "closed": "2026-11-22T10:50:43Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/65",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/65",
    "milestone": null,
    "labels": [
     "bug"
@@ -3943,7 +3943,7 @@
    "state": "closed",
    "created": "2026-11-22T08:42:57Z",
    "closed": "2026-11-22T21:22:38Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/63",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/63",
    "milestone": null,
    "labels": [
     "bug"
@@ -3955,7 +3955,7 @@
    "state": "closed",
    "created": "2026-11-22T08:35:15Z",
    "closed": "2026-11-23T09:59:51Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/62",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/62",
    "milestone": null,
    "labels": [
     "bug"
@@ -3967,7 +3967,7 @@
    "state": "closed",
    "created": "2026-11-19T16:00:13Z",
    "closed": "2026-11-23T08:34:11Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/57",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/57",
    "milestone": null,
    "labels": [
     "bug"
@@ -3979,7 +3979,7 @@
    "state": "closed",
    "created": "2026-11-19T15:37:40Z",
    "closed": "2026-11-24T00:32:29Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/55",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/55",
    "milestone": "Phase 2: First Run Pipeline",
    "labels": [
     "bug"
@@ -3991,7 +3991,7 @@
    "state": "closed",
    "created": "2026-11-19T08:15:07Z",
    "closed": "2026-11-19T16:06:53Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/54",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/54",
    "milestone": null,
    "labels": [
     "bug"
@@ -4003,7 +4003,7 @@
    "state": "closed",
    "created": "2026-11-19T08:09:04Z",
    "closed": "2026-11-23T06:31:53Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/53",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/53",
    "milestone": null,
    "labels": [
     "bug"
@@ -4015,7 +4015,7 @@
    "state": "closed",
    "created": "2026-11-19T08:09:01Z",
    "closed": "2026-11-23T11:34:21Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/52",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/52",
    "milestone": null,
    "labels": [
     "enhancement"
@@ -4027,7 +4027,7 @@
    "state": "open",
    "created": "2026-11-19T08:08:59Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/51",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/51",
    "milestone": null,
    "labels": [
     "enhancement"
@@ -4039,7 +4039,7 @@
    "state": "closed",
    "created": "2026-11-19T08:08:56Z",
    "closed": "2026-11-22T10:04:10Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/50",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/50",
    "milestone": null,
    "labels": [
     "bug"
@@ -4051,7 +4051,7 @@
    "state": "closed",
    "created": "2026-11-19T08:08:53Z",
    "closed": "2026-11-23T11:02:00Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/49",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/49",
    "milestone": null,
    "labels": [
     "bug"
@@ -4063,7 +4063,7 @@
    "state": "closed",
    "created": "2026-11-19T08:08:50Z",
    "closed": "2026-11-23T01:21:47Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/48",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/48",
    "milestone": "Phase 2: First Run Pipeline",
    "labels": [
     "bug"
@@ -4075,7 +4075,7 @@
    "state": "closed",
    "created": "2026-11-19T08:08:47Z",
    "closed": "2026-11-22T08:29:14Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/47",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/47",
    "milestone": null,
    "labels": [
     "bug"
@@ -4087,7 +4087,7 @@
    "state": "closed",
    "created": "2026-11-19T08:08:43Z",
    "closed": "2026-11-22T09:51:50Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/46",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/46",
    "milestone": null,
    "labels": [
     "bug"
@@ -4099,7 +4099,7 @@
    "state": "closed",
    "created": "2026-11-19T07:03:31Z",
    "closed": "2026-11-23T09:42:41Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/44",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/44",
    "milestone": null,
    "labels": [
     "bug"
@@ -4111,7 +4111,7 @@
    "state": "closed",
    "created": "2026-11-19T07:01:46Z",
    "closed": "2026-11-23T04:43:45Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/43",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/43",
    "milestone": null,
    "labels": [
     "bug"
@@ -4123,7 +4123,7 @@
    "state": "closed",
    "created": "2026-11-19T07:01:22Z",
    "closed": "2026-11-23T06:34:26Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/42",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/42",
    "milestone": null,
    "labels": [
     "enhancement"
@@ -4135,7 +4135,7 @@
    "state": "closed",
    "created": "2026-11-19T07:01:20Z",
    "closed": "2026-11-23T06:16:07Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/41",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/41",
    "milestone": null,
    "labels": [
     "enhancement"
@@ -4147,7 +4147,7 @@
    "state": "closed",
    "created": "2026-11-19T07:01:19Z",
    "closed": "2026-11-23T05:53:14Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/40",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/40",
    "milestone": null,
    "labels": [
     "bug"
@@ -4159,7 +4159,7 @@
    "state": "closed",
    "created": "2026-11-19T07:01:17Z",
    "closed": "2026-11-24T00:32:33Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/39",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/39",
    "milestone": "Phase 2: First Run Pipeline",
    "labels": [
     "bug"
@@ -4171,7 +4171,7 @@
    "state": "closed",
    "created": "2026-11-19T07:01:13Z",
    "closed": "2026-11-22T08:46:04Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/38",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/38",
    "milestone": null,
    "labels": [
     "bug"
@@ -4183,7 +4183,7 @@
    "state": "open",
    "created": "2026-11-19T07:01:11Z",
    "closed": null,
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/37",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/37",
    "milestone": null,
    "labels": [
     "enhancement"
@@ -4195,7 +4195,7 @@
    "state": "closed",
    "created": "2026-11-18T07:38:03Z",
    "closed": "2026-11-18T15:36:32Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/20",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/20",
    "milestone": "Phase 2: First Run Pipeline",
    "labels": []
   },
@@ -4205,7 +4205,7 @@
    "state": "closed",
    "created": "2026-11-18T07:38:00Z",
    "closed": "2026-11-19T02:59:53Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/19",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/19",
    "milestone": "Phase 2: First Run Pipeline",
    "labels": []
   },
@@ -4215,7 +4215,7 @@
    "state": "closed",
    "created": "2026-11-13T04:25:22Z",
    "closed": "2026-11-19T02:45:46Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/9",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/9",
    "milestone": "Phase 3: Reliability, History, and Queue",
    "labels": []
   },
@@ -4225,7 +4225,7 @@
    "state": "closed",
    "created": "2026-11-13T04:25:20Z",
    "closed": "2026-11-19T00:18:56Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/8",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/8",
    "milestone": "Phase 3: Reliability, History, and Queue",
    "labels": []
   },
@@ -4235,7 +4235,7 @@
    "state": "closed",
    "created": "2026-11-13T04:25:18Z",
    "closed": "2026-11-18T23:39:33Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/7",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/7",
    "milestone": "Phase 3: Reliability, History, and Queue",
    "labels": []
   },
@@ -4245,7 +4245,7 @@
    "state": "closed",
    "created": "2026-11-13T04:25:16Z",
    "closed": "2026-11-19T01:38:33Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/6",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/6",
    "milestone": "Phase 2: First Run Pipeline",
    "labels": []
   },
@@ -4255,7 +4255,7 @@
    "state": "closed",
    "created": "2026-11-13T04:25:15Z",
    "closed": "2026-11-19T01:00:51Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/5",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/5",
    "milestone": "Phase 2: First Run Pipeline",
    "labels": []
   },
@@ -4265,7 +4265,7 @@
    "state": "closed",
    "created": "2026-11-13T04:25:13Z",
    "closed": "2026-11-18T22:57:48Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/4",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/4",
    "milestone": "Phase 2: First Run Pipeline",
    "labels": []
   },
@@ -4275,7 +4275,7 @@
    "state": "closed",
    "created": "2026-11-13T04:25:11Z",
    "closed": "2026-11-18T22:20:38Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/3",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/3",
    "milestone": "Phase 2: First Run Pipeline",
    "labels": []
   },
@@ -4285,7 +4285,7 @@
    "state": "closed",
    "created": "2026-11-13T04:25:10Z",
    "closed": "2026-11-18T07:11:42Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/2",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/2",
    "milestone": "Phase 2: First Run Pipeline",
    "labels": []
   },
@@ -4295,7 +4295,7 @@
    "state": "closed",
    "created": "2026-11-13T04:25:08Z",
    "closed": "2026-11-13T06:21:53Z",
-   "url": "https://github.com/BennyGodwinM/StokesFOAM/issues/1",
+   "url": "https://github.com/BennyGodwinM/ORION/issues/1",
    "milestone": "Phase 1: Foundation",
    "labels": []
   }
@@ -5427,7 +5427,8 @@
   "2026-11-22": 187,
   "2026-11-23": 192,
   "2026-12-11": 99,
-  "2026-12-12": 13
+  "2026-12-12": 14,
+  "2026-12-13": 1
  },
  "annotations": [
   {
@@ -5459,13 +5460,18 @@
    "date": "2026-12-13",
    "label": "All audited MVP gaps on develop",
    "detail": "PR 219 (residual targets, SI/Imperial, refinement shapes, layouts, icons) and PR 221 (UIX-36 pick modes) merged."
+  },
+  {
+   "date": "2026-12-13",
+   "label": "Rebrand to ORION",
+   "detail": "StokesFOAM renamed ORION (OpenFOAM Research and Integrated Optimization Navigator); the GitHub repository is now BennyGodwinM/ORION."
   }
  ],
  "threads": [
   {
    "title": "Publish project Gantt chart on GitHub Pages",
    "state": "working",
-   "updated": "2026-12-13T07:10:33Z"
+   "updated": "2026-12-13T07:43:00Z"
   },
   {
    "title": "Check OpenFOAM tests without the PC",

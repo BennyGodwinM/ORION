@@ -1,4 +1,4 @@
-# StokesFOAM project Gantt chart (GitHub Pages site branch)
+# ORION project Gantt chart (GitHub Pages site branch)
 
 This branch holds only the static Gantt page. It shares no history with `develop` or `main`.
 
@@ -9,7 +9,7 @@ This branch holds only the static Gantt page. It shares no history with `develop
 Refresh:
 
 ```bash
-git clone https://github.com/BennyGodwinM/StokesFOAM.git sf     # any clone with origin/develop
+git clone https://github.com/BennyGodwinM/ORION.git sf     # any clone with origin/develop
 python3 tools/build_gantt.py --repo sf
 git commit -am "chore(gantt): refresh" && git push
 ```
