@@ -13,6 +13,7 @@ members = [
     "crates/post-processing",
     "crates/numerical-trust",
     "crates/spec-check",
+    "crates/readme-status",
 ]
 
 [workspace.package]

@@ -1,57 +1,323 @@
-<p align="center"><img src="assets/brand/orion-wordmark-light.svg" alt="ORION" width="320"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/orion-wordmark-dark.svg">
+    <img src="assets/brand/orion-wordmark-light.svg" alt="ORION" width="320">
+  </picture>
+</p>
 
 # ORION
 
-**ORION** (OpenFOAM Research and Integrated Optimization Navigator) is a
-Windows-native OpenFOAM GUI for aerospace design and research work, not limited
-to any one flow regime: geometry import, meshing, case setup, run
-control, live monitoring, post-processing, and numerical-trust tooling for
-CFD workflows, built on a Rust/C++ core (`uom`, OpenCASCADE, VTK) with a
-WSL2 bridge to OpenFOAM.
+**ORION** (OpenFOAM Research and Integrated Optimization Navigator) is a Windows-native
+desktop application for running OpenFOAM CFD studies from start to finish without
+hand-editing dictionaries. It takes an aerospace design or research engineer from a surface
+geometry through meshing, case setup, solving with live monitoring, post-processing, and
+numerical-trust checks, and it records every change along the way. It is not tied to one flow
+regime: the plan covers incompressible and compressible RANS, LES, multiphase, internal flow,
+rotors, and hypersonic work.
 
-## Brand
+ORION drives OpenFOAM (v2406 from openfoam.com and OpenFOAM 11 from openfoam.org) as an
+external process inside WSL2. It is written in Rust with an `egui` interface and a `wgpu` 3D
+viewport, and it has no Python, .NET, Java, or Electron component in the shipped build.
 
-The ORION logo and app icons live in [`assets/brand/`](assets/brand/README.md).
+> **Status:** early development. The MVP pipeline (Phases 0 to 3) is built and tested;
+> later solver families, advanced meshing, studies, and release hardening are planned. See
+> [Project status and schedule](#project-status-and-schedule) and the
+> [live Gantt chart](https://bennygodwinm.github.io/ORION/).
 
-## Planning documents
+## Contents
 
-- [`docs/requirements-specification.md`](docs/requirements-specification.md) — the full requirements specification
-- [`docs/atomic-requirements-checklist.md`](docs/atomic-requirements-checklist.md) — atomic, testable requirement checklist
-- [`docs/implementation-plan.md`](docs/implementation-plan.md) — phased build order, gates, and reference cases
-- [`docs/traceability-table.md`](docs/traceability-table.md) — requirement ID → phase → test level → reference case
+- [Features](#features)
+- [Requirements](#requirements)
+- [Install and build](#install-and-build)
+- [Usage](#usage)
+- [Architecture](#architecture)
+- [Testing](#testing)
+- [Project status and schedule](#project-status-and-schedule)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License and third-party notices](#license-and-third-party-notices)
+- [Formerly StokesFOAM](#formerly-stokesfoam)
 
-## Project board
+## Features
 
-Work is tracked on the [ORION project board](https://github.com/users/BennyGodwinM/projects/2),
-organized by implementation phase (0 through 9, with 8a/8b) as milestones,
-with one issue per requirement group/step from the implementation plan.
+What is on `develop` today, by workflow step:
+
+- **Geometry workspace.** Import ASCII and binary STL with unit choice, check that the surface
+  is watertight, repair or wrap it (background surface wrap with a set resolution),
+  transform it, detect feature edges, and name patches (wall, inlet, outlet, symmetry). Pick
+  faces, edges, and patches in the 3D viewport.
+- **Meshing.** blockMesh background mesh with a six-patch domain box, snappyHexMesh with base
+  cell size, per-surface refinement levels, refinement zones, distance shells, and boundary
+  layers. A mesh quality gate runs `checkMesh`, lists every failed check with the exact
+  values, highlights the failed cells, blocks the solve, and records any override. A y+
+  estimate and suggested fixes help reach a passing mesh.
+- **Case setup wizard.** Writes a complete steady RANS case (`0/`, `constant/`, `system/`)
+  from guided inputs: flow conditions, turbulence model, boundary conditions, force and
+  moment references (centre, density, axes), residual targets, and function objects. A
+  preflight check runs before every solve.
+- **Run control and monitoring.** Start, stop (with a final write), resume, and queue runs;
+  run in parallel with `decomposePar`/`mpirun`; watch live residuals, force coefficients,
+  and the solver log while the solver writes, without reading half-written files.
+- **Post-processing.** Load results, cut planes, colour maps, derived fields, force and
+  moment breakdowns, and a report.
+- **Change history and trust.** Every edit is logged (field, old value, new value, time)
+  with undo/redo and suppress-and-replay. Mesh-convergence studies compute the Grid
+  Convergence Index with a pass/fail verdict, and each run gets a credibility record.
+- **Reliability.** Explicit Save with an unsaved marker, autosave with rotating recovery
+  points, crash recovery on the next launch, project locking, and a single running instance.
+- **Desktop conventions.** Native Windows menus and file dialogs, standard shortcuts,
+  restored window placement and docking layout, keyboard operation throughout, and dark,
+  light, or follow-system themes.
+- **Headless mode.** Run sweeps of cases from a script with no GUI, and export a clean,
+  portable case folder with an `Allrun`.
+
+## Requirements
+
+- **Windows 10 or 11 (x64)** with **WSL2** and an Ubuntu distribution.
+- **OpenFOAM inside WSL2:** OpenFOAM v2406 (`openfoam2406-default`) and/or OpenFOAM 11
+  (`openfoam11`). Pick the installation in **Settings > OpenFOAM**.
+- A GPU with DirectX 12 or Vulkan support for the 3D viewport.
+- To build: the stable **Rust** toolchain (via [rustup](https://rustup.rs)) and the Visual
+  Studio C++ Build Tools.
+
+ORION works with the network off. It sends no telemetry and makes no update checks.
+
+## Install and build
+
+There is no installer yet (it is planned for Phase 9, release hardening). Build from source:
+
+```powershell
+git clone https://github.com/BennyGodwinM/ORION.git
+cd ORION
+git checkout develop
+cargo build --release
+.\target\release\orion.exe
+```
+
+Set up OpenFOAM in WSL2 once (in an Ubuntu shell):
+
+```bash
+# OpenFOAM v2406 (openfoam.com)
+curl -s https://dl.openfoam.com/add-debian-repo.sh | sudo bash
+sudo apt-get install openfoam2406-default
+
+# OpenFOAM 11 (openfoam.org)
+sudo sh -c "wget -O - https://dl.openfoam.org/gpg.key > /etc/apt/trusted.gpg.d/openfoam.asc"
+sudo add-apt-repository http://dl.openfoam.org/ubuntu
+sudo apt-get update && sudo apt-get install openfoam11
+```
+
+Then open **Settings > OpenFOAM** in ORION and choose the distribution and version.
+
+Building on Linux works for development and tests (install `libgtk-3-dev` and `libxdo-dev`
+first), but ORION targets Windows: some features, such as driving `wsl.exe`, only run there.
+
+## Usage
+
+```text
+orion                                   Launch the GUI
+orion --version                         Print "orion v<version>" and exit
+orion --headless <SCRIPT>               Run a sweep script with no GUI
+orion --headless <SCRIPT> --openfoam Ubuntu:v2406   Pick the OpenFOAM installation
+orion export-case <CASE> <DEST>         Export a clean, portable case folder
+orion --help                            Full usage
+```
+
+The GUI follows a workflow bar: **Geometry**, **Mesh**, **Case Setup**, **Run & Monitor**,
+**Post-Processing**, and **History & Trust**. A project is saved as `<name>.orion.json` with its OpenFOAM case in
+`<name>.case/`, all plain text.
+
+Headless mode writes one parseable result line per case to stdout and diagnostics to stderr.
+Exit codes: `0` success, `1` an operational failure (a solver crash, a mesh that fails the
+quality gate, a timeout, WSL2 unreachable), `2` an invalid invocation.
 
 ## Architecture
 
-- `crates/` (Rust) — physics solvers, job orchestration, WSL2 bridge
-- `cpp/` — narrow C++ interface over OpenCASCADE and VTK
-- `app/` — GUI application (native window, GPU viewport)
+A Cargo workspace of focused crates under [`crates/`](crates/):
 
-See `docs/implementation-plan.md` §1 for build-order principles and
-`docs/implementation-plan.md` §7.2 for the risk register.
+| Crate | Role |
+| --- | --- |
+| `app` | The `orion` binary: GUI shell (eframe/egui, egui_dock, muda menus, rfd dialogs), wgpu viewport, screens, CLI and headless mode, theme tokens (`src/theme.rs`) |
+| `geometry` | STL import, watertight check, repair, wrap, transforms, feature edges, patches, domain box |
+| `meshing` | blockMesh/snappyHexMesh dictionaries and runner, refinement zones and shells, checkMesh quality parsing, y+ |
+| `case-writer` | Writes the OpenFOAM case (`0/`, `constant/`, `system/`) and the preflight check |
+| `run-control` | Solver runs, stop/resume, parallel decomposition, run queue, residual and force monitoring |
+| `post-processing` | Reads fields, meshes, and forces; cut planes, derived fields, reports |
+| `change-history` | Change log, suppress-and-replay, dependency graph between changes |
+| `numerical-trust` | Grid Convergence Index studies, verdicts, credibility records, validation library |
+| `project-store` | Crash-atomic writes, autosave and recovery, lock files, undo/redo |
+| `wsl2-bridge` | The `Backend` trait and its real implementation, which spawns `wsl.exe` with argument lists (never a shell string) |
+| `stub-backend` | A fake OpenFOAM backend with the same trait, for fast tests without WSL2 |
+| `spec-check` | Development tool: checks the requirements specification for duplicate IDs and missing priorities or tests |
+| `readme-status` | Development tool: regenerates this README's status section |
+
+More detail: [`docs/architecture.md`](docs/architecture.md) and
+[`docs/design-notes.md`](docs/design-notes.md).
+
+## Testing
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+- **Unit, integration, and golden-file tests** run against the stub backend, so they need no
+  WSL2 or OpenFOAM. UI behaviour (keyboard focus, form validation, dialogs) is tested at the
+  `egui::Context` level with synthetic input.
+- **Real-OpenFOAM tests** are marked `#[ignore]` and need WSL2 Ubuntu with both OpenFOAM
+  v2406 and OpenFOAM 11 installed. Run them with:
+
+  ```bash
+  cargo test --workspace -- --ignored
+  ```
+
+  They cover real solver runs, headless meshing and exit codes, stop and resume, force
+  monitoring, post-processing of real results, and a 2D mesh-convergence study.
+- **Validation** against the reference-case catalogue
+  ([`docs/implementation-plan.md` §7.1](docs/implementation-plan.md)) runs nightly and
+  weekly on the real backend as later phases land.
+- **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs fmt, clippy, and tests
+  on `windows-latest` for every non-draft pull request and every push to `main`.
+  Documentation-only changes skip CI.
+
+On Linux, tests that depend on Windows paths or `wsl.exe` fail by design; compare against
+`develop` rather than expecting zero failures.
+
+## Project status and schedule
+
+This section is generated. To refresh it, download the Gantt data and run the generator:
+
+```bash
+curl -sL https://bennygodwinm.github.io/ORION/data.json -o data.json
+cargo run -p readme-status -- data.json README.md
+```
+
+<!-- STATUS:BEGIN (generated by crates/readme-status; do not edit by hand) -->
+_Generated 2026-12-13 07:44:37 UTC from `develop` at [`6a3257e`](https://github.com/BennyGodwinM/ORION/commit/6a3257e). The [live Gantt chart](https://bennygodwinm.github.io/ORION/) shows the same data as a timeline._
+
+- **Stage:** MVP (Phases 0 to 3). 15 of 16 planned epics are complete.
+- **Requirements:** 364 in the [traceability table](docs/traceability-table.md) (190 are P0). 178 of them are written as testable TOR scenarios in [`docs/requirements/`](docs/requirements/), and 145 of those are verified.
+- **Activity:** 111 pull requests merged into `develop` (9 in the last 7 days). [27 open issues](https://github.com/BennyGodwinM/ORION/issues) (9 labelled bug).
+
+#### Schedule by phase
+
+Phases come from the [implementation plan](docs/implementation-plan.md); each ends at a gate that must pass before the next starts. Dates are the first epic start and the last epic completion. Phases with no epics yet are not scheduled.
+
+| Phase | Scope | Requirements (P0 / P1 / P2) | Epics done | Status | Dates |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Toolchain and walking skeleton | 10 (8 / 2 / 0) | Delivered by the Walking skeleton epic | Complete | with Phase 1 |
+| 1 | Foundation | 36 (26 / 10 / 0) | 1 / 1 | Complete | 2026-11-12 to 2026-11-13 |
+| 2 | First run pipeline | 51 (47 / 4 / 0) | 11 / 11 | Complete | 2026-11-12 to 2026-11-24 |
+| 3 | Reliability, history, and queue | 26 (16 / 10 / 0) | 3 / 4 | In progress | 2026-11-12 to open |
+| 4 | Solver families | 26 (19 / 7 / 0) | none planned yet | Not started | not scheduled |
+| 5 | Advanced meshing | 22 (10 / 11 / 1) | none planned yet | Not started | not scheduled |
+| 6 | Studies and numerical trust | 40 (20 / 17 / 3) | none planned yet | Not started | not scheduled |
+| 7 | Visualization and post-processing | 42 (17 / 22 / 3) | none planned yet | Not started | not scheduled |
+| 8a | Internal flow, subsonic, rotors, scripting, formats, HPC | 38 (7 / 25 / 6) | none planned yet | Not started | not scheduled |
+| 8b | Hypersonic, moving bodies, coupling, specialist physics | 22 (1 / 12 / 9) | none planned yet | Not started | not scheduled |
+| 9 | Release hardening | 51 (19 / 24 / 8) | none planned yet | Not started | not scheduled |
+
+#### Epics
+
+| Phase | Epic | Status | Started | Completed | TORs verified |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [Walking skeleton](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-1-foundation/epic-mVeMcNZ-walking-skeleton.md) (`mVeMcNZ`) | Complete | 2026-11-12 | 2026-11-13 | 20 / 22 |
+| 2 | [Geometry Import & Preparation](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-5SBgt9C-geometry-import.md) (`5SBgt9C`) | Complete | 2026-11-12 | 2026-11-17 | 9 / 9 |
+| 2 | [Mesh Generation & Quality Gate](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-REIorbV-mesh-generation.md) (`REIorbV`) | Complete | 2026-11-12 | 2026-11-19 | 8 / 8 |
+| 2 | [Case Setup Wizard](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-OD4mavv-case-setup-wizard.md) (`OD4mavv`) | Complete | 2026-11-12 | 2026-11-19 | 6 / 6 |
+| 2 | [Run Control & Monitoring](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-YptOlU9-run-control.md) (`YptOlU9`) | Complete | 2026-11-12 | 2026-11-19 | 11 / 11 |
+| 2 | [Post-Processing](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-jNF7Dy7-post-processing.md) (`jNF7Dy7`) | Complete | 2026-11-12 | 2026-11-19 | 5 / 5 |
+| 2 | [Geometry, Mesh & Run Depth](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-cWg5k62-geometry-mesh-and-run-depth.md) (`cWg5k62`) | Complete | 2026-11-17 | 2026-11-19 | 9 / 9 |
+| 2 | [Results Depth — Derived Fields & Force Breakdown](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-QS1WSmb-results-depth.md) (`QS1WSmb`) | Complete | 2026-11-17 | 2026-11-19 | 2 / 2 |
+| 2 | [Settings > OpenFOAM — Choosing the OpenFOAM Installation](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-5VCJdAl-openfoam-settings.md) (`5VCJdAl`) | Complete | 2026-11-22 | 2026-11-22 | 27 / 27 |
+| 2 | [Mesh Resolution — Base Cell Size, Surface Levels & Refinement Zones](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-wrFr73e-mesh-resolution.md) (`wrFr73e`) | Complete | 2026-11-22 | 2026-11-24 | 10 / 10 |
+| 2 | [Force & Moment References — Moment Centre, Density, Axes](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-KkBQccl-force-moment-references.md) (`KkBQccl`) | Complete | 2026-11-22 | 2026-11-24 | 14 / 14 |
+| 2 | [Distance Refinement Shells — Graded Cell Size Outward from the Surface](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-2-first-solve/epic-hjPfSiw-distance-refinement-shells.md) (`hjPfSiw`) | Complete | 2026-11-23 | 2026-11-23 | 8 / 8 |
+| 3 | [Reliability: Autosave, Crash Recovery, Project Integrity](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-l44GpCB-reliability.md) (`l44GpCB`) | Complete | 2026-11-12 | 2026-11-19 | 8 / 8 |
+| 3 | [Change History & Rollback](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-notBBDU-change-history.md) (`notBBDU`) | Complete | 2026-11-12 | 2026-11-19 | 6 / 6 |
+| 3 | [Numerical Trust (Mesh Convergence / GCI)](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-KbcEj8T-numerical-trust.md) (`KbcEj8T`) | Complete | 2026-11-12 | 2026-11-19 | 6 / 6 |
+| 3 | [Roll Back & Suppress Every Kind of Change](https://github.com/BennyGodwinM/ORION/blob/develop/docs/implementation-plan/phase-3-reliability-and-trust/epic-czhzI0d-rollback-and-suppression.md) (`czhzI0d`) | Not Started | 2026-11-23 | — | 0 / 20 |
+
+#### Requirement coverage by area
+
+| Area | TOR scenarios | Owned by an epic | Verified |
+| --- | --- | --- | --- |
+| Geometry | 39 | 32 | 32 |
+| Meshing | 29 | 29 | 29 |
+| Case setup | 15 | 15 | 15 |
+| Run control | 39 | 38 | 38 |
+| Post processing | 11 | 11 | 11 |
+| Change history | 26 | 26 | 6 |
+| Numerical trust | 6 | 6 | 6 |
+| Reliability | 13 | 8 | 8 |
+
+#### Recent milestones
+
+- **2026-12-13**: Rebrand to ORION. StokesFOAM renamed ORION (OpenFOAM Research and Integrated Optimization Navigator); the GitHub repository is now BennyGodwinM/ORION.
+- **2026-12-13**: All audited MVP gaps on develop. PR 219 (residual targets, SI/Imperial, refinement shapes, layouts, icons) and PR 221 (UIX-36 pick modes) merged.
+- **2026-12-11**: MVP gap audit. 95 Phase 0-3 P0 requirements checked against develop: 16 implemented, 54 partial, 20 missing, 5 not judgeable. Follow-up PRs 210 to 218 land the fixes.
+- **2026-12-10**: MVP gap sprint. Overnight work closing spec-vs-code gaps: draft PRs 207 to 218.
+- **2026-11-23**: 15 of 16 MVP epics complete. Every Phase 1 to 3 epic except czhzI0d (roll back and suppress every kind of change) is Complete.
+- **2026-11-13**: Milestones. Phase 0 to 9 (8a/8b) milestones and the first epic issues created on GitHub.
+
+#### Open pull requests
+
+- [#196](https://github.com/BennyGodwinM/ORION/pull/196) Epic czhzI0d: roll back & suppress every kind of change (v0.2.0) _(draft)_ (into `develop`)
+- [#198](https://github.com/BennyGodwinM/ORION/pull/198) chore: license the project under MIT _(draft)_ (into `develop`)
+- [#203](https://github.com/BennyGodwinM/ORION/pull/203) chore: release management — CHANGELOG 0.1.0, release process, release workflow _(draft)_ (into `develop`)
+<!-- STATUS:END -->
+
+Planning sources: [requirements specification](docs/requirements-specification.md),
+[traceability table](docs/traceability-table.md),
+[implementation plan](docs/implementation-plan.md) (11 phases with gates), per-epic status
+in [`docs/implementation-plan/`](docs/implementation-plan/), and the
+[project board](https://github.com/users/BennyGodwinM/projects/2).
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
-- [Design Notes](docs/design-notes.md)
-- [Requirements](docs/requirements/) — TOR requirements baseline (built from the existing
-  specification/traceability docs above)
-- [Implementation Plan](docs/implementation-plan.md) — epic registry; run `/peak-workflow:status`
-  for the dashboard once peak-workflow epics exist
+- [Requirements specification](docs/requirements-specification.md): the source of truth for
+  requirement text (364 requirements)
+- [Atomic requirements checklist](docs/atomic-requirements-checklist.md)
+- [Traceability table](docs/traceability-table.md): requirement, phase, test level, and
+  reference case
+- [TOR requirement scenarios](docs/requirements/): testable Given/When/Then scenarios by area
+- [Implementation plan](docs/implementation-plan.md): phases, gates, reference cases, risk
+  register
+- [Architecture](docs/architecture.md) and [design notes](docs/design-notes.md)
+- [Verification records](docs/verification/)
+- [Changelog](CHANGELOG.md)
+- [Brand assets](assets/brand/README.md): the ORION logo, wordmarks, and app icons
 
-## Development
+## Contributing
 
-See [CLAUDE.md](CLAUDE.md) for the project's development workflow conventions.
+- Branch from `develop`: `feature/epic-<id>-<short-name>` for epics, `hotfix/issue-<N>-<slug>`
+  for fixes. Pull requests target `develop`; `main` receives only releases.
+- Before you push, run fmt, clippy with `-D warnings`, the tests, and
+  `cargo run -- --version`. A build that compiles is not verified until it runs.
+- Drive WSL2 and OpenFOAM with argument lists, never by building shell strings from user
+  input, and keep full file-system paths out of error messages.
+- User-facing errors name the problem and the next action to take.
+- Every new behaviour traces to a requirement ID and a TOR scenario.
+
+The full conventions (logging, exit codes, UX baseline, security baseline, release protocol)
+are in [CLAUDE.md](CLAUDE.md).
+
+## License and third-party notices
+
+ORION does not have a license file on `develop` yet, so all rights are reserved by the
+author. An MIT license is proposed in
+[PR 198](https://github.com/BennyGodwinM/ORION/pull/198).
+
+OpenFOAM is free software under the GNU General Public License. ORION runs it as a separate
+process and does not link to it. OPENFOAM® is a registered trademark of OpenCFD Limited, the
+producer of the OpenFOAM software; ORION is not approved or endorsed by OpenCFD Limited or the
+OpenFOAM Foundation.
 
 ## Formerly StokesFOAM
 
-ORION was called StokesFOAM until December 2026. It still opens projects saved under the
-old name (`<name>.stokesfoam.json` is renamed to `<name>.orion.json` the first time it is
-opened), reads the old settings folder `%APPDATA%\StokesFOAM`, recognizes case files that
-StokesFOAM wrote, and accepts the old `STOKESFOAM_*` environment variables when the
-`ORION_*` one is not set.
+ORION was called StokesFOAM until December 2026. It still opens projects saved under the old
+name (`<name>.stokesfoam.json` is renamed to `<name>.orion.json` the first time it is opened),
+reads the old settings folder `%APPDATA%\StokesFOAM`, recognizes case files that StokesFOAM
+wrote, and accepts the old `STOKESFOAM_*` environment variables when the `ORION_*` one is not
+set.
