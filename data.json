@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-13T11:16:13Z",
+ "generated": "2026-12-13T12:17:05Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "3a9609e",
+ "develop_sha": "4b007d1",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 272,
-   "In progress": 62,
-   "Passing": 56
+   "Not started": 262,
+   "In progress": 66,
+   "Passing": 62
   },
   "families": {
    "ADV": {
@@ -3795,6 +3795,126 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 264,
+   "title": "docs: refresh README status and features (PRs 256-263)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/264",
+   "created": "2026-12-13T11:16:22Z",
+   "merged": "2026-12-13T11:16:25Z",
+   "closed": "2026-12-13T11:16:25Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-98s9u7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 265,
+   "title": "MSH-40: convergence plot against cell size with GCI error bars (+ MSH-43 flip test)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/265",
+   "created": "2026-12-13T11:19:27Z",
+   "merged": "2026-12-13T11:19:34Z",
+   "closed": "2026-12-13T11:19:34Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-v6h0f7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 266,
+   "title": "MSH-41: mesh quality statistics (histograms + percentiles)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/266",
+   "created": "2026-12-13T11:26:37Z",
+   "merged": "2026-12-13T11:26:44Z",
+   "closed": "2026-12-13T11:26:44Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-v6h0f7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 267,
+   "title": "MSH-21/22: meshing guidance (y+ per wall treatment, LES cell size for 80% TKE)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/267",
+   "created": "2026-12-13T11:32:48Z",
+   "merged": "2026-12-13T11:32:55Z",
+   "closed": "2026-12-13T11:32:55Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-v6h0f7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 268,
+   "title": "fix(project): versions and snapshot folders are leftovers; Save As copies snapshots",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/268",
+   "created": "2026-12-13T11:42:32Z",
+   "merged": "2026-12-13T11:42:41Z",
+   "closed": "2026-12-13T11:42:41Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4fe452",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 269,
+   "title": "feat(history): REL-10 checksum on every change-history line",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/269",
+   "created": "2026-12-13T11:48:55Z",
+   "merged": "2026-12-13T11:48:59Z",
+   "closed": "2026-12-13T11:48:59Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4fe452",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 270,
+   "title": "feat(study): Phase 6 parameters, expressions, study matrix, wind axes, hinge rotation",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/270",
+   "created": "2026-12-13T11:55:38Z",
+   "merged": "2026-12-13T11:55:42Z",
+   "closed": "2026-12-13T11:55:42Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4fe452",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 271,
+   "title": "feat(study): PHY-24 parameters screen in Case Setup",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/271",
+   "created": "2026-12-13T12:12:38Z",
+   "merged": "2026-12-13T12:12:42Z",
+   "closed": "2026-12-13T12:12:42Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4fe452",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -6041,7 +6161,7 @@
   "2026-11-23": 192,
   "2026-12-11": 99,
   "2026-12-12": 16,
-  "2026-12-13": 76
+  "2026-12-13": 92
  },
  "annotations": [
   {
@@ -6084,17 +6204,22 @@
   {
    "title": "Rewrite README with status and schedule",
    "state": "working",
-   "updated": "2026-12-13T11:15:51Z"
+   "updated": "2026-12-13T12:16:43Z"
   },
   {
    "title": "Publish project Gantt chart on GitHub Pages",
    "state": "working",
-   "updated": "2026-12-13T11:15:49Z"
+   "updated": "2026-12-13T12:16:42Z"
+  },
+  {
+   "title": "Continue ORION roadmap overnight (part 4)",
+   "state": "working",
+   "updated": "2026-12-13T12:16:12Z"
   },
   {
    "title": "Continue ORION roadmap overnight (part 3)",
-   "state": "working",
-   "updated": "2026-12-13T11:15:13Z"
+   "state": "review_ready",
+   "updated": "2026-12-13T11:34:30Z"
   },
   {
    "title": "Continue ORION roadmap overnight (part 2)",
@@ -6145,11 +6270,6 @@
    "title": "Verify develop on Windows",
    "state": "review_ready",
    "updated": "2026-12-13T05:09:49Z"
-  },
-  {
-   "title": "Finish remaining partial MVP requirements",
-   "state": "done",
-   "updated": "2026-12-13T04:17:35Z"
   }
  ]
 }
