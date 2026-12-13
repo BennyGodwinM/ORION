@@ -264,11 +264,11 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
-| PHY-24 | P0  | 6   | U    | 10 mixed-type parameters                 | Not started |
-| PHY-25 | P0  | 6   | U    | Flap about hinge axis                    | Not started |
-| PHY-26 | P0  | 6   | U    | Alpha change hand calculation            | Not started |
-| PHY-27 | P1  | 6   | U    | 20 expression inputs, circular reference | Not started |
-| PHY-28 | P0  | 6   | U    | 3 by 4 by 2 factorial                    | Not started |
+| PHY-24 | P0  | 6   | U    | 10 mixed-type parameters                 | In progress |
+| PHY-25 | P0  | 6   | U    | Flap about hinge axis                    | In progress |
+| PHY-26 | P0  | 6   | U    | Alpha change hand calculation            | In progress |
+| PHY-27 | P1  | 6   | U    | 20 expression inputs, circular reference | Passing     |
+| PHY-28 | P0  | 6   | U    | 3 by 4 by 2 factorial                    | Passing     |
 | PHY-29 | P0  | 6   | S    | 5-flap-angle study                       | Not started |
 | PHY-30 | P1  | 6   | S    | 6-angle sweep with rotated inflow        | Not started |
 | PHY-31 | P0  | 6   | I    | 8 cases, limit of 2, one failing case    | Not started |

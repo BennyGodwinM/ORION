@@ -14,6 +14,7 @@ members = [
     "crates/numerical-trust",
     "crates/spec-check",
     "crates/readme-status",
+    "crates/study",
 ]
 
 [workspace.package]

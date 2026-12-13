@@ -119,6 +119,59 @@ impl Affine {
     }
 }
 
+/// PHY-25: the right-handed rotation by `degrees` about the line through `point` along
+/// `direction` (any length; Rodrigues' formula), e.g. a flap about its hinge line. `None` when
+/// `direction` is shorter than 1e-12 or a number is not finite.
+pub fn rotation_about_line(point: [f64; 3], direction: [f64; 3], degrees: f64) -> Option<Affine> {
+    let len =
+        (direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2])
+            .sqrt();
+    if len.is_nan() || len < 1e-12 || !degrees.is_finite() || point.iter().any(|v| !v.is_finite()) {
+        return None;
+    }
+    let [x, y, z] = [direction[0] / len, direction[1] / len, direction[2] / len];
+    let (s, c) = sin_cos_degrees(degrees);
+    let k = 1.0 - c;
+    let m = [
+        [c + x * x * k, x * y * k - z * s, x * z * k + y * s],
+        [y * x * k + z * s, c + y * y * k, y * z * k - x * s],
+        [z * x * k - y * s, z * y * k + x * s, c + z * z * k],
+    ];
+    Some(Affine::about(m, point))
+}
+
+/// PHY-25: applies `affine` to every vertex of the given triangles of `mesh` (a control
+/// surface: the flap's triangles about its hinge). Each vertex moves once even when several of
+/// the triangles share it. Returns how many vertices moved.
+pub fn transform_triangles(
+    mesh: &mut crate::mesh::TriangleMesh,
+    triangles: &[usize],
+    affine: &Affine,
+) -> usize {
+    let mut chosen = vec![false; mesh.vertices.len()];
+    for &t in triangles {
+        if let Some(tri) = mesh.triangles.get(t) {
+            for &v in tri {
+                if let Some(flag) = chosen.get_mut(v as usize) {
+                    *flag = true;
+                }
+            }
+        }
+    }
+    let mut moved = 0;
+    for (vertex, _) in mesh
+        .vertices
+        .iter_mut()
+        .zip(&chosen)
+        .filter(|(_, chosen)| **chosen)
+    {
+        let p = affine.apply([vertex[0] as f64, vertex[1] as f64, vertex[2] as f64]);
+        *vertex = [p[0] as f32, p[1] as f32, p[2] as f32];
+        moved += 1;
+    }
+    moved
+}
+
 /// `sin` and `cos` of an angle in degrees, exact for whole multiples of 90 degrees.
 pub fn sin_cos_degrees(degrees: f64) -> (f64, f64) {
     let quarter = degrees / 90.0;
