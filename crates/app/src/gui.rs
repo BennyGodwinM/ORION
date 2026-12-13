@@ -2930,6 +2930,12 @@ impl OrionApp {
         let interrupted = crate::history_actions::recover_interrupted(dir, name)?;
         let (state, saved_at) = match project_store::autosave::load_stamped::<ProjectState>(&path) {
             Ok(found) => found,
+            // REL-10: a damaged file (checksum mismatch) is named as such, and the newest
+            // backup that reads whole is offered.
+            Err(e) if project_store::autosave::is_checksum_mismatch(&e) => {
+                tracing::error!("project file failed its checksum check");
+                return Err(self.damaged_project_banner(dir, name));
+            }
             Err(e) => {
                 tracing::error!("project file could not be read: {e}");
                 return Err(ErrorBanner::new(
@@ -4172,7 +4178,16 @@ enum BannerAction {
     /// A switch to another project was refused because the open project's change history could
     /// not be written: asks to save the open project as it is and switch.
     SaveAnywayAndSwitch(SwitchTarget),
+    /// REL-10: the project file is damaged: set it aside and open the newest backup instead.
+    OpenBackup {
+        dir: PathBuf,
+        name: String,
+        backup: PathBuf,
+    },
 }
+
+/// REL-10: the button that opens a damaged project's newest backup.
+pub const OPEN_BACKUP_LABEL: &str = "Open the newest backup";
 
 /// The project a refused switch was going to (issue #149).
 #[derive(Clone, Debug)]
@@ -4974,6 +4989,65 @@ impl OrionApp {
         }
     }
 
+    /// REL-10: the banner for a project file whose checksum does not match: names the damage
+    /// and, when a backup reads whole, offers to open it (the action is set beside the banner).
+    fn damaged_project_banner(&mut self, dir: &Path, name: &str) -> ErrorBanner {
+        let problem = format!(
+            "Could not open project '{name}': its project file is damaged (its checksum does \
+             not match its contents)."
+        );
+        match project_store::autosave::newest_backup::<ProjectState>(dir, name) {
+            Some((backup, stamp)) => {
+                let banner = ErrorBanner::new(
+                    problem,
+                    format!(
+                        "Open the newest backup, saved {}, instead. The damaged file is kept \
+                         beside it as '{name}.orion.json.damaged'.",
+                        crate::screens::project_versions::stamp_text(stamp)
+                    ),
+                    OPEN_BACKUP_LABEL,
+                );
+                self.banner_action = Some((
+                    banner.clone(),
+                    BannerAction::OpenBackup {
+                        dir: dir.to_path_buf(),
+                        name: name.to_string(),
+                        backup,
+                    },
+                ));
+                banner
+            }
+            None => ErrorBanner::new(
+                problem,
+                "No backup of it could be read either. Use File > Open Project… to choose \
+                 another project file.",
+                "Dismiss",
+            ),
+        }
+    }
+
+    /// REL-10: sets the damaged project file aside as `<name>.orion.json.damaged`, puts the
+    /// backup in its place, and opens the project.
+    fn open_backup(&mut self, dir: &Path, name: &str, backup: &Path) {
+        let project = project_file_path(dir, name);
+        let damaged = dir.join(format!("{name}.orion.json.damaged"));
+        let swapped = std::fs::rename(&project, &damaged).and_then(|()| {
+            let bytes = std::fs::read(backup)?;
+            project_store::atomic_write::atomic_write(&project, &bytes)
+        });
+        if let Err(e) = swapped {
+            tracing::error!("the backup could not be put in place: {e}");
+            self.project_banner = Some(ErrorBanner::new(
+                format!("Could not open the backup of project '{name}' ({e})."),
+                "Check that the project folder can be written, then open the project again.",
+                "Dismiss",
+            ));
+            return;
+        }
+        tracing::info!("damaged project file set aside; opening its newest backup");
+        self.project_banner = self.load_project(dir, name).err();
+    }
+
     /// REL-07: puts a kept version on screen exactly as it was written. It is an undoable
     /// change like any edit, and the project file keeps it only once saved.
     pub(crate) fn restore_version(&mut self, version: &project_store::versions::Version) {
@@ -5668,6 +5742,11 @@ impl OrionApp {
             BannerAction::SaveAnywayAndSwitch(target) => {
                 self.switch_confirm = Some(target);
                 self.switch_confirm_needs_focus = true;
+            }
+            BannerAction::OpenBackup { dir, name, backup } => {
+                // Nothing to put back if the open fails: the banner it gives says why.
+                self.switch_confirm_banner = None;
+                self.open_backup(&dir, &name, &backup);
             }
         }
     }
