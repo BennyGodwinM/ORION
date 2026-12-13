@@ -24,6 +24,10 @@
     "RolledBack",
     "Suppressed"
   ],
+  "InitialCondition": [
+    "PotentialFlow",
+    "Uniform"
+  ],
   "OpenFoamVersion": [
     "11",
     "v2406"

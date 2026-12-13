@@ -73,6 +73,13 @@ impl WizardStep {
 /// overwrites case files that were edited outside ORION.
 pub const OVERWRITE_DIALOG_TITLE: &str = "Overwrite edited case files?";
 
+/// PHY-17: the initial-conditions field's label.
+pub const INITIAL_CONDITIONS_LABEL: &str = "Initial conditions";
+/// PHY-17: what a potential-flow start does, under the choice.
+pub const POTENTIAL_FLOW_NOTE: &str = "Each run that starts from the beginning first runs \
+    potentialFoam, which replaces the uniform U and p in 0/ with a potential-flow solution. A \
+    resumed run keeps the fields it reached.";
+
 #[derive(Default)]
 pub struct CaseSetupWizard {
     /// PHY-11 / PHY-12: Help Me Choose (its answers and last recommendation).
@@ -1387,6 +1394,31 @@ impl CaseSetupWizard {
                 ..SolverControls::default()
             };
             self.commit_requested = true;
+        }
+
+        // PHY-17: how the flow fields start.
+        ui.separator();
+        let label = ui.label(INITIAL_CONDITIONS_LABEL);
+        let initial = &mut self.wizard.initial_condition;
+        let mut selected = false;
+        egui::ComboBox::from_id_source("case_setup_initial_conditions")
+            .selected_text(initial.label())
+            .show_ui(ui, |ui| {
+                for candidate in case_writer::initial_conditions::InitialCondition::ALL {
+                    selected |= crate::widgets::selectable::selectable_value(
+                        ui,
+                        initial,
+                        candidate,
+                        candidate.label(),
+                    )
+                    .changed();
+                }
+            })
+            .response
+            .labelled_by(label.id);
+        self.commit_requested |= selected;
+        if !self.wizard.initial_condition.is_uniform() {
+            ui.weak(POTENTIAL_FLOW_NOTE);
         }
     }
 

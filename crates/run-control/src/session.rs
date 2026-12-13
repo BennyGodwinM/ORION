@@ -148,6 +148,10 @@ pub enum RunEvent {
 /// — a single-core run never leaves `Solving`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
+    /// PHY-17: the fields are being initialised (`potentialFoam`) before the solve starts.
+    Initializing {
+        program: &'static str,
+    },
     /// Issue #79: a previous parallel run left results in `processor<N>` that were never
     /// reconstructed (it was stopped). `reconstructPar -newTimes` brings every such time to the
     /// case root before the `processor<N>` folders are replaced, so a resume continues from the last.
@@ -773,6 +777,19 @@ pub fn archive_note(id: &str) -> String {
     )
 }
 
+/// PHY-17: whether a run of `case_dir` starts from the beginning: no time after 0 at its root
+/// and no `processor<N>` folder (either would be resumed from).
+fn starts_from_the_beginning(case_dir: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(case_dir) else {
+        return true;
+    };
+    !entries.flatten().any(|e| {
+        let name = e.file_name().to_string_lossy().into_owned();
+        e.path().is_dir()
+            && (name.starts_with("processor") || name.parse::<f64>().is_ok_and(|t| t > 0.0))
+    })
+}
+
 /// TOR-04-RGQuJRC: writes `decomposeParDict` for `num_cores`, archives the case's old
 /// `processor<N>` folders (issue #79), and starts `decomposePar -force`. Returns the archive id
 /// when folders were archived.
@@ -989,9 +1006,31 @@ impl RunSession {
     pub fn start_with(
         installation: &OpenFoamInstallation,
         case_dir: &Path,
+        backend: Box<dyn Backend + Send>,
+        num_cores: u32,
+        detach: bool,
+    ) -> Result<Self, BackendError> {
+        Self::start_initialised(
+            installation,
+            case_dir,
+            backend,
+            num_cores,
+            detach,
+            case_writer::initial_conditions::InitialCondition::Uniform,
+        )
+    }
+
+    /// PHY-17: `start_with`, first initialising the fields as `initial` says (potential flow:
+    /// `potentialFoam -writep`) when the run starts from the beginning — a case with no time
+    /// after 0 at its root and no processor folders. A resumed run keeps the fields it reached.
+    /// A failed initialisation fails the run naming the program; the solver never starts.
+    pub fn start_initialised(
+        installation: &OpenFoamInstallation,
+        case_dir: &Path,
         mut backend: Box<dyn Backend + Send>,
         num_cores: u32,
         detach: bool,
+        initial: case_writer::initial_conditions::InitialCondition,
     ) -> Result<Self, BackendError> {
         // Issue #101 review: a stopped process of this case that could not be confirmed ended
         // may still be writing to it.
@@ -1077,7 +1116,16 @@ impl RunSession {
         }
         let mut recovering_times = Vec::new();
         let mut archive_id = None;
-        let stage = if num_cores > 1 {
+        let pre_solve = initial
+            .pre_solve_command(&case_dir_arg)
+            .filter(|_| starts_from_the_beginning(case_dir));
+        let stage = if let Some((program, args)) = pre_solve {
+            log_text.push_str(&format!(
+                "ORION: initialising the fields with {program} before the solver\n"
+            ));
+            backend.start(distribution, program, &args)?;
+            Stage::Initializing { program }
+        } else if num_cores > 1 {
             // Issue #79: collated/ranged layouts are not handled — refused, never deleted.
             let collated = collated_dirs(case_dir);
             if !collated.is_empty() {
@@ -1535,6 +1583,7 @@ impl RunSession {
         }
 
         match self.stage {
+            Stage::Initializing { program } => self.poll_initializing(program),
             Stage::RecoveringResults => self.poll_recovering_results(),
             Stage::Decomposing => self.poll_decomposing(),
             Stage::Reconstructing => self.poll_reconstructing(),
@@ -1569,6 +1618,65 @@ impl RunSession {
         for line in self.backend.poll_output() {
             self.log_text.push_str(&line);
             self.log_text.push('\n');
+        }
+    }
+
+    /// PHY-17: waits for the field initialisation; once it has ended well, the solve starts
+    /// as it would have (decomposed first on more than one core).
+    fn poll_initializing(&mut self, program: &'static str) -> RunEvent {
+        self.drain_output_into_log();
+        match self.backend.try_wait() {
+            Some(Ok(0)) => {
+                if self.num_cores > 1 {
+                    match start_decompose(
+                        self.backend.as_mut(),
+                        &self.distribution,
+                        &self.case_dir,
+                        &self.case_dir_arg,
+                        self.num_cores,
+                    ) {
+                        Ok(archived) => {
+                            if let Some(id) = archived {
+                                let note = archive_note(&id);
+                                self.log_text.push_str(&format!("ORION: {note}\n"));
+                                self.archive_note = Some(note);
+                            }
+                            self.stage = Stage::Decomposing;
+                            RunEvent::Progress
+                        }
+                        Err(e) => self.fail(RunFailure::from_start_error(e)),
+                    }
+                } else {
+                    let mut args = self.solver.args.clone();
+                    args.extend(["-case".to_string(), self.case_dir_arg.clone()]);
+                    let start_result = if self.detach {
+                        let files = solver_run_files(&self.case_dir_arg, self.solver.program);
+                        self.backend.start_detached(
+                            &self.distribution,
+                            self.solver.program,
+                            &args,
+                            &files,
+                        )
+                    } else {
+                        self.backend
+                            .start(&self.distribution, self.solver.program, &args)
+                    };
+                    match start_result {
+                        Ok(()) => {
+                            self.stage = Stage::Solving;
+                            self.solving_since = std::time::Instant::now();
+                            RunEvent::Progress
+                        }
+                        Err(e) => self.fail(RunFailure::from_start_error(e)),
+                    }
+                }
+            }
+            Some(Ok(code)) => self.fail(RunFailure::ProgramExited {
+                program: program.to_string(),
+                code,
+            }),
+            Some(Err(_)) => self.unreachable(),
+            None => RunEvent::NoChange,
         }
     }
 
@@ -2259,6 +2367,7 @@ impl RunSession {
             return None;
         }
         match self.stage {
+            Stage::Initializing { .. } => Some("Initialising the fields (potential flow)"),
             Stage::RecoveringResults => Some("Reconstructing the stopped run's last time"),
             Stage::Decomposing => Some("Decomposing the case"),
             Stage::Reconstructing => Some("Reconstructing the final time"),
@@ -3401,6 +3510,106 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
             "orion-session-test-{label}-{}-{n}",
             std::process::id()
         ))
+    }
+
+    fn programs_of(
+        obs: &std::sync::Arc<std::sync::Mutex<Vec<stub_backend::StartObservation>>>,
+    ) -> Vec<String> {
+        obs.lock()
+            .unwrap()
+            .iter()
+            .map(|o| o.program.clone())
+            .collect()
+    }
+
+    /// PHY-17: a potential-flow start runs `potentialFoam -writep -case <case>` first and the
+    /// solver once it ended well (on one core and, decomposed first, on two); a resumed case
+    /// (a time after 0) goes straight to the solver; a failed potentialFoam fails the run
+    /// naming it, and the solver never starts.
+    #[test]
+    fn test_phy_17_potential_flow_runs_before_the_solver_only_from_the_beginning() {
+        use case_writer::initial_conditions::InitialCondition;
+        let dir = unique_dir("phy17");
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        std::fs::write(dir.join("system/controlDict"), "startFrom startTime;\n").unwrap();
+        let backend = StubBackend::new().with_exit_code(0);
+        let obs = backend.observations();
+        let mut session = RunSession::start_initialised(
+            &v2406(),
+            &dir,
+            Box::new(backend),
+            1,
+            false,
+            InitialCondition::PotentialFlow,
+        )
+        .unwrap();
+        assert_eq!(
+            session.stage_text(),
+            Some("Initialising the fields (potential flow)")
+        );
+        assert_eq!(programs_of(&obs), ["potentialFoam"]);
+        let args = obs.lock().unwrap()[0].args.clone();
+        assert_eq!(args[..2], ["-writep".to_string(), "-case".to_string()]);
+        assert_eq!(session.poll(), RunEvent::Progress);
+        assert_eq!(programs_of(&obs), ["potentialFoam", "simpleFoam"]);
+        assert!(session
+            .log_text()
+            .contains("ORION: initialising the fields with potentialFoam before the solver"));
+
+        // Two cores: potentialFoam, then decomposePar.
+        let backend = StubBackend::new()
+            .with_exit_code(0)
+            .with_simulated_decomposition(2, "100");
+        let obs = backend.observations();
+        let mut session = RunSession::start_initialised(
+            &v2406(),
+            &dir,
+            Box::new(backend),
+            2,
+            false,
+            InitialCondition::PotentialFlow,
+        )
+        .unwrap();
+        assert_eq!(session.poll(), RunEvent::Progress);
+        assert_eq!(programs_of(&obs), ["potentialFoam", "decomposePar"]);
+        drop(session);
+        for i in 0..2 {
+            let _ = std::fs::remove_dir_all(dir.join(format!("processor{i}")));
+        }
+
+        // A failed potentialFoam.
+        let backend = StubBackend::new().with_program_exit_code("potentialFoam", 1);
+        let obs = backend.observations();
+        let mut session = RunSession::start_initialised(
+            &v2406(),
+            &dir,
+            Box::new(backend),
+            1,
+            false,
+            InitialCondition::PotentialFlow,
+        )
+        .unwrap();
+        assert!(matches!(
+            session.poll(),
+            RunEvent::Failed(RunFailure::ProgramExited { ref program, code: 1 }) if program == "potentialFoam"
+        ));
+        assert_eq!(programs_of(&obs), ["potentialFoam"]);
+
+        // A resumed case: straight to the solver.
+        std::fs::create_dir_all(dir.join("100")).unwrap();
+        let backend = StubBackend::new().with_exit_code(0);
+        let obs = backend.observations();
+        let _session = RunSession::start_initialised(
+            &v2406(),
+            &dir,
+            Box::new(backend),
+            1,
+            false,
+            InitialCondition::PotentialFlow,
+        )
+        .unwrap();
+        assert_eq!(programs_of(&obs), ["simpleFoam"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// TOR-04-RGQuJRC: starting with a core count above 1 decomposes the case before the solver
