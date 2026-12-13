@@ -9,6 +9,7 @@ pub mod poly_mesh;
 pub mod provenance;
 pub mod reconstruct_marker;
 pub mod report;
+pub mod wall_treatment;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PostProcessingError {

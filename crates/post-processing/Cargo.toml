@@ -6,3 +6,5 @@ edition.workspace = true
 [dependencies]
 # MIL-03: SHA-256 of a case's input files (pure Rust, RustCrypto).
 sha2 = "0.10"
+# NUM-04: quoted regular-expression patch keys in boundaryField.
+regex = "1"
