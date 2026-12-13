@@ -136,6 +136,9 @@ pub struct ProjectState {
     /// PHY-24 / PHY-27: the study parameters. Files saved before they existed have none.
     #[serde(default)]
     pub parameters: study::ParameterSet,
+    /// PHY-28: the study matrix. Files saved before it existed have none.
+    #[serde(default)]
+    pub study_matrix: Option<study::StudyMatrix>,
 }
 
 /// TOR-08-YN7t1Kz: everything "the project" means to the user — its state plus its change
@@ -343,6 +346,7 @@ impl ProjectState {
                 .as_ref()
                 .map(|p| HistoryFiles::for_project(&p.name)),
             parameters: case_setup.study.set.clone(),
+            study_matrix: case_setup.study.matrix.matrix.clone(),
         }
     }
 
@@ -407,7 +411,9 @@ impl ProjectState {
         case_setup.solved = self.case_setup.solved;
         case_setup.chord_m = self.case_setup.chord_m;
         case_setup.written_stamp = self.case_setup.written_stamp;
-        case_setup.study.restore(&self.parameters);
+        case_setup
+            .study
+            .restore(&self.parameters, &self.study_matrix);
         case_setup.error_messages.clear();
         case_setup.show_step_errors = false;
         case_setup.state = if case_setup.wizard.solver_family.is_some() {
@@ -457,6 +463,7 @@ pub fn fingerprint(screens: Screens<'_>) -> u64 {
         chord_m: Option<f64>,
         run_num_cores: Option<u32>,
         parameters: &'a study::ParameterSet,
+        study_matrix: &'a Option<study::StudyMatrix>,
     }
 
     struct HashWriter(std::collections::hash_map::DefaultHasher);
@@ -508,6 +515,7 @@ pub fn fingerprint(screens: Screens<'_>) -> u64 {
         chord_m: case_setup.chord_m,
         run_num_cores: run.cores.value,
         parameters: &case_setup.study.set,
+        study_matrix: &case_setup.study.matrix.matrix,
     };
     let mut writer = HashWriter(std::collections::hash_map::DefaultHasher::new());
     // Serializing plain data into a hasher cannot fail.
@@ -704,6 +712,9 @@ pub(crate) mod tests {
                 .unwrap();
                 set
             },
+            study_matrix: Some(study::StudyMatrix::FullFactorial {
+                factors: vec![study::Factor::new("alpha", &[0.0, 4.0, 8.0])],
+            }),
         }
     }
 

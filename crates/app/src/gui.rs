@@ -873,6 +873,8 @@ struct OrionApp {
     /// Asks where to save the Post-Processing report (a native Save dialog in the app; tests
     /// return a path directly). Gets the suggested file name.
     report_save_dialog: ReportPathPicker,
+    /// PHY-28: asks where to save the study's cases table (CSV); tests return a path directly.
+    study_csv_dialog: ReportPathPicker,
     /// PRJ-07: asks where to export the case — given the default folder name, returns the new
     /// folder to create (a native folder picker; tests substitute a scratch folder).
     case_export_dialog: ReportPathPicker,
@@ -986,6 +988,15 @@ fn save_report_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
         .set_file_name(default_name)
         .add_filter("Text report", &["txt"])
+        .save_file()
+}
+
+/// PHY-28: the native Save dialog for the study's cases table, filtered to CSV files.
+fn save_cases_csv_dialog(default_name: &str) -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .set_title("Export study cases")
+        .set_file_name(default_name)
+        .add_filter("CSV (comma-separated values)", &["csv"])
         .save_file()
 }
 
@@ -1299,6 +1310,7 @@ impl OrionApp {
             clock_offset: std::time::Duration::ZERO,
             post_processing_entered: false,
             report_save_dialog: Box::new(save_report_dialog),
+            study_csv_dialog: Box::new(save_cases_csv_dialog),
             marking: Default::default(),
             versions: Default::default(),
             case_export_dialog: Box::new(export_case_dialog),
@@ -4604,6 +4616,15 @@ impl OrionApp {
         );
         ui.add_space(8.0);
         self.case_setup.study.render(ui);
+        ui.add_space(8.0);
+        let study = &mut self.case_setup.study;
+        study.matrix.render(ui, &study.set);
+        // PHY-28: Export cases (CSV)… asks where to save, then writes the preview table.
+        if std::mem::take(&mut study.matrix.export_request) {
+            if let Some(path) = (self.study_csv_dialog)("study-cases.csv") {
+                study.matrix.export_csv_to(&study.set, &path);
+            }
+        }
     }
 
     /// MIL-05: what Case Setup and the mesh's patches say, for the assumptions register. The

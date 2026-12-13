@@ -264,7 +264,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
-| PHY-24 | P0  | 6   | U    | 10 mixed-type parameters                 | In progress |
+| PHY-24 | P0  | 6   | U    | 10 mixed-type parameters                 | Passing     |
 | PHY-25 | P0  | 6   | U    | Flap about hinge axis                    | In progress |
 | PHY-26 | P0  | 6   | U    | Alpha change hand calculation            | In progress |
 | PHY-27 | P1  | 6   | U    | 20 expression inputs, circular reference | Passing     |
