@@ -17,6 +17,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- `orion export-polar <cases> --out <dir>`: the CFD drag polar of a set of finished cases
+  (one per angle of attack) as `polar.csv`, `polar.json` and `aero_cfd.toml`, the `[aero_cfd]`
+  table AVIDES sizes with. Wind-axis CL/CD/Cm averaged over the last 50 samples, a settled
+  flag per case, and AVIDES's polar fit (cd0, k1, CL slope). Format:
+  `docs/contracts/polar-format.md` (ORN-C-005).
 - UIX-36: pick in the Geometry and Mesh 3D views in six modes (point, edge, face, cell,
   part, box region), with the selection highlighted on the frame of the click; a "Pick"
   button beside every entity input (material point, refinement boxes, transform pivot and

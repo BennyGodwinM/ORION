@@ -20,10 +20,10 @@ This file is read by the session that manages contracts and requirements across 
 | [ORN-C-008](#orn-c-008) | ORION writes the ALDER aero exchange file (forces and coefficients) | provides | ALDER | open | P1 |
 | [ORN-C-010](#orn-c-010) | ALDER accepts producer.tool "ORION" (schema still says const "StokesFOAM") | needs | ALDER | open | P1 |
 | [ORN-C-011](#orn-c-011) | Every exchange file carries provenance (tool, version, OpenFOAM flavour/version, hashes) | provides | any | open | P1 |
-| [ORN-C-005](#orn-c-005) | ORION returns aerodynamic results to AVIDES (CL, CD, Cm, polar over alpha) | provides | AVIDES | open | P2 |
 | [ORN-C-009](#orn-c-009) | ORION exports spanwise sectional loads for ALDER | provides | ALDER | open | P2 |
 | [ORN-C-012](#orn-c-012) | Shared schemas readable from ORION sessions | needs | any | open | P2 |
 | [ORN-C-006](#orn-c-006) | ORION headless command line for other tools to drive | provides | any | **complete** ✅ | P1 |
+| [ORN-C-005](#orn-c-005) | ORION sends CFD polars to AVIDES (aero_cfd.toml, plus polar.csv/polar.json) | provides | AVIDES | **complete** ✅ | P2 |
 | [ORN-C-007](#orn-c-007) | ORION exports a portable OpenFOAM case (system/, constant/, 0/, Allrun) | provides | any | **complete** ✅ | P2 |
 
 ## Contracts
@@ -74,13 +74,13 @@ This file is read by the session that manages contracts and requirements across 
 
 ### ORN-C-005
 
-**ORION returns aerodynamic results to AVIDES (CL, CD, Cm, polar over alpha)**
+**ORION sends CFD polars to AVIDES (aero_cfd.toml, plus polar.csv/polar.json)**
 
 - Direction: provides (ORION → AVIDES)
-- Status: open  ·  Priority: P2
-- Why: AVIDES sizes from a drag polar and its roadmap item #202 plans OpenFOAM RANS beside SU2. ORION already reads forceCoeffs and runs sweeps, so it can hand back a CFD polar instead of AVIDES driving OpenFOAM a second time. P2 because AVIDES has not asked for a format yet; the contracts session should decide between this and AVIDES calling ORION headless (ORN-C-006).
-- Done when: An open-format file (CSV and JSON) with one row per case: alpha, Mach, CL, CD, Cm, converged flag, ORION version, OpenFOAM version.
-- Evidence: `AVIDES/tools/roadmap/queue.json (item 202)`, `crates/run-control/src/force_coeffs.rs`
+- Status: complete  ·  Priority: P2
+- Why: AVIDES sizes from a drag polar and its roadmap item #202 plans OpenFOAM RANS beside SU2. Benny decided on 2026-12-13 that ORION sends the polar to AVIDES (AVIDES does not drive ORION), so ORION writes the `[aero_cfd]` table AVIDES already reads (cd0, k1, cl_alpha_per_deg, source) using AVIDES's own fit, plus the full polar. P2 because ORION is primarily a standalone app (Benny, 2026-12-13).
+- Done when: `orion export-polar <cases> --out <dir>` writes aero_cfd.toml with only the keys of AVIDES's AeroCfd (deny_unknown_fields) and within its validate() range, and polar.csv / polar.json (schema orion-polar 1.0) with alpha, CL, CD, Cm, converged flag, ORION and OpenFOAM versions. Format: docs/contracts/polar-format.md. Checked against a real OpenFOAM 11 five-angle airfoil polar; not yet loaded by AVIDES itself.
+- Evidence: `AVIDES/crates/acd-core/src/aero_cfd.rs`, `AVIDES/crates/acd-tools/src/tools/su2.rs`, `crates/run-control/src/polar.rs`, `docs/contracts/polar-format.md`
 - ORION requirements: INT-13, PRJ-04, ADV-23
 
 ### ORN-C-006
@@ -164,5 +164,6 @@ This file is read by the session that manages contracts and requirements across 
 
 Every added or removed contract states why.
 
+- 2026-12-13: **changed** ORN-C-005. Why: Benny decided ORION sends CFD polars to AVIDES (not AVIDES calling ORION's CLI). Built as `orion export-polar` writing AVIDES's existing [aero_cfd] table with AVIDES's own fit; marked complete. Kept at P2 because Benny said ORION is primarily standalone.
 - 2026-12-13: **added** ORN-C-001, ORN-C-002, ORN-C-003, ORN-C-004, ORN-C-005, ORN-C-006, ORN-C-007, ORN-C-008, ORN-C-009, ORN-C-010, ORN-C-011, ORN-C-012. Why: First version, from a read of ORION develop and the AVIDES and ALDER repos; each entry's rationale says why it exists.
 - 2026-12-13: **removed-from-draft** shared theme palette and logo/brand items. Why: Benny clarified on 2026-12-13 that the contract covers interfaces between the tools, not branding.

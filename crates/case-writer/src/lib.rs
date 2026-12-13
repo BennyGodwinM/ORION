@@ -7,4 +7,4 @@ pub mod preflight;
 pub mod units;
 pub mod wizard_state;
 
-pub use functions_block::is_valid_openfoam_word;
+pub use functions_block::{functions_entry_body, functions_entry_names, is_valid_openfoam_word};
