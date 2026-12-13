@@ -204,6 +204,80 @@ pub fn make_case_dirs(planned: &[PlannedCase]) -> std::io::Result<()> {
     Ok(())
 }
 
+/// PHY-34: an ORION study already in `study_dir`: each finished case's folder and parameter
+/// values, the highest case number in use, and the unfinished case folders (no record). `None`
+/// when the folder holds no finished case (it is not a study ORION made).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ExistingStudy {
+    pub cases: Vec<(String, std::collections::BTreeMap<String, f64>)>,
+    pub highest: usize,
+    pub unfinished: Vec<String>,
+}
+
+fn case_number(folder: &str) -> Option<usize> {
+    folder.strip_prefix("case-")?.parse().ok()
+}
+
+pub fn existing_study(study_dir: &Path) -> Option<ExistingStudy> {
+    let mut found = ExistingStudy::default();
+    for entry in std::fs::read_dir(study_dir).ok()?.flatten() {
+        let folder = entry.file_name().to_string_lossy().into_owned();
+        let Some(n) = case_number(&folder).filter(|_| entry.path().is_dir()) else {
+            continue;
+        };
+        found.highest = found.highest.max(n);
+        let values = std::fs::read(entry.path().join(CASE_RECORD))
+            .ok()
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .and_then(|r| serde_json::from_value(r.get("parameters")?.clone()).ok());
+        match values {
+            Some(v) => found.cases.push((folder, v)),
+            None => found.unfinished.push(folder),
+        }
+    }
+    found.cases.sort_by(|a, b| a.0.cmp(&b.0));
+    found.unfinished.sort();
+    (!found.cases.is_empty()).then_some(found)
+}
+
+/// PHY-34: what updating a study makes: the matrix's cases that no existing case has (all
+/// parameter values equal), numbered on from the highest case in use; how many existing cases
+/// match the matrix (left untouched); and how many existing cases the matrix no longer has
+/// (kept as they are).
+pub struct StudyUpdate {
+    pub new: Vec<PlannedCase>,
+    pub unchanged: usize,
+    pub not_in_matrix: usize,
+}
+
+pub fn plan_update(
+    study_dir: &Path,
+    set: &ParameterSet,
+    cases: &[StudyCase],
+    existing: &ExistingStudy,
+) -> Result<StudyUpdate, String> {
+    let has = |c: &StudyCase| existing.cases.iter().any(|(_, v)| *v == c.values);
+    let mut new = Vec::new();
+    for (i, c) in cases.iter().filter(|c| !has(c)).enumerate() {
+        let renumbered = StudyCase {
+            number: existing.highest + 1 + i,
+            ..c.clone()
+        };
+        new.extend(plan(study_dir, set, std::slice::from_ref(&renumbered))?);
+    }
+    let unchanged = cases.len() - new.len();
+    let not_in_matrix = existing
+        .cases
+        .iter()
+        .filter(|(_, v)| !cases.iter().any(|c| c.values == *v))
+        .count();
+    Ok(StudyUpdate {
+        new,
+        unchanged,
+        not_in_matrix,
+    })
+}
+
 /// The copy items for `planned`, from the written case: everything but its mesh into each
 /// case folder (made by `make_case_dirs`), and the mesh once into `shared` when the study
 /// shares one. Without a shared mesh no case gets the mesh: each turns a surface and is meshed
@@ -310,6 +384,9 @@ pub struct StudyRun {
     pub dir: PathBuf,
     /// Each case's folder and queue label, in order.
     pub cases: Vec<(PathBuf, String)>,
+    /// PHY-34: what an update of an existing study adds and keeps (said when it ends); `None`
+    /// for a new study. A cancelled or failed update removes only its new case folders.
+    pub update: Option<String>,
 }
 
 #[cfg(test)]

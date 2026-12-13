@@ -4741,33 +4741,96 @@ impl OrionApp {
             }
             tracing::info!("run study: removed an unfinished study folder");
         }
-        if dir.exists() {
-            note(
-                &mut study.matrix,
-                format!(
-                    "The folder '{folder}' already exists in the project folder, so the study \
-                     was not written. Move or rename '{folder}', then press Run study again."
-                ),
-            );
-            return;
-        }
-        if let Err(e) = std::fs::create_dir(&dir)
-            .and_then(|()| std::fs::write(dir.join(crate::study_run::INCOMPLETE_MARKER), b""))
-        {
-            note(
-                &mut study.matrix,
-                format!(
-                    "Could not create the folder '{folder}' ({e}). Check the project folder is \
-                     writable, then press Run study again."
-                ),
-            );
-            return;
-        }
+        // PHY-34: an existing study is updated: only the matrix's new cases are made.
+        let existing = if dir.exists() {
+            match crate::study_run::existing_study(&dir) {
+                Some(e) => Some(e),
+                None => {
+                    note(
+                        &mut study.matrix,
+                        format!(
+                            "The folder '{folder}' already exists in the project folder, so the \
+                             study was not written. Move or rename '{folder}', then press Run \
+                             study again."
+                        ),
+                    );
+                    return;
+                }
+            }
+        } else {
+            None
+        };
+        let (planned, update) = match &existing {
+            Some(existing) => {
+                for f in &existing.unfinished {
+                    if let Err(e) = std::fs::remove_dir_all(dir.join(f)) {
+                        note(
+                            &mut study.matrix,
+                            format!(
+                                "The unfinished case '{f}' could not be removed ({e}). Close any \
+                                 program using it, then press Run study again."
+                            ),
+                        );
+                        return;
+                    }
+                }
+                let up = match crate::study_run::plan_update(&dir, &set, &cases, existing) {
+                    Ok(up) => up,
+                    Err(e) => {
+                        note(&mut study.matrix, e);
+                        return;
+                    }
+                };
+                let kept = if up.not_in_matrix > 0 {
+                    format!(
+                        " {} no longer in the matrix kept as they are.",
+                        crate::screens::study_matrix::cases_text(up.not_in_matrix)
+                    )
+                } else {
+                    String::new()
+                };
+                if up.new.is_empty() {
+                    study.matrix.run_note = Some(Ok(format!(
+                        "Every case in the matrix is already in '{folder}', so nothing new was \
+                         made.{kept}"
+                    )));
+                    return;
+                }
+                let text = format!(
+                    "Updated '{folder}': {} added, {} unchanged.{kept}",
+                    crate::screens::study_matrix::cases_text(up.new.len()),
+                    crate::screens::study_matrix::cases_text(up.unchanged)
+                );
+                (up.new, Some(text))
+            }
+            None => {
+                if let Err(e) = std::fs::create_dir(&dir).and_then(|()| {
+                    std::fs::write(dir.join(crate::study_run::INCOMPLETE_MARKER), b"")
+                }) {
+                    note(
+                        &mut study.matrix,
+                        format!(
+                            "Could not create the folder '{folder}' ({e}). Check the project \
+                             folder is writable, then press Run study again."
+                        ),
+                    );
+                    return;
+                }
+                (planned, None)
+            }
+        };
         study.matrix.run_note = None;
-        // PHY-30: when only the flow changes the cases share one mesh.
+        // PHY-30: when only the flow changes the cases share one mesh (an update reuses it).
         let shared = crate::study_run::shared_mesh(&self.mesh.case_dir, &dir, &planned);
+        let copy_mesh = shared.clone().filter(|s| !s.exists());
         if let Err(e) = crate::study_run::make_case_dirs(&planned) {
-            let _ = std::fs::remove_dir_all(&dir);
+            if update.is_some() {
+                for p in &planned {
+                    let _ = std::fs::remove_dir_all(&p.dir);
+                }
+            } else {
+                let _ = std::fs::remove_dir_all(&dir);
+            }
             note(
                 &mut study.matrix,
                 format!(
@@ -4777,7 +4840,8 @@ impl OrionApp {
             );
             return;
         }
-        let items = crate::study_run::copy_items(&self.mesh.case_dir, &planned, shared.as_deref());
+        let items =
+            crate::study_run::copy_items(&self.mesh.case_dir, &planned, copy_mesh.as_deref());
         let finish: Vec<_> = planned
             .iter()
             .map(|p| {
@@ -4794,7 +4858,7 @@ impl OrionApp {
             .map(|p| (p.dir.clone(), format!("{} ({})", p.folder, p.label)))
             .collect();
         let wake = self.wake_ctx.clone();
-        tracing::info!("run study: copying {} cases", cases.len());
+        tracing::info!("run study: copying {} cases", planned.len());
         self.study_run = Some(crate::study_run::StudyRun {
             job: crate::save_as::CopyJob::start_then(
                 project_dir,
@@ -4809,6 +4873,7 @@ impl OrionApp {
             ),
             dir,
             cases: queued,
+            update,
         });
     }
 
@@ -4825,38 +4890,60 @@ impl OrionApp {
             .file_name()
             .map(|f| f.to_string_lossy().into_owned())
             .unwrap_or_default();
-        matrix.run_note = Some(match outcome {
-            crate::save_as::CopyOutcome::Done => {
-                let _ = std::fs::remove_file(run.dir.join(crate::study_run::INCOMPLETE_MARKER));
-                for (dir, label) in &run.cases {
-                    self.run_queue
-                        .queue
-                        .add_with_name(dir.clone(), label.clone());
-                }
-                tracing::info!("run study: {} cases queued", run.cases.len());
-                self.study_results.refresh(&run.dir, self.wake_ctx.clone());
-                Ok(format!(
-                    "Queued {} from '{folder}'. Open Run & Monitoring and press Run queue to run \
-                     them.",
+        matrix.run_note =
+            Some(match outcome {
+                crate::save_as::CopyOutcome::Done => {
+                    let _ = std::fs::remove_file(run.dir.join(crate::study_run::INCOMPLETE_MARKER));
+                    for (dir, label) in &run.cases {
+                        self.run_queue
+                            .queue
+                            .add_with_name(dir.clone(), label.clone());
+                    }
+                    tracing::info!("run study: {} cases queued", run.cases.len());
+                    self.study_results.refresh(&run.dir, self.wake_ctx.clone());
+                    Ok(format!(
+                    "{}Queued {} from '{folder}'. Open Run & Monitoring and press Run queue to \
+                     run them.",
+                    run.update.as_ref().map_or(String::new(), |u| format!("{u} ")),
                     crate::screens::study_matrix::cases_text(run.cases.len())
                 ))
-            }
-            crate::save_as::CopyOutcome::Cancelled => {
-                let _ = std::fs::remove_dir_all(&run.dir);
-                Err(format!(
-                    "The study was cancelled and '{folder}' was removed. Press Run study to \
-                     start it again."
+                }
+                crate::save_as::CopyOutcome::Cancelled if run.update.is_some() => {
+                    for (case, _) in &run.cases {
+                        let _ = std::fs::remove_dir_all(case);
+                    }
+                    Err(format!(
+                    "The study update was cancelled; its new cases were removed and '{folder}' \
+                     keeps its earlier cases. Press Run study to update it again."
                 ))
-            }
-            crate::save_as::CopyOutcome::Failed(problem) => {
-                let _ = std::fs::remove_dir_all(&run.dir);
-                tracing::error!("run study failed: {problem}");
-                Err(format!(
+                }
+                crate::save_as::CopyOutcome::Cancelled => {
+                    let _ = std::fs::remove_dir_all(&run.dir);
+                    Err(format!(
+                        "The study was cancelled and '{folder}' was removed. Press Run study to \
+                     start it again."
+                    ))
+                }
+                crate::save_as::CopyOutcome::Failed(problem) if run.update.is_some() => {
+                    for (case, _) in &run.cases {
+                        let _ = std::fs::remove_dir_all(case);
+                    }
+                    tracing::error!("run study update failed: {problem}");
+                    Err(format!(
+                    "The study could not be updated: {problem}. Its new cases were removed and \
+                     '{folder}' keeps its earlier cases. Check the case from Case Setup and the \
+                     free disk space, then press Run study again."
+                ))
+                }
+                crate::save_as::CopyOutcome::Failed(problem) => {
+                    let _ = std::fs::remove_dir_all(&run.dir);
+                    tracing::error!("run study failed: {problem}");
+                    Err(format!(
                     "The study could not be made: {problem}. '{folder}' was removed. Check the \
                      case from Case Setup and the free disk space, then press Run study again."
                 ))
-            }
-        });
+                }
+            });
     }
 
     /// MIL-05: what Case Setup and the mesh's patches say, for the assumptions register. The

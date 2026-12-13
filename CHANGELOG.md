@@ -17,6 +17,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- PHY-34: Run study on a study that already exists updates it: only the matrix's cases that no
+  existing case has (same parameter values) are made, numbered after the others, and queued;
+  existing cases are not touched, cases no longer in the matrix are kept, and unfinished case
+  folders are remade. A folder ORION did not make is still refused.
 - PHY-30: when a study only changes the flow (no control surface turns), Run study copies the
   mesh once into `<project>.study/shared-polyMesh` and every case's `constant/polyMesh` refers
   to it through hard links (copied where links are not possible); each `study_case.json` names

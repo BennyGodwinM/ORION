@@ -16812,6 +16812,7 @@ fn held_study_run(app: &mut OrionApp, dir: &Path) -> std::sync::mpsc::Sender<()>
         ),
         dir: dir.to_path_buf(),
         cases: vec![],
+        update: None,
     });
     release
 }
@@ -16952,6 +16953,81 @@ fn test_phy_30_six_alpha_cases_share_one_mesh() {
     }
     assert_eq!(inflows.len(), 6, "each case keeps its own inflow");
     assert_eq!(queue_names(&app).len(), 6);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Every file under `dir` with its bytes and modified time, by relative path.
+fn tree_snapshot(
+    dir: &Path,
+) -> std::collections::BTreeMap<PathBuf, (Vec<u8>, std::time::SystemTime)> {
+    let mut out = std::collections::BTreeMap::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap().flatten() {
+            if e.path().is_dir() {
+                stack.push(e.path());
+            } else {
+                let m = e.metadata().unwrap().modified().unwrap();
+                out.insert(
+                    e.path().strip_prefix(dir).unwrap().to_path_buf(),
+                    (std::fs::read(e.path()).unwrap(), m),
+                );
+            }
+        }
+    }
+    out
+}
+
+/// PHY-34 — Given a study of 3 alpha values already made, When one alpha value is added and
+/// Run study is pressed again, Then exactly one new case is made (numbered after the others,
+/// recording the new alpha) and queued, the 3 existing cases are unchanged byte for byte, and
+/// pressing Run study once more makes nothing.
+#[test]
+fn test_phy_34_one_added_alpha_value_makes_exactly_one_new_case() {
+    let (dir, mut app, ctx) = study_run_app("phy34-incremental");
+    vary_alpha(&mut app, "0, 4, 8");
+    run_study_and_wait(&ctx, &mut app);
+    let study = dir.join("Study.study");
+    let before: Vec<_> = (1..=3)
+        .map(|n| tree_snapshot(&study.join(format!("case-{n:03}"))))
+        .collect();
+    assert_eq!(queue_names(&app).len(), 3);
+    std::thread::sleep(Duration::from_millis(20));
+    app.with_undo_snapshot(|app| {
+        let editor = &mut app.case_setup.study.matrix;
+        editor.factor_rows[0].text = "0, 4, 6, 8".to_string();
+        editor.sync();
+    });
+    let output = run_study_and_wait(&ctx, &mut app);
+    assert!(
+        text_list(&output).iter().any(|t| t
+            .starts_with("Updated 'Study.study': 1 case added, 3 cases unchanged. Queued 1 case")),
+        "{:?}",
+        text_list(&output)
+    );
+    for (n, snap) in (1..=3).zip(&before) {
+        assert_eq!(&tree_snapshot(&study.join(format!("case-{n:03}"))), snap);
+    }
+    let folders: Vec<String> = std::fs::read_dir(&study)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with("case-"))
+        .collect();
+    assert_eq!(folders.len(), 4);
+    let record: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(study.join("case-004").join(crate::study_run::CASE_RECORD)).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(record["parameters"]["alpha"], 6.0);
+    assert_eq!(record["case"], 4);
+    let names = queue_names(&app);
+    assert_eq!(names.len(), 4);
+    assert!(names[3].starts_with("case-004"), "{names:?}");
+    let output = run_study_and_wait(&ctx, &mut app);
+    assert!(text_list(&output)
+        .iter()
+        .any(|t| t.starts_with("Every case in the matrix is already in 'Study.study'")));
+    assert_eq!(queue_names(&app).len(), 4);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

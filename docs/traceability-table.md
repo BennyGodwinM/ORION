@@ -274,7 +274,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-31 | P0  | 6   | I    | 8 cases, limit of 2, one failing case    | In progress |
 | PHY-32 | P0  | 6   | S    | 24-case parametric study                 | In progress |
 | PHY-33 | P1  | 6   | V    | Warm-started sweep                       | Not started |
-| PHY-34 | P1  | 6   | S    | One added alpha value                    | Not started |
+| PHY-34 | P1  | 6   | S    | One added alpha value                    | Passing     |
 
 ### 4.4 Change History and Rollback (PHY-35 to PHY-42)
 
