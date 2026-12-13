@@ -15683,6 +15683,8 @@ fn test_tor_06_emazp5m_a_rollback_asked_for_on_the_screen_is_applied_saved_and_r
 }
 // Epic czhzI0d: mesh currency (TOR-06-7j3FtMm / TOR-06-CGM1u0g / TOR-06-EA4pCRv).
 mod currency_tests;
+// BAS-06: 20+ injected faults, each with a clear message and a suggested action.
+mod fault_injection_tests;
 
 /// Epic czhzI0d: a Case Setup suppression made through the screen's own rebuild keeps a snapshot
 /// of the case after it, so a roll-back to an earlier change afterwards is not refused.
@@ -15993,15 +15995,25 @@ fn test_rel_10_damaged_project_file_is_found_and_a_backup_is_offered() {
     // One changed value (a single digit) in the project file.
     let file = project_store::project_file::project_file_path(&dir, name);
     let text = std::fs::read_to_string(&file).unwrap();
-    let damaged = text.replacen("\"downstream_chords\":21.0", "\"downstream_chords\":31.0", 1);
+    let damaged = text.replacen(
+        "\"downstream_chords\":21.0",
+        "\"downstream_chords\":31.0",
+        1,
+    );
     assert_ne!(damaged, text, "the value is in the file");
     std::fs::write(&file, damaged).unwrap();
 
     let mut app = test_app();
     app.open_project_file(&file);
     let banner = app.project_banner.clone().expect("refused with a banner");
-    assert!(banner.problem.contains("its project file is damaged"), "{banner:?}");
-    assert!(banner.next_action.contains("Open the newest backup"), "{banner:?}");
+    assert!(
+        banner.problem.contains("its project file is damaged"),
+        "{banner:?}"
+    );
+    assert!(
+        banner.next_action.contains("Open the newest backup"),
+        "{banner:?}"
+    );
     assert_eq!(banner.action_label, OPEN_BACKUP_LABEL);
     assert!(app.open_project_name.is_none(), "nothing opened");
 
