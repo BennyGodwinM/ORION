@@ -11,4 +11,4 @@ pub mod parameters;
 
 pub use bindings::WindAxes;
 pub use matrix::{StudyCase, StudyMatrix};
-pub use parameters::{Parameter, ParameterKind, ParameterSet};
+pub use parameters::{check_one, Parameter, ParameterKind, ParameterSet};

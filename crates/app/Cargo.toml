@@ -23,6 +23,7 @@ run-control = { path = "../run-control" }
 change-history = { path = "../change-history" }
 post-processing = { path = "../post-processing" }
 numerical-trust = { path = "../numerical-trust" }
+study = { path = "../study" }
 clap = { version = "4", features = ["derive"] }
 # Issue #92: Ctrl+C stops a headless sweep cleanly (its running OpenFOAM processes too).
 ctrlc = "3"

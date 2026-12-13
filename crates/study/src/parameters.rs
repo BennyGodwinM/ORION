@@ -9,7 +9,6 @@ use std::collections::BTreeMap;
 
 /// What a parameter is: fixes its unit and the widest range it may have.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub enum ParameterKind {
     Velocity,
     Mach,
@@ -408,7 +407,7 @@ impl ParameterSet {
 
 /// The checks on one parameter on its own: range inside the kind's limits, min below max,
 /// value in range (when no expression sets it), expression syntax.
-fn check_one(p: &Parameter) -> Result<(), String> {
+pub fn check_one(p: &Parameter) -> Result<(), String> {
     let (lo, hi) = p.kind.limits();
     if !(p.min.is_finite() && p.max.is_finite()) || p.min >= p.max {
         return Err(format!(

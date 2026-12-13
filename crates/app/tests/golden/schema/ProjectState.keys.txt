@@ -207,6 +207,14 @@ mesh.out_of_date.change_id: integer
 mesh.out_of_date.description: string
 mesh.out_of_date.how: string
 mesh.override_recorded: bool
+parameters: object
+parameters.parameters: array
+parameters.parameters[]: object
+parameters.parameters[].kind: string
+parameters.parameters[].max: float
+parameters.parameters[].min: float
+parameters.parameters[].name: string
+parameters.parameters[].value: float
 project: object
 project.name: string
 project.units: string

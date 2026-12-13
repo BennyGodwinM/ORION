@@ -122,6 +122,8 @@ pub struct CaseSetupWizard {
     unsaved_history: Vec<ChangeEntry>,
     /// PHY-22: the Review step's generated-file preview and raw editor.
     pub raw_editor: crate::screens::raw_file_editor::RawFileEditor,
+    /// PHY-24 / PHY-27: the study parameters section (its parameters are saved with the project).
+    pub study: crate::screens::study_parameters::StudyParameters,
 }
 
 /// What applying a History & Trust rebuild did to the written case.

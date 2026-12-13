@@ -4602,6 +4602,8 @@ impl OrionApp {
             &self.geometry.patches,
             self.geometry.chord_meters(),
         );
+        ui.add_space(8.0);
+        self.case_setup.study.render(ui);
     }
 
     /// MIL-05: what Case Setup and the mesh's patches say, for the assumptions register. The
