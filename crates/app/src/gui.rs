@@ -4836,11 +4836,21 @@ impl OrionApp {
                 std::sync::Arc::new(|case_dir, installation, backend, stop| {
                     crate::cli::headless_mesh(case_dir, installation, backend, 1, stop)
                 });
+            // PHY-39 / RUN-13 / RUN-11: queued runs record their inputs in this project's store
+            // and run under the guard and wall-time limit set on Run & Monitoring.
+            let (project_dir, project_name) = self.project_dir_and_name();
+            let settings = run_control::sweep::SweepControl {
+                inputs_store: Some((project_dir, project_name)),
+                divergence_guard: self.run_monitoring.divergence_guard(),
+                wall_time_limit: self.run_monitoring.wall_time_limit(),
+                ..Default::default()
+            };
             self.run_queue.queue.start(
                 installation,
                 std::sync::Arc::new(move || factory(&backend_installation)),
                 pre_solve,
                 std::sync::Arc::new(move || ctx.request_repaint()),
+                settings,
             );
         }
     }

@@ -648,6 +648,9 @@ pub fn run_script(file: &str, options: &HeadlessOptions) -> i32 {
         cores: sweep.cores_per_case,
         // PHY-39: each case's inputs go into the project's own store.
         inputs_store: Some((sweep.project_dir.clone(), sweep.project_name.clone())),
+        // RUN-13: the divergence guard is on by default, as it is in the GUI.
+        divergence_guard: Some(run_control::divergence::DivergenceGuard::default()),
+        wall_time_limit: None,
     };
     install_ctrl_c(std::sync::Arc::clone(&control.cancel));
     if let Some(timeout) = sweep.case_timeout {
