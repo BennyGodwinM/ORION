@@ -15899,3 +15899,38 @@ fn test_phy_39_a_run_is_linked_to_its_exact_inputs_and_rebuilds_them() {
     drop(app);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// RUN-18 — Given a run in progress, Then Run & Monitor shows the time remaining: first that
+/// the speed is being measured, then an estimate with its accuracy.
+#[test]
+fn test_run_18_time_remaining_is_shown_during_a_run() {
+    let (dir, _name, _case_dir, mut app, ctx) = s04_app("run18-eta");
+    let polls: Vec<Vec<String>> = (1..=60).map(|i| iteration_lines(i, 0.5, 0.5)).collect();
+    let backend = StubBackend::new().with_output_per_poll(polls);
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let line = |output: &egui::FullOutput| {
+        text_list(output)
+            .into_iter()
+            .find(|t| t.starts_with(crate::screens::run_monitoring::TIME_REMAINING_LABEL))
+    };
+    let output = frame(&ctx, &mut app, vec![]);
+    assert_eq!(
+        line(&output).as_deref(),
+        Some("Time remaining: measuring the iteration speed…")
+    );
+    let mut estimate = None;
+    for _ in 0..80 {
+        std::thread::sleep(Duration::from_millis(2));
+        let output = frame(&ctx, &mut app, vec![]);
+        if let Some(text) = line(&output).filter(|t| t.contains(" left (± ")) {
+            estimate = Some(text);
+            break;
+        }
+    }
+    let estimate = estimate.expect("an estimate is shown once the speed is measured");
+    assert!(estimate.starts_with("Time remaining: About "), "{estimate}");
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
+}
