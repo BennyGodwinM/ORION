@@ -908,7 +908,8 @@ fn test_export_polar_writes_the_avides_files() {
     assert!((a["cd0"].as_float().unwrap() - 0.02).abs() < 1e-5);
     assert!((a["k1"].as_float().unwrap() - 0.05).abs() < 1e-5);
     let csv = std::fs::read_to_string(out.join("polar.csv")).unwrap();
-    assert_eq!(csv.lines().count(), 5);
+    assert_eq!(csv.lines().filter(|l| !l.starts_with('#')).count(), 5);
+    assert!(csv.contains("# ORION v"), "{csv}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

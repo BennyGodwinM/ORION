@@ -59,6 +59,17 @@ pub struct PolarPoint {
     pub references: CaseReferences,
     /// The OpenFOAM version named in the case's solver log header, when there is one.
     pub openfoam_version: Option<String>,
+    /// MIL-03: SHA-256 of the case's input files (`post_processing::provenance`).
+    pub inputs_sha256: Option<String>,
+}
+
+/// MIL-03: who made the export (written into every polar file).
+#[derive(Clone, Copy, Debug)]
+pub struct Producer<'a> {
+    pub orion_version: &'a str,
+    pub build_id: &'a str,
+    pub wsl_distribution: Option<&'a str>,
+    pub created_utc: &'a str,
 }
 
 /// The fit AVIDES uses: CD = cd0 + k1 (CL - cl0)^2 and CL = cl0 + a alpha.
@@ -174,32 +185,6 @@ pub fn read_references(case_dir: &Path) -> Result<CaseReferences, String> {
     })
 }
 
-/// The OpenFOAM version in the header of the first solver log (`log.*`) that names one.
-fn read_openfoam_version(case_dir: &Path) -> Option<String> {
-    let mut logs: Vec<_> = std::fs::read_dir(case_dir)
-        .ok()?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            p.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| n.starts_with("log."))
-        })
-        .collect();
-    logs.sort();
-    logs.iter().find_map(|p| {
-        let text = std::fs::read_to_string(p).ok()?;
-        text.lines().take(40).find_map(|l| {
-            let l = l.trim();
-            ["Version:", "Build  :", "Build:"].iter().find_map(|k| {
-                l.strip_prefix(k)
-                    .map(|v| v.trim().to_string())
-                    .filter(|v| !v.is_empty())
-            })
-        })
-    })
-}
-
 /// Resolves body-direction coefficients (`cd` along `drag_dir`, `cl` along `lift_dir`) into
 /// wind axes for the freestream direction `u`: drag along `u`, lift perpendicular to `u` in the
 /// lift-drag plane. Errors when the freestream is not in that plane (sideslip).
@@ -294,7 +279,8 @@ pub fn read_case_point(case_dir: &Path) -> Result<PolarPoint, String> {
             && settled(&cls, SETTLE_CL_ABS)
             && settled(&cds, SETTLE_CD_ABS),
         references: refs,
-        openfoam_version: read_openfoam_version(case_dir),
+        openfoam_version: post_processing::provenance::openfoam_version_from_logs(case_dir),
+        inputs_sha256: post_processing::provenance::case_inputs_sha256(case_dir).ok(),
     })
 }
 
@@ -437,14 +423,28 @@ fn csv_field(s: &str) -> String {
     }
 }
 
-/// `polar.csv`: a header row, then one row per case in alpha order.
-pub fn polar_csv(polar: &Polar) -> String {
-    let mut out = String::from(
-        "case,alpha_deg,beta_deg,speed_mps,CL,CD,Cm,last_iteration,samples_averaged,converged\n",
+/// `polar.csv`: `# ` comment lines with the configuration identity (MIL-03), a header row,
+/// then one row per case in alpha order.
+pub fn polar_csv(polar: &Polar, producer: &Producer) -> String {
+    let openfoam = polar
+        .points
+        .iter()
+        .find_map(|p| p.openfoam_version.clone())
+        .unwrap_or_else(|| "not recorded".into());
+    let mut out = format!(
+        "# ORION v{} (build {}), {}\n# OpenFOAM: {openfoam}\n# WSL2 distribution: {}\n\
+         # case_inputs_sha256: SHA-256 of each case's 0/, constant/ and system/ files\n",
+        producer.orion_version,
+        producer.build_id,
+        producer.created_utc,
+        producer.wsl_distribution.unwrap_or("not recorded"),
+    );
+    out.push_str(
+        "case,alpha_deg,beta_deg,speed_mps,CL,CD,Cm,last_iteration,samples_averaged,converged,case_inputs_sha256\n",
     );
     for p in &polar.points {
         out.push_str(&format!(
-            "{},{},{},{},{},{},{},{},{},{}\n",
+            "{},{},{},{},{},{},{},{},{},{},{}\n",
             csv_field(&p.case),
             p.alpha_deg,
             p.beta_deg,
@@ -454,14 +454,15 @@ pub fn polar_csv(polar: &Polar) -> String {
             p.cm,
             p.last_iteration,
             p.samples_averaged,
-            p.converged
+            p.converged,
+            p.inputs_sha256.as_deref().unwrap_or("")
         ));
     }
     out
 }
 
 /// `polar.json`: schema `orion-polar` 1.0 (see `docs/contracts/polar-format.md`).
-pub fn polar_json(polar: &Polar, orion_version: &str, created_utc: &str) -> String {
+pub fn polar_json(polar: &Polar, producer: &Producer) -> String {
     let refs = polar.points.first().map(|p| {
         let r = p.references;
         serde_json::json!({
@@ -478,9 +479,11 @@ pub fn polar_json(polar: &Polar, orion_version: &str, created_utc: &str) -> Stri
         "schema_version": SCHEMA_VERSION,
         "producer": {
             "tool": "ORION",
-            "version": orion_version,
+            "version": producer.orion_version,
+            "build_id": producer.build_id,
             "openfoam_version": openfoam,
-            "created_utc": created_utc,
+            "wsl_distribution": producer.wsl_distribution,
+            "created_utc": producer.created_utc,
         },
         "axes": "wind",
         "coefficient_basis": "mean of the last forceCoeffs samples (see samples_averaged)",
@@ -497,6 +500,7 @@ pub fn polar_json(polar: &Polar, orion_version: &str, created_utc: &str) -> Stri
             "last_iteration": p.last_iteration,
             "samples_averaged": p.samples_averaged,
             "converged": p.converged,
+            "case_inputs_sha256": p.inputs_sha256,
         })).collect::<Vec<_>>(),
         "fit": polar.fit.map(|f| serde_json::json!({
             "model": "CD = cd0 + k1 (CL - cl0_drag)^2, CL = cl0 + cl_alpha_per_deg * alpha_deg",
@@ -533,7 +537,8 @@ fn toml_string(s: &str) -> String {
 
 /// `aero_cfd.toml`: the `[aero_cfd]` table AVIDES reads into its project file, or `None` when
 /// there is no fit or AVIDES would refuse it.
-pub fn aero_cfd_toml(polar: &Polar, orion_version: &str, created_utc: &str) -> Option<String> {
+pub fn aero_cfd_toml(polar: &Polar, producer: &Producer) -> Option<String> {
+    let (orion_version, created_utc) = (producer.orion_version, producer.created_utc);
     let fit = polar.fit.filter(avides_accepts)?;
     let (lo, hi) = (
         polar.points.first()?.alpha_deg,
@@ -548,7 +553,7 @@ pub fn aero_cfd_toml(polar: &Polar, orion_version: &str, created_utc: &str) -> O
         source.push_str(&format!(", {unsettled} not settled"));
     }
     Some(format!(
-        "# Written by ORION v{orion_version}. Paste into the AVIDES project file (or merge this table)\n\
+        "# Written by ORION v{orion_version} (build {build}). Paste into the AVIDES project file (or merge this table)\n\
          # to size with this CFD polar. Full polar: polar.json / polar.csv next to this file.\n\
          [aero_cfd]\n\
          cd0 = {:.6}\n\
@@ -558,7 +563,8 @@ pub fn aero_cfd_toml(polar: &Polar, orion_version: &str, created_utc: &str) -> O
         fit.cd0,
         fit.k1,
         fit.cl_alpha_per_deg,
-        toml_string(&source)
+        toml_string(&source),
+        build = producer.build_id,
     ))
 }
 
@@ -588,8 +594,16 @@ mod tests {
                 lift_dir: [0.0, 0.0, 1.0],
             },
             openfoam_version: None,
+            inputs_sha256: None,
         }
     }
+
+    const PRODUCER: Producer = Producer {
+        orion_version: "0.1.0",
+        build_id: "abc",
+        wsl_distribution: Some("Ubuntu"),
+        created_utc: "2026-12-13T08:00:00Z",
+    };
 
     #[test]
     fn fit_recovers_a_parabola_like_avides() {
@@ -664,7 +678,7 @@ mod tests {
             })
             .collect();
         let polar = build_polar(pts);
-        let text = aero_cfd_toml(&polar, "0.1.0", "2026-12-13T08:00:00Z").unwrap();
+        let text = aero_cfd_toml(&polar, &PRODUCER).unwrap();
         let table: toml::Table = text.parse().unwrap();
         let a = table["aero_cfd"].as_table().unwrap();
         let mut keys: Vec<_> = a.keys().cloned().collect();
@@ -676,11 +690,16 @@ mod tests {
             .as_str()
             .unwrap()
             .starts_with("ORION v0.1.0 CFD polar, 4 cases"));
-        let json: serde_json::Value =
-            serde_json::from_str(&polar_json(&polar, "0.1.0", "t")).unwrap();
+        let json: serde_json::Value = serde_json::from_str(&polar_json(&polar, &PRODUCER)).unwrap();
         assert_eq!(json["schema"], "orion-polar");
         assert_eq!(json["points"].as_array().unwrap().len(), 4);
-        assert_eq!(polar_csv(&polar).lines().count(), 5);
+        let csv = polar_csv(&polar, &PRODUCER);
+        assert_eq!(csv.lines().filter(|l| !l.starts_with('#')).count(), 5);
+        assert!(
+            csv.contains("# ORION v0.1.0 (build abc)")
+                && csv.contains("# WSL2 distribution: Ubuntu")
+        );
+        assert_eq!(json["producer"]["build_id"], "abc");
     }
 
     #[test]
@@ -691,7 +710,7 @@ mod tests {
             .collect();
         let polar = build_polar(pts);
         assert!(polar.fit.is_some());
-        assert!(aero_cfd_toml(&polar, "0.1.0", "t").is_none());
+        assert!(aero_cfd_toml(&polar, &PRODUCER).is_none());
     }
 
     fn write_case(dir: &Path, alpha: f64, coeffs: &[(u32, f64, f64)]) {
@@ -746,6 +765,7 @@ mod tests {
         assert_eq!(p.last_iteration, 80);
         assert_eq!(p.references.a_ref_m2, 2.0);
         assert_eq!(p.openfoam_version.as_deref(), Some("11-abc"));
+        assert_eq!(p.inputs_sha256.as_ref().map(|h| h.len()), Some(64));
 
         let short = tmp.join("short");
         write_case(&short, 0.0, &[(1, 0.02, 0.0), (2, 0.021, 0.0)]);

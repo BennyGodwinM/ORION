@@ -1,0 +1,230 @@
+//! MIL-03: the configuration identity every export carries — the ORION version and build, the
+//! OpenFOAM distribution and version, the WSL2 distribution, and a SHA-256 of the case input
+//! files — so an exported report, plot or table can be tied to exactly what produced it.
+
+use sha2::{Digest, Sha256};
+use std::path::Path;
+
+/// The case folders whose files are the case's inputs, hashed in this order.
+pub const INPUT_FOLDERS: [&str; 3] = ["0", "constant", "system"];
+
+/// SHA-256 (lower-case hex) of the case's input files: every file under `0/`, `constant/`
+/// (the mesh included) and `system/`, in path order. Each file adds its relative path with
+/// `/` separators, a NUL byte, its length as 8 little-endian bytes, then its bytes, so a
+/// renamed, moved or edited file changes the hash. Results, logs and processor folders are
+/// not inputs and are left out. `Err` names the folder that could not be read.
+pub fn case_inputs_sha256(case_dir: &Path) -> Result<String, String> {
+    let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
+    fn walk(
+        dir: &Path,
+        rel: &str,
+        out: &mut Vec<(String, std::path::PathBuf)>,
+    ) -> Result<(), String> {
+        let entries = std::fs::read_dir(dir).map_err(|e| format!("could not list {rel}/ ({e})"))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| format!("could not list {rel}/ ({e})"))?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let path = entry.path();
+            let child = format!("{rel}/{name}");
+            if path.is_dir() {
+                walk(&path, &child, out)?;
+            } else {
+                out.push((child, path));
+            }
+        }
+        Ok(())
+    }
+    let mut found = false;
+    for folder in INPUT_FOLDERS {
+        let dir = case_dir.join(folder);
+        if dir.is_dir() {
+            found = true;
+            walk(&dir, folder, &mut files)?;
+        }
+    }
+    if !found {
+        return Err("the case has no 0/, constant/ or system/ folder".into());
+    }
+    files.sort();
+    let mut hasher = Sha256::new();
+    for (rel, path) in &files {
+        let bytes = std::fs::read(path).map_err(|e| format!("could not read {rel} ({e})"))?;
+        hasher.update(rel.as_bytes());
+        hasher.update([0u8]);
+        hasher.update((bytes.len() as u64).to_le_bytes());
+        hasher.update(&bytes);
+    }
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
+/// The identity of the configuration that made an export.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConfigIdentity {
+    /// e.g. "0.1.0".
+    pub orion_version: String,
+    /// The build identifier (the source commit, or "unknown").
+    pub build_id: String,
+    /// e.g. "OpenFOAM 11 (from the solver log)"; `None` when unknown.
+    pub openfoam: Option<String>,
+    /// e.g. "Ubuntu"; `None` when unknown.
+    pub wsl_distribution: Option<String>,
+    /// `case_inputs_sha256`, or why it could not be computed.
+    pub inputs_sha256: Result<String, String>,
+}
+
+impl ConfigIdentity {
+    /// One line per identity field, for a text report or a `# `-commented CSV header.
+    pub fn lines(&self) -> Vec<String> {
+        vec![
+            "Configuration identity:".to_string(),
+            format!("  ORION: v{} (build {})", self.orion_version, self.build_id),
+            format!(
+                "  OpenFOAM: {}",
+                self.openfoam.as_deref().unwrap_or("not recorded")
+            ),
+            format!(
+                "  WSL2 distribution: {}",
+                self.wsl_distribution.as_deref().unwrap_or("not recorded")
+            ),
+            match &self.inputs_sha256 {
+                Ok(hash) => format!("  Case inputs SHA-256 (0/, constant/, system/): {hash}"),
+                Err(why) => format!("  Case inputs SHA-256: not computed ({why})"),
+            },
+        ]
+    }
+
+    /// The identity as JSON (`null` for an unknown field).
+    pub fn to_json(&self) -> String {
+        let q = |s: &str| {
+            let mut out = String::from("\"");
+            for c in s.chars() {
+                match c {
+                    '"' => out.push_str("\\\""),
+                    '\\' => out.push_str("\\\\"),
+                    c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+                    c => out.push(c),
+                }
+            }
+            out.push('"');
+            out
+        };
+        let opt = |o: &Option<String>| o.as_deref().map(q).unwrap_or_else(|| "null".into());
+        format!(
+            "{{\"orion_version\": {}, \"build_id\": {}, \"openfoam\": {}, \"wsl_distribution\": {}, \"case_inputs_sha256\": {}}}",
+            q(&self.orion_version),
+            q(&self.build_id),
+            opt(&self.openfoam),
+            opt(&self.wsl_distribution),
+            self.inputs_sha256
+                .as_deref()
+                .map(q)
+                .unwrap_or_else(|_| "null".into()),
+        )
+    }
+}
+
+/// The OpenFOAM version in the header of the first solver log (`log.*`, name order) that names
+/// one (`Version:` for v2406, `Build  :` for OpenFOAM 11), e.g. "11-abc" or "v2406".
+pub fn openfoam_version_from_logs(case_dir: &Path) -> Option<String> {
+    let mut logs: Vec<_> = std::fs::read_dir(case_dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("log."))
+        })
+        .collect();
+    logs.sort();
+    logs.iter().find_map(|p| {
+        let text = std::fs::read_to_string(p).ok()?;
+        text.lines().take(40).find_map(|l| {
+            let l = l.trim();
+            ["Version:", "Build  :", "Build:"].iter().find_map(|k| {
+                l.strip_prefix(k)
+                    .map(|v| v.trim().to_string())
+                    .filter(|v| !v.is_empty())
+            })
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn case(label: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("orion-prov-{label}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (f, t) in [
+            ("system/controlDict", "application simpleFoam;\n"),
+            ("constant/polyMesh/points", "3\n(\n(0 0 0)\n)\n"),
+            ("0/U", "internalField uniform (1 0 0);\n"),
+        ] {
+            let p = dir.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, t).unwrap();
+        }
+        dir
+    }
+
+    /// MIL-03: a one-character change in an input changes the hash; results and logs do not.
+    #[test]
+    fn mil_03_hash_tracks_inputs_only() {
+        let dir = case("hash");
+        let a = case_inputs_sha256(&dir).unwrap();
+        assert_eq!(a.len(), 64);
+        assert_eq!(a, case_inputs_sha256(&dir).unwrap());
+        std::fs::create_dir_all(dir.join("postProcessing/x")).unwrap();
+        std::fs::write(dir.join("postProcessing/x/f.dat"), "1 2 3\n").unwrap();
+        std::fs::write(dir.join("log.simpleFoam"), "Build  : 11-abc\n").unwrap();
+        std::fs::create_dir_all(dir.join("100")).unwrap();
+        std::fs::write(dir.join("100/U"), "x").unwrap();
+        assert_eq!(a, case_inputs_sha256(&dir).unwrap());
+        std::fs::write(dir.join("0/U"), "internalField uniform (2 0 0);\n").unwrap();
+        let b = case_inputs_sha256(&dir).unwrap();
+        assert_ne!(a, b);
+        // Moving a file changes it too.
+        std::fs::rename(dir.join("0/U"), dir.join("0/V")).unwrap();
+        assert_ne!(b, case_inputs_sha256(&dir).unwrap());
+        assert_eq!(openfoam_version_from_logs(&dir).as_deref(), Some("11-abc"));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(case_inputs_sha256(&dir).is_err());
+    }
+
+    #[test]
+    fn identity_lines_and_json_name_all_four_fields() {
+        let id = ConfigIdentity {
+            orion_version: "0.1.0".into(),
+            build_id: "abc123".into(),
+            openfoam: Some("OpenFOAM 11".into()),
+            wsl_distribution: Some("Ubuntu".into()),
+            inputs_sha256: Ok("ff".repeat(32)),
+        };
+        let lines = id.lines().join("\n");
+        for part in [
+            "v0.1.0",
+            "abc123",
+            "OpenFOAM 11",
+            "Ubuntu",
+            &"ff".repeat(32),
+        ] {
+            assert!(lines.contains(part), "{lines}");
+        }
+        let json = id.to_json();
+        assert!(json.contains("\"wsl_distribution\": \"Ubuntu\""), "{json}");
+        let unknown = ConfigIdentity {
+            openfoam: None,
+            wsl_distribution: None,
+            inputs_sha256: Err("no case".into()),
+            ..id
+        };
+        assert!(unknown.lines().join("\n").contains("not recorded"));
+        assert!(unknown.to_json().contains("\"openfoam\": null"));
+    }
+}

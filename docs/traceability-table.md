@@ -545,7 +545,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|----------------------------------------------------|-------------|
 | MIL-01 | P1  | 6   | S    | pitzDaily mesh study V&V report                    | Not started |
 | MIL-02 | P1  | 6   | S    | Study with 3 criteria, 1 set to fail               | Not started |
-| MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | Not started |
+| MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | In progress |
 | MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | Not started |
 | MIL-05 | P1  | 6   | U    | Steady RANS run with a symmetry plane              | Not started |
 | MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | Not started |

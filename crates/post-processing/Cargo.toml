@@ -2,3 +2,7 @@
 name = "post-processing"
 version.workspace = true
 edition.workspace = true
+
+[dependencies]
+# MIL-03: SHA-256 of a case's input files (pure Rust, RustCrypto).
+sha2 = "0.10"

@@ -5,6 +5,7 @@ pub mod field_reader;
 pub mod foam_files;
 pub mod forces_reader;
 pub mod poly_mesh;
+pub mod provenance;
 pub mod reconstruct_marker;
 pub mod report;
 
