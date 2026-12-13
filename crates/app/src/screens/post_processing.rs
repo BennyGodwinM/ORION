@@ -137,6 +137,8 @@ impl LinePlotInputs {
 
 /// NUM-04: the wall-treatment check section's title.
 pub const WALL_CHECK_TITLE: &str = "Wall treatment check";
+/// PST-04: the surface pressure section's title.
+pub const SURFACE_PRESSURE_TITLE: &str = "Surface pressure force";
 
 /// NUM-04: a percentage to one decimal place (`14.9 %`).
 pub fn format_percent(p: f64) -> String {
@@ -2265,6 +2267,8 @@ impl PostProcessing {
         ui.separator();
         self.render_wall_check(ui);
         ui.separator();
+        self.render_surface_pressure(ui);
+        ui.separator();
         self.render_line_plot(ui);
         action
     }
@@ -2426,6 +2430,88 @@ impl PostProcessing {
                         ui.colored_label(ui.visuals().error_fg_color, e.as_str());
                     }
                     None => {}
+                }
+            });
+    }
+
+    /// PST-04: each wall patch's pressure force integrated from the shown time's p field, and,
+    /// when the forces output lists the patch, its own pressure force and the difference.
+    pub fn surface_pressure_lines(&self) -> Result<Vec<String>, String> {
+        let mesh = self.poly_mesh.as_ref().ok_or("No case is loaded.")?;
+        if mesh.wall_faces.is_empty() {
+            return Err(
+                "The case has no wall patch, so there is no surface to integrate over.".into(),
+            );
+        }
+        let n = self.cell_count();
+        let p = self
+            .fields
+            .as_ref()
+            .and_then(|f| f.scalar_values("p", n))
+            .ok_or("The p field is not a scalar field of the mesh's cells.")?;
+        let ours = post_processing::surface_pressure::pressure_forces(mesh, &p, 0.0)
+            .ok_or("The p field does not match the mesh.")?;
+        let unit = match self.fields.as_ref().map(|f| f.unit("p")) {
+            Some("Pa") => "N".to_string(),
+            Some("m²/s²") => "m⁴/s²".to_string(),
+            Some(u) if !u.is_empty() => format!("{u}·m²"),
+            _ => "(p unit)·m²".to_string(),
+        };
+        let mut lines: Vec<String> = ours
+            .iter()
+            .map(|o| {
+                let [x, y, z] = format_vector_significant(o.force);
+                format!(
+                    "{}: ({x}, {y}, {z}) {unit} over {} m², from the time {} p field",
+                    o.patch,
+                    format_significant(o.area),
+                    self.time_name
+                )
+            })
+            .collect();
+        let at_final_time = self.times.last().is_none_or(|t| *t == self.time_name);
+        if !at_final_time {
+            lines.push(
+                "The forces output's last row is the final time: step to the final time to \
+                 compare with it."
+                    .into(),
+            );
+        } else if let Some(ForceBreakdownState::Ready(breakdown)) = &self.forces {
+            let output_unit = breakdown.units.force_unit();
+            for row in post_processing::surface_pressure::compare(&ours, breakdown) {
+                let [x, y, z] = format_vector_significant(row.forces_output);
+                let diff = row
+                    .difference_percent
+                    .map_or("the forces output is zero".to_string(), |d| {
+                        format!("difference {}", format_percent(d))
+                    });
+                lines.push(format!(
+                    "{}: forces output pressure force ({x}, {y}, {z}) {output_unit} (last row                      written); {diff}",
+                    row.patch
+                ));
+            }
+        }
+        Ok(lines)
+    }
+
+    /// PST-04: the Surface pressure force section.
+    pub fn render_surface_pressure(&self, ui: &mut egui::Ui) {
+        egui::CollapsingHeader::new(egui::RichText::new(SURFACE_PRESSURE_TITLE).strong())
+            .id_source("surface_pressure_force")
+            .default_open(false)
+            .show(ui, |ui| match self.surface_pressure_lines() {
+                Ok(lines) => {
+                    for line in lines {
+                        ui.label(line);
+                    }
+                    ui.label(
+                        "Integrated as the sum of p × face area × outward normal, with each wall \
+                         face's own cell pressure (exact for zeroGradient pressure walls) and \
+                         pRef 0.",
+                    );
+                }
+                Err(e) => {
+                    ui.label(e);
                 }
             });
     }

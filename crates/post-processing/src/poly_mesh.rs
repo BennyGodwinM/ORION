@@ -202,6 +202,8 @@ pub struct WallFace {
     pub normal: [f64; 3],
     pub distance: f64,
     pub centre: [f64; 3],
+    /// PST-04: the face's area, m² (half the length of its Newell vector).
+    pub area: f64,
 }
 
 /// One boundary face (every face past the internal ones — `faces[neighbour.len()..]`), kept
@@ -333,6 +335,24 @@ pub(crate) fn face_normal(
     points: &[[f64; 3]],
     face: &[usize],
 ) -> Result<[f64; 3], PostProcessingError> {
+    let n = newell_vector(points, face)?;
+    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    Ok(if len > 0.0 {
+        [n[0] / len, n[1] / len, n[2] / len]
+    } else {
+        [0.0, 0.0, 0.0]
+    })
+}
+
+/// PST-04: a polygon's area, m² — half the length of its Newell vector (exact for a planar
+/// face).
+pub(crate) fn face_area(points: &[[f64; 3]], face: &[usize]) -> Result<f64, PostProcessingError> {
+    let n = newell_vector(points, face)?;
+    Ok(0.5 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt())
+}
+
+/// Newell's sum over a polygon's edges: normal to the face, twice its area long.
+fn newell_vector(points: &[[f64; 3]], face: &[usize]) -> Result<[f64; 3], PostProcessingError> {
     if face.is_empty() {
         return Err(PostProcessingError::Incomplete);
     }
@@ -347,12 +367,7 @@ pub(crate) fn face_normal(
         n[1] += (p0[2] - p1[2]) * (p0[0] + p1[0]);
         n[2] += (p0[0] - p1[0]) * (p0[1] + p1[1]);
     }
-    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-    Ok(if len > 0.0 {
-        [n[0] / len, n[1] / len, n[2] / len]
-    } else {
-        [0.0, 0.0, 0.0]
-    })
+    Ok(n)
 }
 
 /// One `constant/polyMesh/boundary` patch entry — `name { type …; nFaces …; startFace …; }`.
@@ -453,6 +468,7 @@ pub fn build_wall_faces(
                 normal,
                 distance,
                 centre: fc,
+                area: face_area(points, face)?,
             });
         }
         wall_faces.insert(patch.name.clone(), entries);
