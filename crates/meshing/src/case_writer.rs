@@ -1627,6 +1627,60 @@ mod tests {
     /// Required plumbing for TOR-02-yyvFKQN: `write_case` produces the files `blockMesh` and
     /// `snappyHexMesh` need, with the domain box's margins and each refinement box reflected in
     /// the generated dict text.
+    /// FAA-05: writing the same meshing case 10 times gives byte-identical files (STL,
+    /// blockMeshDict, snappyHexMeshDict, controlDict, fvSchemes, fvSolution, ...).
+    #[test]
+    fn test_faa_05_meshing_case_writes_are_byte_identical() {
+        fn tree(root: &Path, dir: &Path, out: &mut Vec<(std::path::PathBuf, Vec<u8>)>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    tree(root, &path, out);
+                } else {
+                    let rel = path.strip_prefix(root).unwrap().to_path_buf();
+                    out.push((rel, std::fs::read(&path).unwrap()));
+                }
+            }
+        }
+        let mesh = test_mesh();
+        let domain = DomainBox {
+            upstream_chords: 10.0,
+            downstream_chords: 20.0,
+        };
+        let boxes = vec![RefinementBox {
+            center: [0.5, 0.5, 0.0],
+            half_extents: [0.5, 0.5, 0.1],
+        }];
+        let patches = PatchSet::default();
+        let settings = settings_for(&mesh, &patches);
+        let mut first = None;
+        for i in 0..10 {
+            let dir =
+                std::env::temp_dir().join(format!("orion-faa05-mesh-{}-{i}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            write_case(
+                &dir,
+                &mesh,
+                LengthUnit::Metre,
+                &domain,
+                &boxes,
+                &patches,
+                [-5.0, 0.5, 0.0],
+                &settings,
+            )
+            .expect("write_case");
+            let mut files = Vec::new();
+            tree(&dir, &dir, &mut files);
+            files.sort();
+            assert!(files.len() >= 5, "{files:?}");
+            match &first {
+                None => first = Some(files),
+                Some(f) => assert!(f == &files, "write {i} differs"),
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
     #[test]
     fn test_write_case_produces_expected_dict_content() {
         let dir =
