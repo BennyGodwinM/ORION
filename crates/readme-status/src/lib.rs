@@ -139,6 +139,16 @@ pub fn render(d: &Value) -> Result<String, String> {
          ({p0} are P0). {tors} of them are written as testable TOR scenarios in \
          [`docs/requirements/`](docs/requirements/), and {verified} of those are verified."
     );
+    if let Some(st) = trace.get("status").and_then(Value::as_object) {
+        let n = |k: &str| st.get(k).and_then(Value::as_u64).unwrap_or(0);
+        let _ = writeln!(
+            o,
+            "- **Traceability status:** {} passing, {} in progress, {} not started.",
+            n("Passing"),
+            n("In progress"),
+            n("Not started")
+        );
+    }
     let prs = arr(d, "prs");
     let merged_dev = prs.iter().filter(|p| s(p, "landed") == "develop").count();
     let week = prs
@@ -350,7 +360,7 @@ mod tests {
                 {"phase": "3", "name": "Reliability", "p0": 1, "p1": 0, "p2": 0, "total": 1},
                 {"phase": "4", "name": "Solver families", "p0": 1, "p1": 0, "p2": 0, "total": 1}
             ],
-            "trace": {"rows": 6, "families": {"GEO": {"P0": 4, "P1": 1}, "RUN": {"P0": 1}}},
+            "trace": {"rows": 6, "status": {"Passing": 2, "In progress": 1, "Not started": 3}, "families": {"GEO": {"P0": 4, "P1": 1}, "RUN": {"P0": 1}}},
             "tors": [{"id": "a"}, {"id": "b"}, {"id": "c"}],
             "coverage": {"01-geometry": {"total": 3, "assigned": 3, "verified": 1}},
             "prs": [
@@ -372,6 +382,10 @@ mod tests {
         );
         assert!(out.contains("6 in the [traceability table]"), "{out}");
         assert!(out.contains("(5 are P0)"), "{out}");
+        assert!(
+            out.contains("**Traceability status:** 2 passing, 1 in progress, 3 not started."),
+            "{out}"
+        );
         assert!(
             out.contains("2 pull requests merged into `develop` (1 in the last 7 days)"),
             "{out}"
