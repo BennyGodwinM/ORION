@@ -325,7 +325,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MON-05 | P0  | 7   | I    | motorBike postProcessing file          | Passing     |
 | MON-06 | P1  | 7   | S    | Probe added during run                 | Not started |
 | MON-07 | P1  | 7   | I    | Scripted log with min and max          | Not started |
-| MON-08 | P0  | 7   | I    | Converging and diverging scripted logs | In progress |
+| MON-08 | P0  | 7   | I    | Converging and diverging scripted logs | Passing     |
 | MON-09 | P0  | 2   | R    | 1-hour run with 20 variables           | In progress |
 | MON-10 | P1  | 7   | R    | 5-million-point history                | In progress |
 | MON-11 | P0  | 2   | S    | Cursor value check                     | In progress |

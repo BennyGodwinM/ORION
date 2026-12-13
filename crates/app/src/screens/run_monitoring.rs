@@ -204,6 +204,101 @@ pub struct RunSettingsAction {
     pub apply_convergence_clicked: bool,
 }
 
+/// MON-08: the window a coefficient's tolerance is judged over when no monitored convergence
+/// criterion sets one.
+pub const DEFAULT_STATE_WINDOW: usize = 100;
+/// MON-08: the section's heading.
+pub const VALUE_STATE_HEADING: &str = "Convergence state";
+
+/// MON-08: one plotted value's row in the Convergence state section.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ValueStateRow {
+    pub name: String,
+    pub latest: Option<f64>,
+    /// The residual target, or the coefficient's tolerance in percent.
+    pub criterion: Option<f64>,
+    pub is_coefficient: bool,
+    pub state: run_control::value_state::ValueState,
+    /// Why the typed criterion was not used.
+    pub error: Option<String>,
+}
+
+/// MON-08: each plotted value's latest value, criterion and state: every residual field the
+/// solver solves (target from the typed criterion, else the case's residualControl), then
+/// Cl, Cd and Cm when there are coefficients (tolerance in percent over the monitored
+/// criterion's window, else [`DEFAULT_STATE_WINDOW`]). A typed criterion that is not a
+/// number above 0 is reported and the value has none.
+pub fn value_state_rows(
+    samples: &[run_control::residual::ResidualSample],
+    fields: &std::collections::BTreeSet<String>,
+    coeffs: &[run_control::force_coeffs::ForceCoeffSample],
+    criteria: &std::collections::BTreeMap<String, String>,
+    monitored: Option<ConvergenceCriterion>,
+    targets: &run_control::residual::ResidualTargets,
+) -> Vec<ValueStateRow> {
+    use run_control::value_state::{coefficient_state, default_target, residual_state};
+    let typed = |name: &str| -> (Option<f64>, Option<String>) {
+        match criteria.get(name).map(|t| t.trim()) {
+            None | Some("") => (None, None),
+            Some(t) => match t.parse::<f64>() {
+                Ok(v) if v.is_finite() && v > 0.0 => (Some(v), None),
+                _ => (
+                    None,
+                    Some(format!(
+                        "'{t}' is not a number above 0. Enter one such as 1e-5, or clear it \
+                         to use the default."
+                    )),
+                ),
+            },
+        }
+    };
+    let tail = &samples[samples
+        .len()
+        .saturating_sub(run_control::value_state::JUMP_WINDOW + 1)..];
+    let mut rows = Vec::new();
+    for field in fields.iter().cloned() {
+        let history: Vec<f64> = tail
+            .iter()
+            .filter_map(|s| s.fields.get(&field).copied())
+            .collect();
+        let (value, error) = typed(&field);
+        let criterion = value.or_else(|| default_target(&field, targets));
+        rows.push(ValueStateRow {
+            state: residual_state(&history, criterion),
+            latest: history.last().copied(),
+            criterion,
+            is_coefficient: false,
+            error,
+            name: field,
+        });
+    }
+    if !coeffs.is_empty() {
+        use run_control::force_coeffs::MonitoredQuantity as Q;
+        for q in [Q::Cl, Q::Cd, Q::Cm] {
+            let name = q.label().to_string();
+            let monitored = monitored.filter(|c| c.quantity == q);
+            let window = monitored.map_or(DEFAULT_STATE_WINDOW, |c| c.window);
+            let (value, error) = typed(&name);
+            let criterion = value.or(monitored.map(|c| c.tolerance_percent));
+            let history: Vec<f64> = coeffs[coeffs
+                .len()
+                .saturating_sub(window.max(run_control::value_state::JUMP_WINDOW + 1))..]
+                .iter()
+                .map(|s| q.value(s))
+                .collect();
+            rows.push(ValueStateRow {
+                state: coefficient_state(&history, criterion.map(|t| (t, window))),
+                latest: history.last().copied(),
+                criterion,
+                is_coefficient: true,
+                error,
+                name,
+            });
+        }
+    }
+    rows
+}
+
 /// UX Baseline "Forms": which convergence-criterion field a validation error belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConvergenceField {
@@ -325,6 +420,11 @@ pub struct RunMonitoring {
     /// MON-03: the residual fields the user cleared from the plot (kept in the app state file,
     /// so the choice survives a restart). Every other field the solver solves is plotted.
     pub hidden_residuals: std::collections::BTreeSet<String>,
+    /// MON-08: the criterion typed for each plotted value, by its name (a residual's target, a
+    /// coefficient's tolerance in percent); a value with none uses its default.
+    pub value_criteria: std::collections::BTreeMap<String, String>,
+    /// MON-08: the case's residual targets (from its fvSolution), read once per case folder.
+    case_targets: std::cell::RefCell<Option<(PathBuf, run_control::residual::ResidualTargets)>>,
     /// MON-09: the residual plot's series, appended to as samples arrive and drawn decimated,
     /// instead of rebuilt from every sample each frame.
     residual_series: std::cell::RefCell<crate::screens::plot_series::ResidualSeries>,
@@ -406,6 +506,8 @@ impl Default for RunMonitoring {
             live_error: None,
             pending_history: Vec::new(),
             hidden_residuals: Default::default(),
+            value_criteria: Default::default(),
+            case_targets: Default::default(),
             residual_series: Default::default(),
             recorded_process: false,
             restart_choice: RestartChoice::Latest,
@@ -1564,6 +1666,109 @@ impl RunMonitoring {
         }
     }
 
+    /// MON-08: the Convergence state section: one row per plotted value with its latest value,
+    /// an editable criterion (the default shown as the hint) and its state in words.
+    fn render_value_states(&mut self, ui: &mut egui::Ui) {
+        let rows = self.value_states();
+        if rows.is_empty() {
+            return;
+        }
+        let error = ui.visuals().error_fg_color;
+        // Folded by default (open, it would push Run History down the screen); the heading
+        // already says how many values are in each state.
+        let count = |st| rows.iter().filter(|r| r.state == st).count();
+        use run_control::value_state::ValueState as S;
+        let heading = format!(
+            "{VALUE_STATE_HEADING}: {} converged, {} not converged, {} diverging",
+            count(S::Converged),
+            count(S::NotConverged),
+            count(S::Diverging)
+        );
+        egui::CollapsingHeader::new(heading)
+            .id_source("run_value_states")
+            .default_open(false)
+            .show(ui, |ui| {
+                egui::Grid::new("run_value_states_grid")
+                    .striped(true)
+                    .show(ui, |ui| {
+                        for h in ["Value", "Latest", "Criterion", "State"] {
+                            ui.strong(h);
+                        }
+                        ui.end_row();
+                        for row in &rows {
+                            let name = ui.label(&row.name);
+                            ui.label(row.latest.map_or("–".to_string(), |v| format!("{v:.4e}")));
+                            ui.horizontal(|ui| {
+                                let text = self.value_criteria.entry(row.name.clone()).or_default();
+                                let hint = match (row.criterion, row.is_coefficient) {
+                                    (Some(c), true) => format!("{c} %"),
+                                    (Some(c), false) => format!("{c:e}"),
+                                    (None, _) => "not set".to_string(),
+                                };
+                                ui.add(
+                                    egui::TextEdit::singleline(text)
+                                        .desired_width(80.0)
+                                        .hint_text(hint),
+                                )
+                                .labelled_by(name.id)
+                                .on_hover_text(
+                                    if row.is_coefficient {
+                                        format!(
+                                            "Tolerance of {} in percent over the window",
+                                            row.name
+                                        )
+                                    } else {
+                                        format!("Residual target of {}", row.name)
+                                    },
+                                );
+                                if row.is_coefficient {
+                                    ui.label("%");
+                                }
+                            });
+                            let state = row.state.label();
+                            match row.state {
+                                run_control::value_state::ValueState::Diverging => {
+                                    ui.colored_label(error, state)
+                                }
+                                _ => ui.label(state),
+                            };
+                            ui.end_row();
+                            if let Some(e) = &row.error {
+                                ui.label("");
+                                ui.colored_label(error, format!("{}: {e}", row.name));
+                                ui.end_row();
+                            }
+                        }
+                    });
+            });
+        self.value_criteria.retain(|_, t| !t.trim().is_empty());
+    }
+
+    /// MON-08: the case's residual targets, read from its fvSolution once per case folder.
+    fn case_targets(&self) -> run_control::residual::ResidualTargets {
+        let mut cache = self.case_targets.borrow_mut();
+        match &*cache {
+            Some((dir, t)) if *dir == self.case_dir => *t,
+            _ => {
+                let t = run_control::residual::ResidualTargets::for_case(&self.case_dir);
+                *cache = Some((self.case_dir.clone(), t));
+                t
+            }
+        }
+    }
+
+    /// MON-08: each plotted value's latest value, criterion and state (`value_state_rows`).
+    pub fn value_states(&self) -> Vec<ValueStateRow> {
+        value_state_rows(
+            self.samples(),
+            &self.residual_fields(),
+            self.force_coeff_samples(),
+            &self.value_criteria,
+            self.convergence_criterion,
+            &self.case_targets(),
+        )
+    }
+
     pub fn samples(&self) -> &[run_control::residual::ResidualSample] {
         self.session.as_ref().map(|s| s.samples()).unwrap_or(&[])
     }
@@ -1918,6 +2123,8 @@ impl RunMonitoring {
                 }
             });
         }
+        // MON-08: each plotted value's state against the criterion set for it.
+        self.render_value_states(ui);
         let plotted = self.plotted_residual_fields();
         let series = self.residual_series.borrow();
         // MON-02: logarithmic residual axis (log10 drawn, real values labelled).
@@ -4205,5 +4412,121 @@ mod refusal_tests {
         assert!(!screen.clear_refusal());
         assert_eq!(screen.state, ScreenState::Error);
         assert_eq!(screen.error, Some(crash));
+    }
+}
+
+#[cfg(test)]
+mod value_state_tests {
+    use super::*;
+    use run_control::residual::{ResidualSample, ResidualTargets};
+    use run_control::value_state::ValueState;
+
+    fn log(f: impl Fn(u32) -> (f64, f64)) -> Vec<ResidualSample> {
+        (1..=150)
+            .map(|i| {
+                let (p, ux) = f(i);
+                ResidualSample {
+                    iteration: i,
+                    fields: [("p".to_string(), p), ("Ux".to_string(), ux)].into(),
+                }
+            })
+            .collect()
+    }
+
+    fn fields() -> std::collections::BTreeSet<String> {
+        ["p".to_string(), "Ux".to_string()].into()
+    }
+
+    /// MON-08 — Given a scripted converging log and the case's targets, Then p shows Not
+    /// converged up to the iteration before it reaches its target and Converged in that same
+    /// iteration; a typed target replaces the case's, and a typed criterion that is not a
+    /// number is reported (the value falls back to its default).
+    #[test]
+    fn test_mon_08_rows_show_converged_in_the_iteration_the_target_is_reached() {
+        let samples = log(|i| (0.9f64.powi(i as i32), 0.5 * 0.9f64.powi(i as i32)));
+        let targets = ResidualTargets::default();
+        let first = samples
+            .iter()
+            .position(|s| s.fields["p"] <= targets.p)
+            .unwrap();
+        let none = Default::default();
+        for i in 0..samples.len() {
+            let rows = value_state_rows(&samples[..=i], &fields(), &[], &none, None, &targets);
+            let p = rows.iter().find(|r| r.name == "p").unwrap();
+            assert_eq!(p.criterion, Some(targets.p));
+            let want = if i >= first {
+                ValueState::Converged
+            } else {
+                ValueState::NotConverged
+            };
+            assert_eq!(p.state, want, "iteration {}", i + 1);
+        }
+        let typed: std::collections::BTreeMap<_, _> = [
+            ("p".to_string(), "1e-12".to_string()),
+            ("Ux".to_string(), "abc".to_string()),
+        ]
+        .into();
+        let rows = value_state_rows(&samples, &fields(), &[], &typed, None, &targets);
+        assert_eq!(rows[0].name, "Ux");
+        assert!(rows[0]
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("'abc' is not a number"));
+        assert_eq!(rows[0].criterion, Some(targets.u));
+        assert_eq!(rows[1].criterion, Some(1e-12));
+        assert_eq!(rows[1].state, ValueState::NotConverged);
+    }
+
+    /// MON-08 — Given a scripted log whose residuals grow by 10 % per iteration after 100
+    /// falling ones, Then the rows show Diverging within 20 iterations of the growth starting;
+    /// a coefficient row follows the monitored criterion.
+    #[test]
+    fn test_mon_08_rows_show_diverging_within_20_iterations() {
+        let at = |i: u32| {
+            if i <= 100 {
+                0.97f64.powi(i as i32)
+            } else {
+                0.97f64.powi(100) * 1.1f64.powi((i - 100) as i32)
+            }
+        };
+        let samples = log(|i| (at(i), at(i)));
+        let none = Default::default();
+        let t = ResidualTargets::default();
+        let flagged = (100..samples.len())
+            .find(|&i| {
+                value_state_rows(&samples[..=i], &fields(), &[], &none, None, &t)
+                    .iter()
+                    .all(|r| r.state == ValueState::Diverging)
+            })
+            .unwrap();
+        assert!(
+            flagged + 1 - 100 <= 20,
+            "after {} iterations",
+            flagged + 1 - 100
+        );
+        let coeffs: Vec<_> = (1..=120)
+            .map(|i| run_control::force_coeffs::ForceCoeffSample {
+                iteration: i,
+                time: i as f64,
+                cl: 0.4,
+                cd: 0.02 + 1e-3 / i as f64,
+                cm: -0.05,
+            })
+            .collect();
+        let monitored = Some(ConvergenceCriterion {
+            quantity: run_control::force_coeffs::MonitoredQuantity::Cl,
+            tolerance_percent: 0.1,
+            window: 100,
+        });
+        let rows = value_state_rows(&[], &Default::default(), &coeffs, &none, monitored, &t);
+        let names: Vec<_> = rows.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(names, ["Cl", "Cd", "Cm"]);
+        assert_eq!(rows[0].state, ValueState::Converged);
+        assert_eq!(
+            rows[1].state,
+            ValueState::NotConverged,
+            "Cd has no criterion"
+        );
     }
 }

@@ -17,6 +17,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MON-08: a Convergence state section on Run & Monitoring: every plotted residual and Cl, Cd,
+  Cm with its latest value, an editable criterion (a residual target, defaulting to the case's
+  residualControl; a coefficient tolerance in percent) and its state: Converged, Not converged
+  or Diverging (growing residuals are caught within 20 iterations). The folded heading counts
+  the values in each state.
 - PHY-34: Run study on a study that already exists updates it: only the matrix's cases that no
   existing case has (same parameter values) are made, numbered after the others, and queued;
   existing cases are not touched, cases no longer in the matrix are kept, and unfinished case
