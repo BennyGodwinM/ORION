@@ -295,6 +295,15 @@ struct LoadJob {
     time_step: Option<String>,
 }
 
+/// MON-18: what the colour bar under the field view says.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ColourBar {
+    /// The variable and its unit, e.g. `"p (Pa)"`, `"Ma (dimensionless)"`.
+    pub title: String,
+    pub low: String,
+    pub high: String,
+}
+
 /// MON-17: how the colour range of the field view is set.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ColourRangeMode {
@@ -354,6 +363,8 @@ struct ViewCache {
     field_choices: Vec<(String, String)>,
     summary_lines: Vec<String>,
     legend: Option<String>,
+    /// MON-18: the colour bar's title (variable and unit) and its two end values.
+    colour_bar: Option<ColourBar>,
     /// MON-14: `unlisted_fields_note`.
     unlisted_note: Option<String>,
     point_readout: Option<String>,
@@ -733,6 +744,7 @@ impl PostProcessing {
             summary_lines: self.field_summary_lines(),
             legend: self.color_legend(),
             unlisted_note: self.unlisted_fields_note(),
+            colour_bar: self.colour_bar(),
             point_readout: self.point_readout(),
             selected_value_text: self.selected_field_value_text(),
         };
@@ -1416,6 +1428,58 @@ impl PostProcessing {
             ),
             &self.unit_of(&self.color_field),
         ))
+    }
+
+    /// MON-18: the colour bar for the colour field: its name and unit, and the range's ends.
+    pub fn colour_bar(&self) -> Option<ColourBar> {
+        let (min, max) = self.colour_range()?;
+        let unit = self.unit_of(&self.color_field);
+        let unit = if unit.is_empty() {
+            "dimensionless".to_string()
+        } else {
+            unit
+        };
+        Some(ColourBar {
+            title: format!("{} ({unit})", self.display_name(&self.color_field)),
+            low: format_number(min),
+            high: format_number(max),
+        })
+    }
+
+    /// MON-18: draws the colour bar — its title, the low value, the colour map from low to high,
+    /// and the high value.
+    fn render_colour_bar(ui: &mut egui::Ui, bar: &ColourBar) {
+        ui.horizontal(|ui| {
+            ui.label(&bar.title);
+            ui.label(&bar.low);
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(200.0, 14.0), egui::Sense::hover());
+            const STEPS: usize = 40;
+            let painter = ui.painter_at(rect);
+            let width = rect.width() / STEPS as f32;
+            for i in 0..STEPS {
+                let c = theme::colormap((i as f32 + 0.5) / STEPS as f32);
+                let colour = egui::Color32::from_rgb(
+                    (c[0] * 255.0).round() as u8,
+                    (c[1] * 255.0).round() as u8,
+                    (c[2] * 255.0).round() as u8,
+                );
+                let x = rect.left() + width * i as f32;
+                painter.rect_filled(
+                    egui::Rect::from_min_max(
+                        egui::pos2(x, rect.top()),
+                        egui::pos2(x + width + 0.5, rect.bottom()),
+                    ),
+                    0.0,
+                    colour,
+                );
+            }
+            painter.rect_stroke(
+                rect,
+                0.0,
+                egui::Stroke::new(1.0_f32, ui.visuals().widgets.noninteractive.fg_stroke.color),
+            );
+            ui.label(&bar.high);
+        });
     }
 
     /// MON-17: the colour field's (min, max) in the shown time.
@@ -2152,6 +2216,9 @@ impl PostProcessing {
             }
         }
         self.draw_viewport_overlay(ui, viewport, rect);
+        if let Some(bar) = &self.view.colour_bar {
+            Self::render_colour_bar(ui, bar);
+        }
         if let Some(legend) = &self.view.legend {
             ui.label(legend);
         }
@@ -4217,6 +4284,31 @@ mod tests {
             .any(|l| l.starts_with("nut: min 0")));
         screen.color_field = "nut".into();
         assert!(screen.color_legend().unwrap().contains("nut"));
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// MON-18: the colour bar names the colour field and its unit, and its ends are the colour
+    /// range's (following the range mode); a dimensionless field says so.
+    #[test]
+    fn test_mon_18_colour_bar_names_the_variable_and_unit() {
+        let case_dir = unique_dir("mon18");
+        fixtures::write_grid_case(&case_dir, "rhoSimpleFoam", PASCALS, linear_p, linear_u);
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "case");
+        let bar = screen.colour_bar().unwrap();
+        assert_eq!(bar.title, "p (Pa)");
+        let (min, max) = screen.colour_range().unwrap();
+        assert_eq!(
+            (bar.low.clone(), bar.high.clone()),
+            (format_number(min), format_number(max))
+        );
+        screen.color_field = "U".into();
+        assert_eq!(screen.colour_bar().unwrap().title, "|U| (m/s)");
+        screen.range_mode = ColourRangeMode::Fixed;
+        screen.fixed_min = "0".into();
+        screen.fixed_max = "100".into();
+        let bar = screen.colour_bar().unwrap();
+        assert_eq!((bar.low.as_str(), bar.high.as_str()), ("0", "100"));
         let _ = std::fs::remove_dir_all(&case_dir);
     }
 }

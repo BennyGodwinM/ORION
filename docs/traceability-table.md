@@ -335,7 +335,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MON-15 | P0  | 7   | U    | Plane at x = 1.0 m                     | Not started |
 | MON-16 | P0  | 7   | A    | Colour-blindness simulator             | Not started |
 | MON-17 | P0  | 7   | U    | Fixed range 0 to 100                   | Passing     |
-| MON-18 | P0  | 7   | A    | Colour bar audit                       | Not started |
+| MON-18 | P0  | 7   | A    | Colour bar audit                       | In progress |
 | MON-19 | P1  | 7   | U    | Iso-surface of set pressure            | Not started |
 | MON-20 | P1  | 7   | R    | 10-million-cell low-quality mode       | Not started |
 | MON-21 | P0  | 2   | F    | 10,000-write read stress test          | In progress |
