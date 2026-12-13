@@ -235,6 +235,65 @@ pub fn read_study(study_dir: &Path) -> Result<StudyResults, String> {
     Ok(results)
 }
 
+/// PST-15: a column of the results table to sort by.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum SortKey {
+    /// The case folder (`case-001` …), the order the cases were made in.
+    #[default]
+    Case,
+    Settings,
+    Parameter(String),
+    Time,
+    Coefficient(String),
+}
+
+/// PST-15: the order to show `results.cases` in, sorted by `key` (numbers by value, text by
+/// text), ties kept in case order. A case without the value (no results yet, no such
+/// parameter) goes last in either direction.
+pub fn sorted_order(results: &StudyResults, key: &SortKey, ascending: bool) -> Vec<usize> {
+    use std::cmp::Ordering;
+    enum V<'a> {
+        Num(f64),
+        Text(&'a str),
+    }
+    fn value<'c>(c: &'c CaseResult, key: &SortKey) -> Option<V<'c>> {
+        match key {
+            SortKey::Case => Some(V::Text(c.folder.as_str())),
+            SortKey::Settings => Some(V::Text(c.label.as_str())),
+            SortKey::Parameter(p) => c.parameters.get(p).map(|v| V::Num(*v)),
+            SortKey::Time => c
+                .outcome
+                .as_ref()
+                .ok()
+                .and_then(|o| o.time.parse::<f64>().ok())
+                .map(V::Num),
+            SortKey::Coefficient(n) => c.outcome.as_ref().ok().and_then(|o| o.get(n)).map(V::Num),
+        }
+    }
+    let mut order: Vec<usize> = (0..results.cases.len()).collect();
+    order.sort_by(
+        |&a, &b| match (value(&results.cases[a], key), value(&results.cases[b], key)) {
+            (None, None) => Ordering::Equal,
+            (None, Some(_)) => Ordering::Greater,
+            (Some(_), None) => Ordering::Less,
+            (Some(x), Some(y)) => {
+                let o = match (x, y) {
+                    (V::Num(x), V::Num(y)) => x.total_cmp(&y),
+                    (V::Text(x), V::Text(y)) => x.cmp(y),
+                    (V::Num(_), V::Text(_)) => Ordering::Less,
+                    (V::Text(_), V::Num(_)) => Ordering::Greater,
+                };
+                if ascending {
+                    o
+                } else {
+                    o.reverse()
+                }
+            }
+        },
+    );
+    order
+}
+
 /// Quotes a CSV field when it needs it.
 fn csv_field(text: &str) -> String {
     if text.contains([',', '"', '\n']) {
@@ -380,6 +439,57 @@ impl Drop for TestDir {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// PST-15: a 24-case study sorted by lift is in lift order (ties in case order), reversed
+    /// for descending; a case without results goes last both ways; parameters sort by value
+    /// (10 after 9, not as text).
+    #[test]
+    fn test_pst_15_sorting_24_cases_by_lift() {
+        let mut results = StudyResults::default();
+        for i in 0..24usize {
+            let cl = ((i * 7) % 24) as f64 * 0.05 - 0.3; // a shuffled, distinct lift per case
+            results.cases.push(CaseResult {
+                folder: format!("case-{:03}", i + 1),
+                label: format!("alpha = {i}"),
+                parameters: BTreeMap::from([("alpha".to_string(), i as f64)]),
+                outcome: Ok(Coefficients {
+                    file_name: "forceCoeffs.dat".into(),
+                    time: "500".into(),
+                    values: vec![("Cl".into(), format!("{cl}"), cl)],
+                }),
+                case_setup: None,
+            });
+        }
+        results.cases.push(CaseResult {
+            folder: "case-025".into(),
+            label: "alpha = 24".into(),
+            parameters: BTreeMap::from([("alpha".to_string(), 24.0)]),
+            outcome: Err("Not run yet".into()),
+            case_setup: None,
+        });
+        let cl = |i: usize| {
+            results.cases[i]
+                .outcome
+                .as_ref()
+                .ok()
+                .and_then(|c| c.get("Cl"))
+        };
+        let up = sorted_order(&results, &SortKey::Coefficient("Cl".into()), true);
+        assert_eq!(up.len(), 25);
+        assert_eq!(*up.last().unwrap(), 24, "no results: last");
+        for w in up[..24].windows(2) {
+            assert!(cl(w[0]).unwrap() < cl(w[1]).unwrap());
+        }
+        let down = sorted_order(&results, &SortKey::Coefficient("Cl".into()), false);
+        assert_eq!(*down.last().unwrap(), 24, "no results: last");
+        for w in down[..24].windows(2) {
+            assert!(cl(w[0]).unwrap() > cl(w[1]).unwrap());
+        }
+        let by_alpha = sorted_order(&results, &SortKey::Parameter("alpha".into()), true);
+        assert_eq!(by_alpha, (0..25).collect::<Vec<_>>());
+        let by_case = sorted_order(&results, &SortKey::Case, false);
+        assert_eq!(by_case[0], 24);
+    }
 
     const ESI_HEADER: &str = "# Force coefficients\n# dragDir : (1 0 0)\n\
         # Time    \tCd\tCd(f)\tCd(r)\tCl\tCl(f)\tCl(r)\tCmPitch\tCmRoll\tCmYaw\tCs\tCs(f)\tCs(r)\n";

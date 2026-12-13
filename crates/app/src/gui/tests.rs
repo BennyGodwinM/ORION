@@ -17165,6 +17165,67 @@ fn test_phy_34_remake_out_of_date_cases_after_confirmation() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-15 — Given a study of 24 cases with results, When the Cl column's header in Study results
+/// is pressed, Then the rows are in increasing lift; pressed again, in decreasing lift.
+#[test]
+fn test_pst_15_study_results_table_sorts_by_lift() {
+    let (dir, mut app, ctx) = parameters_app("pst15-sort");
+    let study = dir.join("Study.study");
+    let lift = |i: usize| ((i * 7) % 24) as f64 * 0.05 - 0.3;
+    for i in 0..24usize {
+        let case = study.join(format!("case-{:03}", i + 1));
+        std::fs::create_dir_all(case.join("postProcessing/fc/0")).unwrap();
+        std::fs::write(
+            case.join(crate::study_run::CASE_RECORD),
+            format!(r#"{{"label":"alpha = {i}","parameters":{{"alpha":{i}.0}}}}"#),
+        )
+        .unwrap();
+        std::fs::write(
+            case.join("postProcessing/fc/0/forceCoeffs.dat"),
+            format!("# Time Cd Cl\n500 0.01 {}\n", lift(i)),
+        )
+        .unwrap();
+    }
+    let output = frames_until_visible(&ctx, &mut app, &["24 of 24 cases have results"]);
+    drop(output);
+    let output = frame(&ctx, &mut app, vec![]); // the table's grid sizes itself first
+    let first_rows = |output: &egui::FullOutput| -> Vec<String> {
+        let mut rows: Vec<(f32, String)> = texts(output)
+            .into_iter()
+            .filter(|(t, _)| t.starts_with("case-"))
+            .map(|(t, r)| (r.min.y, t))
+            .collect();
+        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+        rows.into_iter().take(3).map(|(_, t)| t).collect()
+    };
+    assert_eq!(first_rows(&output), ["case-001", "case-002", "case-003"]);
+    // The table's Cl header: the "Cl" on the Time header's row (the plot names Cl too).
+    let time_y = rect_of(&output, "Time").center().y;
+    let header = texts(&output)
+        .into_iter()
+        .filter(|(t, r)| t == "Cl" && (r.center().y - time_y).abs() < 2.0)
+        .map(|(_, r)| r.center())
+        .next()
+        .expect("the Cl header");
+    frame(&ctx, &mut app, vec![egui::Event::PointerMoved(header)]);
+    frame(&ctx, &mut app, vec![pointer(header, true)]);
+    frame(&ctx, &mut app, vec![pointer(header, false)]);
+    let output = frames_until_visible(&ctx, &mut app, &["Cl ⏶"]);
+    drop(output);
+    let output = frame(&ctx, &mut app, vec![]);
+    // Lowest lift: i with (7 i) mod 24 = 0, 1, 2 -> i = 0, 7, 14.
+    assert_eq!(first_rows(&output), ["case-001", "case-008", "case-015"]);
+    let output = click(&ctx, &mut app, &output, "Cl ⏶");
+    drop(output);
+    let output = frames_until_visible(&ctx, &mut app, &["Cl ⏷"]);
+    drop(output);
+    let output = frame(&ctx, &mut app, vec![]);
+    // Highest lift: (7 i) mod 24 = 23, 22, 21 -> i = 17, 10, 3.
+    assert_eq!(first_rows(&output), ["case-018", "case-011", "case-004"]);
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Presses Run study and runs frames until the study's copy has ended.
 fn run_study_and_wait(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
     let output = frames_until_visible(ctx, app, &["Run study"]);

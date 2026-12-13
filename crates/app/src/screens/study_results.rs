@@ -95,6 +95,9 @@ pub struct StudyResultsView {
     /// PHY-34: set when the user confirmed remaking these case folders; the app runs the
     /// study update with them.
     pub remake_request: Option<Vec<String>>,
+    /// PST-15: the table's sort column and direction (case order, ascending, at first).
+    pub sort: crate::study_results::SortKey,
+    pub descending: bool,
 }
 
 /// Reads `dir` the way the background read does; `base_case` (the case Case Setup writes) is
@@ -392,17 +395,44 @@ impl StudyResultsView {
                 egui::Grid::new("study_results_grid")
                     .striped(true)
                     .show(ui, |ui| {
-                        ui.strong("Case");
-                        ui.strong("Settings");
+                        use crate::study_results::SortKey;
+                        let mut header = |ui: &mut Ui, text: &str, key: SortKey| {
+                            let arrow = match (self.sort == key, self.descending) {
+                                (true, false) => " ⏶",
+                                (true, true) => " ⏷",
+                                (false, _) => "",
+                            };
+                            let clicked = ui
+                                .add(
+                                    egui::Button::new(
+                                        egui::RichText::new(format!("{text}{arrow}")).strong(),
+                                    )
+                                    .frame(false),
+                                )
+                                .on_hover_text(format!("Sort the table by {text}"))
+                                .clicked();
+                            if clicked {
+                                if self.sort == key {
+                                    self.descending = !self.descending;
+                                } else {
+                                    self.sort = key;
+                                    self.descending = false;
+                                }
+                            }
+                        };
+                        header(ui, "Case", SortKey::Case);
+                        header(ui, "Settings", SortKey::Settings);
                         for p in &r.parameter_names {
-                            ui.strong(p);
+                            header(ui, p, SortKey::Parameter(p.clone()));
                         }
-                        ui.strong("Time");
+                        header(ui, "Time", SortKey::Time);
                         for c in &r.coefficient_names {
-                            ui.strong(c);
+                            header(ui, c, SortKey::Coefficient(c.clone()));
                         }
                         ui.end_row();
-                        for case in r.cases.iter().take(TABLE_CAP) {
+                        let order =
+                            crate::study_results::sorted_order(r, &self.sort, !self.descending);
+                        for case in order.iter().map(|&i| &r.cases[i]).take(TABLE_CAP) {
                             if stale.contains(&case.folder.as_str()) {
                                 ui.label(format!("{} ({OUT_OF_DATE})", case.folder));
                             } else {
