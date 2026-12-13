@@ -439,6 +439,8 @@ pub struct CaseOutcome {
     pub mesh_log_path: Option<PathBuf>,
     /// Issue #92: why the case was stopped before it finished — `None` when it was not.
     pub stopped: Option<CaseStop>,
+    /// PHY-39: the inputs the case's solver started from, when stored.
+    pub inputs: Option<crate::run_inputs::RunInputs>,
 }
 
 /// PHY-23: the pre-run check's first problem as a case failure (with how many more follow),
@@ -476,6 +478,9 @@ pub struct SweepControl {
     pub case_timeout: Option<Duration>,
     /// RUN-01: the cores each case's solver runs on (0 and 1 both mean single-process).
     pub cores: u32,
+    /// PHY-39: the project (folder, name) whose snapshot store keeps each case's inputs as its
+    /// solver starts; `None` records none.
+    pub inputs_store: Option<(PathBuf, String)>,
 }
 
 /// How often a case's watchdog checks for Ctrl+C and its timeout.
@@ -639,6 +644,7 @@ pub(crate) fn run_one_case(
         log_path: None,
         mesh_log_path: None,
         stopped: None,
+        inputs: None,
     };
     let stop = Arc::new(AtomicBool::new(false));
     let cause = Arc::new(Mutex::new(None));
@@ -685,6 +691,17 @@ pub(crate) fn run_one_case(
     if let Some(reason) = preflight_failure(&outcome.dir) {
         outcome.failure = Some(reason);
         return outcome;
+    }
+    // PHY-39: the exact inputs this case's solver starts from. A failure to store them is
+    // logged and does not stop the case.
+    if let Some((project_dir, name)) = &control.inputs_store {
+        let captured = project_store::snapshots::SnapshotStore::open(project_dir, name)
+            .map_err(|e| format!("the project's store could not be opened ({e})"))
+            .and_then(|store| crate::run_inputs::capture(&store, &outcome.dir, None));
+        match captured {
+            Ok(inputs) => outcome.inputs = Some(inputs),
+            Err(e) => tracing::warn!("case inputs could not be stored: {e}"),
+        }
     }
     // RUN-01: a case runs single-process unless the sweep asks for `cores_per_case`; then
     // RunSession decomposes it, runs the solver under mpirun and reconstructs the result, as
@@ -848,6 +865,7 @@ pub fn run_sweep_controlled(
                     log_path: None,
                     mesh_log_path: None,
                     stopped: Some(CaseStop::NotStarted),
+                    inputs: None,
                 }
             } else {
                 on_progress(SweepProgress::Started {
@@ -1540,6 +1558,36 @@ mod pre_solve_tests {
         );
     }
 
+    /// PHY-39: a headless case's inputs are stored in the project's store as its solver
+    /// starts, and the outcome carries the link the run history keeps.
+    #[test]
+    fn test_phy_39_headless_case_records_its_inputs() {
+        let dir = case_dir("phy39");
+        let project = case_dir("phy39-project");
+        let before = post_processing::provenance::case_inputs_sha256(&dir).unwrap();
+        let pre_solve: PreSolve = Arc::new(|_, _, _, _| Ok(None));
+        let control = SweepControl {
+            inputs_store: Some((project.clone(), "P".to_string())),
+            ..SweepControl::default()
+        };
+        let outcome = run_one_case(
+            0,
+            dir.clone(),
+            &v11(),
+            Box::new(StubBackend::new().with_exit_code(0)),
+            &pre_solve,
+            &control,
+        );
+        assert!(!outcome.failed, "{:?}", outcome.failure);
+        let inputs = outcome.inputs.expect("inputs recorded");
+        assert_eq!(inputs.inputs_sha256, before);
+        let store = project_store::snapshots::SnapshotStore::open(&project, "P").unwrap();
+        let out = project.join("rebuilt");
+        crate::run_inputs::rebuild(&store, &inputs, &out).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&project);
+    }
+
     /// Issue #92: `case_timeout_minutes` is optional; when given it must be a positive number.
     #[test]
     fn test_issue_92_case_timeout_minutes_is_parsed_and_validated() {
@@ -1581,6 +1629,7 @@ mod pre_solve_tests {
             cancel: Arc::new(AtomicBool::new(false)),
             case_timeout: timeout_ms.map(Duration::from_millis),
             cores: 1,
+            inputs_store: None,
         }
     }
 

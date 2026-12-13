@@ -125,6 +125,7 @@ fn real_issue_40_study_binds_to_a_parallel_run_and_refuses_after_a_re_mesh_on_bo
             .collect();
         let runs = RunHistory {
             records: vec![RunRecord {
+                inputs: None,
                 id: "run-1".to_string(),
                 started_at,
                 status,

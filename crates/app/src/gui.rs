@@ -4615,6 +4615,9 @@ impl OrionApp {
             if let Some(index) = action.open_log {
                 self.open_run_log(index);
             }
+            if let Some(index) = action.rebuild_inputs {
+                self.rebuild_run_inputs(index);
+            }
             if action.rerun.is_some() {
                 if self.run_monitoring.is_running() {
                     self.run_monitoring.history_refused_action = None;
@@ -5219,6 +5222,12 @@ impl OrionApp {
         let history_path = dir.join(run_history_file_name(&name));
         let started_at = change_history::now_rfc3339();
         let backend = (self.solver_backend)(&installation);
+        // PHY-39: the run is linked to its inputs and to the change the project is at.
+        let entry = change_history::ChangeLog::load(&dir, &name)
+            .ok()
+            .map(|log| log.len() as u64)
+            .filter(|n| *n > 0);
+        self.run_monitoring.inputs_target = Some((dir.clone(), name.clone(), entry));
         self.run_monitoring.begin_run(
             &case_dir,
             history_path,
@@ -5226,6 +5235,49 @@ impl OrionApp {
             &installation,
             move || backend,
         );
+    }
+
+    /// PHY-39: Run History > Inputs… — asks for a folder and writes the run's exact input case
+    /// there from the project's store, checked against the SHA-256 recorded for the run. The
+    /// outcome is shown above every tab.
+    fn rebuild_run_inputs(&mut self, index: usize) {
+        let Some(record) = self.run_monitoring.history.records.get(index).cloned() else {
+            return;
+        };
+        let Some(inputs) = record.inputs else {
+            return;
+        };
+        let Some(dest) = (self.case_export_dialog)(&format!("{}-inputs", record.id)) else {
+            return;
+        };
+        let (dir, name) = self.project_dir_and_name();
+        let rebuilt = project_store::snapshots::SnapshotStore::open(&dir, &name)
+            .map_err(|e| format!("the project's store could not be opened ({e})"))
+            .and_then(|store| run_control::run_inputs::rebuild(&store, &inputs, &dest));
+        match rebuilt {
+            Ok(files) => {
+                let folder = dest
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned()) // path-ok: the folder name only
+                    .unwrap_or_default();
+                tracing::info!("run inputs rebuilt: {files} files");
+                self.export_note = Some(format!(
+                    "Wrote the {files} input files of run {} to '{folder}'. They match the \
+                     run's recorded inputs (SHA-256 {}).",
+                    record.id,
+                    &inputs.inputs_sha256[..12.min(inputs.inputs_sha256.len())]
+                ));
+            }
+            Err(e) => {
+                tracing::error!("run inputs could not be rebuilt: {e}");
+                self.project_banner = Some(ErrorBanner::new(
+                    format!("Could not rebuild the inputs of run {}: {e}.", record.id),
+                    "Choose an empty folder you can write to and try again. If the store is \
+                     damaged, the run's inputs cannot be made again.",
+                    "Dismiss",
+                ));
+            }
+        }
     }
 
     /// TOR-04-5XAwmFI: opens a Run History row's actual solver log in the OS text viewer — the

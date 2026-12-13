@@ -305,6 +305,10 @@ pub struct RunMonitoring {
     pub restart_times: Vec<String>,
     /// RUN-09: the restart the next `begin_run` applies (set by the Resume / Run click).
     pending_restart: Option<(RestartPoint, bool)>,
+    /// PHY-39: where the next run's inputs are stored — the project folder and name — and the
+    /// change-history entry the project is at. Set by the app before each start; `None` (tests
+    /// that start a bare case) records no inputs.
+    pub inputs_target: Option<(PathBuf, String, Option<u64>)>,
     /// RUN-09 + UX Baseline "Destructive actions": the "Clear later results?" confirmation.
     pub restart_confirm: bool,
     /// RUN-17: the in-app view of the run's `log.<solver>` file.
@@ -358,6 +362,7 @@ impl Default for RunMonitoring {
             clear_later_results: false,
             restart_times: Vec::new(),
             pending_restart: None,
+            inputs_target: None,
             restart_confirm: false,
             log_view: Default::default(),
             restart_confirm_needs_initial_focus: true,
@@ -557,6 +562,20 @@ impl RunMonitoring {
                 }
             }
         }
+        // PHY-39: the exact inputs this run starts from, stored before the solver can touch the
+        // case. A failure does not stop the run; it is logged, and the record has no inputs.
+        let inputs = self.inputs_target.take().and_then(|(dir, name, entry)| {
+            let captured = project_store::snapshots::SnapshotStore::open(&dir, &name)
+                .map_err(|e| format!("the project's store could not be opened ({e})"))
+                .and_then(|store| run_control::run_inputs::capture(&store, case_dir, entry));
+            match captured {
+                Ok(inputs) => Some(inputs),
+                Err(e) => {
+                    tracing::warn!("run inputs could not be stored: {e}");
+                    None
+                }
+            }
+        });
         // REL-11: the solver is detached, so it carries on if the app stops.
         match RunSession::start_with(installation, case_dir, make_backend(), num_cores, true) {
             Ok(mut session) => {
@@ -578,6 +597,7 @@ impl RunMonitoring {
                     let id = next_run_id();
                     self.current_run_id = Some(id.clone());
                     self.history.push(RunRecord {
+                        inputs,
                         id,
                         started_at,
                         status: RunStatusRecord::Running,
@@ -1618,6 +1638,7 @@ impl RunMonitoring {
                     "",
                     "",
                     "",
+                    "",
                 ] {
                     ui.label(heading);
                 }
@@ -1677,6 +1698,35 @@ impl RunMonitoring {
                     {
                         clicked = Some((i, RowControl::Delete));
                     }
+                    // PHY-39: the run's exact inputs can be written out again.
+                    match &record.inputs {
+                        Some(inputs) => {
+                            let entry = inputs
+                                .history_entry
+                                .map_or("no recorded change".to_string(), |n| {
+                                    format!("change #{n}")
+                                });
+                            if ui
+                                .push_id(("run_inputs", i), |ui| ui.button(REBUILD_INPUTS_LABEL))
+                                .inner
+                                .on_hover_text(format!(
+                                    "Write this run's {} input files again into a new folder. \
+                                     Started at {entry}; inputs SHA-256 {}.",
+                                    inputs.files,
+                                    &inputs.inputs_sha256[..12.min(inputs.inputs_sha256.len())]
+                                ))
+                                .clicked()
+                            {
+                                clicked = Some((i, RowControl::RebuildInputs));
+                            }
+                        }
+                        None => {
+                            ui.label("—").on_hover_text(
+                                "This run's inputs were not recorded (it ran before ORION kept \
+                                 them, or they could not be stored).",
+                            );
+                        }
+                    }
                     ui.end_row();
                 }
             });
@@ -1689,6 +1739,7 @@ impl RunMonitoring {
         };
         match control {
             RowControl::OpenLog => action.open_log = Some(index),
+            RowControl::RebuildInputs => action.rebuild_inputs = Some(index),
             RowControl::ToggleLock => {
                 self.history.set_locked(&record.id, !record.locked);
                 self.save_history();
@@ -1960,7 +2011,11 @@ enum RowControl {
     ToggleLock,
     Rerun,
     Delete,
+    RebuildInputs,
 }
+
+/// PHY-39: the Run History control that writes a run's exact inputs into a new folder.
+pub const REBUILD_INPUTS_LABEL: &str = "Inputs…";
 
 /// What a click on the Run History table asked the caller (`gui.rs`) to do.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -1969,6 +2024,8 @@ pub struct HistoryAction {
     pub open_log: Option<usize>,
     /// An unlocked run the user asked to re-run.
     pub rerun: Option<String>,
+    /// PHY-39: index into `history.records` of a run whose inputs should be rebuilt.
+    pub rebuild_inputs: Option<usize>,
 }
 
 #[cfg(test)]

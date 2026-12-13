@@ -402,6 +402,7 @@ mod tests {
     fn run_records_follow_the_case_folder() {
         let mut history = run_control::history::RunHistory::default();
         history.records.push(run_control::history::RunRecord {
+            inputs: None,
             id: "r1".into(),
             started_at: "t".into(),
             status: run_control::history::RunStatusRecord::Converged,

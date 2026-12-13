@@ -304,6 +304,7 @@ pub(crate) mod tests {
 
     pub fn converged_run(id: &str) -> RunRecord {
         RunRecord {
+            inputs: None,
             id: id.to_string(),
             started_at: "2026-11-18T10:00:00Z".to_string(),
             status: RunStatusRecord::Converged,

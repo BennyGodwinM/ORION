@@ -293,6 +293,7 @@ impl RunQueue {
                     cancel: Arc::clone(&stop),
                     case_timeout: None,
                     cores: 1,
+                    inputs_store: None,
                 };
                 let backend = make_backend();
                 let outcome = crate::sweep::run_one_case(

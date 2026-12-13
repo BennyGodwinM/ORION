@@ -1871,6 +1871,7 @@ pub(crate) mod tests {
         }
         let at = |t: SystemTime| change_history::rfc3339_from_system_time(t);
         let run = |id: &str, case: Option<&Path>, status: RunStatusRecord| RunRecord {
+            inputs: None,
             id: id.to_string(),
             started_at: at(now - Duration::from_secs(1800)),
             status,

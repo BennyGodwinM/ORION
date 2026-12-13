@@ -720,6 +720,7 @@ pub(crate) mod tests {
 
     pub fn converged_run(id: &str) -> RunRecord {
         RunRecord {
+            inputs: None,
             id: id.to_string(),
             started_at: "2026-11-18T10:00:00Z".to_string(),
             status: RunStatusRecord::Converged,
@@ -961,6 +962,7 @@ pub(crate) mod tests {
         let base = root.join("case");
         std::fs::create_dir_all(&root).unwrap();
         let on_base = |id: &str| RunRecord {
+            inputs: None,
             case_dir: Some(base.clone()),
             ..converged_run(id)
         };

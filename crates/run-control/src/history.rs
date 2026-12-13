@@ -54,6 +54,11 @@ pub struct RunRecord {
     /// ends. Histories written before this field existed read as an empty summary.
     #[serde(default)]
     pub summary: RunSummary,
+    /// PHY-39: the exact inputs the run started from (stored in the project's snapshot store)
+    /// and the change-history entry the project was at. Histories written before this field
+    /// existed, and runs whose inputs could not be stored, read as `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inputs: Option<crate::run_inputs::RunInputs>,
 }
 
 /// PRJ-05: what a finished run is remembered by besides its status.
@@ -466,6 +471,7 @@ mod tests {
     fn test_history_lists_interactive_and_headless_runs_with_source_and_log_path() {
         let mut history = RunHistory::default();
         history.push(RunRecord {
+            inputs: None,
             id: "run-1".to_string(),
             started_at: "2026-11-17T09:14:00Z".to_string(),
             status: RunStatusRecord::Converged,
@@ -478,6 +484,7 @@ mod tests {
             summary: Default::default(),
         });
         history.push(RunRecord {
+            inputs: None,
             id: "run-2".to_string(),
             started_at: "2026-11-16T23:01:00Z".to_string(),
             status: RunStatusRecord::Converged,
@@ -490,6 +497,7 @@ mod tests {
             summary: Default::default(),
         });
         history.push(RunRecord {
+            inputs: None,
             id: "run-3".to_string(),
             started_at: "2026-11-16T23:02:00Z".to_string(),
             status: RunStatusRecord::Converged,
@@ -517,6 +525,7 @@ mod tests {
         let path = unique_path("roundtrip");
         let mut history = RunHistory::default();
         history.push(RunRecord {
+            inputs: None,
             id: "run-1".to_string(),
             started_at: "2026-11-17T09:14:00Z".to_string(),
             status: RunStatusRecord::Running,
@@ -548,6 +557,7 @@ mod tests {
     fn test_delete_refuses_locked_run() {
         let mut history = RunHistory::default();
         history.push(RunRecord {
+            inputs: None,
             id: "run-1".to_string(),
             started_at: "2026-11-17T09:14:00Z".to_string(),
             status: RunStatusRecord::Converged,

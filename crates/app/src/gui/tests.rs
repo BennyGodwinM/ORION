@@ -1334,6 +1334,7 @@ fn test_open_unreadable_project_shows_banner_with_next_action() {
 fn run_screen_with_one_run(dir: &Path, name: &str) -> (OrionApp, egui::Context, egui::FullOutput) {
     let mut history = run_control::history::RunHistory::default();
     history.push(run_control::history::RunRecord {
+        inputs: None,
         id: "run-1".to_string(),
         started_at: "2026-11-18T09:00:00Z".to_string(),
         status: run_control::history::RunStatusRecord::Converged,
@@ -3319,6 +3320,7 @@ fn test_run_history_refuses_a_log_outside_the_records_case_folder() {
     std::fs::write(&outside, "not a solver log").unwrap();
     let mut history = run_control::history::RunHistory::default();
     history.push(run_control::history::RunRecord {
+        inputs: None,
         id: "run-x".to_string(),
         started_at: "2026-11-18T09:00:00Z".to_string(),
         status: run_control::history::RunStatusRecord::Converged,
@@ -3456,6 +3458,7 @@ fn record_run(
     app.run_monitoring
         .history
         .push(run_control::history::RunRecord {
+            inputs: None,
             id: format!("run-{n}"),
             started_at: "2026-11-18T09:00:00Z".to_string(),
             status,
@@ -9610,6 +9613,7 @@ fn test_issue_138_new_project_while_another_is_open_switches_projects() {
         .history
         .records
         .push(run_control::history::RunRecord {
+            inputs: None,
             id: "run-alpha".to_string(),
             started_at: "2026-11-22T10:00:00Z".to_string(),
             status: run_control::history::RunStatusRecord::Converged,
@@ -15092,6 +15096,7 @@ fn test_tor_08_ikpl4la_save_as_copies_the_project_and_switches_to_it() {
         .history
         .records
         .push(run_control::history::RunRecord {
+            inputs: None,
             id: "run-1".to_string(),
             started_at: "2026-12-11T10:00:00Z".to_string(),
             status: run_control::history::RunStatusRecord::Converged,
@@ -15828,6 +15833,69 @@ fn test_mil_07_handling_marking_is_shown_saved_reopened_and_copied() {
         &output,
         "DISTRIBUTION STATEMENT D · EXPORT CONTROLLED"
     ));
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PHY-39 — Given a run started from Run & Monitor, Then its record links the exact inputs and
+/// the change the project was at, And after the case is edited, "Inputs…" on its Run History
+/// row writes the run's own inputs into a new folder, identical file for file.
+#[test]
+fn test_phy_39_a_run_is_linked_to_its_exact_inputs_and_rebuilds_them() {
+    let (dir, name, case_dir, mut app, ctx) = s04_app("phy39-inputs");
+    let backend = StubBackend::new()
+        .with_output_per_poll(vec![iteration_lines(1, 0.000005, 0.00005)])
+        .with_exit_code(0);
+    queue_stub_backends(&mut app, vec![backend]);
+    let before = post_processing::provenance::case_inputs_sha256(&case_dir).unwrap();
+    let original_u = std::fs::read(case_dir.join("0/U")).unwrap();
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    for _ in 0..10 {
+        frame(&ctx, &mut app, vec![]);
+    }
+    let record = saved_runs(&dir, name).records[0].clone();
+    let inputs = record.inputs.expect("the run's inputs are recorded");
+    assert_eq!(inputs.inputs_sha256, before);
+    assert_eq!(
+        inputs.history_entry,
+        change_history::ChangeLog::load(&dir, name)
+            .ok()
+            .map(|log| log.len() as u64)
+            .filter(|n| *n > 0)
+    );
+
+    // The case is edited after the run; the project is opened again later.
+    std::fs::write(case_dir.join("0/U"), "edited after the run\n").unwrap();
+    drop(app);
+    let mut app = test_app();
+    app.load_project(&dir, name).unwrap();
+    app.case_setup.solved = true;
+    app.active_tab = 3;
+    let ctx = egui::Context::default();
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[crate::screens::run_monitoring::REBUILD_INPUTS_LABEL],
+    );
+    let dest = dir.join("rebuilt");
+    let picked = dest.clone();
+    app.case_export_dialog = Box::new(move |_| Some(picked.clone()));
+    click(
+        &ctx,
+        &mut app,
+        &output,
+        crate::screens::run_monitoring::REBUILD_INPUTS_LABEL,
+    );
+    frame(&ctx, &mut app, vec![]);
+    assert!(app.project_banner.is_none(), "{:?}", app.project_banner);
+    let note = app.export_note.clone().expect("the outcome is shown");
+    assert!(note.contains("match the run's recorded inputs"), "{note}");
+    assert_eq!(
+        post_processing::provenance::case_inputs_sha256(&dest).unwrap(),
+        before
+    );
+    assert_eq!(std::fs::read(dest.join("0/U")).unwrap(), original_u);
     drop(app);
     let _ = std::fs::remove_dir_all(&dir);
 }
