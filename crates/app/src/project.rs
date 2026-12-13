@@ -199,12 +199,14 @@ pub fn leftover_files(dir: &Path, name: &str) -> Vec<PathBuf> {
 /// The folders beside a project file that are keyed on its name: the snapshot store (change
 /// history and run inputs, PHY-36/PHY-39) and the kept earlier versions (REL-07). A deleted
 /// project's folders are leftovers just like its files (issue #149), and a new project of the
-/// same name must not inherit another project's versions or snapshots.
-pub fn record_folders(dir: &Path, name: &str) -> [PathBuf; 2] {
+/// same name must not inherit another project's versions or snapshots. The study cases folder
+/// (PHY-29) is one too; Save As does not copy it (results, often large).
+pub fn record_folders(dir: &Path, name: &str) -> [PathBuf; 3] {
     let name = name.trim();
     [
         project_store::snapshots::store_root(dir, name),
         project_store::versions::versions_dir(dir, name),
+        crate::study_run::study_dir(dir, name),
     ]
 }
 

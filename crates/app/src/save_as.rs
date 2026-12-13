@@ -87,6 +87,19 @@ impl CopyJob {
         items: Vec<CopyItem>,
         wake: impl Fn() + Send + 'static,
     ) -> Self {
+        Self::start_then(dir, name, items, Box::new(|| Ok(())), wake)
+    }
+
+    /// Like `start`, and when every item has been copied `after` runs on the same thread (the
+    /// study's per-case edits, PHY-29); its `Err` is the problem (naming no path), reported as
+    /// `Failed` after what the copy made is removed.
+    pub fn start_then(
+        dir: PathBuf,
+        name: String,
+        items: Vec<CopyItem>,
+        after: Box<dyn FnOnce() -> Result<(), String> + Send>,
+        wake: impl Fn() + Send + 'static,
+    ) -> Self {
         let items: Vec<CopyItem> = items.into_iter().filter(|i| i.from.exists()).collect();
         let total = items.iter().map(|i| size_of(&i.from)).sum();
         let copied = Arc::new(AtomicU64::new(0));
@@ -95,7 +108,12 @@ impl CopyJob {
         {
             let (copied, cancel) = (copied.clone(), cancel.clone());
             std::thread::spawn(move || {
-                let outcome = copy_all(&items, &copied, &cancel);
+                let mut outcome = copy_all(&items, &copied, &cancel);
+                if matches!(outcome, CopyOutcome::Done) {
+                    if let Err(problem) = after() {
+                        outcome = CopyOutcome::Failed(problem);
+                    }
+                }
                 if !matches!(outcome, CopyOutcome::Done) {
                     remove_made(&items);
                 }
