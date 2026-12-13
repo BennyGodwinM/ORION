@@ -159,6 +159,30 @@ pub struct Parameter {
     /// PHY-27: an expression over other parameters that sets the value (`2 * trim`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expression: Option<String>,
+    /// PHY-25: for a control surface deflection, the surface it turns and its hinge line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hinge: Option<Hinge>,
+}
+
+/// PHY-25: the geometry a control surface deflection turns: the patch (its surface) and the
+/// hinge line, a point on it and its direction, in metres. A positive deflection turns the
+/// surface right-handed about `axis`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Hinge {
+    pub patch: String,
+    pub point_m: [f64; 3],
+    pub axis: [f64; 3],
+}
+
+impl Hinge {
+    /// A new hinge on `patch`, through the origin along +y (the span).
+    pub fn new(patch: &str) -> Hinge {
+        Hinge {
+            patch: patch.to_string(),
+            point_m: [0.0; 3],
+            axis: [0.0, 1.0, 0.0],
+        }
+    }
 }
 
 impl Parameter {
@@ -174,6 +198,7 @@ impl Parameter {
             min: lo.min(value).max(lim_lo),
             max: hi.max(value).min(lim_hi),
             expression: None,
+            hinge: None,
         }
     }
 
@@ -423,6 +448,21 @@ pub fn check_one(p: &Parameter) -> Result<(), String> {
             p.kind.with_unit(lo),
             p.kind.with_unit(hi)
         ));
+    }
+    if let Some(h) = &p.hinge {
+        let len = h.axis.iter().map(|c| c * c).sum::<f64>().sqrt();
+        if !(len.is_finite() && len > 1e-12) || h.point_m.iter().any(|c| !c.is_finite()) {
+            return Err(format!(
+                "The hinge axis of {} has no direction. Enter a direction such as 0 1 0.",
+                p.name
+            ));
+        }
+        if h.patch.trim().is_empty() {
+            return Err(format!(
+                "The hinge of {} has no surface. Choose the patch the control surface is.",
+                p.name
+            ));
+        }
     }
     match &p.expression {
         Some(text) => {

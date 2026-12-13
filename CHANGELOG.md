@@ -17,6 +17,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- PHY-25 / PHY-29: control surface deflections turn geometry. A flap, aileron, elevator or
+  rudder parameter gets Set hinge on its Parameters row (its surface patch, a hinge point in
+  metres and a hinge axis). Run study turns that patch in each case's surface and feature-edge
+  files about the hinge by the case's angle and removes the copied mesh, so the queue meshes
+  each case again with the same meshing settings.
 - PHY-32: a Study results section in Case Setup, under the Study matrix: a plot of any
   coefficient in the cases' force-coefficient files (CL, CD, CmRoll, …) against any study
   parameter, one line per setting of the other varied parameters; a table of every case's last

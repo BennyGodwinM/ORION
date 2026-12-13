@@ -45,6 +45,8 @@ pub struct StudyParameters {
     /// A row's problem (an edit refused, a removal refused), by parameter name.
     pub row_errors: BTreeMap<String, String>,
     focus_name: bool,
+    /// PHY-25: the geometry's patch names, offered as a control surface's surface.
+    pub patches: Vec<String>,
     /// PHY-28: the study matrix section under this one.
     pub matrix: crate::screens::study_matrix::StudyMatrixEditor,
 }
@@ -235,6 +237,9 @@ impl StudyParameters {
                                 remove = Some(p.name.clone());
                             }
                             ui.end_row();
+                            if p.kind.group() == study::parameters::ParameterGroup::ControlSurface {
+                                render_hinge_row(ui, &mut e, &self.patches);
+                            }
                             if &e != p && edit.is_none() {
                                 edit = Some((i, e));
                             }
@@ -309,4 +314,83 @@ impl StudyParameters {
             self.add_draft();
         }
     }
+}
+
+/// PHY-25: what a control surface's hinge row says while the geometry has no named patch.
+pub const NO_PATCHES_TEXT: &str =
+    "Name the control surface's patch on the Geometry tab, then set its hinge here.";
+
+/// PHY-25: the Set hinge label on a control surface deflection's row.
+pub const SET_HINGE_LABEL: &str = "Set hinge";
+
+/// PHY-25: a control surface deflection's hinge, under its row: Set hinge, or the surface
+/// (patch), a point on the hinge line (m) and its direction, and Clear hinge.
+fn render_hinge_row(ui: &mut Ui, p: &mut Parameter, patches: &[String]) {
+    let hinge_label = ui.label(format!("Hinge of {}", p.name));
+    let name = p.name.clone();
+    ui.horizontal(|ui| match &mut p.hinge {
+        None if patches.is_empty() => {
+            ui.label(NO_PATCHES_TEXT);
+        }
+        None => {
+            ui.label("Not set: this deflection changes no geometry.");
+            if ui
+                .button(SET_HINGE_LABEL)
+                .on_hover_text(format!(
+                    "Choose the surface {name} turns and its hinge line"
+                ))
+                .clicked()
+            {
+                p.hinge = Some(study::Hinge::new(
+                    patches.first().map(String::as_str).unwrap_or(""),
+                ));
+            }
+        }
+        Some(h) => {
+            let l = ui.label("Surface");
+            egui::ComboBox::from_id_source(("study_hinge_patch", &name))
+                .selected_text(if h.patch.is_empty() {
+                    "choose a patch"
+                } else {
+                    h.patch.as_str()
+                })
+                .show_ui(ui, |ui| {
+                    for patch in patches {
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut h.patch,
+                            patch.clone(),
+                            patch.as_str(),
+                        );
+                    }
+                })
+                .response
+                .labelled_by(l.id)
+                .labelled_by(hinge_label.id);
+            let l = ui.label("Hinge point (m)");
+            for (i, axis) in ["x", "y", "z"].iter().enumerate() {
+                ui.add(
+                    DragValue::new(&mut h.point_m[i])
+                        .speed(0.001)
+                        .max_decimals(6),
+                )
+                .labelled_by(l.id)
+                .on_hover_text(format!("Hinge point {axis} of {name}, m"));
+            }
+            let l = ui.label("Hinge axis");
+            for (i, axis) in ["x", "y", "z"].iter().enumerate() {
+                ui.add(DragValue::new(&mut h.axis[i]).speed(0.01).max_decimals(6))
+                    .labelled_by(l.id)
+                    .on_hover_text(format!("Hinge axis {axis} of {name}"));
+            }
+            if ui
+                .button("Clear hinge")
+                .on_hover_text(format!("{name} no longer turns a surface"))
+                .clicked()
+            {
+                p.hinge = None;
+            }
+        }
+    });
+    ui.end_row();
 }
