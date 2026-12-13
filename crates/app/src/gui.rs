@@ -1061,6 +1061,7 @@ impl OrionApp {
         let mode = Mode::follow_system();
         cc.egui_ctx
             .set_visuals(theme::egui_visuals(mode.tokens(), mode));
+        theme::apply_style(&cc.egui_ctx);
 
         Self::from_state_file(
             state_file,

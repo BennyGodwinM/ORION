@@ -41,21 +41,26 @@ pub struct Tokens {
     pub pick_marker: Rgb,
 }
 
+/// The palette follows AVIDES (BennyGodwinM/AVIDES, `crates/acd-ui/src/theme.rs`): cool
+/// blue-grey surfaces, a saturated blue accent, and soft red/amber status colours. Where an
+/// AVIDES colour missed this project's WCAG floors (control boundaries at 3:1), it was
+/// lightened just enough to pass, keeping its hue.
 pub const DARK: Tokens = Tokens {
-    paper: (0x15, 0x17, 0x1A),
-    fill: (0x20, 0x23, 0x27),
+    paper: (0x0C, 0x0E, 0x12),
+    fill: (0x11, 0x14, 0x19),
     // `line` is what `egui_visuals` actually applies as the control-boundary stroke, rendered
-    // against `fill` (the real panel background), not `paper` — lightened again here so
-    // contrast_ratio(line, fill) clears WCAG's 3:1 non-text minimum (see test_contrast_ratios).
-    line: (0x6F, 0x77, 0x7E),
-    mid: (0x9B, 0xA3, 0xAA),
-    ink: (0xE6, 0xE8, 0xEA),
-    accent: (0x4F, 0xA8, 0xD8),
-    on_accent: (0x0B, 0x1A, 0x24),
-    control: (0x2C, 0x30, 0x35),
-    error: (0xFF, 0x8A, 0x80),
-    warn: (0xFF, 0xB8, 0x4D),
-    viewport_bg: (0x28, 0x2B, 0x30),
+    // against `fill` (the real panel background), not `paper`. AVIDES's #2A303A border is
+    // 1.4:1 there, so this is the same slate lifted to clear WCAG's 3:1 non-text minimum
+    // (see test_contrast_ratios).
+    line: (0x64, 0x6E, 0x7E),
+    mid: (0x95, 0x9D, 0xAB),
+    ink: (0xE6, 0xE9, 0xEE),
+    accent: (0x4C, 0x8D, 0xFF),
+    on_accent: (0x0B, 0x12, 0x20),
+    control: (0x1E, 0x23, 0x2C),
+    error: (0xFF, 0x6B, 0x6B),
+    warn: (0xF0, 0xB4, 0x29),
+    viewport_bg: (0x17, 0x1B, 0x22),
     viewport_text: (0xC8, 0xCD, 0xD2),
     mesh_surface: (0x8C, 0x94, 0x9E),
     mesh_highlight: (0xD9, 0x40, 0x33),
@@ -64,24 +69,55 @@ pub const DARK: Tokens = Tokens {
 };
 
 pub const LIGHT: Tokens = Tokens {
-    paper: (0xF1, 0xF3, 0xF4),
-    fill: (0xFF, 0xFF, 0xFF),
-    // Darkened from the original #C7CCD1 for the same reason, on the light theme's paper.
-    line: (0x7B, 0x83, 0x8A),
-    mid: (0x5B, 0x63, 0x68),
-    ink: (0x1B, 0x1E, 0x21),
-    accent: (0x1E, 0x6F, 0xA3),
+    paper: (0xF3, 0xF5, 0xF8),
+    fill: (0xFA, 0xFB, 0xFC),
+    // AVIDES's #D8DEE7 border lifted to clear 3:1 on `fill`, keeping its cool hue.
+    line: (0x7E, 0x88, 0x99),
+    mid: (0x56, 0x60, 0x6E),
+    ink: (0x11, 0x15, 0x1B),
+    accent: (0x1F, 0x5F, 0xD6),
     on_accent: (0xFF, 0xFF, 0xFF),
-    control: (0xE8, 0xEB, 0xED),
-    error: (0xB0, 0x1E, 0x1E),
-    warn: (0x8A, 0x4B, 0x00),
-    viewport_bg: (0x28, 0x2B, 0x30),
+    control: (0xEE, 0xF3, 0xFC),
+    error: (0xC6, 0x28, 0x28),
+    warn: (0x9A, 0x62, 0x00),
+    viewport_bg: (0x17, 0x1B, 0x22),
     viewport_text: (0xC8, 0xCD, 0xD2),
     mesh_surface: (0x8C, 0x94, 0x9E),
     mesh_highlight: (0xD9, 0x40, 0x33),
     cut_plane: (0x4F, 0xC3, 0xF7),
     pick_marker: (0xFF, 0xD5, 0x4F),
 };
+
+/// Corner radius (points) of buttons, inputs and other controls (AVIDES: `RADIUS - 2`).
+pub const CONTROL_RADIUS: f32 = 6.0;
+/// Corner radius (points) of windows and dialogs (AVIDES: `RADIUS + 2`).
+pub const WINDOW_RADIUS: f32 = 10.0;
+
+/// Spacing and type scale shared with AVIDES (`theme::apply`): 13.5 pt body, 19 pt headings,
+/// 8x6 item spacing, 10x4 button padding, 24 pt control height. Applied once at startup; it is
+/// independent of the light/dark choice. It leaves `animation_time` and `tooltip_delay` alone,
+/// which reduced motion (TOR-01-xluKxx4) and UIX-32 own.
+pub fn apply_style(ctx: &egui::Context) {
+    use egui::{FontId, TextStyle};
+    ctx.style_mut(|s| {
+        s.spacing.item_spacing = egui::vec2(8.0, 6.0);
+        s.spacing.button_padding = egui::vec2(10.0, 4.0);
+        s.spacing.interact_size.y = s.spacing.interact_size.y.max(24.0);
+        s.spacing.window_margin = egui::Margin::same(12.0);
+        s.spacing.menu_margin = egui::Margin::same(6.0);
+        s.spacing.indent = 14.0;
+        s.text_styles
+            .insert(TextStyle::Heading, FontId::proportional(19.0));
+        s.text_styles
+            .insert(TextStyle::Body, FontId::proportional(13.5));
+        s.text_styles
+            .insert(TextStyle::Button, FontId::proportional(13.5));
+        s.text_styles
+            .insert(TextStyle::Small, FontId::proportional(11.5));
+        s.text_styles
+            .insert(TextStyle::Monospace, FontId::monospace(12.5));
+    });
+}
 
 /// MSH-33: the colour map of failed cells by check, in Mesh Check row order (one colour per
 /// check that writes a cell or face set; the first is `mesh_highlight`). The viewport canvas is
@@ -258,6 +294,43 @@ pub fn egui_visuals(tokens: Tokens, mode: Mode) -> egui::Visuals {
     // Same review: a resting control painted `mid` text on egui's grey at 4.31:1 (dark).
     visuals.widgets.inactive.weak_bg_fill = rgb(tokens.control);
     visuals.widgets.inactive.bg_fill = rgb(tokens.control);
+
+    // AVIDES look: resting controls carry full-strength text, hovered controls get an accent
+    // boundary on the raised `control` fill, and every surface is rounded and softly shadowed.
+    visuals.widgets.inactive.fg_stroke.color = rgb(tokens.ink);
+    visuals.widgets.hovered.weak_bg_fill = rgb(tokens.control);
+    visuals.widgets.hovered.bg_fill = rgb(tokens.control);
+    visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0_f32, rgb(tokens.accent));
+    visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.5_f32, rgb(tokens.ink));
+    visuals.widgets.open.weak_bg_fill = rgb(tokens.control);
+    visuals.widgets.open.bg_fill = rgb(tokens.control);
+    visuals.widgets.open.fg_stroke.color = rgb(tokens.ink);
+    visuals.extreme_bg_color = rgb(tokens.paper);
+    visuals.faint_bg_color = rgb(tokens.paper);
+    visuals.code_bg_color = rgb(tokens.control);
+    visuals.window_stroke = egui::Stroke::new(1.0_f32, rgb(tokens.line));
+    let radius = egui::Rounding::same(CONTROL_RADIUS);
+    visuals.window_rounding = egui::Rounding::same(WINDOW_RADIUS);
+    visuals.menu_rounding = radius;
+    for w in [
+        &mut visuals.widgets.noninteractive,
+        &mut visuals.widgets.inactive,
+        &mut visuals.widgets.hovered,
+        &mut visuals.widgets.active,
+        &mut visuals.widgets.open,
+    ] {
+        w.rounding = radius;
+    }
+    visuals.window_shadow = egui::epaint::Shadow {
+        offset: egui::vec2(0.0, 6.0),
+        blur: 24.0,
+        spread: 0.0,
+        color: egui::Color32::from_black_alpha(match mode {
+            Mode::Dark => 120,
+            Mode::Light => 40,
+        }),
+    };
+    visuals.popup_shadow = visuals.window_shadow;
     visuals
 }
 
