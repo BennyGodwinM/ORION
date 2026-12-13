@@ -18,6 +18,24 @@ pub const EXPORT_LABEL: &str = "Export results (CSV)…";
 /// PHY-34: what an out-of-date case's row says after its folder name.
 pub const OUT_OF_DATE: &str = "out of date";
 
+/// PHY-34: the button that offers to make the out-of-date cases again.
+pub const REMAKE_LABEL: &str = "Remake out-of-date cases…";
+/// PHY-34: the confirmation's confirm button (Cancel is the default and Escape's).
+pub const REMAKE_CONFIRM_LABEL: &str = "Delete and remake";
+
+/// PHY-34: the confirmation's title.
+pub fn remake_title(n: usize) -> String {
+    format!(
+        "Remake {n} out-of-date {}?",
+        if n == 1 { "case" } else { "cases" }
+    )
+}
+
+/// PHY-34: what the confirmation says will happen.
+pub const REMAKE_BODY: &str = "Each case folder below, its results included, is deleted and \
+    made again from the current Case Setup, then queued. A case no longer in the study matrix \
+    is kept as it is. This cannot be undone.";
+
 /// PHY-34: the note over the table naming the cases made from an earlier Case Setup, and how
 /// to make them again.
 pub fn out_of_date_text(folders: &[&str]) -> String {
@@ -29,12 +47,11 @@ pub fn out_of_date_text(folders: &[&str]) -> String {
     };
     format!(
         "{} {} made from an earlier Case Setup, so {} results do not reflect the current setup \
-         ({listed}). Delete {} case {} and press Run study to make {} again.",
+         ({listed}). Press {} to make {} again.",
         crate::screens::study_matrix::cases_text(n),
         if n == 1 { "was" } else { "were" },
         if n == 1 { "its" } else { "their" },
-        if n == 1 { "that" } else { "those" },
-        if n == 1 { "folder" } else { "folders" },
+        REMAKE_LABEL.trim_end_matches('…'),
         if n == 1 { "it" } else { "them" },
     )
 }
@@ -70,6 +87,14 @@ pub struct StudyResultsView {
     /// PHY-34: the case Case Setup writes (the study's base), whose inputs each case is
     /// compared with to find the out-of-date ones. Set by the app each frame.
     pub base_case: Option<PathBuf>,
+    /// PHY-34: the out-of-date cases the open "Remake" confirmation names.
+    remake_confirm: Option<Vec<String>>,
+    remake_focus: crate::widgets::modal::ModalFocus,
+    remake_needs_focus: bool,
+    remake_invoker: Option<egui::Id>,
+    /// PHY-34: set when the user confirmed remaking these case folders; the app runs the
+    /// study update with them.
+    pub remake_request: Option<Vec<String>>,
 }
 
 /// Reads `dir` the way the background read does; `base_case` (the case Case Setup writes) is
@@ -96,6 +121,70 @@ pub fn read_state(dir: &Path, base_case: Option<&Path>) -> ResultsState {
 }
 
 impl StudyResultsView {
+    /// Keyboard & focus: while the Remake confirmation is open, Tab cycles its buttons only.
+    pub fn filter_modal_input(&mut self, raw_input: &mut egui::RawInput) {
+        if self.remake_confirm.is_some() {
+            self.remake_focus.filter_input(raw_input);
+        }
+    }
+
+    /// PHY-34: whether the Remake confirmation is open.
+    pub fn remake_confirm_open(&self) -> bool {
+        self.remake_confirm.is_some()
+    }
+
+    fn close_remake(&mut self, ctx: &egui::Context) {
+        self.remake_confirm = None;
+        if let Some(id) = self.remake_invoker.take() {
+            ctx.memory_mut(|m| m.request_focus(id));
+        }
+    }
+
+    /// PHY-34 (UX Baseline "Destructive actions"): the Remake confirmation, a modal whose
+    /// Cancel is focused on open and is what Escape does; focus returns to the Remake button.
+    pub fn render_dialog(&mut self, ctx: &egui::Context) {
+        let Some(folders) = self.remake_confirm.clone() else {
+            return;
+        };
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.close_remake(ctx);
+            return;
+        }
+        crate::widgets::modal::backdrop(ctx, "study_remake_backdrop");
+        let mut buttons = None;
+        crate::widgets::modal::dialog_window(&remake_title(folders.len())).show(ctx, |ui| {
+            ui.set_max_width(520.0);
+            ui.label(REMAKE_BODY);
+            egui::ScrollArea::vertical()
+                .id_source("study_remake_list")
+                .max_height(200.0)
+                .auto_shrink([true, true])
+                .show(ui, |ui| {
+                    for f in &folders {
+                        ui.label(f);
+                    }
+                });
+            ui.horizontal(|ui| {
+                let cancel = ui.button("Cancel");
+                let confirm = ui.button(REMAKE_CONFIRM_LABEL);
+                buttons = Some((cancel, confirm));
+            });
+        });
+        let Some((cancel, confirm)) = buttons else {
+            return;
+        };
+        if std::mem::take(&mut self.remake_needs_focus) {
+            cancel.request_focus();
+        }
+        self.remake_focus.cycle(ctx, &[cancel.id, confirm.id]);
+        if cancel.clicked() {
+            self.close_remake(ctx);
+        } else if confirm.clicked() {
+            self.close_remake(ctx);
+            self.remake_request = Some(folders);
+        }
+    }
+
     /// Starts reading `dir` on a background thread.
     pub fn refresh(&mut self, dir: &Path, wake: Option<egui::Context>) {
         let (tx, rx) = mpsc::channel();
@@ -234,6 +323,14 @@ impl StudyResultsView {
         let stale = r.out_of_date();
         if !stale.is_empty() {
             ui.colored_label(ui.visuals().warn_fg_color, out_of_date_text(&stale));
+            let button = ui.button(REMAKE_LABEL).on_hover_text(
+                "Delete these cases and make them again from the current Case Setup",
+            );
+            if button.clicked() {
+                self.remake_confirm = Some(stale.iter().map(|s| s.to_string()).collect());
+                self.remake_needs_focus = true;
+                self.remake_invoker = Some(button.id);
+            }
         }
         if r.with_results() > 0 && !r.parameter_names.is_empty() {
             ui.horizontal(|ui| {

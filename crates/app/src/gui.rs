@@ -4108,6 +4108,7 @@ impl eframe::App for OrionApp {
         self.geometry.filter_recover_modal_input(raw_input);
         self.run_monitoring.filter_modal_input(raw_input);
         self.case_setup.filter_modal_input(raw_input);
+        self.study_results.filter_modal_input(raw_input);
         self.history_trust.filter_modal_input(raw_input);
         self.history_trust.convergence.filter_modal_input(raw_input);
         self.openfoam.filter_modal_input(raw_input);
@@ -4665,7 +4666,7 @@ impl OrionApp {
             }
         }
         if std::mem::take(&mut self.case_setup.study.matrix.run_request) {
-            self.start_study_run();
+            self.start_study_run(Vec::new());
         }
         let study = &mut self.case_setup.study;
         // PHY-28: Export cases (CSV)… asks where to save, then writes the preview table.
@@ -4682,6 +4683,10 @@ impl OrionApp {
         self.study_results
             .ensure_read(&study_dir, Some(ui.ctx().clone()));
         self.study_results.render(ui, &study_dir);
+        self.study_results.render_dialog(ui.ctx());
+        if let Some(folders) = self.study_results.remake_request.take() {
+            self.start_study_run(folders);
+        }
         if std::mem::take(&mut self.study_results.export_request) {
             if let Some(path) = (self.study_csv_dialog)("study-results.csv") {
                 self.study_results.export_csv_to(&path);
@@ -4693,7 +4698,10 @@ impl OrionApp {
     /// `<project name>.study/case-NNN/` on a background thread (progress and Cancel on the
     /// section), applies each case's flow settings and records its values; `poll_study_run`
     /// then queues the cases. A study folder that already exists is never written into.
-    fn start_study_run(&mut self) {
+    ///
+    /// `remake` (PHY-34) names out-of-date case folders the user confirmed to make again: those
+    /// the matrix still has are deleted and made again from the current Case Setup.
+    fn start_study_run(&mut self, remake: Vec<String>) {
         if self.study_run.is_some() {
             return;
         }
@@ -4763,6 +4771,7 @@ impl OrionApp {
             None
         };
         let digest = crate::study_run::case_setup_digest(&self.mesh.case_dir);
+        let mut remade_folders: Vec<String> = Vec::new();
         let (planned, update) = match &existing {
             Some(existing) => {
                 for f in &existing.unfinished {
@@ -4777,13 +4786,45 @@ impl OrionApp {
                         return;
                     }
                 }
-                let up = match crate::study_run::plan_update(&dir, &set, &cases, existing) {
+                let up = match crate::study_run::plan_update(&dir, &set, &cases, existing, &remake)
+                {
                     Ok(up) => up,
                     Err(e) => {
                         note(&mut study.matrix, e);
                         return;
                     }
                 };
+                let entries = self.run_queue.queue.entries();
+                if let Some(f) = up.remade.iter().find(|f| {
+                    entries.iter().any(|e| {
+                        e.dir == dir.join(f) && e.state == run_control::queue::QueueState::Running
+                    })
+                }) {
+                    note(
+                        &mut study.matrix,
+                        format!(
+                            "The out-of-date case '{f}' is running, so it was not remade. Stop \
+                             it in Run & Monitoring or let it finish, then remake the cases \
+                             again."
+                        ),
+                    );
+                    return;
+                }
+                for f in &up.remade {
+                    if let Err(e) = std::fs::remove_dir_all(dir.join(f)) {
+                        note(
+                            &mut study.matrix,
+                            format!(
+                                "The out-of-date case '{f}' could not be removed ({e}). Close \
+                                 any program using it, then remake the cases again."
+                            ),
+                        );
+                        return;
+                    }
+                }
+                if !up.remade.is_empty() {
+                    tracing::info!("run study: remaking {} out-of-date cases", up.remade.len());
+                }
                 let kept = if up.not_in_matrix > 0 {
                     format!(
                         " {} no longer in the matrix kept as they are.",
@@ -4812,11 +4853,20 @@ impl OrionApp {
                     )));
                     return;
                 }
+                let remade = if up.remade.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        " {} remade from the current Case Setup,",
+                        crate::screens::study_matrix::cases_text(up.remade.len())
+                    )
+                };
                 let text = format!(
-                    "Updated '{folder}': {} added, {} unchanged.{kept}",
-                    crate::screens::study_matrix::cases_text(up.new.len()),
+                    "Updated '{folder}': {} added,{remade} {} unchanged.{kept}",
+                    crate::screens::study_matrix::cases_text(up.new.len() - up.remade.len()),
                     crate::screens::study_matrix::cases_text(up.unchanged)
                 );
+                remade_folders = up.remade;
                 (up.new, Some(text))
             }
             None => {
@@ -4845,7 +4895,11 @@ impl OrionApp {
         }
         let update = match (update, &existing, &digest) {
             (Some(text), Some(existing), Some(d)) => {
-                let stale = existing.out_of_date(d).len();
+                let stale = existing
+                    .out_of_date(d)
+                    .iter()
+                    .filter(|f| !remade_folders.contains(f))
+                    .count();
                 Some(if stale > 0 {
                     format!(
                         "{text} {} {} made from an earlier Case Setup (out of date: see Study \
@@ -4934,10 +4988,17 @@ impl OrionApp {
             Some(match outcome {
                 crate::save_as::CopyOutcome::Done => {
                     let _ = std::fs::remove_file(run.dir.join(crate::study_run::INCOMPLETE_MARKER));
+                    // A remade case still waiting in the queue keeps its one entry.
+                    let entries = self.run_queue.queue.entries();
                     for (dir, label) in &run.cases {
-                        self.run_queue
-                            .queue
-                            .add_with_name(dir.clone(), label.clone());
+                        let waiting = entries.iter().any(|e| {
+                            e.dir == *dir && e.state == run_control::queue::QueueState::Queued
+                        });
+                        if !waiting {
+                            self.run_queue
+                                .queue
+                                .add_with_name(dir.clone(), label.clone());
+                        }
                     }
                     tracing::info!("run study: {} cases queued", run.cases.len());
                     self.study_results.refresh(&run.dir, self.wake_ctx.clone());
