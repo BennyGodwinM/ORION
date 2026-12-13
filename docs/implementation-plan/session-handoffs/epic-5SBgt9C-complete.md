@@ -21,7 +21,7 @@ progress and Cancel), reports the triangle count and the watertight check's open
 repairs open loops while reporting loops fixed and volume change, and names patches from a
 clicked face or a box-selected region of a top-down mesh preview. It sizes a domain box in chord
 multiples interpreted in the project's length unit, and adds refinement boxes that appear in the
-geometry tree. The New Project dialog writes a validated `<name>.stokesfoam.json` with the chosen
+geometry tree. The New Project dialog writes a validated `<name>.orion.json` with the chosen
 unit.
 
 ## Key Files

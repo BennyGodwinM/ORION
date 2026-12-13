@@ -18,7 +18,7 @@ Count: 7 (undisclosed: 7, waived: 0, fixed at wrapup: 7, amended: 0, pending: 0)
 
 ## What Was Built
 
-StokesFOAM autosaves every ~30 seconds on a background writer without interrupting the user,
+ORION autosaves every ~30 seconds on a background writer without interrupting the user,
 detects an unclean shutdown and shows a modal "Recover Project?" prompt on any tab, recovers to
 the newest readable autosave or project file, and names on a banner what a damaged autosave
 lost. Saving and reopening a project restores case setup, mesh settings and both histories
@@ -82,7 +82,7 @@ None
 - ❌ The implementer handoff reported 0 deferrals; all 7 gaps were undisclosed.
 
 ### Conclusion
-Every anchor now has an app-level test that drives `StokesFoamApp` (frames, clicks, relaunch construction) or the real atomic writer with fault injection, and asserts the Then's outcome and texts. Source inspection confirms the GUI uses those paths. All quality gates pass.
+Every anchor now has an app-level test that drives `OrionApp` (frames, clicks, relaunch construction) or the real atomic writer with fault injection, and asserts the Then's outcome and texts. Source inspection confirms the GUI uses those paths. All quality gates pass.
 
 ### Manual verification performed: No
 

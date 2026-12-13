@@ -1,4 +1,4 @@
-# StokesFOAM Requirements Specification
+# ORION Requirements Specification
 
 A native Windows desktop application for importing geometry, generating meshes, running OpenFOAM, and monitoring and post-processing results live.
 

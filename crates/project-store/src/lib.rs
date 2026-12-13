@@ -9,5 +9,6 @@ pub mod atomic_write;
 pub mod autosave;
 pub mod disk_space;
 pub mod lock;
+pub mod project_file;
 pub mod run_lock;
 pub mod undo;

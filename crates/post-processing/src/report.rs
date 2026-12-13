@@ -35,7 +35,7 @@ pub fn case_line(case_name: &str, solver: &str, cell_count: usize) -> String {
 }
 
 pub fn generate_report_text(content: &ReportContent) -> String {
-    let mut text = String::from("StokesFOAM post-processing report\n");
+    let mut text = String::from("ORION post-processing report\n");
     text.push_str(&case_line(
         &content.case_name,
         &content.solver,

@@ -235,7 +235,7 @@ fn real_headless_sweep_divides_mesh_cores_between_concurrent_cases() {
         let _ = std::fs::remove_dir_all(folder.join("sweep-variants"));
         let _ = std::fs::remove_dir_all(folder.join("project"));
         std::fs::create_dir_all(folder.join("project")).unwrap();
-        let mut sweep = "project = \"project/Wing.stokesfoam.json\"\nbase_case = \"wing\"\n\
+        let mut sweep = "project = \"project/Wing.orion.json\"\nbase_case = \"wing\"\n\
                          concurrency = 4\n"
             .to_string();
         for _ in 0..4 {
@@ -244,7 +244,7 @@ fn real_headless_sweep_divides_mesh_cores_between_concurrent_cases() {
         std::fs::write(folder.join("sweep.toml"), sweep).unwrap();
         let state = folder.join("app-state.json");
         std::fs::write(&state, "{}").unwrap();
-        let out = std::process::Command::new(env!("CARGO_BIN_EXE_stokesfoam"))
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_orion"))
             .current_dir(&folder)
             .args(["run-script", "sweep.toml", "--headless", "--openfoam"])
             .arg(installation.key())

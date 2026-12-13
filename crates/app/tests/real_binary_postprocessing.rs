@@ -129,7 +129,7 @@ fn installations() -> [(OpenFoamInstallation, &'static str); 2] {
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
 fn test_issue_153_real_binary_case_post_processes_like_ascii_on_both_versions() {
     let root = std::env::temp_dir().join(format!(
-        "stokesfoam-real-binary-postprocessing-{}",
+        "orion-real-binary-postprocessing-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
@@ -203,7 +203,7 @@ fn test_issue_153_real_binary_case_post_processes_like_ascii_on_both_versions() 
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
 fn test_issue_153_real_compressed_case_is_refused_with_a_named_error_on_both_versions() {
     let root = std::env::temp_dir().join(format!(
-        "stokesfoam-real-compressed-postprocessing-{}",
+        "orion-real-compressed-postprocessing-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);

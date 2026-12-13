@@ -1,4 +1,4 @@
-//! `gui.rs` tests: pure helpers, and app-level tests that drive `StokesFoamApp::ui_frame`
+//! `gui.rs` tests: pure helpers, and app-level tests that drive `OrionApp::ui_frame`
 //! (the body of `update()`) with synthetic egui input.
 
 use super::*;
@@ -13,10 +13,7 @@ use std::time::Duration;
 /// History file.
 #[test]
 fn test_log_path_within_case_dir_rejects_paths_outside_case_dir() {
-    let base = std::env::temp_dir().join(format!(
-        "stokesfoam-gui-security-test-{}",
-        std::process::id()
-    ));
+    let base = std::env::temp_dir().join(format!("orion-gui-security-test-{}", std::process::id()));
     let case_dir = base.join("case");
     let outside_dir = base.join("outside");
     std::fs::create_dir_all(&case_dir).unwrap();
@@ -37,13 +34,13 @@ fn test_log_path_within_case_dir_rejects_paths_outside_case_dir() {
 }
 
 /// TOR-01-uC0G9EH: the About dialog shows the semantic version, matching the pattern
-/// `StokesFOAM v<semver>`.
+/// `ORION v<semver>`.
 #[test]
 fn test_about_dialog_shows_version() {
     let text = about_dialog_version_text();
-    let re_matches = text.starts_with("StokesFOAM v")
+    let re_matches = text.starts_with("ORION v")
         && text
-            .trim_start_matches("StokesFOAM v")
+            .trim_start_matches("ORION v")
             .split('.')
             .all(|part| part.chars().all(|c| c.is_ascii_digit()) && !part.is_empty());
     assert!(re_matches, "unexpected About text: {text}");
@@ -134,15 +131,15 @@ fn temp_state_file(label: &str) -> (PathBuf, StateFile) {
 }
 
 /// A launch exactly as `new(cc)` does it, reading and saving `file`.
-fn launch_with(file: &StateFile) -> StokesFoamApp {
-    let mut app = StokesFoamApp::from_state_file(Some(file.clone()), Mode::Dark, false, None);
+fn launch_with(file: &StateFile) -> OrionApp {
+    let mut app = OrionApp::from_state_file(Some(file.clone()), Mode::Dark, false, None);
     settle_detection(&mut app);
     app
 }
 
 /// A force-stop: `on_exit` never runs (the project lock stays), but writes already handed to the
 /// OS — the project writer's and the state saver's — complete.
-fn force_stop_launch(mut app: StokesFoamApp) {
+fn force_stop_launch(mut app: OrionApp) {
     app.writer.flush();
     if let Some(saver) = &mut app.state_saver {
         saver.flush();
@@ -177,7 +174,7 @@ fn test_state_saved_to_disk_as_soon_as_it_changes() {
 
 /// TOR-01-vMMxqON / TOR-08-9pSr1Ek (issue #46), end to end against real Win32 windows and the
 /// real state file on disk: the app tracks a real window the user moved and then maximized and
-/// saves it; after a force-stop, `StokesFoamApp::from_state_file` (the whole body of `new(cc)`
+/// saves it; after a force-stop, `OrionApp::from_state_file` (the whole body of `new(cc)`
 /// apart from the instance guard) reads it back, and the first frame with a fresh real window
 /// restores it — maximized, and un-maximizing returns to the moved-to rectangle. Frames that run
 /// before the real window exists record nothing, so the default creation rectangle never
@@ -311,7 +308,7 @@ fn test_damaged_state_file_still_offers_recovery() {
     assert!(!app.geometry.recover_dialog_open);
     drop(app);
 
-    let app = StokesFoamApp::from_state_file(None, Mode::Dark, false, None);
+    let app = OrionApp::from_state_file(None, Mode::Dark, false, None);
     assert_eq!(app.active_tab, 0);
     assert!(!app.geometry.recover_dialog_open);
     drop(app);
@@ -379,10 +376,8 @@ const SCREEN: egui::Vec2 = egui::vec2(1280.0, 900.0);
 fn unique_dir(label: &str) -> PathBuf {
     static COUNTER: AtomicU32 = AtomicU32::new(0);
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!(
-        "stokesfoam-gui-test-{label}-{}-{n}",
-        std::process::id()
-    ));
+    let dir =
+        std::env::temp_dir().join(format!("orion-gui-test-{label}-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -396,13 +391,13 @@ fn lock_native_menu() -> Option<super::NativeMenuLock> {
 }
 
 /// A fresh launch with nothing persisted.
-fn test_app() -> StokesFoamApp {
+fn test_app() -> OrionApp {
     relaunch(PersistedState::default())
 }
 
-/// A launch from what the previous run persisted — exactly what `StokesFoamApp::new` does.
-fn relaunch(persisted: PersistedState) -> StokesFoamApp {
-    let mut app = StokesFoamApp::from_persisted(persisted, Mode::Dark, false, None);
+/// A launch from what the previous run persisted — exactly what `OrionApp::new` does.
+fn relaunch(persisted: PersistedState) -> OrionApp {
+    let mut app = OrionApp::from_persisted(persisted, Mode::Dark, false, None);
     settle_detection(&mut app);
     // Every launch in these tests has OpenFOAM v2406 chosen (Settings > OpenFOAM), unless the
     // state it relaunches from chose otherwise; the Epic 5VCJdAl tests clear or change it.
@@ -414,7 +409,7 @@ fn relaunch(persisted: PersistedState) -> StokesFoamApp {
 
 /// Runs the startup installation detection to completion (fixture probe), so a test's frames
 /// see a settled app: no background result arrives mid-test to wake the window.
-fn settle_detection(app: &mut StokesFoamApp) {
+fn settle_detection(app: &mut OrionApp) {
     app.openfoam.start_detection();
     // Real WSL2 (the validation tests) may need to boot a distribution first.
     let deadline = std::time::Instant::now() + Duration::from_secs(120);
@@ -447,7 +442,7 @@ fn v11() -> wsl2_bridge::OpenFoamInstallation {
 }
 
 /// Opens `dir`/`name` as the project and creates it (the New Project dialog's effect).
-fn open_test_project(app: &mut StokesFoamApp, dir: &Path, name: &str) {
+fn open_test_project(app: &mut OrionApp, dir: &Path, name: &str) {
     app.open_project(dir.to_path_buf(), name.to_string());
     let project = crate::project::Project {
         name: name.to_string(),
@@ -462,7 +457,7 @@ fn open_test_project(app: &mut StokesFoamApp, dir: &Path, name: &str) {
 /// prompt (BAS-02) with `answer`.
 fn click_new_project(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     output: &egui::FullOutput,
     answer: &str,
 ) {
@@ -474,11 +469,7 @@ fn click_new_project(
 }
 
 /// One frame of the whole window exactly as `update()` runs it, after `raw_input_hook`.
-fn frame(
-    ctx: &egui::Context,
-    app: &mut StokesFoamApp,
-    events: Vec<egui::Event>,
-) -> egui::FullOutput {
+fn frame(ctx: &egui::Context, app: &mut OrionApp, events: Vec<egui::Event>) -> egui::FullOutput {
     let size = WINDOW_SIZE.with(|s| s.get());
     let mut input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
@@ -548,7 +539,7 @@ fn key(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
 /// Clicks the on-screen text `label` (move, press, release) and returns the frame after.
 fn click(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     last: &egui::FullOutput,
     label: &str,
 ) -> egui::FullOutput {
@@ -563,7 +554,7 @@ fn click(
 /// over its first frames), returning that frame.
 fn frames_until_visible(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     wanted: &[&str],
 ) -> egui::FullOutput {
     for _ in 0..20 {
@@ -589,7 +580,7 @@ impl XorShift {
 
 /// One random, real edit to the project state (domain, refinement box, core count, or a case
 /// setup field).
-fn random_edit(app: &mut StokesFoamApp, rng: &mut XorShift) {
+fn random_edit(app: &mut OrionApp, rng: &mut XorShift) {
     let r = rng.next();
     app.with_undo_snapshot(|app| match r % 4 {
         0 => app.geometry.domain.upstream_chords = 5.0 + (r % 1000) as f64 / 10.0,
@@ -607,7 +598,7 @@ fn random_edit(app: &mut StokesFoamApp, rng: &mut XorShift) {
 
 /// Simulates a force-stop: queued writes reach the disk (they are atomic and already handed
 /// to the OS) but `on_exit` never runs, so the lock file stays behind.
-fn force_stop(app: StokesFoamApp) -> PersistedState {
+fn force_stop(app: OrionApp) -> PersistedState {
     app.writer.flush();
     let persisted = app.persisted_state();
     drop(app);
@@ -656,7 +647,7 @@ fn test_tor_08_ev9wiao_autosave_after_30s_writes_segment_off_ui_thread_with_no_m
     assert!(!app.any_modal_open());
     assert!(!app.show_about && !app.geometry.new_project_dialog_open);
     let painted = text_list(&output);
-    for title in ["Recover Project?", "About StokesFOAM", "Delete run?"] {
+    for title in ["Recover Project?", "About ORION", "Delete run?"] {
         assert!(
             !painted.iter().any(|t| t == title),
             "autosave must not open {title:?}"
@@ -728,7 +719,7 @@ fn test_frames_without_edits_do_not_capture_or_save() {
 
 /// Leaves `dir`/`name` force-stopped mid-edit, persisted with `active_tab`.
 /// REL-01: runs the autosave as if its interval had just elapsed, and waits for the write.
-fn autosave_now(app: &mut StokesFoamApp) {
+fn autosave_now(app: &mut OrionApp) {
     let now = Instant::now() + app.general.saved.autosave_interval();
     app.maybe_autosave_at(now);
     app.writer.flush();
@@ -775,9 +766,9 @@ fn test_tor_08_9psr1ek_recover_prompt_visible_within_3s_on_every_tab() {
             let name = "Crash Study";
             let persisted = force_stopped_mid_edit(&dir, name, tab);
 
-            // When the application is relaunched: its construction, as `StokesFoamApp::new`.
+            // When the application is relaunched: its construction, as `OrionApp::new`.
             let started = Instant::now();
-            let mut app = StokesFoamApp::from_persisted(persisted, Mode::Dark, false, None);
+            let mut app = OrionApp::from_persisted(persisted, Mode::Dark, false, None);
             let mut app_time = started.elapsed();
             assert!(
                 app.pending_recovery.is_some() && app.geometry.recover_dialog_open,
@@ -1005,7 +996,7 @@ fn hundred_edits_then_force_stop(dir: &Path, name: &str) -> EditRun {
 /// Relaunches and clicks "Recover" on the prompt.
 fn relaunch_and_click_recover(
     persisted: PersistedState,
-) -> (StokesFoamApp, egui::Context, egui::FullOutput) {
+) -> (OrionApp, egui::Context, egui::FullOutput) {
     let mut app = relaunch(persisted);
     let ctx = egui::Context::default();
     let shown = frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE, "Recover"]);
@@ -1290,7 +1281,7 @@ fn test_tor_08_yn7t1kz_save_close_reopen_has_zero_differences() {
 #[test]
 fn test_open_unreadable_project_shows_banner_with_next_action() {
     let dir = unique_dir("open-broken");
-    let path = dir.join("Broken.stokesfoam.json");
+    let path = dir.join("Broken.orion.json");
     std::fs::write(&path, b"{ not json").unwrap();
     let mut app = test_app();
     app.open_project_file(&path);
@@ -1310,18 +1301,18 @@ fn test_open_unreadable_project_shows_banner_with_next_action() {
     app.open_project_file(&other);
     let output = frame(&ctx, &mut app, vec![]);
     let painted = text_list(&output);
-    assert!(painted
-        .contains(&"Could not open this file: it is not a StokesFOAM project file.".to_string()));
-    assert!(painted.contains(&"Choose a file whose name ends in .stokesfoam.json.".to_string()));
+    assert!(
+        painted.contains(&"Could not open this file: it is not a ORION project file.".to_string())
+    );
+    assert!(painted.contains(
+        &"Choose a file whose name ends in .orion.json (or .stokesfoam.json, from before the rename to ORION).".to_string()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 // ---- TOR-08-HqCeiax -----------------------------------------------------------------
 
-fn run_screen_with_one_run(
-    dir: &Path,
-    name: &str,
-) -> (StokesFoamApp, egui::Context, egui::FullOutput) {
+fn run_screen_with_one_run(dir: &Path, name: &str) -> (OrionApp, egui::Context, egui::FullOutput) {
     let mut history = run_control::history::RunHistory::default();
     history.push(run_control::history::RunRecord {
         id: "run-1".to_string(),
@@ -1470,7 +1461,7 @@ fn test_file_menu_has_open_project_with_ctrl_o() {
     assert!(pressed(egui::Modifiers::COMMAND));
     assert!(!pressed(egui::Modifiers::NONE));
     let (filter, extensions) = project_open_filter();
-    assert_eq!(filter, "StokesFOAM project");
+    assert_eq!(filter, "ORION project");
     assert_eq!(extensions, &["json"]);
 }
 
@@ -1710,7 +1701,7 @@ fn test_failed_background_save_wakes_the_ui_and_shows_its_banner() {
 }
 
 /// TOR-01-i2wX5oD / TOR-08-DCa18VD (mechanism half): calls the real
-/// `StokesFoamApp::do_undo`/`do_redo` — the exact functions `update()`'s Ctrl+Z/Ctrl+Shift+Z
+/// `OrionApp::do_undo`/`do_redo` — the exact functions `update()`'s Ctrl+Z/Ctrl+Shift+Z
 /// handlers call — against a real edit, exercising the `ProjectState`-snapshot undo/redo.
 #[test]
 fn test_accelerator_performs_undo_and_redo() {
@@ -1827,7 +1818,7 @@ const TALL_WINDOW: egui::Vec2 = egui::vec2(1280.0, 2600.0);
 /// One frame of the whole window at `size`, exactly as `update()` runs it.
 fn frame_at(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     size: egui::Vec2,
     events: Vec<egui::Event>,
 ) -> egui::FullOutput {
@@ -1843,7 +1834,7 @@ fn frame_at(
 /// Clicks `pos` (move, press, release) at `size` and returns the frame after.
 fn click_pos(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     size: egui::Vec2,
     pos: egui::Pos2,
 ) -> egui::FullOutput {
@@ -1857,7 +1848,7 @@ fn click_pos(
 /// moving (same rects two frames running), returning that frame.
 fn settled_with(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     size: egui::Vec2,
     wanted: &[&str],
 ) -> egui::FullOutput {
@@ -1907,7 +1898,7 @@ fn row_button(output: &egui::FullOutput, n: u64, label: &str) -> egui::Rect {
 /// row is fully inside the window, then lets the scroll settle.
 fn scroll_to_row(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     size: egui::Vec2,
     n: u64,
 ) -> egui::FullOutput {
@@ -1943,7 +1934,7 @@ fn scroll_to_row(
 
 /// A project with Case Setup started on a mesh with one `domain` patch (its role unassigned),
 /// the Case Setup tab showing its Boundary Conditions step.
-fn project_with_case_setup(label: &str) -> (PathBuf, &'static str, StokesFoamApp) {
+fn project_with_case_setup(label: &str) -> (PathBuf, &'static str, OrionApp) {
     let dir = unique_dir(label);
     let name = "History Study";
     let mut app = test_app();
@@ -1965,7 +1956,7 @@ fn project_with_case_setup(label: &str) -> (PathBuf, &'static str, StokesFoamApp
 /// One committed Case Setup edit, through the same API the wizard calls when an edit
 /// completes (`CaseSetupWizard::commit_edits`), followed by the frame that writes it to the
 /// project's change history.
-fn committed_edit(ctx: &egui::Context, app: &mut StokesFoamApp, field: &str, value: &str) {
+fn committed_edit(ctx: &egui::Context, app: &mut OrionApp, field: &str, value: &str) {
     app.with_undo_snapshot(|app| {
         assert_eq!(
             app.case_setup.wizard.apply_history_field(field, value),
@@ -1978,11 +1969,7 @@ fn committed_edit(ctx: &egui::Context, app: &mut StokesFoamApp, field: &str, val
 }
 
 /// Opens History & Trust from the workflow bar at `size`.
-fn open_history_tab(
-    ctx: &egui::Context,
-    app: &mut StokesFoamApp,
-    size: egui::Vec2,
-) -> egui::FullOutput {
+fn open_history_tab(ctx: &egui::Context, app: &mut OrionApp, size: egui::Vec2) -> egui::FullOutput {
     let output = frame_at(ctx, app, size, vec![]);
     let tab = rect_of(&output, "History & Trust").center();
     click_pos(ctx, app, size, tab)
@@ -2120,13 +2107,7 @@ fn test_tor_06_euxu5zg_fifty_wizard_edits_listed_in_order_with_field_old_new_tim
 /// viscosity (no patch has an inflow role, so nothing references a patch).
 fn fifty_changes_no_dependency_on_37(
     label: &str,
-) -> (
-    PathBuf,
-    &'static str,
-    StokesFoamApp,
-    egui::Context,
-    WizardState,
-) {
+) -> (PathBuf, &'static str, OrionApp, egui::Context, WizardState) {
     let (dir, name, mut app) = project_with_case_setup(label);
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, vec![]);
@@ -2308,7 +2289,7 @@ fn test_tor_06_girs165_reopened_table_shows_suppression_entry_and_restore_undoes
 /// Given change #41 references a patch created by change #37: #37 assigns the `domain`
 /// patch its Freestream role, and #41 sets the inlet velocity applied to that patch. Every
 /// other change edits a field that references no patch.
-fn change_41_depends_on_37(label: &str) -> (PathBuf, &'static str, StokesFoamApp, egui::Context) {
+fn change_41_depends_on_37(label: &str) -> (PathBuf, &'static str, OrionApp, egui::Context) {
     let (dir, name, mut app) = project_with_case_setup(label);
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, vec![]);
@@ -2610,7 +2591,7 @@ fn iteration_lines(i: u32, u: f64, p: f64) -> Vec<String> {
 
 /// Queues stub backends for the app's solver runs (each Run/Retry/Resume takes the next one)
 /// and returns how many have been taken so far.
-fn queue_stub_backends(app: &mut StokesFoamApp, backends: Vec<StubBackend>) -> Arc<AtomicUsize> {
+fn queue_stub_backends(app: &mut OrionApp, backends: Vec<StubBackend>) -> Arc<AtomicUsize> {
     let queue = Arc::new(Mutex::new(VecDeque::from(backends)));
     let taken = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&taken);
@@ -2627,7 +2608,7 @@ fn queue_stub_backends(app: &mut StokesFoamApp, backends: Vec<StubBackend>) -> A
 }
 
 /// Records every log path the app asks the OS to open, instead of opening Notepad.
-fn record_opened_logs(app: &mut StokesFoamApp) -> Arc<Mutex<Vec<PathBuf>>> {
+fn record_opened_logs(app: &mut OrionApp) -> Arc<Mutex<Vec<PathBuf>>> {
     let opened = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&opened);
     app.log_opener = Box::new(move |path| {
@@ -2658,7 +2639,7 @@ fn write_runnable_case_files(case_dir: &std::path::Path) {
     std::fs::write(case_dir.join("system/fvSchemes"), schemes).unwrap();
 }
 
-fn s04_app(label: &str) -> (PathBuf, &'static str, PathBuf, StokesFoamApp, egui::Context) {
+fn s04_app(label: &str) -> (PathBuf, &'static str, PathBuf, OrionApp, egui::Context) {
     let dir = unique_dir(label);
     let name = "Run Study";
     let case_dir = dir.join("case");
@@ -2684,7 +2665,7 @@ fn s04_app(label: &str) -> (PathBuf, &'static str, PathBuf, StokesFoamApp, egui:
 /// release frame. Returns that frame (nothing further has run).
 fn press_and_release(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     last: &egui::FullOutput,
     label: &str,
 ) -> egui::FullOutput {
@@ -3148,9 +3129,8 @@ fn headless_sweep_into_project(dir: &Path, name: &str, cases: usize) {
     )
     .unwrap();
     write_runnable_case_files(&base);
-    let mut text = format!(
-        "project = \"{name}.stokesfoam.json\"\nbase_case = \"base-case\"\nconcurrency = 2\n"
-    );
+    let mut text =
+        format!("project = \"{name}.orion.json\"\nbase_case = \"base-case\"\nconcurrency = 2\n");
     for i in 1..=cases {
         text.push_str(&format!("\n[[combinations]]\nend_time = {}\n", i * 100));
     }
@@ -3378,7 +3358,7 @@ const S05_TAB: &str = "Post-Processing";
 
 /// A project whose case folder is `<dir>/case` (Case Setup solved, so Run & Monitor is
 /// enabled), showing the Geometry tab — Post-Processing not yet opened.
-fn s05_app(label: &str) -> (PathBuf, PathBuf, StokesFoamApp, egui::Context) {
+fn s05_app(label: &str) -> (PathBuf, PathBuf, OrionApp, egui::Context) {
     let dir = unique_dir(label);
     let case_dir = dir.join("case");
     std::fs::create_dir_all(&case_dir).unwrap();
@@ -3404,7 +3384,7 @@ fn write_reference_case(case_dir: &Path) {
 
 /// Records a run of `case_dir` in the project's Run History, as Run & Monitoring does.
 fn record_run(
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     case_dir: &Path,
     status: run_control::history::RunStatusRecord,
     final_iteration: Option<u32>,
@@ -3429,7 +3409,7 @@ fn record_run(
 /// Clicks the on-screen text `label` in a frame of `size`.
 fn click_text_at(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     size: egui::Vec2,
     last: &egui::FullOutput,
     label: &str,
@@ -3440,7 +3420,7 @@ fn click_text_at(
 
 /// The user clicks the "Post-Processing" tab in the workflow bar, then waits for the fields
 /// to finish loading (the spinner), and the screen settles showing `wanted`.
-fn open_s05(ctx: &egui::Context, app: &mut StokesFoamApp, wanted: &[&str]) -> egui::FullOutput {
+fn open_s05(ctx: &egui::Context, app: &mut OrionApp, wanted: &[&str]) -> egui::FullOutput {
     let output = settled_with(ctx, app, TALL_WINDOW, &[S05_TAB]);
     click_text_at(ctx, app, TALL_WINDOW, &output, S05_TAB);
     assert_eq!(app.active_tab, 4);
@@ -3479,7 +3459,7 @@ const READOUT_TARGET: [f32; 3] = [2.25, 1.25, 0.5];
 /// on the plane) is drawn through the viewport's own camera. Returns the frame after.
 fn add_cut_plane_and_click(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     last: &egui::FullOutput,
     target: [f32; 3],
 ) -> egui::FullOutput {
@@ -3530,7 +3510,7 @@ fn test_tor_05_jorfkkv_external_case_fields_are_displayed_on_mesh_and_summary() 
         PostProcessingScreenState::Populated
     );
     for text in [
-        "Run outside StokesFOAM (not in this project's Run History) · final time 1000",
+        "Run outside ORION (not in this project's Run History) · final time 1000",
         "Colour: p from 100.25 (low) to 101.35 (high) Pa",
         "Case: Post Study, rhoSimpleFoam, 10 cells.",
     ] {
@@ -3926,9 +3906,9 @@ use crate::screens::run_monitoring::{run_core_count_field_id, FORCE_COEFFS_EMPTY
 /// assertion. Returns the frame after.
 fn frames_until(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     what: &str,
-    done: impl Fn(&StokesFoamApp) -> bool,
+    done: impl Fn(&OrionApp) -> bool,
 ) -> egui::FullOutput {
     let deadline = std::time::Instant::now() + Duration::from_secs(60);
     loop {
@@ -3946,7 +3926,7 @@ fn frames_until(
 
 /// Clicks the text field `id` (its last laid-out rect), selects whatever it holds, and types
 /// `text` — exactly what a user does to replace a field's value.
-fn type_into_field(ctx: &egui::Context, app: &mut StokesFoamApp, id: egui::Id, text: &str) {
+fn type_into_field(ctx: &egui::Context, app: &mut OrionApp, id: egui::Id, text: &str) {
     frame(ctx, app, vec![]);
     // A grid lays out on its first frame and settles on the next: read the settled rect.
     frame(ctx, app, vec![]);
@@ -3975,7 +3955,7 @@ fn texts_right_of(output: &egui::FullOutput, label: &str) -> Vec<String> {
         .collect()
 }
 
-fn project_in(app: &mut StokesFoamApp, dir: &Path, name: &str, units: crate::project::Units) {
+fn project_in(app: &mut OrionApp, dir: &Path, name: &str, units: crate::project::Units) {
     app.open_project(dir.to_path_buf(), name.to_string());
     let project = crate::project::Project {
         name: name.to_string(),
@@ -4414,10 +4394,7 @@ type Observations = Arc<Mutex<Vec<stub_backend::StartObservation>>>;
 /// project core count of `cores`, and the stub backend (the golden real-format snappyHexMesh
 /// log, simulated decomposition/reconstruction) behind the Mesh button. Returns the stub's
 /// start observations.
-fn s02_app(
-    label: &str,
-    cores: u32,
-) -> (PathBuf, PathBuf, StokesFoamApp, egui::Context, Observations) {
+fn s02_app(label: &str, cores: u32) -> (PathBuf, PathBuf, OrionApp, egui::Context, Observations) {
     let dir = unique_dir(label);
     let case_dir = dir.join("case");
     let mut app = test_app();
@@ -4453,7 +4430,7 @@ fn s02_app(
 }
 
 /// Clicks "Mesh" on S-02 and runs frames until the mesh run has finished.
-fn mesh_through_s02(ctx: &egui::Context, app: &mut StokesFoamApp) -> egui::FullOutput {
+fn mesh_through_s02(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
     let output = frames_until_visible(ctx, app, &["Mesh"]);
     // The "Mesh" button, not the workflow-bar tab of the same name above it.
     let button = texts(&output)
@@ -4760,7 +4737,7 @@ fn write_converging_force_coeffs(case_dir: &Path) {
 
 /// Turns on "Stop on monitored quantity" with Cd / 0.1% / 100 iterations through S-04's run
 /// settings and clicks Apply.
-fn apply_cd_criterion(ctx: &egui::Context, app: &mut StokesFoamApp) {
+fn apply_cd_criterion(ctx: &egui::Context, app: &mut OrionApp) {
     use crate::screens::run_monitoring::{convergence_field_id, ConvergenceField};
     let output = frames_until_visible(ctx, app, &["Stop on monitored quantity"]);
     let output = click(ctx, app, &output, "Stop on monitored quantity");
@@ -5059,7 +5036,7 @@ fn s05_force_case(
     label: &str,
     wing_layout: ForcesLayout,
     fuselage_layout: ForcesLayout,
-) -> (PathBuf, PathBuf, StokesFoamApp, egui::Context) {
+) -> (PathBuf, PathBuf, OrionApp, egui::Context) {
     s05_force_case_with_density(label, wing_layout, fuselage_layout, "1.225")
 }
 
@@ -5069,7 +5046,7 @@ fn s05_force_case_with_density(
     wing_layout: ForcesLayout,
     fuselage_layout: ForcesLayout,
     density: &str,
-) -> (PathBuf, PathBuf, StokesFoamApp, egui::Context) {
+) -> (PathBuf, PathBuf, OrionApp, egui::Context) {
     use case_writer::wizard_state::PatchRole;
     let (dir, case_dir, mut app, ctx) = s05_app(label);
     fixtures::write_grid_case(
@@ -5305,7 +5282,7 @@ fn test_tor_05_vvxfhwy_force_breakdown_lists_every_patch_and_total_matching_forc
 /// Opens S-05's Force Breakdown for `app` and settles with `wanted` painted.
 fn open_force_breakdown(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     wanted: &[&str],
 ) -> egui::FullOutput {
     let output = open_s05(ctx, app, &[FORCE_BREAKDOWN_TITLE]);
@@ -5416,7 +5393,7 @@ impl SolveWatch {
 
     /// Notes the run's progress; panics, naming how long it has stood still, when it has not
     /// moved for the stall limit.
-    fn check(&mut self, app: &StokesFoamApp, label: &str) {
+    fn check(&mut self, app: &OrionApp, label: &str) {
         let samples = app.run_monitoring.samples().len();
         let stage = app.run_monitoring.stage_text();
         self.check_state(samples, stage, label);
@@ -5770,7 +5747,7 @@ fn readout_value(output: &egui::FullOutput, label: &str) -> (f64, String) {
 }
 
 /// Opens the field selector and picks `label` from its rendered list.
-fn select_derived_field(ctx: &egui::Context, app: &mut StokesFoamApp, label: &str) {
+fn select_derived_field(ctx: &egui::Context, app: &mut OrionApp, label: &str) {
     let output = frame_at(ctx, app, TALL_WINDOW, vec![]);
     let field_label = rect_of(&output, FIELD_SELECTOR_LABEL);
     // The combo's button is the text left of its "Field" label, on the same row.
@@ -5907,7 +5884,7 @@ use stub_backend::FixtureProbe;
 
 /// Points the app at `probe`, sets the chosen installation, and runs detection to completion.
 fn with_installations(
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     probe: &FixtureProbe,
     chosen: Option<wsl2_bridge::OpenFoamInstallation>,
 ) {
@@ -5919,7 +5896,7 @@ fn with_installations(
 
 /// Records the installation every mesh run is made for; each run gets a fresh stub backend.
 fn record_mesh_installations(
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
 ) -> Arc<Mutex<Vec<wsl2_bridge::OpenFoamInstallation>>> {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let record = Arc::clone(&seen);
@@ -5935,7 +5912,7 @@ fn record_mesh_installations(
 }
 
 /// Clicks the S-02 "Mesh" button (not the workflow tab of the same name).
-fn click_mesh_button(ctx: &egui::Context, app: &mut StokesFoamApp) -> egui::FullOutput {
+fn click_mesh_button(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
     let output = shown(ctx, app, &["Mesh"]);
     let button = texts(&output)
         .into_iter()
@@ -6188,7 +6165,7 @@ fn test_tor_04_wjjeuwt_choice_survives_a_relaunch() {
 #[test]
 fn test_bas_16_first_start_check_guides_the_install_then_finds_it() {
     use crate::screens::setup_guide::{CHECK_AGAIN_LABEL, NOT_NOW_LABEL, SETUP_GUIDE_TITLE};
-    let mut app = StokesFoamApp::from_persisted(PersistedState::default(), Mode::Dark, false, None);
+    let mut app = OrionApp::from_persisted(PersistedState::default(), Mode::Dark, false, None);
     let probe = Arc::new(FixtureProbe::new().with_distribution("Ubuntu"));
     app.openfoam.set_probe(probe.clone());
     let ctx = egui::Context::default();
@@ -6232,7 +6209,7 @@ fn test_bas_16_first_start_check_guides_the_install_then_finds_it() {
 /// BAS-16: with OpenFOAM found at startup, the first-start check shows nothing.
 #[test]
 fn test_bas_16_no_guide_when_openfoam_is_found() {
-    let mut app = StokesFoamApp::from_persisted(PersistedState::default(), Mode::Dark, false, None);
+    let mut app = OrionApp::from_persisted(PersistedState::default(), Mode::Dark, false, None);
     app.openfoam
         .set_probe(Arc::new(FixtureProbe::new().with_install(
             "Ubuntu",
@@ -6266,7 +6243,7 @@ fn test_tor_04_wjejktu_app_start_names_the_missing_installation() {
         },
         ..PersistedState::default()
     };
-    let mut app = StokesFoamApp::from_persisted(persisted, Mode::Dark, false, None);
+    let mut app = OrionApp::from_persisted(persisted, Mode::Dark, false, None);
     let probe =
         FixtureProbe::new().with_install("Ubuntu", "/usr/lib/openfoam/openfoam2406", "v2406");
     app.openfoam.set_probe(Arc::new(probe));
@@ -6472,7 +6449,7 @@ fn test_tor_04_gavlft0_run_refused_when_chosen_is_missing() {
 }
 
 /// In S-07 (already open): chooses OpenFOAM 11, saves, and closes the screen with Escape.
-fn choose_v11_in_settings(ctx: &egui::Context, app: &mut StokesFoamApp) {
+fn choose_v11_in_settings(ctx: &egui::Context, app: &mut OrionApp) {
     let output = shown(ctx, app, &["OpenFOAM 11   /opt/openfoam11"]);
     let output = click(ctx, app, &output, "OpenFOAM 11   /opt/openfoam11");
     click(ctx, app, &output, "Save");
@@ -6618,7 +6595,7 @@ fn test_convergence_study_gets_the_refusal() {
 /// Runs frames (in real time, up to 20 s) until S-07's background work is done and every text
 /// in `wanted` is painted — detection runs on its own thread, so frame counts alone are not
 /// enough under a loaded test run.
-fn shown(ctx: &egui::Context, app: &mut StokesFoamApp, wanted: &[&str]) -> egui::FullOutput {
+fn shown(ctx: &egui::Context, app: &mut OrionApp, wanted: &[&str]) -> egui::FullOutput {
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     let mut previous: Option<Vec<(String, egui::Rect)>> = None;
     loop {
@@ -6784,11 +6761,13 @@ struct RealForcesRun {
 ///   Force Breakdown read from both cases is labelled N / N·m.
 /// - TOR-05-vVxfHwY: run A's Force Breakdown reads "wing" and "Total" from the forces output.
 ///
-/// Writes its evidence to `STOKESFOAM_EVIDENCE_DIR` when set.
+/// Writes its evidence to `ORION_EVIDENCE_DIR` when set.
 #[test]
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
 fn test_tor_05_v23a6l9_tor_03_pgmejav_tor_05_omemqqu_real_forces_on_both_versions() {
-    let evidence = std::env::var_os("STOKESFOAM_EVIDENCE_DIR").map(PathBuf::from);
+    let evidence = std::env::var_os("ORION_EVIDENCE_DIR")
+        .or_else(|| std::env::var_os("STOKESFOAM_EVIDENCE_DIR"))
+        .map(PathBuf::from);
     let mut report = String::new();
     let r = [0.25, 0.0, 0.05];
     let (rho, u, a_ref, l_ref) = (1.225, 20.0, 0.2, 1.0);
@@ -7085,12 +7064,14 @@ fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 /// solver exits 0 and its log ends with "End", the v2406 log names "simpleFoam", the 11 log
 /// names "foamRun" and "incompressibleFluid", the meshing and solver logs report that version,
 /// And p and U differ from the same case run by hand with that version's own solver at the
-/// same iteration by at most 1e-6 relative L2. Writes its evidence to `STOKESFOAM_EVIDENCE_DIR`
+/// same iteration by at most 1e-6 relative L2. Writes its evidence to `ORION_EVIDENCE_DIR`
 /// when set.
 #[test]
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
 fn test_tor_04_fyjfdy2_real_one_case_definition_runs_on_both_versions() {
-    let evidence = std::env::var_os("STOKESFOAM_EVIDENCE_DIR").map(PathBuf::from);
+    let evidence = std::env::var_os("ORION_EVIDENCE_DIR")
+        .or_else(|| std::env::var_os("STOKESFOAM_EVIDENCE_DIR"))
+        .map(PathBuf::from);
     let mut report = String::new();
     for installation in [v2406(), v11()] {
         let label = installation.version.label();
@@ -7313,7 +7294,7 @@ fn processor_latest_times(case_dir: &Path) -> Vec<(String, Option<String>)> {
 fn real_parallel_meshed_case(
     label: &str,
     installation: &wsl2_bridge::OpenFoamInstallation,
-) -> (PathBuf, PathBuf, StokesFoamApp, String) {
+) -> (PathBuf, PathBuf, OrionApp, String) {
     let (dir, case_dir, mut app, ctx, _) = s02_app(label, 2);
     app.mesh_backend = Box::new(|i| Box::new(wsl2_bridge::Wsl2Bridge::for_installation(i)));
     app.solver_backend = Box::new(|i| Box::new(wsl2_bridge::Wsl2Bridge::for_installation(i)));
@@ -7402,11 +7383,7 @@ static LAST_RUN_SOLVING_AFTER_MS: std::sync::atomic::AtomicU64 =
 
 /// Starts S-04's Run on 2 cores and polls until the run ends (or `stop_after_samples` residual
 /// samples have arrived, when it is stopped instead). Returns the run's log.
-fn real_parallel_run(
-    app: &mut StokesFoamApp,
-    label: &str,
-    stop_after_samples: Option<usize>,
-) -> String {
+fn real_parallel_run(app: &mut OrionApp, label: &str, stop_after_samples: Option<usize>) -> String {
     app.run_monitoring.cores.set(2);
     app.mesh.cores.set(2);
     let started = std::time::Instant::now();
@@ -7467,11 +7444,13 @@ fn real_parallel_run(
 /// on every cell. Then a parallel run is stopped part-way (its newest times exist only in the
 /// processor folders) and resumed on 2 cores: the resume reconstructs the stopped run's last
 /// time first, so it continues from that time instead of losing it. Writes its evidence to
-/// `STOKESFOAM_EVIDENCE_DIR` when set.
+/// `ORION_EVIDENCE_DIR` when set.
 #[test]
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
 fn test_issue_79_real_parallel_solve_after_parallel_mesh_on_both_versions() {
-    let evidence = std::env::var_os("STOKESFOAM_EVIDENCE_DIR").map(PathBuf::from);
+    let evidence = std::env::var_os("ORION_EVIDENCE_DIR")
+        .or_else(|| std::env::var_os("STOKESFOAM_EVIDENCE_DIR"))
+        .map(PathBuf::from);
     let mut report = String::new();
     for installation in [v2406(), v11()] {
         let label = installation.version.label();
@@ -7584,7 +7563,7 @@ fn test_issue_79_real_parallel_solve_after_parallel_mesh_on_both_versions() {
             resume_log.contains(&format!("Reconstructing time {stopped_at},")),
             "{label}: one time rebuilt\n{resume_log}"
         );
-        let archives: Vec<PathBuf> = std::fs::read_dir(case_dir.join(".stokesfoam-decompositions"))
+        let archives: Vec<PathBuf> = std::fs::read_dir(case_dir.join(".orion-decompositions"))
             .unwrap()
             .flatten()
             .map(|e| e.path())
@@ -7605,7 +7584,7 @@ fn test_issue_79_real_parallel_solve_after_parallel_mesh_on_both_versions() {
             }
         }
         assert!(
-            resume_log.contains("Earlier parallel results kept in .stokesfoam-decompositions/"),
+            resume_log.contains("Earlier parallel results kept in .orion-decompositions/"),
             "{label}\n{resume_log}"
         );
         // Wall-clock on a real solver: under load a single-time reconstruct has taken ~300 s on
@@ -7746,7 +7725,7 @@ fn test_tor_04_mvwryn1_b7idm8a_real_headless_runs_use_the_resolved_installation(
         let path = dir.join(format!("{stem}.toml"));
         std::fs::write(
             &path,
-            "project = \"project/Headless.stokesfoam.json\"\nbase_case = \"case\"\n\
+            "project = \"project/Headless.orion.json\"\nbase_case = \"case\"\n\
              concurrency = 1\n\n[[combinations]]\nend_time = 20\n",
         )
         .unwrap();
@@ -7996,7 +7975,7 @@ fn test_issue_83_s01_invalid_box_and_domain_values_are_named_not_clamped() {
 }
 
 /// Presses Ctrl+Z (`shift`: Ctrl+Shift+Z) as one real keyboard frame.
-fn press_undo_keys(ctx: &egui::Context, app: &mut StokesFoamApp, shift: bool) {
+fn press_undo_keys(ctx: &egui::Context, app: &mut OrionApp, shift: bool) {
     let modifiers = if shift {
         egui::Modifiers::COMMAND | egui::Modifiers::SHIFT
     } else {
@@ -8017,7 +7996,7 @@ fn press_undo_keys(ctx: &egui::Context, app: &mut StokesFoamApp, shift: bool) {
 /// the stub the next (re-)mesh run gets. Returns the `fvSchemes` Solve wrote.
 fn mesh_then_solve(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     case_dir: &Path,
     second_mesh: StubBackend,
 ) -> String {
@@ -8231,7 +8210,7 @@ fn test_issue_57_undo_that_needs_a_rewrite_is_refused_while_meshing_runs() {
 }
 
 /// Clicks "Re-mesh" on a meshed S-02 (the Populated state's button).
-fn click_remesh_button(ctx: &egui::Context, app: &mut StokesFoamApp) {
+fn click_remesh_button(ctx: &egui::Context, app: &mut OrionApp) {
     let output = frames_until_visible(ctx, app, &[crate::screens::mesh_workspace::REMESH_LABEL]);
     let pos = rect_of(&output, crate::screens::mesh_workspace::REMESH_LABEL).center();
     frame(ctx, app, vec![egui::Event::PointerMoved(pos)]);
@@ -8241,7 +8220,7 @@ fn click_remesh_button(ctx: &egui::Context, app: &mut StokesFoamApp) {
 }
 
 /// Clicks "Re-mesh" and runs frames until that run has finished.
-fn remesh_through_s02(ctx: &egui::Context, app: &mut StokesFoamApp) {
+fn remesh_through_s02(ctx: &egui::Context, app: &mut OrionApp) {
     click_remesh_button(ctx, app);
     frames_until(ctx, app, "the re-mesh run finishing", |app| {
         app.mesh.state != MeshState::Loading
@@ -8256,7 +8235,9 @@ fn remesh_through_s02(ctx: &egui::Context, app: &mut StokesFoamApp) {
 #[test]
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
 fn test_issue_57_real_undo_past_a_remesh_on_both_versions() {
-    let evidence = std::env::var_os("STOKESFOAM_EVIDENCE_DIR").map(PathBuf::from);
+    let evidence = std::env::var_os("ORION_EVIDENCE_DIR")
+        .or_else(|| std::env::var_os("STOKESFOAM_EVIDENCE_DIR"))
+        .map(PathBuf::from);
     let mut report = String::new();
     for installation in [v2406(), v11()] {
         let label = installation.version.label();
@@ -8269,7 +8250,7 @@ fn test_issue_57_real_undo_past_a_remesh_on_both_versions() {
         app.openfoam.detection = crate::screens::openfoam_settings::DetectionState::NotStarted;
         settle_detection(&mut app);
         assert_eq!(app.openfoam.usable(), Ok(installation.clone()));
-        let wait_mesh = |ctx: &egui::Context, app: &mut StokesFoamApp| {
+        let wait_mesh = |ctx: &egui::Context, app: &mut OrionApp| {
             let deadline = std::time::Instant::now() + Duration::from_secs(900);
             while app.mesh.state == MeshState::Loading {
                 frame(ctx, app, vec![]);
@@ -8524,7 +8505,7 @@ fn same_mesh_again() -> StubBackend {
 
 /// Issue #57 review: makes one edit that writes no file (the domain), so Ctrl+Z goes back to
 /// the solved step without anything else changing.
-fn unrelated_edit(ctx: &egui::Context, app: &mut StokesFoamApp) {
+fn unrelated_edit(ctx: &egui::Context, app: &mut OrionApp) {
     app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords += 1.0);
     frame(ctx, app, vec![]);
 }
@@ -8549,7 +8530,7 @@ fn test_issue_57_undo_never_overwrites_a_hand_edit() {
     assert_eq!(
         banner.problem,
         "Cannot undo: this step needs the Case Setup files written again, and 0/U changed \
-         outside StokesFOAM since it last wrote it."
+         outside ORION since it last wrote it."
     );
     assert!(banner
         .next_action
@@ -8955,7 +8936,7 @@ fn test_issue_53_log_panel_shows_the_app_log() {
     let wanted: Vec<&str> = lines.iter().map(String::as_str).collect();
     let output = frames_until_visible(&ctx, &mut app, &wanted);
     assert!(rect_of(&output, &lines[0]).min.y < rect_of(&output, &lines[1]).min.y);
-    assert!(!painted(&output, "StokesFOAM log output appears here."));
+    assert!(!painted(&output, "ORION log output appears here."));
 }
 
 /// Issue #53 — Given the New Project dialog was cancelled after "Create" with an empty name
@@ -9006,7 +8987,7 @@ fn test_issue_53_view_reset_layout_restores_the_panels() {
     let ctx = egui::Context::default();
     app.active_tab = 0;
     frame(&ctx, &mut app, vec![]);
-    let default_tabs = |app: &StokesFoamApp| -> Vec<String> {
+    let default_tabs = |app: &OrionApp| -> Vec<String> {
         app.dock_state
             .iter_all_tabs()
             .map(|(_, tab)| tab.clone())
@@ -9046,7 +9027,7 @@ fn test_issue_49_geometry_mesh_and_core_count_edits_are_recorded_in_order() {
     let stl = dir.join("cube.stl");
     std::fs::write(&stl, closed_cube_stl()).unwrap();
     let ctx = egui::Context::default();
-    let settle = |ctx: &egui::Context, app: &mut StokesFoamApp| {
+    let settle = |ctx: &egui::Context, app: &mut OrionApp| {
         app.clock_offset += Duration::from_secs(1);
         frame(ctx, app, vec![]);
     };
@@ -9203,8 +9184,8 @@ fn test_issue_100_s02_box_bounds_follow_a_moved_or_resized_s01_box() {
 /// on every frame while it still runs (each detection here takes `DETECTION_DELAY`).
 fn frames_while_detecting(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
-    mut during: impl FnMut(&StokesFoamApp, &egui::FullOutput),
+    app: &mut OrionApp,
+    mut during: impl FnMut(&OrionApp, &egui::FullOutput),
 ) -> egui::FullOutput {
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     let mut busy_frames = 0;
@@ -9399,7 +9380,7 @@ fn test_issue_98_refusal_waits_for_a_probe_that_finishes_later() {
         &ctx,
         &mut app,
         &[
-            "StokesFOAM is still looking for OpenFOAM installations in WSL2.",
+            "ORION is still looking for OpenFOAM installations in WSL2.",
             "Open Settings",
         ],
     );
@@ -9514,7 +9495,7 @@ fn test_issue_125_both_refusals_cleared_leaves_no_pending_run_focus() {
 }
 
 /// Presses and releases the pointer at `pos` over three frames (the click lands in the last).
-fn press_and_release_at(ctx: &egui::Context, app: &mut StokesFoamApp, pos: egui::Pos2) {
+fn press_and_release_at(ctx: &egui::Context, app: &mut OrionApp, pos: egui::Pos2) {
     frame(ctx, app, vec![egui::Event::PointerMoved(pos)]);
     frame(ctx, app, vec![pointer(pos, true)]);
     frame(ctx, app, vec![pointer(pos, false)]);
@@ -9839,7 +9820,7 @@ fn recorded_state_edits(dir: &Path, name: &str) -> Vec<(String, String, String)>
 }
 
 /// The project state as the project file on disk holds it now (what a crash would leave).
-fn saved_project_state(app: &mut StokesFoamApp, dir: &Path, name: &str) -> ProjectState {
+fn saved_project_state(app: &mut OrionApp, dir: &Path, name: &str) -> ProjectState {
     app.writer.flush();
     project_store::autosave::load_stamped::<ProjectState>(&project_path(dir, name))
         .expect("the project file")
@@ -10197,7 +10178,7 @@ fn test_issue_125_box_sizing_note_explains_a_zero_upstream_box() {
 /// vertically is a defect too), and records every clipped text under `label`.
 fn probe_clipping(
     ctx: &egui::Context,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     label: &str,
     expect: &str,
     problems: &mut Vec<String>,
@@ -10443,7 +10424,7 @@ fn test_issue_125_clip_probe_catches_a_deliberately_clipped_label() {
 
 /// Opens Help > About the way the native menu does: a click delivered outside any frame, handled
 /// by the next one.
-fn open_about(ctx: &egui::Context, app: &mut StokesFoamApp) -> egui::FullOutput {
+fn open_about(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
     let id = app.native_menu.about_id.clone();
     app.menu_event_sender.send(muda::MenuEvent { id }).unwrap();
     frame(ctx, app, vec![]);
@@ -10452,19 +10433,19 @@ fn open_about(ctx: &egui::Context, app: &mut StokesFoamApp) -> egui::FullOutput 
 }
 
 const ABOUT_LICENCE_LINE: &str =
-    "StokesFOAM runs OpenFOAM, which is licensed under the GNU General Public License, version 3 \
+    "ORION runs OpenFOAM, which is licensed under the GNU General Public License, version 3 \
      or later (GPL-3.0-or-later).";
 const ABOUT_TRADEMARK_LINE: &str = "OpenFOAM® is a registered trademark of OpenCFD Ltd.";
 const ABOUT_SEPARATE_LINE: &str =
-    "OpenFOAM runs as a separate program that StokesFOAM starts; it is not linked into \
-     StokesFOAM.";
+    "OpenFOAM runs as a separate program that ORION starts; it is not linked into \
+     ORION.";
 const ABOUT_NOT_ENDORSED_LINE: &str =
-    "StokesFOAM is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation.";
+    "ORION is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation.";
 
 /// TOR-01-6mzIe5M (INT-20, issue #52 and the GPL "or later" follow-up; Change Record
 /// CR-LJln8Kn replaced the earlier wording) — Given the application is open, When the user chooses Help > About, Then the
 /// dialog names OpenFOAM and its licence (the GPL, version 3 or later), states that OpenFOAM
-/// runs as a separate program and is not linked into StokesFOAM, and states that StokesFOAM is
+/// runs as a separate program and is not linked into ORION, and states that ORION is
 /// not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation — and says whose
 /// trademark OpenFOAM is — all of it readable (none clipped) in the 1024 x 768 minimum window,
 /// next to the version it showed before (TOR-01-uC0G9EH).
@@ -10475,7 +10456,7 @@ fn test_tor_01_6mzie5m_about_names_the_openfoam_licence_separate_program_and_no_
     frame(&ctx, &mut app, vec![]);
     let output = open_about(&ctx, &mut app);
     for line in [
-        "About StokesFOAM",
+        "About ORION",
         &about_dialog_version_text(),
         ABOUT_LICENCE_LINE,
         ABOUT_SEPARATE_LINE,
@@ -10533,7 +10514,7 @@ fn test_issue_52_about_takes_focus_and_escape_closes_it() {
     );
     assert!(!app.show_about, "Escape closed it");
     let output = frame(&ctx, &mut app, vec![]);
-    assert!(!painted(&output, "About StokesFOAM"));
+    assert!(!painted(&output, "About ORION"));
 
     let output = open_about(&ctx, &mut app);
     click(&ctx, &mut app, &output, "Close");
@@ -10807,7 +10788,7 @@ fn test_issue_149_new_project_dialog_refuses_a_name_with_leftover_files() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Issue #149 — Given project "Gamma" is open in another StokesFOAM window (its lock is held),
+/// Issue #149 — Given project "Gamma" is open in another ORION window (its lock is held),
 /// When this window opens it — File > Open, or a relaunch that reopens its last project — Then it
 /// is refused with a named error and nothing changes: the window's own project stays open and
 /// locked, no recovery is offered for a project that is not stale, and Gamma's file is not
@@ -10847,7 +10828,7 @@ fn test_issue_149_a_project_open_in_another_window_is_not_opened() {
         banner
             .problem
             .contains("Could not open project 'Gamma Study'")
-            && banner.problem.contains("open in another StokesFOAM window"),
+            && banner.problem.contains("open in another ORION window"),
         "{}",
         banner.problem
     );
@@ -10872,7 +10853,7 @@ fn test_issue_149_a_project_open_in_another_window_is_not_opened() {
     assert!(relaunched
         .project_banner
         .as_ref()
-        .is_some_and(|b| b.problem.contains("open in another StokesFOAM window")));
+        .is_some_and(|b| b.problem.contains("open in another ORION window")));
     drop(relaunched);
 
     // The other window lets go: it opens, and the lock is now this window's.
@@ -11097,7 +11078,7 @@ use crate::screens::general_settings::{
 };
 
 /// Opens Settings > OpenFOAM, then Settings > General through its "General settings…" button.
-fn open_general_settings(ctx: &egui::Context, app: &mut StokesFoamApp) -> egui::FullOutput {
+fn open_general_settings(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
     app.openfoam.open_screen(None);
     let output = shown(
         ctx,
@@ -11161,7 +11142,7 @@ fn visuals_are(ctx: &egui::Context, mode: Mode) -> bool {
 /// What eframe does when Windows changes its dark/light setting: it stores the new system theme
 /// (`frame.info().system_theme`, which the app reads through `note_system_theme`) and resets the
 /// context's visuals to plain egui's.
-fn windows_switches_to(ctx: &egui::Context, app: &mut StokesFoamApp, theme: eframe::Theme) {
+fn windows_switches_to(ctx: &egui::Context, app: &mut OrionApp, theme: eframe::Theme) {
     app.note_system_theme(Some(theme));
     ctx.set_visuals(theme.egui_visuals());
 }
@@ -11575,7 +11556,7 @@ fn test_issue_73_general_settings_is_a_modal_dialog_that_pairs_with_settings_ope
 fn project_with_unwritable_history(
     dir: &Path,
     name: &str,
-) -> (StokesFoamApp, egui::Context, PathBuf, PathBuf) {
+) -> (OrionApp, egui::Context, PathBuf, PathBuf) {
     let file = project_file_path(dir, name);
     let log = change_history::history_path(dir, name);
     let mut app = test_app();
@@ -11756,7 +11737,7 @@ fn test_issue_149_a_crash_during_a_history_hold_is_recoverable_from_the_segments
 
 /// Opens "Alpha Study" with its change history unwritable and two edits queued (a Case Setup
 /// field and a domain value), ready for a switch to be refused.
-fn alpha_with_edits_that_cannot_be_logged(dir: &Path) -> (StokesFoamApp, egui::Context, PathBuf) {
+fn alpha_with_edits_that_cannot_be_logged(dir: &Path) -> (OrionApp, egui::Context, PathBuf) {
     let alpha = "Alpha Study";
     let mut app = test_app();
     app.geometry.project_dir = dir.to_path_buf();
@@ -12010,7 +11991,7 @@ fn test_issue_149_a_refused_new_project_names_a_file_it_could_not_remove() {
     assert_eq!(app.open_project_name.as_deref(), Some(alpha), "refused");
     let banner = app.project_banner.clone().expect("a named refusal");
     assert!(
-        banner.next_action.contains("Beta Study.stokesfoam.json")
+        banner.next_action.contains("Beta Study.orion.json")
             && banner.next_action.contains("could not be removed")
             && !banner.next_action.contains("Nothing was changed"),
         "{}",
@@ -12393,7 +12374,7 @@ fn test_issue_149_another_banner_cannot_hide_the_hold_strip() {
 use egui_dock::{Node, Split, TabInsert};
 
 /// Where each panel of the Geometry Workspace's dock is drawn: its leaf's rectangle, by panel.
-fn dock_rects(app: &StokesFoamApp) -> std::collections::BTreeMap<String, egui::Rect> {
+fn dock_rects(app: &OrionApp) -> std::collections::BTreeMap<String, egui::Rect> {
     app.dock_state
         .iter_all_tabs()
         .map(|((surface, node), tab)| {
@@ -12406,13 +12387,13 @@ fn dock_rects(app: &StokesFoamApp) -> std::collections::BTreeMap<String, egui::R
 }
 
 /// Which panels share a leaf (as tabs), as sorted groups, in the order they are in the leaf.
-fn dock_groups(app: &StokesFoamApp) -> Vec<Vec<String>> {
+fn dock_groups(app: &OrionApp) -> Vec<Vec<String>> {
     dock_groups_of(&app.dock_state)
 }
 
 /// Sets a separator to `fraction`: the `index`-th in tree order, counting round to the first
 /// when the layout has fewer (tabbing panels together removes separators).
-fn set_separator(app: &mut StokesFoamApp, index: usize, fraction: f32) {
+fn set_separator(app: &mut OrionApp, index: usize, fraction: f32) {
     let count = app
         .dock_state
         .main_surface()
@@ -12433,7 +12414,7 @@ fn set_separator(app: &mut StokesFoamApp, index: usize, fraction: f32) {
     }
 }
 
-fn move_panel(app: &mut StokesFoamApp, panel: &str, to: &str, how: TabInsert) {
+fn move_panel(app: &mut OrionApp, panel: &str, to: &str, how: TabInsert) {
     let from = app
         .dock_state
         .find_tab(&panel.to_string())
@@ -12461,7 +12442,7 @@ fn test_tor_01_2br2jlj_the_dock_layout_is_restored_within_a_pixel() {
     let default_rects = dock_rects(&app);
     let default_groups = dock_groups(&app);
 
-    let settle = |ctx: &egui::Context, app: &mut StokesFoamApp| {
+    let settle = |ctx: &egui::Context, app: &mut OrionApp| {
         frame(ctx, app, vec![]);
         frame(ctx, app, vec![]);
     };
@@ -12550,7 +12531,7 @@ fn test_issue_124_an_unusable_saved_layout_gives_the_default_layout() {
         ),
         ("a number", Some(serde_json::json!(7))),
     ] {
-        let app = StokesFoamApp::from_persisted(
+        let app = OrionApp::from_persisted(
             PersistedState {
                 layout: saved,
                 ..PersistedState::default()
@@ -12617,7 +12598,7 @@ fn dock_groups_of(layout: &DockState<String>) -> Vec<Vec<String>> {
     groups
 }
 
-fn settle_frames(ctx: &egui::Context, app: &mut StokesFoamApp, n: usize) {
+fn settle_frames(ctx: &egui::Context, app: &mut OrionApp, n: usize) {
     for _ in 0..n {
         frame(ctx, app, vec![]);
     }
@@ -12673,7 +12654,7 @@ fn test_issue_124_a_relaunch_at_another_window_size_keeps_the_fractions() {
     set_separator(&mut app, 0, 0.6);
     set_separator(&mut app, 1, 0.3);
     settle_frames(&ctx, &mut app, 3);
-    let fractions = |app: &StokesFoamApp| -> Vec<f32> {
+    let fractions = |app: &OrionApp| -> Vec<f32> {
         app.dock_state
             .main_surface()
             .iter()
@@ -12737,7 +12718,7 @@ fn test_issue_124_an_undrawn_layout_loads_and_an_out_of_range_active_tab_does_no
 
 /// A dock app on the Geometry tab with a cube imported (so the preview, the box-select
 /// surface, is painted), settled for a few frames.
-fn dock_app(label: &str) -> (PathBuf, StokesFoamApp, egui::Context) {
+fn dock_app(label: &str) -> (PathBuf, OrionApp, egui::Context) {
     let dir = unique_dir(label);
     let mut app = test_app();
     project_in(&mut app, &dir, "Edge Study", crate::project::Units::Meters);
@@ -12753,13 +12734,13 @@ fn dock_app(label: &str) -> (PathBuf, StokesFoamApp, egui::Context) {
 }
 
 /// The rectangle a dock panel was laid out in.
-fn dock_panel(app: &StokesFoamApp, panel: &str) -> egui::Rect {
+fn dock_panel(app: &OrionApp, panel: &str) -> egui::Rect {
     let (surface, node, _) = app.dock_state.find_tab(&panel.to_string()).unwrap();
     app.dock_state[surface][node].rect().expect("laid out")
 }
 
 /// Every split fraction of the dock, in tree order.
-fn dock_fractions(app: &StokesFoamApp) -> Vec<f32> {
+fn dock_fractions(app: &OrionApp) -> Vec<f32> {
     use egui_dock::Node;
     app.dock_state
         .main_surface()
@@ -12772,7 +12753,7 @@ fn dock_fractions(app: &StokesFoamApp) -> Vec<f32> {
 }
 
 /// Sets the dock's split fractions (tree order) and lays out again.
-fn set_dock_fractions(app: &mut StokesFoamApp, ctx: &egui::Context, values: &[f32]) {
+fn set_dock_fractions(app: &mut OrionApp, ctx: &egui::Context, values: &[f32]) {
     use egui_dock::Node;
     let mut values = values.iter();
     for node in app.dock_state.main_surface_mut().iter_mut() {
@@ -12787,7 +12768,7 @@ fn set_dock_fractions(app: &mut StokesFoamApp, ctx: &egui::Context, values: &[f3
 
 /// The three gutters of the Geometry dock as `(name, centre, along-x)`: Model Tree | Viewport,
 /// Viewport | Properties, and Viewport / Log.
-fn dock_gutters(app: &StokesFoamApp) -> Vec<(&'static str, egui::Pos2, bool)> {
+fn dock_gutters(app: &OrionApp) -> Vec<(&'static str, egui::Pos2, bool)> {
     let tree = dock_panel(app, "Model Tree");
     let viewport = dock_panel(app, "3D Viewport");
     let properties = dock_panel(app, "Properties");
@@ -12815,7 +12796,7 @@ fn dock_gutters(app: &StokesFoamApp) -> Vec<(&'static str, egui::Pos2, bool)> {
 }
 
 /// Presses at `from`, drags to `to` in steps, releases there, and lets the layout settle.
-fn drag(ctx: &egui::Context, app: &mut StokesFoamApp, from: egui::Pos2, to: egui::Pos2) {
+fn drag(ctx: &egui::Context, app: &mut OrionApp, from: egui::Pos2, to: egui::Pos2) {
     frame(ctx, app, vec![egui::Event::PointerMoved(from)]);
     frame(ctx, app, vec![pointer(from, true)]);
     for step in 1..=4 {
@@ -13222,10 +13203,7 @@ fn test_issue_149_clear_leftovers_refuses_a_project_open_in_a_window() {
     let log = change_history::history_path(&dir, name);
     assert!(log.exists());
     let problem = crate::project::clear_leftovers(&dir, name).unwrap_err();
-    assert!(
-        problem.contains("is open in a StokesFOAM window"),
-        "{problem}"
-    );
+    assert!(problem.contains("is open in a ORION window"), "{problem}");
     assert!(log.exists(), "the open project's history was not deleted");
     eframe::App::on_exit(&mut app, None);
     drop(app);
@@ -13365,7 +13343,7 @@ pub(crate) fn populated_persisted_state_json() -> serde_json::Value {
 
 /// One frame with `modifiers` held, as a person holds Shift or Ctrl while pressing a key.
 fn step_with(
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     ctx: &egui::Context,
     modifiers: egui::Modifiers,
     events: Vec<egui::Event>,
@@ -13381,7 +13359,7 @@ fn step_with(
 }
 
 /// Which of the dock's three gutters (`dock_gutters` order) the focus is on, if any.
-fn focused_gutter(app: &StokesFoamApp, ctx: &egui::Context) -> Option<usize> {
+fn focused_gutter(app: &OrionApp, ctx: &egui::Context) -> Option<usize> {
     let rect = focused_rect(ctx)?;
     dock_gutters(app)
         .iter()
@@ -13391,7 +13369,7 @@ fn focused_gutter(app: &StokesFoamApp, ctx: &egui::Context) -> Option<usize> {
 /// Presses Tab (or Shift+Tab) until the focus is on a gutter; the gutters visited on the way, and
 /// whether every gutter was reached before the walk ended (focus gone) or `limit` presses.
 fn tab_walk_gutters(
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     ctx: &egui::Context,
     backwards: bool,
     limit: usize,
@@ -13588,7 +13566,7 @@ fn test_issue_177_the_focused_gutter_is_visibly_marked() {
 /// focused and ending where focus leaves the screen (nothing focused again): their rectangles.
 /// `limit` stops a walk that never ends.
 fn walk_the_tab_order(
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     ctx: &egui::Context,
     backwards: bool,
     limit: usize,
@@ -13626,7 +13604,7 @@ fn walk_the_tab_order(
 /// after it to the backward walk only.
 fn assert_the_tab_order_is_whole(
     label: &str,
-    app: &mut StokesFoamApp,
+    app: &mut OrionApp,
     ctx: &egui::Context,
     min_stops: usize,
 ) {
@@ -14364,19 +14342,14 @@ fn test_prj08_project_tree_items_and_every_menu_entry_work() {
 
 /// PRJ-01: moves `s04_app`'s case into the project's own case folder (what loading the
 /// project opens on every launch) and points the app at it.
-fn use_project_case_folder(
-    app: &mut StokesFoamApp,
-    dir: &Path,
-    name: &str,
-    case_dir: &Path,
-) -> PathBuf {
+fn use_project_case_folder(app: &mut OrionApp, dir: &Path, name: &str, case_dir: &Path) -> PathBuf {
     let own = crate::project::case_dir(dir, name);
     std::fs::rename(case_dir, &own).unwrap();
     app.mesh.case_dir = own.clone();
     own
 }
 
-/// REL-11: Given a solve running when StokesFOAM closes, the solver is left running (the Run
+/// REL-11: Given a solve running when ORION closes, the solver is left running (the Run
 /// History records its process); When the app starts again and the project opens, Then it
 /// reconnects at once, Run & Monitor shows the run, every residual sample is rebuilt from the
 /// solver's log (no gap) and the same Run History row carries on to the run's end.
@@ -14616,7 +14589,7 @@ fn test_destructive_solve_asks_before_overwriting_hand_edited_case_files() {
     .unwrap();
     app.mesh.case_dir = case_dir.clone();
     app.mesh.override_recorded = true;
-    let set_up = |app: &mut StokesFoamApp| {
+    let set_up = |app: &mut OrionApp| {
         app.case_setup.start(
             SolverFamily::SteadyIncompressibleRans,
             &[
@@ -14662,7 +14635,7 @@ fn test_destructive_solve_asks_before_overwriting_hand_edited_case_files() {
     assert_eq!(app.case_setup.overwrite_confirm, Some(vec!["0/U"]));
     assert!(text_list(&output)
         .iter()
-        .any(|t| t.contains("0/U changed outside StokesFOAM")));
+        .any(|t| t.contains("0/U changed outside ORION")));
     assert!(!app.case_setup.solved);
     assert_eq!(
         std::fs::read_to_string(case_dir.join("0/U")).unwrap(),
@@ -14702,9 +14675,9 @@ fn test_destructive_solve_asks_before_overwriting_hand_edited_case_files() {
 fn test_arc_06_stub_backend_by_setting_runs_the_case() {
     use crate::cli::Cli;
     use clap::Parser;
-    let cli = Cli::try_parse_from(["stokesfoam", "--backend", "stub"]).unwrap();
+    let cli = Cli::try_parse_from(["orion", "--backend", "stub"]).unwrap();
     assert_eq!(cli.backend, ExecutionBackend::Stub);
-    let cli = Cli::try_parse_from(["stokesfoam"]).unwrap();
+    let cli = Cli::try_parse_from(["orion"]).unwrap();
     assert_eq!(cli.backend, ExecutionBackend::Wsl2, "WSL2 by default");
 
     let (_dir, _name, _case_dir, mut app, ctx) = s04_app("arc06-stub");
@@ -14809,7 +14782,7 @@ fn saved_downstream(dir: &Path, name: &str) -> f64 {
 }
 
 /// Presses Ctrl+S as one real keyboard frame.
-fn press_save_keys(ctx: &egui::Context, app: &mut StokesFoamApp) {
+fn press_save_keys(ctx: &egui::Context, app: &mut OrionApp) {
     let size = WINDOW_SIZE.with(|s| s.get());
     let mut input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
@@ -15016,8 +14989,8 @@ fn test_tor_08_fgp7jsf_autosave_writes_only_unsaved_changes_and_never_the_projec
 }
 
 /// Runs a Save As to `new_name` in `dir` to its end.
-fn save_as_to(app: &mut StokesFoamApp, dir: &Path, new_name: &str) {
-    let picked = dir.join(format!("{new_name}.stokesfoam.json"));
+fn save_as_to(app: &mut OrionApp, dir: &Path, new_name: &str) {
+    let picked = dir.join(format!("{new_name}.orion.json"));
     app.save_as_dialog = Box::new(move |_| Some(picked.clone()));
     app.start_save_as();
     let start = Instant::now();
@@ -15112,7 +15085,7 @@ fn test_tor_08_ikpl4la_save_as_copies_the_project_and_switches_to_it() {
 }
 
 /// The on-screen rect of the dock leaf holding `panel` after the last frame.
-fn panel_rect(app: &StokesFoamApp, panel: &str) -> egui::Rect {
+fn panel_rect(app: &OrionApp, panel: &str) -> egui::Rect {
     app.dock_state
         .main_surface()
         .iter()
@@ -15435,4 +15408,39 @@ fn test_uix_31_icons_use_one_stroke_width() {
     }
     assert!(!widths.is_empty());
     assert!(widths.iter().all(|w| *w == ICON_STROKE), "{widths:?}");
+}
+
+// ---- The rename to ORION: a project StokesFOAM saved still opens ------------------------------
+
+/// A project saved before the rename (`<name>.stokesfoam.json`) opens from File > Open Project:
+/// its file is renamed to `<name>.orion.json`, its state is restored, and later saves go to the
+/// new file.
+#[test]
+fn test_orion_rename_opens_a_stokesfoam_project() {
+    let dir = unique_dir("orion-rename-legacy-open");
+    let name = "Legacy Wing";
+    let new_file = project_file_path(&dir, name);
+    let old_file = project_store::project_file::legacy_project_file_path(&dir, name);
+    {
+        let mut app = test_app();
+        app.geometry.project_dir = dir.clone();
+        open_test_project(&mut app, &dir, name);
+        app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 17.0);
+        assert!(app.save_project());
+        app.writer.flush();
+        eframe::App::on_exit(&mut app, None);
+    }
+    std::fs::rename(&new_file, &old_file).unwrap();
+
+    let mut app = test_app();
+    app.open_project_file(&old_file);
+    assert!(app.project_banner.is_none(), "{:?}", app.project_banner);
+    assert_eq!(app.open_project_name.as_deref(), Some(name));
+    assert_eq!(app.geometry.domain.downstream_chords, 17.0);
+    assert!(new_file.is_file(), "renamed to the ORION name");
+    assert!(!old_file.exists(), "the old name is gone");
+    assert!(project_store::lock::is_held(&new_file).unwrap());
+    eframe::App::on_exit(&mut app, None);
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -91,7 +91,7 @@ pub struct Project {
     pub units: Units,
 }
 
-/// Writes `<dir>/<name>.stokesfoam.json` and returns its path. Never replaces an existing
+/// Writes `<dir>/<name>.orion.json` and returns its path. Never replaces an existing
 /// project file (issue #138): a name already used in `dir` — compared as the file system does,
 /// so `alpha` and `Alpha` collide on Windows — is an `AlreadyExists` error, and the existing
 /// file is left exactly as it is.
@@ -107,7 +107,7 @@ pub fn create(dir: &Path, name: &str, units: Units) -> std::io::Result<PathBuf> 
         name: name.to_string(),
         units,
     };
-    let path = dir.join(format!("{name}.stokesfoam.json"));
+    let path = dir.join(format!("{name}.orion.json"));
     let already_exists = || {
         std::io::Error::new(
             std::io::ErrorKind::AlreadyExists,
@@ -165,9 +165,9 @@ pub fn case_dir(dir: &Path, name: &str) -> PathBuf {
 }
 
 /// The case folder used before any project is open: in the temp folder, but one per process,
-/// so two StokesFOAM windows never write into the same case.
+/// so two ORION windows never write into the same case.
 pub fn unsaved_case_dir() -> PathBuf {
-    std::env::temp_dir().join(format!("stokesfoam-case-{}", std::process::id()))
+    std::env::temp_dir().join(format!("orion-case-{}", std::process::id()))
 }
 
 /// Issue #149: the files keyed on project `name` that already sit in `dir` — what an earlier
@@ -180,10 +180,10 @@ pub fn leftover_files(dir: &Path, name: &str) -> Vec<PathBuf> {
     }
     let name = name.trim();
     // A project that exists owns its files: they are not leftovers.
-    if dir.join(format!("{name}.stokesfoam.json")).exists() {
+    if project_store::project_file::project_exists(dir, name) {
         return Vec::new();
     }
-    let project_file = dir.join(format!("{name}.stokesfoam.json"));
+    let project_file = dir.join(format!("{name}.orion.json"));
     [
         project_store::lock::lock_path(&project_file),
         segment_path(dir, name, Generation::A),
@@ -233,17 +233,17 @@ pub fn clear_leftovers(dir: &Path, name: &str) -> Result<usize, String> {
         ));
     }
     let name = name.trim();
-    if dir.join(format!("{name}.stokesfoam.json")).exists() {
+    if project_store::project_file::project_exists(dir, name) {
         return Err(format!(
             "a project named '{name}' exists in this folder, so its files are not leftovers"
         ));
     }
     // A project open in any window — this one or another — holds its lock: its files are in use.
-    match project_store::lock::is_held(&dir.join(format!("{name}.stokesfoam.json"))) {
+    match project_store::lock::is_held(&dir.join(format!("{name}.orion.json"))) {
         Ok(false) => {}
         Ok(true) => {
             return Err(format!(
-                "'{name}' is open in a StokesFOAM window; close it there before clearing its files"
+                "'{name}' is open in a ORION window; close it there before clearing its files"
             ))
         }
         Err(e) => {
@@ -284,15 +284,12 @@ mod tests {
     /// round-trip the name and unit system.
     #[test]
     fn test_create_writes_project_file_with_name_and_units() {
-        let dir = std::env::temp_dir().join(format!("stokesfoam-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
 
         let path = create(&dir, "External Aero Study", Units::Millimeters).unwrap();
         assert!(path.exists());
-        assert_eq!(
-            path.file_name().unwrap(),
-            "External Aero Study.stokesfoam.json"
-        );
+        assert_eq!(path.file_name().unwrap(), "External Aero Study.orion.json");
 
         let contents = std::fs::read_to_string(&path).unwrap();
         let project: Project = serde_json::from_str(&contents).unwrap();
@@ -307,7 +304,7 @@ mod tests {
     /// a name that differs only in case, which is the same file on Windows.
     #[test]
     fn test_issue_138_create_never_overwrites_an_existing_project() {
-        let dir = std::env::temp_dir().join(format!("stokesfoam-test-138-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-test-138-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = create(&dir, "Keep Me", Units::Meters).unwrap();
@@ -344,8 +341,7 @@ mod tests {
     /// by a temp-file rename let several of them "succeed", the last one replacing the rest).
     #[test]
     fn test_issue_149_create_is_exclusive_under_a_race() {
-        let dir =
-            std::env::temp_dir().join(format!("stokesfoam-test-149-race-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-test-149-race-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         for round in 0..20 {
@@ -372,7 +368,7 @@ mod tests {
                 );
             }
             let stored: Project = serde_json::from_str(
-                &std::fs::read_to_string(dir.join(format!("{name}.stokesfoam.json"))).unwrap(),
+                &std::fs::read_to_string(dir.join(format!("{name}.orion.json"))).unwrap(),
             )
             .unwrap();
             assert_eq!(
@@ -390,12 +386,11 @@ mod tests {
     #[test]
     fn test_issue_149_create_refuses_a_name_with_leftover_files() {
         use project_store::autosave::{segment_path, Generation};
-        let dir =
-            std::env::temp_dir().join(format!("stokesfoam-test-149-left-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-test-149-left-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let name = "Left Behind";
-        let project_file = dir.join(format!("{name}.stokesfoam.json"));
+        let project_file = dir.join(format!("{name}.orion.json"));
         let leftovers = [
             (project_store::lock::lock_path(&project_file), "lock file"),
             (segment_path(&dir, name, Generation::B), "recovery data"),
@@ -445,7 +440,7 @@ mod tests {
         assert!(before >= leftovers.len(), "{before}");
         let problem = clear_leftovers(&dir, name).unwrap_err();
         assert!(
-            problem.contains("is open in a StokesFOAM window")
+            problem.contains("is open in a ORION window")
                 && !problem.contains(&*dir.to_string_lossy()),
             "{problem}"
         );
@@ -464,7 +459,7 @@ mod tests {
 
     #[test]
     fn test_create_rejects_path_traversal_names() {
-        let dir = std::env::temp_dir().join(format!("stokesfoam-test-trav-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-test-trav-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         for bad in ["..\\escape", "../escape", "a:b", ".."] {
             assert!(
@@ -511,6 +506,6 @@ mod tests {
         assert_ne!(wing, duct);
         assert_eq!(wing, dir.join("wing.case"));
         assert_eq!(duct, dir.join("duct.case"));
-        assert!(unsaved_case_dir().ends_with(format!("stokesfoam-case-{}", std::process::id())));
+        assert!(unsaved_case_dir().ends_with(format!("orion-case-{}", std::process::id())));
     }
 }

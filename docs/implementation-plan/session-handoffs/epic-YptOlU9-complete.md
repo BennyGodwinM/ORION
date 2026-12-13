@@ -22,7 +22,7 @@ The Run & Monitoring screen (S-04) starts the solver under WSL2 (case path trans
 path), plots residuals live on every iteration on any tab, stops a run by killing the Linux
 solver and leaving it resumable, marks convergence and opens Post-Processing, names the real
 cause of a failure with a working Retry, and lists every interactive and headless run in one
-Run History with its own log. `stokesfoam run-script <sweep> --headless` (alias `--headless`)
+Run History with its own log. `orion run-script <sweep> --headless` (alias `--headless`)
 generates one variant per parameter combination with the parameters applied, runs them under a
 concurrency limit, and keeps stdout for results and stderr for diagnostics.
 

@@ -1,7 +1,7 @@
 ## What Was Built
 
 The Rust workspace (`crates/app`, `crates/wsl2-bridge`, `crates/stub-backend`), a working
-`stokesfoam` binary with `--version`/`--help`/exit codes and a `run-script --headless` CLI entry
+`orion` binary with `--version`/`--help`/exit codes and a `run-script --headless` CLI entry
 point, a native-Windows GUI (`egui`/`eframe`/`wgpu`, `egui_dock` docking layout, `muda` native
 menu bar, `rfd` native file dialogs), a theme-token system with WCAG-passing contrast in both
 themes, and the Geometry Workspace (S-01) reference screen proving every baseline UX and
@@ -111,7 +111,7 @@ not deviations; they are unmet-as-written and recorded above.)
 - **Lint:** PASS — `cargo clippy --workspace --all-targets -- -D warnings`
 - **Format:** PASS — `cargo fmt --all -- --check`
 - **Tests:** PASS — `cargo test --workspace` (39/39 passed across all crates)
-- **Run the tool:** PASS — `./target/release/stokesfoam.exe --version` → `stokesfoam v0.1.0`, exit 0
+- **Run the tool:** PASS — `./target/release/orion.exe --version` → `orion v0.1.0`, exit 0
 - **TOR-ID traceability grep (`crates/`):** PASS — every one of the 22 anchors found
 - **stub/todo/placeholder marker scan:** PASS — every hit is an intentional reference to the
   designed `stub-backend` crate or the already-recorded deferral, none unrecorded

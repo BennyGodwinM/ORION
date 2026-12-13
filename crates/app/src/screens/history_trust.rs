@@ -128,7 +128,7 @@ impl Default for HistoryTrust {
             state: ScreenState::Empty,
             error: None,
             log: ChangeLog::new(),
-            project_dir: std::env::temp_dir().join("stokesfoam-case"),
+            project_dir: std::env::temp_dir().join("orion-case"),
             project_name: "untitled".to_string(),
             conflict_dialog: None,
             confirm_suppress_dialog: None,
@@ -730,7 +730,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-history-trust-test-{label}-{}-{n}",
+            "orion-history-trust-test-{label}-{}-{n}",
             std::process::id()
         ))
     }

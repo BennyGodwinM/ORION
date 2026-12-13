@@ -3,7 +3,7 @@
 Date: 2026-11-22. Backend: real WSL2 `Ubuntu`, OpenFOAM v2406
 (`/usr/lib/openfoam/openfoam2406/etc/bashrc`) and OpenFOAM 11 (`/opt/openfoam11/etc/bashrc`).
 Case: the wing box reference case (`docs/requirements/fixtures/wing-box.md`), written by
-StokesFOAM's own `case_writer::write_case` and run by its own `runner::run_mesh_sequence`. Nothing
+ORION's own `case_writer::write_case` and run by its own `runner::run_mesh_sequence`. Nothing
 is mocked.
 
 Suite: `crates/meshing/tests/real_solver_wing_box.rs`
@@ -12,7 +12,7 @@ Suite: `crates/meshing/tests/real_solver_wing_box.rs`
 cargo test -p meshing --test real_solver_wing_box -- --ignored --test-threads=1 --nocapture
 ```
 
-Scratch cases: `target/real-solver/<version>/<test>/` (each keeps its `stokesfoam-mesh.log`).
+Scratch cases: `target/real-solver/<version>/<test>/` (each keeps its `orion-mesh.log`).
 
 ## Results
 
@@ -60,7 +60,7 @@ Scratch cases: `target/real-solver/<version>/<test>/` (each keeps its `stokesfoa
 ## On-screen check (release build, real v2406, 7 cores)
 
 The app ran with `TEMP`/`TMP` set to a private scratch folder, so its default case folder was
-not the shared `%TEMP%\stokesfoam-case`. Steps: New Project "Wing Box 55" (mm); import
+not the shared `%TEMP%\orion-case`. Steps: New Project "Wing Box 55" (mm); import
 `wing-box-1000x100x200mm.stl` (12 triangles, 0 open-edge loops); box-select all 12 faces and
 name them `wing`; material point (-5000, 50, 100) mm; open the Mesh tab.
 

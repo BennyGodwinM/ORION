@@ -384,6 +384,11 @@ pub struct ForcesSettings {
 /// user entered; a case written before Epic KkBQccl lacks it, and its `rhoInf 1` meant
 /// per-unit-density values.
 pub const DENSITY_MARKER: &str =
+    "// ORION: rhoInf is the freestream density entered in Case Setup (kg/m^3)";
+
+/// `DENSITY_MARKER` as cases written before the rename to ORION (StokesFOAM) carry it: means
+/// the same, so such a case's forces are still read in N and N·m.
+pub const LEGACY_DENSITY_MARKER: &str =
     "// StokesFOAM: rhoInf is the freestream density entered in Case Setup (kg/m^3)";
 
 /// TOR-05-iCIHWPF: the drag direction, lift direction, and pitch axis the case's `forceCoeffs1`
@@ -465,8 +470,9 @@ pub fn read_forces_settings(
     let mut settings: Option<(String, ForcesSettings)> = None;
     for patch in wall_patches {
         let name = format!("{patch}_forces");
-        let density_from_case_setup =
-            dict_block(&raw, &name).is_some_and(|body| body.contains(DENSITY_MARKER));
+        let density_from_case_setup = dict_block(&raw, &name).is_some_and(|body| {
+            body.contains(DENSITY_MARKER) || body.contains(LEGACY_DENSITY_MARKER)
+        });
         let body = dict_block(&text, &name).ok_or_else(|| {
             format!(
                 "system/controlDict has no {name} function object, so the centre the moments \
@@ -652,7 +658,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-forces-reader-test-{label}-{}-{n}",
+            "orion-forces-reader-test-{label}-{}-{n}",
             std::process::id()
         ))
     }

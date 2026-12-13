@@ -124,7 +124,7 @@ None — all 9 TORs are buildable and verified against the stub backend, as scop
 - **Tests:** PASS — 230 tests across the workspace (app lib 93, app integration-test binaries 6+9,
   case-writer 11, geometry 34, meshing 18, post-processing 13, project-store 11, run-control 27,
   stub-backend 5, wsl2-bridge 3), 0 failed
-- **Run tool:** PASS (`cargo run --release -- --version` → `stokesfoam v0.1.0`, exit 0)
+- **Run tool:** PASS (`cargo run --release -- --version` → `orion v0.1.0`, exit 0)
 
 ## Known Issues / Follow-ups
 

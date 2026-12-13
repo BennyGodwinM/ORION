@@ -1,4 +1,4 @@
-# StokesFOAM — Design Decision Notes
+# ORION — Design Decision Notes
 
 > **Note:** Refreshed 2026-11-22 after Epics 5VCJdAl (Settings > OpenFOAM installation choice) and
 > KkBQccl (user-set force and moment references) merged (5VCJdAl Complete; KkBQccl Implemented, wrapup pending). Decisions 96–102 record 5VCJdAl and 103–110
@@ -113,7 +113,7 @@ start a second instance. The second process exits before it creates a window
 ## 9. Window State Persistence With Visible-Display Clamp
 
 **Decision:** Window size, position, and maximized state are read from the live viewport each
-frame and persisted through `eframe` storage (key `stokesfoam-window-state`). On restore, a
+frame and persisted through `eframe` storage (key `orion-window-state`). On restore, a
 position that falls outside every connected display is moved onto the primary display.
 
 **Rationale:** TOR-01-vMMxqON. Persisting placeholder values would restore the wrong window
@@ -134,7 +134,7 @@ distribution the user must fix, per the error-message standard (`crates/wsl2-bri
 
 ## 11. Test Fault Injection Compiled Out of Release Builds
 
-**Decision:** Fault and latency switches (`STOKESFOAM_TEST_FAULT`, `STOKESFOAM_TEST_LATENCY_MS`)
+**Decision:** Fault and latency switches (`ORION_TEST_FAULT`, `ORION_TEST_LATENCY_MS`)
 are read only in debug builds. `TestSwitches::from_env()` always returns the all-disabled default
 in release.
 
@@ -189,7 +189,7 @@ implements the sweep (decision 37) and its stdout/exit-code behavior.
 **Rationale:** The two TORs that name this command (TOR-01-wCJb3Tc, TOR-01-3Vko3rn) were written
 against a command that did not exist until the Run Control epic. Waived by the owner on
 2026-11-12 with that successor recorded in the tracing sidecar; the successor is now built. The
-top-level `stokesfoam --headless <script>` is shorthand for `run-script <script> --headless`
+top-level `orion --headless <script>` is shorthand for `run-script <script> --headless`
 (`crates/app/src/cli.rs`), and the sweep behaves the same with or without the flag.
 
 ## 17. STL Import, Watertight Check, and Repair Implemented Natively in Rust
@@ -362,7 +362,7 @@ reusable shape regardless (any future state type gets atomic writes/autosave/und
 
 ## 28. Undo/Redo Detection Is One Generic Frame-Level Hook, Not Per-Action Wiring
 
-**Decision:** `StokesFoamApp::with_undo_snapshot` fingerprints `ProjectState` immediately before and after
+**Decision:** `OrionApp::with_undo_snapshot` fingerprints `ProjectState` immediately before and after
 rendering the active screen each frame; if the fingerprint changed, it pushes the *before* snapshot onto
 `undo: UndoStack<ProjectState>` and queues an atomic re-save of the project. Undo and redo also save the
 project file. Individual actions (patch naming, domain/refinement edits, a completed mesh run, an override, …)
@@ -456,7 +456,7 @@ a real solver run. `system/controlDict` and the mesh dicts already exist from Ep
 
 **Decision:** Unlike `meshing::runner::run_mesh_sequence` (which needs its own thread because it
 blocks internally across three sequential stages), `run_control::session::RunSession::poll` is
-driven directly from `StokesFoamApp::render_run_monitoring`, once per frame, with no
+driven directly from `OrionApp::render_run_monitoring`, once per frame, with no
 `std::thread::spawn` of its own.
 
 **Rationale:** `Backend::poll_output`/`try_wait` are already non-blocking — the real
@@ -582,7 +582,7 @@ real large mesh's lookup performance is a later concern no TOR raises.
 
 **Decision:** `PostProcessing::maybe_open` reads the case's latest Run History record (`RunSignal::from_history`). A Running, Failed, or Stopped record keeps the Empty state, which links back to Run & Monitoring. Only when no record exists for the case (a case built outside the application) does the on-disk time directory decide, and then only as a proxy for "a run has happened here". The check is re-evaluated when the history changes or the tab is entered, not every frame.
 
-**Rationale:** The Empty state should answer what the user needs to know: did the run they started finish, or is it still going or failed? The Run History record answers that exactly, so a Failed or Stopped run never opens Post-Processing as if it had converged. The disk-only fallback keeps TOR-05-jOrfkkV working for a case StokesFOAM did not start, since it has no record. The earlier file-existence rule could not tell these apart (wrapup of jNF7Dy7, TOR-05-QgkX7gX).
+**Rationale:** The Empty state should answer what the user needs to know: did the run they started finish, or is it still going or failed? The Run History record answers that exactly, so a Failed or Stopped run never opens Post-Processing as if it had converged. The disk-only fallback keeps TOR-05-jOrfkkV working for a case ORION did not start, since it has no record. The earlier file-existence rule could not tell these apart (wrapup of jNF7Dy7, TOR-05-QgkX7gX).
 
 ## 44. Change History Is Append-Only End to End; Suppression Is Derived, Never a Stored Flag
 
@@ -644,7 +644,7 @@ cite OpenFOAM's checkMesh source (`crates/meshing/src/quality_parser.rs`).
 ## 48. OpenFOAM Programs Run Through an Argument-Only WSL Invocation
 
 **Decision:** Every OpenFOAM program starts as `wsl.exe -d <distribution> --exec bash -c <fixed script>
-stokesfoam-openfoam <bashrc> <program> <args…>` (built by `wsl2_bridge::openfoam_exec_argv`). The fixed
+orion-openfoam <bashrc> <program> <args…>` (built by `wsl2_bridge::openfoam_exec_argv`). The fixed
 script sources the OpenFOAM `bashrc` and `exec`s the program. User data (case path, arguments) is passed
 only as positional parameters.
 
@@ -679,7 +679,7 @@ geometrically, not just by failed-check name.
 ## 51. Modal Focus Is Filtered Before Each Frame; Tab Bodies Scroll; `error` Has Its Own Token
 
 **Decision:** The Mesh Workspace's modal Override dialog disables the background and filters Tab through
-`StokesFoamApp::raw_input_hook` (which delegates to `MeshWorkspace::filter_modal_input`), so focus cannot leave
+`OrionApp::raw_input_hook` (which delegates to `MeshWorkspace::filter_modal_input`), so focus cannot leave
 the dialog. The History & Trust suppress and dependency-conflict dialogs are filtered the same way (Epic notBBDU). Every tab body renders inside a vertical `ScrollArea`, so a 1024×768 window never clips a
 control. Error text uses a dedicated `error` theme token that clears 4.5:1 against `fill` and `paper` in both themes.
 
@@ -873,7 +873,7 @@ the rows visible, but not actionable, preserves the audit trail.
 
 ## 68. Disabled Workflow-Bar Tabs Are Drawn as Labels
 
-**Decision:** A workflow-bar tab whose gate is closed (`StokesFoamApp::tab_enabled` is false) is drawn with `ui.add_enabled(false, egui::Label)`, not as a disabled button. Open tabs stay ordinary buttons.
+**Decision:** A workflow-bar tab whose gate is closed (`OrionApp::tab_enabled` is false) is drawn with `ui.add_enabled(false, egui::Label)`, not as a disabled button. Open tabs stay ordinary buttons.
 
 **Rationale:** In egui 0.28 a disabled button briefly took Tab focus and then dropped it, so Tab jumped back to the first tab and Post-Processing could not be reached by keyboard. A label is not in the focus order, so Tab moves straight to the next enabled tab (wrapup of jNF7Dy7, the UX Baseline keyboard rule).
 
@@ -1169,7 +1169,7 @@ Q-criterion, which is the silent fallback CLAUDE.md forbids (`crates/post-proces
 Reload Results). `ForceUnits` is chosen from `p`'s dimensions and `rhoInf`: a kinematic `p` with `rhoInf = 1`
 gives "per unit density" (m⁴/s², m⁵/s²); a kinematic `p` with another `rhoInf` gives newtons scaled by that
 density; a `p` in Pa gives newtons. A kinematic `p` with no `rho rhoInf;` entry, or a `p` in any other unit, is
-a named error rather than a guessed unit. Since Epic KkBQccl, a `rhoInf 1` with the StokesFOAM density marker
+a named error rather than a guessed unit. Since Epic KkBQccl, a `rhoInf 1` with the ORION density marker
 reads as newtons, and one without the marker reads as per unit density (decision 105).
 
 **Rationale:** The table header and units note must describe what the solver actually wrote, not an assumed
@@ -1269,7 +1269,7 @@ the name tried to create is never written (TOR-04-jhW5K1V).
 ## 103. Force Monitoring Is an Explicit, Off-by-Default Case Setup Choice
 
 **Decision:** The wizard's "Monitor forces and moments" checkbox is off until the user turns it on. Off writes no
-force function object and removes the ones StokesFOAM wrote (`forceCoeffs1` and `<patch>_forces`), keeping any
+force function object and removes the ones ORION wrote (`forceCoeffs1` and `<patch>_forces`), keeping any
 user-written function object (for example `myprobe_forces`). On, the wizard requires, with no prefill: the moment
 centre (project unit), freestream density, reference length and area, and the drag and lift directions. These are
 written in SI.
@@ -1288,7 +1288,7 @@ runs the pitch axis is (0 1 0) on both versions, and Cm has the same sign on bot
 
 ## 105. A Density Marker Tells a Deliberate Density Apart From a Legacy `rhoInf 1`
 
-**Decision:** Each force block written with monitoring on carries the comment line `// StokesFOAM: rhoInf is the
+**Decision:** Each force block written with monitoring on carries the comment line `// ORION: rhoInf is the
 freestream density …` (`DENSITY_MARKER`). The reader's copy of that string is pinned to the writer's by a test. A
 block with `rhoInf 1` and the marker means newtons. A block with `rhoInf 1` and no marker (a project written before
 this epic) means per unit density.
@@ -1309,7 +1309,7 @@ name is correct for both versions' real layouts, and the test uses the real head
 
 **Decision:** On v2406 each force object sets `writePrecision 12`. OpenFOAM 11 honours only the global `controlDict`
 `writePrecision`, so with monitoring on it is raised to 12, and the previous value is recorded in a
-`// StokesFOAM: raised for force output (was: …)` line. Switching monitoring off restores it.
+`// ORION: raised for force output (was: …)` line. Switching monitoring off restores it.
 
 **Rationale:** The forces must carry at least 12 significant digits for the moment check to hold (TOR-05-V23A6L9).
 The trade-off is that field files are also written at 12 digits while monitoring is on.
@@ -1343,7 +1343,7 @@ TOR-05-38fDxPS, TOR-05-OmeMQqU).
 
 ## 111. Refinement Shells Merge With the Automatic Near-Surface Block as a Union; the Block Stays Visible
 
-snappyHexMesh takes one `refinementRegions … mode distance` entry per geometry, and StokesFOAM already
+snappyHexMesh takes one `refinementRegions … mode distance` entry per geometry, and ORION already
 writes one: the automatic near-surface block (`case_writer::near_surface_refinement`, Epic wrFr73e), added so
 the surface levels are reached. User shells (Epic hjPfSiw, issue #76) go into the same entry, so
 `refinement_shells::merged_levels` writes at every distance the **higher** of the two levels, then drops entries
@@ -1450,7 +1450,7 @@ the domain, assume +X is the chord axis.
   from inside that case folder.
 - **The disk fallback for a case with no Run History record is file-existence only** (decision 43): such a case is judged by any numbered time directory, so a folder with no OpenFOAM content makes a real `open` attempt, which fails with a named error rather than staying Empty. No TOR exercises this.
 - **Cell centers and field values are not cached between loads:** every `open` (a Converged event, a tab visit once a run exists, or Retry) re-reads and re-parses the polyMesh and field files on the background loader. That is fine at this epic's test scale; a real 842,000-cell case's load time is a later performance concern no TOR raises.
-- **The point value uses the nearest-centred cell, not a true point-in-cell test:** it is exact for the hex meshes StokesFOAM produces; other cell shapes are not validated.
+- **The point value uses the nearest-centred cell, not a true point-in-cell test:** it is exact for the hex meshes ORION produces; other cell shapes are not validated.
 - **The coloured boundary is checked by triangle count and colours in tests:** the rendered picture itself needs a manual `cargo run` look.
 - **Parallel meshing and solving are unverified against a real solver:** the `decomposePar` →
   parallel `snappyHexMesh` → `reconstructParMesh` sequence, the `RunSession` stage machine, and the
@@ -1489,7 +1489,7 @@ the domain, assume +X is the chord axis.
   `snappyHexMesh -parallel` aborts on v2406 (#80). On OpenFOAM 11 it runs `reconstructPar -constant` by hand, because
   `reconstructParMesh` only prints a deprecation notice (#95). Remove both work-arounds once those issues are fixed.
 - **Pre-existing solver issue (#79):** a parallel solve after a parallel mesh refuses stale `processor*` folders. The
-  convergence study hit it on its second solve, and S-02 hits it through the shared `%TEMP%\stokesfoam-case`.
+  convergence study hit it on its second solve, and S-02 hits it through the shared `%TEMP%\orion-case`.
 - **Not seen on screen (Epic 5VCJdAl):** the "no WSL2 distribution at all" state (TOR-04-AIcOrC3), which would mean
   uninstalling WSL, and the S-04 Run refusals (TOR-04-Dlcn7iN, TOR-04-RwbAli4, TOR-04-GAvLFt0 Run). Both rest on the
   egui-context tests and on inspection of the code path.

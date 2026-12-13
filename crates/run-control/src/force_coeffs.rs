@@ -400,8 +400,7 @@ mod tests {
         use std::sync::atomic::{AtomicBool, Ordering};
         use std::sync::Arc;
         const ROWS: u32 = 10_000;
-        let case =
-            std::env::temp_dir().join(format!("stokesfoam-mon21-stress-{}", std::process::id()));
+        let case = std::env::temp_dir().join(format!("orion-mon21-stress-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&case);
         let out_dir = case.join("postProcessing/forceCoeffs1/0");
         std::fs::create_dir_all(&out_dir).unwrap();
@@ -581,7 +580,7 @@ mod tests {
     #[test]
     fn test_read_force_coeffs_samples_detects_format_from_real_file() {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-force-coeffs-detect-test-{}",
+            "orion-force-coeffs-detect-test-{}",
             std::process::id()
         ));
         std::fs::create_dir_all(&dir).unwrap();
@@ -601,7 +600,7 @@ mod tests {
     #[test]
     fn test_find_force_coeffs_file_walks_nested_directories() {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-force-coeffs-find-test-{}",
+            "orion-force-coeffs-find-test-{}",
             std::process::id()
         ));
         let nested = dir.join("postProcessing/forceCoeffs1/0");
@@ -617,7 +616,7 @@ mod tests {
     #[test]
     fn test_find_force_coeffs_file_also_finds_openfoam11_name() {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-force-coeffs-find-of11-test-{}",
+            "orion-force-coeffs-find-of11-test-{}",
             std::process::id()
         ));
         let nested = dir.join("postProcessing/forceCoeffs1/0");
@@ -634,7 +633,7 @@ mod tests {
     /// `min_start` the stopped run's file is never picked.
     #[test]
     fn test_rel_15_find_force_coeffs_file_prefers_the_newest_start_folder() {
-        let dir = std::env::temp_dir().join(format!("stokesfoam-fc-rel15-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-fc-rel15-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for t in ["0", "500", "60"] {
             let sub = dir.join("postProcessing/forceCoeffs").join(t);
@@ -658,7 +657,7 @@ mod tests {
     #[test]
     fn test_find_force_coeffs_file_returns_none_when_absent() {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-force-coeffs-missing-test-{}",
+            "orion-force-coeffs-missing-test-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -682,10 +681,8 @@ mod tests {
     /// until it is complete, and restarts cleanly when the file is rewritten shorter.
     #[test]
     fn test_tail_reads_only_appended_complete_lines() {
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-force-coeffs-tail-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-force-coeffs-tail-{}", std::process::id()));
         let post = dir.join("postProcessing/forceCoeffs1/0");
         std::fs::create_dir_all(&post).unwrap();
         let file = post.join("forceCoeffs.dat");
@@ -723,7 +720,7 @@ mod tests {
 
     fn unique_case(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-fc-{tag}-{}-{}",
+            "orion-fc-{tag}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

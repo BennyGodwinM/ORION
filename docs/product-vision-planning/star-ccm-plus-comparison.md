@@ -1,4 +1,4 @@
-# StokesFOAM vs Simcenter STAR-CCM+ — Feature Comparison
+# ORION vs Simcenter STAR-CCM+ — Feature Comparison
 
 **Date:** 2026-11-17
 **Status:** Input to requirements (`/peak-workflow:capture-requirements`) and to the next
@@ -6,13 +6,13 @@
 **Compared against:** the TOR baseline (`docs/requirements/*.feature.md`), the full specification
 (`docs/requirements-specification.md`, 364 requirements), and the product vision.
 
-STAR-CCM+ is a commercial multiphysics CFD suite with its own solvers. StokesFOAM is a native GUI
-that drives OpenFOAM. So a STAR-CCM+ feature is a gap for StokesFOAM only when OpenFOAM (v2406 or
-11) or another open-source tool already provides the capability and StokesFOAM does not expose it.
+STAR-CCM+ is a commercial multiphysics CFD suite with its own solvers. ORION is a native GUI
+that drives OpenFOAM. So a STAR-CCM+ feature is a gap for ORION only when OpenFOAM (v2406 or
+11) or another open-source tool already provides the capability and ORION does not expose it.
 
 ## 1. Capability Map
 
-| STAR-CCM+ capability | StokesFOAM coverage | Where |
+| STAR-CCM+ capability | ORION coverage | Where |
 | --- | --- | --- |
 | CAD import (STEP, IGES, Parasolid, native) | STEP/IGES planned; no proprietary kernels (by design, INT-01) | GEO-02, GEO-03 |
 | 3D-CAD parametric modeler | Basic edit tools only (P2); parametric CAD via open kernel | GEO-15, INT-08 |

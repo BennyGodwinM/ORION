@@ -6,7 +6,7 @@
 //! were when it was made (`MeshState::disk_stamp`, `CaseSetupState::written_stamp`). Before a
 //! state is restored, `gui.rs` compares those stamps with the disk. The Case Setup files are
 //! written again from the restored values when they differ, unless one of them was edited
-//! outside StokesFOAM (`SetupFileStamps`): that is never overwritten silently. The rewrite is
+//! outside ORION (`SetupFileStamps`): that is never overwritten silently. The rewrite is
 //! all-or-nothing (`SetupBackup`). A mesh that differs is refused with a named reason, because
 //! undo cannot bring back an earlier mesh.
 //!
@@ -191,8 +191,8 @@ pub fn setup_stamp(case_dir: &Path) -> u64 {
     h.0
 }
 
-/// Each Case Setup file's stamp as StokesFOAM last left it, so that a file changed since by
-/// someone else (a hand edit in a text editor) is told apart from one StokesFOAM wrote.
+/// Each Case Setup file's stamp as ORION last left it, so that a file changed since by
+/// someone else (a hand edit in a text editor) is told apart from one ORION wrote.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SetupFileStamps(BTreeMap<&'static str, u64>);
 
@@ -259,10 +259,8 @@ mod tests {
     use super::*;
 
     fn temp_case(label: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-files-{label}-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-case-files-{label}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("constant/polyMesh")).unwrap();
         std::fs::create_dir_all(dir.join("system")).unwrap();

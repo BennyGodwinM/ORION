@@ -175,7 +175,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-atomic-write-{label}-{}-{n}.json",
+            "orion-atomic-write-{label}-{}-{n}.json",
             std::process::id()
         ))
     }

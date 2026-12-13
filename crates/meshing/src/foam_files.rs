@@ -1,5 +1,5 @@
 //! Reads the OpenFOAM mesh list files (`points`, `faces`, `owner`, `neighbour`, and the
-//! `sets/*` StokesFOAM highlights failed cells from) in either `format ascii;` or
+//! `sets/*` ORION highlights failed cells from) in either `format ascii;` or
 //! `format binary;` (issue #112). The format-aware readers live in
 //! `post_processing::foam_files`, because the meshing crate depends on the post-processing crate
 //! and both read the same mesh files (issue #153: Post-Processing reads binary cases too);
@@ -42,8 +42,7 @@ mod tests {
     use super::*;
 
     fn file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("stokesfoam-meshing-sets-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-meshing-sets-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(name);
         std::fs::write(&path, bytes).unwrap();
@@ -63,7 +62,7 @@ mod tests {
     /// the next action, and never with the absolute path.
     #[test]
     fn test_issue_151_unreadable_case_file_error_is_case_relative() {
-        let case = std::env::temp_dir().join(format!("stokesfoam-151-{}", std::process::id()));
+        let case = std::env::temp_dir().join(format!("orion-151-{}", std::process::id()));
         let path = case.join("constant").join("polyMesh").join("boundary");
         let err = read_case_text(&path).unwrap_err();
         assert!(

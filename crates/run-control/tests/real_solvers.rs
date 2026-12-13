@@ -11,10 +11,8 @@ use wsl2_bridge::{Backend, OpenFoamInstallation, OpenFoamVersion, Wsl2Bridge};
 
 /// A fresh Windows folder for one case.
 fn case_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "stokesfoam-real-solvers-{label}-{}",
-        std::process::id()
-    ));
+    let dir =
+        std::env::temp_dir().join(format!("orion-real-solvers-{label}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
 }

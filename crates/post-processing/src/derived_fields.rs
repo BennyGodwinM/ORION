@@ -626,7 +626,7 @@ mod tests {
         static COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-derived-fields-nu-test-{label}-{}-{n}",
+            "orion-derived-fields-nu-test-{label}-{}-{n}",
             std::process::id()
         ))
     }

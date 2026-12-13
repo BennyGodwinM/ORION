@@ -1,7 +1,7 @@
 # Bill of materials (INT-01)
 
 INT-01: the core workflow (geometry, meshing, case setup, solving, post-processing) uses only
-open-source tools. This file lists each tool StokesFOAM drives or links, with its licence.
+open-source tools. This file lists each tool ORION drives or links, with its licence.
 `cargo test -p spec-check --test bill_of_materials` checks the Rust part against the real
 dependency graph (`cargo metadata`), so a dependency under a licence not listed here fails it.
 
@@ -29,12 +29,12 @@ notice (INT-20).
 
 | Format | Written by | Licence of the format/tool |
 | --- | --- | --- |
-| OpenFOAM case dictionaries and fields | StokesFOAM | open, plain text |
-| VTK legacy files (ParaView-compatible) | StokesFOAM's own writer; OpenFOAM's foamToVTK | open format (VTK, BSD-3-Clause; ParaView, BSD-3-Clause) |
+| OpenFOAM case dictionaries and fields | ORION | open, plain text |
+| VTK legacy files (ParaView-compatible) | ORION's own writer; OpenFOAM's foamToVTK | open format (VTK, BSD-3-Clause; ParaView, BSD-3-Clause) |
 
 ## Rust crates (linked into the shipped build)
 
-Every crate StokesFOAM depends on carries one of these open-source licences (an expression such
+Every crate ORION depends on carries one of these open-source licences (an expression such
 as `MIT OR Apache-2.0` lists alternatives; each identifier in it must be here):
 
 | SPDX identifier | Licence |

@@ -74,7 +74,7 @@ fn test_issue_112_binary_polymesh_loads_and_highlights_like_ascii() {
 /// says so and what to do.
 #[test]
 fn test_issue_112_compressed_mesh_files_are_refused_with_the_fix() {
-    let dir = std::env::temp_dir().join(format!("stokesfoam-issue-112-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orion-issue-112-{}", std::process::id()));
     let poly = dir.join("constant/polyMesh");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&poly).unwrap();

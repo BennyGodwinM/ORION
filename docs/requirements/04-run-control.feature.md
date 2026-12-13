@@ -151,11 +151,11 @@ Scenario: [TOR-04-ADOwizv] The Settings > OpenFOAM screen shall refuse a folder 
     And the screen should show "That folder is not inside a WSL2 distribution. Choose a folder under \\wsl.localhost\<distribution>\."
 
 Scenario: [TOR-04-jhW5K1V] The application shall pass an OpenFOAM installation path to the WSL2 shell exactly as written, so that shell characters in it are never run as commands
-    Given the WSL2 distribution "Ubuntu" has a folder "/tmp/sf-inj/OF$(id>/tmp/stokesfoam-injected)/OpenFOAM-11" containing an "etc/bashrc", added with "Browse…" and chosen in Settings > OpenFOAM (S-07)
-    And the file "/tmp/stokesfoam-injected" has been deleted from "Ubuntu" before the test
+    Given the WSL2 distribution "Ubuntu" has a folder "/tmp/sf-inj/OF$(id>/tmp/orion-injected)/OpenFOAM-11" containing an "etc/bashrc", added with "Browse…" and chosen in Settings > OpenFOAM (S-07)
+    And the file "/tmp/orion-injected" has been deleted from "Ubuntu" before the test
     When the user starts meshing a validated case
-    Then the file "/tmp/stokesfoam-injected" should not exist in "Ubuntu", whether or not meshing succeeds
-    And the file "/tmp/stokesfoam-injected" is deleted from "Ubuntu" after the test
+    Then the file "/tmp/orion-injected" should not exist in "Ubuntu", whether or not meshing succeeds
+    And the file "/tmp/orion-injected" is deleted from "Ubuntu" after the test
 
 Scenario: [TOR-04-tELvvgt] The application shall open the Settings > OpenFOAM screen from the File > Settings… menu item, which shows no accelerator
     Given the application is open on any workflow tab
@@ -287,7 +287,7 @@ Scenario: [TOR-04-GAvLFt0] The application shall start neither meshing nor a sol
 
 Scenario: [TOR-04-3mOGcaL] The tool shall run the pitzDaily tutorial headless to completion on OpenFOAM v2406 and on OpenFOAM 11, each chosen with --openfoam, matching that tutorial run by hand with that version's own solver
     Given a base case folder "pitzDaily" holding a copy of that version's own pitzDaily tutorial — "incompressible/simpleFoam/pitzDaily" for OpenFOAM v2406, "incompressibleFluid/pitzDailySteady" for OpenFOAM 11 — meshed by hand before the run with that version's own "blockMesh" ("blockMesh" for OpenFOAM v2406, "blockMesh -dict $FOAM_TUTORIALS/resources/blockMesh/pitzDaily" for OpenFOAM 11), so the run itself meshes nothing
-    And a sweep script "sweep.toml" beside it reading project = "project/PitzDaily.stokesfoam.json", base_case = "pitzDaily", concurrency = 1, and exactly one [[combinations]] row that sets no parameter, so the case variant is the tutorial unchanged
+    And a sweep script "sweep.toml" beside it reading project = "project/PitzDaily.orion.json", base_case = "pitzDaily", concurrency = 1, and exactly one [[combinations]] row that sets no parameter, so the case variant is the tutorial unchanged
     When the Tool is Run with 'run-script sweep.toml --headless --openfoam Ubuntu:v2406' on the OpenFOAM v2406 tutorial, and again with 'run-script sweep.toml --headless --openfoam Ubuntu:11' on the OpenFOAM 11 tutorial
     Then each run should exit with code 0 and print "case-0001: completed" on standard output
     And each case's solver log should end with "End"

@@ -1,8 +1,8 @@
-# StokesFOAM Atomic Requirements Checklist
+# ORION Atomic Requirements Checklist
 
 Nov 12, 2026 · @Benny
 
-This checklist breaks each StokesFOAM requirement into atomic checks. Each check has one measured quantity, one limit, and one unit. You check it off when the measured value meets the limit.
+This checklist breaks each ORION requirement into atomic checks. Each check has one measured quantity, one limit, and one unit. You check it off when the measured value meets the limit.
 
 ## 1. Rules for an Atomic Check
 

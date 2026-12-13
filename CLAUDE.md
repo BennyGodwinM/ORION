@@ -1,11 +1,11 @@
-# StokesFOAM
+# ORION
 
 ## Project Overview
 
-StokesFOAM is a Windows-native GUI for OpenFOAM: geometry import and repair, meshing
+ORION (OpenFOAM Research and Integrated Optimization Navigator; formerly StokesFOAM) is a Windows-native GUI for OpenFOAM: geometry import and repair, meshing
 (blockMesh/snappyHexMesh), case setup across RANS/LES/compressible/multiphase solver families,
 run control with live residual and field monitoring, post-processing, and numerical-trust
-tooling (GCI, uncertainty, credibility records). It is built for CFD engineers who currently
+tooling (GCI, uncertainty, credibility records). It is built for aerospace design and research engineers, across every flow regime, who currently
 hand-edit OpenFOAM dictionaries, and it replaces that manual workflow with a guided,
 change-tracked, crash-safe pipeline from geometry to validated results. It drives OpenFOAM
 (v2406 and OpenFOAM 11) running under WSL2.
@@ -53,13 +53,13 @@ Version single source of truth are declarations, not TOR sources.
 **Project type:** Hybrid (native Windows desktop GUI, plus a command-line/scripted mode for
 headless automation — INT-02, INT-03, INT-04, RUN-14, RUN-15).
 
-**Version exposure:** GUI: Help > About opens an in-app About dialog showing `StokesFOAM
+**Version exposure:** GUI: Help > About opens an in-app About dialog showing `ORION
 v<semver>`, read from the build's embedded `Cargo.toml` version (`env!("CARGO_PKG_VERSION")`).
-CLI mode: `--version` flag printing `stokesfoam v<semver>` to stdout, exit 0.
+CLI mode: `--version` flag printing `orion v<semver>` to stdout, exit 0.
 
 **Version stamped at log startup:** The first log line emitted on process startup includes the
 tool name and semantic version, in the Logging format below (plain text:
-`StokesFOAM v0.1.0 starting`).
+`ORION v0.1.0 starting`).
 
 **Version single source of truth:** `Cargo.toml [package.version]` (workspace root).
 
@@ -77,7 +77,7 @@ results); stderr — diagnostics, progress, log output, errors.
 **Error message standard:** User-facing errors name the problem AND the next user action (BAS-06,
 BAS-10). GUI example: "Could not start the solver: WSL2 distribution 'Ubuntu' was not found. Open
 Settings > OpenFOAM to choose a distribution." CLI example: `Error: case directory
-'C:\cases\foo' has no system/controlDict. Run 'stokesfoam check <path>' for details.`
+'C:\cases\foo' has no system/controlDict. Run 'orion check <path>' for details.`
 
 ## UX Baseline
 
@@ -210,7 +210,7 @@ Run every applicable check before marking an epic Implemented or Complete:
 - **Tests:** `cargo test` (`crates/`) — unit/property/integration/golden-file tests against the
   stub backend; system/validation tests additionally need WSL2 with OpenFOAM installed
 - **Lint / format:** `cargo clippy -- -D warnings` / `cargo fmt`
-- **Run the tool:** `cargo run -- --version` → `stokesfoam v0.1.0`, exit 0 (walking-skeleton
+- **Run the tool:** `cargo run -- --version` → `orion v0.1.0`, exit 0 (walking-skeleton
   epic); domain inputs (e.g. running the pitzDaily tutorial end to end) apply once the owning
   epic ships
 - **Visual / console (UI only):** `egui::Context`-level tests exercising synthetic input
@@ -247,7 +247,7 @@ Run every applicable check before marking an epic Implemented or Complete:
 
 ## GitHub Project Board
 
-The [StokesFOAM project board](https://github.com/users/BennyGodwinM/projects/2) (GitHub
+The [ORION project board](https://github.com/users/BennyGodwinM/projects/2) (GitHub
 Projects v2, "Team planning" layout) is the single roadmap and current-work view. It is linked
 to this repo and to the 11 phase milestones (Phase 0 through 9, with 8a/8b).
 
@@ -295,7 +295,7 @@ auto-fills these fields on issue creation, so this is a habit every session must
 - Claude asks before every push to a remote.
 - Never commit: `.env` and `.env.*` (except `.env.example`), credential and key files, `target/`.
 
-**Remote:** https://github.com/BennyGodwinM/StokesFOAM (private) — default branch `develop`;
+**Remote:** https://github.com/BennyGodwinM/ORION (private) — default branch `develop`;
 branch protection not available on this plan (private repo on GitHub's free tier — upgrade to
 GitHub Pro or make the repo public to enable it).
 

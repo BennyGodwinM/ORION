@@ -145,7 +145,7 @@ impl SetupGuide {
             ui.heading(SETUP_GUIDE_TITLE);
             ui.label(match missing {
                 Missing::Wsl2 => {
-                    "StokesFOAM runs OpenFOAM in WSL2, and no WSL2 distribution was found on \
+                    "ORION runs OpenFOAM in WSL2, and no WSL2 distribution was found on \
                      this computer."
                 }
                 Missing::OpenFoam => {

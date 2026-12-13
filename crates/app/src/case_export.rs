@@ -74,7 +74,7 @@ impl std::fmt::Display for ExportError {
 
 /// The `Allrun` written into every export. Works with OpenFOAM v2406 and OpenFOAM 11.
 pub const ALLRUN: &str = "#!/bin/sh
-# Written by StokesFOAM: runs this case's solver. Run from a WSL terminal with OpenFOAM
+# Written by ORION: runs this case's solver. Run from a WSL terminal with OpenFOAM
 # loaded (source its etc/bashrc first): ./Allrun   (or: sh Allrun)
 cd \"${0%/*}\" || exit 1
 . \"${WM_PROJECT_DIR:?}/bin/tools/RunFunctions\"
@@ -88,7 +88,7 @@ else
 fi
 ";
 
-const README: &str = "This OpenFOAM case was exported by StokesFOAM.
+const README: &str = "This OpenFOAM case was exported by ORION.
 
 To run it on any machine with OpenFOAM v2406 or OpenFOAM 11:
   1. Copy this folder into your Linux or WSL home folder.
@@ -312,8 +312,7 @@ mod tests {
     use super::*;
 
     fn scratch(label: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("stokesfoam-export-{label}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-export-{label}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir
     }
@@ -357,7 +356,7 @@ mod tests {
             "r\n",
         );
         write(&case.join("log.simpleFoam"), "log\n");
-        write(&case.join(".stokesfoam-run.lock"), "lock\n");
+        write(&case.join(".orion-run.lock"), "lock\n");
         case
     }
 
@@ -384,7 +383,7 @@ mod tests {
             "processor0",
             "postProcessing",
             "log.simpleFoam",
-            ".stokesfoam-run.lock",
+            ".orion-run.lock",
         ] {
             assert!(!dest.join(gone).exists(), "{gone}");
             assert!(report.left_out.contains(&gone.to_string()), "{gone}");

@@ -7,25 +7,23 @@ use std::path::{Path, PathBuf};
 /// when invoked with --version, exiting with code 0.
 #[test]
 fn test_version_flag() {
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .arg("--version")
         .assert()
         .success()
-        .stdout(predicate::str::is_match(r"^stokesfoam v\d+\.\d+\.\d+\s*$").unwrap());
+        .stdout(predicate::str::is_match(r"^orion v\d+\.\d+\.\d+\s*$").unwrap());
 }
 
 /// TOR-01-WdZJz4m: The tool shall exit with code 2 on invalid invocation.
 #[test]
 fn test_invalid_flag_exit_code() {
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .arg("--bogus-flag")
         .assert()
         .code(2)
-        .stderr(predicate::str::contains(
-            "Try 'stokesfoam --help' for usage.",
-        ))
+        .stderr(predicate::str::contains("Try 'orion --help' for usage."))
         // TOR-01-3Vko3rn: the problem is named, not only the usage hint.
         .stderr(predicate::str::contains(
             "Error: unknown option '--bogus-flag'.",
@@ -36,20 +34,20 @@ fn test_invalid_flag_exit_code() {
 /// semantic version.
 #[test]
 fn test_startup_log_line() {
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .arg("self-check-logging")
         .env("RUST_LOG", "info")
         .assert()
         .success()
-        .stderr(predicate::str::is_match(r"StokesFOAM v\d+\.\d+\.\d+ starting").unwrap());
+        .stderr(predicate::str::is_match(r"ORION v\d+\.\d+\.\d+ starting").unwrap());
 }
 
 /// TOR-01-p7EFKC0: The application shall emit log records at DEBUG, INFO, WARN, and ERROR
 /// levels as human-readable plain text to stderr.
 #[test]
 fn test_log_levels() {
-    let assert = Command::cargo_bin("stokesfoam")
+    let assert = Command::cargo_bin("orion")
         .unwrap()
         .arg("self-check-logging")
         .env("RUST_LOG", "debug")
@@ -69,10 +67,8 @@ fn unique_temp_dir(label: &str) -> std::path::PathBuf {
     use std::sync::atomic::{AtomicU32, Ordering};
     static COUNTER: AtomicU32 = AtomicU32::new(0);
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!(
-        "stokesfoam-cli-test-{label}-{}-{n}",
-        std::process::id()
-    ));
+    let dir =
+        std::env::temp_dir().join(format!("orion-cli-test-{label}-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
 }
@@ -95,7 +91,7 @@ fn sweep_folder(label: &str, cases: usize, concurrency: usize) -> (PathBuf, Path
     let mut file = std::fs::File::create(&sweep_path).unwrap();
     write!(
         file,
-        "project = \"project/Wing Study.stokesfoam.json\"\nbase_case = \"wing-case\"\n\
+        "project = \"project/Wing Study.orion.json\"\nbase_case = \"wing-case\"\n\
          concurrency = {concurrency}\n"
     )
     .unwrap();
@@ -106,7 +102,7 @@ fn sweep_folder(label: &str, cases: usize, concurrency: usize) -> (PathBuf, Path
 }
 
 fn run_stub_sweep(sweep_path: &Path) -> std::process::Output {
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .args([
             "run-script",
@@ -123,7 +119,7 @@ fn run_stub_sweep(sweep_path: &Path) -> std::process::Output {
 /// the exit code is exactly 2 and stderr names the problem and the next action.
 #[test]
 fn test_run_script_missing_file_exit_code_and_message() {
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .args(["run-script", "missing.toml", "--headless"])
         .assert()
@@ -139,7 +135,7 @@ fn test_run_script_missing_file_exit_code_and_message() {
 #[test]
 fn test_tor_04_dotqk8z_unrecognised_flag_exits_2() {
     let (folder, sweep_path) = sweep_folder("dotqk8z-flag", 1, 1);
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .args([
             "run-script",
@@ -200,7 +196,7 @@ fn test_run_script_unknown_parameter_exits_2_with_named_error() {
     text.push_str("inlet_velocity = 3.0\n");
     std::fs::write(&sweep_path, text).unwrap();
 
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .args(["run-script", sweep_path.to_str().unwrap(), "--headless"])
         .assert()
@@ -235,7 +231,7 @@ fn run_stub_outcomes(
         )
         .unwrap();
     }
-    let output = Command::cargo_bin("stokesfoam")
+    let output = Command::cargo_bin("orion")
         .unwrap()
         .args([
             "run-script",
@@ -347,7 +343,7 @@ fn test_tor_01_wcjb3tc_stdout_has_only_results_and_stderr_has_progress() {
     let stderr_lines: Vec<&str> = stderr.lines().collect();
     let has = |line: &str| stderr_lines.contains(&line);
     assert!(
-        stderr.contains("StokesFOAM v") && stderr.contains("starting"),
+        stderr.contains("ORION v") && stderr.contains("starting"),
         "{stderr}"
     );
     assert!(has("Starting sweep: 5 case(s), concurrency 2."), "{stderr}");
@@ -416,7 +412,7 @@ fn test_run_script_records_each_case_in_the_projects_run_history() {
 #[test]
 fn test_tor_04_qscqmym_relative_sweep_path_hands_backend_absolute_case_paths() {
     let (folder, _sweep_path) = sweep_folder("qscqmym-relative", 3, 1);
-    let output = Command::cargo_bin("stokesfoam")
+    let output = Command::cargo_bin("orion")
         .unwrap()
         .current_dir(&folder)
         .args(["run-script", "sweep.toml", "--headless", "--stub-backend"])
@@ -456,11 +452,11 @@ fn test_tor_04_qscqmym_relative_sweep_path_hands_backend_absolute_case_paths() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
-/// CLAUDE.md "Local Environment": `stokesfoam --headless <script>` is `run-script <script>
+/// CLAUDE.md "Local Environment": `orion --headless <script>` is `run-script <script>
 /// --headless` — same validation, same exit codes, same error text.
 #[test]
 fn test_headless_flag_is_an_alias_of_run_script() {
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .args(["--headless", "missing.toml"])
         .assert()
@@ -500,7 +496,7 @@ fn run_headless(
     state: &Path,
     extra: &[&str],
 ) -> std::process::Output {
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .args([
             "run-script",
@@ -687,10 +683,7 @@ fn test_missing_wsl_is_named_not_reported_as_no_installation() {
 }
 
 fn app_data_scratch(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "stokesfoam-app-data-{label}-{}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("orion-app-data-{label}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -699,7 +692,7 @@ fn app_data_scratch(label: &str) -> PathBuf {
 /// Issue #146: `--app-data` is documented in `--help` under "Advanced/testing", not hidden.
 #[test]
 fn test_issue_146_help_documents_app_data_under_advanced_testing() {
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .arg("--help")
         .assert()
@@ -715,7 +708,7 @@ fn test_issue_146_app_data_that_is_a_file_exits_2() {
     let dir = app_data_scratch("file");
     let file = dir.join("not-a-folder.txt");
     std::fs::write(&file, "x").unwrap();
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .arg("--app-data")
         .arg(&file)
@@ -735,7 +728,7 @@ fn test_issue_146_app_data_that_cannot_be_created_exits_2() {
     let dir = app_data_scratch("uncreatable");
     let file = dir.join("blocker");
     std::fs::write(&file, "x").unwrap();
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .arg("--app-data")
         .arg(file.join("sub"))
@@ -755,7 +748,7 @@ fn test_issue_146_app_data_that_cannot_be_created_exits_2() {
 #[test]
 fn test_issue_146_app_data_with_headless_exits_2() {
     let dir = app_data_scratch("headless");
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .arg("--headless")
         .arg("sweep.toml")
@@ -781,10 +774,8 @@ fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
 
 /// A case with a real (OpenFOAM v2406-written) mesh, after a parallel run.
 fn export_fixture_case(label: &str) -> std::path::PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "stokesfoam-cli-export-{label}-{}",
-        std::process::id()
-    ));
+    let root =
+        std::env::temp_dir().join(format!("orion-cli-export-{label}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let case = root.join("wing.case");
     copy_dir(
@@ -805,13 +796,13 @@ fn export_fixture_case(label: &str) -> std::path::PathBuf {
     case
 }
 
-/// PRJ-07: `stokesfoam export-case <CASE> <DEST>` writes a clean copy with an Allrun, prints the
+/// PRJ-07: `orion export-case <CASE> <DEST>` writes a clean copy with an Allrun, prints the
 /// outcome on stdout, and exits 0.
 #[test]
 fn test_prj07_export_case_writes_a_clean_copy() {
     let case = export_fixture_case("ok");
     let dest = case.parent().unwrap().join("portable");
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .arg("export-case")
         .arg(&case)
@@ -836,7 +827,7 @@ fn test_prj07_export_case_refuses_a_folder_that_is_not_empty() {
     let dest = case.parent().unwrap().join("busy");
     std::fs::create_dir_all(&dest).unwrap();
     std::fs::write(dest.join("mine.txt"), "keep").unwrap();
-    Command::cargo_bin("stokesfoam")
+    Command::cargo_bin("orion")
         .unwrap()
         .arg("export-case")
         .arg(&case)

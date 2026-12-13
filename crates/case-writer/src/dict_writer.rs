@@ -4,7 +4,7 @@
 //! wholesale; it only adds missing top-level entries and function objects to it.
 //! TOR-03-2PuprqL / TOR-03-IKDRVS2.
 //!
-//! **Target versions — both, from one case.** StokesFOAM drives OpenFOAM v2406 (ESI) and
+//! **Target versions — both, from one case.** ORION drives OpenFOAM v2406 (ESI) and
 //! OpenFOAM 11 (Foundation); their incompressible-RANS inputs differ only in file names and a
 //! few keywords, so the written case carries both sets and either version runs it unedited:
 //!
@@ -276,11 +276,11 @@ fn wall_patch_names(state: &WizardState) -> Vec<String> {
         .collect()
 }
 
-/// TOR-03-U7VCOFp: removes the force function objects StokesFOAM writes — `forceCoeffs1` and
+/// TOR-03-U7VCOFp: removes the force function objects ORION writes — `forceCoeffs1` and
 /// `<patch>_forces` (`forces_entry_name`) for every patch of this case, whatever its role now —
 /// from the case's `controlDict` (monitoring switched off), and restores the `writePrecision`
-/// they raised. Issue #97: any other `*_forces` entry StokesFOAM wrote — tracked by name in its
-/// block (`forces_function_object::is_stokesfoam_forces_entry`, every form the app has written)
+/// they raised. Issue #97: any other `*_forces` entry ORION wrote — tracked by name in its
+/// block (`forces_function_object::is_orion_forces_entry`, every form the app has written)
 /// — is removed too, so an entry for a patch that has since left the mesh does not linger. A
 /// function object the user wrote themselves (e.g. `myprobe_forces`), or copied under a new
 /// name, is left alone, as is every other entry.
@@ -297,7 +297,7 @@ fn remove_force_function_objects(
         .collect();
     let written_by_us = |text: &str, name: &str| {
         crate::functions_block::functions_entry_body(text, name)
-            .is_some_and(|b| crate::forces_function_object::is_stokesfoam_forces_entry(name, b))
+            .is_some_and(|b| crate::forces_function_object::is_orion_forces_entry(name, b))
     };
     for name in crate::functions_block::functions_entry_names(&text) {
         if ours.contains(&name) || written_by_us(&text, &name) {
@@ -323,9 +323,20 @@ fn raise_control_dict_write_precision(control_dict_path: &Path) -> std::io::Resu
     std::fs::write(control_dict_path, new_text)
 }
 
-/// Marks a `writePrecision` line StokesFOAM raised for the force output; `(was: V)` records the
+/// Marks a `writePrecision` line ORION raised for the force output; `(was: V)` records the
 /// value to restore (`escape_was`), or `(was: unset)` when there was none.
-const PRECISION_MARKER: &str = "// StokesFOAM: raised for force output (was: ";
+const PRECISION_MARKER: &str = "// ORION: raised for force output (was: ";
+
+/// `PRECISION_MARKER` as lines raised before the rename to ORION (StokesFOAM) carry it: still
+/// the app's, so they are kept as raised and restored like any other.
+const LEGACY_PRECISION_MARKER: &str = "// StokesFOAM: raised for force output (was: ";
+
+/// Where a precision marker (either name) starts in `line`, and its length.
+fn find_precision_marker(line: &str) -> Option<(usize, usize)> {
+    [PRECISION_MARKER, LEGACY_PRECISION_MARKER]
+        .iter()
+        .find_map(|m| line.find(m).map(|at| (at, m.len())))
+}
 
 /// Calls `f` with each top-level (outside any `{}` block) line of `text` whose first word is
 /// `key`, and copies every other line; `f` returns the replacement (empty to drop the line).
@@ -530,7 +541,7 @@ fn raised_line(key: &str, minimum: u32, was: &str, trailing: &str) -> String {
 /// comment on the replaced line is kept (issue #97).
 fn set_top_level_minimum(text: &str, key: &str, minimum: u32) -> String {
     let (mut out, found) = map_top_level_entry(text, key, |line| {
-        if line.contains(PRECISION_MARKER) {
+        if find_precision_marker(line).is_some() {
             return line.to_string();
         }
         let (value, trailing) = split_top_level_line(line, key);
@@ -558,7 +569,7 @@ fn set_top_level_minimum(text: &str, key: &str, minimum: u32) -> String {
 }
 
 /// Undoes `set_top_level_minimum` for `writePrecision` (issue #97). A marked line that still
-/// holds the value StokesFOAM wrote (`FORCE_OUTPUT_PRECISION`) goes back to the value it
+/// holds the value ORION wrote (`FORCE_OUTPUT_PRECISION`) goes back to the value it
 /// records when that is restorable (`restorable_value`), or is dropped when it was unset.
 /// Otherwise (the user has edited the value since, or the record is corrupted) the line's
 /// current value is kept and only the marker is removed, so nothing invalid is written and it is
@@ -568,10 +579,10 @@ fn restore_write_precision(text: &str) -> String {
     let key = "writePrecision";
     let ours = crate::forces_function_object::FORCE_OUTPUT_PRECISION;
     map_top_level_entry(text, key, |line| {
-        let Some(at) = line.find(PRECISION_MARKER) else {
+        let Some((at, marker_len)) = find_precision_marker(line) else {
             return line.to_string();
         };
-        let after = line[at + PRECISION_MARKER.len()..].trim_end_matches(['\n', '\r']);
+        let after = line[at + marker_len..].trim_end_matches(['\n', '\r']);
         let (was, trailing_after) = match after.find(')') {
             Some(close) => (after[..close].trim(), after[close + 1..].trim()),
             None => (after.trim(), ""),
@@ -1210,7 +1221,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-test-{label}-{}-{n}",
+            "orion-case-writer-test-{label}-{}-{n}",
             std::process::id()
         ))
     }
@@ -2166,7 +2177,7 @@ mod tests {
     }
 
     /// TOR-03-U7VCOFp: switching monitoring off removes only the force function objects
-    /// StokesFOAM wrote; a user's own `myprobe_forces` survives.
+    /// ORION wrote; a user's own `myprobe_forces` survives.
     #[test]
     fn test_monitoring_off_keeps_user_written_forces_object() {
         let dir = meshed_case_dir("user-forces");
@@ -2192,9 +2203,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Issue #97: a `<patch>_forces` entry StokesFOAM wrote for a patch that has since left the
+    /// Issue #97: a `<patch>_forces` entry ORION wrote for a patch that has since left the
     /// mesh (so it is in no `patch_roles` row) is still removed when monitoring is switched off —
-    /// it is recognised by the StokesFOAM marker comment inside its block. A user's own
+    /// it is recognised by the ORION marker comment inside its block. A user's own
     /// `<name>_forces` entry (no marker) for a patch not in the mesh is kept.
     #[test]
     fn test_issue_97_monitoring_off_removes_orphaned_patch_forces() {
@@ -2233,10 +2244,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Issue #97 (review of PR #105): entries are tracked by name, in every form StokesFOAM has
+    /// Issue #97 (review of PR #105): entries are tracked by name, in every form ORION has
     /// written — a pre-Epic-KkBQccl entry (no marker at all) and a KkBQccl entry (density
     /// marker, no owner marker) for patches no longer in the mesh are removed; a user's copy of
-    /// a StokesFOAM block saved under a new name is kept.
+    /// a ORION block saved under a new name is kept.
     #[test]
     fn test_issue_97_entries_tracked_by_name_in_every_written_form() {
         let dir = meshed_case_dir("tracked-by-name");
@@ -2252,7 +2263,7 @@ mod tests {
                 .filter(|l| !l.contains(crate::forces_function_object::OWNER_MARKER.trim()))
                 .map(|l| format!("{l}\n"))
                 .collect::<String>();
-        // The user's renamed copy of the current StokesFOAM block for `walls`.
+        // The user's renamed copy of the current ORION block for `walls`.
         let copy = crate::forces_function_object::forces_function_object_text(
             &["walls".to_string()],
             &refs,
@@ -2286,9 +2297,7 @@ mod tests {
     /// patch would match the KkBQccl rule; switching monitoring off keeps it.
     #[test]
     fn test_issue_108_owner_marker_decides_alone() {
-        use crate::forces_function_object::{
-            forces_function_object_text, is_stokesfoam_forces_entry,
-        };
+        use crate::forces_function_object::{forces_function_object_text, is_orion_forces_entry};
         let refs = valid_state().force_references(M).unwrap().unwrap();
         let ours = forces_function_object_text(&["walls".to_string()], &refs);
         let copy = ours
@@ -2299,8 +2308,8 @@ mod tests {
             copy.contains("as walls_forces") && copy.contains("(fin);"),
             "{copy}"
         );
-        assert!(is_stokesfoam_forces_entry("walls_forces", &body(&ours)));
-        assert!(!is_stokesfoam_forces_entry("fin_forces", &body(&copy)));
+        assert!(is_orion_forces_entry("walls_forces", &body(&ours)));
+        assert!(!is_orion_forces_entry("fin_forces", &body(&copy)));
 
         let dir = meshed_case_dir("owner-precedence");
         write_case(&dir, &valid_state(), M).unwrap();
@@ -2427,34 +2436,28 @@ mod tests {
         );
     }
 
-    /// Issue #97 (review): `is_stokesfoam_forces_entry` accepts the pre-KkBQccl template only
+    /// Issue #97 (review): `is_orion_forces_entry` accepts the pre-KkBQccl template only
     /// exactly — an edited one (an extra entry, another density, another patch) is the user's.
     #[test]
     fn test_issue_97_pre_marker_template_matched_exactly() {
-        use crate::forces_function_object::is_stokesfoam_forces_entry;
+        use crate::forces_function_object::is_orion_forces_entry;
         let body = |patch: &str, rho: &str, extra: &str| {
             format!("{{\n    type forces;\n    libs (\"libforces.so\");\n    patches ({patch});\n    rho rhoInf;\n    rhoInf {rho};\n    CofR (0 0 0);\n{extra}    writeControl writeTime;\n    writeInterval 1;\n}}")
         };
-        assert!(is_stokesfoam_forces_entry(
-            "wing_forces",
-            &body("wing", "1", "")
-        ));
-        assert!(!is_stokesfoam_forces_entry(
+        assert!(is_orion_forces_entry("wing_forces", &body("wing", "1", "")));
+        assert!(!is_orion_forces_entry(
             "wing_forces",
             &body("tail", "1", "")
         ));
-        assert!(!is_stokesfoam_forces_entry(
+        assert!(!is_orion_forces_entry(
             "wing_forces",
             &body("wing", "1.225", "")
         ));
-        assert!(!is_stokesfoam_forces_entry(
+        assert!(!is_orion_forces_entry(
             "wing_forces",
             &body("wing", "1", "    log true;\n")
         ));
-        assert!(!is_stokesfoam_forces_entry(
-            "wing_probe",
-            &body("wing", "1", "")
-        ));
+        assert!(!is_orion_forces_entry("wing_probe", &body("wing", "1", "")));
     }
 
     /// Issue #97 (review): a value that is not an integer — a `$macro` or `#calc` expression,
@@ -2545,14 +2548,14 @@ mod tests {
                 control.contains("writePrecision  7; // mine\n"),
                 "{control}"
             );
-            assert!(!control.contains("StokesFOAM"), "{control}");
+            assert!(!control.contains("ORION"), "{control}");
             assert!(!control.contains("_forces"), "{control}");
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Issue #97: the old `writePrecision` is restored only while the marked line still holds the
-    /// value StokesFOAM wrote; a value the user has since edited is theirs and is kept (the
+    /// value ORION wrote; a value the user has since edited is theirs and is kept (the
     /// marker is dropped so it is never restored later).
     #[test]
     fn test_issue_97_restore_skips_user_edited_precision() {
@@ -2563,7 +2566,7 @@ mod tests {
             restore_write_precision(&edited_unset),
             "writePrecision  14;\n"
         );
-        // Still the value StokesFOAM wrote: restored.
+        // Still the value ORION wrote: restored.
         let ours = format!("writePrecision  12; {PRECISION_MARKER}6)\n");
         assert_eq!(restore_write_precision(&ours), "writePrecision  6;\n");
     }

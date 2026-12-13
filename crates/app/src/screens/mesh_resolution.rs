@@ -1141,7 +1141,7 @@ impl ResolutionPanel {
             self.show_error(ui, ResolutionField::Min(i));
             self.show_error(ui, ResolutionField::Max(i));
         }
-        // The near-surface refinement StokesFOAM adds so these levels are reached
+        // The near-surface refinement ORION adds so these levels are reached
         // (`case_writer::near_surface_refinement`): shown, never applied unseen.
         let shell = self.near_surface_refinement();
         if !shell.is_empty() {

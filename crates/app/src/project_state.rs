@@ -519,7 +519,7 @@ pub(crate) mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-project-state-test-{label}-{}-{n}.stokesfoam.json",
+            "orion-project-state-test-{label}-{}-{n}.orion.json",
             std::process::id()
         ))
     }

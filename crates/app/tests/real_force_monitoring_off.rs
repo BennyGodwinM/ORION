@@ -1,14 +1,14 @@
 //! Issue #97 against the real solvers (WSL2 "Ubuntu", OpenFOAM v2406 and OpenFOAM 11 —
 //! docs/implementation-plan.md §7.1). Each version's own steady pitzDaily tutorial is cloned and
 //! meshed with `blockMesh`; its `controlDict` is replaced by the one the app's mesher writes plus a
-//! hand-added `prec 6;` and `writePrecision $prec;` with a two-line `/* … */` comment. Then, through StokesFOAM's own
+//! hand-added `prec 6;` and `writePrecision $prec;` with a two-line `/* … */` comment. Then, through ORION's own
 //! `case_writer::dict_writer::write_case` and the real `RunSession`:
 //!
 //! 1. Monitoring on, Wall patches `upperWall` and `lowerWall`: the solver runs with the raised,
 //!    marked `writePrecision` line (`foamDictionary` reads 12; the open comment still closes) and
 //!    writes both patches' forces.
 //! 2. The mesh's `lowerWall` patch is renamed `bottomWall` (the patch leaves the mesh) and the
-//!    case is written with monitoring off: the `lowerWall_forces` entry StokesFOAM wrote is
+//!    case is written with monitoring off: the `lowerWall_forces` entry ORION wrote is
 //!    removed with the others, the solver runs, OpenFOAM's own `foamDictionary` reads
 //!    `writePrecision` back as `$prec` = 6, the user's comment is intact, and Post-Processing
 //!    reports monitoring off.
@@ -51,8 +51,7 @@ fn openfoam_write_precision(installation: &OpenFoamInstallation, wsl_case: &str)
 }
 
 fn case_dir(label: &str) -> PathBuf {
-    let dir =
-        std::env::temp_dir().join(format!("stokesfoam-real-97-{label}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orion-real-97-{label}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -162,7 +161,9 @@ fn solve(installation: &OpenFoamInstallation, case: &Path, what: &str) -> String
 #[test]
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
 fn real_issue_97_monitoring_off_after_a_patch_left_the_mesh_on_both_versions() {
-    let evidence = std::env::var_os("STOKESFOAM_EVIDENCE_DIR").map(PathBuf::from);
+    let evidence = std::env::var_os("ORION_EVIDENCE_DIR")
+        .or_else(|| std::env::var_os("STOKESFOAM_EVIDENCE_DIR"))
+        .map(PathBuf::from);
     for (installation, tutorial) in [
         (
             OpenFoamInstallation::new(
@@ -269,10 +270,7 @@ fn real_issue_97_monitoring_off_after_a_patch_left_the_mesh_on_both_versions() {
             "{label}: no forces entry left\n{off}"
         );
         assert!(!off.contains("forceCoeffs1"), "{label}\n{off}");
-        assert!(
-            !off.contains("StokesFOAM"),
-            "{label}: no marker left\n{off}"
-        );
+        assert!(!off.contains("ORION"), "{label}: no marker left\n{off}");
         assert!(
             off.contains("writePrecision  $prec; /* field output digits,\n   set above */\n"),
             "{label}: the user's macro value and comment restored\n{off}"

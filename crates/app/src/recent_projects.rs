@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 pub const MAX_RECENT: usize = 10;
 
 /// One remembered project: its folder and name (the project file is
-/// `<dir>/<name>.stokesfoam.json`).
+/// `<dir>/<name>.orion.json`).
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 pub struct RecentProject {
     pub dir: PathBuf,
@@ -18,12 +18,14 @@ pub struct RecentProject {
 
 impl RecentProject {
     pub fn project_file(&self) -> PathBuf {
-        self.dir.join(format!("{}.stokesfoam.json", self.name))
+        project_store::project_file::project_file_path(&self.dir, &self.name)
     }
 
     /// BAS-04.2: whether the project file is still there.
     pub fn exists(&self) -> bool {
         self.project_file().is_file()
+            || project_store::project_file::legacy_project_file_path(&self.dir, &self.name)
+                .is_file()
     }
 }
 
@@ -128,7 +130,7 @@ mod tests {
     use super::*;
 
     fn unique_dir(label: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("stokesfoam-recent-{label}-{}", std::process::id()))
+        std::env::temp_dir().join(format!("orion-recent-{label}-{}", std::process::id()))
     }
 
     /// BAS-04.1: opening 12 projects leaves the last 10, newest first; reopening one moves it
@@ -157,7 +159,7 @@ mod tests {
     fn test_bas_04_missing_file_is_flagged_without_a_crash() {
         let dir = unique_dir("missing");
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("kept.stokesfoam.json"), "{}").unwrap();
+        std::fs::write(dir.join("kept.orion.json"), "{}").unwrap();
         let mut recent = RecentProjects::default();
         recent.record(&dir, "deleted");
         recent.record(&dir, "kept");

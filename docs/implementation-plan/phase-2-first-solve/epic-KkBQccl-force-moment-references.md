@@ -14,7 +14,7 @@
 
 ## Description
 
-Every force and moment StokesFOAM reports today rests on values the user never chose: the
+Every force and moment ORION reports today rests on values the user never chose: the
 moment centre is fixed at (0 0 0) (`dict_writer::MOMENT_CENTRE`), `rhoInf` is 1, drag is +x, lift
 +y, pitch +z (`DRAG_DIR`, `LIFT_DIR`, `PITCH_AXIS`, `KINEMATIC_RHO_INF` in
 `crates/case-writer/src/dict_writer.rs`), and the reference length and area are taken in metres
@@ -85,7 +85,7 @@ That test must arrange a run solved with monitoring on.
   within 1e-9 of their magnitude, and both are labelled N / N·m.
 
 Each version's run uses its own dialect (`simpleFoam` / `foamRun -solver incompressibleFluid`).
-Use a scratch folder outside `%TEMP%\stokesfoam-case`. Running OpenFOAM 11 from inside the app
+Use a scratch folder outside `%TEMP%\orion-case`. Running OpenFOAM 11 from inside the app
 needs Epic 5VCJdAl (Settings > OpenFOAM). Until that lands, the OpenFOAM 11 runs execute the
 app-written case by hand in WSL `Ubuntu` (`/opt/openfoam11/etc/bashrc`). That is the same case
 files, only the launch differs.

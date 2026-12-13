@@ -82,7 +82,7 @@ Every anchor's Given/When/Then is mirrored by a passing test, and the solver-dep
 
 ## Known Issues / Follow-ups
 
-- Cm at moment centre (0, 0, 0) differs by 5.6 percent between v2406 (0.011874) and OpenFOAM 11 (0.012577) on the same mesh. TOR-03-PgMEjaV requires the same pitch axis and sign, which hold; the magnitude difference is the solvers' own (not a StokesFOAM write), and is worth a look if cross-version coefficients should match.
+- Cm at moment centre (0, 0, 0) differs by 5.6 percent between v2406 (0.011874) and OpenFOAM 11 (0.012577) on the same mesh. TOR-03-PgMEjaV requires the same pitch axis and sign, which hold; the magnitude difference is the solvers' own (not a ORION write), and is worth a look if cross-version coefficients should match.
 - The doc comment at `crates/app/src/gui/tests.rs:5144` names a test `test_tor_05_omemqqu_real_density_scaling_and_units` that does not exist; the real test is `test_tor_05_v23a6l9_tor_03_pgmejav_tor_05_omemqqu_real_forces_on_both_versions` (line 6373). Stale comment only.
 - The real-solver test has a hard 1800 s per-solve deadline (gui/tests.rs:6487); under heavy host load it can time out. It did once during this wrapup (see Key Decisions).
 - `tor-lifecycle check` reports one non-blocking E finding that predates this epic: `docs/verification/gui-pass-2026-11-18.md:25` cites the superseded TOR-01-gjbVCHn.

@@ -287,10 +287,8 @@ mod tests {
     }
 
     fn temp_stl(name: &str, text: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-zone-test-{}-{name}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-zone-test-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("surface.stl");
         std::fs::write(&path, text).unwrap();

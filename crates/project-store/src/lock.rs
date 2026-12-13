@@ -40,9 +40,9 @@ impl std::fmt::Display for LockError {
         match self {
             LockError::HeldElsewhere {
                 holder: Some(pid), ..
-            } => write!(f, "it is open in another StokesFOAM window (process {pid})"),
+            } => write!(f, "it is open in another ORION window (process {pid})"),
             LockError::HeldElsewhere { holder: None } => {
-                write!(f, "it is open in another StokesFOAM window")
+                write!(f, "it is open in another ORION window")
             }
             LockError::Io(e) => write!(f, "{e}"),
         }
@@ -105,7 +105,7 @@ pub fn acquire_lock(project_path: &Path) -> Result<ProjectLock, LockError> {
     }
     Err(LockError::Io(io::Error::other(
         "the project's lock file kept disappearing while it was being taken; another \
-         StokesFOAM window may be opening or closing this project, so try again in a moment",
+         ORION window may be opening or closing this project, so try again in a moment",
     )))
 }
 
@@ -217,7 +217,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-lock-test-{}-{n}.stokesfoam.json",
+            "orion-lock-test-{}-{n}.orion.json",
             std::process::id()
         ))
     }
@@ -293,7 +293,7 @@ mod tests {
                 "--nocapture",
                 "--test-threads=1",
             ])
-            .env("STOKESFOAM_LOCK_HOLDER", &path)
+            .env("ORION_LOCK_HOLDER", &path)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -331,12 +331,12 @@ mod tests {
         acquire_lock(&path).unwrap().release();
     }
 
-    /// The holder half of the test above: takes the lock named by `STOKESFOAM_LOCK_HOLDER`,
+    /// The holder half of the test above: takes the lock named by `ORION_LOCK_HOLDER`,
     /// says so, and holds it until it is killed. Not a test of its own (ignored).
     #[test]
     #[ignore = "run only as the lock-holding child of another test"]
     fn lock_holder_process() {
-        let Some(path) = std::env::var_os("STOKESFOAM_LOCK_HOLDER") else {
+        let Some(path) = std::env::var_os("ORION_LOCK_HOLDER") else {
             return;
         };
         let _lock = acquire_lock(Path::new(&path)).expect("the child takes the lock");
@@ -361,7 +361,7 @@ mod tests {
         assert_ne!(spelled, path);
         assert!(lock.is_for(&path));
         assert!(lock.is_for(&spelled), "another spelling of the same file");
-        let other = dir.join("some-other-project.stokesfoam.json");
+        let other = dir.join("some-other-project.orion.json");
         assert!(!lock.is_for(&other));
         lock.release();
         let _ = std::fs::remove_file(&path);

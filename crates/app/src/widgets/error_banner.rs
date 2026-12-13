@@ -162,7 +162,7 @@ pub const SETTINGS_SCREEN_NAME: &str = "Settings > OpenFOAM";
 pub const OPEN_SETTINGS_LABEL: &str = "Open Settings";
 
 fn open_settings_request_id() -> egui::Id {
-    egui::Id::new("stokesfoam_open_openfoam_settings_request")
+    egui::Id::new("orion_open_openfoam_settings_request")
 }
 
 /// Asks the app shell to open Settings > OpenFOAM; `invoker` gets focus back when it closes.

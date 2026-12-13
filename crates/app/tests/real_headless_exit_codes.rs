@@ -74,13 +74,13 @@ fn real_headless_a_failed_case_makes_the_sweep_exit_1() {
         let folder = pitzdaily_folder(&installation, tutorial);
         std::fs::write(
             folder.join("sweep.toml"),
-            "project = \"project/Study.stokesfoam.json\"\nbase_case = \"pitzDaily\"\n\
+            "project = \"project/Study.orion.json\"\nbase_case = \"pitzDaily\"\n\
              concurrency = 1\n\n[[combinations]]\nend_time = 5\n\n[[combinations]]\n\
              end_time = 5\nkinematic_viscosity = 1e300\n",
         )
         .unwrap();
         std::fs::write(folder.join("app-state.json"), "{}").unwrap();
-        let out = std::process::Command::new(env!("CARGO_BIN_EXE_stokesfoam"))
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_orion"))
             .current_dir(&folder)
             .args(["run-script", "sweep.toml", "--headless", "--openfoam"])
             .arg(installation.key())

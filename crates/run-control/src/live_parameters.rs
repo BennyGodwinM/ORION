@@ -138,10 +138,8 @@ mod tests {
     use super::*;
 
     fn case(label: &str, control: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-live-params-{label}-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-live-params-{label}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("system")).unwrap();
         std::fs::write(dir.join("system/controlDict"), control).unwrap();

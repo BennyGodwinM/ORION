@@ -322,7 +322,7 @@ mod tests {
 
     fn write_case(label: &str, files: &[(String, String)]) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-poly-topology-{label}-{}",
+            "orion-poly-topology-{label}-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

@@ -138,7 +138,7 @@ impl BackgroundWriter {
         let (tx, rx) = mpsc::channel::<Job>();
         let (report_tx, reports) = mpsc::channel();
         let handle = std::thread::Builder::new()
-            .name("stokesfoam-autosave".to_string())
+            .name("orion-autosave".to_string())
             .spawn(move || {
                 let mut last_stamp = 0u64;
                 let mut on_failure: Option<Box<dyn Fn() + Send>> = None;
@@ -339,7 +339,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-autosave-test-{label}-{}-{n}",
+            "orion-autosave-test-{label}-{}-{n}",
             std::process::id()
         ));
         std::fs::create_dir_all(&dir).unwrap();
@@ -407,7 +407,7 @@ mod tests {
     #[test]
     fn test_recover_picks_newest_stamp_across_segments_and_project_file() {
         let dir = unique_dir("newest");
-        let project = dir.join("demo.stokesfoam.json");
+        let project = dir.join("demo.orion.json");
         save_stamped(
             &segment_path(&dir, "demo", Generation::A),
             &DemoState { edit_count: 1 },
@@ -431,7 +431,7 @@ mod tests {
     #[test]
     fn test_recover_falls_back_to_project_file_without_segments() {
         let dir = unique_dir("project-only");
-        let project = dir.join("demo.stokesfoam.json");
+        let project = dir.join("demo.orion.json");
         save_stamped(&project, &DemoState { edit_count: 9 }, 5).unwrap();
         let outcome = recover::<DemoState>(&dir, "demo", &project);
         assert_eq!(outcome.state, Some(DemoState { edit_count: 9 }));
@@ -443,7 +443,7 @@ mod tests {
     #[test]
     fn test_damaged_newest_segment_falls_back_and_names_the_loss() {
         let dir = unique_dir("damaged");
-        let project = dir.join("demo.stokesfoam.json");
+        let project = dir.join("demo.orion.json");
         let stamp = unix_ns(SystemTime::now());
         save_stamped(
             &segment_path(&dir, "demo", Generation::A),
@@ -471,7 +471,7 @@ mod tests {
     #[test]
     fn test_recover_with_nothing_on_disk_reports_nothing_recovered() {
         let dir = unique_dir("empty");
-        let outcome = recover::<DemoState>(&dir, "demo", &dir.join("demo.stokesfoam.json"));
+        let outcome = recover::<DemoState>(&dir, "demo", &dir.join("demo.orion.json"));
         assert_eq!(outcome.state, None);
         assert!(outcome.unrecoverable.is_some());
         let _ = std::fs::remove_dir_all(&dir);

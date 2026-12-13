@@ -724,7 +724,7 @@ mod tests {
         assert!(is_solver_program("foamMultiRun"));
         assert!(!is_solver_program("blockMesh"));
         let case_dir = std::env::temp_dir().join(format!(
-            "stokesfoam-stub-foamrun-write-now-{}",
+            "orion-stub-foamrun-write-now-{}",
             std::process::id()
         ));
         std::fs::create_dir_all(case_dir.join("system")).unwrap();
@@ -855,7 +855,7 @@ mod tests {
     #[test]
     fn test_program_files_are_written_under_the_wsl_case_dir() {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-stub-backend-files-test-{}",
+            "orion-stub-backend-files-test-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -885,7 +885,7 @@ mod tests {
     #[test]
     fn test_simulated_decomposition_creates_processor_dirs_and_reconstructed_marker() {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-stub-backend-decomp-test-{}",
+            "orion-stub-backend-decomp-test-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

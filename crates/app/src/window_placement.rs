@@ -1034,7 +1034,7 @@ pub(crate) mod test_window {
         pub(crate) fn new() -> Self {
             per_monitor_dpi_aware_thread();
             let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
-            let title: Vec<u16> = "StokesFOAM placement test\0".encode_utf16().collect();
+            let title: Vec<u16> = "ORION placement test\0".encode_utf16().collect();
             // SAFETY: both strings are NUL-terminated and outlive the call.
             let hwnd = unsafe {
                 CreateWindowExW(

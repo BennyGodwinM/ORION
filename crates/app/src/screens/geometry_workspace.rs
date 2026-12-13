@@ -492,15 +492,15 @@ impl Default for GeometryWorkspace {
 /// Stable `egui::Id`s for widgets that focus must move to/from — these are the same ids
 /// `gui.rs` assigns to the real widgets and this crate's tests check against.
 pub fn new_project_name_field_id() -> egui::Id {
-    egui::Id::new("stokesfoam.new_project.name_field")
+    egui::Id::new("orion.new_project.name_field")
 }
 
 pub fn new_project_open_button_id() -> egui::Id {
-    egui::Id::new("stokesfoam.new_project.open_button")
+    egui::Id::new("orion.new_project.open_button")
 }
 
 pub fn recover_button_id() -> egui::Id {
-    egui::Id::new("stokesfoam.recover.recover_button")
+    egui::Id::new("orion.recover.recover_button")
 }
 
 /// TOR-01-puC1MPt: a wrap running on a background thread — its result channel, the shared
@@ -530,7 +530,7 @@ pub fn mesh_length_in_mm(length: f64, units: Units) -> f64 {
 
 /// TOR-01-15Ha9W0: the stable id focus moves to on a rejected wrap resolution.
 pub fn wrap_resolution_field_id() -> egui::Id {
-    egui::Id::new("stokesfoam.wrap.resolution_field")
+    egui::Id::new("orion.wrap.resolution_field")
 }
 
 /// Issue #149 review: the New Project dialog's action for a name an earlier project left files for.
@@ -2381,7 +2381,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "stokesfoam-geom-test-{}-{unique}.{extension}",
+            "orion-geom-test-{}-{unique}.{extension}",
             std::process::id(),
         ));
         std::fs::write(&path, contents).unwrap();
@@ -3226,8 +3226,7 @@ endsolid cube
     /// millimeters — a 1-unit chord with 10/20 chord multiples is 10 mm / 20 mm.
     #[test]
     fn test_lengths_interpreted_in_project_units() {
-        let dir =
-            std::env::temp_dir().join(format!("stokesfoam-units-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-units-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = write_temp_stl(ASCII_CUBE_WITH_HOLE, "stl");
         let mut screen = GeometryWorkspace {
@@ -3246,7 +3245,7 @@ endsolid cube
         screen.domain.upstream_chords = 10.0;
         screen.domain.downstream_chords = 20.0;
 
-        assert!(dir.join("Wing Study.stokesfoam.json").exists());
+        assert!(dir.join("Wing Study.orion.json").exists());
         assert_eq!(screen.length_units(), Some(Units::Millimeters));
         let (up, down) = screen.domain_dimensions_meters().unwrap();
         assert!((up - 0.010).abs() < 1e-9);
@@ -3261,8 +3260,7 @@ endsolid cube
     /// screen state.
     #[test]
     fn test_create_project_file_stores_project() {
-        let dir =
-            std::env::temp_dir().join(format!("stokesfoam-geomws-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-geomws-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut screen = GeometryWorkspace {
             new_project_name: "Wing Study".to_string(),
@@ -3277,7 +3275,7 @@ endsolid cube
         let project = screen.project.expect("project should be stored");
         assert_eq!(project.name, "Wing Study");
         assert_eq!(project.units, Units::Meters);
-        assert!(dir.join("Wing Study.stokesfoam.json").exists());
+        assert!(dir.join("Wing Study.orion.json").exists());
 
         let _ = std::fs::remove_dir_all(&dir);
     }

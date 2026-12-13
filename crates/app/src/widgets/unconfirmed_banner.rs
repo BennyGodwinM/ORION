@@ -99,7 +99,7 @@ mod tests {
     /// the mesher) the banner is still drawn from the marker file, and its button clears it.
     #[test]
     fn test_the_banner_comes_from_the_marker_file_and_its_button_clears_it() {
-        let dir = std::env::temp_dir().join(format!("stokesfoam-banner-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-banner-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let ctx = egui::Context::default();

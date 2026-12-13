@@ -91,7 +91,7 @@ None.
 - **Clippy:** PASS (`cargo clippy --workspace --all-targets -- -D warnings`)
 - **Fmt:** PASS (`cargo fmt --all --check`)
 - **Tests:** PASS — 157 tests across the workspace, 0 failed
-- **Run tool:** PASS (`cargo run -- --version` → `stokesfoam v0.1.0`)
+- **Run tool:** PASS (`cargo run -- --version` → `orion v0.1.0`)
 - **Mechanical checks:** every TOR ID greps a hit under `crates/`; the stub/placeholder/todo scan
   over changed/new files found only legitimate `stub-backend`/`StubBackend` naming, the hidden
   `--stub-backend` flag, "not placeholders" negated comments, and one pre-existing, unrelated

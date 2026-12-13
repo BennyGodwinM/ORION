@@ -1,4 +1,4 @@
-# StokesFOAM — Product Vision & Brief
+# ORION — Product Vision & Brief
 
 **Document Version:** 1.1
 **Date:** 2026-11-17
@@ -8,7 +8,7 @@
 
 ## 1. Product Name
 
-**StokesFOAM** — *"OpenFOAM, without the dictionary files."*
+**ORION** — *"OpenFOAM, without the dictionary files."*
 
 ## 2. Problem Statement
 
@@ -43,7 +43,7 @@ Current pain points:
 
 ## 4. Vision Statement
 
-StokesFOAM gives CFD engineers a Windows-native path from CAD geometry to a numerically
+ORION gives CFD engineers a Windows-native path from CAD geometry to a numerically
 trustworthy OpenFOAM result — with no manual dictionary editing, no lost work, and an explicit,
 visible answer to "can I trust this number?" at every step.
 
@@ -103,8 +103,8 @@ operation, Windows code signing and installer.
    meshes it, sets up a steady RANS case, runs it, and watches residuals converge live — with
    zero manual file edits.
 2. **Recovering from a crash.** The engineer's machine loses power mid-edit. On relaunch,
-   StokesFOAM recovers the project with no more than 60 seconds of lost work.
-3. **Mesh quality gate.** A snappyHexMesh run produces a skewed mesh. StokesFOAM blocks the
+   ORION recovers the project with no more than 60 seconds of lost work.
+3. **Mesh quality gate.** A snappyHexMesh run produces a skewed mesh. ORION blocks the
    solve, names the failed checks and the specific bad cells, and lets the engineer either fix
    the geometry/refinement or explicitly override, with the override logged to the change
    history.

@@ -69,12 +69,12 @@ impl WizardStep {
 }
 
 /// UX Baseline "Destructive actions": the title of the confirmation Solve shows before it
-/// overwrites case files that were edited outside StokesFOAM.
+/// overwrites case files that were edited outside ORION.
 pub const OVERWRITE_DIALOG_TITLE: &str = "Overwrite edited case files?";
 
 #[derive(Default)]
 pub struct CaseSetupWizard {
-    /// The Case Setup files as StokesFOAM last left them (kept by `gui.rs`); a file that
+    /// The Case Setup files as ORION last left them (kept by `gui.rs`); a file that
     /// differs on disk was edited by someone else, and Solve asks before overwriting it.
     pub files_as_written: Option<crate::case_files::SetupFileStamps>,
     /// The edited files Solve is waiting to overwrite ("Overwrite edited case files?").
@@ -158,7 +158,7 @@ pub fn vector_display(v: [f64; 3]) -> String {
 
 /// The egui id of a wizard text field.
 pub fn field_id(field: FieldId) -> egui::Id {
-    egui::Id::new(("stokesfoam.case_setup.field", field))
+    egui::Id::new(("orion.case_setup.field", field))
 }
 
 pub fn inlet_velocity_field_id() -> egui::Id {
@@ -313,7 +313,7 @@ impl CaseSetupWizard {
                     self.commit_edits();
                 }
                 if solve {
-                    // Destructive actions: files changed outside StokesFOAM are never
+                    // Destructive actions: files changed outside ORION are never
                     // overwritten without an explicit yes.
                     let edited = self
                         .files_as_written
@@ -363,7 +363,7 @@ impl CaseSetupWizard {
     }
 
     /// UX Baseline "Destructive actions": "Overwrite edited case files?" names the files
-    /// edited outside StokesFOAM. "Cancel" (the safe option) takes initial focus and Escape
+    /// edited outside ORION. "Cancel" (the safe option) takes initial focus and Escape
     /// triggers it, leaving every file as it is; only "Overwrite" writes the case.
     pub fn render_overwrite_confirm(&mut self, ctx: &egui::Context, case_dir: &Path) {
         let Some(files) = self.overwrite_confirm.clone() else {
@@ -378,7 +378,7 @@ impl CaseSetupWizard {
         let mut overwrite = None;
         crate::widgets::modal::dialog_window(OVERWRITE_DIALOG_TITLE).show(ctx, |ui| {
             ui.label(format!(
-                "{} changed outside StokesFOAM since it last wrote {}. Solve replaces {} with \
+                "{} changed outside ORION since it last wrote {}. Solve replaces {} with \
                  the Case Setup values, and the edits are lost. This cannot be undone.",
                 files.join(", "),
                 if files.len() == 1 { "it" } else { "them" },
@@ -1473,7 +1473,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-case-setup-test-{label}-{}-{n}",
+            "orion-case-setup-test-{label}-{}-{n}",
             std::process::id()
         ))
     }

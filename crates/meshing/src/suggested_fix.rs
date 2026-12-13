@@ -146,7 +146,7 @@ pub fn suggest_fix(
         return None;
     }
     let from = settings.surface_levels.iter().map(|l| l.max).min()?;
-    // Already at the highest level StokesFOAM writes: there is no further refinement to suggest.
+    // Already at the highest level ORION writes: there is no further refinement to suggest.
     if from >= crate::case_writer::MAX_SURFACE_LEVEL {
         return None;
     }

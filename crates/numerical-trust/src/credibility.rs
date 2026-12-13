@@ -174,7 +174,7 @@ fn other_run_status(other: &str) -> ItemStatus {
 /// Issue #40: the mesh-convergence item's text when no study counts for the run.
 pub const NO_STUDY_REASON: &str = "no completed convergence study for this case";
 pub const LEGACY_STUDY_REASON: &str = "the latest convergence study was saved by an earlier \
-     StokesFOAM version that did not record its run; start a new study";
+     ORION version that did not record its run; start a new study";
 
 /// TOR-07-96GojK7: builds the four-item record for `run`. Mesh convergence comes from `mesh`
 /// (`StudyStore::mesh_study_for_run`): Done only for a completed study that covers this very

@@ -513,7 +513,7 @@ mod tests {
 
     fn case(tag: &str) -> std::path::PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("stokesfoam-preflight-{tag}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("orion-preflight-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for d in ["0", "system", "constant/polyMesh"] {
             std::fs::create_dir_all(dir.join(d)).unwrap();

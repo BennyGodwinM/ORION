@@ -62,7 +62,7 @@ pub trait Backend {
         self.cancel()
     }
 
-    /// REL-11: starts `program` like `start`, but so that it keeps running when StokesFOAM
+    /// REL-11: starts `program` like `start`, but so that it keeps running when ORION
     /// stops: in its own Linux session, with its output going to the log file `files.log`
     /// (which is streamed back through `poll_output` while the app runs) and its exit code
     /// written to `files.exit_file` when it ends. Backends that cannot detach a process run it
@@ -135,7 +135,7 @@ pub const REATTACH_EXIT_UNKNOWN: i32 = 122;
 /// `tail --pid` streams the log until it ends (if the app has gone, tail ends on the broken
 /// pipe and nothing else writes to it), and the program's exit code is written to the exit
 /// file and returned, so `try_wait` and `cancel` work exactly as with `start`.
-pub const OPENFOAM_DETACHED_SCRIPT: &str = r#"__sf_env="$1"; __sf_log="$2"; __sf_exit="$3"; shift 3; __sf_argv=("$@"); set --; if [ ! -f "$__sf_env" ]; then printf '%s\n' "OpenFOAM environment file '$__sf_env' was not found in this WSL2 distribution: the chosen OpenFOAM installation is missing. Install it again, or choose another installation, then run again." >&2; exit 120; fi; . "$__sf_env"; if ! command -v -- "${__sf_argv[0]}" >/dev/null 2>&1; then printf '%s\n' "OpenFOAM program '${__sf_argv[0]}' was not found after loading '$__sf_env': the OpenFOAM installation is incomplete. Reinstall it in full, or choose another installation, then run again." >&2; exit 121; fi; trap '' HUP; rm -f -- "$__sf_exit"; setsid "${__sf_argv[@]}" </dev/null >"$__sf_log" 2>&1 & __sf_pid=$!; printf '%s %s\n' __STOKESFOAM_PID__ "$__sf_pid" >&2; tail -n +1 -F -s 0.2 --pid="$__sf_pid" -- "$__sf_log" 2>/dev/null; wait "$__sf_pid"; __sf_code=$?; printf '%s\n' "$__sf_code" >"$__sf_exit"; exit "$__sf_code""#;
+pub const OPENFOAM_DETACHED_SCRIPT: &str = r#"__sf_env="$1"; __sf_log="$2"; __sf_exit="$3"; shift 3; __sf_argv=("$@"); set --; if [ ! -f "$__sf_env" ]; then printf '%s\n' "OpenFOAM environment file '$__sf_env' was not found in this WSL2 distribution: the chosen OpenFOAM installation is missing. Install it again, or choose another installation, then run again." >&2; exit 120; fi; . "$__sf_env"; if ! command -v -- "${__sf_argv[0]}" >/dev/null 2>&1; then printf '%s\n' "OpenFOAM program '${__sf_argv[0]}' was not found after loading '$__sf_env': the OpenFOAM installation is incomplete. Reinstall it in full, or choose another installation, then run again." >&2; exit 121; fi; trap '' HUP; rm -f -- "$__sf_exit"; setsid "${__sf_argv[@]}" </dev/null >"$__sf_log" 2>&1 & __sf_pid=$!; printf '%s %s\n' __ORION_PID__ "$__sf_pid" >&2; tail -n +1 -F -s 0.2 --pid="$__sf_pid" -- "$__sf_log" 2>/dev/null; wait "$__sf_pid"; __sf_code=$?; printf '%s\n' "$__sf_code" >"$__sf_exit"; exit "$__sf_code""#;
 
 /// REL-11: the script `reattach` runs. Positional arguments: `$1` the program's Linux id, `$2`
 /// its name, `$3` the log file, `$4` the exit-code file. Only a process with that id leading
@@ -145,7 +145,7 @@ pub const OPENFOAM_DETACHED_SCRIPT: &str = r#"__sf_env="$1"; __sf_log="$2"; __sf
 /// code is the one the wrapper wrote (waited for briefly — the wrapper writes it just after the
 /// solver ends); with none, 0 if the log ends with OpenFOAM's `End` line, else
 /// `REATTACH_EXIT_UNKNOWN`.
-pub const OPENFOAM_REATTACH_SCRIPT: &str = r#"__sf_pid="$1"; __sf_prog="$2"; __sf_log="$3"; __sf_exit="$4"; set --; if pgrep -s "$__sf_pid" -x -- "$__sf_prog" >/dev/null 2>&1; then printf '%s %s\n' __STOKESFOAM_PID__ "$__sf_pid" >&2; tail -n +1 -F -s 0.2 --pid="$__sf_pid" -- "$__sf_log" 2>/dev/null; else cat -- "$__sf_log" 2>/dev/null; fi; for __sf_i in 1 2 3 4 5 6 7 8 9 10; do [ -f "$__sf_exit" ] && break; sleep 0.2; done; if [ -f "$__sf_exit" ]; then read -r __sf_code <"$__sf_exit"; case "$__sf_code" in ''|*[!0-9]*) ;; *) exit "$__sf_code";; esac; fi; if tail -n 40 -- "$__sf_log" 2>/dev/null | grep -qx 'End'; then exit 0; fi; exit 122"#;
+pub const OPENFOAM_REATTACH_SCRIPT: &str = r#"__sf_pid="$1"; __sf_prog="$2"; __sf_log="$3"; __sf_exit="$4"; set --; if pgrep -s "$__sf_pid" -x -- "$__sf_prog" >/dev/null 2>&1; then printf '%s %s\n' __ORION_PID__ "$__sf_pid" >&2; tail -n +1 -F -s 0.2 --pid="$__sf_pid" -- "$__sf_log" 2>/dev/null; else cat -- "$__sf_log" 2>/dev/null; fi; for __sf_i in 1 2 3 4 5 6 7 8 9 10; do [ -f "$__sf_exit" ] && break; sleep 0.2; done; if [ -f "$__sf_exit" ]; then read -r __sf_code <"$__sf_exit"; case "$__sf_code" in ''|*[!0-9]*) ;; *) exit "$__sf_code";; esac; fi; if tail -n 40 -- "$__sf_log" 2>/dev/null | grep -qx 'End'; then exit 0; fi; exit 122"#;
 
 /// REL-11: the argv (after `wsl.exe`) for `start_detached`: like `openfoam_exec_argv`, with the
 /// log and exit-code paths as their own arguments after the environment file.
@@ -454,18 +454,22 @@ pub const OPENFOAM_PROGRAM_MISSING_EXIT_CODE: i32 = 121;
 /// overrides.
 ///
 /// OpenFOAM drops whitespace from file names and aborts when its working folder has any. The
-/// script therefore leaves the folder StokesFOAM was launched from (`cd /tmp`), and replaces a
-/// `-case` path containing whitespace with a link to it under `$HOME/.stokesfoam/links`, named by
+/// script therefore leaves the folder ORION was launched from (`cd /tmp`), and replaces a
+/// `-case` path containing whitespace with a link to it under `$HOME/.orion/links`, named by
 /// the path's hash so repeated runs reuse it. Results are written to the real case folder.
 ///
-/// TOR-04-J9U9MFT: just before `exec`, the script prints `__STOKESFOAM_PID__ <pid>` to stderr.
+/// TOR-04-J9U9MFT: just before `exec`, the script prints `__ORION_PID__ <pid>` to stderr.
 /// `exec` keeps the process id, so `<pid>` is the Linux id of the OpenFOAM program itself (or of
 /// `mpirun`, which forwards SIGTERM to its ranks) — what `Wsl2Bridge::cancel` signals, because
 /// killing `wsl.exe` alone leaves the Linux process running.
-pub const OPENFOAM_ENV_SCRIPT: &str = r#"__sf_env="$1"; shift; __sf_argv=("$@"); set --; if [ ! -f "$__sf_env" ]; then printf '%s\n' "OpenFOAM environment file '$__sf_env' was not found in this WSL2 distribution: the chosen OpenFOAM installation is missing. Install it again, or choose another installation, then run again." >&2; exit 120; fi; . "$__sf_env"; if ! command -v -- "${__sf_argv[0]}" >/dev/null 2>&1; then printf '%s\n' "OpenFOAM program '${__sf_argv[0]}' was not found after loading '$__sf_env': the OpenFOAM installation is incomplete. Reinstall it in full, or choose another installation, then run again." >&2; exit 121; fi; cd /tmp || cd /; for ((__sf_i = 1; __sf_i < ${#__sf_argv[@]}; __sf_i++)); do [ "${__sf_argv[__sf_i - 1]}" = -case ] || continue; __sf_case="${__sf_argv[__sf_i]}"; case "$__sf_case" in *[[:space:]]*) ;; *) continue ;; esac; __sf_key=$(printf '%s' "$__sf_case" | sha256sum); __sf_dir="$HOME/.stokesfoam/links/${__sf_key%% *}"; if ! { mkdir -p "$__sf_dir" && { [ "$(readlink "$__sf_dir/case")" = "$__sf_case" ] || ln -sfn "$__sf_case" "$__sf_dir/case"; }; }; then printf '%s\n' "The case path contains spaces and a link without them could not be made in '$HOME/.stokesfoam'. Free disk space in the WSL2 distribution, or move the case to a folder with no spaces, then run again." >&2; exit 1; fi; __sf_argv[__sf_i]="$__sf_dir/case"; done; printf '%s %s\n' __STOKESFOAM_PID__ "$$" >&2; exec "${__sf_argv[@]}""#;
+pub const OPENFOAM_ENV_SCRIPT: &str = r#"__sf_env="$1"; shift; __sf_argv=("$@"); set --; if [ ! -f "$__sf_env" ]; then printf '%s\n' "OpenFOAM environment file '$__sf_env' was not found in this WSL2 distribution: the chosen OpenFOAM installation is missing. Install it again, or choose another installation, then run again." >&2; exit 120; fi; . "$__sf_env"; if ! command -v -- "${__sf_argv[0]}" >/dev/null 2>&1; then printf '%s\n' "OpenFOAM program '${__sf_argv[0]}' was not found after loading '$__sf_env': the OpenFOAM installation is incomplete. Reinstall it in full, or choose another installation, then run again." >&2; exit 121; fi; cd /tmp || cd /; for ((__sf_i = 1; __sf_i < ${#__sf_argv[@]}; __sf_i++)); do [ "${__sf_argv[__sf_i - 1]}" = -case ] || continue; __sf_case="${__sf_argv[__sf_i]}"; case "$__sf_case" in *[[:space:]]*) ;; *) continue ;; esac; __sf_key=$(printf '%s' "$__sf_case" | sha256sum); __sf_dir="$HOME/.orion/links/${__sf_key%% *}"; if ! { mkdir -p "$__sf_dir" && { [ "$(readlink "$__sf_dir/case")" = "$__sf_case" ] || ln -sfn "$__sf_case" "$__sf_dir/case"; }; }; then printf '%s\n' "The case path contains spaces and a link without them could not be made in '$HOME/.orion'. Free disk space in the WSL2 distribution, or move the case to a folder with no spaces, then run again." >&2; exit 1; fi; __sf_argv[__sf_i]="$__sf_dir/case"; done; printf '%s %s\n' __ORION_PID__ "$$" >&2; exec "${__sf_argv[@]}""#;
 
 /// The marker `OPENFOAM_ENV_SCRIPT` prints, followed by the Linux process id, before `exec`.
-pub const PID_MARKER: &str = "__STOKESFOAM_PID__";
+pub const PID_MARKER: &str = "__ORION_PID__";
+
+/// `PID_MARKER` as builds from before the rename to ORION (StokesFOAM) printed it; still read, so
+/// a run such a build started can be reattached to and stopped.
+pub const LEGACY_PID_MARKER: &str = "__STOKESFOAM_PID__";
 
 /// `wsl.exe`'s own exit code when it could not run anything in the distribution at all (no
 /// such distribution, the WSL service stopped, the VM shut down) — `0xFFFFFFFF`, which
@@ -475,7 +479,11 @@ pub const WSL_UNREACHABLE_EXIT_CODE: i32 = -1;
 /// The Linux process id in a `PID_MARKER` line, or `None` for any other line. Only a plain
 /// decimal number above 1 is accepted, so nothing else can ever reach `kill_process_argv`.
 pub fn parse_pid_marker(line: &str) -> Option<u32> {
-    let rest = line.trim().strip_prefix(PID_MARKER)?.strip_prefix(' ')?;
+    let line = line.trim();
+    let rest = line
+        .strip_prefix(PID_MARKER)
+        .or_else(|| line.strip_prefix(LEGACY_PID_MARKER))?
+        .strip_prefix(' ')?;
     if rest.is_empty() || !rest.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
@@ -572,15 +580,38 @@ pub fn status_within(
 /// be confirmed ended. While it exists nothing may start in, copy, or mesh the case (a still
 /// running process may be writing to it); it is removed when the user confirms the process is
 /// gone. It outlives the app, so a restart does not forget.
-pub const UNCONFIRMED_MARKER: &str = ".stokesfoam-unconfirmed-process";
+pub const UNCONFIRMED_MARKER: &str = ".orion-unconfirmed-process";
+
+/// The rename to ORION: the case-folder marker files StokesFOAM wrote, each with the ORION name
+/// it now has (`post_processing::reconstruct_marker::MARKER` for the second).
+const LEGACY_CASE_MARKERS: [(&str, &str); 2] = [
+    (".stokesfoam-unconfirmed-process", UNCONFIRMED_MARKER),
+    (".stokesfoam-reconstructing", ".orion-reconstructing"),
+];
+
+/// Renames the marker files a StokesFOAM build left in `case_dir` to their ORION names (never
+/// over an ORION one), so an unconfirmed process or an interrupted reconstruct it recorded is
+/// still honoured. Best effort: a marker that cannot be renamed is still refused on below.
+pub fn migrate_legacy_case_markers(case_dir: &std::path::Path) {
+    for (old, new) in LEGACY_CASE_MARKERS {
+        let (old, new) = (case_dir.join(old), case_dir.join(new));
+        if old.is_file() && !new.exists() {
+            let _ = std::fs::rename(&old, &new);
+        }
+    }
+}
 
 /// Why a start must be refused: the case has an unconfirmed process. `None` when it has none.
 pub fn unconfirmed_refusal(case_dir: &std::path::Path) -> Option<String> {
-    case_dir.join(UNCONFIRMED_MARKER).is_file().then(|| {
+    // Every start, mesh, copy and study asks this first, so a StokesFOAM marker is renamed here.
+    migrate_legacy_case_markers(case_dir);
+    (case_dir.join(UNCONFIRMED_MARKER).is_file()
+        || case_dir.join(LEGACY_CASE_MARKERS[0].0).is_file())
+    .then(|| {
         "A solver or mesher stopped in this case could not be confirmed ended and may still be \
          writing to it. Run 'wsl --shutdown' in a terminal, then click 'Solver is gone' on Run \
          & Monitor or the Mesh Workspace (from a command line: delete the file \
-         .stokesfoam-unconfirmed-process in the case folder), and try again."
+         .orion-unconfirmed-process in the case folder), and try again."
             .to_string()
     })
 }
@@ -596,10 +627,13 @@ pub fn mark_unconfirmed(case_dir: &std::path::Path) -> std::io::Result<()> {
 
 /// The user's confirmation that the process is gone: the case may be used again.
 pub fn clear_unconfirmed(case_dir: &std::path::Path) -> std::io::Result<()> {
-    match std::fs::remove_file(case_dir.join(UNCONFIRMED_MARKER)) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
+    for name in [UNCONFIRMED_MARKER, LEGACY_CASE_MARKERS[0].0] {
+        match std::fs::remove_file(case_dir.join(name)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
     }
+    Ok(())
 }
 
 /// Runs `wsl.exe argv` without waiting: the child is reaped on a background thread, so the
@@ -622,11 +656,11 @@ fn spawn_detached_wsl(argv: Vec<String>) -> Result<(), String> {
 }
 
 /// `$0` for the wrapper script (bash uses it in its own error messages).
-pub const OPENFOAM_ENV_SCRIPT_NAME: &str = "stokesfoam-openfoam";
+pub const OPENFOAM_ENV_SCRIPT_NAME: &str = "orion-openfoam";
 
 /// The exact argv (after `wsl.exe` itself) that runs `program args...` inside `distribution` with
 /// the OpenFOAM environment loaded: `-d <distribution> --exec bash -c <fixed script>
-/// stokesfoam-openfoam <bashrc> <program> <args...>`. `--exec` makes WSL start `bash` directly
+/// orion-openfoam <bashrc> <program> <args...>`. `--exec` makes WSL start `bash` directly
 /// rather than through the distribution's default shell, and every user-supplied value is its
 /// own argv element after the fixed script — never interpolated into it.
 pub fn openfoam_exec_argv(
@@ -1242,8 +1276,7 @@ mod tests {
     /// and clearing it allows them again.
     #[test]
     fn test_the_unconfirmed_marker_refuses_starts_until_cleared() {
-        let dir =
-            std::env::temp_dir().join(format!("stokesfoam-unconfirmed-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-unconfirmed-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         assert_eq!(unconfirmed_refusal(&dir), None);
@@ -1441,7 +1474,7 @@ mod tests {
         // TOR-04-J9U9MFT: the script reports its own pid (which `exec` keeps) right before
         // exec, as a fixed literal marker.
         assert!(OPENFOAM_ENV_SCRIPT
-            .contains(r#"printf '%s %s\n' __STOKESFOAM_PID__ "$$" >&2; exec "${__sf_argv[@]}""#));
+            .contains(r#"printf '%s %s\n' __ORION_PID__ "$$" >&2; exec "${__sf_argv[@]}""#));
         // The environment is sourced with cleared positional parameters, then the saved argv
         // is exec'd verbatim.
         assert!(OPENFOAM_ENV_SCRIPT.contains("set --;"));
@@ -1484,12 +1517,12 @@ mod tests {
     /// (solver output, a crafted line) never becomes a kill target.
     #[test]
     fn test_parse_pid_marker_accepts_only_a_plain_pid() {
-        assert_eq!(parse_pid_marker("__STOKESFOAM_PID__ 4242"), Some(4242));
-        assert_eq!(parse_pid_marker("  __STOKESFOAM_PID__ 17\r"), Some(17));
-        assert_eq!(parse_pid_marker("__STOKESFOAM_PID__ -1"), None);
-        assert_eq!(parse_pid_marker("__STOKESFOAM_PID__ 1"), None, "never init");
-        assert_eq!(parse_pid_marker("__STOKESFOAM_PID__ 12; rm -rf ~"), None);
-        assert_eq!(parse_pid_marker("__STOKESFOAM_PID__"), None);
+        assert_eq!(parse_pid_marker("__ORION_PID__ 4242"), Some(4242));
+        assert_eq!(parse_pid_marker("  __ORION_PID__ 17\r"), Some(17));
+        assert_eq!(parse_pid_marker("__ORION_PID__ -1"), None);
+        assert_eq!(parse_pid_marker("__ORION_PID__ 1"), None, "never init");
+        assert_eq!(parse_pid_marker("__ORION_PID__ 12; rm -rf ~"), None);
+        assert_eq!(parse_pid_marker("__ORION_PID__"), None);
         assert_eq!(parse_pid_marker("Time = 1"), None);
     }
 

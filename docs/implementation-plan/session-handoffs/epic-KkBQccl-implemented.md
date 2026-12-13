@@ -57,7 +57,7 @@ None
 - **Pitch axis:** the user never enters it. It is derived as lift × drag, the frame OpenFOAM v2406
   uses itself (`cartesian(CofR, e3=liftDir, e1=dragDir)`), and written explicitly so OpenFOAM 11
   uses the same one (#63).
-- **Density marker:** a `// StokesFOAM: rhoInf is the freestream density …` comment in each force
+- **Density marker:** a `// ORION: rhoInf is the freestream density …` comment in each force
   block tells a deliberate 1 kg/m³ (N) apart from a pre-epic `rhoInf 1` (per unit density). The
   reader's copy of the string is pinned to the writer's by a test.
 - **Coefficient columns:** read from the file's own `# Time …` header. A real v2406
@@ -67,13 +67,13 @@ None
 - **Legacy projects** (metre lRef/Aref): converted once to the project unit. Monitoring stays
   off (TOR-03-U7VCOFp: off until the user switches it on), so a re-Solve of an old project writes
   no force objects until the user turns monitoring on and enters the moment centre and density.
-- **Monitoring off** removes only the force objects StokesFOAM writes — `forceCoeffs1` and
+- **Monitoring off** removes only the force objects ORION writes — `forceCoeffs1` and
   `<patch>_forces` for this case's own patches. A user's own function object (e.g.
   `myprobe_forces`) is kept.
 - **writePrecision trade-off:** v2406 takes the per-object `writePrecision 12`. OpenFOAM 11 only
   honours the global `controlDict` value, so it is raised to 12 while monitoring is on, which also
   writes field files at 12 digits. The line records the previous value
-  (`// StokesFOAM: raised for force output (was: …)`), and switching monitoring off restores it.
+  (`// ORION: raised for force output (was: …)`), and switching monitoring off restores it.
 - **Reading solver output safely:** only lines that end in a newline are read (a line still being
   written is never parsed). v2406's `force.dat` and `moment.dat` are paired by their latest common
   time.
@@ -110,7 +110,7 @@ None
 - **clippy -D warnings** (debug and `--release`, repo `clippy.toml`): PASS.
 - **cargo test --workspace:** PASS twice (675 passed, 0 failed, 9 ignored).
 - **cargo build --release:** PASS.
-- **`--version`:** PASS (`stokesfoam v0.1.0`, exit 0).
+- **`--version`:** PASS (`orion v0.1.0`, exit 0).
 - **Real solvers** (WSL `Ubuntu`, OpenFOAM v2406 and 11): PASS for
   `test_tor_05_v23a6l9_tor_03_pgmejav_tor_05_omemqqu_real_forces_on_both_versions`.
   - v2406: Cm_A 6.699843639712e-4.

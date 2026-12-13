@@ -141,7 +141,7 @@ impl Refusal {
                 "Open Settings > OpenFOAM to choose another.",
             ),
             Refusal::StillLooking => ErrorBanner::open_settings(
-                "StokesFOAM is still looking for OpenFOAM installations in WSL2.",
+                "ORION is still looking for OpenFOAM installations in WSL2.",
                 "Try again in a moment, or open Settings > OpenFOAM to choose one.",
             ),
         }
@@ -468,7 +468,7 @@ impl OpenFoamSettings {
                         format!("OpenFOAM {}", found.project_version)
                     };
                     self.notice = Some(format!(
-                        "That folder holds {version}, which StokesFOAM does not drive. Choose an \
+                        "That folder holds {version}, which ORION does not drive. Choose an \
                          OpenFOAM v2406 or OpenFOAM 11 installation."
                     ));
                 }

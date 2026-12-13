@@ -35,10 +35,10 @@ pub struct LoadedCase {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CaseLoadError {
-    /// Issue #153: a mesh or result file exists only as a compressed `.gz` copy, which StokesFOAM
+    /// Issue #153: a mesh or result file exists only as a compressed `.gz` copy, which ORION
     /// does not read. Carries the file, relative to the case (`constant/polyMesh/points`).
     Compressed(String),
-    /// Issue #153: a layout StokesFOAM does not read (a binary field type it does not know, or
+    /// Issue #153: a layout ORION does not read (a binary field type it does not know, or
     /// binary faces that are not a faceCompactList). Carries the file, relative to the case.
     UnsupportedLayout(String),
     /// Issue #151: a mesh or result file with no `FoamFile` header, not text where it should be,
@@ -52,7 +52,7 @@ pub enum CaseLoadError {
     DecomposedOnly,
     /// `constant/polyMesh` is absent.
     MeshMissing,
-    /// Issue #134: the final time at the case root is named by `.stokesfoam-reconstructing` and
+    /// Issue #134: the final time at the case root is named by `.orion-reconstructing` and
     /// is not a whole reconstruction — a reconstruct is still writing it, or was stopped.
     Reconstructing,
     /// TOR-05-NdYX1ws, issue #151: a mesh or result file that is still being written, ends
@@ -229,7 +229,7 @@ mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-loader-test-{label}-{}-{n}",
+            "orion-case-loader-test-{label}-{}-{n}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

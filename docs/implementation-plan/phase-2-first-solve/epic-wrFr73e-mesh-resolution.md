@@ -52,7 +52,7 @@ writes.
 **Validation runs against the real solvers, not the stub backend.** The wing box is meshed on
 OpenFOAM v2406 (`/usr/lib/openfoam/openfoam2406/etc/bashrc`) and OpenFOAM 11
 (`/opt/openfoam11/etc/bashrc`) in WSL `Ubuntu`, in a scratch folder (never
-`%TEMP%\stokesfoam-case`). On each version, all three of these must hold:
+`%TEMP%\orion-case`). On each version, all three of these must hold:
 - `constant/polyMesh/boundary` has `wing` with more than 0 faces.
 - The castellated `cellLevel` at the wing equals the target (level 5 gives 7.8125 / 7.7546 /
   7.7932 mm within 1%).
@@ -78,7 +78,7 @@ need it, and the change stated in the handoff.
 levels are reached through snappyHexMesh's surface refinement. On real v2406 that alone lost the
 100 mm wing at the 500 mm default base: it found the wing at level 1, then marked 0 cells at
 level 2, because the children's centre-to-centre segments missed the thin body. So, with the
-surface levels, StokesFOAM also writes a graded `mode distance` refinement on the geometry
+surface levels, ORION also writes a graded `mode distance` refinement on the geometry
 surface: level k within one parent-cell size (base ÷ 2^(k−1)), for k up to the lowest surface Min
 level (`case_writer::near_surface_refinement`).
 

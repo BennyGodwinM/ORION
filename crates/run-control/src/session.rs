@@ -56,7 +56,7 @@ pub enum RunFailure {
     },
     /// A later stage could not even be started (problem text from the backend).
     StartFailed(String),
-    /// REL-11: the solver this run reconnected to had ended while StokesFOAM was closed, left
+    /// REL-11: the solver this run reconnected to had ended while ORION was closed, left
     /// no exit code, and its log does not end with OpenFOAM's `End` line.
     EndedUnobserved { program: String },
 }
@@ -91,7 +91,7 @@ impl std::fmt::Display for RunFailure {
             RunFailure::StartFailed(message) => write!(f, "{message}"),
             RunFailure::EndedUnobserved { program } => write!(
                 f,
-                "{program} ended while StokesFOAM was closed without finishing its run (its log \
+                "{program} ended while ORION was closed without finishing its run (its log \
                  does not end with 'End'); the log shows the cause"
             ),
         }
@@ -620,7 +620,7 @@ fn collated_dirs(case_dir: &Path) -> Vec<String> {
 /// O(1) on the same filesystem) before a parallel solve's `decomposePar` — nothing is deleted
 /// and nothing is rebuilt, so every intermediate time a stopped or finished run wrote stays
 /// available there, as the `processor<N>` folders of that run. Archives are never removed automatically.
-pub const ARCHIVE_DIR: &str = ".stokesfoam-decompositions";
+pub const ARCHIVE_DIR: &str = ".orion-decompositions";
 
 /// A fresh archive id: `run-<unix seconds>`, with `-<n>` appended when that folder exists.
 fn new_archive_id(archive: &Path) -> String {
@@ -696,7 +696,7 @@ fn move_into(dirs: &[PathBuf], target: &Path, id: &str) -> Result<(), String> {
 }
 
 /// REL-11: the file in the case folder a detached solver writes its exit code to.
-pub const SOLVER_EXIT_FILE: &str = ".stokesfoam-solver-exit";
+pub const SOLVER_EXIT_FILE: &str = ".orion-solver-exit";
 
 /// REL-11: where the solver's output (`log.<solver>`, OpenFOAM's own naming) and exit code go,
 /// as WSL2 paths inside the case folder `case_dir_arg`.
@@ -862,21 +862,21 @@ pub fn discard_incomplete_reconstruct(
 fn cleanup_log_line(result: std::io::Result<Option<ReconstructCleanup>>, origin: &str) -> String {
     match result {
         Ok(Some(ReconstructCleanup::Removed(time))) => format!(
-            "StokesFOAM: removed the incomplete reconstructed time {time}{origin}; it is \
+            "ORION: removed the incomplete reconstructed time {time}{origin}; it is \
              reconstructed again from the processor folders next time\n"
         ),
         Ok(Some(ReconstructCleanup::KeptWhole(time))) => format!(
-            "StokesFOAM: kept the reconstructed time {time}{origin}: it is a whole copy of the \
+            "ORION: kept the reconstructed time {time}{origin}: it is a whole copy of the \
              processor results (reconstructed by hand?), so it is used as it is\n"
         ),
         Ok(Some(ReconstructCleanup::KeptNoProcessorCopy(time))) => format!(
-            "StokesFOAM: kept the reconstructed time {time}{origin}: there is no processor copy \
+            "ORION: kept the reconstructed time {time}{origin}: there is no processor copy \
              of it to check it against, so it could not be rebuilt if it were removed; check it \
              before post-processing\n"
         ),
         Ok(None) => String::new(),
         Err(e) => format!(
-            "StokesFOAM: the incomplete reconstructed time could not be removed ({e}); delete \
+            "ORION: the incomplete reconstructed time could not be removed ({e}); delete \
              it from the case folder before post-processing\n"
         ),
     }
@@ -1006,7 +1006,7 @@ impl RunSession {
             let collated = collated_dirs(case_dir);
             if !collated.is_empty() {
                 return Err(BackendError::ProcessError(format!(
-                    "the case folder holds collated processor folders ({}), and StokesFOAM does \
+                    "the case folder holds collated processor folders ({}), and ORION does \
                      not handle collated decompositions, so a parallel run could lose their \
                      results. Nothing was changed. Reconstruct them with reconstructPar in the \
                      OpenFOAM shell and remove them yourself, or run the case on one core.",
@@ -1062,7 +1062,7 @@ impl RunSession {
         let archive_note = archive_id.map(|id| archive_note(&id));
         if let Some(note) = &archive_note {
             log_text.push_str(&format!(
-                "StokesFOAM: {note}
+                "ORION: {note}
 "
             ));
         }
@@ -1110,8 +1110,8 @@ impl RunSession {
         session.reattached = true;
         session.detach = true;
         session.log_text = format!(
-            "StokesFOAM: reconnected to {} (Linux process {}), which kept running while \
-             StokesFOAM was closed; its log is read again from the start\n",
+            "ORION: reconnected to {} (Linux process {}), which kept running while \
+             ORION was closed; its log is read again from the start\n",
             process.program, process.pid
         );
         Ok(session)
@@ -1151,7 +1151,7 @@ impl RunSession {
             Stage::Reconstructing,
         );
         session.log_text =
-            "StokesFOAM: reconstructing the final time of the parallel results (post only)\n"
+            "ORION: reconstructing the final time of the parallel results (post only)\n"
                 .to_string();
         session.start_reconstruct();
         Ok(session)
@@ -1283,7 +1283,7 @@ impl RunSession {
             Ok(original) => {
                 self.original_stop_at = Some(original);
                 self.log_text.push_str(&format!(
-                    "StokesFOAM: {} converged; requested a final write (stopAt writeNow)\n",
+                    "ORION: {} converged; requested a final write (stopAt writeNow)\n",
                     criterion.quantity.label()
                 ));
                 self.stage = Stage::FinalWrite {
@@ -1523,7 +1523,7 @@ impl RunSession {
                         if let Some(id) = archived {
                             let note = archive_note(&id);
                             self.log_text.push_str(&format!(
-                                "StokesFOAM: {note}
+                                "ORION: {note}
 "
                             ));
                             self.archive_note = Some(note);
@@ -1734,7 +1734,7 @@ impl RunSession {
                     self.original_stop_at = Some(original);
                     self.user_final_write = true;
                     self.log_text.push_str(
-                        "StokesFOAM: Stop requested; asked the solver for a final write \
+                        "ORION: Stop requested; asked the solver for a final write \
                          (stopAt writeNow)\n",
                     );
                     self.stage = Stage::FinalWrite {
@@ -1810,7 +1810,7 @@ impl RunSession {
         self.mark_failed = false;
         if let Err(e) = wsl2_bridge::clear_unconfirmed(&self.case_dir) {
             self.log_text.push_str(&format!(
-                "StokesFOAM: the unconfirmed-process mark could not be removed ({e}); delete \n                 the file .stokesfoam-unconfirmed-process in the case folder
+                "ORION: the unconfirmed-process mark could not be removed ({e}); delete \n                 the file .orion-unconfirmed-process in the case folder
 "
             ));
         }
@@ -1824,7 +1824,7 @@ impl RunSession {
             Ok(()) => true,
             Err(e) => {
                 self.log_text.push_str(&format!(
-                    "StokesFOAM: the solver could not be ended: {}. Run 'wsl --shutdown' in a \
+                    "ORION: the solver could not be ended: {}. Run 'wsl --shutdown' in a \
                      terminal to end it, then run the case again\n",
                     e.describe()
                 ));
@@ -1882,7 +1882,7 @@ impl RunSession {
         if self.force_stop_logged() {
             self.stop_note = Some(self.kill_note("The solver was ended with Kill now"));
             self.log_text
-                .push_str("StokesFOAM: Kill now; ending the solver and everything it started\n");
+                .push_str("ORION: Kill now; ending the solver and everything it started\n");
         }
         self.stage = Stage::Stopping {
             since,
@@ -1903,7 +1903,7 @@ impl RunSession {
             None
         };
         self.log_text
-            .push_str("StokesFOAM: stopping the solver; waiting for it to end\n");
+            .push_str("ORION: stopping the solver; waiting for it to end\n");
         self.stage = Stage::Stopping {
             since: now,
             forced_at,
@@ -1972,7 +1972,7 @@ impl RunSession {
             // Issue #101 review: the process may still be writing the half-finished time, so it
             // is not touched; the marker stays and the next start cleans it up.
             self.log_text.push_str(
-                "StokesFOAM: the stopped reconstruct could not be confirmed ended, so its \
+                "ORION: the stopped reconstruct could not be confirmed ended, so its \
                  half-written time was left in place; the next run removes it\n",
             );
             return self.finish_stop(then);
@@ -2015,7 +2015,7 @@ impl RunSession {
                     let _ = h.join();
                 }
                 self.log_text.push_str(
-                    "StokesFOAM: the half-written reconstructed time could not be checked; the \
+                    "ORION: the half-written reconstructed time could not be checked; the \
                      next run removes it\n",
                 );
                 self.finish_stop(then)
@@ -2985,7 +2985,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// PHY-21: starting a run sets the residuals function object StokesFOAM wrote to the
+    /// PHY-21: starting a run sets the residuals function object ORION wrote to the
     /// starting installation's type name — `residuals` for OpenFOAM 11, `solverInfo` for v2406.
     /// (Starting refuses a non-Windows path on Linux, so this is confirmed by Windows CI.)
     #[test]
@@ -3171,7 +3171,7 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         resumed.force_coeff_samples = vec![coeff(3), coeff(4)];
         resumed.log_text = "Time = 4\n".into();
         // The restart line opens the resumed part of the one continuing log.
-        resumed.prepend_log_line("StokesFOAM: restarting from the latest time: time 3");
+        resumed.prepend_log_line("ORION: restarting from the latest time: time 3");
         assert!(resumed.earlier_log().is_empty(), "not resumed yet");
         resumed.continue_from(&previous, None);
         // RUN-17: the stopped run's log is kept for the log view (the file is rewritten).
@@ -3186,7 +3186,7 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         assert_eq!(coeffs, [1, 2, 3, 4]);
         assert_eq!(
             resumed.log_text(),
-            "Time = 1\nTime = 2\nTime = 3\nStokesFOAM: restarting from the latest time: time 3\n\
+            "Time = 1\nTime = 2\nTime = 3\nORION: restarting from the latest time: time 3\n\
              Time = 4\n"
         );
     }
@@ -3196,7 +3196,7 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-session-test-{label}-{}-{n}",
+            "orion-session-test-{label}-{}-{n}",
             std::process::id()
         ))
     }
@@ -4291,6 +4291,27 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
             std::fs::read_to_string(dir.join("system/controlDict")).unwrap(),
             original
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The rename to ORION: `wsl2_bridge::migrate_legacy_case_markers` renames to these exact
+    /// names, so a marker a StokesFOAM build left is honoured.
+    #[test]
+    fn test_orion_rename_marker_names_match_the_migration() {
+        assert_eq!(RECONSTRUCT_MARKER, ".orion-reconstructing");
+        assert_eq!(
+            wsl2_bridge::UNCONFIRMED_MARKER,
+            ".orion-unconfirmed-process"
+        );
+        let dir = unique_dir("orion-rename-markers");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(".stokesfoam-reconstructing"), "60").unwrap();
+        std::fs::write(dir.join(".stokesfoam-unconfirmed-process"), "x").unwrap();
+        assert!(wsl2_bridge::unconfirmed_refusal(&dir).is_some());
+        assert!(dir.join(RECONSTRUCT_MARKER).is_file());
+        assert!(dir.join(wsl2_bridge::UNCONFIRMED_MARKER).is_file());
+        wsl2_bridge::clear_unconfirmed(&dir).unwrap();
+        assert!(wsl2_bridge::unconfirmed_refusal(&dir).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

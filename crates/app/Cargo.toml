@@ -2,14 +2,14 @@
 name = "app"
 version.workspace = true
 edition.workspace = true
-default-run = "stokesfoam"
+default-run = "orion"
 
 [lib]
 name = "app"
 path = "src/lib.rs"
 
 [[bin]]
-name = "stokesfoam"
+name = "orion"
 path = "src/main.rs"
 
 [dependencies]

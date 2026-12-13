@@ -64,7 +64,7 @@ pub fn restart_log_line(plan: &RestartPlan) -> String {
         format!("{} later result folder(s) cleared", plan.cleared.len())
     };
     format!(
-        "StokesFOAM: restarting from {option}: time {} ({results})",
+        "ORION: restarting from {option}: time {} ({results})",
         plan.start_time
     )
 }
@@ -190,8 +190,7 @@ mod tests {
     use super::*;
 
     fn case(tag: &str, times: &[&str]) -> std::path::PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("stokesfoam-restart-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-restart-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("system")).unwrap();
         std::fs::write(

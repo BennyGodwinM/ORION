@@ -86,20 +86,20 @@ fn test_tor_04_psbkrkn_real_detection_finds_both_installations() {
     )));
 }
 
-/// TOR-04-jhW5K1V (real WSL2) — Given a folder "/tmp/sf-inj/OF$(id>/tmp/stokesfoam-injected)/
+/// TOR-04-jhW5K1V (real WSL2) — Given a folder "/tmp/sf-inj/OF$(id>/tmp/orion-injected)/
 /// OpenFOAM-11" containing an etc/bashrc, added with Browse… (its \\wsl.localhost path, as the
-/// dialog returns it) and chosen, And /tmp/stokesfoam-injected deleted before the test, When
-/// meshing a validated case starts with it, Then /tmp/stokesfoam-injected does not exist,
+/// dialog returns it) and chosen, And /tmp/orion-injected deleted before the test, When
+/// meshing a validated case starts with it, Then /tmp/orion-injected does not exist,
 /// whether or not meshing succeeds, And it is deleted after the test.
 #[test]
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11"]
 fn test_tor_04_jhw5k1v_real_shell_characters_in_the_path_never_run() {
-    let hostile = "/tmp/sf-inj/OF$(id>/tmp/stokesfoam-injected)/OpenFOAM-11";
+    let hostile = "/tmp/sf-inj/OF$(id>/tmp/orion-injected)/OpenFOAM-11";
     let case = "/tmp/sf-inj-case";
     // Arrange: the installation folder (its bashrc loads the real OpenFOAM 11), a validated
     // case (OpenFOAM 11's cavity), and no marker — every path a positional parameter.
     let setup = wsl_script(
-        r#"rm -f /tmp/stokesfoam-injected; rm -rf /tmp/sf-inj "$2"; mkdir -p "$1/etc" && printf '. /opt/openfoam11/etc/bashrc\n' > "$1/etc/bashrc" && cp -r /opt/openfoam11/tutorials/incompressibleFluid/cavity "$2""#,
+        r#"rm -f /tmp/orion-injected; rm -rf /tmp/sf-inj "$2"; mkdir -p "$1/etc" && printf '. /opt/openfoam11/etc/bashrc\n' > "$1/etc/bashrc" && cp -r /opt/openfoam11/tutorials/incompressibleFluid/cavity "$2""#,
         &[hostile, case],
     );
     assert!(setup.status.success(), "{setup:?}");
@@ -113,7 +113,7 @@ fn test_tor_04_jhw5k1v_real_shell_characters_in_the_path_never_run() {
         .expect("the hostile folder is visible on the share");
     let shown = shown
         .join("tmp")
-        .join("stokesfoam-injected)")
+        .join("orion-injected)")
         .join("OpenFOAM-11");
     let (distribution, linux) = wsl_unc_to_distro_path(&shown).expect("inside WSL2");
     assert_eq!((distribution.as_str(), linux.as_str()), ("Ubuntu", hostile));
@@ -141,7 +141,7 @@ fn test_tor_04_jhw5k1v_real_shell_characters_in_the_path_never_run() {
 
     // Clean up, marker included.
     let cleanup = wsl_script(
-        r#"rm -f /tmp/stokesfoam-injected; rm -rf /tmp/sf-inj "$1""#,
+        r#"rm -f /tmp/orion-injected; rm -rf /tmp/sf-inj "$1""#,
         &[case],
     );
     assert!(cleanup.status.success());
@@ -198,7 +198,7 @@ fn real_spaces_in_the_launch_folder_and_case_path_work_on_both_versions() {
 }
 
 fn marker_exists() -> bool {
-    wsl_script(r#"test -e "$1""#, &["/tmp/stokesfoam-injected"])
+    wsl_script(r#"test -e "$1""#, &["/tmp/orion-injected"])
         .status
         .success()
 }

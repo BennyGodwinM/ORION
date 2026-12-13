@@ -10,7 +10,7 @@ use app::screens::geometry_workspace::GeometryWorkspace;
 #[test]
 fn test_issue_53_import_and_repair_reach_the_log_panel() {
     app::logging::init();
-    let dir = std::env::temp_dir().join(format!("stokesfoam-log-panel-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orion-log-panel-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let stl = dir.join("two_parts.stl");
     std::fs::write(
@@ -36,7 +36,7 @@ fn test_issue_53_import_and_repair_reach_the_log_panel() {
             .unwrap_or_else(|| panic!("no line starting {prefix:?} in {lines:#?}"))
     };
     let started = position(&format!(
-        "INFO StokesFOAM v{} starting",
+        "INFO ORION v{} starting",
         env!("CARGO_PKG_VERSION")
     ));
     let imported = position("INFO geometry: imported two_parts.stl (");

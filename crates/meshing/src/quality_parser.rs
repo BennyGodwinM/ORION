@@ -116,7 +116,7 @@ pub struct QualityCheck {
     #[serde(default)]
     pub overridable_blocked: bool,
     /// The failure's problem and next action, shown on the Mesh Workspace (S-02) — set by
-    /// checks StokesFOAM computes itself (TOR-02-EioUsOx).
+    /// checks ORION computes itself (TOR-02-EioUsOx).
     #[serde(default)]
     pub problem: Option<String>,
     /// Issue #81: `Some(outside_limit)` for an advisory `-allGeometry` row (face tets, cell

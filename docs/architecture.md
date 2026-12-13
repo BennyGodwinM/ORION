@@ -1,4 +1,4 @@
-# StokesFOAM — Architecture Document
+# ORION — Architecture Document
 
 > **Note:** Refreshed 2026-11-22 after Epic 5VCJdAl (Settings > OpenFOAM installation choice) and
 > Epic KkBQccl (user-set force and moment references) merged (Implemented; its wrapup is pending), on top of Epic KbcEj8T (Numerical Trust)
@@ -17,7 +17,7 @@
 
 ## 1. System Overview
 
-StokesFOAM is a Windows-native GUI that takes a CFD engineer from geometry import through
+ORION is a Windows-native GUI that takes a CFD engineer from geometry import through
 meshing, case setup, run control, live monitoring, post-processing, and numerical-trust analysis
 with no manual OpenFOAM dictionary editing. It is a single-machine desktop application that
 drives OpenFOAM (v2406 and OpenFOAM 11) as an external process inside WSL2, with a stub backend
@@ -92,7 +92,7 @@ area, and drag and lift directions, and Post-Processing reports moments about th
 | WSL2 bridge | Rust (`crates/wsl2-bridge`) | Built (start/poll/wait/cancel; installation detection, Epic 5VCJdAl) | Drives OpenFOAM via `wsl.exe -d <dist> --exec bash -c <fixed script> …` with every user value passed as a separate argument. Each `Wsl2Bridge` is built for one explicit `OpenFoamInstallation` (`for_installation`); there is no default installation anywhere. Installations are found by fixed probe scripts (`installation.rs`, `WslProbe`), and the version comes from each installation's own `WM_PROJECT_VERSION` (only v2406 and 11 are accepted). Windows→WSL path translation (`windows_to_wsl_path`); OpenFOAM environment sourced per program; default core count = physical cores − 1, where the physical count comes from Windows `GetLogicalProcessorInformationEx` (`physical_core_count()`), and a failed detection is shown with its reason rather than defaulted. Stub backend implements the same trait |
 | Geometry core | Rust (`crates/geometry`, no FFI) | Built (STL only) | STL parsing/writing (ASCII/binary, vertex welding), open-edge-loop watertight check, fan-triangulation repair, voxel-band surface wrap (`wrap.rs`: uniform-grid triangle index, multi-threaded, progress and cancel, two-way Hausdorff deviation report) for surfaces repair cannot close, patch naming, box-select, domain/refinement boxes, material-point check (`point_in_mesh`, `check_material_point`). STEP is not parsed |
 | Meshing core | Rust (`crates/meshing`, no FFI) | Built | Minimal OpenFOAM case-dict generation (`blockMeshDict`/`snappyHexMeshDict`), the `blockMesh` → `snappyHexMesh` → `checkMesh` runner (with optional decompose/reconstruct around a parallel `snappyHexMesh`), real `checkMesh`-output quality parsing, polyMesh-based failed-cell topology, parsing of snappyHexMesh's own `printLayerInfo` table for Layer Coverage (average layers and achieved thickness as % of requested), boundary-layer settings (`LayerSettings`), y+ first-layer-thickness calculator, a documented suggested-fix rule table |
-| Case setup core | Rust (`crates/case-writer`, no FFI) | Built | Wizard state (solver family, per-patch role including Freestream, inlet velocity/turbulence intensity, declared viscosity and length-scale defaults, scheme and turbulence-model defaults) and validation; writes a complete steady incompressible RANS case for OpenFOAM v2406 and 11 (`transportProperties`/`physicalProperties`, `turbulenceProperties`/`momentumTransport`, `fvSchemes`, `fvSolution`, `0/{U,p,k,nut}` and `0/epsilon` or `0/omega`, wall functions) — never a partial case (validates first). Also writes `decomposeParDict` and, only when force monitoring is on (Epic KkBQccl), the `forceCoeffs` and per-wall-patch `forces` function objects into `system/controlDict`, merged into one `functions {}` block; with it off, StokesFOAM's earlier force objects are removed |
+| Case setup core | Rust (`crates/case-writer`, no FFI) | Built | Wizard state (solver family, per-patch role including Freestream, inlet velocity/turbulence intensity, declared viscosity and length-scale defaults, scheme and turbulence-model defaults) and validation; writes a complete steady incompressible RANS case for OpenFOAM v2406 and 11 (`transportProperties`/`physicalProperties`, `turbulenceProperties`/`momentumTransport`, `fvSchemes`, `fvSolution`, `0/{U,p,k,nut}` and `0/epsilon` or `0/omega`, wall functions) — never a partial case (validates first). Also writes `decomposeParDict` and, only when force monitoring is on (Epic KkBQccl), the `forceCoeffs` and per-wall-patch `forces` function objects into `system/controlDict`, merged into one `functions {}` block; with it off, ORION's earlier force objects are removed |
 | Run control core | Rust (`crates/run-control`, no FFI) | Built | `RunSession` drives the chosen installation's solver command (`simpleFoam` for v2406; `foamRun -solver incompressibleFluid` for OpenFOAM 11) over the existing `Backend` trait with no extra thread (`poll` is called once per UI frame); residual parsing/convergence, force-coefficient (Cl/Cd/Cm) parsing for both OpenFOAM layouts, a monitored-quantity convergence criterion, a Decomposing/Solving/Reconstructing stage machine used only when more than one core is requested, a `RunHistory` shared by interactive and headless runs (persisted via `project-store::atomic_write`), and the headless sweep executor (validates a TOML sweep script, generates case variants, runs them under a worker-pool concurrency limit) |
 | Numerical trust core | Rust (`crates/numerical-trust`, no FFI) | Built | Grid Convergence Index per Celik et al. (2008) with Fs = 1.25 and named errors (`gci.rs`); Pass/Fail verdict against a stated tolerance and the ±10 % asymptotic-range check (`verdict.rs`); three-mesh study preparation and queued runs (`study.rs`, `<project>.convergence.json`); four-item credibility record (`credibility.rs`, `<project>.credibility.json`); built-in validation reference library whose tolerances come only from the specification (`reference_library.rs`) |
 | Post-processing core | Rust (`crates/post-processing`, no FFI) | Built | Reads the real `constant/polyMesh/{points,faces,owner,neighbour,boundary}` and `<time>/{U,p,k,epsilon,nut…}` files OpenFOAM itself wrote (no app-specific metadata); validates mesh and boundary consistency at load; background case load with a cancel flag (`case_loader`); axis-aligned cut-plane ray intersection; point values reconstructed from the nearest-centred cell and its gradient (`reconstruct_scalar_at`); derived fields (total pressure, vorticity, Q-criterion, wall shear stress, y+) via divided differences; reads `forces` output in both OpenFOAM 11 and v2406 layouts; plain-text report generation with an optional attached credibility section |
@@ -114,7 +114,7 @@ area, and drag and lift directions, and Post-Processing reports moments about th
 Geometry input is STL (ASCII and binary), parsed by `crates/geometry/src/stl.rs` with bounded
 allocation. The file dialog offers STL, STEP, and STP, but only STL is parsed: a `.step` or `.stp`
 file is rejected with the named error "Could not import this file: unsupported format. Choose an
-STL file." and a Retry action. Project files are written as `<name>.stokesfoam.json`
+STL file." and a Retry action. Project files are written as `<name>.orion.json`
 (`crates/app/src/project.rs`, `crates/app/src/project_state.rs`).
 
 `crates/meshing/src/case_writer.rs` writes the OpenFOAM mesh case (`system/controlDict`,
@@ -127,9 +127,9 @@ read back to map failed checks to cells. `crates/case-writer` adds `system/fvSch
 `constant/momentumTransport`), `0/{U,p,k,nut}` plus `0/epsilon` or `0/omega`, `system/decomposeParDict`
 (parallel runs), the `application simpleFoam;` and `solver incompressibleFluid;` entries in
 `system/controlDict` (each version reads its own), and the `forceCoeffs` and per-wall-patch `forces`
-function objects appended to `system/controlDict` inside one shared `functions {}` block. With force monitoring on (Epic KkBQccl), both blocks write `CofR` from the user's moment centre (metres), `rhoInf` from the user's freestream density, and `forceCoeffs1` `lRef`/`Aref`/directions from the wizard's SI `ForceReferences`. Each force block carries a `// StokesFOAM: rhoInf …` marker line that identifies a deliberate density. Post-Processing reads `CofR` and `rhoInf` back.
+function objects appended to `system/controlDict` inside one shared `functions {}` block. With force monitoring on (Epic KkBQccl), both blocks write `CofR` from the user's moment centre (metres), `rhoInf` from the user's freestream density, and `forceCoeffs1` `lRef`/`Aref`/directions from the wizard's SI `ForceReferences`. Each force block carries a `// ORION: rhoInf …` marker line that identifies a deliberate density. Post-Processing reads `CofR` and `rhoInf` back.
 
-Installation choice (Epic 5VCJdAl) is stored in the GUI's `app-state.json` (`%APPDATA%\StokesFOAM\app-state.json`, `openfoam: { chosen, added }`), which the CLI reads too.
+Installation choice (Epic 5VCJdAl) is stored in the GUI's `app-state.json` (`%APPDATA%\ORION\app-state.json`, `openfoam: { chosen, added }`), which the CLI reads too.
 
 Outputs read back from disk: `checkMesh` stdout (quality parser), `snappyHexMesh`'s `printLayerInfo`
 table (Layer Coverage) and its `nProcs : N` banner, `<time>/` field files and `constant/polyMesh/` (Post-Processing),
@@ -160,7 +160,7 @@ running or `Some(Ok(exit_code))`/`Some(Err(_))` once it exits; `cancel()` stops 
 runs `wsl.exe -d <distribution> --exec kill -TERM -- <pid>` (argv only; the PID is a number) and then
 kills the `wsl.exe` child. Killing `wsl.exe` alone would leave the solver running.
 
-The real bridge starts `wsl.exe -d <distribution> --exec bash -c <fixed script> stokesfoam-openfoam
+The real bridge starts `wsl.exe -d <distribution> --exec bash -c <fixed script> orion-openfoam
 <bashrc> <program> <args…>` (built by `wsl2_bridge::openfoam_exec_argv`). `--exec` starts `bash`
 directly without a Windows-side shell, the script is a fixed string that sources the OpenFOAM
 `bashrc` and then `exec`s the program, and every user-supplied value (case path, arguments) is a
@@ -194,16 +194,16 @@ per-stage log, so the failing stage is named and "View log" opens at that stage'
 
 ### CLI contract
 
-`stokesfoam` (crate `app`, binary `stokesfoam`):
+`orion` (crate `app`, binary `orion`):
 
 | Invocation | Behavior | Exit |
 | --- | --- | --- |
-| `stokesfoam --version` | Prints `stokesfoam v<semver>` to stdout | 0 |
-| `stokesfoam --help` | Prints usage to stdout | 0 |
-| `stokesfoam` (no subcommand) | Launches the GUI | — |
-| `stokesfoam run-script <file> [--headless] [--openfoam <distribution>:<version>]` | Validates the sweep file, generates one case variant per combination, runs them under the concurrency limit, prints one result line per case to stdout (diagnostics to stderr). Top-level `stokesfoam --headless <script>` is shorthand for `run-script <script> --headless`; the sweep behaves the same with or without the flag | 0 when every case ran to completion (converged or not); 1 when any case failed (mesh quality gate, solver crash or could not start), timed out or was cancelled; 2 if the sweep file is missing or invalid (including an unknown sweep parameter or a `project` that is not a project file) |
-| `stokesfoam self-check-logging` (hidden) | Emits one line per log level, used by tests | 0 |
-| `stokesfoam run-script … --stub-backend` (hidden) | Drives the stub backend instead of WSL2, used by CLI tests | as above |
+| `orion --version` | Prints `orion v<semver>` to stdout | 0 |
+| `orion --help` | Prints usage to stdout | 0 |
+| `orion` (no subcommand) | Launches the GUI | — |
+| `orion run-script <file> [--headless] [--openfoam <distribution>:<version>]` | Validates the sweep file, generates one case variant per combination, runs them under the concurrency limit, prints one result line per case to stdout (diagnostics to stderr). Top-level `orion --headless <script>` is shorthand for `run-script <script> --headless`; the sweep behaves the same with or without the flag | 0 when every case ran to completion (converged or not); 1 when any case failed (mesh quality gate, solver crash or could not start), timed out or was cancelled; 2 if the sweep file is missing or invalid (including an unknown sweep parameter or a `project` that is not a project file) |
+| `orion self-check-logging` (hidden) | Emits one line per log level, used by tests | 0 |
+| `orion run-script … --stub-backend` (hidden) | Drives the stub backend instead of WSL2, used by CLI tests | as above |
 | Invalid flag or argument | Usage hint to stderr | 2 |
 
 Installation selection (Epic 5VCJdAl): without `--openfoam`, the headless run uses the installation saved in
@@ -223,7 +223,7 @@ Eleven workspace crates (`Cargo.toml` members):
 
 | Crate | Contents |
 | --- | --- |
-| `crates/app` (lib `app`, bin `stokesfoam`) | `cli.rs` (argument parsing, exit codes, `run_script` — the headless sweep entry point; `resolve_installation`: option, then saved choice, then the single detected installation; `headless_mesh` through the shared mesher and quality gate), `logging.rs` (startup version stamp, level-first formatter), `gui.rs` (app shell, workflow bar with a per-tab enabled gate, native menu, import dialog with STL/STEP/STP filter, Model Tree, window-state persistence, autosave/lock/recovery/undo-redo wiring, `raw_input_hook` modal focus filter, one `ScrollArea` per tab body), `single_instance.rs` (second-launch focus), `project.rs` (`Units` with `to_meters`, `name_problem` validation, project file creation), `project_state.rs` (`ProjectState` — the full save/reopen/undo-redo snapshot spanning the screens), `theme.rs` (tokens, including `error`), `viewport.rs` (the minimal `egui-wgpu` 3D mesh viewport with `OrbitCamera::screen_to_ray`, `world_to_screen`, highlighted-cell overlay, and `set_colored_mesh`), `screens/openfoam_settings.rs` (S-07 Settings > OpenFOAM: detection worker, listing, Browse…, Refresh, Save, `usable()` refusals; Epic 5VCJdAl), `state_file.rs` (`app-state.json`), `screens/geometry_workspace.rs` (S-01 state and rendering, wrap panel, material-point editor), `screens/mesh_workspace.rs` (S-02 state and rendering, y+ calculator, Layer Coverage, core count, modal override dialog), `screens/case_setup_wizard.rs` (S-03), `screens/run_monitoring.rs` (S-04, Cl/Cd/Cm plot, convergence criterion editor, core count), `screens/post_processing.rs` (S-05: background load with Cancel, field colouring with a min/max/mean summary, cut plane and point readout, `export_report_to`, derived-field selector, Force Breakdown table), `screens/history_trust.rs` (S-06 region owner: the Change History region from Epic notBBDU, then the convergence and credibility regions, all in one vertical scroll area), `screens/convergence_study.rs` (S-06 Mesh Convergence / GCI Study region and form — Epic KbcEj8T), `screens/credibility_record.rs` (S-06 Credibility Record card and Attach to Report — Epic KbcEj8T), `widgets/` (`error_banner.rs`, with a per-error action label; `core_count.rs`, the shared core-count field with an explicit detection-failure state), `test_support.rs` (debug-only fault and latency switches) |
+| `crates/app` (lib `app`, bin `orion`) | `cli.rs` (argument parsing, exit codes, `run_script` — the headless sweep entry point; `resolve_installation`: option, then saved choice, then the single detected installation; `headless_mesh` through the shared mesher and quality gate), `logging.rs` (startup version stamp, level-first formatter), `gui.rs` (app shell, workflow bar with a per-tab enabled gate, native menu, import dialog with STL/STEP/STP filter, Model Tree, window-state persistence, autosave/lock/recovery/undo-redo wiring, `raw_input_hook` modal focus filter, one `ScrollArea` per tab body), `single_instance.rs` (second-launch focus), `project.rs` (`Units` with `to_meters`, `name_problem` validation, project file creation), `project_state.rs` (`ProjectState` — the full save/reopen/undo-redo snapshot spanning the screens), `theme.rs` (tokens, including `error`), `viewport.rs` (the minimal `egui-wgpu` 3D mesh viewport with `OrbitCamera::screen_to_ray`, `world_to_screen`, highlighted-cell overlay, and `set_colored_mesh`), `screens/openfoam_settings.rs` (S-07 Settings > OpenFOAM: detection worker, listing, Browse…, Refresh, Save, `usable()` refusals; Epic 5VCJdAl), `state_file.rs` (`app-state.json`), `screens/geometry_workspace.rs` (S-01 state and rendering, wrap panel, material-point editor), `screens/mesh_workspace.rs` (S-02 state and rendering, y+ calculator, Layer Coverage, core count, modal override dialog), `screens/case_setup_wizard.rs` (S-03), `screens/run_monitoring.rs` (S-04, Cl/Cd/Cm plot, convergence criterion editor, core count), `screens/post_processing.rs` (S-05: background load with Cancel, field colouring with a min/max/mean summary, cut plane and point readout, `export_report_to`, derived-field selector, Force Breakdown table), `screens/history_trust.rs` (S-06 region owner: the Change History region from Epic notBBDU, then the convergence and credibility regions, all in one vertical scroll area), `screens/convergence_study.rs` (S-06 Mesh Convergence / GCI Study region and form — Epic KbcEj8T), `screens/credibility_record.rs` (S-06 Credibility Record card and Attach to Report — Epic KbcEj8T), `widgets/` (`error_banner.rs`, with a per-error action label; `core_count.rs`, the shared core-count field with an explicit detection-failure state), `test_support.rs` (debug-only fault and latency switches) |
 | `crates/change-history` (lib, pure Rust, no `app` dependency) | `ChangeEntry` (field/old value/new value/timestamp, plus `patch_created`/`patch_referenced` for dependency detection, `suppresses`/`resolves` for the two meta-entry kinds), `ChangeLog` (`load`/`record`/`entry`/`entries`/`truncate`/`is_suppressible`/`is_suppressed`/`rebuild_full`/`suppress`/`resolve_and_suppress`/`restore`/`dependents_of`/`effective_patch_referenced`/`persist_from`), `SuppressOutcome`/`DependencyConflict`, `diff`, `append_entry`/`append_entries` (all-or-nothing batch), `history_path`, `now_rfc3339` |
 | `crates/geometry` (lib, pure Rust) | `stl.rs` (`parse`, `parse_bytes`, `write`, `is_supported_extension`), `mesh.rs` (`TriangleMesh`, bounding box, centroid, signed volume), `watertight.rs` (O(E) ordered boundary walk for open-edge loops), `repair.rs` (fan-triangulation hole closing, `RepairReport`), `wrap.rs` (voxel-band surface wrap, `wrap_surface` and `wrap_surface_with_control` (progress and cancel), `TriangleIndex` uniform-grid index, `point_to_mesh_distance`, two-way Hausdorff `WrapReport`), `patch.rs` (`PatchSet`, `faces_in_box` spatial box-select), `domain.rs` (`DomainBox` in chord multiples, `RefinementBox`, `world_bounds`, `point_in_mesh` ray-cast parity, `point_in_box`, `check_material_point`) — state types are serde-serializable for `ProjectState` |
 | `crates/meshing` (lib, pure Rust) | `case_writer.rs` (writes `system/blockMeshDict`/`system/snappyHexMeshDict`/`system/controlDict` and the geometry STL — `controlDict`'s `endTime` is 1000, not 1, since the `simpleFoam` run reads it and `residualControl` stops it early on convergence), `runner.rs` (`run_mesh_sequence`/`run_mesh_sequence_with_progress`, `MeshStage` including `DecomposePar`/`ReconstructParMesh`, `MeshRunOutcome`, `FailureCause`, `log_from_stage`), `quality_parser.rs` (`QualityCheck`, `parse_checkmesh_output` — reads real checkMesh output; zero parsed checks or an unreadable value is an error, never a pass; `parse_label_list` for `-writeSets` sets), `poly_topology.rs` (`PolyTopology::load` — polyMesh plus checkMesh sets → failed cells/faces, `failed_cells_for_check`), `suggested_fix.rs` (`suggest_fix`, `SuggestedFix` carrying a feature-refinement level change, `sharp_feature_edges`), `yplus.rs` (`YPlusInputs`, `first_layer_thickness_m`, `CF_FORMULA_STATEMENT`), `layer_coverage.rs` (`LayerCoverage`, `parse_layer_addition_log`, which reads the real `printLayerInfo` table: average layers and achieved thickness as % of requested; `LayerSettings` with defaults 3 layers, expansion 1.2, final 0.3, minimum 0.1) — `MeshRunOutcome` (including `snappy_processes`, parsed from snappyHexMesh's own `nProcs : N` banner)/`QualityCheck`/`MeshStage` are serde-serializable |
@@ -244,7 +244,7 @@ the blocking wrapper used by headless code and tests for import; mesh generation
 headless wrapper yet (not needed by this epic's TORs). The surface wrap runs on a background thread
 too: `GeometryWorkspace::submit_wrap` starts it, `poll_wrap` reads progress each frame, and `cancel_wrap` (the "Cancel wrap" control) stops it.
 
-**Reliability (Epic l44GpCB).** `StokesFoamApp::with_undo_snapshot` wraps the central panel's render call
+**Reliability (Epic l44GpCB).** `OrionApp::with_undo_snapshot` wraps the central panel's render call
 each frame. It fingerprints `ProjectState` before and after rendering (a cheap per-frame fingerprint, not a
 full clone or compare); if the state changed, it pushes the pre-edit snapshot onto
 `undo: UndoStack<ProjectState>` and queues an atomic save of the new state to the open project's file. Undo
@@ -254,7 +254,7 @@ Each file records its write time, and recovery orders by that rather than by fil
 checks every 30 seconds and queues a full `ProjectState` write to one of two rotating recovery-segment files;
 autosave is suspended while a recovery decision is pending. A `<name>.lock` file is created whenever a project
 opens (a relaunch reloads the last project and re-takes its lock) and removed only in `on_exit` (never called
-on a force-kill), so its presence at the next launch means the previous shutdown was unclean. `StokesFoamApp::new`
+on a force-kill), so its presence at the next launch means the previous shutdown was unclean. `OrionApp::new`
 then opens the modal "Recover Project?" prompt, which is drawn on every tab; Recover is the default and Escape
 triggers it. Recovery takes the newest readable of segment A, segment B, and the project file, and a banner
 names what a damaged autosave lost. Project files are written through `project_store::atomic_write`, which calls
@@ -388,7 +388,7 @@ the applied visuals, not the raw token values.
 - **Workflow bar:** six destination tabs in order — Geometry, Mesh, Case Setup, Run & Monitor,
   Post-Processing, History & Trust. The current tab is visually marked. The bar uses
   `horizontal_wrapped` so it does not clip at the 1024x768 minimum window size.
-  `StokesFoamApp::tab_enabled(index)` gates tab 2 (Case Setup) behind
+  `OrionApp::tab_enabled(index)` gates tab 2 (Case Setup) behind
   `MeshWorkspace::case_setup_unlocked()` (every mesh-quality check passed, or a justified
   override recorded) and tab 3 (Run & Monitor) behind `CaseSetupWizard::solved` (a validated,
   written case); every other tab is always enabled. A gated tab is drawn as a greyed label (`ui.add_enabled(false, Label)`), not a disabled button: in egui 0.28 a disabled control briefly took Tab focus and dropped it, sending Tab back to the first tab. Reaching
@@ -396,14 +396,14 @@ the applied visuals, not the raw token values.
 - **Tab bodies:** every tab except the Geometry Workspace's own inner scroll area renders inside a
   vertical `ScrollArea`, so a 1024x768 window never clips a control.
 - **Modal dialogs:** the Mesh Workspace's Override dialog disables the background and filters Tab through
-  `StokesFoamApp::raw_input_hook` (delegating to `MeshWorkspace::filter_modal_input`) so focus cannot
+  `OrionApp::raw_input_hook` (delegating to `MeshWorkspace::filter_modal_input`) so focus cannot
   leave the dialog. Focus returns to the invoking control on close. `raw_input_hook` also delegates to
   `HistoryTrust::filter_modal_input`, so the History & Trust suppress-confirm and dependency-conflict
   dialogs trap Tab the same way (Cancel is the default and Escape cancels).
 - **Native menu:** File, Edit, View, Window, Help, built from `muda` predefined items with standard
   roles. Help holds the in-app About item. File > Settings… (no accelerator) opens Settings > OpenFOAM.
 - **Window state:** size, position, and maximized state are tracked from `egui`'s viewport each
-  frame, persisted under the storage key `stokesfoam-window-state`, and clamped to a visible
+  frame, persisted under the storage key `orion-window-state`, and clamped to a visible
   display on restore.
 - **Single instance:** see `single_instance.rs` below.
 
@@ -470,7 +470,7 @@ which starts the session against the real `Wsl2Bridge` and writes a `Running` `R
 unreachable"). A solver that exits non-zero shows `ErrorBanner::solver_crashed`, which cites the exit code
 and the log. Retry calls `start_solver_run` again. A core-count field (default physical cores − 1, shared with S-02 and persisted in the project; a failed detection shows its reason and refuses Run)
 selects the serial or decompose/parallel-solve/reconstruct path. While a run is active,
-`StokesFoamApp::render_run_monitoring` calls `RunMonitoring::poll` every frame on every tab, which delegates
+`OrionApp::render_run_monitoring` calls `RunMonitoring::poll` every frame on every tab, which delegates
 to `RunSession::poll` — no background thread. The status text is derived from the run's status. The Populated
 state renders one `egui_plot::Line` per residual field and a Cl/Cd/Cm plot tailed from the `forceCoeffs`
 output, a convergence-criterion editor (quantity, tolerance, window) that marks the run
@@ -478,7 +478,7 @@ output, a convergence-criterion editor (quantity, tolerance, window) that marks 
 "Stopped (resumable)" with a Resume button: `RunSession::cancel` calls `ensure_resumable`, which sets
 `startFrom latestTime;` in `controlDict` so Resume continues from the last written time. The Run menu maps
 Run to F5 and Stop to Shift+F5. A Run History `egui::Grid` lists the runs; a row click opens that run's log file. A monitored-quantity convergence first requests a final write (`stopAt writeNow;`, bounded wait), then stops the run; a parallel run is reconstructed afterwards. Reaching convergence (either criterion) switches
-`StokesFoamApp::active_tab` to Post-Processing and calls `PostProcessing::open` directly.
+`OrionApp::active_tab` to Post-Processing and calls `PostProcessing::open` directly.
 
 The Post-Processing screen (S-05) reads straight from disk, never from `RunSession`/`RunHistory` or any
 other in-app run metadata — `PostProcessing::open` calls `post_processing::field_reader::find_latest_time_dir`

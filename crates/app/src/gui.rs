@@ -272,7 +272,7 @@ fn build_native_menu_unlocked() -> NativeMenu {
     let _ = window_menu.append(&PredefinedMenuItem::minimize(Some("Minimize")));
 
     let help_menu = Submenu::new("Help", true);
-    let about_item = MenuItem::new("About StokesFOAM", true, None::<Accelerator>);
+    let about_item = MenuItem::new("About ORION", true, None::<Accelerator>);
     let _ = help_menu.append(&about_item);
 
     let _ = menu.append(&file_menu);
@@ -330,7 +330,7 @@ fn stop_shortcut_pressed(input: &egui::InputState) -> bool {
     f5_pressed_with(input, egui::Modifiers::SHIFT)
 }
 
-/// Issue #57 review: what StokesFOAM is doing with the case. When it changes, StokesFOAM may
+/// Issue #57 review: what ORION is doing with the case. When it changes, ORION may
 /// have written the Case Setup files, so `case_files_as_written` is read again.
 #[derive(Clone, Debug, PartialEq)]
 struct CaseActivity {
@@ -589,9 +589,9 @@ fn default_installation_probe() -> std::sync::Arc<dyn wsl2_bridge::installation:
 }
 
 /// The `eframe` app name.
-const APP_ID: &str = "stokesfoam";
+const APP_ID: &str = "orion";
 
-impl StokesFoamApp {
+impl OrionApp {
     /// ARC-06: runs OpenFOAM (meshing, solving, installation detection) through `backend`.
     pub fn use_execution_backend(&mut self, backend: ExecutionBackend) {
         if backend == ExecutionBackend::Stub {
@@ -613,10 +613,21 @@ impl StokesFoamApp {
 }
 
 fn project_file_path(dir: &Path, name: &str) -> PathBuf {
-    dir.join(format!("{name}.stokesfoam.json"))
+    project_store::project_file::project_file_path(dir, name)
 }
 
-struct StokesFoamApp {
+/// Renames a project saved before the rename to ORION (`<name>.stokesfoam.json`) to its ORION
+/// file name, so it opens like any other. A failure is logged; opening then reports the
+/// missing file as usual.
+fn migrate_legacy_project(dir: &Path, name: &str) {
+    match project_store::project_file::migrate_legacy_project_file(dir, name) {
+        Ok(true) => tracing::info!("renamed a StokesFOAM project file to its ORION name"),
+        Ok(false) => {}
+        Err(e) => tracing::warn!("a StokesFOAM project file could not be renamed: {e}"),
+    }
+}
+
+struct OrionApp {
     mode: Mode,
     /// Issue #73: the colours last applied to the window (`None` until the first frame).
     applied_mode: Option<Mode>,
@@ -659,7 +670,7 @@ struct StokesFoamApp {
     /// Issue #146: whether the "first frame drawn" log line has been written.
     first_frame_logged: bool,
     /// TOR-08-EV9wIAO / TOR-08-9pSr1Ek: the open project's directory/name (the dir doubles as
-    /// where the lock file, recovery segments, and `<name>.stokesfoam.json` all live), and when
+    /// where the lock file, recovery segments, and `<name>.orion.json` all live), and when
     /// autosave last ran.
     open_project_dir: Option<PathBuf>,
     /// Issue #149: the exclusive lock on the open project (`project_store::lock`), held until the
@@ -767,7 +778,7 @@ struct StokesFoamApp {
     /// Issue #57: the last Undo/Redo refusal put in `project_banner`, so the next successful
     /// step clears it (and nothing else).
     undo_refusal: Option<ErrorBanner>,
-    /// Issue #57 review: the Case Setup files as StokesFOAM last left them, and what it was
+    /// Issue #57 review: the Case Setup files as ORION last left them, and what it was
     /// doing then (`track_case_file_writes`).
     case_files_as_written: Option<crate::case_files::SetupFileStamps>,
     case_activity: Option<CaseActivity>,
@@ -986,7 +997,7 @@ fn default_dock_layout() -> DockState<String> {
 }
 
 struct GeometryDockViewer<'a> {
-    app: &'a mut StokesFoamApp,
+    app: &'a mut OrionApp,
 }
 
 impl<'a> TabViewer for GeometryDockViewer<'a> {
@@ -1023,7 +1034,7 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
                 // Issue #125: sized by the line count; only the rows on screen are copied.
                 let line_count = crate::logging::recent_line_count();
                 if line_count == 0 {
-                    ui.label("StokesFOAM log output appears here.");
+                    ui.label("ORION log output appears here.");
                 } else {
                     let row_height = ui.text_style_height(&egui::TextStyle::Monospace);
                     egui::ScrollArea::vertical()
@@ -1041,7 +1052,7 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
     }
 }
 
-impl StokesFoamApp {
+impl OrionApp {
     fn new(
         cc: &eframe::CreationContext<'_>,
         instance_guard: single_instance::InstanceGuard,
@@ -1268,6 +1279,7 @@ impl StokesFoamApp {
         if let (Some(dir), Some(name)) = (&persisted.last_project_dir, &persisted.last_project_name)
         {
             if crate::project::name_problem(name).is_none() {
+                migrate_legacy_project(dir, name);
                 match project_store::lock::was_unclean_shutdown(&project_file_path(dir, name)) {
                     Ok(true) => {
                         tracing::warn!("unclean shutdown detected; offering recovery");
@@ -1668,7 +1680,7 @@ impl StokesFoamApp {
                 self.undo_refusal = None;
                 self.apply_state(&target);
                 // Issue #57 review: the step changed what the screens say about the case, which
-                // is not StokesFOAM writing its files; only a rewrite it just did is.
+                // is not ORION writing its files; only a rewrite it just did is.
                 if crate::case_files::setup_stamp(&self.mesh.case_dir) != setup_before {
                     self.case_files_as_written = Some(crate::case_files::SetupFileStamps::read(
                         &self.mesh.case_dir,
@@ -1755,7 +1767,7 @@ impl StokesFoamApp {
             return Err(refuse_busy(busy));
         }
         // Never overwrite a hand edit silently: a Case Setup file that differs from what
-        // StokesFOAM last left on disk was changed by someone else, and stays as it is.
+        // ORION last left on disk was changed by someone else, and stays as it is.
         let edited: Vec<&str> = match &self.case_files_as_written {
             Some(written) => written.changed_on_disk(&case_dir),
             None => crate::case_files::SETUP_FILES.to_vec(),
@@ -1764,7 +1776,7 @@ impl StokesFoamApp {
             return Err(ErrorBanner::new(
                 format!(
                     "Cannot {verb}: this step needs the Case Setup files written again, and {} \
-                     changed outside StokesFOAM since it last wrote {}.",
+                     changed outside ORION since it last wrote {}.",
                     edited.join(", "),
                     if edited.len() == 1 { "it" } else { "them" }
                 ),
@@ -1821,8 +1833,8 @@ impl StokesFoamApp {
         }
     }
 
-    /// Issue #57 review: keeps `case_files_as_written` — the Case Setup files as StokesFOAM
-    /// last left them — up to date. Whenever something StokesFOAM does may have written them
+    /// Issue #57 review: keeps `case_files_as_written` — the Case Setup files as ORION
+    /// last left them — up to date. Whenever something ORION does may have written them
     /// (a project opened, a mesh run starting or ending, Solve, a History rebuild, a run
     /// starting or stopping, an undo/redo rewrite), they are read again; between those, a
     /// change on disk is someone else's.
@@ -2346,7 +2358,7 @@ impl StokesFoamApp {
                     tracing::error!("project lock is held by another window: {e}");
                     self.project_banner = Some(ErrorBanner::new(
                         format!(
-                            "This project is open in another StokesFOAM window: {e}. Changes made \
+                            "This project is open in another ORION window: {e}. Changes made \
                              in both windows would overwrite each other."
                         ),
                         "Close the project in one of the windows.",
@@ -2395,10 +2407,11 @@ impl StokesFoamApp {
         self.history_trust_opened = false;
     }
 
-    /// TOR-08-YN7t1Kz: loads `<dir>/<name>.stokesfoam.json`, validates it, restores every
+    /// TOR-08-YN7t1Kz: loads `<dir>/<name>.orion.json`, validates it, restores every
     /// screen from it, and opens the project. On failure nothing is changed and the returned
     /// banner names the problem and the next action.
     fn load_project(&mut self, dir: &Path, name: &str) -> Result<(), ErrorBanner> {
+        migrate_legacy_project(dir, name);
         let path = project_file_path(dir, name);
         // Issue #149: a project another window holds open is not opened here — two windows
         // saving the same file would overwrite each other. (A lock this window holds is its own.)
@@ -2413,7 +2426,7 @@ impl StokesFoamApp {
                     tracing::warn!("open refused: the project is open in another window");
                     return Err(ErrorBanner::new(
                         format!(
-                            "Could not open project '{name}': it is open in another StokesFOAM \
+                            "Could not open project '{name}': it is open in another ORION \
                              window."
                         ),
                         "Close it in that window, or open a different project. Nothing was \
@@ -2548,7 +2561,7 @@ impl StokesFoamApp {
         let parsed = path.parent().zip(
             path.file_name()
                 .and_then(|f| f.to_str())
-                .and_then(|f| f.strip_suffix(".stokesfoam.json")),
+                .and_then(project_store::project_file::project_name_from_file_name),
         );
         let result = match parsed {
             Some((dir, name)) => {
@@ -2556,8 +2569,8 @@ impl StokesFoamApp {
                 self.load_project(&dir, &name)
             }
             None => Err(ErrorBanner::new(
-                "Could not open this file: it is not a StokesFOAM project file.",
-                "Choose a file whose name ends in .stokesfoam.json.",
+                "Could not open this file: it is not a ORION project file.",
+                "Choose a file whose name ends in .orion.json (or .stokesfoam.json, from before the rename to ORION).",
                 "Dismiss",
             )),
         };
@@ -2853,7 +2866,7 @@ impl StokesFoamApp {
                 ui.horizontal_wrapped(|ui| {
                     // TOR-01-x9cOO3y: the brand mark is chrome, not a document heading — the page
                     // has exactly one `ui.heading`, rendered in the central panel below.
-                    ui.label(egui::RichText::new("StokesFOAM").strong().size(16.0));
+                    ui.label(egui::RichText::new("ORION").strong().size(16.0));
                     ui.separator();
                     let compact = self.compact_toolbar;
                     // UIX-32: Ctrl+1 … Ctrl+6 open the workflow tabs.
@@ -2916,7 +2929,7 @@ impl StokesFoamApp {
                         self.layouts_window.open();
                     }
                     if ui
-                        .button(format!("StokesFOAM v{}", env!("CARGO_PKG_VERSION")))
+                        .button(format!("ORION v{}", env!("CARGO_PKG_VERSION")))
                         .clicked()
                     {
                         self.show_about = true;
@@ -3177,7 +3190,7 @@ impl StokesFoamApp {
             // drawn after it does not close with it), and focus starts on its one button.
             let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
             let first_frame = !self.about_focused;
-            egui::Window::new("About StokesFOAM")
+            egui::Window::new("About ORION")
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
@@ -3254,7 +3267,7 @@ fn geometry_import_filter() -> (&'static str, &'static [&'static str]) {
 
 /// Desktop conventions: the native "Open Project…" dialog's filter.
 fn project_open_filter() -> (&'static str, &'static [&'static str]) {
-    ("StokesFOAM project", &["json"])
+    ("ORION project", &["json"])
 }
 
 /// TOR-04-5XAwmFI: `log_path` is read back from a persisted Run History JSON file on disk — a
@@ -3340,24 +3353,24 @@ fn mesh_log_open_problem(cause: &str, log_path: &Path) -> String {
     )
 }
 
-/// TOR-01-uC0G9EH: the text shown in the Help > About dialog, naming StokesFOAM's semantic
+/// TOR-01-uC0G9EH: the text shown in the Help > About dialog, naming ORION's semantic
 /// version. Pulled out as a pure function so it's testable with no window required.
 fn about_dialog_version_text() -> String {
-    format!("StokesFOAM v{}", env!("CARGO_PKG_VERSION"))
+    format!("ORION v{}", env!("CARGO_PKG_VERSION"))
 }
 
 /// The width the About dialog's text wraps at — inside the 1024 x 768 minimum window.
 const ABOUT_DIALOG_WIDTH: f32 = 440.0;
 
 /// INT-20 / TOR-01-6mzIe5M: what the About dialog says about OpenFOAM — its licence (version 3
-/// or later), that it runs as a separate program, that StokesFOAM is not endorsed, and whose
+/// or later), that it runs as a separate program, that ORION is not endorsed, and whose
 /// trademark the name is (CLAUDE.md "Important Reminders").
 const ABOUT_OPENFOAM_NOTICE: [&str; 4] = [
-    "StokesFOAM runs OpenFOAM, which is licensed under the GNU General Public License, version 3 \
+    "ORION runs OpenFOAM, which is licensed under the GNU General Public License, version 3 \
      or later (GPL-3.0-or-later).",
-    "OpenFOAM runs as a separate program that StokesFOAM starts; it is not linked into \
-     StokesFOAM.",
-    "StokesFOAM is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation.",
+    "OpenFOAM runs as a separate program that ORION starts; it is not linked into \
+     ORION.",
+    "ORION is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation.",
     "OpenFOAM® is a registered trademark of OpenCFD Ltd.",
 ];
 
@@ -3373,7 +3386,7 @@ fn page_heading_for_tab(tab: usize) -> &'static str {
 
 /// TOR-01-x9cOO3y: the window title for a given workflow-bar tab index.
 fn window_title_for_tab(tab: usize) -> String {
-    format!("StokesFOAM — {}", page_heading_for_tab(tab))
+    format!("ORION — {}", page_heading_for_tab(tab))
 }
 
 /// TOR-01-xluKxx4: when reduced motion is on, zero out `egui`'s animation time so no transition
@@ -3519,7 +3532,7 @@ extern "system" {
     ) -> bool;
 }
 
-impl eframe::App for StokesFoamApp {
+impl eframe::App for OrionApp {
     /// Keyboard & focus: while a modal dialog is open, Tab is handled by the dialog itself so
     /// focus can never leave it.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
@@ -3668,7 +3681,7 @@ fn lock_unreadable_banner(name: &str, error: &std::io::Error) -> ErrorBanner {
     )
 }
 
-impl StokesFoamApp {
+impl OrionApp {
     fn open_import_dialog(&mut self) {
         let (name, extensions) = geometry_import_filter();
         if let Some(path) = rfd::FileDialog::new()
@@ -3952,7 +3965,7 @@ impl StokesFoamApp {
     fn render_case_setup_wizard(&mut self, ui: &mut egui::Ui) {
         // TOR-03-vR41Xtr / TOR-03-M4puXO2: lengths are entered in the project's unit.
         self.case_setup.length_unit = self.geometry.length_units().map(Into::into);
-        // Destructive actions: Solve asks before overwriting files edited outside StokesFOAM.
+        // Destructive actions: Solve asks before overwriting files edited outside ORION.
         self.case_setup.files_as_written = self.case_files_as_written.clone();
         self.case_setup.render_screen(
             ui,
@@ -4891,7 +4904,7 @@ impl StokesFoamApp {
                     match &removal_failed {
                         None => " Nothing was changed.".to_string(),
                         Some(remove_error) => format!(
-                            " The new project's file '{}.stokesfoam.json' could not be removed \
+                            " The new project's file '{}.orion.json' could not be removed \
                              ({remove_error}); delete it by hand before using that name again.",
                             project.name
                         ),
@@ -5040,7 +5053,7 @@ impl StokesFoamApp {
         crate::widgets::modal::backdrop(ctx, "close_confirm_backdrop");
         crate::widgets::modal::dialog_window(CLOSE_CONFIRM_TITLE).show(ctx, |ui| {
             ui.label(
-                "A solve is still running. Closing StokesFOAM stops it: the solver first writes \
+                "A solve is still running. Closing ORION stops it: the solver first writes \
                  the time it has reached, so the case resumes from there. Cancel keeps the \
                  window open and the solve running.",
             );
@@ -5348,7 +5361,7 @@ impl StokesFoamApp {
         };
         let name = self.open_project_name.clone().unwrap_or_default();
         let leaving = match &action {
-            LeaveAction::Close => "Closing StokesFOAM",
+            LeaveAction::Close => "Closing ORION",
             LeaveAction::Open(_) => "Opening another project",
             LeaveAction::NewProject => "Starting a new project",
         };
@@ -5634,20 +5647,20 @@ fn native_options() -> eframe::NativeOptions {
     eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_min_inner_size([MIN_WINDOW_SIZE.0, MIN_WINDOW_SIZE.1])
-            .with_title("StokesFOAM"),
+            .with_title("ORION"),
         // Issue #73: eframe reports the Windows dark/light setting (and its changes) to the app
-        // (`StokesFoamApp::note_system_theme`); the app draws its own colours over eframe's
-        // plain reset (`StokesFoamApp::apply_theme`).
+        // (`OrionApp::note_system_theme`); the app draws its own colours over eframe's
+        // plain reset (`OrionApp::apply_theme`).
         follow_system_theme: true,
         ..Default::default()
     }
 }
 
-/// Issue #53: what a launch says (problem, next action) when another StokesFOAM holds the
+/// Issue #53: what a launch says (problem, next action) when another ORION holds the
 /// single-instance lock but never answers — instead of exiting silently.
 const UNRESPONSIVE_INSTANCE_MESSAGE: (&str, &str) = (
-    "StokesFOAM is already running, but its window did not respond.",
-    "Close StokesFOAM (end it in Task Manager if no window is open), then start it again.",
+    "ORION is already running, but its window did not respond.",
+    "Close ORION (end it in Task Manager if no window is open), then start it again.",
 );
 
 /// Issue #146: the log line written after the first frame the window draws; the system check
@@ -5695,7 +5708,7 @@ pub fn run(app_data: Option<std::path::PathBuf>, backend: ExecutionBackend) {
                 tracing::error!("{problem} {next}");
                 rfd::MessageDialog::new()
                     .set_level(rfd::MessageLevel::Error)
-                    .set_title("StokesFOAM")
+                    .set_title("ORION")
                     .set_description(format!("{problem}\n\n{next}"))
                     .set_buttons(rfd::MessageButtons::Ok)
                     .show();
@@ -5713,7 +5726,7 @@ pub fn run(app_data: Option<std::path::PathBuf>, backend: ExecutionBackend) {
                 egui_ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                 egui_ctx.request_repaint();
             });
-            let mut app = StokesFoamApp::new(cc, instance_guard, state_file);
+            let mut app = OrionApp::new(cc, instance_guard, state_file);
             app.use_execution_backend(backend);
             Ok(Box::new(app))
         }),

@@ -89,7 +89,7 @@ TOR-04-LTsOl3C → TOR-04-FYjFDY2), merged with its feature branch.
 - Ignored real tests: `test_tor_04_fyjfdy2_real…` (relL2 0/0 on both, banners match) and `test_tor_04_mvwryn1_b7idm8a_real…` (11, 2406, single 2406) pass. `real_headless_pitzdaily.rs` passes (iterations 281 and 287, relL2 0/0).
 
 ### Real-solver evidence (WSL2 `Ubuntu`: v2406 at `/usr/lib/openfoam/openfoam2406`, OpenFOAM 11 at `/opt/openfoam11`)
-- **Release `stokesfoam.exe`, `run-script sweep.toml --headless --openfoam Ubuntu:<v>`** on each version's own pitzDaily, meshed by hand with its own blockMesh:
+- **Release `orion.exe`, `run-script sweep.toml --headless --openfoam Ubuntu:<v>`** on each version's own pitzDaily, meshed by hand with its own blockMesh:
   - exit 0, stdout `case-0001: completed`, log ends `End`;
   - p and U compared with the hand run by an independent awk reader: relative L2 = 0 at iterations 281 (v2406) and 287 (11).
 - **Release binary, saved choice 11, no option:** `Using OpenFOAM 11…`, run.log `Version: 11`, `foamRun -solver incompressibleFluid`.
@@ -144,7 +144,7 @@ TOR-04-LTsOl3C → TOR-04-FYjFDY2), merged with its feature branch.
 - ✅ TOR-04-3mOGcaL: the release binary runs each version's pitzDaily headless, bit-identical to the hand run (independent comparator, relL2 = 0) (crates/app/tests/real_headless_pitzdaily.rs:79, crates/app/src/cli.rs:144)
 - ✅ TOR-04-FYjFDY2: one Case Setup definition runs to `End` on v2406 (`simpleFoam`) and 11 (`foamRun -solver incompressibleFluid`), relL2 = 0 against hand runs (crates/app/src/gui/tests.rs:5815)
 - ✅ TOR-04-wjEjkTu / GAvLFt0 / uNb7Htu: with the chosen 11 really removed from WSL, the GUI names it missing, refuses Mesh, never switches to the remaining v2406 (or to another 11), and headless exits 1 (crates/app/src/screens/openfoam_settings.rs:338, crates/app/src/cli.rs:206)
-- ✅ TOR-04-jhW5K1V: the hostile folder `OF$(id>/tmp/stokesfoam-injected)` goes through the share listing, the probe and blockMesh, and the marker file is never created (crates/wsl2-bridge/tests/real_wsl.rs:96, crates/wsl2-bridge/src/installation.rs:131-152)
+- ✅ TOR-04-jhW5K1V: the hostile folder `OF$(id>/tmp/orion-injected)` goes through the share listing, the probe and blockMesh, and the marker file is never created (crates/wsl2-bridge/tests/real_wsl.rs:96, crates/wsl2-bridge/src/installation.rs:131-152)
 - ✅ TOR-04-YpbpMsh: the convergence study on the real solver ran every process on the chosen v2406 (probe), beyond the stub-backed study test (crates/numerical-trust/src/study.rs:479)
 
 ### Conclusion
@@ -158,7 +158,7 @@ Run refusals was seen in the release build.
 ## Known Issues / Follow-ups
 
 - **#98 (new, found at this wrapup):** after a Mesh or Run refusal, S-02 and S-04 stay on the stale refusal banner with no Mesh/Run control, even once a usable installation is chosen. Only a relaunch clears it. No anchor TOR states the after-fix behaviour, so the epic was not failed on it, but it is the next step the banner names.
-- Pre-existing, seen again here: #79 (parallel solve after parallel mesh refuses stale `processor*` folders: hit by the convergence study, and on S-02 through the shared `%TEMP%\stokesfoam-case`), #80 (1-core `mpirun -np 1 snappyHexMesh -parallel`).
+- Pre-existing, seen again here: #79 (parallel solve after parallel mesh refuses stale `processor*` folders: hit by the convergence study, and on S-02 through the shared `%TEMP%\orion-case`), #80 (1-core `mpirun -np 1 snappyHexMesh -parallel`).
 - Review findings of #90 already filed: #80, #92, #93, #94. None is required by an anchor TOR's text.
 - Observed outside this epic: Mesh with no geometry imported is a silent no-op (`gui.rs` `start_mesh_run` returns early); a project file saved before the `geometry` field existed ("Wing Box 55") cannot be reopened ("missing field `geometry`").
 - The real meshing of the test cube (`gui::tests::s02_app`) yields only a `domain` patch, with no `wing`/`fuselage`. The ignored real tests still pass, but they do not exercise wall patches.

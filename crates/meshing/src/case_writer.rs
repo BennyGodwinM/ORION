@@ -98,6 +98,10 @@ pub use case_writer::units::LengthUnit;
 /// inch project its mesh is in the geometry's unit, so reading it back as metres would put
 /// every highlighted cell 1000× (or 39.37×) off. OpenFOAM ignores the comment.
 pub const SI_LENGTHS_MARKER: &str =
+    "// ORION: every length in this case is in metres (converted from the project's unit).";
+
+/// `SI_LENGTHS_MARKER` as cases written before the rename to ORION (StokesFOAM) carry it.
+pub const LEGACY_SI_LENGTHS_MARKER: &str =
     "// StokesFOAM: every length in this case is in metres (converted from the project's unit).";
 
 /// Issue #38 review: whether the case's mesh can be read back as metres for a project in
@@ -113,23 +117,26 @@ pub fn check_case_lengths_are_si(case_dir: &Path, unit: LengthUnit) -> Result<()
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
         // Issue #62: a case with a mesh but no blockMeshDict (an imported mesh, or one
-        // StokesFOAM did not write) has no record of its length unit: say what is missing, not
+        // ORION did not write) has no record of its length unit: say what is missing, not
         // just "could not read".
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return Err(format!(
                 "this mesh has no system/blockMeshDict, so it cannot be confirmed to be in \
                  metres, which a {} project needs to place it over the geometry (it is an \
-                 imported mesh, or StokesFOAM did not write it)",
+                 imported mesh, or ORION did not write it)",
                 unit.label()
             ));
         }
         Err(e) => return Err(crate::foam_files::read_error(&path, &e)),
     };
-    if text.lines().any(|l| l.trim() == SI_LENGTHS_MARKER) {
+    if text
+        .lines()
+        .any(|l| [SI_LENGTHS_MARKER, LEGACY_SI_LENGTHS_MARKER].contains(&l.trim()))
+    {
         Ok(())
     } else {
         Err(
-            "this mesh was written before StokesFOAM converted lengths to metres, so it is not \
+            "this mesh was written before ORION converted lengths to metres, so it is not \
              in the same units as the geometry"
                 .to_string(),
         )
@@ -364,12 +371,12 @@ impl LayerSettings {
     }
 }
 
-/// The highest surface refinement level StokesFOAM will write. Each level halves the cell size
+/// The highest surface refinement level ORION will write. Each level halves the cell size
 /// (8x the cells in 3D), so a level above this is never a sensible request — it comes only from a
 /// corrupt or hand-edited project file and would make snappyHexMesh exhaust memory.
 pub const MAX_SURFACE_LEVEL: u32 = 10;
 
-/// The highest background cell count StokesFOAM will write along one axis. A base cell size so
+/// The highest background cell count ORION will write along one axis. A base cell size so
 /// small that one axis needs more is a mistyped value (or a hand-edited project file), not a
 /// mesh any workstation could build.
 pub const MAX_BACKGROUND_CELLS_PER_AXIS: u64 = 5000;
@@ -485,7 +492,7 @@ impl MeshSettings {
 }
 
 /// TOR-02-uCWaKpo / TOR-02-lPT1Yub (issue #55, seen on real v2406): the near-surface
-/// refinement StokesFOAM adds so the surface levels are reached. Each entry is (distance, level):
+/// refinement ORION adds so the surface levels are reached. Each entry is (distance, level):
 /// cells whose centre is within the distance of the geometry surface are refined to the level.
 /// Distances are in the project's unit, finest level first.
 ///
@@ -1281,12 +1288,12 @@ mod tests {
     use geometry::domain::DomainBox;
 
     /// Issue #62: `check_case_lengths_are_si` says what is wrong for each case a millimetre or
-    /// inch project can meet: a case StokesFOAM wrote (fine), a pre-SI case (no stamp in its
+    /// inch project can meet: a case ORION wrote (fine), a pre-SI case (no stamp in its
     /// blockMeshDict), and a mesh with no blockMeshDict at all (an imported mesh), which was
     /// "could not read …" before. A metre project needs no stamp.
     #[test]
     fn test_issue_62_check_case_lengths_names_a_missing_block_mesh_dict() {
-        let dir = std::env::temp_dir().join(format!("stokesfoam-si-check-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-si-check-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("system")).unwrap();
 
@@ -1299,7 +1306,7 @@ mod tests {
                 format!(
                     "this mesh has no system/blockMeshDict, so it cannot be confirmed to be in \
                      metres, which a {label} project needs to place it over the geometry (it is \
-                     an imported mesh, or StokesFOAM did not write it)"
+                     an imported mesh, or ORION did not write it)"
                 )
             );
             assert!(!message.contains("could not read"), "{message}");
@@ -1310,7 +1317,7 @@ mod tests {
         std::fs::write(&path, "FoamFile {}\nconvertToMeters 1;\n").unwrap();
         let old = check_case_lengths_are_si(&dir, LengthUnit::Millimetre).unwrap_err();
         assert!(
-            old.starts_with("this mesh was written before StokesFOAM converted"),
+            old.starts_with("this mesh was written before ORION converted"),
             "{old}"
         );
         std::fs::write(&path, format!("FoamFile {{}}\n{SI_LENGTHS_MARKER}\n")).unwrap();
@@ -1381,7 +1388,7 @@ mod tests {
     /// autocrlf may check the golden files out with CRLF).
     fn written_length_files(case: &UnitCase, label: &str) -> Vec<(&'static str, String)> {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-si-{label}-{}",
+            "orion-case-writer-si-{label}-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1419,14 +1426,17 @@ mod tests {
     }
 
     /// Compares `files` with `crates/meshing/tests/golden/issue-38/<golden>/`. Run with
-    /// `STOKESFOAM_BLESS_GOLDEN=1` to (re)write the golden files after an intended change.
+    /// `ORION_BLESS_GOLDEN=1` to (re)write the golden files after an intended change.
     fn assert_matches_golden(files: &[(&str, String)], golden: &str) {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/golden/issue-38")
             .join(golden);
         for (name, text) in files {
             let path = root.join(name.rsplit('/').next().unwrap());
-            if std::env::var_os("STOKESFOAM_BLESS_GOLDEN").is_some() {
+            if std::env::var_os("ORION_BLESS_GOLDEN")
+                .or_else(|| std::env::var_os("STOKESFOAM_BLESS_GOLDEN"))
+                .is_some()
+            {
                 std::fs::create_dir_all(&root).unwrap();
                 std::fs::write(&path, text).unwrap();
             }
@@ -1619,10 +1629,8 @@ mod tests {
     /// the generated dict text.
     #[test]
     fn test_write_case_produces_expected_dict_content() {
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-test-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-case-writer-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
 
         let mesh = test_mesh();
@@ -1673,7 +1681,7 @@ mod tests {
     #[test]
     fn test_write_case_rejects_the_domain_patch_name() {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-domain-name-test-{}",
+            "orion-case-writer-domain-name-test-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1705,7 +1713,7 @@ mod tests {
     #[test]
     fn test_write_case_rejects_patch_name_with_dict_injection_characters() {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-injection-test-{}",
+            "orion-case-writer-injection-test-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1867,10 +1875,8 @@ mod tests {
         assert!(text.contains("// edges:\n12\n("), "{text}");
         assert!(text.contains("(0.1 0 0)"), "points in metres: {text}");
 
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-features-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-case-writer-features-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (mesh, patches) = wing_fuselage();
         let settings = MeshSettings {
@@ -1919,10 +1925,8 @@ mod tests {
     /// layers without castellation is refused with the fix named; older projects load all on.
     #[test]
     fn test_msh_03_each_stage_can_be_switched_off() {
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-stages-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-case-writer-stages-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (mesh, patches) = wing_fuselage();
         let write = |settings: &MeshSettings| {
@@ -1983,10 +1987,8 @@ mod tests {
     /// patch with the configured, validated layer settings.
     #[test]
     fn test_snappy_dict_has_switches_location_regions_and_layers_per_wall_patch() {
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-layers-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-case-writer-layers-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (mesh, patches) = wing_fuselage();
         let settings = MeshSettings {
@@ -2110,7 +2112,7 @@ mod tests {
             (LayerSettings::default(), [f32::NAN, 0.0, 0.0]),
         ] {
             let dir = std::env::temp_dir().join(format!(
-                "stokesfoam-case-writer-invalid-{}-{}",
+                "orion-case-writer-invalid-{}-{}",
                 std::process::id(),
                 layers.n_surface_layers
             ));
@@ -2173,7 +2175,7 @@ mod tests {
         }
         for (i, (domain, b, message)) in cases.into_iter().enumerate() {
             let dir = std::env::temp_dir().join(format!(
-                "stokesfoam-case-writer-issue-83-{}-{i}",
+                "orion-case-writer-issue-83-{}-{i}",
                 std::process::id()
             ));
             let _ = std::fs::remove_dir_all(&dir);
@@ -2327,10 +2329,8 @@ mod tests {
     /// (seen on the real WSL2 backend; the stub backend cannot catch it).
     #[test]
     fn test_tor_02_yyvfkqn_write_case_writes_fv_schemes_and_fv_solution() {
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-fv-dicts-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-case-writer-fv-dicts-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         write_case(
             &dir,
@@ -2399,7 +2399,7 @@ mod tests {
 
     fn write_wing_case(label: &str, settings: &MeshSettings) -> (std::path::PathBuf, String) {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-wing-{label}-{}",
+            "orion-case-writer-wing-{label}-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -2526,10 +2526,8 @@ mod tests {
             count: 5,
         });
         let (mesh, patches, domain) = wing_box();
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-eojs-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-case-writer-eojs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let err = write_case(
             &dir,
@@ -2573,10 +2571,8 @@ mod tests {
             base_cell_size: Some(250.0),
             ..MeshSettings::default()
         };
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-nolevels-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-case-writer-nolevels-{}", std::process::id()));
         let err = write_case(
             &dir,
             &mesh,
@@ -2599,10 +2595,8 @@ mod tests {
     /// re-written as `zone3.stl` in metres.
     #[test]
     fn test_tor_02_mjcfhfs_zone_dict_text_per_shape() {
-        let stl_dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-zone-stl-{}",
-            std::process::id()
-        ));
+        let stl_dir =
+            std::env::temp_dir().join(format!("orion-case-writer-zone-stl-{}", std::process::id()));
         std::fs::create_dir_all(&stl_dir).unwrap();
         let (cube, _) = box_geometry([2000.0, 2000.0, 2000.0]);
         let mut cube = cube;
@@ -2675,7 +2669,7 @@ mod tests {
         let boxes = [RefinementBox::around_mesh(&mesh)];
         for (levels, expected) in [(vec![], 2), (vec![Some(3)], 3)] {
             let dir = std::env::temp_dir().join(format!(
-                "stokesfoam-case-writer-gbox-{expected}-{}",
+                "orion-case-writer-gbox-{expected}-{}",
                 std::process::id()
             ));
             let settings = MeshSettings {
@@ -2715,10 +2709,8 @@ mod tests {
             },
             level: 2,
         }];
-        let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-case-writer-badzone-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("orion-case-writer-badzone-{}", std::process::id()));
         let err = write_case(
             &dir,
             &mesh,

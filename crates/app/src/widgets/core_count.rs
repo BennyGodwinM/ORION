@@ -3,7 +3,7 @@
 //! cores minus one. When the physical core count cannot be detected there is no default — the
 //! field is empty with the reason shown, and a run is refused until a count is entered.
 
-/// The highest core count StokesFOAM will decompose a case into.
+/// The highest core count ORION will decompose a case into.
 pub const MAX_CORES: u32 = 256;
 
 /// The inline error for a core-count entry that is not a whole number in range.
@@ -17,7 +17,7 @@ pub fn detected_physical_cores() -> Result<u32, String> {
 
 /// Unit tests must not depend on the machine they run on (a CI runner's core count differs
 /// from a workstation's), so they all see one fixed count; tests about detection inject their
-/// own through `StokesFoamApp::set_detected_physical_cores` / `CoreCountField::from_detection`.
+/// own through `OrionApp::set_detected_physical_cores` / `CoreCountField::from_detection`.
 #[cfg(test)]
 pub fn detected_physical_cores() -> Result<u32, String> {
     Ok(TEST_PHYSICAL_CORES)

@@ -1,8 +1,8 @@
-# StokesFOAM Implementation Plan
+# ORION Implementation Plan
 
 Nov 12, 2026 · @Benny
 
-This plan puts the StokesFOAM requirements into a build order. Each phase lists its requirements, its tests, and a gate that shall pass before the next phase starts.
+This plan puts the ORION requirements into a build order. Each phase lists its requirements, its tests, and a gate that shall pass before the next phase starts.
 
 ## 1. Plan Principles
 

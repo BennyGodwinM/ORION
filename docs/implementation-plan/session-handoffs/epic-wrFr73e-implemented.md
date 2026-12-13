@@ -125,7 +125,7 @@ Implementer's own assessment; `/peak-workflow:wrapup-epic` re-verifies independe
 | `cargo clippy --workspace --all-targets -- -D warnings` | PASS |
 | `cargo test --workspace` (twice) | PASS: 665 passed (after merging #78), 0 failed, both runs (plus 5 ignored real-solver tests) |
 | `cargo build --release` | PASS |
-| `cargo run -- --version` | PASS: `stokesfoam v0.1.0`, exit 0 |
+| `cargo run -- --version` | PASS: `orion v0.1.0`, exit 0 |
 | Real-solver suite, v2406 and OpenFOAM 11 | PASS: 5/5 on both (see the verification record) |
 | On-screen (release build, real v2406) | PASS: see the verification record |
 | `tor-lifecycle sweep TOR-02-U0wFzhR` | exit 0 |

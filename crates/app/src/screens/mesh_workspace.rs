@@ -1805,7 +1805,7 @@ impl MeshWorkspace {
         if let Some(problem) = &self.highlight_problem {
             ui.colored_label(ui.visuals().error_fg_color, problem);
         }
-        // TOR-02-EioUsOx: a failed check StokesFOAM computes itself names its problem and fix.
+        // TOR-02-EioUsOx: a failed check ORION computes itself names its problem and fix.
         for check in checks.iter().filter(|c| !c.passed) {
             if let Some(problem) = &check.problem {
                 ui.colored_label(ui.visuals().error_fg_color, problem);
@@ -2276,7 +2276,7 @@ pub(crate) mod tests {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "stokesfoam-mesh-workspace-test-{}-{n}",
+            "orion-mesh-workspace-test-{}-{n}",
             std::process::id()
         ))
     }
@@ -3415,7 +3415,7 @@ pub(crate) mod tests {
             mm.highlight_problem.as_deref(),
             Some(
                 "The mesh could not be read to highlight its cells: this mesh was written \
-                 before StokesFOAM converted lengths to metres, so it is not in the same units \
+                 before ORION converted lengths to metres, so it is not in the same units \
                  as the geometry. Re-mesh, then try again."
             )
         );
@@ -3465,7 +3465,7 @@ pub(crate) mod tests {
                 "a pre-SI case",
                 Some(stamped.replace(meshing::case_writer::SI_LENGTHS_MARKER, "")),
                 "No Suggested Fix could be worked out: the mesh could not be read: this mesh was \
-                 written before StokesFOAM converted lengths to metres, so it is not in the same \
+                 written before ORION converted lengths to metres, so it is not in the same \
                  units as the geometry. Re-mesh, then try again.",
             ),
             (
@@ -3474,7 +3474,7 @@ pub(crate) mod tests {
                 "No Suggested Fix could be worked out: the mesh could not be read: this mesh has \
                  no system/blockMeshDict, so it cannot be confirmed to be in metres, which a mm \
                  project needs to place it over the geometry (it is an imported mesh, or \
-                 StokesFOAM did not write it). Re-mesh, then try again.",
+                 ORION did not write it). Re-mesh, then try again.",
             ),
         ] {
             match case {
@@ -3922,7 +3922,7 @@ pub(crate) mod tests {
         // is read back for this test's own marker line).
         let mut workspace = MeshWorkspace {
             installation: Some(home.clone()),
-            case_dir: std::env::temp_dir().join(format!("stokesfoam-125-{}", std::process::id())),
+            case_dir: std::env::temp_dir().join(format!("orion-125-{}", std::process::id())),
             ..MeshWorkspace::default()
         };
         tracing::subscriber::with_default(

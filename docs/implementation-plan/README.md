@@ -1,4 +1,4 @@
-# StokesFOAM — Implementation Plan
+# ORION — Implementation Plan
 
 ## Quick Start for New Session
 

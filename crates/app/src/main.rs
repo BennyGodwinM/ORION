@@ -4,8 +4,8 @@ use app::{gui, logging};
 fn main() {
     let cli: Cli = cli::parse();
 
-    // `stokesfoam --headless <script>` (CLAUDE.md "Local Environment") is the same run as
-    // `stokesfoam run-script <script> --headless`.
+    // `orion --headless <script>` (CLAUDE.md "Local Environment") is the same run as
+    // `orion run-script <script> --headless`.
     if let Some(script) = &cli.headless {
         logging::init();
         let options = cli::HeadlessOptions {

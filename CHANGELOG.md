@@ -9,6 +9,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Renamed the app from StokesFOAM to ORION (OpenFOAM Research and Integrated Optimization
+  Navigator): window and About titles, the `orion` binary and CLI, `<name>.orion.json` project
+  files, the `%APPDATA%\ORION` settings folder, `ORION_*` environment variables, the markers it
+  writes into case files, and the docs. Old projects, settings, case markers and `STOKESFOAM_*`
+  variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
+
 ### Added
 - UIX-36: pick in the Geometry and Mesh 3D views in six modes (point, edge, face, cell,
   part, box region), with the selection highlighted on the frame of the click; a "Pick"

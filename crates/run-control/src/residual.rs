@@ -131,7 +131,7 @@ fn parse_residual_line(line: &str) -> Option<(String, f64)> {
 /// The residual targets a run is judged "Converged" against: the user's values from the Case
 /// Setup wizard, as written into the case's `system/fvSolution` `residualControl`. Defaults to
 /// the wizard's own defaults when the case has no readable `residualControl` (a case not written
-/// by StokesFOAM, or a missing file).
+/// by ORION, or a missing file).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ResidualTargets {
     pub p: f64,

@@ -13,7 +13,7 @@
 //!   the workspace sources, and must be in the variant manifests; every recorded variant must still
 //!   exist (or be kept as a serde alias).
 //!
-//! Setting `STOKESFOAM_BLESS_SCHEMA=1` rewrites the snapshots (and adds new enums to
+//! Setting `ORION_BLESS_SCHEMA=1` rewrites the snapshots (and adds new enums to
 //! `enum-variants-current.json`; recorded variants are never removed). Do that only after the
 //! change is migrated: a `#[serde(default)]` or alias, and a golden file from the old format.
 
@@ -28,13 +28,15 @@ fn golden_dir() -> PathBuf {
 }
 
 fn blessing() -> bool {
-    std::env::var_os("STOKESFOAM_BLESS_SCHEMA").is_some()
+    std::env::var_os("ORION_BLESS_SCHEMA")
+        .or_else(|| std::env::var_os("STOKESFOAM_BLESS_SCHEMA"))
+        .is_some()
 }
 
 const WHAT_TO_DO: &str = "Old project files do not have this key. Make the new field optional \
 for them (`#[serde(default)]`, or a migration), keep a renamed one readable (`#[serde(alias)]`), \
 add a golden file from the old format under crates/app/tests/golden/ that proves it, then update \
-the snapshot with STOKESFOAM_BLESS_SCHEMA=1 cargo test.";
+the snapshot with ORION_BLESS_SCHEMA=1 cargo test.";
 
 // ---- field guard ------------------------------------------------------------------------------
 
@@ -111,7 +113,7 @@ fn render_key_tree(tree: &KeyTree) -> String {
 const WHAT_TO_DO_TYPE: &str = "A field whose type changed no longer reads old files that hold \
 the old type. Accept both (a custom `deserialize_with`, or an untagged helper enum) or migrate \
 the value, add a golden file from the old format under crates/app/tests/golden/ that proves it, \
-then update the snapshot with STOKESFOAM_BLESS_SCHEMA=1 cargo test.";
+then update the snapshot with ORION_BLESS_SCHEMA=1 cargo test.";
 
 /// Compares `current` with the recorded snapshot text; the error names every key added, removed or
 /// changed in kind.
@@ -253,7 +255,7 @@ fn populated_run_history() -> run_control::history::RunHistory {
             pid: 4242,
             program: "mpirun".to_string(),
             log: "/mnt/c/case/log.simpleFoam".to_string(),
-            exit_file: "/mnt/c/case/.stokesfoam-solver-exit".to_string(),
+            exit_file: "/mnt/c/case/.orion-solver-exit".to_string(),
             num_cores: 4,
         }),
         summary: run_control::history::RunSummary {
@@ -922,7 +924,7 @@ fn test_issue_118_every_persisted_enum_is_recorded_and_keeps_its_variants() {
             panic!(
                 "enum `{name}` is reachable from the persisted types but is in no variant \
                  manifest. Give old files a way to keep reading it, then record it with \
-                 STOKESFOAM_BLESS_SCHEMA=1 cargo test."
+                 ORION_BLESS_SCHEMA=1 cargo test."
             );
         };
         for variant in known {

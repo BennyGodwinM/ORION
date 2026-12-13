@@ -1,5 +1,5 @@
 //! Reads the OpenFOAM mesh list files (`points`, `faces`, `owner`, `neighbour`, and the
-//! `sets/*` StokesFOAM highlights failed cells from) in either `format ascii;` or
+//! `sets/*` ORION highlights failed cells from) in either `format ascii;` or
 //! `format binary;`. Issue #112: the readers were ascii-only, so a case written with
 //! `writeFormat binary` stopped the failed-cell highlight with "stream did not contain valid
 //! UTF-8".
@@ -30,7 +30,7 @@ use std::path::{Component, Path};
 pub enum FileErrorKind {
     /// The file could not be opened or read.
     Unreadable,
-    /// The file exists only as a `.gz` copy, which StokesFOAM does not read.
+    /// The file exists only as a `.gz` copy, which ORION does not read.
     Compressed,
     /// The file has no `FoamFile` header, is not text where it should be, or holds an impossible
     /// value: damaged, or not an OpenFOAM file.
@@ -88,7 +88,7 @@ impl FileProblem {
         }
     }
 
-    /// A layout StokesFOAM does not read.
+    /// A layout ORION does not read.
     pub fn unsupported(detail: impl Into<String>) -> Self {
         Self::new(FileErrorKind::Unsupported, detail)
     }
@@ -109,7 +109,7 @@ impl std::fmt::Display for FileProblem {
     }
 }
 
-/// A file StokesFOAM could not read: what is wrong, which file (relative to the case), why, and
+/// A file ORION could not read: what is wrong, which file (relative to the case), why, and
 /// what to do. Never carries an absolute path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileError {
@@ -183,7 +183,7 @@ pub fn case_relative(path: &Path) -> String {
     if let Some(i) = parts.iter().rposition(|p| p == "constant" || p == "system") {
         let after = &parts[i + 1..];
         // A `constant` folder holds the mesh (`polyMesh`, or `<region>/polyMesh`), the
-        // surfaces and the feature edges StokesFOAM names files in.
+        // surfaces and the feature edges ORION names files in.
         let in_constant = |d: &str| {
             [
                 "polyMesh",
@@ -352,7 +352,7 @@ fn bits_to_bytes(bits: &str, what: &str) -> Result<usize, FileProblem> {
         "64" => Ok(8),
         other => Err(FileProblem::new(
             FileErrorKind::Unsupported,
-            format!("it stores its {what} as {other} bits, which StokesFOAM does not read"),
+            format!("it stores its {what} as {other} bits, which ORION does not read"),
         )),
     }
 }
@@ -445,7 +445,7 @@ impl Cursor<'_> {
     }
 }
 
-/// `path.gz` exists but `path` does not: StokesFOAM reads no compressed OpenFOAM file. `None`
+/// `path.gz` exists but `path` does not: ORION reads no compressed OpenFOAM file. `None`
 /// when there is no such `.gz` sibling.
 pub(crate) fn compressed_sibling(path: &Path) -> Option<FileError> {
     let gz = path.with_file_name(format!(
@@ -455,7 +455,7 @@ pub(crate) fn compressed_sibling(path: &Path) -> Option<FileError> {
     (!path.exists() && gz.is_file()).then(|| {
         FileProblem::new(
             FileErrorKind::Compressed,
-            "it exists only as a compressed .gz file, which StokesFOAM does not read",
+            "it exists only as a compressed .gz file, which ORION does not read",
         )
         .for_file(path)
     })
@@ -682,7 +682,7 @@ fn read_faces_inner(path: &Path) -> Result<Vec<Vec<usize>>, FileProblem> {
                 return Err(FileProblem::new(
                     FileErrorKind::Unsupported,
                     format!(
-                        "it is a binary '{}' file; StokesFOAM reads binary faces only as a \
+                        "it is a binary '{}' file; ORION reads binary faces only as a \
                          faceCompactList",
                         header.class
                     ),
@@ -747,8 +747,7 @@ mod tests {
     }
 
     fn file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("stokesfoam-foam-files-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-foam-files-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(name);
         std::fs::write(&path, bytes).unwrap();
@@ -877,7 +876,7 @@ mod tests {
     #[test]
     fn test_issue_112_a_file_with_no_header_is_a_named_error() {
         let dir = std::env::temp_dir()
-            .join(format!("stokesfoam-headerless-{}", std::process::id()))
+            .join(format!("orion-headerless-{}", std::process::id()))
             .join("constant")
             .join("polyMesh");
         std::fs::create_dir_all(&dir).unwrap();
@@ -947,7 +946,7 @@ mod tests {
         // On disk: the case is the nearest folder holding system/controlDict, whatever the
         // folders above or inside it are called.
         let case = std::env::temp_dir()
-            .join(format!("stokesfoam-casebase-{}", std::process::id()))
+            .join(format!("orion-casebase-{}", std::process::id()))
             .join("system")
             .join("wing");
         std::fs::create_dir_all(case.join("system")).unwrap();

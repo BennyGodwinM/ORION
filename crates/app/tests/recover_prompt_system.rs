@@ -1,7 +1,7 @@
 //! Issue #146 — system-level check of TOR-08-9pSr1Ek: after an unclean shutdown, the real
-//! `stokesfoam` binary shows the "Recover Project?" prompt within 3 seconds of process launch.
+//! `orion` binary shows the "Recover Project?" prompt within 3 seconds of process launch.
 //!
-//! The unit tests time the prompt from `StokesFoamApp::from_persisted`; they leave out the state
+//! The unit tests time the prompt from `OrionApp::from_persisted`; they leave out the state
 //! file load, the window and graphics set-up and the saver thread. This test starts the built
 //! binary as a separate process, against a state folder (`--app-data`) holding a last project
 //! whose lock file is still there (what a force-stop leaves behind), and reads the process's own
@@ -26,7 +26,7 @@
 //! cargo test --release -p app --test recover_prompt_system -- --ignored --nocapture
 //! ```
 //!
-//! `STOKESFOAM_SYSTEM_BIN` points it at another binary instead (an installed build).
+//! `ORION_SYSTEM_BIN` points it at another binary instead (an installed build).
 //!
 //! Margin: every one of the 20 runs must be under the TOR's 3 s. The test prints each time and the
 //! margin left by the slowest; it does not loosen the bound to make a slow machine pass.
@@ -46,14 +46,15 @@ const GIVE_UP: Duration = Duration::from_secs(20);
 const RUNS: usize = 20;
 
 fn binary() -> PathBuf {
-    std::env::var_os("STOKESFOAM_SYSTEM_BIN")
+    std::env::var_os("ORION_SYSTEM_BIN")
+        .or_else(|| std::env::var_os("STOKESFOAM_SYSTEM_BIN"))
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_stokesfoam")))
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_orion")))
 }
 
 fn scratch(label: &str, n: usize) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "stokesfoam-recover-system-{label}-{}-{n}",
+        "orion-recover-system-{label}-{}-{n}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -77,7 +78,7 @@ fn leave_state(label: &str, n: usize, unclean: bool) -> PathBuf {
         "last_project_name": PROJECT_NAME,
     });
     std::fs::write(app_data.join("app-state.json"), state.to_string()).unwrap();
-    let project_file = project_dir.join(format!("{PROJECT_NAME}.stokesfoam.json"));
+    let project_file = project_dir.join(format!("{PROJECT_NAME}.orion.json"));
     if unclean {
         project_store::lock::acquire_lock(&project_file).unwrap();
         assert!(project_store::lock::was_unclean_shutdown(&project_file)
@@ -99,7 +100,7 @@ fn launch(app_data: &Path) -> (Child, Instant, mpsc::Receiver<(Instant, String)>
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("the stokesfoam binary starts");
+        .expect("the orion binary starts");
     let stderr = child.stderr.take().expect("stderr is piped");
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
