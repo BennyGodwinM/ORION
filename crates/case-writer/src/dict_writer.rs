@@ -885,7 +885,7 @@ pub fn inflow_velocity(inputs: &PhysicalInputs, settings: &SolverSettings) -> [f
 
 /// An OpenFOAM vector; a component that is zero to rounding (|c| < 1e-12 |U|) is written 0 so
 /// a zero angle gives exactly the axis-aligned `(U 0 0)`.
-fn foam_vector(v: [f64; 3]) -> String {
+pub fn foam_vector(v: [f64; 3]) -> String {
     let scale = v.iter().fold(0.0_f64, |m, c| m.max(c.abs()));
     let c = |x: f64| if x.abs() < 1e-12 * scale { 0.0 } else { x };
     format!("({} {} {})", c(v[0]), c(v[1]), c(v[2]))

@@ -18,7 +18,22 @@
 //! [[combinations]]
 //! end_time = 500
 //! kinematic_viscosity = 1.5e-5
+//!
+//! [[combinations]]                         # PHY-26: turns the inflow and the force axes together
+//! alpha_deg = 8.0                          # angle of attack, |value| < 90
+//! beta_deg = 2.0                           # optional sideslip, |value| < 90
+//! inlet_speed = 55.0                       # optional inflow speed, m/s, > 0
 //! ```
+//!
+//! `alpha_deg`, `beta_deg` and `inlet_speed` (PHY-26) are the flow parameters. A combination that
+//! sets any of them recomputes the variant's inflow: the speed is `inlet_speed`, else the base
+//! case's current inflow speed; alpha and beta default to the angles of the base case's current
+//! inflow vector. The velocity vector `speed * (cos a cos b, sin b, sin a cos b)` is written into
+//! `0/U` wherever the base case carries its freestream vector (the internal field and every
+//! patch value equal to it), and every `forceCoeffs` function object in `system/controlDict`
+//! gets `liftDir`, `dragDir` and `pitchAxis` for the same angles and `magUInf` set to the speed.
+//! A base case without a `forceCoeffs` object still gets its `0/U` rewritten (no force axes exist
+//! to turn); a base case without a uniform freestream in `0/U` is refused.
 //!
 //! Relative paths are resolved against the sweep file's own folder. Every parameter a
 //! combination sets must be one of `SWEEP_PARAMETERS`, each of which names exactly which
@@ -83,10 +98,47 @@ pub const SWEEP_PARAMETERS: &[SweepParameter] = &[
     },
 ];
 
+/// PHY-26: the flow parameters. Each turns the case variant's inflow vector and force axes
+/// (see the module doc); `alpha_deg` and `beta_deg` are degrees with |value| < 90, `inlet_speed`
+/// is m/s and positive.
+pub const FLOW_PARAMETERS: &[&str] = &["alpha_deg", "beta_deg", "inlet_speed"];
+
+fn is_flow_parameter(name: &str) -> bool {
+    FLOW_PARAMETERS.contains(&name)
+}
+
+/// PHY-26: a flow parameter's value — finite; angles strictly inside (-90, 90) degrees, speed
+/// greater than 0. `Err` holds the "what is wrong and what to do" text.
+fn flow_value(name: &str, value: &toml::Value) -> Result<f64, String> {
+    let number = match value {
+        toml::Value::Integer(i) => *i as f64,
+        toml::Value::Float(f) => *f,
+        _ => f64::NAN,
+    };
+    let ok = number.is_finite()
+        && if name == "inlet_speed" {
+            number > 0.0
+        } else {
+            number.abs() < case_writer::wizard_state::MAX_FLOW_ANGLE_DEG
+        };
+    if ok {
+        return Ok(number);
+    }
+    let fix = if name == "inlet_speed" {
+        "Give it a speed in m/s greater than 0"
+    } else {
+        "Give it an angle in degrees between -90 and 90 (exclusive)"
+    };
+    Err(format!(
+        "sets '{name}' to {value}, which is not valid. {fix}"
+    ))
+}
+
 fn parameter_names() -> String {
     SWEEP_PARAMETERS
         .iter()
         .map(|p| p.name)
+        .chain(FLOW_PARAMETERS.iter().copied())
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -212,7 +264,7 @@ pub fn parse_sweep_file(path: &Path) -> Result<SweepFile, SweepError> {
     }
     for (i, combination) in raw.combinations.iter().enumerate() {
         for (name, value) in combination {
-            if !SWEEP_PARAMETERS.iter().any(|p| p.name == name) {
+            if !SWEEP_PARAMETERS.iter().any(|p| p.name == name) && !is_flow_parameter(name) {
                 return Err(SweepError(format!(
                     "sweep file is invalid: combination {} sets unknown parameter '{name}'. Use \
                      only {}, then try again.",
@@ -220,7 +272,14 @@ pub fn parse_sweep_file(path: &Path) -> Result<SweepFile, SweepError> {
                     parameter_names()
                 )));
             }
-            if parameter_value(value).is_none() {
+            if is_flow_parameter(name) {
+                if let Err(problem) = flow_value(name, value) {
+                    return Err(SweepError(format!(
+                        "sweep file is invalid: combination {} {problem}, then try again.",
+                        i + 1
+                    )));
+                }
+            } else if parameter_value(value).is_none() {
                 return Err(SweepError(format!(
                     "sweep file is invalid: combination {} sets '{name}' to {value}, which is \
                      not a positive number. Give it a number greater than 0, then try again.",
@@ -324,9 +383,178 @@ pub fn set_top_level_entry(text: &str, keyword: &str, value: &str) -> Option<Str
     found.then_some(out)
 }
 
+fn read_vector(text: &str) -> Option<[f64; 3]> {
+    let inner = text.trim().strip_prefix('(')?.strip_suffix(')')?;
+    let v: Vec<f64> = inner
+        .split_whitespace()
+        .map(|t| t.parse().ok())
+        .collect::<Option<_>>()?;
+    (v.len() == 3).then(|| [v[0], v[1], v[2]])
+}
+
+/// The `uniform (x y z)` vectors in a `0/U` line, as `(start, end, vector)` byte ranges of the
+/// `(x y z)` text.
+fn uniform_vectors(line: &str) -> Vec<(usize, usize, [f64; 3])> {
+    let mut found = Vec::new();
+    let mut from = 0;
+    while let Some(at) = line[from..].find("uniform") {
+        let after = from + at + "uniform".len();
+        let rest = &line[after..];
+        let open = after + (rest.len() - rest.trim_start().len());
+        if let Some(len) = line[open..].find(')') {
+            if let Some(v) = read_vector(&line[open..=open + len]) {
+                found.push((open, open + len + 1, v));
+            }
+        }
+        from = after;
+    }
+    found
+}
+
+fn same_vector(a: [f64; 3], b: [f64; 3]) -> bool {
+    let scale = b.iter().fold(0.0_f64, |m, c| m.max(c.abs())).max(1e-300);
+    a.iter().zip(b).all(|(x, y)| (x - y).abs() <= 1e-9 * scale)
+}
+
+/// Replaces `key value;` lines (indented) of `body` — `value` is the text between the key and `;`.
+fn set_indented_entry(body: &str, key: &str, value: &str) -> Option<String> {
+    let mut found = false;
+    let mut out = String::with_capacity(body.len());
+    for line in body.split_inclusive('\n') {
+        let trimmed = line.trim_start();
+        let indent = &line[..line.len() - trimmed.len()];
+        if let Some(rest) = trimmed.strip_prefix(key) {
+            if rest.starts_with([' ', '\t']) {
+                found = true;
+                let padding = &rest[..rest.len() - rest.trim_start().len()];
+                let newline = &line[line.trim_end_matches(['\r', '\n']).len()..];
+                out.push_str(&format!("{indent}{key}{padding}{value};{newline}"));
+                continue;
+            }
+        }
+        out.push_str(line);
+    }
+    found.then_some(out)
+}
+
+/// PHY-26: applies `alpha_deg`, `beta_deg` and `inlet_speed` — the inflow vector in `0/U` and
+/// the force axes and `magUInf` of every `forceCoeffs` object in `system/controlDict` — to the
+/// variant. Does nothing when the combination sets none of them.
+fn apply_flow_parameters(variant_dir: &Path, combination: &toml::Table) -> Result<(), SweepError> {
+    let get = |name: &str| {
+        combination
+            .get(name)
+            .map(|v| flow_value(name, v))
+            .transpose()
+            .map_err(|problem| {
+                SweepError(format!(
+                    "the sweep {problem}. Fix the sweep file and try again."
+                ))
+            })
+    };
+    let (alpha, beta, speed) = (get("alpha_deg")?, get("beta_deg")?, get("inlet_speed")?);
+    if alpha.is_none() && beta.is_none() && speed.is_none() {
+        return Ok(());
+    }
+    let write_error = |file: &str, e: std::io::Error| {
+        SweepError(format!(
+            "could not write {file} in '{}' ({e}). Check the folder is writable and try again.",
+            short_name(variant_dir)
+        ))
+    };
+    let u_path = variant_dir.join("0/U");
+    let missing_u = || {
+        SweepError(
+            "the base case's 0/U has no uniform inflow velocity (internalField uniform (x y z)) \
+             for the sweep parameters alpha_deg, beta_deg and inlet_speed. Write the base case \
+             from Case Setup first, then try again."
+                .to_string(),
+        )
+    };
+    let u_text = std::fs::read_to_string(&u_path).map_err(|_| missing_u())?;
+    let base = u_text
+        .lines()
+        .find(|l| l.trim_start().starts_with("internalField"))
+        .and_then(|l| uniform_vectors(l).first().map(|v| v.2))
+        .ok_or_else(missing_u)?;
+    let base_speed = base.iter().map(|c| c * c).sum::<f64>().sqrt();
+    if !base.iter().all(|c| c.is_finite()) || base_speed <= 0.0 {
+        return Err(SweepError(
+            "the base case's 0/U has a zero inflow velocity, so the sweep cannot tell its angles \
+             or speed. Set the inlet speed in Case Setup and write the base case again, or give \
+             the combination both alpha_deg and inlet_speed."
+                .to_string(),
+        ));
+    }
+    let base_alpha = base[2].atan2(base[0]).to_degrees();
+    let base_beta = (base[1] / base_speed).clamp(-1.0, 1.0).asin().to_degrees();
+    let alpha = alpha.unwrap_or(base_alpha);
+    let beta = beta.unwrap_or(base_beta);
+    let speed = speed.unwrap_or(base_speed);
+    let axes = study::bindings::WindAxes::new(alpha, beta);
+    let velocity = case_writer::dict_writer::foam_vector(axes.flow.map(|c| speed * c));
+
+    // Every vector in 0/U equal to the base freestream: the internal field and the patch values.
+    let mut new_u = String::with_capacity(u_text.len());
+    for line in u_text.split_inclusive('\n') {
+        let mut line = line.to_string();
+        for (start, end, v) in uniform_vectors(&line).into_iter().rev() {
+            if same_vector(v, base) {
+                line.replace_range(start..end, &velocity);
+            }
+        }
+        new_u.push_str(&line);
+    }
+    std::fs::write(&u_path, new_u).map_err(|e| write_error("0/U", e))?;
+
+    // Every forceCoeffs function object turns with the inflow. None is fine: no axes exist.
+    let control_path = variant_dir.join("system/controlDict");
+    let Ok(mut control) = std::fs::read_to_string(&control_path) else {
+        return Ok(());
+    };
+    let v = case_writer::forces_function_object::vector_text;
+    for name in case_writer::functions_entry_names(&control.clone()) {
+        let Some(body) = case_writer::functions_entry_body(&control, &name) else {
+            continue;
+        };
+        if !body.lines().any(|l| {
+            l.trim()
+                .trim_end_matches(';')
+                .split_whitespace()
+                .eq(["type", "forceCoeffs"])
+        }) {
+            continue;
+        }
+        let missing = |key: &str| {
+            SweepError(format!(
+                "the base case's forceCoeffs object '{name}' has no '{key}' entry for the sweep \
+                 parameters alpha_deg, beta_deg and inlet_speed. Write the base case from Case \
+                 Setup first (with force and moment monitoring on), then try again."
+            ))
+        };
+        let mut new_body = body.to_string();
+        for (key, value) in [
+            ("liftDir", v(axes.lift)),
+            ("dragDir", v(axes.drag)),
+            ("pitchAxis", v(axes.pitch)),
+            ("magUInf", speed.to_string()),
+        ] {
+            new_body = set_indented_entry(&new_body, key, &value).ok_or_else(|| missing(key))?;
+        }
+        let start = body.as_ptr() as usize - control.as_ptr() as usize;
+        control.replace_range(start..start + body.len(), &new_body);
+    }
+    std::fs::write(&control_path, control).map_err(|e| write_error("system/controlDict", e))?;
+    Ok(())
+}
+
 /// Applies one combination's parameters to the case variant at `variant_dir`.
 fn apply_combination(variant_dir: &Path, combination: &toml::Table) -> Result<(), SweepError> {
+    apply_flow_parameters(variant_dir, combination)?;
     for (name, value) in combination {
+        if is_flow_parameter(name) {
+            continue;
+        }
         let parameter = SWEEP_PARAMETERS
             .iter()
             .find(|p| p.name == name)
@@ -1131,7 +1359,8 @@ mod tests {
         assert_eq!(
             err.0,
             "sweep file is invalid: combination 1 sets unknown parameter 'inlet_velocity'. Use \
-             only end_time, delta_t, write_interval, kinematic_viscosity, then try again."
+             only end_time, delta_t, write_interval, kinematic_viscosity, alpha_deg, beta_deg, \
+             inlet_speed, then try again."
         );
 
         let err = parse_sweep_file(&write_sweep_file(
@@ -1398,6 +1627,195 @@ mod tests {
         fn force_stop(&mut self) -> Result<(), wsl2_bridge::BackendError> {
             self.inner.force_stop()
         }
+    }
+
+    // ---- PHY-26: alpha, beta and inlet speed ----
+
+    /// A real base case: `case_writer::dict_writer::write_case` over a meshed case folder, 20 m/s
+    /// at alpha = beta = 0 with force monitoring on (or off).
+    fn written_base_case(label: &str, force_monitoring: bool) -> PathBuf {
+        use case_writer::units::LengthUnit;
+        use case_writer::wizard_state::{MeshPatch, PatchRole, SolverFamily, WizardState};
+        let dir = unique_dir(label);
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        std::fs::write(
+            dir.join("system/controlDict"),
+            "startFrom       latestTime;\nstopAt          endTime;\nendTime         1000;\n",
+        )
+        .unwrap();
+        let mut state = WizardState {
+            solver_family: Some(SolverFamily::SteadyIncompressibleRans),
+            inlet_velocity_text: "20".to_string(),
+            turbulence_intensity_text: "5".to_string(),
+            turbulence_length_scale_text: "0.01".to_string(),
+            kinematic_viscosity_text: "1.5e-5".to_string(),
+            reference_length_text: "0.5".to_string(),
+            reference_area_text: "0.25".to_string(),
+            force_monitoring,
+            moment_centre_text: ["0".into(), "0".into(), "0".into()],
+            freestream_density_text: "1.225".to_string(),
+            drag_direction_text: "(1, 0, 0)".to_string(),
+            lift_direction_text: "(0, 0, 1)".to_string(),
+            reference_lengths_in_project_unit: true,
+            ..WizardState::default()
+        };
+        let mesh = [
+            ("inlet", "patch", Some(PatchRole::Inlet)),
+            ("outlet", "patch", Some(PatchRole::Outlet)),
+            ("walls", "wall", Some(PatchRole::Wall)),
+            ("domain", "patch", Some(PatchRole::Freestream)),
+            ("frontAndBack", "empty", None),
+        ];
+        let patches: Vec<MeshPatch> = mesh
+            .iter()
+            .map(|(name, t, _)| MeshPatch {
+                name: name.to_string(),
+                patch_type: Some(t.to_string()),
+            })
+            .collect();
+        state.seed_patch_roles(&patches);
+        for (assignment, (_, _, role)) in state.patch_roles.iter_mut().zip(mesh) {
+            assignment.role = role;
+        }
+        case_writer::dict_writer::write_case(&dir, &state, Some(LengthUnit::Metre))
+            .expect("the base case writes");
+        dir
+    }
+
+    fn variant_of(base: &Path, row: &str) -> PathBuf {
+        let sweep = parse_sweep_file(&write_sweep_file(base, 1, &[row.to_string()])).unwrap();
+        let out = unique_dir("flow-variants");
+        generate_case_variants(&sweep, &out).unwrap().remove(0)
+    }
+
+    fn vector_after(text: &str, key: &str) -> Vec<[f64; 3]> {
+        text.lines()
+            .filter(|l| l.trim_start().starts_with(key))
+            .filter_map(|l| {
+                uniform_vectors(l).first().map(|v| v.2).or_else(|| {
+                    let open = l.find('(')?;
+                    read_vector(l[open..].trim_end_matches(';'))
+                })
+            })
+            .collect()
+    }
+
+    fn close3(a: [f64; 3], b: [f64; 3]) -> bool {
+        a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-6)
+    }
+
+    /// PHY-26: alpha = 30 degrees at 50 m/s turns the inflow and the force axes together. By hand:
+    /// U = 50 (cos 30, 0, sin 30) = (43.30127, 0, 25); drag = (0.866025 0 0.5);
+    /// lift = (-sin 30, 0, cos 30) = (-0.5 0 0.866025); pitch = lift x drag = (0 1 0).
+    #[test]
+    fn test_phy_26_sweep_alpha_turns_inflow_and_force_axes_together() {
+        let base = written_base_case("phy26-base", true);
+        let variant = variant_of(&base, "alpha_deg = 30\ninlet_speed = 50");
+        let u = std::fs::read_to_string(variant.join("0/U")).unwrap();
+        let hand = [43.30127, 0.0, 25.0];
+        let uniforms: Vec<[f64; 3]> = u
+            .lines()
+            .flat_map(|l| uniform_vectors(l).into_iter().map(|v| v.2))
+            .collect();
+        // internalField, inlet, the freestream patch's two entries, and the outlet value.
+        assert!(uniforms.len() >= 4, "{u}");
+        assert!(uniforms.iter().all(|v| close3(*v, hand)), "{u}");
+        let control = std::fs::read_to_string(variant.join("system/controlDict")).unwrap();
+        let one = |key: &str| vector_after(&control, key);
+        assert!(close3(one("dragDir")[0], [0.866025, 0.0, 0.5]), "{control}");
+        assert!(
+            close3(one("liftDir")[0], [-0.5, 0.0, 0.866025]),
+            "{control}"
+        );
+        assert!(close3(one("pitchAxis")[0], [0.0, 1.0, 0.0]), "{control}");
+        assert!(control.contains("magUInf         50;"), "{control}");
+        // The base case itself is untouched.
+        let base_u = std::fs::read_to_string(base.join("0/U")).unwrap();
+        assert!(
+            base_u.contains("internalField uniform (20 0 0);"),
+            "{base_u}"
+        );
+    }
+
+    /// PHY-26: alpha alone keeps the base case's speed (20 m/s) and keeps its sideslip.
+    #[test]
+    fn test_phy_26_sweep_alpha_alone_keeps_the_base_speed() {
+        let base = written_base_case("phy26-alpha-only", true);
+        let variant = variant_of(&base, "alpha_deg = 30");
+        let u = std::fs::read_to_string(variant.join("0/U")).unwrap();
+        let internal = u
+            .lines()
+            .find(|l| l.starts_with("internalField"))
+            .and_then(|l| uniform_vectors(l).first().map(|v| v.2))
+            .unwrap();
+        assert!(close3(internal, [17.320508, 0.0, 10.0]), "{u}");
+        let control = std::fs::read_to_string(variant.join("system/controlDict")).unwrap();
+        assert!(control.contains("magUInf         20;"), "{control}");
+    }
+
+    /// PHY-26: sideslip turns the inflow towards +y; a second combination derives its defaults
+    /// from the base case, not from the first.
+    #[test]
+    fn test_phy_26_sweep_beta_turns_the_inflow_towards_span() {
+        let base = written_base_case("phy26-beta", true);
+        let variant = variant_of(&base, "beta_deg = 10");
+        let u = std::fs::read_to_string(variant.join("0/U")).unwrap();
+        let internal = u
+            .lines()
+            .find(|l| l.starts_with("internalField"))
+            .and_then(|l| uniform_vectors(l).first().map(|v| v.2))
+            .unwrap();
+        // 20 (cos 10, sin 10, 0)
+        assert!(close3(internal, [19.696155, 3.472964, 0.0]), "{u}");
+    }
+
+    /// PHY-26: an angle of 95, a speed of -1 and text are each refused, naming the fix.
+    #[test]
+    fn test_phy_26_sweep_refuses_bad_flow_values_naming_the_fix() {
+        let base = written_base_case("phy26-bad", true);
+        for (row, fix) in [
+            ("alpha_deg = 95", "between -90 and 90"),
+            ("beta_deg = -90", "between -90 and 90"),
+            ("inlet_speed = -1", "greater than 0"),
+            ("alpha_deg = \"steep\"", "between -90 and 90"),
+        ] {
+            let err =
+                parse_sweep_file(&write_sweep_file(&base, 1, &[row.to_string()])).unwrap_err();
+            assert!(err.0.contains(fix), "{row}: {err}");
+            assert!(err.0.ends_with("then try again."), "{row}: {err}");
+        }
+        // Angles of either sign inside the limit are accepted, zero included.
+        for row in ["alpha_deg = -12.5", "alpha_deg = 0", "beta_deg = 89.9"] {
+            parse_sweep_file(&write_sweep_file(&base, 1, &[row.to_string()])).unwrap();
+        }
+    }
+
+    /// PHY-26: a base case written with force monitoring off has no forceCoeffs object; its 0/U
+    /// is still rewritten and its controlDict is left as it was.
+    #[test]
+    fn test_phy_26_sweep_without_force_coeffs_still_rewrites_the_inflow() {
+        let base = written_base_case("phy26-noforce", false);
+        let before = std::fs::read_to_string(base.join("system/controlDict")).unwrap();
+        assert!(!before.contains("forceCoeffs"));
+        let variant = variant_of(&base, "alpha_deg = 30\ninlet_speed = 50");
+        let u = std::fs::read_to_string(variant.join("0/U")).unwrap();
+        assert!(u.contains("internalField uniform (43.30127"), "{u}");
+        let after = std::fs::read_to_string(variant.join("system/controlDict")).unwrap();
+        assert_eq!(before, after);
+    }
+
+    /// PHY-26: a base case with no written 0/U is refused naming Case Setup as the fix.
+    #[test]
+    fn test_phy_26_sweep_without_a_written_inflow_names_case_setup() {
+        let base = base_case("phy26-no-u");
+        let sweep =
+            parse_sweep_file(&write_sweep_file(&base, 1, &["alpha_deg = 5".to_string()])).unwrap();
+        let err = generate_case_variants(&sweep, &unique_dir("phy26-no-u-out")).unwrap_err();
+        assert!(err.0.contains("0/U"), "{err}");
+        assert!(
+            err.0.contains("Write the base case from Case Setup first"),
+            "{err}"
+        );
     }
 }
 
