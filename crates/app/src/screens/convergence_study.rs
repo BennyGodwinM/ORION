@@ -852,6 +852,7 @@ pub(crate) mod tests {
             RunHistory::default()
         };
         runs.records.push(RunRecord {
+            inputs: None,
             id: id.to_string(),
             started_at: change_history::now_rfc3339(),
             status,

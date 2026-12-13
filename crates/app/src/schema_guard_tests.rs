@@ -243,6 +243,12 @@ fn populated_run_history() -> run_control::history::RunHistory {
     use run_control::history::{RunHistory, RunRecord, RunSource, RunStatusRecord};
     let mut history = RunHistory::default();
     history.push(RunRecord {
+        inputs: Some(run_control::run_inputs::RunInputs {
+            manifest: "m".repeat(64),
+            inputs_sha256: "s".repeat(64),
+            files: 12,
+            history_entry: Some(7),
+        }),
         id: "run-1".to_string(),
         started_at: "2026-11-17T09:14:00Z".to_string(),
         status: RunStatusRecord::Converged,

@@ -3,6 +3,11 @@ records[]: object
 records[].case_dir: string
 records[].final_iteration: integer
 records[].id: string
+records[].inputs: object
+records[].inputs.files: integer
+records[].inputs.history_entry: integer
+records[].inputs.inputs_sha256: string
+records[].inputs.manifest: string
 records[].locked: bool
 records[].log_path: string
 records[].solver_process: object

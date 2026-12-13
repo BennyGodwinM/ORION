@@ -646,6 +646,8 @@ pub fn run_script(file: &str, options: &HeadlessOptions) -> i32 {
         cancel: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
         case_timeout: sweep.case_timeout,
         cores: sweep.cores_per_case,
+        // PHY-39: each case's inputs go into the project's own store.
+        inputs_store: Some((sweep.project_dir.clone(), sweep.project_name.clone())),
     };
     install_ctrl_c(std::sync::Arc::clone(&control.cancel));
     if let Some(timeout) = sweep.case_timeout {
@@ -1115,6 +1117,7 @@ pub fn record_headless_history(
             .map(|d| d.as_millis())
             .unwrap_or_default();
         history.push(RunRecord {
+            inputs: case.inputs.clone(),
             // Unique across repeated sweeps of the same script.
             id: format!("{sweep_stem}-{}-{started_secs}", case_name(&case.dir)),
             started_at,
@@ -1410,6 +1413,7 @@ mod tests {
             log_path: None,
             mesh_log_path: None,
             stopped,
+            inputs: None,
         };
         // Ran to completion, 2 of 3 not converged: no error.
         assert_eq!(

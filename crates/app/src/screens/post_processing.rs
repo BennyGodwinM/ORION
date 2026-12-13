@@ -2326,6 +2326,7 @@ mod tests {
     fn converged_record(case_dir: &Path, status: RunStatusRecord) -> RunHistory {
         let mut history = RunHistory::default();
         history.push(run_control::history::RunRecord {
+            inputs: None,
             id: "run-1".to_string(),
             started_at: "2026-11-18T09:00:00Z".to_string(),
             status,

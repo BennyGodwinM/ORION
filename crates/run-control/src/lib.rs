@@ -10,5 +10,6 @@ pub mod polar;
 pub mod queue;
 pub mod residual;
 pub mod restart;
+pub mod run_inputs;
 pub mod session;
 pub mod sweep;
