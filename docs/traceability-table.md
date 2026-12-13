@@ -334,7 +334,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MON-14 | P0  | 7   | I    | Written and unwritten variable lists   | Not started |
 | MON-15 | P0  | 7   | U    | Plane at x = 1.0 m                     | Not started |
 | MON-16 | P0  | 7   | A    | Colour-blindness simulator             | Not started |
-| MON-17 | P0  | 7   | U    | Fixed range 0 to 100                   | Not started |
+| MON-17 | P0  | 7   | U    | Fixed range 0 to 100                   | Passing     |
 | MON-18 | P0  | 7   | A    | Colour bar audit                       | Not started |
 | MON-19 | P1  | 7   | U    | Iso-surface of set pressure            | Not started |
 | MON-20 | P1  | 7   | R    | 10-million-cell low-quality mode       | Not started |
@@ -347,7 +347,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                                 | Status      |
 |--------|-----|-----|------|------------------------------------------------|-------------|
 | PST-01 | P0  | 7   | S    | motorBike results from outside the application | In progress |
-| PST-02 | P0  | 7   | S    | Time slider on cylinder case                   | Not started |
+| PST-02 | P0  | 7   | S    | Time slider on cylinder case                   | In progress |
 | PST-03 | P0  | 7   | V    | Independent ParaView calculation               | Not started |
 | PST-04 | P0  | 7   | V    | Surface pressure vs forces output              | Not started |
 | PST-05 | P0  | 7   | U    | Reference profile at 100 points                | Passing     |

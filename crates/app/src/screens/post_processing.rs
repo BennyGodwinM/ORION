@@ -281,14 +281,61 @@ impl RunSignal {
 
 /// Loads one case — `case_loader::load_case` in the app; tests substitute a loader they hold
 /// open to exercise the Loading state and Cancel.
-pub type CaseLoader =
-    Arc<dyn Fn(&Path, &AtomicBool) -> Result<LoadedCase, CaseLoadError> + Send + Sync>;
+/// The second argument is the time directory to load (`None`: the final time, PST-02).
+pub type CaseLoader = Arc<
+    dyn Fn(&Path, Option<&str>, &AtomicBool) -> Result<LoadedCase, CaseLoadError> + Send + Sync,
+>;
 
 struct LoadJob {
     rx: mpsc::Receiver<Result<LoadedCase, CaseLoadError>>,
     cancel: Arc<AtomicBool>,
     started_at: Instant,
+    /// PST-02: a time-slider step — the Populated view stays up while it loads, and the cut
+    /// plane, pick and Plot Over Line inputs are kept.
+    time_step: Option<String>,
 }
+
+/// MON-17: how the colour range of the field view is set.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ColourRangeMode {
+    /// The widest range of every time shown since the case was opened — colours stay put while
+    /// stepping or playing through time.
+    Automatic,
+    /// The minimum and maximum the user typed; values outside take the end colours.
+    Fixed,
+    /// The range of the time shown now (the latest data loaded).
+    #[default]
+    Latest,
+}
+
+impl ColourRangeMode {
+    pub const ALL: [ColourRangeMode; 3] = [
+        ColourRangeMode::Automatic,
+        ColourRangeMode::Fixed,
+        ColourRangeMode::Latest,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            ColourRangeMode::Automatic => "Automatic (all times shown)",
+            ColourRangeMode::Fixed => "Fixed",
+            ColourRangeMode::Latest => "Range from the latest data",
+        }
+    }
+}
+
+/// MON-17: the colour range controls' labels.
+pub const COLOUR_RANGE_LABEL: &str = "Colour range";
+pub const RANGE_MIN_LABEL: &str = "Minimum";
+pub const RANGE_MAX_LABEL: &str = "Maximum";
+
+/// PST-02: the time slider's step buttons and Play / Pause.
+pub const STEP_BACK_LABEL: &str = "Step back";
+pub const STEP_FORWARD_LABEL: &str = "Step forward";
+pub const PLAY_LABEL: &str = "Play";
+pub const PAUSE_LABEL: &str = "Pause";
+pub const TIME_SLIDER_LABEL: &str = "Time";
+/// PST-02: Play shows each time for at least this long before stepping on.
+pub const PLAY_INTERVAL: Duration = Duration::from_millis(500);
 
 /// What the Populated state's controls asked the app to do this frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -321,8 +368,16 @@ pub struct PostProcessing {
     pub case_name: String,
     pub poly_mesh: Option<PolyMesh>,
     pub fields: Option<ResultFields>,
-    /// The final time directory's name, e.g. `"1000"`.
+    /// The shown time directory's name, e.g. `"1000"` (the final time until the time slider
+    /// picks another, PST-02).
     pub time_name: String,
+    /// PST-02: every result time directory, earliest first.
+    pub times: Vec<String>,
+    /// PST-02: Play is on — `tick_playback` steps forward once each `PLAY_INTERVAL` until the
+    /// last time.
+    pub playing: bool,
+    /// PST-02: when the shown time last changed by Play.
+    last_play_step: Option<Instant>,
     /// The `application` entry of `system/controlDict`, or the problem reading it.
     pub solver: Result<String, String>,
     /// Issue #134 review: a time the reconstruct marker names that could not be checked.
@@ -341,6 +396,13 @@ pub struct PostProcessing {
     pub selected_field: DerivedField,
     /// The raw field the viewport's mesh surface is coloured by.
     pub color_field: String,
+    /// MON-17: how the colour range is set, and the fixed range as typed.
+    pub range_mode: ColourRangeMode,
+    pub fixed_min: String,
+    pub fixed_max: String,
+    /// MON-17: each field's widest (min, max) over every time loaded since the case was opened
+    /// (Automatic range).
+    seen_ranges: std::collections::BTreeMap<String, (f64, f64)>,
     /// The case's kinematic viscosity — `constant/transportProperties` (OpenFOAM v2406) or
     /// `constant/physicalProperties` (OpenFOAM 11), see
     /// `derived_fields::read_case_kinematic_viscosity`. `None` when neither file is readable or
@@ -408,6 +470,9 @@ impl Default for PostProcessing {
             poly_mesh: None,
             fields: None,
             time_name: String::new(),
+            times: Vec::new(),
+            playing: false,
+            last_play_step: None,
             unchecked_time: None,
             solver: Err("no case is open".to_string()),
             run: RunSignal::NoRecord,
@@ -417,6 +482,10 @@ impl Default for PostProcessing {
             pick_message: None,
             selected_field: DerivedField::TotalPressure,
             color_field: "p".to_string(),
+            range_mode: ColourRangeMode::default(),
+            fixed_min: String::new(),
+            fixed_max: String::new(),
+            seen_ranges: Default::default(),
             nu: None,
             derived: None,
             forces: None,
@@ -434,7 +503,7 @@ impl Default for PostProcessing {
             report_status: None,
             report_banner: None,
             job: None,
-            loader: Arc::new(case_loader::load_case),
+            loader: Arc::new(case_loader::load_case_at),
             reconstruct: None,
 
             attached_credibility: None,
@@ -513,6 +582,12 @@ pub fn load_error_banner(error: CaseLoadError) -> ErrorBanner {
             format!("Could not read the case: {file} is damaged: {detail}."),
             "Re-run the mesher or the solver to write it again, or restore it from a backup, \
              then retry.",
+        ),
+        CaseLoadError::TimeMissing(time) => (
+            format!(
+                "Could not show time {time}: its time directory is no longer in the case folder."
+            ),
+            "Click Retry to load the case's final time.",
         ),
         CaseLoadError::Cancelled => (
             "Loading the result fields was cancelled.".into(),
@@ -619,6 +694,10 @@ impl PostProcessing {
         self.poly_mesh = None;
         self.fields = None;
         self.time_name.clear();
+        self.times.clear();
+        self.seen_ranges.clear();
+        self.playing = false;
+        self.last_play_step = None;
         self.solver = Err("no case is open".to_string());
         self.unchecked_time = None;
         self.nu = None;
@@ -670,27 +749,38 @@ impl PostProcessing {
         self.cancel_job();
         self.clear_case(case_dir, case_name, signal.clone());
         self.decided_for = Some((case_dir.to_path_buf(), signal));
+        self.spawn_load(None, now);
+    }
 
+    /// Starts the background loader for `time` (`None`: the final time). A full open shows
+    /// Loading; a time-slider step (`Some`) keeps the Populated view up until it arrives.
+    fn spawn_load(&mut self, time: Option<String>, now: Instant) {
         let (tx, rx) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let loader = Arc::clone(&self.loader);
         let thread_cancel = Arc::clone(&cancel);
-        let dir = case_dir.to_path_buf();
+        let dir = self.case_dir.clone();
+        let thread_time = time.clone();
         let spawned = std::thread::Builder::new()
             .name("post-processing-load".to_string())
             .spawn(move || {
-                let _ = tx.send(loader(&dir, &thread_cancel));
+                let _ = tx.send(loader(&dir, thread_time.as_deref(), &thread_cancel));
             });
         match spawned {
             Ok(_) => {
+                let step = time.is_some();
                 self.job = Some(LoadJob {
                     rx,
                     cancel,
                     started_at: now,
+                    time_step: time,
                 });
-                self.state = ScreenState::Loading;
+                if !step {
+                    self.state = ScreenState::Loading;
+                }
             }
             Err(e) => {
+                self.playing = false;
                 tracing::error!("post-processing: could not start the loader thread: {e}");
                 self.error = Some(ErrorBanner::new(
                     "Could not start loading the result fields: the system refused a new \
@@ -713,6 +803,147 @@ impl PostProcessing {
         self.open(&dir, &name, run, now);
     }
 
+    /// PST-02: the shown time's position in `times`.
+    pub fn time_index(&self) -> Option<usize> {
+        self.times.iter().position(|t| *t == self.time_name)
+    }
+
+    /// PST-02: the time a slider step is loading, if one is.
+    pub fn loading_time(&self) -> Option<&str> {
+        self.job.as_ref().and_then(|j| j.time_step.as_deref())
+    }
+
+    /// PST-02: shows the time directory at `index` of `times` (a step loads it on the
+    /// background thread; the view keeps showing the current time until it arrives). Ignored
+    /// when that time is already shown or is the one being loaded.
+    pub fn select_time(&mut self, index: usize, now: Instant) {
+        let Some(time) = self.times.get(index).cloned() else {
+            return;
+        };
+        if self.state != ScreenState::Populated
+            || (time == self.time_name && self.job.is_none())
+            || self.loading_time() == Some(time.as_str())
+        {
+            return;
+        }
+        self.cancel_job();
+        self.spawn_load(Some(time), now);
+    }
+
+    /// PST-02: Step back (-1) / Step forward (+1), clamped to the first and last time.
+    pub fn step_time(&mut self, delta: isize, now: Instant) {
+        let current = self
+            .loading_time()
+            .and_then(|t| self.times.iter().position(|x| x == t))
+            .or_else(|| self.time_index());
+        let Some(current) = current else {
+            return;
+        };
+        let last = self.times.len().saturating_sub(1) as isize;
+        let next = (current as isize + delta).clamp(0, last) as usize;
+        self.select_time(next, now);
+    }
+
+    /// PST-02: Play / Pause. Play from the last time starts again from the first.
+    pub fn toggle_play(&mut self, now: Instant) {
+        if self.playing {
+            self.playing = false;
+            return;
+        }
+        if self.times.len() < 2 {
+            return;
+        }
+        self.playing = true;
+        self.last_play_step = Some(now);
+        if self.time_index() == Some(self.times.len() - 1) {
+            self.select_time(0, now);
+        }
+    }
+
+    /// PST-02: called every frame — while playing, steps forward once the shown time has been
+    /// up for `PLAY_INTERVAL` and no step is loading; stops at the last time.
+    pub fn tick_playback(&mut self, now: Instant) {
+        if !self.playing || self.job.is_some() {
+            return;
+        }
+        if self.state != ScreenState::Populated {
+            self.playing = false;
+            return;
+        }
+        let Some(index) = self.time_index() else {
+            self.playing = false;
+            return;
+        };
+        if index + 1 >= self.times.len() {
+            self.playing = false;
+            return;
+        }
+        if self
+            .last_play_step
+            .is_none_or(|at| now.saturating_duration_since(at) >= PLAY_INTERVAL)
+        {
+            self.last_play_step = Some(now);
+            self.select_time(index + 1, now);
+        }
+    }
+
+    /// PST-02: the time slider row — Step back, Play/Pause, Step forward, the slider over the
+    /// time directories, and which time is shown (or loading).
+    pub fn render_time_controls(&mut self, ui: &mut egui::Ui, now: Instant) {
+        if self.times.is_empty() {
+            return;
+        }
+        let shown = self.time_index();
+        ui.horizontal(|ui| {
+            if ui.button(STEP_BACK_LABEL).clicked() {
+                self.playing = false;
+                self.step_time(-1, now);
+            }
+            let play = if self.playing {
+                PAUSE_LABEL
+            } else {
+                PLAY_LABEL
+            };
+            if ui.button(play).clicked() {
+                self.toggle_play(now);
+            }
+            if ui.button(STEP_FORWARD_LABEL).clicked() {
+                self.playing = false;
+                self.step_time(1, now);
+            }
+            let mut index = self
+                .loading_time()
+                .and_then(|t| self.times.iter().position(|x| x == t))
+                .or(shown)
+                .unwrap_or(0);
+            let last = self.times.len() - 1;
+            let label = ui.label(TIME_SLIDER_LABEL);
+            let slider = ui
+                .add(
+                    egui::Slider::new(&mut index, 0..=last)
+                        .show_value(false)
+                        .step_by(1.0),
+                )
+                .labelled_by(label.id);
+            if slider.changed() {
+                self.playing = false;
+                self.select_time(index, now);
+            }
+            ui.label(match self.loading_time() {
+                Some(t) => format!("Loading time {t}… ({} of {})", index + 1, last + 1),
+                None => format!(
+                    "Time {} ({} of {})",
+                    self.time_name,
+                    shown.map_or(0, |i| i + 1),
+                    last + 1
+                ),
+            });
+            if self.loading_time().is_some() {
+                ui.spinner();
+            }
+        });
+    }
+
     /// Called every frame: applies the background load's result once it arrives.
     pub fn poll(&mut self) {
         let Some(job) = &self.job else {
@@ -720,8 +951,8 @@ impl PostProcessing {
         };
         match job.rx.try_recv() {
             Ok(result) => {
-                self.job = None;
-                self.apply(result);
+                let step = self.job.take().and_then(|j| j.time_step).is_some();
+                self.apply_load(result, step);
             }
             Err(mpsc::TryRecvError::Empty) => {}
             Err(mpsc::TryRecvError::Disconnected) => {
@@ -746,7 +977,7 @@ impl PostProcessing {
                 .rx
                 .recv_timeout(Duration::from_secs(30))
                 .expect("the case loader never delivered");
-            self.apply(result);
+            self.apply_load(result, job.time_step.is_some());
         }
     }
 
@@ -856,11 +1087,12 @@ impl PostProcessing {
         }
     }
 
-    fn apply(&mut self, result: Result<LoadedCase, CaseLoadError>) {
+    /// Applies a load. A time-slider step (`step`) keeps the Plot Over Line inputs as typed.
+    fn apply_load(&mut self, result: Result<LoadedCase, CaseLoadError>, step: bool) {
         match result {
             Ok(loaded) => {
                 tracing::info!(
-                    "post-processing: loaded {} cells, final time {}",
+                    "post-processing: loaded {} cells, time {}",
                     loaded.poly_mesh.cell_centers.len(),
                     loaded.time_name
                 );
@@ -869,6 +1101,7 @@ impl PostProcessing {
                 self.poly_mesh = Some(loaded.poly_mesh);
                 self.fields = Some(loaded.fields);
                 self.time_name = loaded.time_name;
+                self.times = loaded.times;
                 self.nu = loaded.nu;
                 self.solver = loaded.solver;
                 self.unchecked_time = loaded.unchecked_time;
@@ -877,14 +1110,17 @@ impl PostProcessing {
                 self.wall_check = Some(loaded.wall_check);
                 self.line_samples = None;
                 self.line_note = None;
-                if let Some((min, max)) =
-                    cut_plane::bounds(self.poly_mesh.as_ref().map_or(&[][..], |m| &m.cell_centers))
-                {
-                    self.line.prefill(min, max);
+                if !step {
+                    if let Some((min, max)) = cut_plane::bounds(
+                        self.poly_mesh.as_ref().map_or(&[][..], |m| &m.cell_centers),
+                    ) {
+                        self.line.prefill(min, max);
+                    }
                 }
                 if !self.field_names().contains(&self.color_field) {
                     self.color_field = "p".to_string();
                 }
+                self.record_seen_ranges();
                 self.mesh_dirty = true;
                 self.error = None;
                 self.state = ScreenState::Populated;
@@ -892,6 +1128,7 @@ impl PostProcessing {
                 self.refresh_view();
             }
             Err(e) => {
+                self.playing = false;
                 tracing::warn!("post-processing: case could not be loaded: {e:?}");
                 self.error = Some(load_error_banner(e));
                 self.state = ScreenState::Error;
@@ -1085,8 +1322,7 @@ impl PostProcessing {
     pub fn boundary_surface(&self) -> Option<(TriangleMesh, Vec<[f32; 3]>)> {
         let mesh = self.poly_mesh.as_ref()?;
         let values = self.cell_magnitudes(&self.color_field)?;
-        let min = values.iter().copied().fold(f64::INFINITY, f64::min);
-        let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let (min, max) = self.colour_range()?;
         let span = max - min;
         let vertices = mesh
             .points
@@ -1133,18 +1369,121 @@ impl PostProcessing {
 
     /// The viewport legend: which field colours the surface, over which range.
     pub fn color_legend(&self) -> Option<String> {
-        let values = self.cell_magnitudes(&self.color_field)?;
-        let min = values.iter().copied().fold(f64::INFINITY, f64::min);
-        let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let (min, max) = self.colour_range()?;
+        let mode = match self.range_mode {
+            ColourRangeMode::Automatic => " (automatic: all times shown)",
+            ColourRangeMode::Fixed if self.fixed_range().is_ok() => " (fixed)",
+            ColourRangeMode::Fixed => " (latest data until the fixed range is valid)",
+            ColourRangeMode::Latest => "",
+        };
         Some(with_unit(
             format!(
-                "Colour: {} from {} (low) to {} (high)",
+                "Colour: {} from {} (low) to {} (high){mode}",
                 self.display_name(&self.color_field),
                 format_number(min),
                 format_number(max)
             ),
             &self.unit_of(&self.color_field),
         ))
+    }
+
+    /// MON-17: the colour field's (min, max) in the shown time.
+    fn latest_range(&self, name: &str) -> Option<(f64, f64)> {
+        let values = self.cell_magnitudes(name)?;
+        let min = values.iter().copied().fold(f64::INFINITY, f64::min);
+        let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        (min <= max).then_some((min, max))
+    }
+
+    /// MON-17: widens each field's Automatic range by the time just loaded.
+    fn record_seen_ranges(&mut self) {
+        for name in self.field_names() {
+            if let Some((min, max)) = self.latest_range(&name) {
+                let entry = self.seen_ranges.entry(name).or_insert((min, max));
+                entry.0 = entry.0.min(min);
+                entry.1 = entry.1.max(max);
+            }
+        }
+    }
+
+    /// MON-17: the typed fixed range, or the problem with it and its fix.
+    pub fn fixed_range(&self) -> Result<(f64, f64), String> {
+        let parse = |text: &str, what: &str| -> Result<f64, String> {
+            text.trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .ok_or_else(|| format!("Type a number for the {what}, such as 0 or 101325."))
+        };
+        let min = parse(&self.fixed_min, "minimum")?;
+        let max = parse(&self.fixed_max, "maximum")?;
+        if min >= max {
+            return Err("The maximum must be larger than the minimum.".into());
+        }
+        Ok((min, max))
+    }
+
+    /// MON-17: the range the colour field is drawn over in the current mode. A fixed range
+    /// that does not parse falls back to the latest data (its error shows by the fields).
+    pub fn colour_range(&self) -> Option<(f64, f64)> {
+        let latest = self.latest_range(&self.color_field)?;
+        Some(match self.range_mode {
+            ColourRangeMode::Latest => latest,
+            ColourRangeMode::Automatic => self
+                .seen_ranges
+                .get(&self.color_field)
+                .copied()
+                .unwrap_or(latest),
+            ColourRangeMode::Fixed => self.fixed_range().unwrap_or(latest),
+        })
+    }
+
+    /// MON-17: the colour range row — the mode, and for Fixed the minimum and maximum with the
+    /// error next to them. Typing a fixed range starts from the current range.
+    pub fn render_colour_range(&mut self, ui: &mut egui::Ui) {
+        let mut mode = self.range_mode;
+        egui::ComboBox::from_label(COLOUR_RANGE_LABEL)
+            .selected_text(mode.label())
+            .show_ui(ui, |ui| {
+                for m in ColourRangeMode::ALL {
+                    crate::widgets::selectable::selectable_value(ui, &mut mode, m, m.label());
+                }
+            });
+        let mut changed = false;
+        if mode != self.range_mode {
+            if mode == ColourRangeMode::Fixed
+                && self.fixed_min.trim().is_empty()
+                && self.fixed_max.trim().is_empty()
+            {
+                if let Some((min, max)) = self.colour_range() {
+                    self.fixed_min = format_number(min);
+                    self.fixed_max = format_number(max);
+                }
+            }
+            self.range_mode = mode;
+            changed = true;
+        }
+        if self.range_mode == ColourRangeMode::Fixed {
+            ui.horizontal(|ui| {
+                let label = ui.label(RANGE_MIN_LABEL);
+                changed |= ui
+                    .add(egui::TextEdit::singleline(&mut self.fixed_min).desired_width(90.0))
+                    .labelled_by(label.id)
+                    .changed();
+                let label = ui.label(RANGE_MAX_LABEL);
+                changed |= ui
+                    .add(egui::TextEdit::singleline(&mut self.fixed_max).desired_width(90.0))
+                    .labelled_by(label.id)
+                    .changed();
+            });
+            if let Err(e) = self.fixed_range() {
+                ui.colored_label(ui.visuals().error_fg_color, e);
+            }
+        }
+        if changed {
+            self.mesh_dirty = true;
+            self.refresh_view();
+        }
     }
 
     /// The bounding box of the mesh's points.
@@ -1763,6 +2102,7 @@ impl PostProcessing {
             self.mesh_dirty = true;
             self.refresh_view();
         }
+        self.render_colour_range(ui);
 
         let response = viewport.ui_with_response(ui, render_state);
         let rect = response.rect;
@@ -3635,5 +3975,175 @@ mod tests {
             let back: f64 = format_significant(v).parse().unwrap();
             assert!((back - v).abs() / v.abs() < 1e-5, "{v} -> {back}");
         }
+    }
+
+    /// PST-02: a grid case with result times 500 (p = 7 everywhere) and 1000 (linear p).
+    fn two_time_case(label: &str) -> PathBuf {
+        let case_dir = unique_dir(label);
+        let other = unique_dir(&format!("{label}-other"));
+        fixtures::write_grid_case(&case_dir, "simpleFoam", KINEMATIC, linear_p, linear_u);
+        fixtures::write_grid_case(&other, "simpleFoam", KINEMATIC, |_| 7.0, linear_u);
+        std::fs::rename(other.join("1000"), case_dir.join("500")).unwrap();
+        let _ = std::fs::remove_dir_all(&other);
+        case_dir
+    }
+
+    /// PST-02: the slider lists every result time (numerically ordered); a step shows exactly
+    /// the selected time directory's values, keeps the view Populated while it loads, and keeps
+    /// the cut plane and Plot Over Line inputs.
+    #[test]
+    fn test_pst_02_shown_time_equals_the_selected_time_directory() {
+        let case_dir = two_time_case("pst02-step");
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "case");
+        assert_eq!(screen.state, ScreenState::Populated);
+        assert_eq!(screen.times, vec!["500".to_string(), "1000".to_string()]);
+        assert_eq!(screen.time_name, "1000");
+        let final_p = screen.cell_magnitudes("p").unwrap();
+        assert!(final_p.iter().any(|v| (*v - 7.0).abs() > 1e-9));
+        screen.add_cut_plane();
+        screen.line.points = "7".into();
+
+        let now = Instant::now();
+        screen.step_time(-1, now);
+        assert_eq!(screen.loading_time(), Some("500"));
+        assert_eq!(screen.state, ScreenState::Populated, "the view stays up");
+        screen.wait_for_load();
+        assert_eq!(screen.time_name, "500");
+        assert_eq!(screen.time_index(), Some(0));
+        let p = screen.cell_magnitudes("p").unwrap();
+        assert!(p.iter().all(|v| (*v - 7.0).abs() < 1e-12), "{p:?}");
+        assert!(screen.cut_plane.is_some());
+        assert_eq!(screen.line.points, "7");
+
+        // Step back at the first time stays put; step forward returns to the final values.
+        screen.step_time(-1, now);
+        assert_eq!(screen.loading_time(), None);
+        screen.step_time(1, now);
+        screen.wait_for_load();
+        assert_eq!(screen.time_name, "1000");
+        assert_eq!(screen.cell_magnitudes("p").unwrap(), final_p);
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// PST-02: Play from the last time starts again from the first, steps on once per
+    /// `PLAY_INTERVAL` (injected clock), and stops at the last time; Pause stops it.
+    #[test]
+    fn test_pst_02_play_steps_each_interval_and_stops_at_the_last_time() {
+        let case_dir = two_time_case("pst02-play");
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "case");
+        let t0 = Instant::now();
+        screen.toggle_play(t0);
+        assert!(screen.playing);
+        assert_eq!(screen.loading_time(), Some("500"));
+        screen.wait_for_load();
+        assert_eq!(screen.time_name, "500");
+        screen.tick_playback(t0 + PLAY_INTERVAL / 2);
+        assert_eq!(screen.loading_time(), None, "too early to step");
+        screen.tick_playback(t0 + PLAY_INTERVAL);
+        assert_eq!(screen.loading_time(), Some("1000"));
+        screen.wait_for_load();
+        screen.tick_playback(t0 + PLAY_INTERVAL * 3);
+        assert!(!screen.playing, "stops at the last time");
+        assert_eq!(screen.time_name, "1000");
+
+        screen.toggle_play(t0);
+        assert!(screen.playing);
+        screen.toggle_play(t0);
+        assert!(!screen.playing);
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// PST-02: a time removed from disk after the slider listed it is a named error whose
+    /// Retry loads the final time.
+    #[test]
+    fn test_pst_02_missing_time_is_named_and_retry_loads_the_final_time() {
+        let case_dir = two_time_case("pst02-missing");
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "case");
+        std::fs::remove_dir_all(case_dir.join("500")).unwrap();
+        screen.select_time(0, Instant::now());
+        screen.wait_for_load();
+        assert_eq!(screen.state, ScreenState::Error);
+        let banner = screen.error.clone().unwrap();
+        assert!(banner.problem.contains("time 500"), "{}", banner.problem);
+        assert!(banner.next_action.contains("final time"));
+        screen.retry(Instant::now());
+        screen.wait_for_load();
+        assert_eq!(screen.state, ScreenState::Populated);
+        assert_eq!(screen.times, vec!["1000".to_string()]);
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// MON-17: a fixed range of 0 to 100 shows a value of 100 in the top colour (and 50 in the
+    /// middle one); Range from the latest data scales between the shown time's own extremes.
+    #[test]
+    fn test_mon_17_fixed_range_0_to_100_shows_100_in_the_top_colour() {
+        let case_dir = unique_dir("mon17-fixed");
+        fixtures::write_grid_case(
+            &case_dir,
+            "simpleFoam",
+            KINEMATIC,
+            |c| if c[0] < 1.0 { 100.0 } else { 50.0 },
+            linear_u,
+        );
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "case");
+        assert_eq!(ColourRangeMode::ALL.len(), 3, "three range modes");
+        let top = theme::colormap(1.0);
+        let middle = theme::colormap(0.5);
+        let bottom = theme::colormap(0.0);
+
+        assert_eq!(screen.range_mode, ColourRangeMode::Latest);
+        let (_, colours) = screen.boundary_surface().unwrap();
+        assert!(colours.contains(&top) && colours.contains(&bottom));
+        assert!(!colours.contains(&middle));
+
+        screen.range_mode = ColourRangeMode::Fixed;
+        screen.fixed_min = "0".into();
+        screen.fixed_max = "100".into();
+        assert_eq!(screen.colour_range(), Some((0.0, 100.0)));
+        let (_, colours) = screen.boundary_surface().unwrap();
+        assert!(colours.contains(&top), "100 is drawn in the top colour");
+        assert!(
+            colours.contains(&middle),
+            "50 is drawn in the middle colour"
+        );
+        assert!(!colours.contains(&bottom));
+        assert!(screen.color_legend().unwrap().contains("(fixed)"));
+
+        // A value above the fixed maximum takes the top colour too.
+        screen.fixed_max = "80".into();
+        let (_, colours) = screen.boundary_surface().unwrap();
+        assert!(colours.contains(&top));
+
+        // Bad input is named with its fix and falls back to the latest data.
+        screen.fixed_max = "abc".into();
+        assert!(screen.fixed_range().unwrap_err().contains("maximum"));
+        assert_eq!(screen.colour_range(), Some((50.0, 100.0)));
+        screen.fixed_max = "-5".into();
+        assert!(screen.fixed_range().unwrap_err().contains("larger"));
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// MON-17: Automatic keeps the widest range of every time shown, so colours do not jump
+    /// while stepping; Range from the latest data follows the shown time.
+    #[test]
+    fn test_mon_17_automatic_range_spans_every_time_shown() {
+        let case_dir = two_time_case("mon17-auto");
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "case");
+        let final_range = screen.colour_range().unwrap();
+        assert!(final_range.0 > 7.0);
+        screen.range_mode = ColourRangeMode::Automatic;
+        assert_eq!(screen.colour_range(), Some(final_range));
+        screen.step_time(-1, Instant::now());
+        screen.wait_for_load();
+        assert_eq!(screen.time_name, "500");
+        assert_eq!(screen.colour_range(), Some((7.0, final_range.1)));
+        screen.range_mode = ColourRangeMode::Latest;
+        assert_eq!(screen.colour_range(), Some((7.0, 7.0)));
+        let _ = std::fs::remove_dir_all(&case_dir);
     }
 }
