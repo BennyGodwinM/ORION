@@ -682,7 +682,7 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-20.1 | Fields filled in each reference case definition | equal to 5 of 5 fields (source, citation, quantity, tolerance with unit, tolerance basis) | fields | A script reads every definition of the next phase on the day before it starts | \[ \] |
 | NUM-20.2 | Reference cases of the next phase without a definition | equal to 0 cases | cases | A script lists the propeller, ramp inlet, nozzle, store separation, and flexible flap cases and counts the missing ones | \[ \] |
 
-## 7. Integration and Verification Checks (INT, VER)
+## 7. Integration, Verification, and Standards Checks (INT, VER, MIL)
 
 ### 7.1 Integration and Toolchain (INT)
 
@@ -763,9 +763,31 @@ In this section, a check marked with the word "published" uses the reference val
 | VER-23.2 | Active solver runs stopped or not warned about during an update offer | equal to 0 | runs | 10 trials with a run active | \[ \] |
 | VER-24.1 | Preview releases offered with the stable channel chosen | equal to 0 | releases | A test feed of 5 stable and 5 preview releases | \[ \] |
 
+### 7.3 Military Standards Alignment (MIL)
+
+| Check | Quantity | Limit | Unit | Method | Done |
+| --- | --- | --- | --- | --- | --- |
+| MIL-01.1 | DoDI 5000.61 Section 3.1 items missing from the V&V report and not marked as not provided | equal to 0 | items | Export the pitzDaily mesh study report | \[ \] |
+| MIL-02.1 | Criteria with a wrong pass or fail result | equal to 0 | criteria | Study with 3 criteria, 1 set to fail | \[ \] |
+| MIL-03.1 | Exported files missing any of the 4 identity fields | equal to 0 | files | One report, one plot image, one data table | \[ \] |
+| MIL-03.2 | Input hash unchanged after a one-character input change | equal to 0 | hashes | Edit one case file and export again | \[ \] |
+| MIL-04.1 | Uses of a data set with missing pedigree that show no mark | equal to 0 | uses | CSV with the uncertainty removed, in a plot and a report | \[ \] |
+| MIL-05.1 | Setup assumptions missing from the register of a steady incompressible RANS run with a symmetry plane | equal to 0 | assumptions | Read the register | \[ \] |
+| MIL-06.1 | Force coefficient difference between the original run and the evidence-package rerun | within solver tolerance | coefficient | Rerun on a second machine | \[ \] |
+| MIL-06.2 | Manifest hashes that differ from the file hash | equal to 0 | files | Hash every file of the package | \[ \] |
+| MIL-07.1 | Exported files of a marked project missing a set marking | equal to 0 | files | Export every output type of a test project | \[ \] |
+| MIL-08.1 | Derivative error against the known value | within 1 | percent | Synthetic linear-coefficient sweep | \[ \] |
+| MIL-09.1 | Axis transformation error against a hand calculation | at most 1e-9 | coefficient | Known force vector at alpha 10, beta 5 | \[ \] |
+| MIL-10.1 | Hot-atmosphere temperature error at 5,000 m against MIL-HDBK-310 | within 0.5 | K | Calculator against the table | \[ \] |
+| MIL-11.1 | Sum of 20 spanwise sections against total lift | within 0.5 | percent | Reference wing | \[ \] |
+| MIL-12.1 | Coefficients with a blank uncertainty cell | equal to 0 | cells | Exported study table | \[ \] |
+| MIL-13.1 | Hazards without severity, likelihood, criticality index, or mitigating requirement | equal to 0 | hazards | Review of the hazard log | \[ \] |
+| MIL-14.1 | Releases without a software version description | equal to 0 | releases | Release package audit | \[ \] |
+| MIL-15.1 | File-system writes outside the allowed folders | equal to 0 | writes | Standard-user pitzDaily run under a file-system monitor | \[ \] |
+
 ## 8. Totals
 
-The specification has 364 requirements. This checklist breaks them into about 560 atomic checks, which is an average of 1.4 checks for each requirement. The count per section is below. The counts come from the row count of each table, not from a hand count of every row, so treat them as accurate to within one or two checks. A script shall repeat the count on each change to this document.
+The specification has 379 requirements. This checklist breaks them into about 577 atomic checks, which is an average of 1.4 checks for each requirement. The count per section is below. The counts come from the row count of each table, not from a hand count of every row, so treat them as accurate to within one or two checks. A script shall repeat the count on each change to this document.
 
 | Section | Requirements in the specification | Atomic checks |
 | --- | --- | --- |
@@ -784,7 +806,8 @@ The specification has 364 requirements. This checklist breaks them into about 56
 | NUM | 20 | 26 |
 | INT | 24 | 30 |
 | VER | 24 | 39 |
-| **Total** | **364** | **560** |
+| MIL | 15 | 17 |
+| **Total** | **379** | **577** |
 
 ### 8.1 Where the Checklist Is Weak
 
