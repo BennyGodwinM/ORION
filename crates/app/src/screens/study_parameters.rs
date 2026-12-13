@@ -45,12 +45,15 @@ pub struct StudyParameters {
     /// A row's problem (an edit refused, a removal refused), by parameter name.
     pub row_errors: BTreeMap<String, String>,
     focus_name: bool,
+    /// PHY-28: the study matrix section under this one.
+    pub matrix: crate::screens::study_matrix::StudyMatrixEditor,
 }
 
 impl StudyParameters {
     /// Replaces the parameters (project load, undo) and drops the problems shown for the old ones.
-    pub fn restore(&mut self, set: &ParameterSet) {
+    pub fn restore(&mut self, set: &ParameterSet, matrix: &Option<study::StudyMatrix>) {
         self.set = set.clone();
+        self.matrix.restore(matrix);
         self.add_error = None;
         self.row_errors.clear();
     }

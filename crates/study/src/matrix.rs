@@ -45,7 +45,6 @@ impl Factor {
 
 /// How the cases of a study are chosen.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
 pub enum StudyMatrix {
     /// Every combination of every factor's values: 3 x 4 x 2 values give 24 cases.
     FullFactorial { factors: Vec<Factor> },

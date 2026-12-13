@@ -313,6 +313,25 @@ fn variant_states() -> Vec<ProjectState> {
         state.mesh.last_outcome.as_mut().unwrap().failure_cause = Some(cause);
         state
     })
+    .chain(
+        [
+            study::StudyMatrix::OneAtATime {
+                factors: vec![study::Factor::new("alpha", &[0.0, 4.0])],
+            },
+            study::StudyMatrix::Explicit {
+                cases: vec![std::collections::BTreeMap::from([(
+                    "alpha".to_string(),
+                    4.0,
+                )])],
+            },
+        ]
+        .into_iter()
+        .map(|matrix| {
+            let mut state = populated_project_state();
+            state.study_matrix = Some(matrix);
+            state
+        }),
+    )
     .collect()
 }
 

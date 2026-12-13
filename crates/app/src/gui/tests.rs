@@ -16288,3 +16288,250 @@ fn test_phy_24_project_file_without_parameters_loads() {
     WINDOW_SIZE.with(|s| s.set(SCREEN));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Three parameters (alpha, M, flap) and a factorial of `a` x `m` x `f` values, set through the
+/// study matrix editor inside an undo snapshot like an edit on screen.
+fn three_parameters_and_factorial(app: &mut OrionApp, m: &str, a: &str, f: &str) {
+    use study::ParameterKind as K;
+    add_parameter(app, "alpha", K::Alpha, "0", "");
+    add_parameter(app, "M", K::Mach, "0.3", "");
+    add_parameter(app, "flap", K::Flap, "0", "");
+    app.with_undo_snapshot(|app| {
+        let editor = &mut app.case_setup.study.matrix;
+        editor.set_kind(crate::screens::study_matrix::MatrixKind::FullFactorial);
+        for (name, text) in [("M", m), ("alpha", a), ("flap", f)] {
+            editor
+                .factor_rows
+                .push(crate::screens::study_matrix::FactorRow {
+                    parameter: name.to_string(),
+                    text: text.to_string(),
+                });
+        }
+        editor.sync();
+    });
+}
+
+/// PHY-28 — Given 3 parameters and a 3 x 4 x 2 full factorial, When Case Setup shows the study
+/// matrix, Then "24 cases" and the table of cases (number, folder, label, every value) are painted.
+#[test]
+fn test_phy_28_study_matrix_preview_shows_24_cases_for_3_by_4_by_2() {
+    let (dir, mut app, ctx) = parameters_app("phy28-preview");
+    let empty = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[
+            crate::screens::study_matrix::HEADING,
+            crate::screens::study_matrix::EMPTY_TEXT,
+        ],
+    );
+    assert!(text_list(&empty).contains(&"Add factor".to_string()));
+    three_parameters_and_factorial(&mut app, "0.2, 0.3, 0.4", "-2, 0, 4, 8", "0:20:2");
+    let output = frames_until_visible(&ctx, &mut app, &["24 cases", "case-001"]);
+    let painted = text_list(&output);
+    assert!(painted.contains(&"M = 0.2, alpha = -2, flap = 0".to_string()));
+    let set = app.case_setup.study.set.clone();
+    let cases = app
+        .case_setup
+        .study
+        .matrix
+        .preview(&set)
+        .unwrap()
+        .clone()
+        .unwrap();
+    assert_eq!(cases.len(), 24);
+    assert_eq!(cases[23].label(), "M = 0.4, alpha = 8, flap = 20");
+    assert!(!painted.contains(&crate::screens::study_matrix::EMPTY_TEXT.to_string()));
+    for h in ["Case", "Folder", "Settings", "alpha", "M", "flap"] {
+        assert!(painted.contains(&h.to_string()), "{h} header");
+    }
+    assert!(painted.contains(&"Export cases (CSV)…".to_string()));
+    assert!(app.has_unsaved_changes());
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PHY-28 — Given a factor whose values cannot be read, and a matrix the parameters cannot run,
+/// Then each problem is painted next to its field / the section, naming the fix.
+#[test]
+fn test_phy_28_study_matrix_errors_show_next_to_the_field() {
+    let (dir, mut app, ctx) = parameters_app("phy28-errors");
+    three_parameters_and_factorial(&mut app, "0.2, 0.3", "0, 4", "0, 20");
+    app.with_undo_snapshot(|app| {
+        app.case_setup.study.matrix.factor_rows[1].text = "0, x".to_string();
+    });
+    let output = frames_until_visible(&ctx, &mut app, &["Factor 2 values"]);
+    let message = text_list(&output)
+        .into_iter()
+        .find(|t| t.starts_with("Factor 2: 'x' is not a number"))
+        .expect("the values problem is painted");
+    assert!(message.contains("first:last:count"), "{message}");
+    let field = rect_of(&output, "Factor 2 values");
+    let at = rect_of(&output, &message);
+    assert!(
+        (at.min.y - field.max.y).abs() < 60.0 && at.min.y >= field.min.y,
+        "next to the field: {field:?} {at:?}"
+    );
+    // The matrix keeps its last readable form while the field is wrong.
+    assert_eq!(
+        app.case_setup.study.matrix.matrix,
+        Some(study::StudyMatrix::FullFactorial {
+            factors: vec![
+                study::Factor::new("M", &[0.2, 0.3]),
+                study::Factor::new("alpha", &[0.0, 4.0]),
+                study::Factor::new("flap", &[0.0, 20.0]),
+            ]
+        })
+    );
+    // A value outside a parameter's range: the preview says which case and why.
+    app.with_undo_snapshot(|app| {
+        app.case_setup.study.matrix.factor_rows[1].text = "0, 400".to_string();
+        app.case_setup.study.matrix.sync();
+    });
+    let output = frames_until_visible(&ctx, &mut app, &["Factor 2 values"]);
+    let preview = app
+        .case_setup
+        .study
+        .matrix
+        .preview(&app.case_setup.study.set)
+        .cloned()
+        .unwrap()
+        .unwrap_err();
+    assert!(preview.starts_with("Case "), "{preview}");
+    assert!(text_list(&output).contains(&preview), "{preview}");
+    assert!(!text_list(&output).iter().any(|t| t.ends_with(" cases")));
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PHY-28 — Given more than 200 cases, Then the table stops at 200 rows with "… and N more".
+#[test]
+fn test_phy_28_study_matrix_preview_is_capped_at_200_rows() {
+    let (dir, mut app, ctx) = parameters_app("phy28-cap");
+    three_parameters_and_factorial(&mut app, "0.1:0.5:5", "0:8:10", "0:20:6");
+    let output = frames_until_visible(&ctx, &mut app, &["300 cases", "… and 100 more"]);
+    let painted = text_list(&output);
+    assert!(!painted.contains(&"case-201".to_string()));
+    let set = app.case_setup.study.set.clone();
+    let cases = app
+        .case_setup
+        .study
+        .matrix
+        .preview(&set)
+        .unwrap()
+        .clone()
+        .unwrap();
+    assert_eq!(cases.len(), 300);
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PHY-28 — Given an explicit list, one factor at a time and a changed type, the preview follows.
+#[test]
+fn test_phy_28_study_matrix_types_explicit_and_one_at_a_time() {
+    use crate::screens::study_matrix::MatrixKind;
+    let (dir, mut app, ctx) = parameters_app("phy28-kinds");
+    three_parameters_and_factorial(&mut app, "0.2, 0.3", "0, 4, 8", "0");
+    app.with_undo_snapshot(|app| {
+        app.case_setup.study.matrix.set_kind(MatrixKind::OneAtATime);
+    });
+    // Baseline, then the values that differ from it: 0.2 (M is 0.3), 4, 8.
+    let _ = frames_until_visible(&ctx, &mut app, &["4 cases"]);
+    app.with_undo_snapshot(|app| {
+        let editor = &mut app.case_setup.study.matrix;
+        editor.set_kind(MatrixKind::Explicit);
+        editor.add_case();
+        editor.add_case();
+        editor.case_rows[0] = "alpha = 4, flap = 20".to_string();
+        editor.case_rows[1] = "alpha = 6".to_string();
+        editor.sync();
+    });
+    let output = frames_until_visible(&ctx, &mut app, &["2 cases", "alpha = 4, flap = 20"]);
+    assert!(text_list(&output).contains(&"Add case".to_string()));
+    assert!(text_list(&output).contains(&"Case 2 settings".to_string()));
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PHY-28 — Given a study matrix, When Export cases (CSV)… is clicked and a file chosen, Then the
+/// file holds the header case, folder and the parameter names, and a line per case.
+#[test]
+fn test_phy_28_export_cases_button_writes_the_csv() {
+    let (dir, mut app, ctx) = parameters_app("phy28-export");
+    three_parameters_and_factorial(&mut app, "0.2, 0.3, 0.4", "-2, 0, 4, 8", "0, 20");
+    let target = dir.join("cases.csv");
+    let t = target.clone();
+    app.study_csv_dialog = Box::new(move |name| {
+        assert_eq!(name, "study-cases.csv");
+        Some(t.clone())
+    });
+    let output = frames_until_visible(&ctx, &mut app, &["Export cases (CSV)…"]);
+    let _ = click(&ctx, &mut app, &output, "Export cases (CSV)…");
+    let _ = frames_until_visible(&ctx, &mut app, &["Exported 24 cases to cases.csv."]);
+    let text = std::fs::read_to_string(&target).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 25);
+    assert_eq!(lines[0], "case,folder,alpha,M,flap");
+    assert_eq!(lines[1], "1,case-001,-2,0.2,0");
+    assert_eq!(lines[24], "24,case-024,8,0.4,20");
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PHY-28 — Given a study matrix, When the project is saved and loaded, Then it is equal and its
+/// rows are back; Ctrl+Z takes the last edit back.
+#[test]
+fn test_phy_28_study_matrix_is_saved_with_the_project_and_undoable() {
+    let (dir, mut app, ctx) = parameters_app("phy28-save");
+    three_parameters_and_factorial(&mut app, "0.2, 0.3, 0.4", "-2, 0, 4, 8", "0, 20");
+    assert!(app.save_project());
+    let file = project_file_path(&dir, "Study");
+    let (saved, _) = project_store::autosave::load_stamped::<ProjectState>(&file).unwrap();
+    assert_eq!(saved.study_matrix, app.case_setup.study.matrix.matrix);
+    assert!(saved.study_matrix.is_some());
+    let expected = app.case_setup.study.matrix.matrix.clone();
+    drop(app);
+    let mut reopened = test_app();
+    reopened.load_project(&dir, "Study").unwrap();
+    assert_eq!(reopened.case_setup.study.matrix.matrix, expected);
+    let rows = &reopened.case_setup.study.matrix.factor_rows;
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[1].parameter, "alpha");
+    assert_eq!(rows[1].text, "-2, 0, 4, 8");
+    reopened.mesh.override_recorded = true;
+    reopened.active_tab = 2;
+    let _ = frames_until_visible(&ctx, &mut reopened, &["24 cases"]);
+    // An edit after the load, then Ctrl+Z: the rows and the matrix are back as they were.
+    reopened.with_undo_snapshot(|app| {
+        app.case_setup.study.matrix.factor_rows[2].text = "0, 10, 20".to_string();
+    });
+    let _ = frames_until_visible(&ctx, &mut reopened, &["36 cases"]);
+    press_undo_keys(&ctx, &mut reopened, false);
+    assert_eq!(reopened.case_setup.study.matrix.matrix, expected);
+    assert_eq!(
+        reopened.case_setup.study.matrix.factor_rows[2].text,
+        "0, 20"
+    );
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PHY-28 — Given a project file saved before the study matrix existed, When it is loaded, Then it
+/// opens with no study matrix.
+#[test]
+fn test_phy_28_project_file_without_a_study_matrix_loads() {
+    let (dir, mut app, _ctx) = parameters_app("phy28-old");
+    assert!(app.save_project());
+    let mut state = serde_json::to_value(app.current_project_state()).unwrap();
+    state.as_object_mut().unwrap().remove("study_matrix");
+    let file = project_file_path(&dir, "Study");
+    let old = serde_json::json!({ "saved_at_unix_ns": 1u64, "state": state });
+    std::fs::write(&file, serde_json::to_vec(&old).unwrap()).unwrap();
+    let (loaded, _) = project_store::autosave::load_stamped::<ProjectState>(&file).unwrap();
+    assert_eq!(loaded.study_matrix, None);
+    drop(app);
+    let mut reopened = test_app();
+    reopened.load_project(&dir, "Study").unwrap();
+    assert!(reopened.case_setup.study.matrix.matrix.is_none());
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}

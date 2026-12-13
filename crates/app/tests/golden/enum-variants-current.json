@@ -47,6 +47,11 @@
     "Symmetry",
     "Wall"
   ],
+  "StudyMatrix": [
+    "Explicit",
+    "FullFactorial",
+    "OneAtATime"
+  ],
   "ThemeChoice": [
     "Dark",
     "FollowSystem",
