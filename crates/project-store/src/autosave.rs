@@ -195,7 +195,31 @@ impl BackgroundWriter {
         });
     }
 
-    /// Queues a write of `state` to `generation`'s recovery segment.
+    /// REL-07: queues a stamped atomic write of `state` to `path`, then keeps a copy of what
+    /// was written among the project's versions (`versions::keep`). A version that cannot be
+    /// kept is logged; the write itself still counts as done.
+    pub fn save_keeping_version<T: Serialize + Send + 'static>(
+        &self,
+        target: WriteTarget,
+        path: PathBuf,
+        state: T,
+        version: (PathBuf, String, crate::versions::VersionKind),
+    ) {
+        self.submit(Job::Write {
+            target,
+            write: Box::new(move |stamp| {
+                save_stamped(&path, &state, stamp)?;
+                let (dir, name, kind) = version;
+                if let Err(e) = crate::versions::keep(&dir, &name, kind, &path, stamp) {
+                    tracing::warn!("a version of the project could not be kept: {e}");
+                }
+                Ok(())
+            }),
+        });
+    }
+
+    /// Queues a write of `state` to `generation`'s recovery segment, kept as an autosave
+    /// version too (REL-07).
     pub fn write_recovery_segment<T: Serialize + Send + 'static>(
         &self,
         dir: &Path,
@@ -203,10 +227,15 @@ impl BackgroundWriter {
         state: T,
         generation: Generation,
     ) {
-        self.save(
+        self.save_keeping_version(
             WriteTarget::RecoverySegment,
             segment_path(dir, name, generation),
             state,
+            (
+                dir.to_path_buf(),
+                name.to_string(),
+                crate::versions::VersionKind::Autosave,
+            ),
         );
     }
 

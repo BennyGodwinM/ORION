@@ -876,6 +876,8 @@ struct OrionApp {
     export_note: Option<String>,
     /// MIL-07: the open project's handling marking and its editor (History & Trust).
     marking: crate::screens::handling_marking::MarkingEditor,
+    /// REL-07: the project's kept versions (History & Trust).
+    versions: crate::screens::project_versions::VersionsPanel,
     /// RUN-10: the user's run queue (Run & Monitoring).
     run_queue: crate::screens::run_queue::RunQueuePanel,
     /// RUN-10: asks for a case folder to queue (a native folder picker; tests substitute one).
@@ -1292,6 +1294,7 @@ impl OrionApp {
             post_processing_entered: false,
             report_save_dialog: Box::new(save_report_dialog),
             marking: Default::default(),
+            versions: Default::default(),
             case_export_dialog: Box::new(export_case_dialog),
             export_note: None,
             run_queue: Default::default(),
@@ -1660,11 +1663,18 @@ impl OrionApp {
             return;
         }
         if let (Some(dir), Some(name)) = (&self.open_project_dir, &self.open_project_name) {
-            self.writer.save(
+            // REL-07: every explicit save is also kept as a version (the last 5).
+            self.writer.save_keeping_version(
                 WriteTarget::ProjectFile,
                 project_file_path(dir, name),
                 state,
+                (
+                    dir.clone(),
+                    name.clone(),
+                    project_store::versions::VersionKind::Save,
+                ),
             );
+            self.versions.listed = None;
         }
     }
 
@@ -2822,6 +2832,8 @@ impl OrionApp {
                 }
             }
         }
+        // REL-07: the versions shown are this project's.
+        self.versions = Default::default();
         // MIL-07: the project's own handling marking. One that cannot be read is reported, so a
         // marked project is never taken for an unmarked one without the user knowing.
         self.marking = match project_store::marking::HandlingMarking::load(&dir, &name) {
@@ -4945,11 +4957,44 @@ impl OrionApp {
             if let Some(marking) = self.marking.render(ui) {
                 self.save_marking(marking);
             }
+            // REL-07: the kept autosaves and saves, each restorable.
+            if let (Some(dir), Some(name)) = (
+                self.open_project_dir.clone(),
+                self.open_project_name.clone(),
+            ) {
+                if let Some(version) = self.versions.render(ui, &dir, &name) {
+                    self.restore_version(&version);
+                }
+            }
         });
         // TOR-07-6iiNBJ9: "Attach to Report" puts the record into the Post-Processing (S-05)
         // Report Preview and the exported report.
         if let Some(lines) = self.history_trust.credibility.attach_request.take() {
             self.post_processing.attached_credibility = Some(lines);
+        }
+    }
+
+    /// REL-07: puts a kept version on screen exactly as it was written. It is an undoable
+    /// change like any edit, and the project file keeps it only once saved.
+    pub(crate) fn restore_version(&mut self, version: &project_store::versions::Version) {
+        let when = crate::screens::project_versions::stamp_text(version.saved_at_unix_ns);
+        let kind = version.kind.label().to_lowercase();
+        match project_store::autosave::load_stamped::<ProjectState>(&version.path) {
+            Ok((state, _)) => {
+                self.with_undo_snapshot(|app| app.apply_state(&state));
+                tracing::info!("restored a kept project version");
+                self.versions.status = Some(format!(
+                    "Restored the {kind} version from {when}. Save to keep it, or Undo \
+                     (Ctrl+Z) to go back."
+                ));
+            }
+            Err(e) => {
+                tracing::error!("a kept project version could not be read: {e}");
+                self.versions.status = Some(format!(
+                    "The {kind} version from {when} could not be read ({e}). Choose another \
+                     version."
+                ));
+            }
         }
     }
 

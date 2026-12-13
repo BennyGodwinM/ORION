@@ -98,7 +98,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | REL-04 | P0  | 1   | R    | 500 MB project autosave                         | In progress |
 | REL-05 | P0  | 1   | F+S  | Forced stop and relaunch                        | Passing     |
 | REL-06 | P0  | 3   | F    | Forced Windows shutdown during solve            | Not started |
-| REL-07 | P1  | 1   | S    | 10-version restore comparison                   | Not started |
+| REL-07 | P1  | 1   | S    | 10-version restore comparison                   | Passing     |
 | REL-08 | P1  | 3   | F    | Stop during meshing, motorBike                  | Not started |
 | REL-09 | P0  | 1   | F    | Full disk in test virtual machine               | In progress |
 | REL-10 | P1  | 1   | F    | One flipped bit in project file                 | Not started |

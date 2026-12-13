@@ -15934,3 +15934,38 @@ fn test_run_18_time_remaining_is_shown_during_a_run() {
     drop(app);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// REL-07: an explicit save is kept as a version; restoring it after later edits gives that
+/// version's state exactly (a state comparison finds no difference), and Undo goes back.
+#[test]
+fn test_rel_07_restoring_a_kept_save_gives_that_version_exactly() {
+    let dir = unique_dir("rel-07-versions");
+    let name = "Versions";
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, name);
+    app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 21.0);
+    assert!(app.save_project());
+    app.writer.flush();
+    let kept = serde_json::to_value(app.current_project_state()).unwrap();
+    app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 33.0);
+
+    let versions = project_store::versions::list(&dir, name).unwrap();
+    let saves: Vec<_> = versions
+        .iter()
+        .filter(|v| v.kind == project_store::versions::VersionKind::Save)
+        .collect();
+    assert_eq!(saves.len(), 2, "creating the project and the Save: {versions:?}");
+    app.restore_version(saves[0]);
+    assert_eq!(
+        serde_json::to_value(app.current_project_state()).unwrap(),
+        kept
+    );
+    let status = app.versions.status.clone().unwrap();
+    assert!(
+        status.starts_with("Restored the saved version from "),
+        "{status}"
+    );
+    app.do_undo();
+    assert_eq!(app.geometry.domain.downstream_chords, 33.0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
