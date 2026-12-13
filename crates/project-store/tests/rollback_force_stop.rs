@@ -20,17 +20,14 @@ const PROJECT_BEFORE: &str = "{\"state\":\"before\"}";
 const PROJECT_AFTER: &str = "{\"state\":\"after\"}";
 
 fn scratch(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "stokesfoam-force-stop-{label}-{}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("orion-force-stop-{label}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
 fn project_file(dir: &Path) -> PathBuf {
-    dir.join(format!("{NAME}.stokesfoam.json"))
+    dir.join(format!("{NAME}.orion.json"))
 }
 fn history_file(dir: &Path) -> PathBuf {
     dir.join(format!("{NAME}.history.jsonl"))

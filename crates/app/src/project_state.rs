@@ -69,6 +69,16 @@ pub struct MeshState {
     /// in files saved before it was recorded.
     #[serde(default)]
     pub disk_stamp: Option<u64>,
+    /// Epic czhzI0d (TOR-06-7j3FtMm / TOR-06-EA4pCRv): the mesh-relevant case inputs the current
+    /// mesh was built from, recorded when a mesh run succeeds. `None` in files saved before it
+    /// was recorded.
+    #[serde(default)]
+    pub built_from: Option<crate::mesh_currency::MeshBasis>,
+    /// Epic czhzI0d (TOR-06-7j3FtMm): set when a suppression or roll-back changed what the mesh
+    /// was built from, naming the change; cleared only by a state comparison finding 0
+    /// differences from `built_from`, or by meshing again.
+    #[serde(default)]
+    pub out_of_date: Option<crate::mesh_currency::OutOfDate>,
 }
 
 /// The Case Setup Wizard's (S-03) state.
@@ -312,6 +322,8 @@ impl ProjectState {
                 material_point: mesh.material_point,
                 num_cores: mesh.cores.value,
                 disk_stamp: mesh.disk_stamp,
+                built_from: mesh.built_from.clone(),
+                out_of_date: mesh.out_of_date.clone(),
             },
             case_setup: CaseSetupState {
                 wizard: case_setup.wizard.clone(),
@@ -366,6 +378,8 @@ impl ProjectState {
         mesh.restore_settings(&self.mesh.mesh_settings);
         mesh.material_point = self.mesh.material_point;
         mesh.disk_stamp = self.mesh.disk_stamp;
+        mesh.built_from = self.mesh.built_from.clone();
+        mesh.out_of_date = self.mesh.out_of_date.clone();
         // Issue #38: a restored mesh is in metres; its highlight converts back to this unit.
         mesh.length_unit = self.project.as_ref().map(|p| p.units.into());
         if let Some(n) = self.mesh.num_cores {
@@ -429,6 +443,8 @@ pub fn fingerprint(screens: Screens<'_>) -> u64 {
         mesh_material_point: [f32; 3],
         mesh_num_cores: Option<u32>,
         mesh_disk_stamp: Option<u64>,
+        mesh_built_from: Option<&'a str>,
+        mesh_out_of_date: &'a Option<crate::mesh_currency::OutOfDate>,
         wizard: &'a WizardState,
         step_index: usize,
         solved: bool,
@@ -477,6 +493,8 @@ pub fn fingerprint(screens: Screens<'_>) -> u64 {
         mesh_material_point: mesh.material_point,
         mesh_num_cores: mesh.cores.value,
         mesh_disk_stamp: mesh.disk_stamp,
+        mesh_built_from: mesh.built_from.as_ref().map(|b| b.fingerprint.as_str()),
+        mesh_out_of_date: &mesh.out_of_date,
         wizard: &case_setup.wizard,
         step_index: case_setup.step_index,
         solved: case_setup.solved,
@@ -634,6 +652,16 @@ pub(crate) mod tests {
                 material_point: [0.25, 0.5, 0.0],
                 num_cores: Some(3),
                 disk_stamp: Some(0x5eed_0001),
+                built_from: Some(crate::mesh_currency::MeshBasis::from_case_inputs(
+                    &serde_json::json!({
+                        "geometry": { "domain": { "upstream_chords": 5.0 } },
+                        "mesh_settings": { "base_cell_size": 0.5 },
+                    }),
+                )),
+                out_of_date: Some(
+                    crate::mesh_currency::OutOfDate::new(4, "Domain upstream (chords)")
+                        .with_how(crate::mesh_currency::HowChanged::Suppressed),
+                ),
             },
             case_setup: CaseSetupState {
                 wizard: WizardState {

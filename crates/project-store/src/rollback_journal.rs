@@ -26,7 +26,7 @@ pub fn journal_path(project_dir: &Path, name: &str) -> PathBuf {
     project_dir.join(format!("{name}.rollback-journal.json"))
 }
 fn project_path(project_dir: &Path, name: &str) -> PathBuf {
-    project_dir.join(format!("{name}.stokesfoam.json"))
+    crate::project_file::project_file_path(project_dir, name)
 }
 fn history_path(project_dir: &Path, name: &str) -> PathBuf {
     project_dir.join(format!("{name}.history.jsonl"))

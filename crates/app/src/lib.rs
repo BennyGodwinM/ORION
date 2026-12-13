@@ -1,8 +1,12 @@
 pub mod case_export;
 pub mod case_files;
+pub mod case_snapshots;
 pub mod cli;
 pub mod gui;
+pub mod history_actions;
+pub mod history_requests;
 pub mod logging;
+pub mod mesh_currency;
 pub mod picking;
 pub mod project;
 pub mod project_state;

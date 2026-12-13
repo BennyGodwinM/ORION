@@ -281,9 +281,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                       | Status      |
 |--------|-----|-----|------|--------------------------------------|-------------|
 | PHY-35 | P0  | 3   | P    | 200 scripted edits                   | Not started |
-| PHY-36 | P0  | 3   | P+S  | 10-change history, suppress change 3 | Not started |
-| PHY-37 | P0  | 3   | U    | Patch creation suppressed            | Not started |
-| PHY-38 | P0  | 3   | P    | Rollback then undo                   | Not started |
+| PHY-36 | P0  | 3   | P+S  | 10-change history, suppress change 3 | Passing     |
+| PHY-37 | P0  | 3   | U    | Patch creation suppressed            | Passing     |
+| PHY-38 | P0  | 3   | P    | Rollback then undo                   | Passing     |
 | PHY-39 | P0  | 3   | S    | Re-make input case from a run        | Not started |
 | PHY-40 | P1  | 3   | U    | Two-state comparison                 | Not started |
 | PHY-41 | P2  | 9   | S    | Comment and bookmark persistence     | Not started |
@@ -377,7 +377,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-08 | P1  | 9   | S    | Usability test, 5 new users                                                 | Not started |
 | UIX-09 | P0  | 5   | S    | Zone display size check                                                     | Not started |
 | UIX-10 | P1  | 9   | A    | Terminology audit                                                           | Not started |
-| UIX-11 | P0  | 3   | S    | History panel rollback                                                      | Not started |
+| UIX-11 | P0  | 3   | S    | History panel rollback                                                      | Passing     |
 | UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | Not started |
 | UIX-13 | P1  | 9   | S    | 20 sample command words                                                     | Not started |
 | UIX-14 | P2  | 9   | A    | Technical writer review                                                     | Not started |

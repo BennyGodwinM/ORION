@@ -112,6 +112,14 @@ history_files: object
 history_files.change_history: string
 history_files.run_history: string
 mesh: object
+mesh.built_from: object
+mesh.built_from.fingerprint: string
+mesh.built_from.inputs: object
+mesh.built_from.inputs.geometry: object
+mesh.built_from.inputs.geometry.domain: object
+mesh.built_from.inputs.geometry.domain.upstream_chords: float
+mesh.built_from.inputs.mesh_settings: object
+mesh.built_from.inputs.mesh_settings.base_cell_size: float
 mesh.disk_stamp: integer
 mesh.last_outcome: object
 mesh.last_outcome.cancelled: bool
@@ -194,6 +202,10 @@ mesh.mesh_settings.zones[].shape.Sphere.centre: array
 mesh.mesh_settings.zones[].shape.Sphere.centre[]: float
 mesh.mesh_settings.zones[].shape.Sphere.radius: float
 mesh.num_cores: integer
+mesh.out_of_date: object
+mesh.out_of_date.change_id: integer
+mesh.out_of_date.description: string
+mesh.out_of_date.how: string
 mesh.override_recorded: bool
 project: object
 project.name: string
