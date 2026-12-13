@@ -16535,3 +16535,252 @@ fn test_phy_28_project_file_without_a_study_matrix_loads() {
     WINDOW_SIZE.with(|s| s.set(SCREEN));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A project (parameters_app) whose case folder holds a case written by the real case writer
+/// from a started Case Setup wizard (an inlet, an outlet and a wall patch, 20 m/s inflow).
+fn study_run_app(label: &str) -> (PathBuf, OrionApp, egui::Context) {
+    let (dir, mut app, ctx) = parameters_app(label);
+    let case_dir = app.mesh.case_dir.clone();
+    // The mesher's case skeleton (controlDict, meshing dictionaries), then Case Setup's write.
+    let stl = geometry::stl::parse_bytes(closed_cube_stl().as_bytes()).unwrap();
+    meshing::case_writer::write_case(
+        &case_dir,
+        &stl,
+        meshing::case_writer::LengthUnit::Metre,
+        &geometry::domain::DomainBox {
+            upstream_chords: 2.0,
+            downstream_chords: 4.0,
+        },
+        &[],
+        &geometry::patch::PatchSet::default(),
+        [-1.0, 0.5, 0.5],
+        &meshing::resolution_defaults::default_settings(
+            &stl,
+            &geometry::patch::PatchSet::default(),
+        ),
+    )
+    .unwrap();
+    let patch = |name: &str, kind: &str| MeshPatch {
+        name: name.to_string(),
+        patch_type: Some(kind.to_string()),
+    };
+    app.case_setup.start(
+        SolverFamily::SteadyIncompressibleRans,
+        &[
+            patch("inlet", "patch"),
+            patch("outlet", "patch"),
+            patch("wing", "wall"),
+        ],
+    );
+    let w = &mut app.case_setup.wizard;
+    w.inlet_velocity_text = "20".to_string();
+    w.turbulence_intensity_text = "5".to_string();
+    w.turbulence_length_scale_text = "0.1".to_string();
+    w.kinematic_viscosity_text = "1.5e-5".to_string();
+    w.force_monitoring = true;
+    w.moment_centre_text = ["0", "0", "0"].map(str::to_string);
+    w.freestream_density_text = "1.2".to_string();
+    w.reference_length_text = "1".to_string();
+    w.reference_area_text = "0.2".to_string();
+    w.drag_direction_text = "(1, 0, 0)".to_string();
+    w.lift_direction_text = "(0, 0, 1)".to_string();
+    for role in &mut w.patch_roles {
+        role.role = Some(match role.patch_name.as_str() {
+            "inlet" => case_writer::wizard_state::PatchRole::Inlet,
+            "outlet" => case_writer::wizard_state::PatchRole::Outlet,
+            _ => case_writer::wizard_state::PatchRole::Wall,
+        });
+    }
+    let unit = app.geometry.length_units().map(Into::into);
+    assert!(
+        app.case_setup.wizard.all_errors(unit).is_empty(),
+        "{:?}",
+        app.case_setup.wizard.all_errors(unit)
+    );
+    case_writer::dict_writer::write_case(&case_dir, &app.case_setup.wizard, unit)
+        .expect("the case is written");
+    app.case_setup.solved = true;
+    (dir, app, ctx)
+}
+
+/// An alpha parameter varied over `values` (a full factorial of one factor).
+fn vary_alpha(app: &mut OrionApp, values: &str) {
+    add_parameter(app, "alpha", study::ParameterKind::Alpha, "0", "");
+    app.with_undo_snapshot(|app| {
+        let editor = &mut app.case_setup.study.matrix;
+        editor.set_kind(crate::screens::study_matrix::MatrixKind::FullFactorial);
+        editor
+            .factor_rows
+            .push(crate::screens::study_matrix::FactorRow {
+                parameter: "alpha".to_string(),
+                text: values.to_string(),
+            });
+        editor.sync();
+    });
+}
+
+/// Presses Run study and runs frames until the study's copy has ended.
+fn run_study_and_wait(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
+    let output = frames_until_visible(ctx, app, &["Run study"]);
+    click(ctx, app, &output, "Run study");
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while app.study_run.is_some() {
+        frame(ctx, app, vec![]);
+        assert!(std::time::Instant::now() < deadline, "the study copy hung");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    frame(ctx, app, vec![])
+}
+
+fn queue_names(app: &OrionApp) -> Vec<String> {
+    app.run_queue
+        .queue
+        .entries()
+        .into_iter()
+        .map(|e| e.name)
+        .collect()
+}
+
+/// PHY-29 — Given a case written by Case Setup and a study of 5 alpha values, When Run study is
+/// pressed, Then `<project>.study/` holds one case folder per case, each `study_case.json`
+/// records its label and alpha, and each case's 0/U holds the inflow rotated to that alpha.
+#[test]
+fn test_phy_29_run_study_makes_one_case_folder_per_case_recording_its_values() {
+    let (dir, mut app, ctx) = study_run_app("phy29-run-study");
+    vary_alpha(&mut app, "-4, 0, 4, 8, 12");
+    run_study_and_wait(&ctx, &mut app);
+    let study = dir.join("Study.study");
+    let mut folders: Vec<String> = std::fs::read_dir(&study)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    folders.sort();
+    assert_eq!(
+        folders,
+        ["case-001", "case-002", "case-003", "case-004", "case-005"]
+    );
+    for (i, alpha) in [-4.0f64, 0.0, 4.0, 8.0, 12.0].into_iter().enumerate() {
+        let case = study.join(format!("case-{:03}", i + 1));
+        let record: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(case.join("study_case.json")).unwrap()).unwrap();
+        assert_eq!(record["parameters"]["alpha"], alpha);
+        assert_eq!(record["case"], i + 1);
+        assert_eq!(
+            record["label"],
+            format!("alpha = {}", study::parameters::format_number(alpha))
+        );
+        let u = std::fs::read_to_string(case.join("0/U")).unwrap();
+        let line = u.lines().find(|l| l.contains("internalField")).unwrap();
+        let (x, z) = (
+            20.0 * alpha.to_radians().cos(),
+            20.0 * alpha.to_radians().sin(),
+        );
+        let numbers: Vec<f64> = line
+            .split(['(', ')', ' ', ';'])
+            .filter_map(|t| t.parse().ok())
+            .collect();
+        assert!(
+            (numbers[0] - x).abs() < 1e-4 && (numbers[2] - z).abs() < 1e-4,
+            "alpha {alpha}: {line}"
+        );
+    }
+    // The written case itself is untouched.
+    let base = std::fs::read_to_string(app.mesh.case_dir.join("0/U")).unwrap();
+    assert!(base.contains("(20 0 0)"), "{base}");
+}
+
+/// PHY-31 — Given the same study, When Run study is pressed, Then the run queue holds all 5
+/// cases, each named with its case folder and label, and the queue's folders are the study's.
+#[test]
+fn test_phy_31_run_study_queues_every_case() {
+    let (dir, mut app, ctx) = study_run_app("phy31-run-study");
+    vary_alpha(&mut app, "-4, 0, 4, 8, 12");
+    let output = run_study_and_wait(&ctx, &mut app);
+    assert_eq!(
+        queue_names(&app),
+        [
+            "case-001 (alpha = -4)",
+            "case-002 (alpha = 0)",
+            "case-003 (alpha = 4)",
+            "case-004 (alpha = 8)",
+            "case-005 (alpha = 12)",
+        ]
+    );
+    let entries = app.run_queue.queue.entries();
+    assert_eq!(entries[2].dir, dir.join("Study.study/case-003"));
+    assert!(
+        text_list(&output)
+            .iter()
+            .any(|t| t.starts_with("Queued 5 cases")),
+        "{:?}",
+        text_list(&output)
+    );
+}
+
+/// PHY-29 — Given a study that varies a flap deflection, When Case Setup shows the study matrix,
+/// Then Run study is disabled and the screen says which parameter is not bound to a case setting.
+#[test]
+fn test_phy_29_run_study_is_disabled_for_a_parameter_not_bound_to_a_case_setting() {
+    let (dir, mut app, ctx) = study_run_app("phy29-unbound");
+    three_parameters_and_factorial(&mut app, "0.3", "0, 4", "0, 20");
+    let output = frames_until_visible(&ctx, &mut app, &["Run study", "4 cases"]);
+    assert!(
+        text_list(&output).iter().any(|t| t.contains(
+            "Run study is not available: Parameter 'flap' is not bound to a case setting yet"
+        )),
+        "{:?}",
+        text_list(&output)
+    );
+    let output = click(&ctx, &mut app, &output, "Run study");
+    assert!(app.study_run.is_none());
+    assert!(!dir.join("Study.study").exists());
+    assert!(queue_names(&app).is_empty());
+    drop(output);
+}
+
+/// PHY-29 — Given no case written by Case Setup, When the study matrix shows, Then Run study is
+/// disabled and says a case must be written first.
+#[test]
+fn test_phy_29_run_study_is_disabled_without_a_written_case() {
+    let (dir, mut app, ctx) = parameters_app("phy29-no-case");
+    vary_alpha(&mut app, "0, 4");
+    let output = frames_until_visible(&ctx, &mut app, &["Run study", "2 cases"]);
+    assert!(
+        text_list(&output).iter().any(|t| t
+            .starts_with("Run study is not available: There is no case written from Case Setup")),
+        "{:?}",
+        text_list(&output)
+    );
+    click(&ctx, &mut app, &output, "Run study");
+    assert!(app.study_run.is_none() && !dir.join("Study.study").exists());
+}
+
+/// PHY-29 — Given a `<project>.study` folder that already exists, When Run study is pressed, Then
+/// nothing is written into it, nothing is queued, and the message says to move or rename it.
+#[test]
+fn test_phy_29_run_study_refuses_an_existing_study_folder_and_leaves_it_alone() {
+    let (dir, mut app, ctx) = study_run_app("phy29-existing");
+    vary_alpha(&mut app, "0, 4");
+    let study = dir.join("Study.study");
+    std::fs::create_dir_all(&study).unwrap();
+    std::fs::write(study.join("keep.txt"), "mine").unwrap();
+    let output = run_study_and_wait(&ctx, &mut app);
+    assert!(
+        text_list(&output)
+            .iter()
+            .any(|t| t.contains("'Study.study' already exists")
+                && t.contains("Move or rename 'Study.study'")),
+        "{:?}",
+        text_list(&output)
+    );
+    let names: Vec<_> = std::fs::read_dir(&study)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["keep.txt"]);
+    assert_eq!(
+        std::fs::read_to_string(study.join("keep.txt")).unwrap(),
+        "mine"
+    );
+    assert!(queue_names(&app).is_empty());
+}

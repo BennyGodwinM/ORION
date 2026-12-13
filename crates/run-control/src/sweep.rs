@@ -548,8 +548,9 @@ fn apply_flow_parameters(variant_dir: &Path, combination: &toml::Table) -> Resul
     Ok(())
 }
 
-/// Applies one combination's parameters to the case variant at `variant_dir`.
-fn apply_combination(variant_dir: &Path, combination: &toml::Table) -> Result<(), SweepError> {
+/// Applies one combination's parameters to the case variant at `variant_dir` (also used by the
+/// GUI's Run study, PHY-29, for the flow parameters of each study case).
+pub fn apply_combination(variant_dir: &Path, combination: &toml::Table) -> Result<(), SweepError> {
     apply_flow_parameters(variant_dir, combination)?;
     for (name, value) in combination {
         if is_flow_parameter(name) {

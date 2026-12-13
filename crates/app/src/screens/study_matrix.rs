@@ -18,6 +18,8 @@ pub const EMPTY_TEXT: &str =
 pub const ADD_FACTOR_LABEL: &str = "Add factor";
 pub const ADD_CASE_LABEL: &str = "Add case";
 pub const EXPORT_LABEL: &str = "Export cases (CSV)…";
+pub const RUN_LABEL: &str = crate::study_run::RUN_LABEL;
+pub const CANCEL_LABEL: &str = "Cancel study copy";
 /// The preview table shows at most this many cases.
 pub const PREVIEW_CAP: usize = 200;
 
@@ -198,6 +200,15 @@ pub struct StudyMatrixEditor {
     pub export_request: bool,
     /// The last export's outcome: a success line or a problem with the next step.
     pub export_note: Option<Result<String, String>>,
+    /// PHY-29: why the app cannot run the study (no written case), set before each frame.
+    pub run_block: Option<String>,
+    /// The Run study button was pressed; the app makes the cases and queues them.
+    pub run_request: bool,
+    /// The study's copy is running: its progress (0 to 1) and line; Cancel was pressed.
+    pub run_progress: Option<(f32, String)>,
+    pub run_cancel: bool,
+    /// The last run's outcome: a success line or a problem with the next step.
+    pub run_note: Option<Result<String, String>>,
     cache: Option<(StudyMatrix, ParameterSet, Preview)>,
 }
 
@@ -499,6 +510,10 @@ impl StudyMatrixEditor {
 
     fn render_preview(&mut self, ui: &mut Ui, set: &ParameterSet, error: egui::Color32) {
         let mut export = false;
+        let mut run = false;
+        let mut cancel = false;
+        let app_block = self.run_block.clone();
+        let progress = self.run_progress.clone();
         match self.preview(set) {
             None => {}
             Some(Err(e)) => {
@@ -541,10 +556,57 @@ impl StudyMatrixEditor {
                 if cases.len() > PREVIEW_CAP {
                     ui.label(format!("… and {} more", cases.len() - PREVIEW_CAP));
                 }
+                // PHY-29 / PHY-31: Run study makes a case folder per case and queues them.
+                let blocker = if progress.is_some() {
+                    Some("The study's cases are being copied. Wait for it to finish.".to_string())
+                } else {
+                    app_block
+                        .clone()
+                        .or_else(|| crate::study_run::parameter_blocker(set, cases))
+                };
+                ui.horizontal(|ui| {
+                    let mut button = crate::widgets::skippable::add_enabled_skippable(
+                        ui,
+                        blocker.is_none(),
+                        egui::Button::new(RUN_LABEL),
+                    );
+                    if let Some(reason) = &blocker {
+                        button = button.on_disabled_hover_text(reason.as_str());
+                    }
+                    run = button.clicked();
+                });
+                if progress.is_none() {
+                    if let Some(reason) = &blocker {
+                        ui.label(format!("{RUN_LABEL} is not available: {reason}"));
+                    }
+                }
+                if let Some((fraction, line)) = &progress {
+                    ui.add(
+                        egui::ProgressBar::new(*fraction)
+                            .show_percentage()
+                            .text(line.as_str()),
+                    );
+                    cancel = ui.button(CANCEL_LABEL).clicked();
+                }
             }
         }
         if export {
             self.export_request = true;
+        }
+        if run {
+            self.run_request = true;
+        }
+        if cancel {
+            self.run_cancel = true;
+        }
+        match &self.run_note {
+            Some(Ok(s)) => {
+                ui.label(s.as_str());
+            }
+            Some(Err(e)) => {
+                ui.colored_label(error, e.as_str());
+            }
+            None => {}
         }
         match &self.export_note {
             Some(Ok(s)) => {

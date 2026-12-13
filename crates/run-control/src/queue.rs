@@ -121,16 +121,27 @@ impl RunQueue {
     }
 
     pub fn add_with_priority(&self, dir: PathBuf, priority: Priority) -> u64 {
+        self.add_entry(dir, priority, None)
+    }
+
+    /// Queues a case folder with Normal priority under `name` (a study case's label, PHY-31)
+    /// instead of the folder's own name.
+    pub fn add_with_name(&self, dir: PathBuf, name: String) -> u64 {
+        self.add_entry(dir, Priority::Normal, Some(name))
+    }
+
+    fn add_entry(&self, dir: PathBuf, priority: Priority, label: Option<String>) -> u64 {
         let mut inner = self.inner.lock().unwrap();
         inner.next_id += 1;
         let id = inner.next_id;
         // The folder's own name, split on either separator (a Windows path on any host).
-        let name = dir
-            .to_string_lossy() // path-ok: split down to the folder's own name
-            .rsplit(['\\', '/'])
-            .find(|part| !part.is_empty())
-            .unwrap_or("case")
-            .to_string();
+        let name = label.unwrap_or_else(|| {
+            dir.to_string_lossy() // path-ok: split down to the folder's own name
+                .rsplit(['\\', '/'])
+                .find(|part| !part.is_empty())
+                .unwrap_or("case")
+                .to_string()
+        });
         inner.entries.push(QueueEntry {
             id,
             dir,

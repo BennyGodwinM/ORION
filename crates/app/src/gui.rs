@@ -804,6 +804,8 @@ struct OrionApp {
     save_as_dialog: ReportPathPicker,
     /// BAS-01: the Save As copy running in the background, shown with its progress.
     save_as_job: Option<crate::save_as::CopyJob>,
+    /// PHY-29 / PHY-31: the study's case folders being copied (Run study).
+    study_run: Option<crate::study_run::StudyRun>,
     /// Set when the switch confirmation is cancelled: the restored banner's action takes focus.
     refocus_project_banner: bool,
     /// Issue #57: the last Undo/Redo refusal put in `project_banner`, so the next successful
@@ -1267,6 +1269,7 @@ impl OrionApp {
             discard_on_leave: false,
             save_as_dialog: Box::new(save_as_dialog),
             save_as_job: None,
+            study_run: None,
             switch_confirm_banner: None,
             refocus_project_banner: false,
             undo_refusal: None,
@@ -3596,6 +3599,7 @@ impl OrionApp {
         self.render_close_confirm(ctx);
         self.render_unsaved_confirm(ctx);
         self.poll_save_as();
+        self.poll_study_run();
         self.render_save_as_progress(ctx);
         if self.close_after_stop && !self.run_monitoring.is_running() {
             self.close_after_stop = false;
@@ -4618,13 +4622,173 @@ impl OrionApp {
         self.case_setup.study.render(ui);
         ui.add_space(8.0);
         let study = &mut self.case_setup.study;
+        study.matrix.run_block = crate::study_run::case_blocker(&self.mesh.case_dir);
+        study.matrix.run_progress = self.study_run.as_ref().map(|run| {
+            let (copied, total) = run.job.bytes();
+            (
+                run.job.progress(),
+                format!(
+                    "Copying {} study cases: {:.1} of {:.1} MB",
+                    run.cases.len(),
+                    copied as f64 / 1e6,
+                    total as f64 / 1e6
+                ),
+            )
+        });
         study.matrix.render(ui, &study.set);
+        if self.study_run.is_some() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        if std::mem::take(&mut study.matrix.run_cancel) {
+            if let Some(run) = &self.study_run {
+                run.job.cancel();
+            }
+        }
+        if std::mem::take(&mut self.case_setup.study.matrix.run_request) {
+            self.start_study_run();
+        }
+        let study = &mut self.case_setup.study;
         // PHY-28: Export cases (CSV)… asks where to save, then writes the preview table.
         if std::mem::take(&mut study.matrix.export_request) {
             if let Some(path) = (self.study_csv_dialog)("study-cases.csv") {
                 study.matrix.export_csv_to(&study.set, &path);
             }
         }
+    }
+
+    /// PHY-29 / PHY-31: Run study. Copies the written case once per study case into
+    /// `<project name>.study/case-NNN/` on a background thread (progress and Cancel on the
+    /// section), applies each case's flow settings and records its values; `poll_study_run`
+    /// then queues the cases. A study folder that already exists is never written into.
+    fn start_study_run(&mut self) {
+        if self.study_run.is_some() {
+            return;
+        }
+        let study = &mut self.case_setup.study;
+        let set = study.set.clone();
+        let note = |m: &mut crate::screens::study_matrix::StudyMatrixEditor, e: String| {
+            tracing::warn!("run study refused: {e}");
+            m.run_note = Some(Err(e));
+        };
+        let Some(Ok(cases)) = study.matrix.preview(&set).cloned() else {
+            note(
+                &mut study.matrix,
+                "The study matrix has no valid cases. Fix the study matrix, then press Run \
+                 study again."
+                    .to_string(),
+            );
+            return;
+        };
+        let (project_dir, name) = self.project_dir_and_name();
+        let dir = crate::study_run::study_dir(&project_dir, &name);
+        let folder = format!("{name}.study");
+        let study = &mut self.case_setup.study;
+        if let Some(reason) = crate::study_run::case_blocker(&self.mesh.case_dir)
+            .or_else(|| crate::study_run::parameter_blocker(&set, &cases))
+        {
+            note(&mut study.matrix, reason);
+            return;
+        }
+        let planned = match crate::study_run::plan(&dir, &set, &cases) {
+            Ok(p) => p,
+            Err(e) => {
+                note(&mut study.matrix, e);
+                return;
+            }
+        };
+        if dir.exists() {
+            note(
+                &mut study.matrix,
+                format!(
+                    "The folder '{folder}' already exists in the project folder, so the study \
+                     was not written. Move or rename '{folder}', then press Run study again."
+                ),
+            );
+            return;
+        }
+        if let Err(e) = std::fs::create_dir(&dir) {
+            note(
+                &mut study.matrix,
+                format!(
+                    "Could not create the folder '{folder}' ({e}). Check the project folder is \
+                     writable, then press Run study again."
+                ),
+            );
+            return;
+        }
+        study.matrix.run_note = None;
+        let items = crate::study_run::copy_items(&self.mesh.case_dir, &planned);
+        let finish: Vec<_> = planned
+            .iter()
+            .map(|p| (p.dir.clone(), p.combination.clone(), p.record.clone()))
+            .collect();
+        let queued = planned
+            .iter()
+            .map(|p| (p.dir.clone(), format!("{} ({})", p.folder, p.label)))
+            .collect();
+        let wake = self.wake_ctx.clone();
+        tracing::info!("run study: copying {} cases", cases.len());
+        self.study_run = Some(crate::study_run::StudyRun {
+            job: crate::save_as::CopyJob::start_then(
+                project_dir,
+                name,
+                items,
+                Box::new(move || crate::study_run::finish_cases(&finish)),
+                move || {
+                    if let Some(ctx) = &wake {
+                        ctx.request_repaint();
+                    }
+                },
+            ),
+            dir,
+            cases: queued,
+        });
+    }
+
+    /// PHY-31: when the study's copy has ended, queues every case under its label, or removes
+    /// the study folder it made after a cancel or a failure.
+    fn poll_study_run(&mut self) {
+        let Some(outcome) = self.study_run.as_ref().and_then(|run| run.job.poll()) else {
+            return;
+        };
+        let run = self.study_run.take().expect("polled above");
+        let matrix = &mut self.case_setup.study.matrix;
+        let folder = run
+            .dir
+            .file_name()
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        matrix.run_note = Some(match outcome {
+            crate::save_as::CopyOutcome::Done => {
+                for (dir, label) in &run.cases {
+                    self.run_queue
+                        .queue
+                        .add_with_name(dir.clone(), label.clone());
+                }
+                tracing::info!("run study: {} cases queued", run.cases.len());
+                Ok(format!(
+                    "Queued {} from '{folder}'. Open Run & Monitoring and press Run queue to run \
+                     them.",
+                    crate::screens::study_matrix::cases_text(run.cases.len())
+                ))
+            }
+            crate::save_as::CopyOutcome::Cancelled => {
+                let _ = std::fs::remove_dir_all(&run.dir);
+                Err(format!(
+                    "The study was cancelled and '{folder}' was removed. Press Run study to \
+                     start it again."
+                ))
+            }
+            crate::save_as::CopyOutcome::Failed(problem) => {
+                let _ = std::fs::remove_dir_all(&run.dir);
+                tracing::error!("run study failed: {problem}");
+                Err(format!(
+                    "The study could not be made: {problem}. '{folder}' was removed. Check the \
+                     case from Case Setup and the free disk space, then press Run study again."
+                ))
+            }
+        });
     }
 
     /// MIL-05: what Case Setup and the mesh's patches say, for the assumptions register. The
