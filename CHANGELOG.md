@@ -17,6 +17,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- `INTERFACE-CONTRACT.md`: what ORION must implement for sibling tools, with reasons, source contract versions and priorities. Maintained by the interface-contracts project; documentation only.
 - UIX-36: pick in the Geometry and Mesh 3D views in six modes (point, edge, face, cell,
   part, box region), with the selection highlighted on the frame of the click; a "Pick"
   button beside every entity input (material point, refinement boxes, transform pivot and
