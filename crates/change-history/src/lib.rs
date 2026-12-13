@@ -43,6 +43,10 @@ pub mod category {
     pub const MATERIAL_POINT: &str = "material_point";
     pub const MESH_SETTING: &str = "mesh_setting";
     pub const CORE_COUNT: &str = "core_count";
+    /// PHY-35: a study parameter (added, removed, or an attribute changed).
+    pub const PARAMETER: &str = "parameter";
+    /// PHY-35: the study matrix (its type, a factor, an explicit case).
+    pub const STUDY_MATRIX: &str = "study_matrix";
 }
 
 /// The kind every field-level edit carries — the only kind that can be suppressed (a legacy

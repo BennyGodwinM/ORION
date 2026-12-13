@@ -16129,6 +16129,182 @@ fn add_parameter(
     });
 }
 
+fn history_rows(dir: &Path) -> Vec<(String, String, String)> {
+    change_history::ChangeLog::load(dir, "Study")
+        .unwrap()
+        .entries()
+        .iter()
+        .filter(|e| e.kind == "project_edit")
+        .map(|e| {
+            (
+                e.field.clone().unwrap(),
+                e.old_value.clone().unwrap(),
+                e.new_value.clone().unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// PHY-35 — Given an open project, When a parameter is added, its value and range and expression
+/// edited and then removed in Case Setup, Then the change history holds each edit in order with
+/// its old and new text (with units), and no entry holds a path or JSON.
+#[test]
+fn test_phy_35_parameter_edits_are_recorded_in_the_change_history() {
+    use study::ParameterKind as K;
+    let (dir, mut app, _ctx) = parameters_app("phy35-params");
+    add_parameter(&mut app, "alpha", K::Alpha, "4", "");
+    app.with_undo_snapshot(|app| {
+        app.case_setup.study.edit("alpha", |p| p.value = 6.0);
+    });
+    app.with_undo_snapshot(|app| {
+        app.case_setup.study.edit("alpha", |p| p.max = 25.0);
+    });
+    add_parameter(&mut app, "trim", K::Flap, "0", "2 * alpha");
+    app.with_undo_snapshot(|app| {
+        app.case_setup.study.edit("trim", |p| p.expression = None);
+    });
+    app.with_undo_snapshot(|app| app.case_setup.study.remove("trim"));
+    app.with_undo_snapshot(|app| app.case_setup.study.remove("alpha"));
+    let rows = history_rows(&dir);
+    let s = |t: &str| t.to_string();
+    let row = |f: &str, o: String, n: String| (f.to_string(), o, n);
+    assert_eq!(
+        rows,
+        vec![
+            row(
+                "Parameter alpha",
+                s("(none)"),
+                s("Angle of attack (alpha) = 4 deg, range -10 to 20 deg")
+            ),
+            row("Parameter alpha value", s("4 deg"), s("6 deg")),
+            row("Parameter alpha maximum", s("20 deg"), s("25 deg")),
+            row(
+                "Parameter trim",
+                s("(none)"),
+                s("Flap deflection = 0 deg, range -30 to 30 deg, set by 2 * alpha")
+            ),
+            row("Parameter trim expression", s("2 * alpha"), s("(none)")),
+            row(
+                "Parameter trim",
+                s("Flap deflection = 0 deg, range -30 to 30 deg"),
+                s("(none)")
+            ),
+            row(
+                "Parameter alpha",
+                s("Angle of attack (alpha) = 6 deg, range -10 to 25 deg"),
+                s("(none)")
+            ),
+        ]
+    );
+    let log = change_history::ChangeLog::load(&dir, "Study").unwrap();
+    for e in log.entries() {
+        assert_eq!(e.category.as_deref(), Some("parameter"), "{e:?}");
+        assert!(e.snapshot.is_some(), "{e:?}");
+        for text in [&e.old_value, &e.new_value, &Some(e.description.clone())] {
+            let text = text.as_deref().unwrap();
+            assert!(
+                !text.contains('/') && !text.contains('\\') && !text.contains('{'),
+                "{text}"
+            );
+        }
+    }
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PHY-35 — Given a study matrix, When its type, factors and explicit cases are edited, Then each
+/// edit is in the change history with old and new text, a category and a snapshot.
+#[test]
+fn test_phy_35_study_matrix_edits_are_recorded_in_the_change_history() {
+    use crate::screens::study_matrix::MatrixKind;
+    let (dir, mut app, _ctx) = parameters_app("phy35-matrix");
+    three_parameters_and_factorial(&mut app, "0.2, 0.3", "0, 4", "0, 20");
+    let before = history_rows(&dir).len();
+    app.with_undo_snapshot(|app| {
+        app.case_setup.study.matrix.factor_rows[1].text = "0, 4, 8".to_string();
+        app.case_setup.study.matrix.sync();
+    });
+    app.with_undo_snapshot(|app| app.case_setup.study.matrix.remove_factor(2));
+    app.with_undo_snapshot(|app| app.case_setup.study.matrix.set_kind(MatrixKind::OneAtATime));
+    app.with_undo_snapshot(|app| app.case_setup.study.matrix.set_kind(MatrixKind::Explicit));
+    app.with_undo_snapshot(|app| {
+        app.case_setup.study.matrix.add_case();
+        app.case_setup.study.matrix.case_rows[0] = "alpha=4, flap=20".to_string();
+        app.case_setup.study.matrix.sync();
+    });
+    let rows = history_rows(&dir);
+    let new_rows: Vec<_> = rows[before..].to_vec();
+    let s = |t: &str| t.to_string();
+    assert!(
+        new_rows.contains(&(s("Study factor alpha"), s("0, 4 deg"), s("0, 4, 8 deg"))),
+        "{new_rows:?}"
+    );
+    assert!(new_rows.contains(&(s("Study factor flap"), s("0, 20 deg"), s("(none)"))));
+    assert!(new_rows.contains(&(
+        s("Study matrix type"),
+        s("Full factorial"),
+        s("One factor at a time")
+    )));
+    assert!(new_rows.contains(&(
+        s("Study matrix type"),
+        s("One factor at a time"),
+        s("(none)")
+    )));
+    assert!(new_rows.contains(&(
+        s("Study matrix type"),
+        s("(none)"),
+        s("Explicit list of cases")
+    )));
+    assert!(
+        new_rows.iter().any(|(f, o, n)| f == "Study case 1"
+            && o == "(none)"
+            && n == "alpha = 4 deg, flap = 20 deg"),
+        "{new_rows:?}"
+    );
+    let log = change_history::ChangeLog::load(&dir, "Study").unwrap();
+    assert!(log
+        .entries()
+        .iter()
+        .filter(|e| e.field.as_deref().is_some_and(|f| f.starts_with("Study ")))
+        .all(|e| e.category.as_deref() == Some("study_matrix") && e.snapshot.is_some()));
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PHY-35 — Given a parameter whose value was edited, When the edit is suppressed from History &
+/// Trust, Then the case is rebuilt with the earlier value and the parameter otherwise kept; and
+/// when the parameter's own addition is suppressed, the value edit that depends on it goes too.
+#[test]
+fn test_phy_35_suppressing_a_parameter_edit_rebuilds_the_parameters() {
+    use change_history::Suppressibility;
+    use study::ParameterKind as K;
+    let (dir, mut app, _ctx) = parameters_app("phy35-suppress");
+    add_parameter(&mut app, "alpha", K::Alpha, "4", "");
+    app.with_undo_snapshot(|app| {
+        app.case_setup.study.edit("alpha", |p| p.value = 6.0);
+    });
+    let log = change_history::ChangeLog::load(&dir, "Study").unwrap();
+    assert_eq!(log.len(), 2);
+    assert_eq!(log.suppressibility(2, None), Suppressibility::Can);
+    let live = app.current_project_state();
+    let mut snap = crate::case_snapshots::Snapshotter::open(&dir, "Study").unwrap();
+    let rebuilt = snap.without_change(&log, 2, &live).unwrap();
+    assert_eq!(rebuilt.parameters.get("alpha").unwrap().value, 4.0);
+    // The addition cannot be left out while the value edit stands.
+    assert!(
+        matches!(log.suppressibility(1, None), Suppressibility::Cannot(why) if why.contains("depend")),
+    );
+    // Rolling back to change 1 returns the value to 4.
+    assert_eq!(log.can_roll_back_to(1, None), Ok(()));
+    let at_one = snap.state_of(1).unwrap();
+    assert_eq!(
+        at_one.pointer("/study/parameters/parameters/0/value"),
+        Some(&serde_json::json!(4.0))
+    );
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PHY-24 — Given 10 parameters of mixed types, When Case Setup shows them, Then each row paints
 /// its unit and its range; When the project is saved and loaded, Then the parameters are equal.
 #[test]

@@ -258,6 +258,11 @@ pub fn classify(field: &str) -> (&'static str, &'static [&'static str]) {
             &["mesh_settings.layers.min_thickness"],
         ),
         "Core count" => (category::CORE_COUNT, &[]),
+        f if f.starts_with("Parameter ") => (category::PARAMETER, &["study.parameters"]),
+        "Study matrix type" => (category::STUDY_MATRIX, &["study.matrix"]),
+        f if f.starts_with("Study factor ") || f.starts_with("Study case ") => {
+            (category::STUDY_MATRIX, &["study.matrix"])
+        }
         f if f.starts_with("Patch '") => (category::PATCH, &["geometry.patches"]),
         f if f.starts_with("Refinement box ") && f.ends_with(" level") => (
             category::MESH_SETTING,
@@ -438,6 +443,10 @@ impl Snapshotter {
                 "wizard": value(&state.case_setup.wizard),
                 "chord_m": state.case_setup.chord_m,
             },
+            "study": {
+                "parameters": value(&state.parameters),
+                "matrix": value(&state.study_matrix),
+            },
         }))
     }
 
@@ -502,6 +511,14 @@ impl Snapshotter {
         )?;
         state.case_setup.chord_m =
             part(case.get("chord_m").unwrap_or(&Value::Null), "chord length")?;
+        // PHY-35: a snapshot made before the study parameters were kept leaves them as they are.
+        if let Some(study) = inputs.get("study") {
+            state.parameters = part(
+                study.get("parameters").unwrap_or(&Value::Null),
+                "study parameters",
+            )?;
+            state.study_matrix = part(study.get("matrix").unwrap_or(&Value::Null), "study matrix")?;
+        }
         state
             .validate()
             .map_err(|e| bad(format!("a snapshot does not hold a valid case ({e})")))?;
@@ -643,8 +660,15 @@ impl Snapshotter {
         state: &ProjectState,
         number: u64,
     ) -> io::Result<Vec<Difference>> {
-        let ours = self.inputs(state)?;
-        Ok(value_differences(&ours, &self.state_of(number)?))
+        let mut ours = self.inputs(state)?;
+        let stored = self.state_of(number)?;
+        // A snapshot made before the study parameters were kept says nothing about them.
+        if stored.get("study").is_none() {
+            if let Some(o) = ours.as_object_mut() {
+                o.remove("study");
+            }
+        }
+        Ok(value_differences(&ours, &stored))
     }
 
     /// The case with change `id` left out, as if it had never been made (TOR-06-sbcGu8z and its
