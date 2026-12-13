@@ -682,7 +682,7 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-20.1 | Fields filled in each reference case definition | equal to 5 of 5 fields (source, citation, quantity, tolerance with unit, tolerance basis) | fields | A script reads every definition of the next phase on the day before it starts | \[ \] |
 | NUM-20.2 | Reference cases of the next phase without a definition | equal to 0 cases | cases | A script lists the propeller, ramp inlet, nozzle, store separation, and flexible flap cases and counts the missing ones | \[ \] |
 
-## 7. Integration, Verification, and Standards Checks (INT, VER, MIL)
+## 7. Integration, Verification, and Standards Checks (INT, VER, MIL, FAA)
 
 ### 7.1 Integration and Toolchain (INT)
 
@@ -785,9 +785,26 @@ In this section, a check marked with the word "published" uses the reference val
 | MIL-14.1 | Releases without a software version description | equal to 0 | releases | Release package audit | \[ \] |
 | MIL-15.1 | File-system writes outside the allowed folders | equal to 0 | writes | Standard-user pitzDaily run under a file-system monitor | \[ \] |
 
+### 7.4 FAA Certification Support (FAA)
+
+| Check | Quantity | Limit | Unit | Method | Done |
+| --- | --- | --- | --- | --- | --- |
+| FAA-01.1 | Outputs of a linked study missing the compliance link | equal to 0 | outputs | Record, V&V report, and evidence package | \[ \] |
+| FAA-02.1 | Runs outside the validated range shown with no extrapolated mark | equal to 0 | runs | Validation set Mach 0.2 to 0.6, run at Mach 0.8 | \[ \] |
+| FAA-02.2 | Runs inside the validated range shown with the mark | equal to 0 | runs | Same set, run at Mach 0.5 | \[ \] |
+| FAA-03.1 | Validation uncertainty error against a hand calculation | within 1 | percent | Reference data set with known parts | \[ \] |
+| FAA-04.1 | Report parts empty or left out | equal to 0 | parts | Report of a study with a compliance link | \[ \] |
+| FAA-05.1 | Distinct case-file hash sets over 10 writes | equal to 1 | sets | Write the pitzDaily case 10 times | \[ \] |
+| FAA-06.1 | Projects from an affected version opened with no warning | equal to 0 | projects | Test problem entry for version 0.1.0 | \[ \] |
+| FAA-07.1 | Changes in the release notes without a classification | equal to 0 | changes | Review of each release | \[ \] |
+| FAA-08.1 | Evidence-package files in a closed format | equal to 0 | files | Read with a text editor and ParaView | \[ \] |
+| FAA-09.1 | Listed functions without requirements, a test case, or a current result | equal to 0 | functions | Kit of the current release | \[ \] |
+| FAA-10.1 | Cases made from 6 corner points at 2 altitudes | equal to 12 | cases | Envelope template | \[ \] |
+| FAA-11.1 | Icing condition fields missing from a case record | equal to 0 | fields | Ice-accretion case | \[ \] |
+
 ## 8. Totals
 
-The specification has 379 requirements. This checklist breaks them into about 577 atomic checks, which is an average of 1.4 checks for each requirement. The count per section is below. The counts come from the row count of each table, not from a hand count of every row, so treat them as accurate to within one or two checks. A script shall repeat the count on each change to this document.
+The specification has 390 requirements. This checklist breaks them into about 589 atomic checks, which is an average of 1.4 checks for each requirement. The count per section is below. The counts come from the row count of each table, not from a hand count of every row, so treat them as accurate to within one or two checks. A script shall repeat the count on each change to this document.
 
 | Section | Requirements in the specification | Atomic checks |
 | --- | --- | --- |
@@ -807,7 +824,8 @@ The specification has 379 requirements. This checklist breaks them into about 57
 | INT | 24 | 30 |
 | VER | 24 | 39 |
 | MIL | 15 | 17 |
-| **Total** | **379** | **577** |
+| FAA | 11 | 12 |
+| **Total** | **390** | **589** |
 
 ### 8.1 Where the Checklist Is Weak
 
