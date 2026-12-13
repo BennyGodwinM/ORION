@@ -1,28 +1,38 @@
 [
  {
-  "title": "Publish project Gantt chart on GitHub Pages",
+  "title": "Rewrite README with status and schedule",
   "state": "working",
-  "updated": "2026-12-13T08:12:06Z"
+  "updated": "2026-12-13T09:13:45Z"
  },
  {
-  "title": "Update ORION repo description like ALDER",
-  "state": "blocked",
-  "updated": "2026-12-13T08:11:33Z"
+  "title": "Publish project Gantt chart on GitHub Pages",
+  "state": "working",
+  "updated": "2026-12-13T09:13:44Z"
+ },
+ {
+  "title": "Continue ORION roadmap overnight (part 2)",
+  "state": "working",
+  "updated": "2026-12-13T09:13:01Z"
  },
  {
   "title": "Advance ORION roadmap overnight",
-  "state": "working",
-  "updated": "2026-12-13T08:11:15Z"
+  "state": "done",
+  "updated": "2026-12-13T08:45:44Z"
+ },
+ {
+  "title": "Update ORION repo description like ALDER",
+  "state": "done",
+  "updated": "2026-12-13T08:33:38Z"
+ },
+ {
+  "title": "Integrate MIL-spec then FAA requirements",
+  "state": "done",
+  "updated": "2026-12-13T08:23:41Z"
  },
  {
   "title": "Maintain cross-project contracts file",
   "state": "review_ready",
   "updated": "2026-12-13T08:04:56Z"
- },
- {
-  "title": "Rewrite README with status and schedule",
-  "state": "done",
-  "updated": "2026-12-13T08:04:43Z"
  },
  {
   "title": "Design an ORION logo",
@@ -42,7 +52,7 @@
  {
   "title": "Check OpenFOAM tests without the PC",
   "state": "done",
-  "updated": "2026-12-13T06:41:21Z"
+  "updated": "2026-12-13T07:28:49Z"
  },
  {
   "title": "Verify develop on Windows",
@@ -58,15 +68,5 @@
   "title": "Build 3D view picking modes",
   "state": "done",
   "updated": "2026-12-13T00:19:25Z"
- },
- {
-  "title": "Finish remaining MVP requirements",
-  "state": "done",
-  "updated": "2026-12-12T23:46:31Z"
- },
- {
-  "title": "Check merge state of overnight PRs",
-  "state": "done",
-  "updated": "2026-12-11T14:58:57Z"
  }
 ]

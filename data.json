@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-13T08:12:24Z",
+ "generated": "2026-12-13T09:14:08Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "c42b6a6",
+ "develop_sha": "bbf21cf",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -838,10 +838,10 @@
     "l44GpCB",
     "KbcEj8T"
    ],
-   "status": "Not Started",
-   "owner": null,
+   "status": "Implemented",
+   "owner": "BennyGodwinM",
    "planned": "2026-11-23",
-   "implemented": null,
+   "implemented": "2026-12-13",
    "completed": null,
    "requirements": [
     "TOR-06-emazp5M",
@@ -871,7 +871,9 @@
    "issue": null,
    "prs": [
     186,
-    196
+    196,
+    241,
+    242
    ],
    "start": "2026-11-23",
    "end": null
@@ -906,17 +908,17 @@
    "phase": "3",
    "name": "Reliability, history, and queue",
    "p0": 16,
-   "p1": 10,
+   "p1": 12,
    "p2": 0,
-   "total": 26
+   "total": 28
   },
   {
    "phase": "4",
    "name": "Solver families",
    "p0": 19,
    "p1": 7,
-   "p2": 0,
-   "total": 26
+   "p2": 1,
+   "total": 27
   },
   {
    "phase": "5",
@@ -930,17 +932,17 @@
    "phase": "6",
    "name": "Studies and numerical trust",
    "p0": 20,
-   "p1": 17,
-   "p2": 3,
-   "total": 40
+   "p1": 27,
+   "p2": 4,
+   "total": 51
   },
   {
    "phase": "7",
    "name": "Visualization and post-processing",
    "p0": 17,
-   "p1": 22,
+   "p1": 24,
    "p2": 3,
-   "total": 42
+   "total": 44
   },
   {
    "phase": "8a",
@@ -954,24 +956,25 @@
    "phase": "8b",
    "name": "Hypersonic, moving bodies, coupling, specialist physics",
    "p0": 1,
-   "p1": 12,
-   "p2": 9,
-   "total": 22
+   "p1": 13,
+   "p2": 10,
+   "total": 24
   },
   {
    "phase": "9",
    "name": "Release hardening",
    "p0": 19,
-   "p1": 24,
-   "p2": 8,
-   "total": 51
+   "p1": 30,
+   "p2": 10,
+   "total": 59
   }
  ],
  "trace": {
-  "rows": 364,
+  "rows": 390,
   "status": {
-   "Not started": 362,
-   "Passing": 2
+   "Not started": 378,
+   "Passing": 10,
+   "In progress": 2
   },
   "families": {
    "ADV": {
@@ -987,6 +990,10 @@
     "P0": 12,
     "P1": 4
    },
+   "FAA": {
+    "P1": 8,
+    "P2": 3
+   },
    "GEO": {
     "P0": 11,
     "P1": 5,
@@ -996,6 +1003,10 @@
     "P0": 8,
     "P1": 11,
     "P2": 5
+   },
+   "MIL": {
+    "P1": 13,
+    "P2": 2
    },
    "MON": {
     "P0": 14,
@@ -3263,15 +3274,212 @@
    "title": "Add INTERFACE-CONTRACT.md (maintained by interface-contracts)",
    "url": "https://github.com/BennyGodwinM/ORION/pull/229",
    "created": "2026-12-13T08:09:31Z",
-   "merged": null,
-   "closed": null,
+   "merged": "2026-12-13T08:17:44Z",
+   "closed": "2026-12-13T08:17:45Z",
    "draft": false,
    "base": "main",
    "head": "claude/interface-contract-file",
    "author": "BennyGodwinM",
-   "state": "open",
+   "state": "merged",
    "kind": "mvp",
-   "landed": null
+   "landed": "main"
+  },
+  {
+   "number": 230,
+   "title": "CFD polar export: orion export-polar (CSV, JSON, AVIDES aero_cfd)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/230",
+   "created": "2026-12-13T08:19:47Z",
+   "merged": "2026-12-13T08:20:00Z",
+   "closed": "2026-12-13T08:20:01Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-3uae40",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 231,
+   "title": "docs(requirements): add military standards alignment requirements (MIL-01 to MIL-15)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/231",
+   "created": "2026-12-13T08:21:22Z",
+   "merged": "2026-12-13T08:21:35Z",
+   "closed": "2026-12-13T08:21:35Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-6ax1d2",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 232,
+   "title": "docs(requirements): add FAA certification support requirements (FAA-01 to FAA-11)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/232",
+   "created": "2026-12-13T08:22:57Z",
+   "merged": "2026-12-13T08:23:04Z",
+   "closed": "2026-12-13T08:23:05Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-6ax1d2",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 233,
+   "title": "PHY-18: scheme presets (Robust, Balanced, Accurate) in Case Setup",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/233",
+   "created": "2026-12-13T08:24:28Z",
+   "merged": "2026-12-13T08:24:35Z",
+   "closed": "2026-12-13T08:24:36Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-3uae40",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 234,
+   "title": "Add managed interface-contracts file",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/234",
+   "created": "2026-12-13T08:27:21Z",
+   "merged": "2026-12-13T08:35:05Z",
+   "closed": "2026-12-13T08:35:05Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-bbnqzm",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 235,
+   "title": "PHY-15: standard-atmosphere flow-condition calculator in Case Setup",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/235",
+   "created": "2026-12-13T08:28:33Z",
+   "merged": "2026-12-13T08:28:40Z",
+   "closed": "2026-12-13T08:28:40Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-3uae40",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 236,
+   "title": "FAA-05: golden tests for byte-identical case writes",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/236",
+   "created": "2026-12-13T08:30:01Z",
+   "merged": "2026-12-13T08:30:08Z",
+   "closed": "2026-12-13T08:30:08Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-3uae40",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 237,
+   "title": "MIL-03: configuration identity on exported reports and polar files",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/237",
+   "created": "2026-12-13T08:34:48Z",
+   "merged": "2026-12-13T08:34:54Z",
+   "closed": "2026-12-13T08:34:54Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-3uae40",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 238,
+   "title": "NUM-01/02: end-of-run convergence report with iterative error estimate",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/238",
+   "created": "2026-12-13T08:39:00Z",
+   "merged": "2026-12-13T08:39:08Z",
+   "closed": "2026-12-13T08:39:08Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-3uae40",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 239,
+   "title": "Fix: fold the convergence report so Run History stays visible",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/239",
+   "created": "2026-12-13T08:44:32Z",
+   "merged": "2026-12-13T08:44:39Z",
+   "closed": "2026-12-13T08:44:39Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-3uae40",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 240,
+   "title": "Remove duplicate INTERFACE-CONTRACT.md",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/240",
+   "created": "2026-12-13T08:57:23Z",
+   "merged": "2026-12-13T08:58:39Z",
+   "closed": "2026-12-13T08:58:39Z",
+   "draft": false,
+   "base": "main",
+   "head": "claude/remove-duplicate-contract",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "main"
+  },
+  {
+   "number": 241,
+   "title": "Rollback engine: snapshot store, crash journal (epic czhzI0d part 1)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/241",
+   "created": "2026-12-13T09:00:22Z",
+   "merged": "2026-12-13T09:00:33Z",
+   "closed": "2026-12-13T09:00:34Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "czhzI0d",
+   "landed": "develop"
+  },
+  {
+   "number": 242,
+   "title": "Roll back, undo and suppress every kind of change (epic czhzI0d part 2)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/242",
+   "created": "2026-12-13T09:10:09Z",
+   "merged": "2026-12-13T09:10:18Z",
+   "closed": "2026-12-13T09:10:18Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-4c65v1",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "epic",
+   "epic": "czhzI0d",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -5518,7 +5726,7 @@
   "2026-11-23": 192,
   "2026-12-11": 99,
   "2026-12-12": 16,
-  "2026-12-13": 10
+  "2026-12-13": 34
  },
  "annotations": [
   {
@@ -5559,29 +5767,39 @@
  ],
  "threads": [
   {
-   "title": "Publish project Gantt chart on GitHub Pages",
+   "title": "Rewrite README with status and schedule",
    "state": "working",
-   "updated": "2026-12-13T08:12:06Z"
+   "updated": "2026-12-13T09:13:45Z"
   },
   {
-   "title": "Update ORION repo description like ALDER",
-   "state": "blocked",
-   "updated": "2026-12-13T08:11:33Z"
+   "title": "Publish project Gantt chart on GitHub Pages",
+   "state": "working",
+   "updated": "2026-12-13T09:13:44Z"
+  },
+  {
+   "title": "Continue ORION roadmap overnight (part 2)",
+   "state": "working",
+   "updated": "2026-12-13T09:13:01Z"
   },
   {
    "title": "Advance ORION roadmap overnight",
-   "state": "working",
-   "updated": "2026-12-13T08:11:15Z"
+   "state": "done",
+   "updated": "2026-12-13T08:45:44Z"
+  },
+  {
+   "title": "Update ORION repo description like ALDER",
+   "state": "done",
+   "updated": "2026-12-13T08:33:38Z"
+  },
+  {
+   "title": "Integrate MIL-spec then FAA requirements",
+   "state": "done",
+   "updated": "2026-12-13T08:23:41Z"
   },
   {
    "title": "Maintain cross-project contracts file",
    "state": "review_ready",
    "updated": "2026-12-13T08:04:56Z"
-  },
-  {
-   "title": "Rewrite README with status and schedule",
-   "state": "done",
-   "updated": "2026-12-13T08:04:43Z"
   },
   {
    "title": "Design an ORION logo",
@@ -5601,7 +5819,7 @@
   {
    "title": "Check OpenFOAM tests without the PC",
    "state": "done",
-   "updated": "2026-12-13T06:41:21Z"
+   "updated": "2026-12-13T07:28:49Z"
   },
   {
    "title": "Verify develop on Windows",
@@ -5617,16 +5835,6 @@
    "title": "Build 3D view picking modes",
    "state": "done",
    "updated": "2026-12-13T00:19:25Z"
-  },
-  {
-   "title": "Finish remaining MVP requirements",
-   "state": "done",
-   "updated": "2026-12-12T23:46:31Z"
-  },
-  {
-   "title": "Check merge state of overnight PRs",
-   "state": "done",
-   "updated": "2026-12-11T14:58:57Z"
   }
  ]
 }
