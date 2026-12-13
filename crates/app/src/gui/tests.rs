@@ -5852,7 +5852,8 @@ fn test_tor_05_qfryven_field_selector_lists_derived_fields_matching_analytic_val
     );
     let output = open_s05(&ctx, &mut app, &[FIELD_SELECTOR_LABEL, ADD_CUT_PLANE_LABEL]);
 
-    // When the user opens the field selector: exactly these five, in this order.
+    // When the user opens the field selector: exactly these six, in this order (PST-06 added
+    // Mach number).
     let field_label = rect_of(&output, FIELD_SELECTOR_LABEL);
     let button = texts(&output)
         .into_iter()
@@ -5871,6 +5872,7 @@ fn test_tor_05_qfryven_field_selector_lists_derived_fields_matching_analytic_val
     assert_eq!(
         listed,
         vec![
+            "Mach number",
             "Total pressure",
             "Vorticity",
             "Q-criterion",
