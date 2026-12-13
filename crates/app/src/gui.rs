@@ -3651,6 +3651,7 @@ impl OrionApp {
                 app.mesh.render_override_dialog(ctx, &dir, &name);
             }
             app.run_monitoring.render_delete_confirm(ctx);
+            app.run_monitoring.render_storage_confirm(ctx);
             if active_tab == 2 {
                 let case_dir = app.mesh.case_dir.clone();
                 app.case_setup.render_overwrite_confirm(ctx, &case_dir);
@@ -4530,6 +4531,8 @@ impl OrionApp {
     /// Empty and Populated states. The tab itself is gated behind `self.case_setup.solved`.
     fn render_run_monitoring(&mut self, ui: &mut egui::Ui) {
         let mut history_action = None;
+        // REL-16: the stored times shown are those of the open project's case.
+        self.run_monitoring.project_case_dir = Some(self.mesh.case_dir.clone());
         // Epic czhzI0d (TOR-06-7j3FtMm / TOR-06-CGM1u0g): the out-of-date-mesh text.
         self.drop_stale_out_of_date_refusal();
         crate::widgets::out_of_date_notice::show(ui, self.mesh.out_of_date.as_ref());
