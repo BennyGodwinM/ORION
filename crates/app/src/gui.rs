@@ -882,6 +882,8 @@ struct OrionApp {
     report_save_dialog: ReportPathPicker,
     /// PHY-28: asks where to save the study's cases table (CSV); tests return a path directly.
     study_csv_dialog: ReportPathPicker,
+    /// INT-13: the native Open dialog for another study's results table.
+    study_csv_open_dialog: ReportPathPicker,
     /// PRJ-07: asks where to export the case — given the default folder name, returns the new
     /// folder to create (a native folder picker; tests substitute a scratch folder).
     case_export_dialog: ReportPathPicker,
@@ -1007,6 +1009,14 @@ fn save_cases_csv_dialog(default_name: &str) -> Option<PathBuf> {
         .set_file_name(default_name)
         .add_filter("CSV (comma-separated values)", &["csv"])
         .save_file()
+}
+
+/// INT-13: the native Open dialog for another study's exported results table.
+fn open_study_csv_dialog(title: &str) -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .set_title(title)
+        .add_filter("CSV (comma-separated values)", &["csv"])
+        .pick_file()
 }
 
 /// TOR-01-vMMxqON (docking half): the model tree / 3D viewport / properties / log panel
@@ -1323,6 +1333,7 @@ impl OrionApp {
             post_processing_entered: false,
             report_save_dialog: Box::new(save_report_dialog),
             study_csv_dialog: Box::new(save_cases_csv_dialog),
+            study_csv_open_dialog: Box::new(open_study_csv_dialog),
             marking: Default::default(),
             versions: Default::default(),
             case_export_dialog: Box::new(export_case_dialog),
@@ -4703,6 +4714,16 @@ impl OrionApp {
         if std::mem::take(&mut self.study_results.export_request) {
             if let Some(path) = (self.study_csv_dialog)("study-results.csv") {
                 self.study_results.export_csv_to(&path);
+            }
+        }
+        // INT-13: Merge with another study (CSV)… asks for the other table, then where to save.
+        if std::mem::take(&mut self.study_results.merge_request) {
+            if let Some(other) =
+                (self.study_csv_open_dialog)("Choose another study's results table")
+            {
+                if let Some(out) = (self.study_csv_dialog)("study-results-merged.csv") {
+                    self.study_results.merge_csv_to(&name, &other, &out);
+                }
             }
         }
     }

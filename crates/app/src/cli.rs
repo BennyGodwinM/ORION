@@ -144,6 +144,25 @@ pub enum Command {
         #[arg(long, value_name = "DIR")]
         out: std::path::PathBuf,
     },
+    /// INT-13: merge two studies' results tables (Study results' Export results (CSV)) into one
+    /// table with no duplicate rows, written to OUT.
+    ///
+    /// The merged table has a `study` column first (each table's file name without `.csv`; a
+    /// merged table keeps its rows' names, so it can be merged again), then every parameter and
+    /// coefficient column of either table. Rows with the same value for every parameter are
+    /// duplicates: one is kept, a finished row (`status` ok) over one without, otherwise
+    /// SECOND's (taken as the newer study). Exit 0 when OUT was written, 1 when a table cannot
+    /// be read or OUT cannot be written (nothing is written), 2 for an invalid invocation.
+    /// stdout gets the one-line outcome.
+    MergeStudies {
+        /// The first (older) study's results CSV.
+        first: std::path::PathBuf,
+        /// The second (newer) study's results CSV.
+        second: std::path::PathBuf,
+        /// The merged table's file.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+    },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
     #[command(hide = true)]
@@ -394,6 +413,32 @@ pub fn polar_case_dirs(paths: &[std::path::PathBuf]) -> Vec<std::path::PathBuf> 
         out.extend(subs);
     }
     out
+}
+
+/// INT-13: `orion merge-studies` — see `Command::MergeStudies`.
+pub fn merge_studies(
+    first: &std::path::Path,
+    second: &std::path::Path,
+    out: &std::path::Path,
+) -> i32 {
+    let merged = match crate::study_merge::merge_files(first, second) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let name = out
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let csv = crate::study_merge::table_csv(&merged.table);
+    if let Err(e) = project_store::atomic_write::atomic_write(out, csv.as_bytes()) {
+        eprintln!("Error: could not write {name} ({e}). Choose a folder you can write to.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    println!("{}", crate::study_merge::outcome_text(&merged, &name));
+    EXIT_SUCCESS
 }
 
 /// ORN-C-005: `orion export-polar` — see `Command::ExportPolar`.

@@ -15,6 +15,8 @@ pub const EMPTY_TEXT: &str = "No study results yet. Press Run study above, run t
 pub const LOADING_TEXT: &str = "Reading the study's results…";
 pub const REFRESH_LABEL: &str = "Refresh";
 pub const EXPORT_LABEL: &str = "Export results (CSV)…";
+/// INT-13: merges this study's table with another study's exported table into a new file.
+pub const MERGE_LABEL: &str = "Merge with another study (CSV)…";
 /// PHY-34: what an out-of-date case's row says after its folder name.
 pub const OUT_OF_DATE: &str = "out of date";
 
@@ -83,6 +85,8 @@ pub struct StudyResultsView {
     pub y: String,
     /// Set when Export results is pressed; the app asks where to save.
     pub export_request: bool,
+    /// INT-13: Merge with another study (CSV)… was pressed (the GUI asks for the files).
+    pub merge_request: bool,
     pub export_note: Option<Result<String, String>>,
     /// PHY-34: the case Case Setup writes (the study's base), whose inputs each case is
     /// compared with to find the out-of-date ones. Set by the app each frame.
@@ -260,6 +264,71 @@ impl StudyResultsView {
         });
     }
 
+    /// INT-13: merges this study's table (named `this_name` in the `study` column) with the
+    /// exported table at `other` (the newer study) and writes the merged table to `out`, with a
+    /// note saying what happened.
+    pub fn merge_csv_to(&mut self, this_name: &str, other: &Path, out: &Path) {
+        use crate::study_merge;
+        let name = |p: &Path| {
+            p.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        };
+        let ResultsState::Populated(r) = &self.state else {
+            self.export_note = Some(Err(
+                "There are no study results to merge. Press Refresh first.".into(),
+            ));
+            return;
+        };
+        let this = match study_merge::parse_table(&results_csv(r)) {
+            Ok(t) => t,
+            Err(e) => {
+                self.export_note = Some(Err(format!("Could not read this study's table: {e}.")));
+                return;
+            }
+        };
+        let other_table = std::fs::read_to_string(other)
+            .map_err(|e| {
+                format!(
+                    "Could not read {} ({e}). Choose a CSV file you can open.",
+                    name(other)
+                )
+            })
+            .and_then(|text| {
+                study_merge::parse_table(&text).map_err(|e| {
+                    format!(
+                        "Could not merge {}: {e}. Choose a table made by {}.",
+                        name(other),
+                        EXPORT_LABEL.trim_end_matches('…')
+                    )
+                })
+            });
+        let other_table = match other_table {
+            Ok(t) => t,
+            Err(e) => {
+                self.export_note = Some(Err(e));
+                return;
+            }
+        };
+        let merged = study_merge::merge(
+            &this,
+            this_name,
+            &other_table,
+            &study_merge::study_name(other),
+        );
+        let csv = study_merge::table_csv(&merged.table);
+        self.export_note = Some(
+            match project_store::atomic_write::atomic_write(out, csv.as_bytes()) {
+                Ok(()) => Ok(study_merge::outcome_text(&merged, &name(out))),
+                Err(e) => Err(format!(
+                    "Could not write {} ({e}). Choose a folder you can write to, then merge \
+                     again.",
+                    name(out)
+                )),
+            },
+        );
+    }
+
     /// Draws the section; `dir` is the study folder (a press of Refresh reads it again).
     pub fn render(&mut self, ui: &mut Ui, dir: &Path) {
         egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
@@ -273,6 +342,7 @@ impl StudyResultsView {
         let error = ui.visuals().error_fg_color;
         let mut refresh = false;
         let mut export = false;
+        let mut merge = false;
         ui.horizontal(|ui| {
             refresh = ui
                 .button(REFRESH_LABEL)
@@ -280,6 +350,13 @@ impl StudyResultsView {
                 .clicked();
             if matches!(self.state, ResultsState::Populated(_)) {
                 export = ui.button(EXPORT_LABEL).clicked();
+                merge = ui
+                    .button(MERGE_LABEL)
+                    .on_hover_text(
+                        "Combine this study's table with another study's exported table into \
+                         one table with no duplicate rows",
+                    )
+                    .clicked();
             }
         });
         match &self.state {
@@ -314,6 +391,9 @@ impl StudyResultsView {
         }
         if export {
             self.export_request = true;
+        }
+        if merge {
+            self.merge_request = true;
         }
     }
 

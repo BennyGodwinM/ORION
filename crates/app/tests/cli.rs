@@ -1055,3 +1055,70 @@ fn test_tor_06_cgm1u0g_headless_run_is_refused_on_an_out_of_date_mesh() {
     assert!(!String::from_utf8_lossy(&output.stderr).contains("out of date"));
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+/// INT-13: `merge-studies` writes one table with no duplicate rows and prints the outcome (exit
+/// 0); a file that is not a results table is refused with exit 1 and nothing written; a missing
+/// `--out` is an invalid invocation (exit 2).
+#[test]
+fn test_int_13_merge_studies_writes_one_table() {
+    let dir = unique_temp_dir("merge-studies");
+    std::fs::create_dir_all(&dir).unwrap();
+    let a = dir.join("wing-a.csv");
+    let b = dir.join("wing-b.csv");
+    std::fs::write(
+        &a,
+        "case,settings,alpha,time,Cd,Cl,status\n\
+         case-001,alpha = 0,0,500,0.02,0.0,ok\n\
+         case-002,alpha = 4,4,500,0.022,0.45,ok\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &b,
+        "case,settings,alpha,time,Cd,Cl,status\n\
+         case-001,alpha = 4,4.0,600,0.0221,0.451,ok\n\
+         case-002,alpha = 8,8,600,0.03,0.88,ok\n",
+    )
+    .unwrap();
+    let out = dir.join("merged.csv");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("merge-studies")
+        .arg(&a)
+        .arg(&b)
+        .arg("--out")
+        .arg(&out)
+        .assert()
+        .code(0)
+        .stdout("Merged 3 rows into merged.csv; 1 duplicate row was left out.\n");
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert_eq!(
+        text,
+        "study,case,settings,alpha,time,Cd,Cl,status\n\
+         wing-a,case-001,alpha = 0,0,500,0.02,0.0,ok\n\
+         wing-b,case-001,alpha = 4,4.0,600,0.0221,0.451,ok\n\
+         wing-b,case-002,alpha = 8,8,600,0.03,0.88,ok\n"
+    );
+    let bad = dir.join("notes.csv");
+    std::fs::write(&bad, "hello\n").unwrap();
+    let out2 = dir.join("merged2.csv");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("merge-studies")
+        .arg(&a)
+        .arg(&bad)
+        .arg("--out")
+        .arg(&out2)
+        .assert()
+        .code(1)
+        .stdout("")
+        .stderr(predicates::str::contains("notes.csv"));
+    assert!(!out2.exists());
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("merge-studies")
+        .arg(&a)
+        .arg(&b)
+        .assert()
+        .code(2);
+    let _ = std::fs::remove_dir_all(&dir);
+}
