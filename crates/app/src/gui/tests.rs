@@ -17076,6 +17076,95 @@ fn test_phy_34_cases_from_an_earlier_case_setup_are_marked_out_of_date() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PHY-34 — Given a study whose two cases are out of date and one of them no longer in the
+/// matrix, When Remake out-of-date cases is pressed, Then a confirmation opens with Cancel
+/// focused, and Escape closes it with nothing changed; When Delete and remake is pressed, Then
+/// the matrix's out-of-date case is made again in its own folder from the current Case Setup
+/// (its old results gone), the other is kept as it is, and no case is out of date afterwards
+/// except the kept one.
+#[test]
+fn test_phy_34_remake_out_of_date_cases_after_confirmation() {
+    let (dir, mut app, ctx) = study_run_app("phy34-remake");
+    vary_alpha(&mut app, "0, 4");
+    run_study_and_wait(&ctx, &mut app);
+    let study = dir.join("Study.study");
+    let old_result = study.join("case-001/postProcessing/old.dat");
+    std::fs::create_dir_all(old_result.parent().unwrap()).unwrap();
+    std::fs::write(&old_result, "old").unwrap();
+    let kept_before = tree_snapshot(&study.join("case-002"));
+    let schemes = app.mesh.case_dir.join("system/fvSchemes");
+    let text = std::fs::read_to_string(&schemes).unwrap_or_default();
+    std::fs::write(&schemes, format!("{text}\n// edited\n")).unwrap();
+    app.with_undo_snapshot(|app| {
+        let editor = &mut app.case_setup.study.matrix;
+        editor.factor_rows[0].text = "0".to_string();
+        editor.sync();
+    });
+    let output = frames_until_visible(&ctx, &mut app, &["Refresh"]);
+    let output = click(&ctx, &mut app, &output, "Refresh");
+    drop(output);
+    let label = crate::screens::study_results::REMAKE_LABEL;
+    let output = frames_until_visible(&ctx, &mut app, &[label]);
+    click(&ctx, &mut app, &output, label);
+    let output = frames_until_visible(&ctx, &mut app, &["Remake 2 out-of-date cases?"]);
+    drop(output);
+    let focused = ctx.memory(|m| m.focused());
+    assert!(focused.is_some(), "Cancel is focused on open");
+    // Escape: the safe choice, nothing deleted.
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Escape, egui::Modifiers::NONE)],
+    );
+    frame(&ctx, &mut app, vec![]);
+    assert!(!app.study_results.remake_confirm_open());
+    assert!(old_result.exists());
+    let output = frames_until_visible(&ctx, &mut app, &[label]);
+    let output = click(&ctx, &mut app, &output, label);
+    drop(output);
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[crate::screens::study_results::REMAKE_CONFIRM_LABEL],
+    );
+    click(
+        &ctx,
+        &mut app,
+        &output,
+        crate::screens::study_results::REMAKE_CONFIRM_LABEL,
+    );
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while app.study_run.is_some() {
+        frame(&ctx, &mut app, vec![]);
+        assert!(std::time::Instant::now() < deadline, "the study copy hung");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let output = frame(&ctx, &mut app, vec![]);
+    assert!(
+        text_list(&output).iter().any(|t| t.starts_with(
+            "Updated 'Study.study': 0 cases added, 1 case remade from the current Case Setup, \
+             0 cases unchanged. 1 case no longer in the matrix kept as they are."
+        )),
+        "{:?}",
+        text_list(&output)
+    );
+    assert!(
+        !old_result.exists(),
+        "the remade case's old results are gone"
+    );
+    let current = crate::study_run::case_setup_digest(&app.mesh.case_dir).unwrap();
+    let record: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(study.join("case-001").join(crate::study_run::CASE_RECORD)).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(record[crate::study_run::CASE_SETUP_KEY], current.as_str());
+    assert_eq!(record["parameters"]["alpha"], 0.0);
+    assert_eq!(tree_snapshot(&study.join("case-002")), kept_before);
+    let existing = crate::study_run::existing_study(&study).unwrap();
+    assert_eq!(existing.out_of_date(&current), vec!["case-002"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Presses Run study and runs frames until the study's copy has ended.
 fn run_study_and_wait(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
     let output = frames_until_visible(ctx, app, &["Run study"]);

@@ -335,11 +335,15 @@ pub fn existing_study(study_dir: &Path) -> Option<ExistingStudy> {
 }
 
 /// PHY-34: what updating a study makes: the matrix's cases that no existing case has (all
-/// parameter values equal), numbered on from the highest case in use; how many existing cases
-/// match the matrix (left untouched); and how many existing cases the matrix no longer has
-/// (kept as they are).
+/// parameter values equal), numbered on from the highest case in use; the existing cases in
+/// `remake` (out of date) that the matrix still has, made again in their own folders; how many
+/// existing cases match the matrix (left untouched); and how many existing cases the matrix no
+/// longer has (kept as they are, even when asked to be remade).
 pub struct StudyUpdate {
+    /// Every case to make: the remade ones (in their own folders) and the added ones.
     pub new: Vec<PlannedCase>,
+    /// The folders of `new` that already exist and are made again (delete them first).
+    pub remade: Vec<String>,
     pub unchanged: usize,
     pub not_in_matrix: usize,
 }
@@ -349,17 +353,44 @@ pub fn plan_update(
     set: &ParameterSet,
     cases: &[StudyCase],
     existing: &ExistingStudy,
+    remake: &[String],
 ) -> Result<StudyUpdate, String> {
-    let has = |c: &StudyCase| existing.cases.iter().any(|(_, v)| *v == c.values);
+    let matching = |c: &StudyCase| {
+        existing
+            .cases
+            .iter()
+            .find(|(_, v)| *v == c.values)
+            .map(|(f, _)| f.clone())
+    };
     let mut new = Vec::new();
-    for (i, c) in cases.iter().filter(|c| !has(c)).enumerate() {
+    let mut remade = Vec::new();
+    let mut added = 0;
+    let mut unchanged = 0;
+    for c in cases {
+        let number = match matching(c) {
+            Some(folder) if remake.contains(&folder) => {
+                let Some(n) = case_number(&folder) else {
+                    unchanged += 1;
+                    continue;
+                };
+                remade.push(folder);
+                n
+            }
+            Some(_) => {
+                unchanged += 1;
+                continue;
+            }
+            None => {
+                added += 1;
+                existing.highest + added
+            }
+        };
         let renumbered = StudyCase {
-            number: existing.highest + 1 + i,
+            number,
             ..c.clone()
         };
         new.extend(plan(study_dir, set, std::slice::from_ref(&renumbered))?);
     }
-    let unchanged = cases.len() - new.len();
     let not_in_matrix = existing
         .cases
         .iter()
@@ -367,6 +398,7 @@ pub fn plan_update(
         .count();
     Ok(StudyUpdate {
         new,
+        remade,
         unchanged,
         not_in_matrix,
     })
