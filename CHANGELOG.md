@@ -17,6 +17,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- PHY-32: a Study results section in Case Setup, under the Study matrix: a plot of any
+  coefficient in the cases' force-coefficient files (CL, CD, CmRoll, …) against any study
+  parameter, one line per setting of the other varied parameters; a table of every case's last
+  complete row with the solver's own text; cases not run yet say so; Export results (CSV)….
 - NUM-01 / NUM-02: a Convergence report on Run & Monitoring once a run ends: each field's
   final residual against its residualControl target, each force coefficient's variation over
   the last 10 % of iterations against the tolerance, an estimated iterative error per

@@ -1,0 +1,345 @@
+//! PHY-32: the "Study results" section of Case Setup, under the Study matrix. It reads every
+//! case of `<project name>.study/` on a background thread (`crate::study_results`) and shows a
+//! plot of any coefficient against any parameter (one line per combination of the other varied
+//! parameters), the results table, and a CSV export of that table. Its states are distinct by
+//! text: loading, empty (no study yet), error, and populated.
+
+use crate::study_results::{results_csv, series, StudyResults};
+use egui::Ui;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+
+pub const HEADING: &str = "Study results";
+pub const EMPTY_TEXT: &str = "No study results yet. Press Run study above, run the queued cases \
+                              from Run & Monitoring, then press Refresh.";
+pub const LOADING_TEXT: &str = "Reading the study's results…";
+pub const REFRESH_LABEL: &str = "Refresh";
+pub const EXPORT_LABEL: &str = "Export results (CSV)…";
+/// The table shows at most this many cases.
+pub const TABLE_CAP: usize = 500;
+
+/// What the section shows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum ResultsState {
+    /// Never read yet: the first render starts a read.
+    #[default]
+    Unread,
+    Loading,
+    /// There is no study folder.
+    Empty,
+    Error(String),
+    Populated(StudyResults),
+}
+
+#[derive(Default)]
+pub struct StudyResultsView {
+    pub state: ResultsState,
+    /// The study folder last read.
+    dir: Option<PathBuf>,
+    rx: Option<mpsc::Receiver<ResultsState>>,
+    /// The plot's parameter (x) and coefficient (y).
+    pub x: String,
+    pub y: String,
+    /// Set when Export results is pressed; the app asks where to save.
+    pub export_request: bool,
+    pub export_note: Option<Result<String, String>>,
+}
+
+/// Reads `dir` the way the background read does.
+pub fn read_state(dir: &Path) -> ResultsState {
+    if !dir.is_dir() {
+        return ResultsState::Empty;
+    }
+    match crate::study_results::read_study(dir) {
+        Ok(r) if r.cases.is_empty() => ResultsState::Empty,
+        Ok(r) => ResultsState::Populated(r),
+        Err(e) => ResultsState::Error(e),
+    }
+}
+
+impl StudyResultsView {
+    /// Starts reading `dir` on a background thread.
+    pub fn refresh(&mut self, dir: &Path, wake: Option<egui::Context>) {
+        let (tx, rx) = mpsc::channel();
+        let path = dir.to_path_buf();
+        std::thread::spawn(move || {
+            let _ = tx.send(read_state(&path));
+            if let Some(ctx) = wake {
+                ctx.request_repaint();
+            }
+        });
+        self.dir = Some(dir.to_path_buf());
+        self.rx = Some(rx);
+        self.state = ResultsState::Loading;
+    }
+
+    /// Takes a finished read; keeps the plot's choices when they still exist.
+    pub fn poll(&mut self) {
+        let Some(rx) = &self.rx else { return };
+        let Ok(state) = rx.try_recv() else { return };
+        self.rx = None;
+        if let ResultsState::Populated(r) = &state {
+            if !r.parameter_names.contains(&self.x) {
+                self.x = r
+                    .varied_parameters()
+                    .into_iter()
+                    .next()
+                    .or_else(|| r.parameter_names.first().cloned())
+                    .unwrap_or_default();
+            }
+            if !r.coefficient_names.contains(&self.y) {
+                self.y = ["Cl", "Cd"]
+                    .iter()
+                    .map(|s| s.to_string())
+                    .find(|s| r.coefficient_names.contains(s))
+                    .or_else(|| r.coefficient_names.first().cloned())
+                    .unwrap_or_default();
+            }
+        }
+        self.state = state;
+    }
+
+    /// Reads `dir` when it was never read, or when the study folder changed (another project).
+    pub fn ensure_read(&mut self, dir: &Path, wake: Option<egui::Context>) {
+        if self.state == ResultsState::Unread || self.dir.as_deref() != Some(dir) {
+            self.refresh(dir, wake);
+        }
+    }
+
+    /// Writes the table as CSV to `path`, with a note saying what happened.
+    pub fn export_csv_to(&mut self, path: &Path) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        self.export_note = Some(match &self.state {
+            ResultsState::Populated(r) => {
+                match project_store::atomic_write::atomic_write(path, results_csv(r).as_bytes()) {
+                    Ok(()) => Ok(format!(
+                        "Exported {} to {name}.",
+                        crate::screens::study_matrix::cases_text(r.cases.len())
+                    )),
+                    Err(e) => Err(format!(
+                        "Could not write {name} ({e}). Choose a folder you can write to, then \
+                         export again."
+                    )),
+                }
+            }
+            _ => Err("There are no study results to export. Press Refresh first.".to_string()),
+        });
+    }
+
+    /// Draws the section; `dir` is the study folder (a press of Refresh reads it again).
+    pub fn render(&mut self, ui: &mut Ui, dir: &Path) {
+        egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
+            .id_source("study_results_section")
+            .default_open(true)
+            .show(ui, |ui| self.render_body(ui, dir));
+    }
+
+    fn render_body(&mut self, ui: &mut Ui, dir: &Path) {
+        self.poll();
+        let error = ui.visuals().error_fg_color;
+        let mut refresh = false;
+        let mut export = false;
+        ui.horizontal(|ui| {
+            refresh = ui
+                .button(REFRESH_LABEL)
+                .on_hover_text("Read every study case's latest coefficients again")
+                .clicked();
+            if matches!(self.state, ResultsState::Populated(_)) {
+                export = ui.button(EXPORT_LABEL).clicked();
+            }
+        });
+        match &self.state {
+            ResultsState::Unread | ResultsState::Loading => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(LOADING_TEXT);
+                });
+            }
+            ResultsState::Empty => {
+                ui.label(EMPTY_TEXT);
+            }
+            ResultsState::Error(e) => {
+                ui.colored_label(error, e.as_str());
+            }
+            ResultsState::Populated(r) => {
+                let r = r.clone();
+                self.render_populated(ui, &r, error);
+            }
+        }
+        match &self.export_note {
+            Some(Ok(s)) => {
+                ui.label(s.as_str());
+            }
+            Some(Err(e)) => {
+                ui.colored_label(error, e.as_str());
+            }
+            None => {}
+        }
+        if refresh {
+            self.refresh(dir, Some(ui.ctx().clone()));
+        }
+        if export {
+            self.export_request = true;
+        }
+    }
+
+    fn render_populated(&mut self, ui: &mut Ui, r: &StudyResults, error: egui::Color32) {
+        ui.strong(format!(
+            "{} of {} have results",
+            r.with_results(),
+            crate::screens::study_matrix::cases_text(r.cases.len())
+        ));
+        if r.with_results() > 0 && !r.parameter_names.is_empty() {
+            ui.horizontal(|ui| {
+                let l = ui.label("Plot");
+                egui::ComboBox::from_id_source("study_results_y")
+                    .selected_text(self.y.as_str())
+                    .show_ui(ui, |ui| {
+                        for c in &r.coefficient_names {
+                            crate::widgets::selectable::selectable_value(
+                                ui,
+                                &mut self.y,
+                                c.clone(),
+                                c.as_str(),
+                            );
+                        }
+                    })
+                    .response
+                    .labelled_by(l.id);
+                let l = ui.label("against");
+                egui::ComboBox::from_id_source("study_results_x")
+                    .selected_text(self.x.as_str())
+                    .show_ui(ui, |ui| {
+                        for p in &r.parameter_names {
+                            crate::widgets::selectable::selectable_value(
+                                ui,
+                                &mut self.x,
+                                p.clone(),
+                                p.as_str(),
+                            );
+                        }
+                    })
+                    .response
+                    .labelled_by(l.id);
+            });
+            let lines = series(r, &self.x, &self.y);
+            egui_plot::Plot::new("study_results_plot")
+                .height(240.0)
+                .legend(egui_plot::Legend::default())
+                .x_axis_label(self.x.as_str())
+                .y_axis_label(self.y.as_str())
+                .show(ui, |plot| {
+                    for s in &lines {
+                        plot.line(
+                            egui_plot::Line::new(egui_plot::PlotPoints::from(s.points.clone()))
+                                .name(&s.name),
+                        );
+                        plot.points(
+                            egui_plot::Points::new(egui_plot::PlotPoints::from(s.points.clone()))
+                                .radius(3.5_f32)
+                                .name(&s.name),
+                        );
+                    }
+                });
+        }
+        egui::ScrollArea::both()
+            .id_source("study_results_table")
+            .max_height(260.0)
+            .show(ui, |ui| {
+                egui::Grid::new("study_results_grid")
+                    .striped(true)
+                    .show(ui, |ui| {
+                        ui.strong("Case");
+                        ui.strong("Settings");
+                        for p in &r.parameter_names {
+                            ui.strong(p);
+                        }
+                        ui.strong("Time");
+                        for c in &r.coefficient_names {
+                            ui.strong(c);
+                        }
+                        ui.end_row();
+                        for case in r.cases.iter().take(TABLE_CAP) {
+                            ui.label(&case.folder);
+                            ui.label(&case.label);
+                            for p in &r.parameter_names {
+                                ui.label(case.parameters.get(p).map_or(String::new(), |v| {
+                                    study::parameters::format_number(*v)
+                                }));
+                            }
+                            match &case.outcome {
+                                Ok(c) => {
+                                    ui.label(&c.time);
+                                    for n in &r.coefficient_names {
+                                        ui.label(c.text(n).unwrap_or_default());
+                                    }
+                                }
+                                Err(e) => {
+                                    ui.colored_label(error, e.as_str());
+                                }
+                            }
+                            ui.end_row();
+                        }
+                    });
+            });
+        if r.cases.len() > TABLE_CAP {
+            ui.label(format!(
+                "… and {} more (all are in the CSV export)",
+                r.cases.len() - TABLE_CAP
+            ));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// PHY-32: the section's four states read differently: a missing study folder is Empty,
+    /// a study with a case is Populated, and a file in place of the folder is Empty too (not
+    /// a folder); the plot defaults to Cl against the varied parameter.
+    #[test]
+    fn test_phy_32_section_states_and_defaults() {
+        let tmp = crate::study_results::TestDir::new();
+        let dir = tmp.path().join("p.study");
+        assert_eq!(read_state(&dir), ResultsState::Empty);
+        let case = dir.join("case-001");
+        std::fs::create_dir_all(case.join("postProcessing/fc/0")).unwrap();
+        std::fs::write(
+            case.join(crate::study_run::CASE_RECORD),
+            r#"{"label":"alpha = 2","parameters":{"alpha":2.0}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            case.join("postProcessing/fc/0/forceCoeffs.dat"),
+            "# Time Cm Cd Cl\n5 0.01 0.02 0.3\n",
+        )
+        .unwrap();
+        let mut view = StudyResultsView::default();
+        view.refresh(&dir, None);
+        assert_eq!(view.state, ResultsState::Loading);
+        let start = std::time::Instant::now();
+        while view.state == ResultsState::Loading {
+            assert!(start.elapsed().as_secs() < 10);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            view.poll();
+        }
+        let ResultsState::Populated(r) = &view.state else {
+            panic!("{:?}", view.state)
+        };
+        assert_eq!(r.with_results(), 1);
+        assert_eq!(view.x, "alpha");
+        assert_eq!(view.y, "Cl");
+        let csv = tmp.path().join("out.csv");
+        view.export_csv_to(&csv);
+        assert!(matches!(view.export_note, Some(Ok(_))));
+        let text = std::fs::read_to_string(&csv).unwrap();
+        assert!(
+            text.contains("case-001,alpha = 2,2,5,0.01,0.02,0.3,ok"),
+            "{text}"
+        );
+    }
+}

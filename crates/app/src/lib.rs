@@ -18,6 +18,7 @@ pub mod screens;
 pub mod single_instance;
 pub mod state_file;
 pub mod state_history;
+pub mod study_results;
 pub mod study_run;
 pub mod test_support;
 pub mod theme;

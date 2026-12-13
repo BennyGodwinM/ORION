@@ -272,7 +272,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-29 | P0  | 6   | S    | 5-flap-angle study                       | In progress |
 | PHY-30 | P1  | 6   | S    | 6-angle sweep with rotated inflow        | Not started |
 | PHY-31 | P0  | 6   | I    | 8 cases, limit of 2, one failing case    | In progress |
-| PHY-32 | P0  | 6   | S    | 24-case parametric study                 | Not started |
+| PHY-32 | P0  | 6   | S    | 24-case parametric study                 | In progress |
 | PHY-33 | P1  | 6   | V    | Warm-started sweep                       | Not started |
 | PHY-34 | P1  | 6   | S    | One added alpha value                    | Not started |
 
