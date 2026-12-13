@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/brand/orion-wordmark-light.svg" alt="ORION" width="320"></p>
+
 # ORION
 
 **ORION** (OpenFOAM Research and Integrated Optimization Navigator) is a
@@ -6,6 +8,10 @@ to any one flow regime: geometry import, meshing, case setup, run
 control, live monitoring, post-processing, and numerical-trust tooling for
 CFD workflows, built on a Rust/C++ core (`uom`, OpenCASCADE, VTK) with a
 WSL2 bridge to OpenFOAM.
+
+## Brand
+
+The ORION logo and app icons live in [`assets/brand/`](assets/brand/README.md).
 
 ## Planning documents
 
