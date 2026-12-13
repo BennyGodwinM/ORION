@@ -59,23 +59,91 @@ pub struct Stamped<T> {
     pub state: T,
 }
 
-/// Writes `state` atomically as a [`Stamped`] document.
+/// REL-10: the key of the checksum a [`Stamped`] document carries: the SHA-256 (hex) of the
+/// document's compact JSON without this key, with object keys in sorted order.
+pub const CHECKSUM_KEY: &str = "sha256";
+
+/// REL-10: a project or recovery file whose checksum does not match its contents (a changed or
+/// damaged file). Carried inside the `io::Error` that `load_stamped` returns.
+#[derive(Debug)]
+pub struct ChecksumMismatch;
+
+impl std::fmt::Display for ChecksumMismatch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the file is damaged: its checksum does not match its contents")
+    }
+}
+
+impl std::error::Error for ChecksumMismatch {}
+
+/// REL-10: whether `error` is a checksum mismatch.
+pub fn is_checksum_mismatch(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .is_some_and(|inner| inner.downcast_ref::<ChecksumMismatch>().is_some())
+}
+
+fn damaged() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, ChecksumMismatch)
+}
+
+fn checksum_of(doc: &serde_json::Value) -> io::Result<String> {
+    let bytes =
+        serde_json::to_vec(doc).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    Ok(crate::snapshots::sha256_hex(&bytes))
+}
+
+/// Writes `state` atomically as a [`Stamped`] document carrying its checksum (REL-10).
 pub fn save_stamped<T: Serialize>(path: &Path, state: &T, saved_at_unix_ns: u64) -> io::Result<()> {
     let doc = Stamped {
         saved_at_unix_ns,
         state,
     };
+    let mut value =
+        serde_json::to_value(&doc).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    let checksum = checksum_of(&value)?;
+    if let Some(object) = value.as_object_mut() {
+        object.insert(
+            CHECKSUM_KEY.to_string(),
+            serde_json::Value::String(checksum),
+        );
+    }
     let json =
-        serde_json::to_vec(&doc).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        serde_json::to_vec(&value).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     atomic_write(path, &json)
 }
 
 /// Reads a project/segment file: a [`Stamped`] document, or (for files written before stamps
-/// existed) a bare state, whose time is then its file modification time.
+/// existed) a bare state, whose time is then its file modification time. REL-10: a stamped
+/// document's checksum is checked; one that does not match (or a stamped document with a
+/// missing or extra key, as a damaged key name leaves) fails with [`ChecksumMismatch`].
+/// Documents written before checksums existed (exactly the two stamped keys) still load.
 pub fn load_stamped<T: DeserializeOwned>(path: &Path) -> io::Result<(T, u64)> {
     let bytes = std::fs::read(path)?;
-    if let Ok(doc) = serde_json::from_slice::<Stamped<T>>(&bytes) {
-        return Ok((doc.state, doc.saved_at_unix_ns));
+    let parsed: Option<serde_json::Value> = serde_json::from_slice(&bytes).ok();
+    if let Some(serde_json::Value::Object(mut object)) = parsed {
+        let stamped_keys = object.contains_key("saved_at_unix_ns") || object.contains_key("state");
+        if stamped_keys || object.contains_key(CHECKSUM_KEY) {
+            match object.remove(CHECKSUM_KEY) {
+                Some(serde_json::Value::String(expected)) => {
+                    let value = serde_json::Value::Object(object);
+                    if checksum_of(&value)? != expected {
+                        return Err(damaged());
+                    }
+                    object = match value {
+                        serde_json::Value::Object(object) => object,
+                        _ => unreachable!("built from an object"),
+                    };
+                }
+                Some(_) => return Err(damaged()),
+                // Written before checksums: only the two stamped keys.
+                None if object.len() == 2 => {}
+                None => return Err(damaged()),
+            }
+            let doc: Stamped<T> = serde_json::from_value(serde_json::Value::Object(object))
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+            return Ok((doc.state, doc.saved_at_unix_ns));
+        }
     }
     let state: T = load_json(path)?;
     let mtime = std::fs::metadata(path)
@@ -83,6 +151,25 @@ pub fn load_stamped<T: DeserializeOwned>(path: &Path) -> io::Result<(T, u64)> {
         .map(unix_ns)
         .unwrap_or(0);
     Ok((state, mtime))
+}
+
+/// REL-10: the newest backup of a project that reads back whole (checksum checked): its kept
+/// versions (REL-07) and its two recovery segments, newest first. `None` when none does.
+pub fn newest_backup<T: DeserializeOwned>(dir: &Path, name: &str) -> Option<(PathBuf, u64)> {
+    let mut candidates: Vec<PathBuf> = crate::versions::list(dir, name)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|v| v.path)
+        .collect();
+    candidates.push(segment_path(dir, name, Generation::A));
+    candidates.push(segment_path(dir, name, Generation::B));
+    candidates
+        .into_iter()
+        .filter_map(|path| {
+            let (_, stamp) = load_stamped::<T>(&path).ok()?;
+            Some((path, stamp))
+        })
+        .max_by_key(|(_, stamp)| *stamp)
 }
 
 fn unix_ns(t: SystemTime) -> u64 {
@@ -511,5 +598,104 @@ mod tests {
         // 1970-01-02T01:02:03Z
         let ns = (86_400 + 3600 + 120 + 3) * 1_000_000_000u64;
         assert_eq!(format_time_of_day_utc(ns), "01:02:03 UTC");
+    }
+
+    #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+    struct Project {
+        name: String,
+        chords: f64,
+        patches: Vec<String>,
+        cores: u32,
+        on: bool,
+    }
+
+    fn project() -> Project {
+        Project {
+            name: "Wing".into(),
+            chords: 20.5,
+            patches: vec!["inlet".into(), "wall".into()],
+            cores: 4,
+            on: true,
+        }
+    }
+
+    fn temp_file(label: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("orion-rel10-{label}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("P.orion.json")
+    }
+
+    /// REL-10: every single flipped bit of a saved project file is found when it is read: the
+    /// read fails (a checksum mismatch, or JSON that no longer parses) — except where the flip
+    /// leaves JSON with the very same meaning (e.g. `e` to `E` in an exponent), which reads back
+    /// as the state that was saved.
+    #[test]
+    fn test_rel_10_every_flipped_bit_is_found_on_load() {
+        let path = temp_file("flips");
+        save_stamped(&path, &project(), 1_797_156_943_000_000_000).unwrap();
+        let good = std::fs::read(&path).unwrap();
+        assert!(String::from_utf8_lossy(&good).contains("\"sha256\":\""));
+        let (mut found, mut same) = (0, 0);
+        for byte in 0..good.len() {
+            for bit in 0..8 {
+                let mut bad = good.clone();
+                bad[byte] ^= 1 << bit;
+                std::fs::write(&path, &bad).unwrap();
+                match load_stamped::<Project>(&path) {
+                    Err(_) => found += 1,
+                    Ok((state, stamp)) => {
+                        assert_eq!(
+                            (state, stamp),
+                            (project(), 1_797_156_943_000_000_000),
+                            "byte {byte} bit {bit} changed the state unnoticed"
+                        );
+                        same += 1;
+                    }
+                }
+            }
+        }
+        assert!(found > 0 && found + same == good.len() * 8);
+        assert!(same <= 8, "only meaning-preserving flips read back: {same}");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// REL-10: a changed value fails as a checksum mismatch (so the app can say the file is
+    /// damaged and offer a backup), and the newest backup that reads whole is found.
+    #[test]
+    fn test_rel_10_changed_value_is_a_checksum_mismatch_and_a_backup_is_offered() {
+        let path = temp_file("mismatch");
+        let dir = path.parent().unwrap().to_path_buf();
+        save_stamped(&path, &project(), 10).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, text.replace("20.5", "20.4")).unwrap();
+        let error = load_stamped::<Project>(&path).unwrap_err();
+        assert!(is_checksum_mismatch(&error), "{error}");
+        assert!(error.to_string().contains("checksum does not match"));
+
+        assert_eq!(newest_backup::<Project>(&dir, "P"), None);
+        save_stamped(&segment_path(&dir, "P", Generation::A), &project(), 7).unwrap();
+        save_stamped(&segment_path(&dir, "P", Generation::B), &project(), 9).unwrap();
+        // The newer segment is itself damaged: the older one is offered.
+        let b = segment_path(&dir, "P", Generation::B);
+        let text = std::fs::read_to_string(&b).unwrap();
+        std::fs::write(&b, text.replace("Wing", "Wind")).unwrap();
+        assert_eq!(
+            newest_backup::<Project>(&dir, "P"),
+            Some((segment_path(&dir, "P", Generation::A), 7))
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// REL-10: files written before checksums existed still open.
+    #[test]
+    fn test_rel_10_files_without_a_checksum_still_load() {
+        let path = temp_file("legacy");
+        let doc = serde_json::json!({"saved_at_unix_ns": 5, "state": project()});
+        std::fs::write(&path, serde_json::to_vec(&doc).unwrap()).unwrap();
+        assert_eq!(load_stamped::<Project>(&path).unwrap(), (project(), 5));
+        std::fs::write(&path, serde_json::to_vec(&project()).unwrap()).unwrap();
+        assert_eq!(load_stamped::<Project>(&path).unwrap().0, project());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }

@@ -15954,7 +15954,11 @@ fn test_rel_07_restoring_a_kept_save_gives_that_version_exactly() {
         .iter()
         .filter(|v| v.kind == project_store::versions::VersionKind::Save)
         .collect();
-    assert_eq!(saves.len(), 2, "creating the project and the Save: {versions:?}");
+    assert_eq!(
+        saves.len(),
+        2,
+        "creating the project and the Save: {versions:?}"
+    );
     app.restore_version(saves[0]);
     assert_eq!(
         serde_json::to_value(app.current_project_state()).unwrap(),
@@ -15967,5 +15971,49 @@ fn test_rel_07_restoring_a_kept_save_gives_that_version_exactly() {
     );
     app.do_undo();
     assert_eq!(app.geometry.domain.downstream_chords, 33.0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// REL-10: a project file with one changed value is found damaged when it opens: the banner
+/// says so and offers the newest backup; taking it sets the damaged file aside and opens the
+/// backup's state.
+#[test]
+fn test_rel_10_damaged_project_file_is_found_and_a_backup_is_offered() {
+    let dir = unique_dir("rel-10-damaged");
+    let name = "Damaged";
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, name);
+    app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 21.0);
+    assert!(app.save_project());
+    app.writer.flush();
+    let saved = serde_json::to_value(app.current_project_state()).unwrap();
+    eframe::App::on_exit(&mut app, None);
+    drop(app);
+
+    // One changed value (a single digit) in the project file.
+    let file = project_store::project_file::project_file_path(&dir, name);
+    let text = std::fs::read_to_string(&file).unwrap();
+    let damaged = text.replacen("\"downstream_chords\":21.0", "\"downstream_chords\":31.0", 1);
+    assert_ne!(damaged, text, "the value is in the file");
+    std::fs::write(&file, damaged).unwrap();
+
+    let mut app = test_app();
+    app.open_project_file(&file);
+    let banner = app.project_banner.clone().expect("refused with a banner");
+    assert!(banner.problem.contains("its project file is damaged"), "{banner:?}");
+    assert!(banner.next_action.contains("Open the newest backup"), "{banner:?}");
+    assert_eq!(banner.action_label, OPEN_BACKUP_LABEL);
+    assert!(app.open_project_name.is_none(), "nothing opened");
+
+    let (_, action) = app.banner_action.take().expect("the backup is offered");
+    app.project_banner = None;
+    app.run_banner_action(action);
+    assert!(app.project_banner.is_none(), "{:?}", app.project_banner);
+    assert_eq!(app.open_project_name.as_deref(), Some(name));
+    assert_eq!(
+        serde_json::to_value(app.current_project_state()).unwrap(),
+        saved
+    );
+    assert!(dir.join(format!("{name}.orion.json.damaged")).is_file());
     let _ = std::fs::remove_dir_all(&dir);
 }
