@@ -18,3 +18,4 @@ pub mod rollback_journal;
 pub mod run_lock;
 pub mod snapshots;
 pub mod undo;
+pub mod versions;
