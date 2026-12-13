@@ -270,6 +270,23 @@ pub struct RunMonitoring {
     /// problem shown next to it when it is not a positive number.
     pub wall_time_text: String,
     pub wall_time_error: Option<String>,
+    /// REL-16: the limit for the stored time folders in GB as typed (empty: none), the last
+    /// reading of what they take (refreshed every few seconds while no run is in progress),
+    /// the removal waiting for confirmation, and the outcome of the last removal.
+    pub storage_limit_text: String,
+    pub storage_limit_error: Option<String>,
+    storage: Option<(
+        run_control::storage::Storage,
+        Option<String>,
+        std::time::Instant,
+    )>,
+    pub storage_confirm: Option<Vec<String>>,
+    storage_confirm_needs_focus: bool,
+    storage_focus: crate::widgets::modal::ModalFocus,
+    pub storage_status: Option<String>,
+    /// REL-16: the open project's case folder, set by the app each frame (the stored times
+    /// are those of the project's case, whether or not a run has started this session).
+    pub project_case_dir: Option<PathBuf>,
     /// UX Baseline "Forms": the last Apply's validation error, shown next to its field.
     pub convergence_error: Option<(ConvergenceField, String)>,
     focus_convergence_field: Option<ConvergenceField>,
@@ -358,6 +375,14 @@ impl Default for RunMonitoring {
             divergence_limit_error: None,
             wall_time_text: String::new(),
             wall_time_error: None,
+            storage_limit_text: String::new(),
+            storage_limit_error: None,
+            storage: None,
+            storage_confirm: None,
+            storage_confirm_needs_focus: true,
+            storage_focus: crate::widgets::modal::ModalFocus::default(),
+            storage_status: None,
+            project_case_dir: None,
             convergence_error: None,
             focus_convergence_field: None,
             run_message: None,
@@ -1091,6 +1116,175 @@ impl RunMonitoring {
         Some(run_control::divergence::DivergenceGuard { residual_limit })
     }
 
+    /// REL-16: the storage limit in bytes; `None` when empty or not valid.
+    pub fn storage_limit_bytes(&self) -> Option<u64> {
+        let text = self.storage_limit_text.trim();
+        if text.is_empty() || storage_limit_problem(text).is_some() {
+            return None;
+        }
+        text.parse::<f64>().ok().map(|gb| (gb * 1e9) as u64)
+    }
+
+    fn storage_case_dir(&self) -> PathBuf {
+        self.project_case_dir
+            .clone()
+            .unwrap_or_else(|| self.case_dir.clone())
+    }
+
+    /// REL-16: what the stored times take and which may go, re-read when older than a few
+    /// seconds (never while a run is writing them).
+    pub fn refresh_storage(&mut self, force: bool) {
+        let case_dir = self.storage_case_dir();
+        if self.is_running() || !case_dir.is_dir() {
+            return;
+        }
+        let fresh = self
+            .storage
+            .as_ref()
+            .is_some_and(|(_, _, read)| read.elapsed() < std::time::Duration::from_secs(5));
+        if fresh && !force {
+            return;
+        }
+        let storage = run_control::storage::Storage::read(&case_dir);
+        let latest = run_control::storage::latest_valid_time(&case_dir);
+        self.storage = Some((storage, latest, std::time::Instant::now()));
+    }
+
+    /// REL-16: the limit field, and while the stored times are over it, the warning and the
+    /// offer to remove older intermediate times.
+    fn render_storage_limit(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            let label = ui.label(STORAGE_LIMIT_LABEL);
+            let response = ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.storage_limit_text)
+                        .desired_width(60.0)
+                        .hint_text("none"),
+                )
+                .labelled_by(label.id)
+                .on_hover_text(
+                    "Warns when the stored time folders take more than this, and offers to \
+                     remove older ones. Leave empty for no limit.",
+                );
+            if response.changed() {
+                self.storage_limit_error = storage_limit_problem(&self.storage_limit_text);
+            }
+            if let Some(error) = &self.storage_limit_error {
+                ui.colored_label(ui.visuals().error_fg_color, error);
+            }
+        });
+        let Some(limit) = self.storage_limit_bytes() else {
+            return;
+        };
+        self.refresh_storage(false);
+        let Some((storage, latest, _)) = &self.storage else {
+            return;
+        };
+        let total = storage.total_bytes();
+        if total > limit {
+            let plan = storage.removal_plan(limit, latest.as_deref());
+            ui.horizontal_wrapped(|ui| {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    format!(
+                        "The stored time folders take {}, over your {} limit.",
+                        run_control::storage::gb_text(total),
+                        run_control::storage::gb_text(limit)
+                    ),
+                );
+                if plan.is_empty() {
+                    ui.label("Only the first and the latest valid time are left.");
+                } else if ui.button(REMOVE_OLD_TIMES_LABEL).clicked() {
+                    self.storage_confirm = Some(plan);
+                    self.storage_confirm_needs_focus = true;
+                }
+            });
+        }
+        if let Some(status) = &self.storage_status {
+            ui.label(status);
+        }
+    }
+
+    /// REL-16 + UX Baseline "Destructive actions": "Remove older times?" — Cancel (the safe
+    /// option) takes initial focus and Escape triggers it.
+    pub fn render_storage_confirm(&mut self, ctx: &egui::Context) {
+        let Some(plan) = self.storage_confirm.clone() else {
+            return;
+        };
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.storage_confirm = None;
+            return;
+        }
+        let latest = self
+            .storage
+            .as_ref()
+            .and_then(|(_, latest, _)| latest.clone())
+            .unwrap_or_default();
+        let first = self
+            .storage
+            .as_ref()
+            .and_then(|(s, _, _)| s.times.first().map(|t| t.name.clone()))
+            .unwrap_or_default();
+        crate::widgets::modal::backdrop(ctx, "storage_confirm_backdrop");
+        let mut cancel = None;
+        let mut remove = None;
+        crate::widgets::modal::dialog_window(REMOVE_OLD_TIMES_DIALOG_TITLE).show(ctx, |ui| {
+            ui.label(format!(
+                "Remove {} older time folder(s): {}? The first time ({first}) and the latest \
+                 valid time ({latest}) are kept. This cannot be undone.",
+                plan.len(),
+                plan.join(", ")
+            ));
+            ui.horizontal(|ui| {
+                cancel = Some(ui.button("Cancel"));
+                remove = Some(ui.button("Remove"));
+            });
+        });
+        let (Some(cancel), Some(remove)) = (cancel, remove) else {
+            return;
+        };
+        if self.storage_confirm_needs_focus {
+            cancel.request_focus();
+            self.storage_confirm_needs_focus = false;
+        }
+        self.storage_focus.cycle(ctx, &[cancel.id, remove.id]);
+        if cancel.clicked() {
+            self.storage_confirm = None;
+        } else if remove.clicked() {
+            self.storage_confirm = None;
+            self.remove_old_times(&plan);
+        }
+    }
+
+    /// REL-16: removes the confirmed times and says what was freed (or why not).
+    pub fn remove_old_times(&mut self, plan: &[String]) {
+        if self.is_running() {
+            self.storage_status =
+                Some("Nothing was removed: a run is in progress. Try again once it ends.".into());
+            return;
+        }
+        self.storage_status = Some(
+            match run_control::storage::remove_times(&self.storage_case_dir(), plan) {
+                Ok(freed) => {
+                    tracing::info!("removed {} older time folders", plan.len());
+                    format!(
+                        "Removed {} older time folder(s), freeing {}.",
+                        plan.len(),
+                        run_control::storage::gb_text(freed)
+                    )
+                }
+                Err(e) => {
+                    tracing::error!("older time folders could not be removed: {e}");
+                    format!(
+                        "Some time folders could not be removed ({e}). Close any program using \
+                         the case folder, then try again."
+                    )
+                }
+            },
+        );
+        self.refresh_storage(true);
+    }
+
     /// RUN-11: the wall-time limit a new run starts with; `None` when the field is empty or not
     /// valid (the field says so).
     pub fn wall_time_limit(&self) -> Option<std::time::Duration> {
@@ -1508,6 +1702,7 @@ impl RunMonitoring {
                 ui.colored_label(ui.visuals().error_fg_color, error);
             }
         });
+        self.render_storage_limit(ui);
         ui.checkbox(&mut self.convergence_enabled, "Stop on monitored quantity");
         if self.convergence_enabled {
             let focus = self.focus_convergence_field.take();
@@ -2050,7 +2245,7 @@ impl RunMonitoring {
 
     /// Keyboard & focus: the Delete confirmation is modal.
     pub fn modal_open(&self) -> bool {
-        self.delete_confirm.is_some() || self.restart_confirm
+        self.delete_confirm.is_some() || self.restart_confirm || self.storage_confirm.is_some()
     }
 
     /// Call before the frame runs (`eframe::App::raw_input_hook`).
@@ -2059,6 +2254,8 @@ impl RunMonitoring {
             self.delete_focus.filter_input(raw_input);
         } else if self.restart_confirm {
             self.restart_focus.filter_input(raw_input);
+        } else if self.storage_confirm.is_some() {
+            self.storage_focus.filter_input(raw_input);
         }
     }
 
@@ -2180,6 +2377,27 @@ pub fn divergence_limit_problem(text: &str) -> Option<String> {
             "Enter a positive number such as 10. Until then the limit is {}.",
             run_control::divergence::DEFAULT_RESIDUAL_LIMIT
         )),
+    }
+}
+
+/// REL-16: the storage limit's label, the removal button and its confirmation's title.
+pub const STORAGE_LIMIT_LABEL: &str = "Results storage limit (GB)";
+pub const REMOVE_OLD_TIMES_LABEL: &str = "Remove older times…";
+pub const REMOVE_OLD_TIMES_DIALOG_TITLE: &str = "Remove older times?";
+
+/// REL-16: what is wrong with a typed storage limit; `None` when empty (no limit) or valid.
+pub fn storage_limit_problem(text: &str) -> Option<String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    match text.parse::<f64>() {
+        Ok(v) if v.is_finite() && v > 0.0 => None,
+        _ => Some(
+            "Enter the limit in GB as a positive number such as 10, or leave it empty for no \
+             limit."
+                .to_string(),
+        ),
     }
 }
 
@@ -3342,6 +3560,95 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         assert!(message.contains("only 0.2 GB is free"), "{message}");
         assert!(message.contains("Resume"), "{message}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// REL-16: with a limit typed, stored times over it are warned about and the removal
+    /// (confirmed, Cancel by default, Escape cancels) keeps the first and latest valid time.
+    #[test]
+    fn test_rel_16_storage_warning_and_confirmed_removal() {
+        let case = unique_dir("rel16-storage");
+        for t in ["0", "100", "200", "300"] {
+            std::fs::create_dir_all(case.join(t)).unwrap();
+            std::fs::write(case.join(t).join("U"), vec![b'x'; 1000]).unwrap();
+        }
+        let mut screen = RunMonitoring {
+            project_case_dir: Some(case.clone()),
+            storage_limit_text: "0.0000025".into(),
+            ..RunMonitoring::default()
+        };
+        assert_eq!(screen.storage_limit_bytes(), Some(2500));
+        let ctx = egui::Context::default();
+        let texts = |screen: &mut RunMonitoring, events: Vec<egui::Event>| {
+            let out = ctx.run(
+                egui::RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| screen.render_storage_limit(ui));
+                    screen.render_storage_confirm(ctx);
+                },
+            );
+            let mut all = Vec::new();
+            for shape in &out.shapes {
+                if let egui::epaint::Shape::Text(t) = &shape.shape {
+                    all.push(t.galley.text().to_string());
+                }
+            }
+            all
+        };
+        let shown = texts(&mut screen, vec![]);
+        assert!(
+            shown
+                .iter()
+                .any(|t| t == "The stored time folders take 4 KB, over your 3 KB limit."),
+            "{shown:?}"
+        );
+        assert!(
+            shown.iter().any(|t| t == REMOVE_OLD_TIMES_LABEL),
+            "{shown:?}"
+        );
+        // The plan removes just enough, oldest first: 100 and 200 (300 is the latest valid).
+        screen.storage_confirm = screen
+            .storage
+            .as_ref()
+            .map(|(s, latest, _)| s.removal_plan(2500, latest.as_deref()));
+        assert_eq!(
+            screen.storage_confirm.as_deref(),
+            Some(&["100".to_string(), "200".to_string()][..])
+        );
+        assert!(screen.modal_open());
+        texts(&mut screen, vec![]);
+        let shown = texts(&mut screen, vec![]);
+        assert!(
+            shown.iter().any(|t| t.starts_with("Remove 2 older time folder(s): 100, 200? The first time (0) and the latest valid time (300) are kept.")),
+            "{shown:?}"
+        );
+        // Escape is Cancel: nothing removed.
+        texts(
+            &mut screen,
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
+        assert!(screen.storage_confirm.is_none());
+        assert!(case.join("100").is_dir());
+        screen.remove_old_times(&["100".to_string(), "200".to_string()]);
+        assert_eq!(
+            screen.storage_status.as_deref(),
+            Some("Removed 2 older time folder(s), freeing 2 KB.")
+        );
+        for kept in ["0", "300"] {
+            assert!(case.join(kept).is_dir(), "{kept}");
+        }
+        assert!(!case.join("100").exists() && !case.join("200").exists());
+        assert!(storage_limit_problem("ten").is_some());
+        assert_eq!(storage_limit_problem(""), None);
+        let _ = std::fs::remove_dir_all(&case);
     }
 
     /// RUN-11: with a wall-time limit typed, a run that goes past it is stopped with a final

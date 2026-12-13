@@ -557,6 +557,12 @@ pub fn set_aside_incomplete_times(case_dir: &Path) -> std::io::Result<Vec<(Strin
     }
 }
 
+/// Whether time `time` in `dir` (a case or processor folder) is visibly cut off: see
+/// `processor_time_is_cut_off`.
+pub(crate) fn time_is_cut_off(dir: &Path, time: &str) -> bool {
+    processor_time_is_cut_off(dir, time)
+}
+
 /// OpenFOAM's last line of every field file it finishes writing (ASCII and binary alike).
 const FOAM_END_DIVIDER: &str = "// ***";
 
