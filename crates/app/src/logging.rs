@@ -13,6 +13,10 @@ use tracing_subscriber::EnvFilter;
 /// as human-readable plain text to stderr, each line beginning with its level name — no ANSI
 /// color codes and no leading timestamp, so the line is parseable by a simple prefix match).
 pub fn init() {
+    // BAS-11: every line also goes, with its time, to the diagnostics log file.
+    if let Some(dir) = log_dir() {
+        set_log_file(Some(LogFile::new(dir, LOG_FILE_BYTES, LOG_FILE_COUNT)));
+    }
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     tracing::subscriber::set_global_default(subscriber(filter))
         .expect("logging is initialised once, at startup");
@@ -99,6 +103,122 @@ pub(crate) fn remember(line: &str) {
     }
 }
 
+/// BAS-11: the diagnostics log is kept in files of at most this many bytes…
+pub const LOG_FILE_BYTES: u64 = 20 * 1024 * 1024;
+/// …and at most this many of them (`orion.log`, `orion.1.log` … `orion.4.log`), so the log never
+/// takes more than 100 MB.
+pub const LOG_FILE_COUNT: usize = 5;
+/// The current log file's name; older ones are `orion.<n>.log`, `1` the most recent.
+pub const LOG_FILE_NAME: &str = "orion.log";
+
+/// The folder the diagnostics log goes in: `ORION_LOG_DIR` when set, else
+/// `%APPDATA%\ORION\logs`. `None` when Windows reports no app-data folder.
+pub fn log_dir() -> Option<std::path::PathBuf> {
+    if let Some(dir) = std::env::var_os("ORION_LOG_DIR") {
+        return Some(dir.into());
+    }
+    dirs::config_dir().map(|d| d.join("ORION").join("logs"))
+}
+
+/// BAS-11: the rotating diagnostics log file. Each line gets the UTC time it was logged.
+pub struct LogFile {
+    dir: std::path::PathBuf,
+    max_bytes: u64,
+    max_files: usize,
+    /// Set after a write fails, so a read-only folder is reported once, not every line.
+    failed: bool,
+}
+
+impl LogFile {
+    pub fn new(dir: std::path::PathBuf, max_bytes: u64, max_files: usize) -> Self {
+        Self {
+            dir,
+            max_bytes: max_bytes.max(1),
+            max_files: max_files.max(1),
+            failed: false,
+        }
+    }
+
+    fn path(&self, n: usize) -> std::path::PathBuf {
+        if n == 0 {
+            self.dir.join(LOG_FILE_NAME)
+        } else {
+            self.dir.join(format!("orion.{n}.log"))
+        }
+    }
+
+    /// Appends `lines` (each with `time` in front), first starting a new file when the current
+    /// one would pass the size limit; the oldest file beyond the count is removed.
+    pub fn append(&mut self, time: &str, lines: &[&str]) {
+        let mut text = String::new();
+        for line in lines {
+            text.push_str(time);
+            text.push(' ');
+            text.push_str(line);
+            text.push('\n');
+        }
+        if let Err(e) = self.write(text.as_bytes()) {
+            if !self.failed {
+                self.failed = true;
+                let _ = writeln!(
+                    std::io::stderr(),
+                    "WARN the diagnostics log file could not be written ({e}); logging to the \
+                     console only"
+                );
+            }
+        }
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<()> {
+        std::fs::create_dir_all(&self.dir)?;
+        let current = self.path(0);
+        let size = std::fs::metadata(&current).map(|m| m.len()).unwrap_or(0);
+        if size > 0 && size + bytes.len() as u64 > self.max_bytes {
+            self.rotate()?;
+        }
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&current)?;
+        file.write_all(bytes)
+    }
+
+    fn rotate(&self) -> std::io::Result<()> {
+        let oldest = self.path(self.max_files - 1);
+        if oldest.exists() && self.max_files > 1 {
+            std::fs::remove_file(&oldest)?;
+        }
+        for n in (0..self.max_files - 1).rev() {
+            let from = self.path(n);
+            if from.exists() {
+                std::fs::rename(&from, self.path(n + 1))?;
+            }
+        }
+        if self.max_files == 1 {
+            std::fs::remove_file(self.path(0))?;
+        }
+        Ok(())
+    }
+}
+
+static LOG_FILE: Mutex<Option<LogFile>> = Mutex::new(None);
+
+/// Sets (or, with `None`, stops) the file every later log line is also written to.
+pub fn set_log_file(file: Option<LogFile>) {
+    if let Ok(mut current) = LOG_FILE.lock() {
+        *current = file;
+    }
+}
+
+fn write_to_log_file(lines: &[&str]) {
+    if let Ok(mut current) = LOG_FILE.lock() {
+        if let Some(file) = current.as_mut() {
+            let time = change_history::rfc3339_from_system_time(std::time::SystemTime::now());
+            file.append(&time, lines);
+        }
+    }
+}
+
 /// One formatted event: written straight to stderr, and its lines kept for the Log panel once
 /// the event is complete (when the writer is dropped).
 #[derive(Default)]
@@ -121,11 +241,12 @@ impl Write for LineWriter {
 
 impl Drop for LineWriter {
     fn drop(&mut self) {
-        for line in String::from_utf8_lossy(&self.text).lines() {
-            if !line.trim().is_empty() {
-                remember(line);
-            }
+        let text = String::from_utf8_lossy(&self.text);
+        let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+        for line in &lines {
+            remember(line);
         }
+        write_to_log_file(&lines);
     }
 }
 
@@ -153,6 +274,49 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// BAS-11: each line goes to the file with its time; when a file is full a new one starts,
+    /// and the oldest beyond the count is removed, so the total stays within count × size.
+    #[test]
+    fn test_bas_11_log_file_has_times_and_rotation_bounds_its_size() {
+        let dir = std::env::temp_dir().join(format!("orion-log-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut file = LogFile::new(dir.clone(), 1_000, 3);
+        file.append(
+            "2026-12-13T10:00:00Z",
+            &["INFO project opened", "WARN disk low"],
+        );
+        let text = std::fs::read_to_string(dir.join(LOG_FILE_NAME)).unwrap();
+        assert_eq!(
+            text,
+            "2026-12-13T10:00:00Z INFO project opened\n2026-12-13T10:00:00Z WARN disk low\n"
+        );
+        let line = "x".repeat(70);
+        for i in 0..400 {
+            file.append(&format!("t{i:04}"), &[&line]);
+        }
+        let mut total = 0;
+        let mut names = Vec::new();
+        for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+            let len = entry.metadata().unwrap().len();
+            assert!(len <= 1_000, "{len}");
+            total += len;
+            names.push(entry.file_name().to_string_lossy().into_owned());
+        }
+        names.sort();
+        assert_eq!(names, ["orion.1.log", "orion.2.log", "orion.log"]);
+        assert!(total <= 3_000);
+        // The newest lines are in the current file, the oldest kept ones in the last file.
+        let current = std::fs::read_to_string(dir.join(LOG_FILE_NAME)).unwrap();
+        assert!(current.ends_with(&format!("t0399 {line}\n")), "{current}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// BAS-11: the 100 MB bound is what the shipped limits give.
+    #[test]
+    fn test_bas_11_shipped_limits_cap_the_log_at_100_mb() {
+        assert_eq!(LOG_FILE_BYTES * LOG_FILE_COUNT as u64, 100 * 1024 * 1024);
+    }
 
     /// Issue #53: what the subscriber writes is kept, level first and in order, for the Log
     /// panel; the oldest lines go once the limit is reached.

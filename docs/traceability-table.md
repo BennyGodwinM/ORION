@@ -81,7 +81,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | Not started |
 | BAS-09 | P0  | 1   | U    | SI to Imperial conversion table            | In progress |
 | BAS-10 | P0  | 1   | U    | 30 invalid-input cases                     | In progress |
-| BAS-11 | P1  | 1   | I    | Log rotation at 100 MB                     | Not started |
+| BAS-11 | P1  | 1   | I    | Log rotation at 100 MB                     | Passing     |
 | BAS-12 | P1  | 1   | S    | Settings restart test                      | Passing     |
 | BAS-13 | P1  | 9   | A    | Tooltip lint in CI                         | Not started |
 | BAS-14 | P1  | 1   | S    | Layout restart test                        | Passing     |
