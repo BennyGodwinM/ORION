@@ -704,7 +704,7 @@ pub fn carry_out_with(
     // Journal, snapshot entry, history, project file; the journal goes last.
     let mut history_lines = Vec::new();
     for entry in &log.entries()[start..] {
-        match serde_json::to_string(entry) {
+        match change_history::entry_line(entry) {
             Ok(line) => history_lines.push(line),
             Err(e) => return Err(abandon(log, format!("an entry could not be written ({e})"))),
         }

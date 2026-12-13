@@ -434,9 +434,7 @@ fn append(
     }
     let mut buffer = String::new();
     for entry in entries {
-        let json = serde_json::to_string(entry)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-        buffer.push_str(&json);
+        buffer.push_str(&entry_line(entry)?);
         buffer.push('\n');
     }
     let mut file = std::fs::OpenOptions::new()
@@ -588,6 +586,113 @@ fn nonblank_lines(text: &str) -> usize {
 mod rollback;
 pub use rollback::{ordinals_text, RollbackOutcome, Suppressibility};
 
+/// REL-10: the key of the checksum each history line carries: the SHA-256 (hex) of the line's
+/// compact JSON without this key, with object keys in sorted order (as in project files).
+pub const LINE_CHECKSUM_KEY: &str = "sha256";
+
+fn line_checksum(value: &serde_json::Value) -> io::Result<String> {
+    use sha2::{Digest, Sha256};
+    let bytes =
+        serde_json::to_vec(value).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    Ok(Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
+/// REL-10: `entry` as one history line (no newline): compact JSON carrying its own checksum, so
+/// a changed bit in the history is found when it is read. Every writer of history lines uses
+/// this.
+pub fn entry_line(entry: &ChangeEntry) -> io::Result<String> {
+    let mut value =
+        serde_json::to_value(entry).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    let checksum = line_checksum(&value)?;
+    if let Some(object) = value.as_object_mut() {
+        object.insert(
+            LINE_CHECKSUM_KEY.to_string(),
+            serde_json::Value::String(checksum),
+        );
+    }
+    serde_json::to_string(&value).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+}
+
+/// REL-10: reads one history line written by [`entry_line`], checking its checksum. `checked`
+/// says whether an earlier line carried one: lines written before checksums existed load as
+/// they are, but once a line has one every later line must (a changed bit in the key's name
+/// would otherwise pass as an old line). The error names the line number, never a path.
+fn parse_line(
+    line: &str,
+    number: usize,
+    checked: &mut bool,
+    known: &std::collections::BTreeSet<String>,
+) -> io::Result<ChangeEntry> {
+    let invalid = |problem: String| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("line {number} {problem}"),
+        )
+    };
+    let damaged = || invalid("is damaged: its checksum does not match its contents".to_string());
+    let mut value: serde_json::Value = serde_json::from_str(line)
+        .map_err(|e| invalid(format!("is not a valid change entry ({e})")))?;
+    match value
+        .as_object_mut()
+        .and_then(|object| object.remove(LINE_CHECKSUM_KEY))
+    {
+        Some(serde_json::Value::String(expected)) => {
+            if line_checksum(&value)? != expected {
+                return Err(damaged());
+            }
+            *checked = true;
+        }
+        Some(_) => return Err(damaged()),
+        None if *checked => return Err(damaged()),
+        None => {
+            // A key one byte away from the checksum's or a field's name is a damaged name,
+            // which serde would otherwise skip. (Other unknown keys, from older versions, are
+            // left alone.)
+            let one_byte_off = |key: &str| {
+                std::iter::once(LINE_CHECKSUM_KEY)
+                    .chain(known.iter().map(String::as_str))
+                    .any(|name| {
+                        name.len() == key.len()
+                            && name
+                                .bytes()
+                                .zip(key.bytes())
+                                .filter(|(a, b)| a != b)
+                                .count()
+                                == 1
+                    })
+            };
+            if value.as_object().is_some_and(|object| {
+                object
+                    .keys()
+                    .any(|key| !known.contains(key) && one_byte_off(key))
+            }) {
+                return Err(damaged());
+            }
+        }
+    }
+    serde_json::from_value(value).map_err(|e| invalid(format!("is not a valid change entry ({e})")))
+}
+
+/// Every field name a [`ChangeEntry`] line can hold.
+fn known_fields() -> std::collections::BTreeSet<String> {
+    let full = ChangeEntry {
+        snapshot: Some(String::new()),
+        before_snapshot: Some(String::new()),
+        category: Some(String::new()),
+        touches: vec![String::new()],
+        rolls_back_to: Some(0),
+        undoes_rollback: Some(0),
+        ..Default::default()
+    };
+    match serde_json::to_value(full) {
+        Ok(serde_json::Value::Object(object)) => object.into_iter().map(|(k, _)| k).collect(),
+        _ => Default::default(),
+    }
+}
+
 pub fn history_path(project_dir: &Path, project_name: &str) -> std::path::PathBuf {
     project_dir.join(format!("{project_name}.history.jsonl"))
 }
@@ -641,23 +746,31 @@ impl ChangeLog {
     /// that does not parse is an `InvalidData` error naming the line number (never a path).
     pub fn load(project_dir: &Path, project_name: &str) -> io::Result<Self> {
         let path = history_path(project_dir, project_name);
-        let contents = match std::fs::read_to_string(&path) {
-            Ok(contents) => contents,
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
             Err(e) => return Err(e),
         };
+        // REL-10: a changed bit can leave bytes that are not text at all.
+        let contents = String::from_utf8(bytes).map_err(|e| {
+            let line = e.as_bytes()[..e.utf8_error().valid_up_to()]
+                .iter()
+                .filter(|b| **b == b'\n')
+                .count()
+                + 1;
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("line {line} is damaged: it is not readable text"),
+            )
+        })?;
         let mut entries = Vec::new();
+        let mut checked = false;
+        let known = known_fields();
         for (index, line) in contents.lines().enumerate() {
             if line.trim().is_empty() {
                 continue;
             }
-            let entry: ChangeEntry = serde_json::from_str(line).map_err(|e| {
-                io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!("line {} is not a valid change entry ({e})", index + 1),
-                )
-            })?;
-            entries.push(entry);
+            entries.push(parse_line(line, index + 1, &mut checked, &known)?);
         }
         let mut log = Self {
             entries,
@@ -951,6 +1064,95 @@ pub fn diff(before: &BTreeMap<String, String>, after: &BTreeMap<String, String>)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// REL-10: every line written carries a checksum, and one changed bit anywhere in the
+    /// history (in the line's text, a key name or the checksum itself) is found when the
+    /// history loads: the error names the line, and no flip loads as a different history.
+    #[test]
+    fn test_rel_10_one_changed_bit_in_the_history_is_found() {
+        let dir = std::env::temp_dir().join(format!("orion-rel10-hist-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let entries = [
+            ChangeEntry::field_edit("Inlet velocity", "10", "30"),
+            ChangeEntry::field_edit("Turbulence model", "kEpsilon", "kOmegaSST"),
+        ];
+        append_entries(&dir, "demo", &entries).unwrap();
+        let path = history_path(&dir, "demo");
+        let good = std::fs::read(&path).unwrap();
+        assert!(String::from_utf8_lossy(&good)
+            .lines()
+            .all(|l| l.contains("\"sha256\":\"")));
+        let original = ChangeLog::load(&dir, "demo").unwrap();
+        assert_eq!(original.entries(), &entries);
+        let mut found = 0;
+        for byte in 0..good.len() {
+            if good[byte] == b'\n' {
+                continue; // a split line is a different (and still checked) file
+            }
+            for bit in 0..8 {
+                let mut bad = good.clone();
+                bad[byte] ^= 1 << bit;
+                std::fs::write(&path, &bad).unwrap();
+                match ChangeLog::load(&dir, "demo") {
+                    Err(e) => {
+                        assert_eq!(e.kind(), io::ErrorKind::InvalidData);
+                        assert!(e.to_string().starts_with("line "), "{e}");
+                        found += 1;
+                    }
+                    Ok(log) => panic!(
+                        "a flip of bit {bit} of byte {byte} loaded as {:?}",
+                        log.entries()
+                    ),
+                }
+            }
+        }
+        assert!(found > 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// REL-10: a history written before checksums existed still loads, and new lines appended
+    /// to it are checked; once a checked line exists, a later line without a checksum is
+    /// damaged (a changed key name must not pass as an old line).
+    #[test]
+    fn test_rel_10_old_history_lines_still_load() {
+        let dir = std::env::temp_dir().join(format!("orion-rel10-old-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = ChangeEntry::field_edit("a", "1", "2");
+        std::fs::write(
+            history_path(&dir, "demo"),
+            format!("{}\n", serde_json::to_string(&old).unwrap()),
+        )
+        .unwrap();
+        let new = ChangeEntry::field_edit("b", "3", "4");
+        append_entry(&dir, "demo", &new).unwrap();
+        let log = ChangeLog::load(&dir, "demo").unwrap();
+        assert_eq!(log.entries(), &[old.clone(), new]);
+        let mut file = std::fs::OpenOptions::new()
+            .append(true)
+            .open(history_path(&dir, "demo"))
+            .unwrap();
+        writeln!(file, "{}", serde_json::to_string(&old).unwrap()).unwrap();
+        let e = ChangeLog::load(&dir, "demo").unwrap_err();
+        assert!(e.to_string().contains("line 3 is damaged"), "{e}");
+        // An old line with a key one changed byte from a field's name is damaged too; a key
+        // from an older version is not.
+        std::fs::write(
+            history_path(&dir, "demo"),
+            "{\"kind\":\"field_edit\",\"descriptiom\":\"x\"}\n",
+        )
+        .unwrap();
+        let e = ChangeLog::load(&dir, "demo").unwrap_err();
+        assert!(e.to_string().contains("line 1 is damaged"), "{e}");
+        std::fs::write(
+            history_path(&dir, "demo"),
+            "{\"timestamp\":\"t\",\"kind\":\"field_edit\",\"description\":\"d\",\"retired_field\":1}\n",
+        )
+        .unwrap();
+        assert_eq!(ChangeLog::load(&dir, "demo").unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn test_civil_from_days_known_dates() {
