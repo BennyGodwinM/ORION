@@ -19,6 +19,7 @@ use post_processing::cut_plane::{self, CutPlane};
 use post_processing::derived_fields::{self, DerivedFields, WallFaceSample};
 use post_processing::field_reader::ResultFields;
 use post_processing::forces_reader::{ForceBreakdown, ForceBreakdownState};
+use post_processing::nonphysical;
 use post_processing::poly_mesh::PolyMesh;
 use post_processing::report::{self, ReportContent};
 use run_control::history::{RunHistory, RunStatusRecord};
@@ -273,6 +274,14 @@ pub struct PostProcessing {
     /// "Attach to Report", as report lines. Shown in the Report Preview and written into the
     /// exported report.
     pub attached_credibility: Option<Vec<String>>,
+
+    /// NUM-17: the non-physical value check of the loaded results (negative T or rho, Mach above
+    /// `mach_limit`, negative turbulence quantities). Worked out once per load or limit change.
+    pub nonphysical: Option<nonphysical::Report>,
+    /// NUM-17: the Mach number above which a cell is flagged.
+    pub mach_limit: f64,
+    /// NUM-17: the flagged cells are marked in the viewport.
+    pub show_nonphysical_cells: bool,
 }
 
 impl Default for PostProcessing {
@@ -311,6 +320,9 @@ impl Default for PostProcessing {
             reconstruct: None,
 
             attached_credibility: None,
+            nonphysical: None,
+            mach_limit: nonphysical::DEFAULT_MACH_LIMIT,
+            show_nonphysical_cells: true,
         }
     }
 }
@@ -435,7 +447,15 @@ fn format_vector(v: [f64; 3]) -> String {
 }
 
 /// The order fields are listed in: pressure first, then velocity, then turbulence.
-const DISPLAY_ORDER: [&str; 4] = ["p", "U", "k", "epsilon"];
+/// NUM-17: the label of the Mach limit field.
+pub const MACH_LIMIT_LABEL: &str = "Mach limit";
+/// NUM-17: the switch that marks the flagged cells in the viewport.
+pub const SHOW_FLAGGED_CELLS_LABEL: &str = "Show flagged cells in the viewport";
+/// NUM-17: at most this many flagged cells are marked (a marker per cell beyond it would hide the
+/// view and cost frame time).
+pub const MAX_FLAG_MARKERS: usize = 5000;
+
+const DISPLAY_ORDER: [&str; 8] = ["p", "U", "T", "rho", "Ma", "k", "epsilon", "omega"];
 
 impl PostProcessing {
     /// TOR-05-QgkX7gX / TOR-05-jOrfkkV: called every frame the tab renders. Decides between
@@ -740,12 +760,98 @@ impl PostProcessing {
                 self.mesh_dirty = true;
                 self.error = None;
                 self.state = ScreenState::Populated;
+                self.recheck_nonphysical();
                 self.refresh_view();
             }
             Err(e) => {
                 tracing::warn!("post-processing: case could not be loaded: {e:?}");
                 self.error = Some(load_error_banner(e));
                 self.state = ScreenState::Error;
+            }
+        }
+    }
+
+    /// NUM-17: runs the non-physical value check over the loaded results with `mach_limit`.
+    pub fn recheck_nonphysical(&mut self) {
+        let n = self.cell_count();
+        self.nonphysical = self
+            .fields
+            .as_ref()
+            .map(|fields| nonphysical::check(fields, n, self.mach_limit));
+        if let Some(report) = self.nonphysical.as_ref().filter(|r| !r.is_clean()) {
+            tracing::warn!(
+                "post-processing: non-physical values in {} cells",
+                report.all_cells().len()
+            );
+        }
+    }
+
+    /// NUM-17: the centres of the cells the check flagged (at most `MAX_FLAG_MARKERS`).
+    pub fn flagged_cell_centres(&self) -> Vec<[f64; 3]> {
+        let (Some(report), Some(mesh)) = (&self.nonphysical, &self.poly_mesh) else {
+            return Vec::new();
+        };
+        report
+            .all_cells()
+            .into_iter()
+            .filter_map(|c| mesh.cell_centers.get(c).copied())
+            .take(MAX_FLAG_MARKERS)
+            .collect()
+    }
+
+    /// NUM-17: the check's section — verdict, findings, what was checked, the Mach limit field
+    /// and the switch that marks the flagged cells in the viewport.
+    pub fn render_nonphysical_check(&mut self, ui: &mut egui::Ui) {
+        let Some(report) = &self.nonphysical else {
+            return;
+        };
+        // Folded, with the verdict in its heading, so the sections below stay on screen at the
+        // minimum window size (Layout floor).
+        let mut heading = egui::RichText::new(report.lines()[0].clone()).strong();
+        if !report.is_clean() {
+            heading = heading.color(ui.visuals().error_fg_color);
+        }
+        egui::CollapsingHeader::new(heading)
+            .id_source("nonphysical_check")
+            .default_open(false)
+            .show(ui, |ui| self.render_nonphysical_details(ui));
+    }
+
+    /// NUM-17: the body of the check's section (see `render_nonphysical_check`).
+    pub fn render_nonphysical_details(&mut self, ui: &mut egui::Ui) {
+        let Some(report) = self.nonphysical.clone() else {
+            return;
+        };
+        for line in &report.lines()[1..] {
+            ui.label(line);
+        }
+        ui.horizontal(|ui| {
+            let label = ui.label(MACH_LIMIT_LABEL);
+            let mut limit = self.mach_limit;
+            let response = ui
+                .add(
+                    egui::DragValue::new(&mut limit)
+                        .range(0.1..=50.0)
+                        .speed(0.1),
+                )
+                .labelled_by(label.id);
+            if response.changed() && limit != self.mach_limit {
+                self.mach_limit = limit;
+                self.recheck_nonphysical();
+            }
+        });
+        if !report.is_clean() {
+            ui.checkbox(&mut self.show_nonphysical_cells, SHOW_FLAGGED_CELLS_LABEL);
+            let flagged = report.all_cells().len();
+            if self.show_nonphysical_cells {
+                ui.label(if flagged > MAX_FLAG_MARKERS {
+                    format!(
+                        "The viewport marks the first {MAX_FLAG_MARKERS} of {flagged} flagged \
+                         cells at their centres."
+                    )
+                } else {
+                    "The viewport marks each flagged cell at its centre.".to_string()
+                });
             }
         }
     }
@@ -1098,6 +1204,9 @@ impl PostProcessing {
         if self.run.converged() {
             lines.push("Residuals converged.".to_string());
         }
+        if let Some(report) = &self.nonphysical {
+            lines.push(report.lines()[0].clone());
+        }
         if let Some(credibility) = &self.attached_credibility {
             lines.extend(credibility.iter().cloned());
         }
@@ -1113,7 +1222,11 @@ impl PostProcessing {
             Ok(solver) => solver.clone(),
             Err(problem) => format!("solver unknown ({problem})"),
         };
-        let text = report::generate_report_text(&self.report_content_with_solver(solver));
+        let mut text = report::generate_report_text(&self.report_content_with_solver(solver));
+        // NUM-17: the non-physical value check goes in the report as it is on screen.
+        if let Some(check) = &self.nonphysical {
+            text = report::append_credibility_section(&text, &check.lines());
+        }
         match &self.attached_credibility {
             Some(lines) => report::append_credibility_section(&text, lines),
             None => text,
@@ -1380,6 +1493,21 @@ impl PostProcessing {
                 ));
             }
         }
+        if self.show_nonphysical_cells {
+            let flag = ui.visuals().error_fg_color;
+            for pos in self
+                .flagged_cell_centres()
+                .into_iter()
+                .filter_map(to_screen)
+            {
+                painter.circle(
+                    pos,
+                    3.5,
+                    flag,
+                    egui::Stroke::new(1.0_f32, theme::color32(tokens.viewport_bg)),
+                );
+            }
+        }
         if let Some(pos) = self.picked_point.and_then(to_screen) {
             painter.circle(
                 pos,
@@ -1511,6 +1639,9 @@ impl PostProcessing {
         for line in &self.view.summary_lines {
             ui.label(line);
         }
+
+        ui.separator();
+        self.render_nonphysical_check(ui);
 
         ui.separator();
         ui.label(egui::RichText::new("Report Preview").strong());
@@ -2231,6 +2362,83 @@ mod tests {
         assert_eq!(screen.state, ScreenState::Populated);
         assert_eq!(screen.run_line(), "Run 1 · Converged at iteration 1,204");
 
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// NUM-17 acceptance: a field with an injected negative value is found, its cells are marked
+    /// in the viewport at their centres, and the check is on screen and in the report.
+    #[test]
+    fn test_num_17_injected_negative_temperature_is_found_and_its_cell_shown() {
+        let case_dir = unique_dir("num17");
+        fixtures::write_grid_case(&case_dir, "rhoSimpleFoam", PASCALS, linear_p, linear_u);
+        let n = fixtures::NX * fixtures::NY * fixtures::NZ;
+        let mut t: Vec<String> = vec!["300".to_string(); n];
+        t[7] = "-12.5".to_string();
+        std::fs::write(
+            case_dir.join("1000/T"),
+            format!(
+                "{}dimensions [0 0 0 1 0 0 0];\ninternalField nonuniform List<scalar>\n{n}\n(\n{}\n)\n;",
+                foam_header("volScalarField", "T"),
+                t.join("\n")
+            ),
+        )
+        .unwrap();
+
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "grid");
+        assert_eq!(screen.state, ScreenState::Populated);
+        let report = screen.nonphysical.clone().expect("checked on load");
+        assert_eq!(report.findings.len(), 1, "{report:?}");
+        assert_eq!(report.findings[0].cells, vec![7]);
+        assert_eq!(
+            screen.flagged_cell_centres(),
+            vec![fixtures::cell_centres()[7]]
+        );
+        assert!(screen.field_names().contains(&"T".to_string()));
+        assert!(screen
+            .report_preview_lines()
+            .contains(&"Non-physical value check: 1 problem found.".to_string()));
+        let text = screen.report_text();
+        assert!(
+            text.contains("Negative temperature in T: 1 cell, lowest -12.5."),
+            "{text}"
+        );
+
+        // On screen: the verdict, the finding and the viewport switch.
+        let ctx = egui::Context::default();
+        let output = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                screen.render_nonphysical_check(ui);
+                screen.render_nonphysical_details(ui);
+            });
+        });
+        let mut texts = Vec::new();
+        for clipped in &output.shapes {
+            if let egui::Shape::Text(t) = &clipped.shape {
+                texts.push(t.galley.text().to_string());
+            }
+        }
+        for wanted in [
+            "Non-physical value check: 1 problem found.",
+            "Negative temperature in T: 1 cell, lowest -12.5.",
+            MACH_LIMIT_LABEL,
+            SHOW_FLAGGED_CELLS_LABEL,
+        ] {
+            assert!(texts.iter().any(|t| t == wanted), "{wanted} in {texts:?}");
+        }
+
+        // A higher Mach limit re-checks; the clean case says so.
+        std::fs::write(
+            case_dir.join("1000/T"),
+            format!(
+                "{}dimensions [0 0 0 1 0 0 0];\ninternalField uniform 300;\n",
+                foam_header("volScalarField", "T")
+            ),
+        )
+        .unwrap();
+        screen.open_now(&case_dir, "grid");
+        assert!(screen.nonphysical.as_ref().unwrap().is_clean());
+        assert!(screen.flagged_cell_centres().is_empty());
         let _ = std::fs::remove_dir_all(&case_dir);
     }
 
