@@ -185,15 +185,85 @@ pub fn plan(
         .collect()
 }
 
-/// The copy items for `planned`, from the written case.
-pub fn copy_items(base_case: &Path, planned: &[PlannedCase]) -> Vec<CopyItem> {
-    planned
-        .iter()
-        .map(|p| CopyItem {
-            from: base_case.to_path_buf(),
-            to: p.dir.clone(),
-        })
-        .collect()
+/// PHY-30: the study's one mesh, `<study>/shared-polyMesh`, when only the flow changes.
+pub const SHARED_MESH: &str = "shared-polyMesh";
+
+/// PHY-30: where the study's shared mesh goes, when it has one: no case turns a control
+/// surface (only the flow changes) and the written case has a mesh.
+pub fn shared_mesh(base_case: &Path, study_dir: &Path, planned: &[PlannedCase]) -> Option<PathBuf> {
+    (planned.iter().all(|p| p.deflections.is_empty())
+        && base_case.join("constant/polyMesh").is_dir())
+    .then(|| study_dir.join(SHARED_MESH))
+}
+
+/// Makes each case's folder and its `constant` folder (the copy fills them).
+pub fn make_case_dirs(planned: &[PlannedCase]) -> std::io::Result<()> {
+    for p in planned {
+        std::fs::create_dir_all(p.dir.join("constant"))?;
+    }
+    Ok(())
+}
+
+/// The copy items for `planned`, from the written case: everything but its mesh into each
+/// case folder (made by `make_case_dirs`), and the mesh once into `shared` when the study
+/// shares one. Without a shared mesh no case gets the mesh: each turns a surface and is meshed
+/// again when it runs.
+pub fn copy_items(
+    base_case: &Path,
+    planned: &[PlannedCase],
+    shared: Option<&Path>,
+) -> Vec<CopyItem> {
+    let entries = |dir: &Path, skip: &str| -> Vec<std::ffi::OsString> {
+        let mut names: Vec<_> = std::fs::read_dir(dir)
+            .map(|rd| {
+                rd.filter_map(Result::ok)
+                    .map(|e| e.file_name())
+                    .filter(|n| n != skip)
+                    .collect()
+            })
+            .unwrap_or_default();
+        names.sort();
+        names
+    };
+    let top = entries(base_case, "constant");
+    let constant = entries(&base_case.join("constant"), "polyMesh");
+    let mut items = Vec::new();
+    if let Some(shared) = shared {
+        items.push(CopyItem {
+            from: base_case.join("constant/polyMesh"),
+            to: shared.to_path_buf(),
+        });
+    }
+    for p in planned {
+        items.extend(top.iter().map(|n| CopyItem {
+            from: base_case.join(n),
+            to: p.dir.join(n),
+        }));
+        items.extend(constant.iter().map(|n| CopyItem {
+            from: base_case.join("constant").join(n),
+            to: p.dir.join("constant").join(n),
+        }));
+    }
+    items
+}
+
+/// PHY-30: gives `to` every file of `from` (recursively) as a hard link, so the cases refer
+/// to one mesh on disk; a file that cannot be linked (another drive, a file system without
+/// links) is copied. Returns whether every file was linked.
+pub fn link_tree(from: &Path, to: &Path) -> std::io::Result<bool> {
+    std::fs::create_dir_all(to)?;
+    let mut all_linked = true;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            all_linked &= link_tree(&entry.path(), &target)?;
+        } else if std::fs::hard_link(entry.path(), &target).is_err() {
+            std::fs::copy(entry.path(), &target)?;
+            all_linked = false;
+        }
+    }
+    Ok(all_linked)
 }
 
 /// One case's work after its copy: folder, flow settings, record, control surface deflections.
@@ -204,18 +274,29 @@ pub type FinishCase = (
     Vec<(meshing::control_surface::Hinge, f64)>,
 );
 
-/// After the copies: applies each case's settings with the sweep's rewriting, turns its control
-/// surfaces (removing the copied mesh, so the run meshes the case again with the same meshing
-/// settings) and writes its record. The error names the problem and no path.
-pub fn finish_cases(planned: &[FinishCase]) -> Result<(), String> {
+/// After the copies: gives each case the study's shared mesh (PHY-30, as hard links), applies
+/// each case's settings with the sweep's rewriting, turns its control surfaces (the case is
+/// then meshed again when it runs, with the same meshing settings) and writes its record, which
+/// names the shared mesh. The error names the problem and no path.
+pub fn finish_cases(planned: &[FinishCase], shared: Option<&Path>) -> Result<(), String> {
     for (dir, combination, record, deflections) in planned {
+        let mut record = record.clone();
+        if let Some(shared) = shared.filter(|s| s.is_dir()) {
+            let linked = link_tree(shared, &dir.join("constant/polyMesh")).map_err(|e| {
+                format!("the study's shared mesh could not be given to a case ({e})")
+            })?;
+            record["mesh"] = serde_json::json!({
+                "shared": format!("../{SHARED_MESH}"),
+                "hard_linked": linked,
+            });
+        }
         if !combination.is_empty() {
             run_control::sweep::apply_combination(dir, combination).map_err(|e| e.0)?;
         }
         for (hinge, degrees) in deflections {
             meshing::control_surface::deflect(dir, hinge, *degrees)?;
         }
-        let text = serde_json::to_vec_pretty(record)
+        let text = serde_json::to_vec_pretty(&record)
             .map_err(|e| format!("a case record could not be written ({e})"))?;
         std::fs::write(dir.join(CASE_RECORD), text)
             .map_err(|e| format!("{CASE_RECORD} could not be written ({e})"))?;
@@ -319,7 +400,7 @@ mod tests {
                 )
             })
             .collect();
-        finish_cases(&finish).unwrap();
+        finish_cases(&finish, None).unwrap();
         for (p, angle) in planned.iter().zip([0.0, 5.0, 10.0, 15.0, 20.0]) {
             let text = std::fs::read_to_string(p.dir.join(meshing::control_surface::SURFACE_FILE))
                 .unwrap();

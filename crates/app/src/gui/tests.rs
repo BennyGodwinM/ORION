@@ -16898,6 +16898,63 @@ fn test_phy_29_an_unfinished_study_folder_is_reported_and_remade() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PHY-30 — Given a written, meshed case and a sweep of 6 angles of attack (only the flow
+/// changes), When Run study is pressed, Then the mesh is copied once into the study's
+/// `shared-polyMesh` and all 6 cases refer to it (hard links to the same files, named in each
+/// `study_case.json`), while each case's 0/U still has its own inflow.
+#[test]
+fn test_phy_30_six_alpha_cases_share_one_mesh() {
+    let (dir, mut app, ctx) = study_run_app("phy30-shared");
+    let poly = app.mesh.case_dir.join("constant/polyMesh");
+    std::fs::create_dir_all(poly.join("sets")).unwrap();
+    for (name, text) in [
+        ("points", "3\n(\n(0 0 0)\n(1 0 0)\n(0 1 0)\n)\n"),
+        ("faces", "1\n(\n3(0 1 2)\n)\n"),
+        ("boundary", "0\n(\n)\n"),
+        ("sets/walls", "0()\n"),
+    ] {
+        std::fs::write(poly.join(name), text).unwrap();
+    }
+    vary_alpha(&mut app, "-4, 0, 4, 8, 12, 16");
+    run_study_and_wait(&ctx, &mut app);
+    let study = dir.join("Study.study");
+    let shared = study.join(crate::study_run::SHARED_MESH);
+    assert_eq!(
+        std::fs::read_to_string(shared.join("faces")).unwrap(),
+        "1\n(\n3(0 1 2)\n)\n"
+    );
+    let mut inflows = std::collections::BTreeSet::new();
+    for n in 1..=6 {
+        let case = study.join(format!("case-{n:03}"));
+        for f in ["points", "faces", "boundary", "sets/walls"] {
+            let (a, b) = (case.join("constant/polyMesh").join(f), shared.join(f));
+            assert_eq!(std::fs::read(&a).unwrap(), std::fs::read(&b).unwrap());
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                let (ma, mb) = (
+                    std::fs::metadata(&a).unwrap(),
+                    std::fs::metadata(&b).unwrap(),
+                );
+                assert_eq!(
+                    (ma.dev(), ma.ino()),
+                    (mb.dev(), mb.ino()),
+                    "{f} is one file"
+                );
+            }
+        }
+        let record: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(case.join(crate::study_run::CASE_RECORD)).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(record["mesh"]["shared"], "../shared-polyMesh");
+        inflows.insert(std::fs::read_to_string(case.join("0/U")).unwrap());
+    }
+    assert_eq!(inflows.len(), 6, "each case keeps its own inflow");
+    assert_eq!(queue_names(&app).len(), 6);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Presses Run study and runs frames until the study's copy has ended.
 fn run_study_and_wait(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
     let output = frames_until_visible(ctx, app, &["Run study"]);

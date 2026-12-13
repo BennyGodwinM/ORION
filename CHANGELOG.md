@@ -17,6 +17,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- PHY-30: when a study only changes the flow (no control surface turns), Run study copies the
+  mesh once into `<project>.study/shared-polyMesh` and every case's `constant/polyMesh` refers
+  to it through hard links (copied where links are not possible); each `study_case.json` names
+  the shared mesh.
 - Run study: Escape cancels the study copy; closing the window during the copy cancels it and
   closes once its folder is removed; a study folder left unfinished (ORION stopped mid-copy) is
   marked, reported in Study results, and remade by the next Run study.
