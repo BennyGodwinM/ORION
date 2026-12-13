@@ -150,6 +150,11 @@ impl CopyJob {
         self.cancel.store(true, Ordering::Relaxed);
     }
 
+    /// Whether `cancel` has been asked for.
+    pub fn is_cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
+
     /// The outcome, once the copy has ended.
     pub fn poll(&self) -> Option<CopyOutcome> {
         self.done.try_recv().ok()

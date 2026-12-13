@@ -17,6 +17,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- Run study: Escape cancels the study copy; closing the window during the copy cancels it and
+  closes once its folder is removed; a study folder left unfinished (ORION stopped mid-copy) is
+  marked, reported in Study results, and remade by the next Run study.
 - PHY-25 / PHY-29: control surface deflections turn geometry. A flap, aileron, elevator or
   rudder parameter gets Set hinge on its Parameters row (its surface patch, a hinge point in
   metres and a hinge axis). Run study turns that patch in each case's surface and feature-edge

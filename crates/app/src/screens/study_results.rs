@@ -50,6 +50,13 @@ pub fn read_state(dir: &Path) -> ResultsState {
     if !dir.is_dir() {
         return ResultsState::Empty;
     }
+    if crate::study_run::is_incomplete(dir) {
+        return ResultsState::Error(
+            "The study was not finished being made (ORION stopped while copying its cases). \
+             Press Run study to make it again."
+                .to_string(),
+        );
+    }
     match crate::study_results::read_study(dir) {
         Ok(r) if r.cases.is_empty() => ResultsState::Empty,
         Ok(r) => ResultsState::Populated(r),

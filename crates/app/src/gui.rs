@@ -782,6 +782,9 @@ struct OrionApp {
     close_confirm_focus: crate::widgets::modal::ModalFocus,
     /// The user chose "Stop and close": the window closes once the solver has stopped.
     close_after_stop: bool,
+    /// Closing the window while a study's cases are copied cancels the copy (its folder is
+    /// removed) and closes once that has ended.
+    close_after_study_cancel: bool,
     /// BAS-02: the fingerprint of the project state as last saved to (or opened from) the
     /// project file. The project has unsaved changes while the current state differs from it;
     /// `None` with no project open, or when the state on screen was never saved (a recovery).
@@ -1262,6 +1265,7 @@ impl OrionApp {
             close_confirm_needs_focus: false,
             close_confirm_focus: crate::widgets::modal::ModalFocus::default(),
             close_after_stop: false,
+            close_after_study_cancel: false,
             saved_fingerprint: None,
             autosaved_fingerprint: None,
             unsaved_confirm: None,
@@ -3608,6 +3612,10 @@ impl OrionApp {
             self.close_after_stop = false;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
+        if self.close_after_study_cancel && self.study_run.is_none() {
+            self.close_after_study_cancel = false;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
 
         // TOR-08-DCa18VD: a single generic hook catches every mutating action on every screen
         // without per-action special-casing — see `with_undo_snapshot`.
@@ -4719,6 +4727,20 @@ impl OrionApp {
                 return;
             }
         };
+        // A study whose copy never ended (ORION stopped during it) is ours to remake.
+        if crate::study_run::is_incomplete(&dir) {
+            if let Err(e) = std::fs::remove_dir_all(&dir) {
+                note(
+                    &mut study.matrix,
+                    format!(
+                        "The unfinished study in '{folder}' could not be removed ({e}). Close \
+                         any program using it, then press Run study again."
+                    ),
+                );
+                return;
+            }
+            tracing::info!("run study: removed an unfinished study folder");
+        }
         if dir.exists() {
             note(
                 &mut study.matrix,
@@ -4729,7 +4751,9 @@ impl OrionApp {
             );
             return;
         }
-        if let Err(e) = std::fs::create_dir(&dir) {
+        if let Err(e) = std::fs::create_dir(&dir)
+            .and_then(|()| std::fs::write(dir.join(crate::study_run::INCOMPLETE_MARKER), b""))
+        {
             note(
                 &mut study.matrix,
                 format!(
@@ -4790,6 +4814,7 @@ impl OrionApp {
             .unwrap_or_default();
         matrix.run_note = Some(match outcome {
             crate::save_as::CopyOutcome::Done => {
+                let _ = std::fs::remove_file(run.dir.join(crate::study_run::INCOMPLETE_MARKER));
                 for (dir, label) in &run.cases {
                     self.run_queue
                         .queue
@@ -6142,6 +6167,12 @@ impl OrionApp {
             return self.run_monitoring.is_running();
         }
         if self.save_as_job.is_some() {
+            return true;
+        }
+        // A study copy cut off by the process ending would leave a partial study folder.
+        if let Some(run) = &self.study_run {
+            run.job.cancel();
+            self.close_after_study_cancel = true;
             return true;
         }
         if !self.run_monitoring.is_running() {

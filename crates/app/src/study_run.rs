@@ -11,6 +11,15 @@ use std::path::{Path, PathBuf};
 use study::{ParameterKind, ParameterSet, StudyCase};
 
 pub const RUN_LABEL: &str = "Run study";
+/// In a study folder while its cases are being made; removed once every case is ready. A study
+/// folder that still has it was cut off (ORION stopped during the copy).
+pub const INCOMPLETE_MARKER: &str = ".orion-study-incomplete";
+
+/// Whether the study folder `dir` was never finished.
+pub fn is_incomplete(dir: &Path) -> bool {
+    dir.join(INCOMPLETE_MARKER).is_file()
+}
+
 /// The file each case folder keeps its values in.
 pub const CASE_RECORD: &str = "study_case.json";
 
