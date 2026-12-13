@@ -6,6 +6,7 @@ pub mod assumptions;
 pub mod credibility;
 pub mod criteria;
 pub mod gci;
+pub mod plot;
 pub mod reference_library;
 pub mod study;
 pub mod verdict;

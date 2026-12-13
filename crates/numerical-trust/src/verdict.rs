@@ -79,6 +79,19 @@ mod tests {
         assert!(verdict(0.03, 3.0).unwrap().pass);
     }
 
+    /// MSH-43: the verdict on one measured GCI flips from pass to fail as soon as the
+    /// tolerance the user sets is made smaller than the measured value.
+    #[test]
+    fn test_msh_43_verdict_flips_when_the_tolerance_drops_below_the_measured_value() {
+        let measured = 0.0123; // 1.23 %
+        for tolerance in [5.0, 2.0, 1.5, 1.24, 1.23] {
+            assert!(verdict(measured, tolerance).unwrap().pass, "{tolerance}");
+        }
+        for tolerance in [1.22, 1.0, 0.5, 0.01] {
+            assert!(!verdict(measured, tolerance).unwrap().pass, "{tolerance}");
+        }
+    }
+
     /// TOR-07-oj6yD5f: the asymptotic-range check passes inside the ±10 % band around 1 and
     /// fails outside it.
     #[test]

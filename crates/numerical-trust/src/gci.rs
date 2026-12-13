@@ -107,7 +107,7 @@ impl std::fmt::Display for GciError {
 impl std::error::Error for GciError {}
 
 /// Representative cell size `N^(-1/d)`.
-fn cell_size(cells: usize, dimension: u8) -> f64 {
+pub fn cell_size(cells: usize, dimension: u8) -> f64 {
     (cells as f64).powf(-1.0 / dimension as f64)
 }
 

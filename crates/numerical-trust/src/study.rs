@@ -65,7 +65,7 @@ impl OutputQuantity {
         }
     }
 
-    fn value(self, v: &ForceValues) -> f64 {
+    pub fn value(self, v: &ForceValues) -> f64 {
         match self {
             OutputQuantity::Cd => v.cd,
             OutputQuantity::Cl => v.cl,
