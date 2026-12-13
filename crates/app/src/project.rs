@@ -199,7 +199,7 @@ pub fn leftover_files(dir: &Path, name: &str) -> Vec<PathBuf> {
 /// the marker of edits its history is missing, run history, convergence studies, credibility
 /// record — whether or not they exist yet. Not the lock or the recovery copies, which belong to
 /// one open session of the project and are never carried to another.
-pub fn record_files(dir: &Path, name: &str) -> [PathBuf; 5] {
+pub fn record_files(dir: &Path, name: &str) -> [PathBuf; 6] {
     let name = name.trim();
     [
         change_history::history_path(dir, name),
@@ -207,6 +207,8 @@ pub fn record_files(dir: &Path, name: &str) -> [PathBuf; 5] {
         run_control::history::history_file_for_project(dir, name),
         numerical_trust::study::StudyStore::path(dir, name),
         numerical_trust::credibility::CredibilityStore::path(dir, name),
+        // MIL-07: a copy of a marked project stays marked.
+        project_store::marking::HandlingMarking::path(dir, name),
     ]
 }
 

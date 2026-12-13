@@ -15772,3 +15772,62 @@ fn test_mil_05_setup_facts_come_from_case_setup_and_the_mesh_patches() {
     assert_eq!(facts.empty_patches, vec!["frontAndBack".to_string()]);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// MIL-07 — Given an open project, When the user saves a handling marking (Distribution
+/// Statement D, export controlled), Then it is shown above every tab, it is saved beside the
+/// project file and read back when the project is opened again, a Save As copy keeps it, and
+/// with the marking removed nothing is shown and no marking file is left.
+#[test]
+fn test_mil_07_handling_marking_is_shown_saved_reopened_and_copied() {
+    use project_store::marking::{Distribution, HandlingMarking};
+    let dir = unique_dir("marking");
+    let (name, copy) = ("Marked Study", "Marked Copy");
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, name);
+    let ctx = egui::Context::default();
+    let output = frame(&ctx, &mut app, vec![]);
+    assert!(!painted(
+        &output,
+        "DISTRIBUTION STATEMENT D · EXPORT CONTROLLED"
+    ));
+
+    let marking = HandlingMarking {
+        distribution: Some(Distribution::D),
+        reason: "Critical Technology".into(),
+        date: "13 Dec 2026".into(),
+        office: "AFRL/RQ".into(),
+        export_control: true,
+        cui: false,
+    };
+    app.save_marking(marking.clone());
+    assert_eq!(app.marking.saved, marking);
+    assert!(HandlingMarking::path(&dir, name).is_file());
+    let output = frame(&ctx, &mut app, vec![]);
+    assert!(painted(
+        &output,
+        "DISTRIBUTION STATEMENT D · EXPORT CONTROLLED"
+    ));
+
+    // Read back on open, in a new window.
+    drop(app);
+    let mut app = test_app();
+    app.load_project(&dir, name).unwrap();
+    assert_eq!(app.marking.saved, marking);
+
+    // A Save As copy stays marked.
+    save_as_to(&mut app, &dir, copy);
+    assert!(app.project_banner.is_none(), "{:?}", app.project_banner);
+    assert_eq!(HandlingMarking::load(&dir, copy).unwrap(), marking);
+    assert_eq!(app.marking.saved, marking);
+
+    // Removed: nothing shown, no file left.
+    app.save_marking(HandlingMarking::default());
+    assert!(!HandlingMarking::path(&dir, copy).exists());
+    let output = frame(&ctx, &mut app, vec![]);
+    assert!(!painted(
+        &output,
+        "DISTRIBUTION STATEMENT D · EXPORT CONTROLLED"
+    ));
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
+}

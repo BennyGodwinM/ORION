@@ -549,7 +549,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | Not started |
 | MIL-05 | P1  | 6   | U    | Steady RANS run with a symmetry plane              | Passing     |
 | MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | Not started |
-| MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | Not started |
+| MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | In progress |
 | MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Not started |
 | MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Not started |
 | MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | Not started |

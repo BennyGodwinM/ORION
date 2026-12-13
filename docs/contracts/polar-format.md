@@ -110,6 +110,22 @@ one, else `null`. `wsl_distribution` is the one chosen in Settings > OpenFOAM, e
 (`post_processing::provenance`), so a point can be tied to the exact inputs that made it.
 `fit` is `null` when there is none.
 
+## Handling marking (MIL-07)
+
+When a case sits in a project's case folder (`<dir>/<name>.case`) and that project has a
+handling marking (`<dir>/<name>.marking.json`, set in ORION under History & Trust > Handling
+marking), every polar file carries it:
+
+- `polar.csv` and `aero_cfd.toml`: the marking lines first, each after `# ` (the CUI banner,
+  the DoDI 5230.24 distribution statement, the DoDD 5230.25 export-control warning, in that
+  order), and `# CUI` again as the last line when CUI is set. Readers that skip `#` lines and
+  TOML parsers are unaffected.
+- `polar.json`: a top-level `"marking"` list holding the same lines.
+
+With no marking set, none of this appears and the files are byte-for-byte as above. Cases from
+projects with different distribution statements are refused (exit 1, nothing written); the CUI
+banner and the export warning are carried when any case's project has them.
+
 ## Not covered yet
 
 - Mach number: ORION's incompressible cases have none. A compressible polar adds it later.

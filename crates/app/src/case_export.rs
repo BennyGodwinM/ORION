@@ -10,6 +10,7 @@
 //! `Allrun` script runs the solver the case's controlDict names (OpenFOAM 11's `foamRun` reads
 //! its `solver` entry; v2406 runs the `application`), and `README.txt` says how to run it.
 
+use project_store::marking::HandlingMarking;
 use std::path::{Path, PathBuf};
 
 /// What an export did.
@@ -24,6 +25,9 @@ pub struct ExportReport {
     /// Absolute paths outside the case still in the copy: (file, line). The copy may not run on
     /// another machine until they are fixed.
     pub absolute_paths_left: Vec<(String, usize)>,
+    /// MIL-07: copied files that cannot carry the handling marking inside them (binary files and
+    /// surface files, whose formats have no comment line); MARKING.txt beside them carries it.
+    pub unmarked: Vec<String>,
 }
 
 impl ExportReport {
@@ -44,6 +48,14 @@ impl ExportReport {
                  another machine: {}. Copy that file into the case and refer to it with \
                  $FOAM_CASE.",
                 places.join(", ")
+            ));
+        }
+        if !self.unmarked.is_empty() {
+            text.push_str(&format!(
+                " The handling marking is at the top of every text file and in MARKING.txt; {} \
+                 binary or surface files cannot hold it inside them, so keep them with \
+                 MARKING.txt.",
+                self.unmarked.len()
             ));
         }
         text
@@ -103,10 +115,13 @@ const KEPT: [&str; 3] = ["system", "constant", "0"];
 /// Exports `case_dir` into `dest` (created; it must not exist yet, or be an empty folder).
 /// `wsl_case_dir` is the case folder as WSL names it (`/mnt/c/…`), when known, so a path to it
 /// in a dictionary can be made relative too.
+/// MIL-07: with a handling `marking` set, every text file in the copy starts with it (as
+/// comment lines) and `MARKING.txt` holds it; with none, nothing about a marking is written.
 pub fn export_case(
     case_dir: &Path,
     dest: &Path,
     wsl_case_dir: Option<&str>,
+    marking: &HandlingMarking,
 ) -> Result<ExportReport, ExportError> {
     if !case_dir.join("system/controlDict").is_file() {
         return Err(ExportError::new(
@@ -177,19 +192,37 @@ pub fn export_case(
             target,
             case_dir,
             wsl_case_dir,
+            marking,
             &mut report,
         )
         .map_err(|e| io(target, e))?;
     }
-    std::fs::write(dest.join("Allrun"), ALLRUN).map_err(|e| io("Allrun", e))?;
+    std::fs::write(dest.join("Allrun"), marked_allrun(marking)).map_err(|e| io("Allrun", e))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let _ =
             std::fs::set_permissions(dest.join("Allrun"), std::fs::Permissions::from_mode(0o755));
     }
-    std::fs::write(dest.join("README.txt"), README).map_err(|e| io("README.txt", e))?;
+    std::fs::write(dest.join("README.txt"), marking.mark_text(README, ""))
+        .map_err(|e| io("README.txt", e))?;
+    if !marking.is_empty() {
+        std::fs::write(dest.join(MARKING_FILE), marking.mark_text("", ""))
+            .map_err(|e| io(MARKING_FILE, e))?;
+    }
     Ok(report)
+}
+
+/// MIL-07: the file beside a marked export that holds its marking.
+pub const MARKING_FILE: &str = "MARKING.txt";
+
+/// The `Allrun` with the marking as `# ` lines right after its `#!` line.
+fn marked_allrun(marking: &HandlingMarking) -> String {
+    if marking.is_empty() {
+        return ALLRUN.to_string();
+    }
+    let (shebang, rest) = ALLRUN.split_once('\n').unwrap_or((ALLRUN, ""));
+    format!("{shebang}\n{}", marking.mark_text(rest, "# "))
 }
 
 fn copy_tree(
@@ -198,6 +231,7 @@ fn copy_tree(
     relative: &str,
     case_dir: &Path,
     wsl_case_dir: Option<&str>,
+    marking: &HandlingMarking,
     report: &mut ExportReport,
 ) -> std::io::Result<()> {
     if from.is_dir() {
@@ -218,6 +252,7 @@ fn copy_tree(
                 &format!("{relative}/{name}"),
                 case_dir,
                 wsl_case_dir,
+                marking,
                 report,
             )?;
         }
@@ -226,14 +261,37 @@ fn copy_tree(
     let bytes = std::fs::read(from)?;
     report.files_copied += 1;
     // Mesh and surface data can be large or binary: copied as they are.
-    let scan = !relative.starts_with("constant/polyMesh/") && !relative.contains("/triSurface/");
+    let surface = relative.contains("/triSurface/");
+    let scan = !relative.starts_with("constant/polyMesh/") && !surface;
+    // MIL-07: OpenFOAM reads `//` lines anywhere, so a text dictionary carries the marking at
+    // its top (and bottom, for CUI). Surface formats (an ASCII STL must start with `solid`) and
+    // binary files cannot; they are listed so the summary says MARKING.txt covers them.
+    let mark = |text: String, report: &mut ExportReport| {
+        if marking.is_empty() {
+            text
+        } else if surface {
+            report.unmarked.push(relative.to_string());
+            text
+        } else {
+            marking.mark_text(&text, "// ")
+        }
+    };
     match (scan, String::from_utf8(bytes)) {
         (true, Ok(text)) => {
             let text = clean_paths(&text, relative, case_dir, wsl_case_dir, report);
+            let text = mark(text, report);
             std::fs::write(to, text)
         }
-        (_, Ok(text)) => std::fs::write(to, text),
-        (_, Err(e)) => std::fs::write(to, e.into_bytes()),
+        (_, Ok(text)) => {
+            let text = mark(text, report);
+            std::fs::write(to, text)
+        }
+        (_, Err(e)) => {
+            if !marking.is_empty() {
+                report.unmarked.push(relative.to_string());
+            }
+            std::fs::write(to, e.into_bytes())
+        }
     }
 }
 
@@ -322,6 +380,83 @@ mod tests {
         std::fs::write(path, text).unwrap();
     }
 
+    fn none() -> HandlingMarking {
+        HandlingMarking::default()
+    }
+
+    fn files_under(dir: &Path, out: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                files_under(&path, out);
+            } else {
+                out.push(path);
+            }
+        }
+    }
+
+    /// MIL-07: with Distribution Statement D and the export-control warning set, every file of
+    /// the export carries both (a surface file through MARKING.txt beside it, as the summary
+    /// says); with no marking, no marking text appears in any file.
+    #[test]
+    fn test_mil_07_every_exported_file_carries_the_marking() {
+        use project_store::marking::{Distribution, EXPORT_CONTROL_WARNING};
+        let marking = HandlingMarking {
+            distribution: Some(Distribution::D),
+            reason: "Critical Technology".into(),
+            date: "13 Dec 2026".into(),
+            office: "AFRL/RQ".into(),
+            export_control: true,
+            cui: false,
+        };
+        let statement = marking.distribution_text().unwrap();
+        let case = run_case("marked");
+        let dest = case.parent().unwrap().join("export");
+        let report = export_case(&case, &dest, None, &marking).unwrap();
+        let mut files = Vec::new();
+        files_under(&dest, &mut files);
+        assert!(files.iter().any(|f| f.ends_with(MARKING_FILE)));
+        for file in &files {
+            let text = std::fs::read_to_string(file).unwrap();
+            let surface = file.to_string_lossy().contains("triSurface"); // path-ok: test
+            if surface {
+                continue;
+            }
+            assert!(text.contains(&statement), "{file:?}");
+            assert!(text.contains(EXPORT_CONTROL_WARNING), "{file:?}");
+        }
+        assert_eq!(
+            report.unmarked,
+            vec!["constant/triSurface/geometry.stl".to_string()]
+        );
+        assert!(report.summary("export").contains(MARKING_FILE));
+        // The marking is comment lines: the dictionary itself is unchanged below them, and the
+        // Allrun still starts with its `#!` line.
+        let dict = std::fs::read_to_string(dest.join("0/U")).unwrap();
+        assert!(dict.starts_with("// DISTRIBUTION STATEMENT D."), "{dict}");
+        assert!(dict.ends_with("internalField uniform (1 0 0);\n"), "{dict}");
+        let allrun = std::fs::read_to_string(dest.join("Allrun")).unwrap();
+        assert!(
+            allrun.starts_with("#!/bin/sh\n# DISTRIBUTION STATEMENT D."),
+            "{allrun}"
+        );
+        let _ = std::fs::remove_dir_all(case.parent().unwrap());
+
+        let case = run_case("unmarked");
+        let dest = case.parent().unwrap().join("export");
+        let report = export_case(&case, &dest, None, &none()).unwrap();
+        let mut files = Vec::new();
+        files_under(&dest, &mut files);
+        assert!(!files.iter().any(|f| f.ends_with(MARKING_FILE)));
+        for file in &files {
+            let text = std::fs::read_to_string(file).unwrap();
+            assert!(!text.contains("DISTRIBUTION STATEMENT"), "{file:?}");
+            assert!(!text.contains("WARNING - This document"), "{file:?}");
+        }
+        assert!(report.unmarked.is_empty());
+        let _ = std::fs::remove_dir_all(case.parent().unwrap());
+    }
+
     /// A case after a parallel run: inputs plus everything a run leaves behind.
     fn run_case(label: &str) -> PathBuf {
         let case = scratch(label).join("wing.case");
@@ -365,7 +500,7 @@ mod tests {
     fn test_prj07_export_is_clean_and_portable() {
         let case = run_case("clean");
         let dest = case.parent().unwrap().join("export");
-        let report = export_case(&case, &dest, Some("/mnt/c/Users/x/wing.case")).unwrap();
+        let report = export_case(&case, &dest, Some("/mnt/c/Users/x/wing.case"), &none()).unwrap();
 
         for kept in [
             "system/controlDict",
@@ -429,7 +564,7 @@ mod tests {
             "#include \"/mnt/c/Users/x/wing.case/system/schemesInclude\"\n",
         );
         let dest = case.parent().unwrap().join("export");
-        let report = export_case(&case, &dest, Some("/mnt/c/Users/x/wing.case")).unwrap();
+        let report = export_case(&case, &dest, Some("/mnt/c/Users/x/wing.case"), &none()).unwrap();
         assert_eq!(
             std::fs::read_to_string(dest.join("system/fvSchemes")).unwrap(),
             "#include \"$FOAM_CASE/system/schemesInclude\"\n"
@@ -443,7 +578,7 @@ mod tests {
         let case = run_case("refuse");
         let dest = case.parent().unwrap().join("busy");
         write(&dest.join("keep.txt"), "mine");
-        let err = export_case(&case, &dest, None).unwrap_err();
+        let err = export_case(&case, &dest, None, &none()).unwrap_err();
         assert!(err.to_string().contains("not empty"));
         assert_eq!(
             std::fs::read_to_string(dest.join("keep.txt")).unwrap(),
@@ -451,7 +586,8 @@ mod tests {
         );
 
         std::fs::remove_dir_all(case.join("constant/polyMesh")).unwrap();
-        let err = export_case(&case, &case.parent().unwrap().join("new"), None).unwrap_err();
+        let err =
+            export_case(&case, &case.parent().unwrap().join("new"), None, &none()).unwrap_err();
         assert!(err.to_string().contains("constant/polyMesh"));
         let _ = std::fs::remove_dir_all(case.parent().unwrap());
     }
@@ -461,7 +597,7 @@ mod tests {
         let case = run_case("orig");
         std::fs::rename(case.join("0"), case.join("0.orig")).unwrap();
         let dest = case.parent().unwrap().join("export");
-        export_case(&case, &dest, None).unwrap();
+        export_case(&case, &dest, None, &none()).unwrap();
         assert!(dest.join("0/U").is_file());
         assert!(!dest.join("0.orig").exists());
         let _ = std::fs::remove_dir_all(case.parent().unwrap());
