@@ -17,6 +17,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- PHY-15: a standard-atmosphere flow-condition calculator on the Case Setup Boundary
+  Conditions step. Enter altitude plus velocity, Mach or Reynolds number to see temperature,
+  pressure, density, viscosity, velocity, Mach and Reynolds, then "Use these values" to fill
+  Inlet velocity, Kinematic viscosity and Freestream density. Warns above Mach 0.3. New
+  `case_writer::atmosphere` (1976 US Standard Atmosphere to 86 km, Sutherland viscosity).
 - PHY-18: scheme presets (Robust, Balanced, Accurate) on the Case Setup Numerics step. A preset
   fills the divergence, gradient and Laplacian fields, which stay editable (an edit shows
   Custom). Robust is the old default. snGradSchemes now follows the Laplacian's non-orthogonal
