@@ -17,6 +17,12 @@ case_setup.wizard.controls.simplec: bool
 case_setup.wizard.drag_direction_text: string
 case_setup.wizard.force_monitoring: bool
 case_setup.wizard.freestream_density_text: string
+case_setup.wizard.function_objects: object
+case_setup.wizard.function_objects.field_average: bool
+case_setup.wizard.function_objects.probe_locations_text: string
+case_setup.wizard.function_objects.probes: bool
+case_setup.wizard.function_objects.residuals: bool
+case_setup.wizard.function_objects.surface_sampling: bool
 case_setup.wizard.inlet_velocity_text: string
 case_setup.wizard.kinematic_viscosity_text: string
 case_setup.wizard.lift_direction_text: string
@@ -31,6 +37,7 @@ case_setup.wizard.raw_overrides: object
 case_setup.wizard.reference_area_text: string
 case_setup.wizard.reference_length_text: string
 case_setup.wizard.reference_lengths_in_project_unit: bool
+case_setup.wizard.reference_pressure_text: string
 case_setup.wizard.schemes: object
 case_setup.wizard.schemes.div_scheme: string
 case_setup.wizard.schemes.grad_scheme: string

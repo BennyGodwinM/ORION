@@ -389,11 +389,57 @@ pub fn run_mesh_sequence_with_kill(
         installation,
         case_dir,
         num_cores,
-        false,
+        SequenceMode::Full,
         cancelled,
         kill_now,
         on_stage,
     )
+}
+
+/// RUN-02: checks the mesh already in `constant/polyMesh` without meshing again —
+/// `checkMesh -allGeometry` alone, with the same quality report (and failed-cell sets) a mesh
+/// run ends with. Nothing is cleared, decomposed or rewritten. A case with no mesh fails at the
+/// checkMesh stage with a named setup problem.
+pub fn run_check_only_sequence(
+    backend: &mut (impl Backend + ?Sized),
+    installation: &OpenFoamInstallation,
+    case_dir: &Path,
+    cancelled: &AtomicBool,
+    kill_now: &AtomicBool,
+    on_stage: &dyn Fn(MeshStage),
+) -> MeshRunOutcome {
+    if !case_dir.join("constant/polyMesh/faces").is_file() {
+        return MeshRunOutcome::failed(
+            MeshStage::CheckMesh,
+            FailureCause::Setup(
+                "The mesh could not be checked: the case has no mesh yet. Click Mesh first."
+                    .to_string(),
+            ),
+            String::new(),
+            Vec::new(),
+        );
+    }
+    run_sequence(
+        backend,
+        installation,
+        case_dir,
+        1,
+        SequenceMode::CheckOnly,
+        cancelled,
+        kill_now,
+        on_stage,
+    )
+}
+
+/// Which stages `run_sequence` runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SequenceMode {
+    /// blockMesh, (decompose), snappyHexMesh, (reconstruct), checkMesh.
+    Full,
+    /// Issue #94: blockMesh, checkMesh.
+    BlockMeshOnly,
+    /// RUN-02: checkMesh on the existing mesh.
+    CheckOnly,
 }
 
 /// Issue #94: meshes a blockMesh-only case (a `system/blockMeshDict` and no
@@ -411,7 +457,7 @@ pub fn run_block_mesh_sequence(
         installation,
         case_dir,
         1,
-        true,
+        SequenceMode::BlockMeshOnly,
         cancelled,
         &AtomicBool::new(false),
         &|_| {},
@@ -424,7 +470,7 @@ fn run_sequence(
     installation: &OpenFoamInstallation,
     case_dir: &Path,
     num_cores: u32,
-    block_mesh_only: bool,
+    mode: SequenceMode,
     cancelled: &AtomicBool,
     kill_now: &AtomicBool,
     on_stage: &dyn Fn(MeshStage),
@@ -445,7 +491,9 @@ fn run_sequence(
     // -parallel` in `UPstream::init`, so a core count of 1 skips decomposeParDict,
     // decomposePar, mpirun, `-parallel` and the reconstruct: snappyHexMesh writes the mesh at
     // the case root itself. A blockMesh-only run decomposes nothing either.
-    let serial = num_cores == 1 || block_mesh_only;
+    let block_mesh_only = mode == SequenceMode::BlockMeshOnly;
+    let check_only = mode == SequenceMode::CheckOnly;
+    let serial = num_cores == 1 || block_mesh_only || check_only;
     let case_dir_arg = match wsl2_bridge::windows_to_wsl_path(case_dir) {
         Ok(path) => path,
         Err(e) => {
@@ -474,7 +522,13 @@ fn run_sequence(
             Vec::new(),
         );
     }
-    if let Err(e) = clear_previous_mesh(case_dir) {
+    // RUN-02: a check-only run keeps the mesh it checks.
+    let cleared = if check_only {
+        Ok(())
+    } else {
+        clear_previous_mesh(case_dir)
+    };
+    if let Err(e) = cleared {
         return MeshRunOutcome::failed(
             MeshStage::BlockMesh,
             FailureCause::Setup(format!(
@@ -489,7 +543,9 @@ fn run_sequence(
     let mut log_text = String::new();
     let mut checks = Vec::new();
 
-    let stages: &[MeshStage] = if block_mesh_only {
+    let stages: &[MeshStage] = if check_only {
+        &[MeshStage::CheckMesh]
+    } else if block_mesh_only {
         &[MeshStage::BlockMesh, MeshStage::CheckMesh]
     } else if serial {
         &[
@@ -1119,6 +1175,7 @@ mod tests {
                 ("Aspect ratio", "1.2e+03", false, vec![5]),
                 ("Min volume", "1", true, vec![]),
                 ("Volume ratio", "0.03", true, vec![]),
+                ("Face pyramids", "0", true, vec![]),
             ]
         );
         let _ = std::fs::remove_dir_all(&dir);

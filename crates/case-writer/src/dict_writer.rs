@@ -185,6 +185,12 @@ pub fn write_case(
         Err(errors) => return Err(errors),
     }
 
+    // PHY-21: the probes, residuals, field-averaging and surface-sampling objects the user
+    // picked, rewritten on every Solve (validated above via `all_errors`).
+    let objects = state.function_objects_config(unit)?;
+    crate::function_objects::write_function_objects(case_dir, &objects)
+        .map_err(|e| io_error("system/controlDict", e))?;
+
     Ok(())
 }
 
@@ -605,6 +611,7 @@ pub fn force_coeffs_config(
         l_ref: refs.l_ref_m,
         a_ref: refs.a_ref_m2,
         cof_r: refs.moment_centre_m,
+        p_ref: refs.p_ref_pa,
     }
 }
 
@@ -1032,6 +1039,8 @@ pub struct ForceCoeffsConfig {
     pub l_ref: f64,
     pub a_ref: f64,
     pub cof_r: [f64; 3],
+    /// PRJ-09: the project's reference pressure (`pRef`), Pa.
+    pub p_ref: f64,
 }
 
 /// Appends a `forceCoeffs` function object into the `system/controlDict` that
@@ -1056,7 +1065,7 @@ pub fn append_force_coeffs_function_object(
     let patch_list = config.patches.join(" ");
     let v = crate::forces_function_object::vector_text;
     let entry = format!(
-        "    {name}\n    {{\n        {marker}\n        type            forceCoeffs;\n        libs            (\"libforces.so\");\n        patches         ({patch_list});\n        rho             rhoInf;\n        rhoInf          {rho_inf};\n        liftDir         {lift_dir};\n        dragDir         {drag_dir};\n        pitchAxis       {pitch_axis};\n        magUInf         {mag_u_inf};\n        lRef            {l_ref};\n        Aref            {a_ref};\n        CofR            {cof_r};\n        writePrecision  {precision};\n        writeControl    timeStep;\n        writeInterval   1;\n    }}\n",
+        "    {name}\n    {{\n        {marker}\n        type            forceCoeffs;\n        libs            (\"libforces.so\");\n        patches         ({patch_list});\n        rho             rhoInf;\n        rhoInf          {rho_inf};\n        liftDir         {lift_dir};\n        dragDir         {drag_dir};\n        pitchAxis       {pitch_axis};\n        magUInf         {mag_u_inf};\n        lRef            {l_ref};\n        Aref            {a_ref};\n        CofR            {cof_r};\n        pRef            {p_ref};\n        writePrecision  {precision};\n        writeControl    timeStep;\n        writeInterval   1;\n    }}\n",
         name = FORCE_COEFFS_ENTRY,
         marker = crate::forces_function_object::DENSITY_MARKER,
         precision = crate::forces_function_object::FORCE_OUTPUT_PRECISION,
@@ -1068,6 +1077,7 @@ pub fn append_force_coeffs_function_object(
         l_ref = config.l_ref,
         a_ref = config.a_ref,
         cof_r = v(config.cof_r),
+        p_ref = config.p_ref,
     );
 
     let control_dict_path = case_dir.join("system/controlDict");
@@ -1635,6 +1645,134 @@ mod tests {
                 "{name}: {block}"
             );
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PRJ-09: the project's reference pressure is written as `pRef` (Pa) in every forces and
+    /// forceCoeffs block; blank writes 0, and a changed value is rewritten at the next Solve.
+    #[test]
+    fn test_prj_09_reference_pressure_written_as_pref() {
+        let dir = meshed_case_dir("pref");
+        let mut state = valid_state();
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        for name in ["walls_forces", "forceCoeffs1"] {
+            assert!(
+                function_block(&control, name).contains("pRef            0;"),
+                "{name}: {control}"
+            );
+        }
+        state.reference_pressure_text = "101325".to_string();
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        for name in ["walls_forces", "forceCoeffs1"] {
+            let block = function_block(&control, name);
+            assert!(block.contains("pRef            101325;"), "{name}: {block}");
+            assert_eq!(block.matches("pRef").count(), 1, "{name}: {block}");
+        }
+        state.reference_pressure_text = "abc".to_string();
+        let errors = write_case(&dir, &state, M).unwrap_err();
+        assert!(errors.iter().any(|e| e.location
+            == ErrorLocation::Field(FieldId::ReferencePressure)
+            && e.message.contains("Enter a value in Pa")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PHY-21: Solve writes each picked function object (probe points converted to metres) and
+    /// removes it once unpicked; a bad probe point or surface sampling with no Wall patch is a
+    /// named error and nothing is written.
+    #[test]
+    fn test_phy_21_write_case_writes_and_removes_function_objects() {
+        use crate::function_objects as fo;
+        let dir = meshed_case_dir("fo");
+        let mut state = mm_state();
+        state.function_objects = crate::wizard_state::FunctionObjectChoices {
+            probes: true,
+            probe_locations_text: "(250, 0, 50)".to_string(),
+            residuals: true,
+            field_average: true,
+            surface_sampling: true,
+        };
+        write_case(&dir, &state, MM).unwrap();
+        let control = read(&dir, "system/controlDict");
+        for name in [
+            fo::PROBES_ENTRY,
+            fo::RESIDUALS_ENTRY,
+            fo::FIELD_AVERAGE_ENTRY,
+            fo::SURFACES_ENTRY,
+        ] {
+            assert!(function_block(&control, name).contains(fo::OWNER_MARKER));
+        }
+        assert!(function_block(&control, fo::PROBES_ENTRY).contains("(0.25 0 0.05)"));
+        assert!(function_block(&control, fo::RESIDUALS_ENTRY).contains("fields          (p U k "));
+        assert!(control.contains("forceCoeffs1"), "forces kept: {control}");
+
+        state.function_objects.probe_locations_text = "(1, 2)".to_string();
+        let errors = write_case(&dir, &state, MM).unwrap_err();
+        assert!(errors.iter().any(
+            |e| e.location == ErrorLocation::Field(FieldId::ProbeLocations)
+                && e.message.contains("is not three numbers")
+        ));
+
+        state.function_objects = Default::default();
+        write_case(&dir, &state, MM).unwrap();
+        let control = read(&dir, "system/controlDict");
+        assert!(!control.contains(fo::OWNER_MARKER), "{control}");
+        assert!(control.contains("forceCoeffs1"), "{control}");
+
+        state.function_objects.surface_sampling = true;
+        for p in &mut state.patch_roles {
+            if p.role == Some(PatchRole::Wall) {
+                p.role = Some(PatchRole::Outlet);
+            }
+        }
+        state.force_monitoring = false;
+        let errors = write_case(&dir, &state, MM).unwrap_err();
+        assert!(errors
+            .iter()
+            .any(|e| e.location == ErrorLocation::FunctionObjects));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PRJ-09.1: a changed reference area changes the force coefficient at the next run. With
+    /// the values written to `forceCoeffs1`, Cd = Fd / (0.5 rho U^2 Aref) computed by hand from
+    /// the written `rhoInf`, `magUInf` and `Aref` halves when the area doubles, within 0.01 %.
+    #[test]
+    fn test_prj_09_1_reference_area_change_scales_the_coefficient() {
+        let dir = meshed_case_dir("aref-change");
+        let mut state = valid_state();
+        let number = |block: &str, key: &str| -> f64 {
+            block
+                .lines()
+                .find_map(|l| l.trim().strip_prefix(key))
+                .and_then(|v| v.trim().trim_end_matches(';').trim().parse().ok())
+                .unwrap_or_else(|| panic!("{key} missing from {block}"))
+        };
+        let drag_force_n = 12.5;
+        let cd = |dir: &std::path::Path| {
+            let block = function_block(&read(dir, "system/controlDict"), "forceCoeffs1");
+            let (rho, u, a) = (
+                number(&block, "rhoInf "),
+                number(&block, "magUInf "),
+                number(&block, "Aref "),
+            );
+            drag_force_n / (0.5 * rho * u * u * a)
+        };
+        write_case(&dir, &state, M).unwrap();
+        let before = cd(&dir);
+        state.reference_area_text = "0.5".to_string();
+        write_case(&dir, &state, M).unwrap();
+        let after = cd(&dir);
+        // valid_state: rho 1.225, U 20 m/s, Aref 0.25 then 0.5 m².
+        let expected = |a: f64| drag_force_n / (0.5 * 1.225 * 20.0 * 20.0 * a);
+        assert!(
+            ((before - expected(0.25)) / expected(0.25)).abs() < 1e-4,
+            "{before}"
+        );
+        assert!(
+            ((after - expected(0.5)) / expected(0.5)).abs() < 1e-4,
+            "{after}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2501,6 +2639,7 @@ mod tests {
             l_ref: 1.0,
             a_ref: 1.0,
             cof_r: [0.0, 0.0, 0.0],
+            p_ref: 0.0,
         }
     }
 

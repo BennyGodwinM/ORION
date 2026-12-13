@@ -135,6 +135,12 @@ pub enum CaseRebuild {
 
 /// TOR-03-U7VCOFp: the force and moment monitoring checkbox's label.
 pub const FORCE_MONITORING_LABEL: &str = "Monitor forces and moments";
+/// PHY-21: the function-object list's heading and choices.
+pub const FUNCTION_OBJECTS_HEADING: &str = "Function objects";
+pub const PROBES_LABEL: &str = "Probes (p and U at points, every iteration)";
+pub const RESIDUALS_LABEL: &str = "Residuals (written every iteration)";
+pub const FIELD_AVERAGE_LABEL: &str = "Field averaging (mean U and p)";
+pub const SURFACE_SAMPLING_LABEL: &str = "Surface sampling (p and U on Wall patches, VTK)";
 
 /// A direction as the Review step and the pitch read-out show it: `(1, 0, 0)` — components at
 /// full precision, with a negative zero shown as `0`.
@@ -735,6 +741,7 @@ impl CaseSetupWizard {
         }
 
         self.render_force_monitoring(ui, &errors);
+        self.render_function_objects(ui, &errors);
 
         let label = ui.label("Turbulence model");
         let model = &mut self.wizard.schemes.turbulence_model;
@@ -755,6 +762,100 @@ impl CaseSetupWizard {
             .response
             .labelled_by(label.id);
         self.commit_requested |= selected;
+    }
+
+    /// PHY-21: the function-object list — forces and force coefficients (switched by "Monitor
+    /// forces and moments" above), then probes (with their points), residuals, field averaging
+    /// and surface sampling, each unchecked until picked.
+    fn render_function_objects(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
+        ui.add_space(4.0);
+        ui.strong(FUNCTION_OBJECTS_HEADING);
+        ui.weak(format!(
+            "Forces and force coefficients: {} (\"{FORCE_MONITORING_LABEL}\" above)",
+            if self.wizard.force_monitoring {
+                "on"
+            } else {
+                "off"
+            }
+        ));
+        let mut changed = false;
+        changed |= ui
+            .checkbox(&mut self.wizard.function_objects.probes, PROBES_LABEL)
+            .changed();
+        if self.wizard.function_objects.probes {
+            let unit = self
+                .length_unit
+                .map(LengthUnit::label)
+                .unwrap_or("no project unit");
+            let id = FieldId::ProbeLocations;
+            let location = ErrorLocation::Field(id);
+            let focus = self.take_focus(errors, &location);
+            let typed = !self.text_of(id).trim().is_empty();
+            let error = self
+                .visible_error(errors, &location, typed)
+                .map(str::to_string);
+            changed |= text_field(
+                ui,
+                &format!("Probe locations ({unit}; separate points with ';')"),
+                self.text_of_mut(id),
+                field_id(id),
+                error.as_deref(),
+                focus,
+            );
+        }
+        changed |= ui
+            .checkbox(&mut self.wizard.function_objects.residuals, RESIDUALS_LABEL)
+            .changed();
+        changed |= ui
+            .checkbox(
+                &mut self.wizard.function_objects.field_average,
+                FIELD_AVERAGE_LABEL,
+            )
+            .changed();
+        changed |= ui
+            .checkbox(
+                &mut self.wizard.function_objects.surface_sampling,
+                SURFACE_SAMPLING_LABEL,
+            )
+            .changed();
+        if let Some(error) = self
+            .visible_error(errors, &ErrorLocation::FunctionObjects, true)
+            .map(str::to_string)
+        {
+            ui.colored_label(ui.visuals().error_fg_color, error);
+        }
+        self.commit_requested |= changed;
+    }
+
+    /// PHY-21: the Review step's function-object line.
+    pub fn function_objects_review_line(&self) -> String {
+        let f = &self.wizard.function_objects;
+        let mut picked = Vec::new();
+        if self.wizard.force_monitoring {
+            picked.push("forces, force coefficients".to_string());
+        }
+        if f.probes {
+            let count = f
+                .probe_locations_text
+                .split(';')
+                .filter(|p| !p.trim().is_empty())
+                .count();
+            picked.push(format!("probes ({count} points)"));
+        }
+        if f.residuals {
+            picked.push("residuals".to_string());
+        }
+        if f.field_average {
+            picked.push("field averaging".to_string());
+        }
+        if f.surface_sampling {
+            picked.push("surface sampling".to_string());
+        }
+        if picked.is_empty() {
+            "Function objects: none".to_string()
+        } else {
+            format!("Function objects: {}", picked.join(", "))
+        }
     }
 
     /// TOR-03-U7VCOFp / TOR-03-N4s1gMg / TOR-03-PgMEjaV: the "Monitor forces and moments"
@@ -802,6 +903,10 @@ impl CaseSetupWizard {
             (
                 FieldId::LiftDirection,
                 "Lift direction (x, y, z)".to_string(),
+            ),
+            (
+                FieldId::ReferencePressure,
+                "Reference pressure (Pa, blank = 0)".to_string(),
             ),
         ];
         egui::Frame::group(ui.style()).show(ui, |ui| {
@@ -980,6 +1085,7 @@ impl CaseSetupWizard {
         for line in self.force_monitoring_review_lines() {
             ui.label(line);
         }
+        ui.label(self.function_objects_review_line());
         for (id, label) in SOLVER_CONTROL_FIELDS {
             let text = self.text_of(id).trim();
             ui.label(format!(
@@ -1036,7 +1142,8 @@ impl CaseSetupWizard {
     /// Review step's force and moment lines — "Force and moment monitoring: off", or every value
     /// the force function objects will be written with, with its unit: the moment centre and
     /// reference lengths in the project's unit (as entered), the density, the freestream speed
-    /// (the inlet speed), and the unit drag and lift directions with the derived pitch axis.
+    /// (the inlet speed), the PRJ-09 reference pressure, and the unit drag and lift directions
+    /// with the derived pitch axis.
     pub fn force_monitoring_review_lines(&self) -> Vec<String> {
         if !self.wizard.force_monitoring {
             return vec!["Force and moment monitoring: off".to_string()];
@@ -1069,6 +1176,11 @@ impl CaseSetupWizard {
             format!(
                 "Freestream speed: {} m/s (the inlet speed)",
                 shown(&w.inlet_velocity_text)
+            ),
+            format!(
+                "Reference pressure: {} Pa",
+                refs.map(|r| r.p_ref_pa.to_string())
+                    .unwrap_or_else(|| shown(&w.reference_pressure_text))
             ),
             format!("Drag direction: {}", direction(refs.map(|r| r.drag_dir))),
             format!("Lift direction: {}", direction(refs.map(|r| r.lift_dir))),
@@ -2133,6 +2245,75 @@ mod tests {
             !control.contains("type            forceCoeffs;"),
             "{control}"
         );
+    }
+
+    /// PHY-21 — Given a millimetre project whose mesh has the Wall patch "wing", When the user
+    /// opens the Boundary Conditions step, Then the function-object list shows every choice
+    /// unchecked; When Probes is checked, Then "Next" with no points names the problem and the
+    /// fix; When a point is typed and residuals, field averaging and surface sampling are
+    /// checked and Solve is clicked, Then each is in controlDict (PHY-21.1) and the Review step
+    /// lists them.
+    #[test]
+    fn test_phy_21_pick_function_objects_from_the_list_and_solve() {
+        let mut h = wing_wizard("phy21", LengthUnit::Millimetre);
+        let output = h.settle();
+        let texts = text_list(&output);
+        for label in [
+            FUNCTION_OBJECTS_HEADING,
+            PROBES_LABEL,
+            RESIDUALS_LABEL,
+            FIELD_AVERAGE_LABEL,
+            SURFACE_SAMPLING_LABEL,
+        ] {
+            assert!(texts.contains(&label.to_string()), "{label}: {texts:?}");
+        }
+        assert_eq!(
+            h.wizard.wizard.function_objects,
+            case_writer::wizard_state::FunctionObjectChoices::default()
+        );
+        h.click_text(PROBES_LABEL);
+        assert!(h.wizard.wizard.function_objects.probes);
+        let output = h.click_text("Next");
+        assert!(
+            text_list(&output)
+                .iter()
+                .any(|t| t.starts_with("Probe locations are required while Probes is selected")),
+            "{:?}",
+            text_list(&output)
+        );
+        h.type_into(
+            field_id(FieldId::ProbeLocations),
+            "(500, 0, 0); (1000, 0, 100)",
+        );
+        h.click_text(RESIDUALS_LABEL);
+        h.click_text(FIELD_AVERAGE_LABEL);
+        h.click_text(SURFACE_SAMPLING_LABEL);
+        h.click_text("Next");
+        let output = h.click_text("Next");
+        assert_eq!(h.wizard.current_step(), WizardStep::Review);
+        assert!(
+            text_list(&output).contains(
+                &"Function objects: probes (2 points), residuals, field averaging, surface \
+                  sampling"
+                    .to_string()
+            ),
+            "{:?}",
+            text_list(&output)
+        );
+        h.click_text("Solve");
+        assert!(h.wizard.solved, "{:?}", h.wizard.error_messages);
+        let control = std::fs::read_to_string(h.case_dir.join("system/controlDict")).unwrap();
+        for line in [
+            "type            probes;",
+            "(0.5 0 0)",
+            "(1 0 0.1)",
+            "type            solverInfo;",
+            "type            fieldAverage;",
+            "type            surfaces;",
+            "patches (wing);",
+        ] {
+            assert!(control.contains(line), "{line} missing: {control}");
+        }
     }
 
     /// TOR-03-N4s1gMg — Given a millimetre project whose mesh has the Wall patch "wing", When

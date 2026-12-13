@@ -1342,7 +1342,8 @@ impl RunMonitoring {
         ui.separator();
         ui.label("Solver log");
         let log_file = self.session.as_ref().map(|s| s.solver_log_file());
-        self.log_view.set_path(log_file);
+        let earlier = self.session.as_ref().map(|s| s.earlier_log());
+        self.log_view.set_source(log_file, earlier);
         self.log_view.refresh_if_due(false);
         if self.is_running() {
             ui.ctx()

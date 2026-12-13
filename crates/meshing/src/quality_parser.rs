@@ -44,6 +44,10 @@ pub const SKEWNESS: &str = "Skewness";
 pub const ASPECT_RATIO: &str = "Aspect ratio";
 pub const VOLUME_RATIO: &str = "Volume ratio";
 pub const MIN_VOLUME: &str = "Min volume";
+/// MSH-32: incorrectly oriented faces (`primitiveMesh::checkFacePyramids`) — a plain
+/// `checkMesh` error, written to the `wrongOrientedFaces` set. Shown as its own gating row
+/// (it used to be folded into "Other checkMesh checks").
+pub const FACE_PYRAMIDS: &str = "Face pyramids";
 /// The row added when `checkMesh` itself reports failed checks but none of the named rows
 /// above failed — so a checkMesh failure this table has no dedicated row for is never shown as
 /// a fully passing mesh.
@@ -155,6 +159,7 @@ pub fn set_for_check(name: &str) -> Option<(&'static str, SetKind)> {
         ASPECT_RATIO => Some(("highAspectRatioCells", SetKind::Cell)),
         VOLUME_RATIO => Some(("lowVolRatioFaces", SetKind::Face)),
         MIN_VOLUME => Some(("zeroVolumeCells", SetKind::Cell)),
+        FACE_PYRAMIDS => Some(("wrongOrientedFaces", SetKind::Face)),
         _ => None,
     }
 }
@@ -358,6 +363,29 @@ pub fn parse_checkmesh_output(text: &str) -> Result<Vec<QualityCheck>, QualityPa
                 }
             }
         }
+        // MSH-32: face pyramids — 0 from its OK line, else the count of wrongly oriented faces.
+        let pyramids = if trimmed == "Face pyramids OK." {
+            Some(Ok((0.0, "0")))
+        } else {
+            value_after(trimmed, "Error in face pyramids:")
+        };
+        if let Some(parsed) = pyramids {
+            let (value, value_text) = parsed.map_err(|()| QualityParseError::UnreadableValue {
+                check: FACE_PYRAMIDS,
+                line: line.to_string(),
+            })?;
+            let limit = Limit::Max(0.0);
+            found.retain(|c| c.name != FACE_PYRAMIDS);
+            found.push(QualityCheck {
+                name: FACE_PYRAMIDS.to_string(),
+                value,
+                value_text: value_text.to_string(),
+                limit: limit.text(),
+                passed: limit.passes(value),
+                ..QualityCheck::default()
+            });
+            continue;
+        }
         for (name, key, limit) in &patterns {
             let Some(parsed) = value_after(trimmed, key) else {
                 continue;
@@ -389,6 +417,7 @@ pub fn parse_checkmesh_output(text: &str) -> Result<Vec<QualityCheck>, QualityPa
         ASPECT_RATIO,
         MIN_VOLUME,
         VOLUME_RATIO,
+        FACE_PYRAMIDS,
     ];
     for required in [NON_ORTHOGONALITY, SKEWNESS, ASPECT_RATIO] {
         if !found.iter().any(|c| c.name == required) {
@@ -468,6 +497,7 @@ mod tests {
                 ("Aspect ratio", "1.2e+03", "max 1000", false),
                 ("Min volume", "1", "> 0", true),
                 ("Volume ratio", "0.03", "min 0.01", true),
+                ("Face pyramids", "0", "max 0", true),
             ]
         );
         assert_eq!(checks[2].value, 1200.0);
@@ -477,8 +507,8 @@ mod tests {
     #[test]
     fn test_parse_real_checkmesh_passing_output() {
         let checks = parse_checkmesh_output(CHECKMESH_PASS).unwrap();
-        // 5 gating rows, then the 4 advisory ones (issue #81).
-        assert_eq!(checks.len(), 9);
+        // 6 gating rows (MSH-32: face pyramids), then the 4 advisory ones (issue #81).
+        assert_eq!(checks.len(), 10);
         assert_eq!(checks.iter().filter(|c| c.advisory.is_some()).count(), 4);
         assert!(checks.iter().all(|c| c.passed));
         assert_eq!(checks[1].value_text, "1.2e-16");
@@ -602,10 +632,10 @@ mod tests {
             );
             assert_eq!(advisory[3].2, "min 0.05");
             assert_eq!(advisory[3].3, Some(false));
-            assert_eq!(checks[7].status_text(), ADVISORY_OUTSIDE_LIMIT);
-            assert_eq!(checks[5].status_text(), ADVISORY_WITHIN_LIMIT);
-            // The gating rows come first and are unchanged.
-            assert!(checks[..5].iter().all(|c| c.advisory.is_none()));
+            assert_eq!(checks[8].status_text(), ADVISORY_OUTSIDE_LIMIT);
+            assert_eq!(checks[6].status_text(), ADVISORY_WITHIN_LIMIT);
+            // The gating rows (MSH-32: with face pyramids) come first and are unchanged.
+            assert!(checks[..6].iter().all(|c| c.advisory.is_none()));
         }
     }
 
@@ -643,13 +673,35 @@ mod tests {
                 )
                 .replace("Failed 1 mesh checks.", "Failed 2 mesh checks.");
             let checks = parse_checkmesh_output(&text).unwrap();
-            let other = checks
+            // MSH-32: the face pyramids failure has its own row, with checkMesh's count.
+            let pyramids = checks
                 .iter()
-                .find(|c| c.name == OTHER_CHECKMESH_FAILURES)
-                .expect("an Other checkMesh checks row");
-            assert!(!other.passed);
-            assert_eq!(other.value_text, "1 failed");
+                .find(|c| c.name == FACE_PYRAMIDS)
+                .expect("a Face pyramids row");
+            assert!(!pyramids.passed);
+            assert_eq!(pyramids.value_text, "4");
+            assert!(!checks.iter().any(|c| c.name == OTHER_CHECKMESH_FAILURES));
         }
+    }
+
+    /// MSH-32: face pyramids is a row of its own, read exactly as checkMesh prints it: 0 from
+    /// "Face pyramids OK." (both versions), and its failure set is `wrongOrientedFaces`.
+    #[test]
+    fn test_msh_32_face_pyramids_row() {
+        for text in [
+            CHECKMESH_ALLGEOMETRY_SNAPPY_V2406,
+            CHECKMESH_ALLGEOMETRY_SNAPPY_OF11,
+        ] {
+            let checks = parse_checkmesh_output(text).unwrap();
+            let row = checks.iter().find(|c| c.name == FACE_PYRAMIDS).unwrap();
+            assert!(row.passed);
+            assert_eq!(row.value_text, "0");
+            assert_eq!(row.advisory, None);
+        }
+        assert_eq!(
+            set_for_check(FACE_PYRAMIDS),
+            Some(("wrongOrientedFaces", SetKind::Face))
+        );
     }
 
     /// Issue #81: each of the four `-allGeometry`-only checks checkMesh counts (face tets, cell

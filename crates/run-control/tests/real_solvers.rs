@@ -209,6 +209,7 @@ fn test_tor_04_vlvhbd1_real_app_stops_the_solver_on_its_own_criterion_on_both_ve
                 l_ref: 0.1,
                 a_ref: 0.001,
                 cof_r: [0.0, 0.0, 0.0],
+                p_ref: 0.0,
             },
         )
         .unwrap();

@@ -218,6 +218,10 @@ pub struct RunSession {
     /// REL-15: a resumed run's last carried-over residual iteration; newer samples only.
     residual_floor: Option<u32>,
     log_text: String,
+    /// RUN-17: a resumed run's log up to where the stopped run ended (its own joined log), kept
+    /// because the resumed solver writes `log.<solver>` afresh. Empty for a run that was not
+    /// resumed.
+    earlier_log: std::sync::Arc<str>,
     pub status: RunStatus,
     /// TOR-04-g5MAzhl: why the run failed, once it has.
     pub failure: Option<RunFailure>,
@@ -858,6 +862,24 @@ impl RunSession {
         let case_dir_arg = wsl2_bridge::windows_to_wsl_path(case_dir)
             .map_err(|e| BackendError::ProcessError(e.to_string()))?;
 
+        // PHY-21: the residuals function object has a different type name in each version
+        // (v2406 `solverInfo`, OpenFOAM 11 `residuals`); set it for the installation that runs.
+        let dialect = match installation.version {
+            wsl2_bridge::OpenFoamVersion::V2406 => {
+                case_writer::function_objects::ResidualsDialect::SolverInfo
+            }
+            wsl2_bridge::OpenFoamVersion::V11 => {
+                case_writer::function_objects::ResidualsDialect::Residuals
+            }
+        };
+        case_writer::function_objects::set_residuals_type(case_dir, dialect).map_err(|e| {
+            BackendError::ProcessError(format!(
+                "the case's system/controlDict could not be updated for {} ({e}). Check that \
+                 the case folder is writable, then start the run again.",
+                installation.version.display_name()
+            ))
+        })?;
+
         // Issue #84: a reconstruct that was stopped or failed may have left its final time
         // half-written at the case root; nothing runs (or resumes) from it.
         let mut log_text = String::new();
@@ -1015,6 +1037,7 @@ impl RunSession {
             force_coeff_floor: None,
             residual_floor: None,
             log_text: String::new(),
+            earlier_log: std::sync::Arc::from(""),
             status: RunStatus::Running,
             failure: None,
             convergence_criterion: None,
@@ -1853,6 +1876,12 @@ impl RunSession {
         &self.log_text
     }
 
+    /// RUN-17: what came before `log.<solver>` in a resumed run (`continue_from`) — empty for
+    /// a run that was not resumed.
+    pub fn earlier_log(&self) -> std::sync::Arc<str> {
+        std::sync::Arc::clone(&self.earlier_log)
+    }
+
     /// Records finished residual samples; after a resume (REL-15) only those past the
     /// carried-over ones.
     fn add_samples(&mut self, samples: impl IntoIterator<Item = ResidualSample>) {
@@ -1909,6 +1938,9 @@ impl RunSession {
         if let Some(t) = start_time.or(floor.map(f64::from)) {
             self.force_coeffs_tail.min_start = Some(t);
         }
+        // RUN-17: the resumed solver rewrites `log.<solver>`; the in-app log view shows this
+        // first, so the stopped run's lines are not lost from it.
+        self.earlier_log = std::sync::Arc::from(previous.log_text.as_str());
         let mut log = previous.log_text.clone();
         if !log.is_empty() && !log.ends_with('\n') {
             log.push('\n');
@@ -2609,6 +2641,42 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// PHY-21: starting a run sets the residuals function object StokesFOAM wrote to the
+    /// starting installation's type name — `residuals` for OpenFOAM 11, `solverInfo` for v2406.
+    /// (Starting refuses a non-Windows path on Linux, so this is confirmed by Windows CI.)
+    #[test]
+    fn test_phy_21_start_sets_the_residuals_type_for_the_version() {
+        use case_writer::function_objects::{apply_function_objects, FunctionObjectsConfig};
+        let dir = unique_dir("residuals-type");
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        let config = FunctionObjectsConfig {
+            residual_fields: Some(vec!["p".into(), "U".into()]),
+            ..FunctionObjectsConfig::default()
+        };
+        std::fs::write(
+            dir.join("system/controlDict"),
+            apply_function_objects("application simpleFoam;\n", &config),
+        )
+        .unwrap();
+        let control = || std::fs::read_to_string(dir.join("system/controlDict")).unwrap();
+        let backend = StubBackend::new().with_keeps_running();
+        drop(RunSession::start(&v11(), &dir, Box::new(backend), 1).unwrap());
+        assert!(
+            control().contains("type            residuals;"),
+            "{}",
+            control()
+        );
+        assert!(!control().contains("solverInfo"), "{}", control());
+        let backend = StubBackend::new().with_keeps_running();
+        drop(RunSession::start(&v2406(), &dir, Box::new(backend), 1).unwrap());
+        assert!(
+            control().contains("type            solverInfo;"),
+            "{}",
+            control()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// TOR-04-g5MAzhl: losing the distribution mid-run is reported as `Unreachable`, while a
     /// solver that ran and exited non-zero is reported as its own named crash.
     #[test]
@@ -2733,7 +2801,10 @@ GAMG:  Solving for p, Initial residual = 0.5, Final residual = 0.0005, No Iterat
         resumed.log_text = "Time = 4\n".into();
         // The restart line opens the resumed part of the one continuing log.
         resumed.prepend_log_line("StokesFOAM: restarting from the latest time: time 3");
+        assert!(resumed.earlier_log().is_empty(), "not resumed yet");
         resumed.continue_from(&previous, None);
+        // RUN-17: the stopped run's log is kept for the log view (the file is rewritten).
+        assert_eq!(&*resumed.earlier_log(), "Time = 1\nTime = 2\nTime = 3\n");
         let iterations: Vec<u32> = resumed.samples().iter().map(|s| s.iteration).collect();
         assert_eq!(iterations, [1, 2, 3, 4], "no gap in the iteration numbers");
         let coeffs: Vec<u32> = resumed

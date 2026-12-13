@@ -11,6 +11,9 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+/// RUN-17: the line between a resumed run's earlier log and the file the resumed solver writes.
+pub const RESUMED_MARKER: &str = "----- Resumed: the stopped run's log ends here;";
+
 /// How often a running solve's log file is re-read.
 pub const LOG_REFRESH_INTERVAL: Duration = Duration::from_secs(1);
 
@@ -22,6 +25,9 @@ pub fn log_search_field_id() -> egui::Id {
 #[derive(Debug, Default)]
 pub struct LogView {
     path: Option<PathBuf>,
+    /// RUN-17: text shown before the file — a resumed run's log up to where the stopped run
+    /// ended, since the resumed solver rewrites the file. Empty for most runs.
+    prefix: Option<std::sync::Arc<str>>,
     /// The file's text read so far (whole lines and a possibly partial last line).
     text: String,
     /// `text`, ASCII-lowercased (same byte offsets), for case-insensitive search.
@@ -47,15 +53,47 @@ pub struct LogView {
 impl LogView {
     /// Points the view at `path` (the run's `log.<solver>`); a different file is read afresh.
     pub fn set_path(&mut self, path: Option<PathBuf>) {
-        if self.path != path {
+        self.set_source(path, None);
+    }
+
+    /// RUN-17: points the view at `path`, shown after `earlier` (a resumed run's log up to
+    /// where the stopped run ended, then a line saying the file follows). A different file or
+    /// earlier text is read afresh.
+    pub fn set_source(&mut self, path: Option<PathBuf>, earlier: Option<std::sync::Arc<str>>) {
+        let earlier = earlier.filter(|e| !e.is_empty());
+        let same_prefix = match (&self.prefix, &earlier) {
+            (None, None) => true,
+            (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
+            _ => false,
+        };
+        if self.path != path || !same_prefix {
             let (query, only_matching) = (std::mem::take(&mut self.query), self.only_matching);
             *self = Self {
                 path,
+                prefix: earlier,
                 query,
                 only_matching,
                 ..Self::default()
             };
+            self.append_prefix();
         }
+    }
+
+    fn append_prefix(&mut self) {
+        let Some(prefix) = self.prefix.clone() else {
+            return;
+        };
+        self.append(&prefix);
+        if !prefix.ends_with('\n') {
+            self.append("\n");
+        }
+        let name = self
+            .path
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "the solver log".to_string());
+        self.append(&format!("{RESUMED_MARKER} {name} continues below.\n"));
     }
 
     pub fn path(&self) -> Option<&Path> {
@@ -99,10 +137,12 @@ impl LogView {
             let keep = (std::mem::take(&mut self.query), self.only_matching);
             *self = Self {
                 path: Some(path),
+                prefix: self.prefix.take(),
                 query: keep.0,
                 only_matching: keep.1,
                 ..Self::default()
             };
+            self.append_prefix();
             return self.refresh();
         }
         if len == self.loaded {
@@ -327,6 +367,41 @@ mod tests {
         std::fs::write(&path, "Time = 1\n").unwrap();
         view.refresh();
         assert_eq!(view.lines().collect::<Vec<_>>(), ["Time = 1"]);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// RUN-17 (resumed run): the resumed solver rewrites `log.<solver>`, so the view shows the
+    /// stopped run's log first, then a line saying the file follows, then the file, line for
+    /// line — also after the file is rewritten again; search covers both parts.
+    #[test]
+    fn test_run_17_resumed_run_keeps_the_stopped_runs_lines() {
+        let path = temp_file("resumed");
+        let earlier: std::sync::Arc<str> = std::sync::Arc::from("Time = 1\nTime = 2\n");
+        let mut view = LogView::default();
+        view.set_source(Some(path.clone()), Some(std::sync::Arc::clone(&earlier)));
+        std::fs::write(&path, "Time = 3\nTime = 4\n").unwrap();
+        view.refresh();
+        let lines: Vec<String> = view.lines().map(str::to_string).collect();
+        assert_eq!(lines.len(), 5, "{lines:?}");
+        assert_eq!(&lines[..2], ["Time = 1", "Time = 2"]);
+        assert!(lines[2].starts_with(RESUMED_MARKER), "{lines:?}");
+        assert!(lines[2].contains("log.simpleFoam"), "{lines:?}");
+        assert_eq!(&lines[3..], ["Time = 3", "Time = 4"]);
+        view.query = "time = ".into();
+        assert_eq!(view.matches(), [0, 1, 3, 4]);
+
+        // The same source again changes nothing; a rewritten file keeps the earlier part.
+        view.set_source(Some(path.clone()), Some(earlier));
+        assert_eq!(view.line_count(), 5);
+        std::fs::write(&path, "Time = 3\n").unwrap();
+        view.refresh();
+        assert_eq!(view.line_count(), 4);
+        assert_eq!(view.line(3), "Time = 3");
+
+        // A run that was not resumed shows the file alone.
+        view.set_source(Some(path.clone()), None);
+        view.refresh();
+        assert_eq!(view.lines().collect::<Vec<_>>(), ["Time = 3"]);
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

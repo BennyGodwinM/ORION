@@ -89,6 +89,7 @@ fn sweep_folder(label: &str, cases: usize, concurrency: usize) -> (PathBuf, Path
         "application     simpleFoam;\nstartFrom       latestTime;\nendTime         1000;\n",
     )
     .unwrap();
+    stub_backend::fixtures::write_runnable_case_files(&base_case).unwrap();
     std::fs::create_dir_all(folder.join("project")).unwrap();
     let sweep_path = folder.join("sweep.toml");
     let mut file = std::fs::File::create(&sweep_path).unwrap();

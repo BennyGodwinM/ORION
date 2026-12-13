@@ -83,6 +83,19 @@ pub const LIGHT: Tokens = Tokens {
     pick_marker: (0xFF, 0xD5, 0x4F),
 };
 
+/// MSH-33: the colour map of failed cells by check, in Mesh Check row order (one colour per
+/// check that writes a cell or face set; the first is `mesh_highlight`). The viewport canvas is
+/// the same dark colour in both themes, so one set serves both; each clears 3:1 against it and
+/// differs from the plain mesh surface (test_failed_metric_colour_contrast).
+pub const FAILED_METRIC_COLOURS: [Rgb; 6] = [
+    (0xD9, 0x40, 0x33),
+    (0xFF, 0xB8, 0x4D),
+    (0xB3, 0x88, 0xFF),
+    (0x4D, 0xD0, 0xE1),
+    (0xF0, 0x62, 0x92),
+    (0x9C, 0xCC, 0x65),
+];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     Light,
@@ -400,6 +413,25 @@ mod tests {
             assert!(contrast_ratio(tokens.cut_plane, tokens.viewport_bg) >= 3.0);
             assert!(contrast_ratio(tokens.pick_marker, tokens.viewport_bg) >= 3.0);
             assert!(contrast_ratio(tokens.mesh_surface, tokens.viewport_bg) >= 3.0);
+        }
+    }
+
+    /// MSH-33 / UIX-24: every failed-cell colour clears 3:1 against the viewport canvas (a
+    /// non-text graphic), in both themes, and the colours are distinct from each other and from
+    /// the plain mesh surface.
+    #[test]
+    fn test_failed_metric_colour_contrast() {
+        for tokens in [DARK, LIGHT] {
+            for c in FAILED_METRIC_COLOURS {
+                assert!(contrast_ratio(c, tokens.viewport_bg) >= 3.0, "{c:?}");
+                assert_ne!(c, tokens.mesh_surface);
+            }
+            assert_eq!(FAILED_METRIC_COLOURS[0], tokens.mesh_highlight);
+        }
+        for (i, a) in FAILED_METRIC_COLOURS.iter().enumerate() {
+            for b in &FAILED_METRIC_COLOURS[i + 1..] {
+                assert_ne!(a, b);
+            }
         }
     }
 

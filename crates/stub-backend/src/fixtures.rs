@@ -172,6 +172,32 @@ pub fn block_row_polymesh_files(n_cells: usize) -> Vec<(String, String)> {
     ]
 }
 
+/// PHY-23: writes the minimum a case needs to pass the pre-run check — `0/U` and `0/p` with
+/// initial values (and no patches to condition) and a `system/fvSchemes` with every scheme
+/// section — so a test that starts a run is not refused before its solver.
+pub fn write_runnable_case_files(case_dir: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(case_dir.join("0"))?;
+    std::fs::create_dir_all(case_dir.join("system"))?;
+    for field in ["U", "p"] {
+        std::fs::write(
+            case_dir.join("0").join(field),
+            "internalField uniform 0;\nboundaryField\n{\n}\n",
+        )?;
+    }
+    let schemes: String = [
+        "ddtSchemes",
+        "gradSchemes",
+        "divSchemes",
+        "laplacianSchemes",
+        "interpolationSchemes",
+        "snGradSchemes",
+    ]
+    .iter()
+    .map(|s| format!("{s} {{ default Gauss linear; }}\n"))
+    .collect();
+    std::fs::write(case_dir.join("system/fvSchemes"), schemes)
+}
+
 /// A `constant/polyMesh/sets/<name>` file as `checkMesh` writes it (`class faceSet;` or
 /// `class cellSet;`), multi-line layout, as a (case-relative path, contents) pair.
 pub fn set_file(class: &str, name: &str, ids: &[usize]) -> (String, String) {

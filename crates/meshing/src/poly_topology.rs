@@ -216,6 +216,105 @@ pub fn failed_cells_for_check(
     }
 }
 
+/// MSH-33: the cell and face sets under `constant/polyMesh/sets/` — those `checkMesh` wrote
+/// and any the user made with `topoSet` — by file name, sorted. Point sets and other files are
+/// left out; a missing folder is an empty list.
+pub fn list_sets(case_dir: &Path) -> Vec<String> {
+    let dir = case_dir.join("constant").join("polyMesh").join("sets");
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .filter_map(Result::ok)
+        .filter(|e| e.path().is_file())
+        .filter_map(|e| e.file_name().to_str().map(str::to_string))
+        .filter(|name| set_kind_of_file(&dir.join(name)).is_some())
+        .collect();
+    names.sort();
+    names
+}
+
+/// The `class` a set file's header declares — `cellSet` or `faceSet` — or `None` for anything
+/// else (a `pointSet`, an unreadable or headerless file). Only the header is inspected (binary
+/// sets have an ascii header too).
+fn set_kind_of_file(path: &Path) -> Option<SetKind> {
+    use std::io::Read;
+    let mut head = Vec::with_capacity(2048);
+    std::fs::File::open(path)
+        .ok()?
+        .take(2048)
+        .read_to_end(&mut head)
+        .ok()?;
+    let head = String::from_utf8_lossy(&head);
+    head.lines().find_map(|line| {
+        let mut words = line.split_whitespace();
+        if words.next() != Some("class") {
+            return None;
+        }
+        match words.next()?.trim_end_matches(';') {
+            "cellSet" => Some(SetKind::Cell),
+            "faceSet" => Some(SetKind::Face),
+            _ => None,
+        }
+    })
+}
+
+/// MSH-33: the cells of the set `name` under `constant/polyMesh/sets/` (a face set maps to the
+/// cells that own or neighbour its faces), checked against the mesh. An error names the file
+/// and the problem.
+pub fn cells_of_named_set(
+    case_dir: &Path,
+    topology: &PolyTopology,
+    name: &str,
+) -> Result<Vec<usize>, String> {
+    let path = case_dir
+        .join("constant")
+        .join("polyMesh")
+        .join("sets")
+        .join(name);
+    let kind = set_kind_of_file(&path)
+        .ok_or_else(|| format!("constant/polyMesh/sets/{name} is not a cellSet or faceSet"))?;
+    let ids = foam_files::read_set(&path).map_err(|e| e.to_string())?;
+    match kind {
+        SetKind::Face => topology.cells_of_faces(&ids),
+        SetKind::Cell => {
+            let n_cells = topology.n_cells();
+            if let Some(bad) = ids.iter().find(|&&c| c >= n_cells) {
+                return Err(format!(
+                    "constant/polyMesh/sets/{name} names cell {bad}, but the mesh has {n_cells} cells"
+                ));
+            }
+            let mut cells = ids;
+            cells.sort_unstable();
+            cells.dedup();
+            Ok(cells)
+        }
+    }
+}
+
+/// MSH-33: the failed cells of several checks as disjoint groups, in check order — a cell that
+/// failed more than one check belongs to the first, so each cell is drawn in one colour only.
+/// Groups left empty are dropped. Returns `(index into checks, cells)`.
+pub fn disjoint_failed_cell_groups(checks: &[QualityCheck]) -> Vec<(usize, Vec<usize>)> {
+    let mut taken = BTreeSet::new();
+    let mut groups = Vec::new();
+    for (i, check) in checks.iter().enumerate() {
+        if check.passed {
+            continue;
+        }
+        let cells: Vec<usize> = check
+            .failed_cells
+            .iter()
+            .copied()
+            .filter(|c| taken.insert(*c))
+            .collect();
+        if !cells.is_empty() {
+            groups.push((i, cells));
+        }
+    }
+    groups
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -267,6 +366,59 @@ mod tests {
             );
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MSH-33.1: the cell and face sets under `sets/` are listed (a point set is not), and
+    /// selecting one gives exactly the cells of the checkMesh failure set it holds.
+    #[test]
+    fn test_msh_33_list_and_select_named_sets() {
+        let mut files = fixtures::block_row_polymesh_files(6);
+        files.push(fixtures::set_file("faceSet", "skewFaces", &[3]));
+        files.push(fixtures::set_file(
+            "cellSet",
+            "highAspectRatioCells",
+            &[5, 1, 5],
+        ));
+        files.push(fixtures::set_file("cellSet", "myTopoSet", &[0]));
+        files.push(fixtures::set_file("pointSet", "somePoints", &[0]));
+        let dir = write_case("named-sets", &files);
+        assert_eq!(
+            list_sets(&dir),
+            vec!["highAspectRatioCells", "myTopoSet", "skewFaces"]
+        );
+        let topology = PolyTopology::load(&dir).unwrap();
+        assert_eq!(
+            cells_of_named_set(&dir, &topology, "skewFaces").unwrap(),
+            vec![3, 4]
+        );
+        assert_eq!(
+            cells_of_named_set(&dir, &topology, "highAspectRatioCells").unwrap(),
+            vec![1, 5]
+        );
+        let err = cells_of_named_set(&dir, &topology, "somePoints").unwrap_err();
+        assert!(err.contains("not a cellSet or faceSet"), "{err}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MSH-33: failed cells grouped per check without overlap, first check wins; passed
+    /// checks and emptied groups are dropped.
+    #[test]
+    fn test_msh_33_disjoint_groups_first_check_wins() {
+        let check = |passed: bool, cells: &[usize]| QualityCheck {
+            passed,
+            failed_cells: cells.to_vec(),
+            ..QualityCheck::default()
+        };
+        let checks = [
+            check(false, &[3, 4]),
+            check(true, &[9]),
+            check(false, &[4, 5]),
+            check(false, &[3]),
+        ];
+        assert_eq!(
+            disjoint_failed_cell_groups(&checks),
+            vec![(0, vec![3, 4]), (2, vec![5])]
+        );
     }
 
     #[test]

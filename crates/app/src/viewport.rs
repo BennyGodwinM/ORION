@@ -352,6 +352,17 @@ impl MeshViewport {
         self.dirty = true;
     }
 
+    /// MSH-33: the mesh with several highlighted overlays, each in its own colour (the failed
+    /// cells coloured by check).
+    pub fn set_highlight_overlays(
+        &mut self,
+        mesh: &TriangleMesh,
+        overlays: &[(&TriangleMesh, [f32; 3])],
+    ) {
+        self.vertex_data = build_vertex_data_with_overlays(mesh, overlays);
+        self.dirty = true;
+    }
+
     /// TOR-05-z7SkUGs: passes through to the camera's own unprojection — Post-Processing turns
     /// a click into a world-space ray without needing access to the camera itself.
     pub fn screen_to_ray(&self, screen_pos: egui::Pos2, rect: egui::Rect) -> ([f32; 3], [f32; 3]) {
@@ -508,12 +519,22 @@ pub(crate) fn build_vertex_data_with_overlay(
     mesh: &TriangleMesh,
     overlay: Option<&TriangleMesh>,
 ) -> Vec<Vertex> {
-    let surface = crate::theme::rgb_f32(crate::theme::DARK.mesh_surface);
     let highlight = crate::theme::rgb_f32(crate::theme::DARK.mesh_highlight);
-    let overlay_len = overlay.map_or(0, |o| o.triangles.len());
+    let overlays: Vec<(&TriangleMesh, [f32; 3])> =
+        overlay.into_iter().map(|o| (o, highlight)).collect();
+    build_vertex_data_with_overlays(mesh, &overlays)
+}
+
+/// MSH-33: the mesh surface, then each overlay in its own colour.
+pub(crate) fn build_vertex_data_with_overlays(
+    mesh: &TriangleMesh,
+    overlays: &[(&TriangleMesh, [f32; 3])],
+) -> Vec<Vertex> {
+    let surface = crate::theme::rgb_f32(crate::theme::DARK.mesh_surface);
+    let overlay_len: usize = overlays.iter().map(|(o, _)| o.triangles.len()).sum();
     let mut out = Vec::with_capacity((mesh.triangles.len() + overlay_len) * 3);
-    for (source, color) in [(Some(mesh), surface), (overlay, highlight)] {
-        let Some(source) = source else { continue };
+    let sources = std::iter::once((mesh, surface)).chain(overlays.iter().copied());
+    for (source, color) in sources {
         for tri in &source.triangles {
             let [a, b, c] = tri.map(|idx| source.vertices[idx as usize]);
             let normal = flat_normal(a, b, c);

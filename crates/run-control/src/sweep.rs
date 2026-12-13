@@ -409,6 +409,21 @@ pub struct CaseOutcome {
     pub stopped: Option<CaseStop>,
 }
 
+/// PHY-23: the pre-run check's first problem as a case failure (with how many more follow),
+/// or `None` when the case can run.
+pub fn preflight_failure(case_dir: &Path) -> Option<String> {
+    let problems = case_writer::preflight::check_case(case_dir);
+    let first = problems.first()?;
+    let more = match problems.len() {
+        1 => String::new(),
+        n => format!(" ({} more problem(s) after this one)", n - 1),
+    };
+    Some(format!(
+        "the case cannot run yet: {}{more}. Fix it, then run the case again.",
+        first.message.trim_end_matches('.')
+    ))
+}
+
 /// Issue #92: why a headless case was stopped before it finished.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CaseStop {
@@ -629,6 +644,13 @@ pub(crate) fn run_one_case(
             outcome.failure = Some(why);
             return outcome;
         }
+    }
+    // PHY-23: the same pre-run check the GUI makes before every start — initial values for
+    // each field, a condition for every patch in every field, complete schemes — so a headless
+    // or queued case that cannot run fails with the reason instead of starting the solver.
+    if let Some(reason) = preflight_failure(&outcome.dir) {
+        outcome.failure = Some(reason);
+        return outcome;
     }
     // Headless sweep cases each run single-process; concurrency comes from running several
     // cases at once (the sweep's own concurrency limit), not from decomposing any one of them.
@@ -854,6 +876,7 @@ mod tests {
             "transportModel Newtonian;\n\nnu [0 2 -1 0 0 0 0] 1.5e-05;\n",
         )
         .unwrap();
+        stub_backend::fixtures::write_runnable_case_files(&dir).unwrap();
         dir
     }
 
@@ -1106,6 +1129,9 @@ mod tests {
         let variants: Vec<PathBuf> = (0..20)
             .map(|i| unique_dir(&format!("case-{i:04}")))
             .collect();
+        for dir in &variants {
+            stub_backend::fixtures::write_runnable_case_files(dir).unwrap();
+        }
 
         let concurrent_now = Arc::new(AtomicUsize::new(0));
         let max_concurrent = Arc::new(AtomicUsize::new(0));
@@ -1258,11 +1284,43 @@ mod pre_solve_tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("system")).unwrap();
         std::fs::write(dir.join("system/controlDict"), "endTime 10;\n").unwrap();
+        stub_backend::fixtures::write_runnable_case_files(&dir).unwrap();
         dir
     }
 
     fn v11() -> OpenFoamInstallation {
         OpenFoamInstallation::new("Ubuntu", "/opt/openfoam11", OpenFoamVersion::V11)
+    }
+
+    /// PHY-23 (headless and queued runs): a case with no initial values for U fails with the
+    /// pre-run check's reason, after meshing, and its solver never starts.
+    #[test]
+    fn test_phy_23_headless_case_without_initial_values_never_starts_its_solver() {
+        let dir = case_dir("preflight");
+        std::fs::remove_file(dir.join("0/U")).unwrap();
+        let observations = Arc::new(Mutex::new(None));
+        let keep = Arc::clone(&observations);
+        let pre_solve: PreSolve = Arc::new(|_, _, _, _| Ok(None));
+        let report = run_sweep_with(
+            std::slice::from_ref(&dir),
+            1,
+            &v11(),
+            move |_| {
+                let backend = StubBackend::new().with_exit_code(0);
+                *keep.lock().unwrap() = Some(backend.observations());
+                Box::new(backend) as Box<dyn Backend + Send>
+            },
+            |_| {},
+            pre_solve,
+        );
+        let case = &report.cases[0];
+        assert!(case.failed, "{case:?}");
+        let failure = case.failure.clone().unwrap();
+        assert!(failure.starts_with("the case cannot run yet:"), "{failure}");
+        assert!(failure.contains('U'), "{failure}");
+        let obs = observations.lock().unwrap().clone().unwrap();
+        assert!(obs.lock().unwrap().is_empty(), "no program started");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// TOR-04-MVwrYN1: the pre-solve step runs on the case's own backend, with the resolved

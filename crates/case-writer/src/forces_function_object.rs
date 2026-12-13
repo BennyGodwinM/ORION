@@ -119,6 +119,7 @@ pub fn forces_function_object_text(wall_patches: &[String], refs: &ForceReferenc
                 "        rho             rhoInf;\n",
                 "        rhoInf          {rho};\n",
                 "        CofR            {cofr};\n",
+                "        pRef            {p_ref};\n",
                 "        writePrecision  {precision};\n",
                 "        writeControl    writeTime;\n",
                 "        writeInterval   1;\n",
@@ -130,6 +131,7 @@ pub fn forces_function_object_text(wall_patches: &[String], refs: &ForceReferenc
             patch = patch,
             rho = refs.rho_inf,
             cofr = vector_text(refs.moment_centre_m),
+            p_ref = refs.p_ref_pa,
             precision = FORCE_OUTPUT_PRECISION,
         ));
     }
@@ -195,6 +197,7 @@ mod tests {
             drag_dir: [1.0, 0.0, 0.0],
             lift_dir: [0.0, 0.0, 1.0],
             pitch_axis: [0.0, 1.0, 0.0],
+            p_ref_pa: 0.0,
         }
     }
 
