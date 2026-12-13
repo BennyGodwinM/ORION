@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-13T06:16:59Z",
+ "generated": "2026-12-13T06:48:23Z",
  "repo": "BennyGodwinM/StokesFOAM",
  "develop_sha": "6bf0f18",
  "epics": [
@@ -3167,6 +3167,21 @@
    "state": "merged",
    "kind": "hotfix",
    "landed": "develop"
+  },
+  {
+   "number": 223,
+   "title": "Fix real-OpenFOAM test failures (v2406 and OpenFOAM 11)",
+   "url": "https://github.com/BennyGodwinM/StokesFOAM/pull/223",
+   "created": "2026-12-13T06:40:58Z",
+   "merged": null,
+   "closed": null,
+   "draft": true,
+   "base": "develop",
+   "head": "claude/project-thread-c1ydhe",
+   "author": "BennyGodwinM",
+   "state": "open",
+   "kind": "mvp",
+   "landed": null
   }
  ],
  "issues": [
