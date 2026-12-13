@@ -3113,4 +3113,54 @@ mod tests {
         assert_eq!(sn_grad_scheme(" Gauss  linear uncorrected "), "uncorrected");
         assert_eq!(sn_grad_scheme("Gauss harmonic corrected"), "corrected");
     }
+
+    /// Every file under `dir`, relative path and bytes, in path order.
+    fn tree_bytes(dir: &Path) -> Vec<(String, Vec<u8>)> {
+        fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    walk(root, &path, out);
+                } else {
+                    let rel = path.strip_prefix(root).unwrap();
+                    let rel = rel.to_string_lossy().replace('\\', "/"); // path-ok: test key
+                    out.push((rel, std::fs::read(&path).unwrap()));
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(dir, dir, &mut out);
+        out.sort();
+        out
+    }
+
+    /// FAA-05: the same project written 10 times (into 10 fresh case folders, and again into
+    /// the same folder) gives byte-identical case files: nothing time-, path- or order-dependent
+    /// is written.
+    #[test]
+    fn test_faa_05_writing_the_same_case_ten_times_gives_identical_files() {
+        let state = valid_state();
+        let mut first: Option<Vec<(String, Vec<u8>)>> = None;
+        for i in 0..10 {
+            let dir = meshed_case_dir(&format!("faa05-{i}"));
+            write_case(&dir, &state, M).unwrap();
+            let files = tree_bytes(&dir);
+            assert!(
+                files.len() >= 8,
+                "{:?}",
+                files.iter().map(|f| &f.0).collect::<Vec<_>>()
+            );
+            match &first {
+                None => first = Some(files),
+                Some(f) => assert_eq!(f, &files, "write {i} differs"),
+            }
+            write_case(&dir, &state, M).unwrap();
+            assert_eq!(
+                first.as_ref().unwrap(),
+                &tree_bytes(&dir),
+                "rewrite {i} differs"
+            );
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
 }

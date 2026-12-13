@@ -250,10 +250,10 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
 | PHY-14 | P0  | 2   | I    | Smoke test of every offered type         | Not started |
-| PHY-15 | P0  | 4   | U    | Standard atmosphere table, 10,000 m      | Not started |
+| PHY-15 | P0  | 4   | U    | Standard atmosphere table, 10,000 m      | Passing     |
 | PHY-16 | P0  | 2   | U    | Alpha 5 degrees, beta 2 degrees          | Not started |
 | PHY-17 | P0  | 4   | S    | Coarse-to-fine mapping case              | Not started |
-| PHY-18 | P0  | 4   | S    | Three scheme presets on tutorial         | Not started |
+| PHY-18 | P0  | 4   | S    | Three scheme presets on tutorial         | Passing     |
 | PHY-19 | P0  | 4   | S    | One tutorial per family                  | Not started |
 | PHY-20 | P0  | 2   | V    | Flat plate                               | Not started |
 | PHY-21 | P0  | 2   | G+S  | pitzDaily controlDict                    | Not started |
@@ -567,7 +567,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | FAA-02 | P1  | 6   | U    | Validation set Mach 0.2 to 0.6, runs at 0.5 and 0.8 | Not started |
 | FAA-03 | P1  | 6   | U    | Reference data set with known uncertainty parts    | Not started |
 | FAA-04 | P1  | 6   | S    | Study with a compliance link                       | Not started |
-| FAA-05 | P1  | 3   | G    | pitzDaily case written 10 times                    | Not started |
+| FAA-05 | P1  | 3   | G    | pitzDaily case written 10 times                    | In progress |
 | FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Not started |
 | FAA-07 | P1  | 9   | A    | Release notes review                               | Not started |
 | FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | Not started |
