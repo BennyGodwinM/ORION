@@ -651,6 +651,7 @@ pub fn run_script(file: &str, options: &HeadlessOptions) -> i32 {
         // RUN-13: the divergence guard is on by default, as it is in the GUI.
         divergence_guard: Some(run_control::divergence::DivergenceGuard::default()),
         wall_time_limit: None,
+        memory_limit: sweep.memory_cap,
     };
     install_ctrl_c(std::sync::Arc::clone(&control.cancel));
     if let Some(timeout) = sweep.case_timeout {

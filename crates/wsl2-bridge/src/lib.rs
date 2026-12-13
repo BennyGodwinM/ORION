@@ -78,6 +78,14 @@ pub trait Backend {
         self.start(distribution, program, args)
     }
 
+    /// RUN-11: the memory the running program and everything it started (an `mpirun`'s ranks
+    /// included) last used, in bytes: the most recent reading, taken in the background so
+    /// this never blocks. `None` while no reading has been made yet, or when the backend
+    /// cannot tell.
+    fn memory_used_bytes(&mut self) -> Option<u64> {
+        None
+    }
+
     /// REL-11: the Linux process id of the program started last, once known — recorded in the
     /// Run History so a later start of the app can reconnect to it. `None` when unknown.
     fn process_id(&self) -> Option<u32> {
@@ -536,6 +544,76 @@ pub fn session_alive_argv(distribution: &str, pid: u32) -> Vec<String> {
     ]
 }
 
+/// RUN-11: the argv (after `wsl.exe`) that lists the resident memory, in KiB, of every process
+/// in the Linux session of `pid`: `-d <distribution> --exec ps -o rss= -s <pid>`. The id is a
+/// number and `--exec` runs `ps` directly with no shell.
+pub fn session_memory_argv(distribution: &str, pid: u32) -> Vec<String> {
+    vec![
+        "-d".to_string(),
+        distribution.to_string(),
+        "--exec".to_string(),
+        "ps".to_string(),
+        "-o".to_string(),
+        "rss=".to_string(),
+        "-s".to_string(),
+        pid.to_string(),
+    ]
+}
+
+/// RUN-11: the total of `ps -o rss=` lines (KiB each) in bytes; `None` when no line holds a
+/// number (no process is left in the session).
+pub fn parse_rss_total_bytes(text: &str) -> Option<u64> {
+    let mut total: Option<u64> = None;
+    for kib in text.lines().filter_map(|l| l.trim().parse::<u64>().ok()) {
+        total = Some(total.unwrap_or(0).saturating_add(kib.saturating_mul(1024)));
+    }
+    total
+}
+
+/// RUN-11: how often the memory of a running program is read.
+const MEMORY_SAMPLE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// RUN-11: reads a running program's memory every `MEMORY_SAMPLE_INTERVAL` on its own thread,
+/// until dropped or the program's session is empty.
+struct MemorySampler {
+    latest: Arc<Mutex<Option<u64>>>,
+    stop: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl MemorySampler {
+    fn start(distribution: &str, pid: u32) -> Self {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let latest = Arc::new(Mutex::new(None));
+        let stop = Arc::new(AtomicBool::new(false));
+        let (into, stopped) = (Arc::clone(&latest), Arc::clone(&stop));
+        let argv = session_memory_argv(distribution, pid);
+        std::thread::spawn(move || {
+            while !stopped.load(Ordering::SeqCst) {
+                let mut command = Command::new("wsl.exe");
+                for a in &argv {
+                    command.arg(a);
+                }
+                command.stdin(Stdio::null()).stderr(Stdio::null());
+                let Ok(output) = command.output() else {
+                    return;
+                };
+                match parse_rss_total_bytes(&String::from_utf8_lossy(&output.stdout)) {
+                    Some(bytes) => *into.lock().unwrap() = Some(bytes),
+                    None => return,
+                }
+                std::thread::sleep(MEMORY_SAMPLE_INTERVAL);
+            }
+        });
+        Self { latest, stop }
+    }
+}
+
+impl Drop for MemorySampler {
+    fn drop(&mut self) {
+        self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
 const KILL_PENDING: u8 = 0;
 const KILL_CONFIRMED: u8 = 1;
 const KILL_UNCONFIRMED: u8 = 2;
@@ -702,6 +780,8 @@ pub struct Wsl2Bridge {
     /// thread is confirming (with `pgrep -s`) that nothing of it is left. `try_wait` reports the
     /// process as ended only once it says so.
     kill_check: Option<Arc<std::sync::atomic::AtomicU8>>,
+    /// RUN-11: reads the current program's memory once something asks for it.
+    memory: Option<MemorySampler>,
 }
 
 impl Wsl2Bridge {
@@ -717,6 +797,7 @@ impl Wsl2Bridge {
             linux_pid: Arc::new(Mutex::new(None)),
             term_pending: false,
             kill_check: None,
+            memory: None,
         }
     }
 
@@ -792,6 +873,7 @@ impl Wsl2Bridge {
         self.linux_pid = Arc::new(Mutex::new(None));
         self.term_pending = false;
         self.kill_check = None;
+        self.memory = None;
 
         // Reading stdout/stderr on their own threads into a shared buffer is what lets
         // `poll_output` be non-blocking — without it, the UI thread would stall waiting on the
@@ -853,6 +935,14 @@ impl Backend for Wsl2Bridge {
 
     fn process_id(&self) -> Option<u32> {
         *self.linux_pid.lock().unwrap()
+    }
+
+    fn memory_used_bytes(&mut self) -> Option<u64> {
+        if self.memory.is_none() {
+            let pid = (*self.linux_pid.lock().unwrap())?;
+            self.memory = Some(MemorySampler::start(&self.distribution, pid));
+        }
+        *self.memory.as_ref()?.latest.lock().unwrap()
     }
 
     fn reattach(
@@ -1491,6 +1581,17 @@ mod tests {
             .find("command -v")
             .expect("program checked");
         assert!(check < OPENFOAM_ENV_SCRIPT.find("exec ").unwrap());
+    }
+
+    /// RUN-11: the memory reading lists the session's processes with no shell, and sums them.
+    #[test]
+    fn test_run_11_session_memory_argv_and_total() {
+        assert_eq!(
+            session_memory_argv("Ubuntu", 4242),
+            vec!["-d", "Ubuntu", "--exec", "ps", "-o", "rss=", "-s", "4242"]
+        );
+        assert_eq!(parse_rss_total_bytes(" 1024\n  2048\n"), Some(3072 * 1024));
+        assert_eq!(parse_rss_total_bytes(""), None);
     }
 
     /// TOR-04-J9U9MFT: Stop signals the Linux solver process itself — `kill -TERM -- <pid>`
