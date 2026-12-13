@@ -11,7 +11,8 @@
 //! recorded as a change-history entry (field, old value, new value, timestamp), never once per
 //! keystroke. `gui.rs` drains them into the project's `.history.jsonl` each frame.
 
-use case_writer::units::{LengthUnit, UnitSystem};
+use case_writer::atmosphere::{flow_condition, FlowCondition, SpeedInput};
+use case_writer::units::{LengthUnit, Quantity, UnitSystem};
 use case_writer::wizard_state::{
     depends_on_inflow_patch, BoundaryField, ErrorLocation, FieldError, FieldId, MeshPatch,
     PatchAssignment, PatchRole, SchemeDefaults, SchemePreset, SolverControls, SolverFamily,
@@ -113,6 +114,8 @@ pub struct CaseSetupWizard {
     committed_values: Option<Vec<(String, String)>>,
     /// Set by an edit-completion event this frame (lost focus, a selection, a button).
     commit_requested: bool,
+    /// PHY-15: the Boundary Conditions step's standard-atmosphere calculator (not saved).
+    pub flow_calculator: FlowCalculator,
     /// Committed edits not yet appended to the project's change history (drained by `gui.rs`).
     pending_history: Vec<ChangeEntry>,
     /// Committed edits whose write to the change history failed; written ahead of the next.
@@ -230,6 +233,25 @@ const SOLVER_CONTROL_FIELDS: [(FieldId, &str); 7] = [
         "Relaxation factor, turbulence fields",
     ),
 ];
+
+/// PHY-15: the standard-atmosphere flow-condition calculator's inputs, in the project's unit
+/// system. Not saved: "Use these values" copies the result into the saved fields.
+#[derive(Default)]
+pub struct FlowCalculator {
+    pub altitude_text: String,
+    /// `None` reads as Mach number.
+    pub speed_input: Option<SpeedInput>,
+    pub value_text: String,
+    pub reference_length_text: String,
+}
+
+/// `value` rounded to 6 significant digits, in Rust's shortest form.
+fn six_significant(value: f64) -> String {
+    format!("{value:.5e}")
+        .parse::<f64>()
+        .map(|v| v.to_string())
+        .unwrap_or_else(|_| value.to_string())
+}
 
 /// A labelled single-line text field with its validation error (if any) directly beneath it.
 /// Returns `true` when the edit was completed this frame (the field lost focus — which Enter
@@ -829,6 +851,7 @@ impl CaseSetupWizard {
             }
         }
 
+        self.render_flow_calculator(ui);
         self.render_force_monitoring(ui, &errors);
         self.render_function_objects(ui, &errors);
 
@@ -983,6 +1006,152 @@ impl CaseSetupWizard {
     /// empty until typed (no prefill), with its unit in the label (the project's length unit for
     /// lengths) and its error beneath it; then the pitch axis the drag and lift directions give
     /// (lift × drag), read-only.
+    /// PHY-15: the flow condition from altitude plus velocity, Mach or Reynolds number, with
+    /// the standard atmosphere's temperature, pressure, density and viscosity. "Use these
+    /// values" fills Inlet velocity, Kinematic viscosity and Freestream density.
+    fn render_flow_calculator(&mut self, ui: &mut egui::Ui) {
+        let units = self.wizard.unit_system;
+        let length = units.unit(Quantity::Length);
+        let header = egui::CollapsingHeader::new("Flow condition calculator (standard atmosphere)")
+            .id_source("case_setup_flow_calculator");
+        header.show(ui, |ui| {
+            if self.flow_calculator.reference_length_text.is_empty() {
+                if let Some(chord) = self.chord_m {
+                    self.flow_calculator.reference_length_text =
+                        six_significant(units.from_si(Quantity::Length, chord));
+                }
+            }
+            let calc = &mut self.flow_calculator;
+            text_field(
+                ui,
+                &format!("Altitude ({length})"),
+                &mut calc.altitude_text,
+                egui::Id::new("flow_calculator_altitude"),
+                None,
+                false,
+            );
+            let current = calc.speed_input.unwrap_or(SpeedInput::Mach);
+            let label = ui.label("Speed given as");
+            egui::ComboBox::from_id_source("flow_calculator_speed_input")
+                .selected_text(current.label())
+                .show_ui(ui, |ui| {
+                    for input in SpeedInput::ALL {
+                        if crate::widgets::selectable::selectable_label(
+                            ui,
+                            current == input,
+                            input.label(),
+                        )
+                        .clicked()
+                        {
+                            calc.speed_input = Some(input);
+                        }
+                    }
+                })
+                .response
+                .labelled_by(label.id);
+            let current = calc.speed_input.unwrap_or(SpeedInput::Mach);
+            let value_label = match current {
+                SpeedInput::Velocity => {
+                    format!("Velocity ({})", units.unit(Quantity::Velocity))
+                }
+                other => other.label().to_string(),
+            };
+            text_field(
+                ui,
+                &value_label,
+                &mut calc.value_text,
+                egui::Id::new("flow_calculator_value"),
+                None,
+                false,
+            );
+            text_field(
+                ui,
+                &format!("Reynolds reference length ({length})"),
+                &mut calc.reference_length_text,
+                egui::Id::new("flow_calculator_length"),
+                None,
+                false,
+            );
+            match self.flow_calculator_result() {
+                None => {
+                    ui.weak("Enter an altitude and a speed to see the flow condition.");
+                }
+                Some(Err(message)) => {
+                    ui.colored_label(ui.visuals().error_fg_color, message);
+                }
+                Some(Ok(c)) => {
+                    let a = c.atmosphere;
+                    let show = |q: Quantity, v: f64| {
+                        format!("{} {}", six_significant(units.from_si(q, v)), units.unit(q))
+                    };
+                    for line in [
+                        format!("Temperature: {} K", six_significant(a.temperature_k)),
+                        format!("Pressure: {}", show(Quantity::Pressure, a.pressure_pa)),
+                        format!("Density: {}", show(Quantity::Density, a.density_kg_m3)),
+                        format!(
+                            "Kinematic viscosity: {}",
+                            show(Quantity::KinematicViscosity, a.kinematic_viscosity_m2_s)
+                        ),
+                        format!("Velocity: {}", show(Quantity::Velocity, c.velocity_mps)),
+                        format!("Mach number: {}", six_significant(c.mach)),
+                        format!("Reynolds number: {}", six_significant(c.reynolds)),
+                    ] {
+                        ui.label(line);
+                    }
+                    if c.mach > case_writer::atmosphere::INCOMPRESSIBLE_MACH_LIMIT {
+                        ui.colored_label(
+                            ui.visuals().warn_fg_color,
+                            "Mach is above 0.3: the incompressible solver ignores \
+                             compressibility, so expect results to drift from flight values.",
+                        );
+                    }
+                    if ui.button("Use these values").clicked() {
+                        self.wizard.inlet_velocity_text =
+                            six_significant(units.from_si(Quantity::Velocity, c.velocity_mps));
+                        self.wizard.kinematic_viscosity_text = six_significant(
+                            units.from_si(Quantity::KinematicViscosity, a.kinematic_viscosity_m2_s),
+                        );
+                        self.wizard.freestream_density_text =
+                            six_significant(units.from_si(Quantity::Density, a.density_kg_m3));
+                        self.commit_requested = true;
+                    }
+                }
+            }
+        });
+    }
+
+    /// The calculator's result: `None` until altitude and speed are both typed.
+    pub fn flow_calculator_result(&self) -> Option<Result<FlowCondition, String>> {
+        let units = self.wizard.unit_system;
+        let calc = &self.flow_calculator;
+        let (altitude, value) = (calc.altitude_text.trim(), calc.value_text.trim());
+        if altitude.is_empty() || value.is_empty() {
+            return None;
+        }
+        let number = |text: &str, what: &str| {
+            text.trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .ok_or_else(|| format!("{what} is not a number. Enter a number such as 1000."))
+        };
+        let input = calc.speed_input.unwrap_or(SpeedInput::Mach);
+        Some((|| {
+            let altitude_m = units.to_si(Quantity::Length, number(altitude, "Altitude")?);
+            let mut value = number(value, input.label())?;
+            if input == SpeedInput::Velocity {
+                value = units.to_si(Quantity::Velocity, value);
+            }
+            let length_text = calc.reference_length_text.trim();
+            let length_m = if length_text.is_empty() {
+                1.0
+            } else {
+                units.to_si(Quantity::Length, number(length_text, "Reference length")?)
+            };
+            flow_condition(altitude_m, input, value, length_m)
+        })())
+    }
+
     fn render_force_monitoring(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
         if ui
             .checkbox(&mut self.wizard.force_monitoring, FORCE_MONITORING_LABEL)
@@ -2322,6 +2491,60 @@ mod tests {
     /// scale show their visible declared defaults), When the user clicks "Solve" without
     /// changing the scheme defaults, Then the written case uses the wizard's declared default
     /// schemes and turbulence model — plus nu = 1.5e-5 and the 0.07 × chord length scale.
+    /// PHY-15: on the Boundary Conditions step, the standard-atmosphere calculator turns
+    /// 10 000 m and Mach 0.2 into the table's temperature and density, and "Use these values"
+    /// fills Inlet velocity, Kinematic viscosity and Freestream density.
+    #[test]
+    fn test_phy_15_flow_calculator_fills_the_freestream_fields() {
+        let dir = meshed_case_dir("phy15");
+        let mut h = Harness::new(CaseSetupWizard::default(), dir);
+        h.chord_m = Some(0.2);
+        h.click_text("Select a solver family");
+        h.click_text("Steady incompressible RANS (simpleFoam)");
+        h.click_text("—");
+        h.click_text("Freestream");
+        h.click_text("Next");
+        assert_eq!(h.wizard.current_step(), WizardStep::BoundaryConditions);
+        let output = h.click_text("Flow condition calculator (standard atmosphere)");
+        assert!(text_list(&output)
+            .contains(&"Enter an altitude and a speed to see the flow condition.".to_string()));
+        assert_eq!(h.wizard.flow_calculator.reference_length_text, "0.2");
+        h.type_into(egui::Id::new("flow_calculator_altitude"), "10000");
+        h.type_into(egui::Id::new("flow_calculator_value"), "0.2");
+        let output = h.settle();
+        let shown = text_list(&output);
+        assert!(
+            shown.contains(&"Temperature: 223.252 K".to_string()),
+            "{shown:?}"
+        );
+        assert!(
+            shown.iter().any(|t| t.starts_with("Density: 0.4135")),
+            "{shown:?}"
+        );
+        h.click_text("Use these values");
+        let v: f64 = h.wizard.wizard.inlet_velocity_text.parse().unwrap();
+        assert!((v - 0.2 * 299.532).abs() < 0.01, "{v}");
+        let nu: f64 = h.wizard.wizard.kinematic_viscosity_text.parse().unwrap();
+        assert!((nu - 3.5251e-5).abs() / 3.5251e-5 < 0.002, "{nu}");
+        let rho: f64 = h.wizard.wizard.freestream_density_text.parse().unwrap();
+        assert!((rho - 0.41351).abs() < 0.0005, "{rho}");
+    }
+
+    /// PHY-15: an out-of-range altitude shows the range and the fix next to the calculator.
+    #[test]
+    fn test_phy_15_flow_calculator_error_names_the_range() {
+        let mut w = CaseSetupWizard::default();
+        w.flow_calculator.altitude_text = "100000".into();
+        w.flow_calculator.value_text = "0.5".into();
+        let e = w.flow_calculator_result().unwrap().unwrap_err();
+        assert!(
+            e.contains("86000 m") && e.contains("Enter an altitude"),
+            "{e}"
+        );
+        w.flow_calculator.altitude_text = "abc".into();
+        assert!(w.flow_calculator_result().unwrap().is_err());
+    }
+
     /// PHY-18: the Numerics step's scheme preset starts at Robust (the defaults), picking
     /// Balanced fills the three scheme fields, an edit shows Custom, and Solve writes the
     /// preset's schemes into fvSchemes.
