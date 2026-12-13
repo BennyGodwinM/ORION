@@ -14,6 +14,9 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ForceCoeffSample {
     pub iteration: u32,
+    /// The row's time as written (a transient run's physical time in seconds; a steady run's
+    /// iteration number). `iteration` is the same value truncated.
+    pub time: f64,
     pub cl: f64,
     pub cd: f64,
     pub cm: f64,
@@ -120,6 +123,7 @@ fn parse_rows(text: &str, columns: &mut CoeffColumns) -> Vec<ForceCoeffSample> {
         };
         samples.push(ForceCoeffSample {
             iteration: time as u32,
+            time,
             cl,
             cd,
             cm,
@@ -668,6 +672,7 @@ mod tests {
     fn test_monitored_quantity_value_selects_the_right_field() {
         let sample = ForceCoeffSample {
             iteration: 1,
+            time: 1.0,
             cl: 1.0,
             cd: 2.0,
             cm: 3.0,

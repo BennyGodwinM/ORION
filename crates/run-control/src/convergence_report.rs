@@ -266,6 +266,7 @@ mod tests {
                 let (cl, cd, cm) = f(i as f64);
                 ForceCoeffSample {
                     iteration: i,
+                    time: f64::from(i),
                     cl,
                     cd,
                     cm,

@@ -1,3 +1,4 @@
+pub mod averaging_start;
 pub mod convergence;
 pub mod convergence_report;
 pub mod failure_cause;

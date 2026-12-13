@@ -59,6 +59,111 @@ pub enum RestartChoice {
 
 /// NUM-01: the heading of the end-of-run convergence report.
 pub const CONVERGENCE_REPORT_HEADING: &str = "Convergence report";
+/// NUM-07: the averaging-start lines a transient run's convergence report carries, and the
+/// warning shown above it when the case's field averaging starts inside the start-up transient.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AveragingNote {
+    pub lines: Vec<String>,
+    pub warning: Option<String>,
+}
+
+/// NUM-07: whether `case_dir` is a transient case — its `system/fvSchemes` names a time scheme
+/// other than `steadyState`. A case with no readable fvSchemes is not judged transient.
+pub fn is_transient_case(case_dir: &std::path::Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(case_dir.join("system/fvSchemes")) else {
+        return false;
+    };
+    let Some(at) = text.find("ddtSchemes") else {
+        return false;
+    };
+    let block = &text[at..];
+    let block = &block[..block.find('}').unwrap_or(block.len())];
+    !block.contains("steadyState")
+}
+
+/// NUM-07: when the case's `fieldAverage` function object starts averaging: its `timeStart`, or
+/// `Some(None)` when it has none (it averages from the run's first step); `None` when the case
+/// does not average fields.
+pub fn field_average_start(case_dir: &std::path::Path) -> Option<Option<f64>> {
+    let text = std::fs::read_to_string(case_dir.join("system/controlDict")).ok()?;
+    let at = text.find("fieldAverage;")?;
+    // The entry's own braces: from the `{` before the type line to its matching `}`.
+    let open = text[..at].rfind('{')?;
+    let mut depth = 0usize;
+    let mut close = text.len();
+    for (i, c) in text[open..].char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    close = open + i;
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let entry = &text[open..close];
+    Some(entry.lines().find_map(|line| {
+        let rest = line.trim().strip_prefix("timeStart")?;
+        rest.trim().trim_end_matches(';').trim().parse::<f64>().ok()
+    }))
+}
+
+/// NUM-07: the averaging note for a transient run with `samples` (force coefficients) in
+/// `case_dir`; an empty note for a steady case or no coefficients.
+pub fn averaging_note(
+    case_dir: &std::path::Path,
+    samples: &[run_control::force_coeffs::ForceCoeffSample],
+) -> AveragingNote {
+    use run_control::averaging_start::{suggest, AveragingStart};
+    if samples.is_empty() || !is_transient_case(case_dir) {
+        return AveragingNote::default();
+    }
+    let times: Vec<f64> = samples.iter().map(|s| s.time).collect();
+    let cd: Vec<f64> = samples.iter().map(|s| s.cd).collect();
+    let seconds = |t: f64| format!("{} s", (t * 1000.0).round() / 1000.0);
+    match suggest(&times, &cd) {
+        AveragingStart::Settled {
+            settled_at,
+            suggested_start,
+        } => {
+            let mut note = AveragingNote {
+                lines: vec![format!(
+                    "{AVERAGING_HEADING}: CD settled after its start-up transient at about {}; \
+                     start averaging at {} or later.",
+                    seconds(settled_at),
+                    seconds(suggested_start)
+                )],
+                warning: None,
+            };
+            if let Some(start) = field_average_start(case_dir) {
+                let from = start.unwrap_or(times[0]);
+                if from < suggested_start {
+                    note.warning = Some(format!(
+                        "Field averaging in this case starts at {}, inside the start-up \
+                         transient (settled at about {}), so the mean fields include it. Set \
+                         \"timeStart {};\" in the fieldAverage entry of system/controlDict and \
+                         run again.",
+                        seconds(from),
+                        seconds(settled_at),
+                        (suggested_start * 1000.0).round() / 1000.0
+                    ));
+                }
+            }
+            note
+        }
+        AveragingStart::NotSettled(why) => AveragingNote {
+            lines: vec![format!("{AVERAGING_HEADING}: no start suggested: {why}.")],
+            warning: None,
+        },
+    }
+}
+
+/// NUM-07: the start of the averaging-start line.
+pub const AVERAGING_HEADING: &str = "Averaging start (transient run)";
+
 /// NUM-01: what a cached convergence report was computed from (residual and coefficient sample
 /// counts, tolerance text, case folder).
 type ReportKey = (usize, usize, String, std::path::PathBuf);
@@ -148,6 +253,7 @@ pub struct RunMonitoring {
     report_cache: Option<(
         ReportKey,
         run_control::convergence_report::ConvergenceReport,
+        AveragingNote,
     )>,
     pub convergence_window: String,
     pub convergence_enabled: bool,
@@ -1085,7 +1191,12 @@ impl RunMonitoring {
 
     /// `convergence_report`, recomputed only when the run's samples or the tolerance change
     /// (it reads the case's fvSolution).
-    fn cached_convergence_report(&mut self) -> run_control::convergence_report::ConvergenceReport {
+    fn cached_convergence_report(
+        &mut self,
+    ) -> (
+        run_control::convergence_report::ConvergenceReport,
+        AveragingNote,
+    ) {
         let key = (
             self.samples().len(),
             self.force_coeff_samples().len(),
@@ -1093,11 +1204,12 @@ impl RunMonitoring {
             self.case_dir.clone(),
         );
         match &self.report_cache {
-            Some((k, report)) if *k == key => report.clone(),
+            Some((k, report, note)) if *k == key => (report.clone(), note.clone()),
             _ => {
                 let report = self.convergence_report();
-                self.report_cache = Some((key, report.clone()));
-                report
+                let note = averaging_note(&self.case_dir, self.force_coeff_samples());
+                self.report_cache = Some((key, report.clone(), note.clone()));
+                (report, note)
             }
         }
     }
@@ -1349,7 +1461,10 @@ impl RunMonitoring {
             )
         ) && !self.samples().is_empty()
         {
-            let report = self.cached_convergence_report();
+            let (report, averaging) = self.cached_convergence_report();
+            if let Some(warning) = &averaging.warning {
+                ui.colored_label(ui.visuals().warn_fg_color, warning);
+            }
             let heading = format!(
                 "{CONVERGENCE_REPORT_HEADING}: {}",
                 if report.passes { "PASS" } else { "FAIL" }
@@ -1359,6 +1474,9 @@ impl RunMonitoring {
                 .default_open(false)
                 .show(ui, |ui| {
                     for line in report.lines().into_iter().skip(1) {
+                        ui.label(line);
+                    }
+                    for line in &averaging.lines {
                         ui.label(line);
                     }
                 });
@@ -2012,6 +2130,89 @@ mod tests {
              Settings > OpenFOAM to choose a distribution, then click Retry."
         );
         assert_eq!(banner.action_label, "Retry");
+    }
+
+    /// NUM-07: a transient run whose CD has a 2 s start-up transient gets an averaging start
+    /// between 2 and 3 s; the case's own fieldAverage entry (as Case Setup writes it, averaging
+    /// from the first step) is warned about, a timeStart after the suggestion is not, and a
+    /// steady case gets no note.
+    #[test]
+    fn test_num_07_transient_run_gets_an_averaging_start_and_a_field_average_warning() {
+        use run_control::force_coeffs::ForceCoeffSample;
+        let case_dir = unique_dir("num07");
+        std::fs::create_dir_all(case_dir.join("system")).unwrap();
+        std::fs::write(
+            case_dir.join("system/fvSchemes"),
+            "ddtSchemes\n{\n    default         Euler;\n}\n",
+        )
+        .unwrap();
+        let control = |entry: String| {
+            std::fs::write(
+                case_dir.join("system/controlDict"),
+                format!("application pimpleFoam;\nfunctions\n{{\n{entry}\n}}\n"),
+            )
+            .unwrap();
+        };
+        control(case_writer::function_objects::field_average_text());
+        let samples: Vec<ForceCoeffSample> = (0..=5000)
+            .map(|i| {
+                let t = i as f64 * 2e-3;
+                let transient = if t < 2.0 {
+                    0.8 * (1.0 - t / 2.0).powi(2)
+                } else {
+                    0.0
+                };
+                ForceCoeffSample {
+                    iteration: t as u32,
+                    time: t,
+                    cl: 0.0,
+                    cd: 0.4 + 0.02 * (2.0 * std::f64::consts::PI * 4.0 * t).sin() + transient,
+                    cm: 0.0,
+                }
+            })
+            .collect();
+
+        let note = averaging_note(&case_dir, &samples);
+        assert_eq!(note.lines.len(), 1, "{note:?}");
+        assert!(note.lines[0].starts_with(AVERAGING_HEADING), "{note:?}");
+        let start: f64 = note.lines[0]
+            .split("start averaging at ")
+            .nth(1)
+            .and_then(|r| r.split(' ').next())
+            .and_then(|n| n.parse().ok())
+            .expect("a start time in the line");
+        assert!((2.0..=3.0).contains(&start), "{start}");
+        let warning = note
+            .warning
+            .expect("averaging from 0 s is inside the transient");
+        assert!(warning.contains("starts at 0 s"), "{warning}");
+        assert!(
+            warning.contains(&format!("timeStart {start};")),
+            "{warning}"
+        );
+
+        // A timeStart after the suggestion: no warning.
+        control(
+            case_writer::function_objects::field_average_text().replacen(
+                "type ",
+                "timeStart       2.9;\n    type ",
+                1,
+            ),
+        );
+        assert_eq!(field_average_start(&case_dir), Some(Some(2.9)));
+        assert!(averaging_note(&case_dir, &samples).warning.is_none());
+
+        // A steady case: no note at all.
+        std::fs::write(
+            case_dir.join("system/fvSchemes"),
+            "ddtSchemes\n{\n    default         steadyState;\n}\n",
+        )
+        .unwrap();
+        assert_eq!(
+            averaging_note(&case_dir, &samples),
+            AveragingNote::default()
+        );
+        let _ = std::fs::remove_dir_all(&case_dir);
     }
 
     /// NUM-01: once a run converges, the screen shows its convergence report with a PASS
