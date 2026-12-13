@@ -16,8 +16,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub struct LoadedCase {
     pub poly_mesh: PolyMesh,
     pub fields: ResultFields,
-    /// The final time directory's own name, e.g. `"1000"`.
+    /// The loaded time directory's own name, e.g. `"1000"` (the final time unless another
+    /// was asked for).
     pub time_name: String,
+    /// PST-02: every result time directory past `0`, earliest first (`result_times`).
+    pub times: Vec<String>,
     /// See `derived_fields::read_case_kinematic_viscosity`.
     pub nu: Option<f64>,
     /// The `application` entry of `system/controlDict`, or the problem reading it.
@@ -67,6 +70,9 @@ pub enum CaseLoadError {
     /// Issue #151: a mesh or result file that could not be opened or read (a permission error, a
     /// file in use): the file relative to the case, and the cause.
     Unreadable { file: String, detail: String },
+    /// PST-02: the time directory chosen on the time slider is no longer in the case folder
+    /// (deleted, or the case was re-run). Carries the time's name.
+    TimeMissing(String),
     /// The user cancelled the load.
     Cancelled,
 }
@@ -137,6 +143,26 @@ pub fn final_result_time_dir(case_dir: &Path) -> Option<(std::path::PathBuf, Str
     (time > 0.0).then_some((dir, name))
 }
 
+/// PST-02: the names of every result time directory past `0` (a name that parses as a
+/// number), earliest first — what the time slider steps through.
+pub fn result_times(case_dir: &Path) -> Vec<String> {
+    let mut times: Vec<(f64, String)> = std::fs::read_dir(case_dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+                .filter_map(|e| {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    let time: f64 = name.parse().ok()?;
+                    (time > 0.0 && time.is_finite()).then_some((time, name))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    times.sort_by(|a, b| a.0.total_cmp(&b.0));
+    times.into_iter().map(|(_, name)| name).collect()
+}
+
 /// Reads `application <name>;` from `system/controlDict`.
 pub fn read_solver_application(case_dir: &Path) -> Result<String, String> {
     let text = std::fs::read_to_string(case_dir.join("system").join("controlDict"))
@@ -162,18 +188,35 @@ fn check(cancel: &AtomicBool) -> Result<(), CaseLoadError> {
     }
 }
 
-/// Loads `case_dir` for Post-Processing. Returns `Cancelled` as soon as `cancel` is seen set.
+/// Loads `case_dir`'s final time for Post-Processing. Returns `Cancelled` as soon as `cancel`
+/// is seen set.
 pub fn load_case(case_dir: &Path, cancel: &AtomicBool) -> Result<LoadedCase, CaseLoadError> {
+    load_case_at(case_dir, None, cancel)
+}
+
+/// PST-02: loads `case_dir` at the time directory named `time` (the final time when `None`).
+/// A named time that is no longer on disk is `TimeMissing`.
+pub fn load_case_at(
+    case_dir: &Path,
+    time: Option<&str>,
+    cancel: &AtomicBool,
+) -> Result<LoadedCase, CaseLoadError> {
     check(cancel)?;
     if crate::reconstruct_marker::incomplete_marked_time(case_dir).is_some() {
         return Err(CaseLoadError::Reconstructing);
     }
-    let Some((time_dir, time_name)) = final_result_time_dir(case_dir) else {
+    let Some((final_dir, final_name)) = final_result_time_dir(case_dir) else {
         return Err(if has_processor_dirs(case_dir) {
             CaseLoadError::DecomposedOnly
         } else {
             CaseLoadError::NoResults
         });
+    };
+    let times = result_times(case_dir);
+    let (time_dir, time_name) = match time {
+        None => (final_dir, final_name),
+        Some(name) if times.iter().any(|t| t == name) => (case_dir.join(name), name.to_string()),
+        Some(name) => return Err(CaseLoadError::TimeMissing(name.to_string())),
     };
 
     check(cancel)?;
@@ -225,6 +268,7 @@ pub fn load_case(case_dir: &Path, cancel: &AtomicBool) -> Result<LoadedCase, Cas
         poly_mesh,
         fields,
         time_name,
+        times,
     })
 }
 
@@ -477,5 +521,26 @@ mod tests {
             Err("system/controlDict has no application entry".to_string())
         );
         let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// PST-02: result times are every numeric directory past 0, in numeric (not text) order.
+    #[test]
+    fn test_pst_02_result_times_are_numeric_past_zero_in_order() {
+        let dir = unique_dir("pst02-times");
+        for name in [
+            "0",
+            "10",
+            "2",
+            "0.5",
+            "1e2",
+            "constant",
+            "system",
+            "processor0",
+        ] {
+            std::fs::create_dir_all(dir.join(name)).unwrap();
+        }
+        std::fs::write(dir.join("5"), "a file, not a time").unwrap();
+        assert_eq!(result_times(&dir), vec!["0.5", "2", "10", "1e2"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

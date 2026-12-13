@@ -3903,7 +3903,7 @@ fn test_s05_loading_state_shows_progress_and_cancel_after_10_s() {
     let release_rx = Mutex::new(release_rx);
     let cancel_seen = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let seen = Arc::clone(&cancel_seen);
-    app.post_processing.loader = Arc::new(move |dir, cancel| loop {
+    app.post_processing.loader = Arc::new(move |dir, _time, cancel| loop {
         if cancel.load(Ordering::SeqCst) {
             seen.store(true, Ordering::SeqCst);
             return Err(CaseLoadError::Cancelled);
@@ -5734,6 +5734,26 @@ fn test_s05_force_breakdown_columns_reachable_at_minimum_window() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-02: the Populated state shows the time slider row; clicking Step back loads the earlier
+/// time directory and the row then names it.
+#[test]
+fn test_pst_02_step_back_button_shows_the_earlier_time() {
+    use crate::screens::post_processing::STEP_BACK_LABEL;
+    let (dir, case_dir, mut app, ctx) = s05_app("pst02-gui");
+    write_reference_case(&case_dir);
+    std::fs::create_dir_all(case_dir.join("500")).unwrap();
+    for entry in std::fs::read_dir(case_dir.join("1000")).unwrap().flatten() {
+        std::fs::copy(entry.path(), case_dir.join("500").join(entry.file_name())).unwrap();
+    }
+    let output = open_s05(&ctx, &mut app, &[STEP_BACK_LABEL, "Time 1000 (2 of 2)"]);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, STEP_BACK_LABEL);
+    // The step may already have arrived during the click's frames.
+    app.post_processing.wait_for_load();
+    settled_with(&ctx, &mut app, TALL_WINDOW, &["Time 500 (1 of 2)"]);
+    assert_eq!(app.post_processing.time_name, "500");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Progress feedback / Responsiveness budget: after the background load, redrawing S-05 —
 /// with the Force Breakdown open and a derived field read at a picked point — reads no file
 /// and recomputes nothing: the case folder is deleted and 30 more frames still show identical
@@ -5745,9 +5765,9 @@ fn test_s05_frames_after_load_do_no_file_io_or_recomputation() {
         s05_force_case("s05-no-io", ForcesLayout::Nested, ForcesLayout::Flat);
     let loads = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&loads);
-    app.post_processing.loader = Arc::new(move |dir, cancel| {
+    app.post_processing.loader = Arc::new(move |dir, time, cancel| {
         counter.fetch_add(1, Ordering::SeqCst);
-        case_loader::load_case(dir, cancel)
+        case_loader::load_case_at(dir, time, cancel)
     });
     let output = open_s05(
         &ctx,

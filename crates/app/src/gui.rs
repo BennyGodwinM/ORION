@@ -5794,6 +5794,14 @@ impl OrionApp {
                 }
             }
             PostProcessingScreenState::Populated => {
+                // PST-02: Play steps on by the clock; keep frames coming while it plays or a
+                // step loads.
+                self.post_processing.tick_playback(now);
+                if self.post_processing.playing || self.post_processing.loading_time().is_some() {
+                    ui.ctx()
+                        .request_repaint_after(std::time::Duration::from_millis(100));
+                }
+                self.post_processing.render_time_controls(ui, now);
                 if let Some((mesh, colors)) = self.post_processing.take_mesh_update() {
                     self.post_viewport.set_colored_mesh(&mesh, &colors);
                 }
