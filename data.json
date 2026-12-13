@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-13T14:18:51Z",
+ "generated": "2026-12-13T15:19:57Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "9152282",
+ "develop_sha": "5dffb71",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 231,
-   "In progress": 87,
-   "Passing": 72
+   "Not started": 227,
+   "In progress": 84,
+   "Passing": 79
   },
   "families": {
    "ADV": {
@@ -4230,6 +4230,156 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 293,
+   "title": "docs: refresh README status and features (PRs 282-292)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/293",
+   "created": "2026-12-13T14:19:09Z",
+   "merged": "2026-12-13T14:19:12Z",
+   "closed": "2026-12-13T14:19:12Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-98s9u7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 294,
+   "title": "feat(case-setup): PHY-17 potential-flow initial conditions",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/294",
+   "created": "2026-12-13T14:26:15Z",
+   "merged": "2026-12-13T14:26:19Z",
+   "closed": "2026-12-13T14:26:19Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-u177u6",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 295,
+   "title": "feat(case-setup): PHY-17 map initial fields from a previous solution",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/295",
+   "created": "2026-12-13T14:33:11Z",
+   "merged": "2026-12-13T14:33:15Z",
+   "closed": "2026-12-13T14:33:15Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-u177u6",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 296,
+   "title": "docs(traceability): PHY-17 and PST-15 Passing",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/296",
+   "created": "2026-12-13T14:33:36Z",
+   "merged": "2026-12-13T14:33:40Z",
+   "closed": "2026-12-13T14:33:40Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-u177u6",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 297,
+   "title": "feat(case-setup): PHY-19 linear-solver presets",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/297",
+   "created": "2026-12-13T14:40:34Z",
+   "merged": "2026-12-13T14:40:38Z",
+   "closed": "2026-12-13T14:40:38Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-u177u6",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 298,
+   "title": "feat(study): INT-13 merge two studies' results tables",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/298",
+   "created": "2026-12-13T14:52:17Z",
+   "merged": "2026-12-13T14:52:28Z",
+   "closed": "2026-12-13T14:52:29Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-5m6re7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 299,
+   "title": "feat(post-processing): PST-06 Mach number derived field",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/299",
+   "created": "2026-12-13T14:58:00Z",
+   "merged": "2026-12-13T14:58:14Z",
+   "closed": "2026-12-13T14:58:14Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-5m6re7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 300,
+   "title": "feat(study): NUM-12 measured data on the Study results plot",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/300",
+   "created": "2026-12-13T15:03:40Z",
+   "merged": "2026-12-13T15:03:51Z",
+   "closed": "2026-12-13T15:03:51Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-5m6re7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 301,
+   "title": "feat(post-processing): NUM-04 wall treatment y+ check",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/301",
+   "created": "2026-12-13T15:09:11Z",
+   "merged": "2026-12-13T15:09:24Z",
+   "closed": "2026-12-13T15:09:24Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-5m6re7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 302,
+   "title": "feat(case-setup): INT-06 export and import the case setup as text",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/302",
+   "created": "2026-12-13T15:14:39Z",
+   "merged": "2026-12-13T15:14:50Z",
+   "closed": "2026-12-13T15:14:50Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-5m6re7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -6476,7 +6626,7 @@
   "2026-11-23": 192,
   "2026-12-11": 99,
   "2026-12-12": 16,
-  "2026-12-13": 134
+  "2026-12-13": 154
  },
  "annotations": [
   {
@@ -6519,17 +6669,22 @@
   {
    "title": "Rewrite README with status and schedule",
    "state": "working",
-   "updated": "2026-12-13T14:18:30Z"
+   "updated": "2026-12-13T15:19:37Z"
   },
   {
    "title": "Publish project Gantt chart on GitHub Pages",
    "state": "working",
-   "updated": "2026-12-13T14:18:29Z"
+   "updated": "2026-12-13T15:19:35Z"
+  },
+  {
+   "title": "Continue ORION roadmap (part 7)",
+   "state": "working",
+   "updated": "2026-12-13T15:18:22Z"
   },
   {
    "title": "Continue ORION roadmap (part 6)",
-   "state": "working",
-   "updated": "2026-12-13T14:17:57Z"
+   "state": "blocked",
+   "updated": "2026-12-13T14:41:13Z"
   },
   {
    "title": "Continue ORION roadmap overnight (part 5)",
@@ -6580,11 +6735,6 @@
    "title": "Restyle ORION UI like AVIDES",
    "state": "done",
    "updated": "2026-12-13T07:49:07Z"
-  },
-  {
-   "title": "Rebrand StokesFOAM to ORION",
-   "state": "done",
-   "updated": "2026-12-13T07:46:45Z"
   }
  ]
 }

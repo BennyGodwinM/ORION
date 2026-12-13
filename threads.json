@@ -2,17 +2,22 @@
  {
   "title": "Rewrite README with status and schedule",
   "state": "working",
-  "updated": "2026-12-13T14:18:30Z"
+  "updated": "2026-12-13T15:19:37Z"
  },
  {
   "title": "Publish project Gantt chart on GitHub Pages",
   "state": "working",
-  "updated": "2026-12-13T14:18:29Z"
+  "updated": "2026-12-13T15:19:35Z"
+ },
+ {
+  "title": "Continue ORION roadmap (part 7)",
+  "state": "working",
+  "updated": "2026-12-13T15:18:22Z"
  },
  {
   "title": "Continue ORION roadmap (part 6)",
-  "state": "working",
-  "updated": "2026-12-13T14:17:57Z"
+  "state": "blocked",
+  "updated": "2026-12-13T14:41:13Z"
  },
  {
   "title": "Continue ORION roadmap overnight (part 5)",
@@ -63,10 +68,5 @@
   "title": "Restyle ORION UI like AVIDES",
   "state": "done",
   "updated": "2026-12-13T07:49:07Z"
- },
- {
-  "title": "Rebrand StokesFOAM to ORION",
-  "state": "done",
-  "updated": "2026-12-13T07:46:45Z"
  }
 ]
