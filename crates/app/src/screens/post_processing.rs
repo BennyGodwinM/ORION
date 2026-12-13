@@ -274,6 +274,8 @@ pub struct PostProcessing {
     /// "Attach to Report", as report lines. Shown in the Report Preview and written into the
     /// exported report.
     pub attached_credibility: Option<Vec<String>>,
+    /// MIL-07: the project's handling marking, put on the exported report.
+    pub marking: project_store::marking::HandlingMarking,
 
     /// NUM-17: the non-physical value check of the loaded results (negative T or rho, Mach above
     /// `mach_limit`, negative turbulence quantities). Worked out once per load or limit change.
@@ -320,6 +322,7 @@ impl Default for PostProcessing {
             reconstruct: None,
 
             attached_credibility: None,
+            marking: Default::default(),
             nonphysical: None,
             mach_limit: nonphysical::DEFAULT_MACH_LIMIT,
             show_nonphysical_cells: true,
@@ -1249,6 +1252,8 @@ impl PostProcessing {
                 text.push_str(&line);
                 text.push('\n');
             }
+            // MIL-07: the project's handling marking at the top (and the CUI banner at the end).
+            let text = self.marking.mark_text(&text, "");
             report::write_report(path, &text).map_err(|e| {
                 tracing::error!("post-processing: report could not be written: {e}");
                 ErrorBanner::new(
@@ -2608,6 +2613,38 @@ mod tests {
         std::fs::write(&control, dict).unwrap();
         screen.export_report_to(&path).unwrap();
         assert_ne!(before, hash(&std::fs::read_to_string(&path).unwrap()));
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// MIL-07: the exported report carries the project's marking (statement D and the export
+    /// warning at the top, the CUI banner at both ends); with no marking it carries none.
+    #[test]
+    fn test_mil_07_exported_report_carries_the_marking() {
+        use project_store::marking::{Distribution, HandlingMarking, EXPORT_CONTROL_WARNING};
+        let case_dir = unique_dir("report-marked");
+        fixtures::write_grid_case(&case_dir, "rhoSimpleFoam", PASCALS, linear_p, linear_u);
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "grid");
+        let path = case_dir.join("report.txt");
+        screen.export_report_to(&path).unwrap();
+        let plain = std::fs::read_to_string(&path).unwrap();
+        assert!(!plain.contains("DISTRIBUTION STATEMENT"), "{plain}");
+        assert!(!plain.contains("CUI"), "{plain}");
+
+        screen.marking = HandlingMarking {
+            distribution: Some(Distribution::D),
+            reason: "Critical Technology".into(),
+            date: "13 Dec 2026".into(),
+            office: "AFRL/RQ".into(),
+            export_control: true,
+            cui: true,
+        };
+        screen.export_report_to(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("CUI\nDISTRIBUTION STATEMENT D."), "{text}");
+        assert!(text.contains(EXPORT_CONTROL_WARNING), "{text}");
+        assert!(text.ends_with("\nCUI\n"), "{text}");
+        assert!(text.contains("Case: grid, rhoSimpleFoam"), "{text}");
         let _ = std::fs::remove_dir_all(&case_dir);
     }
 

@@ -331,8 +331,17 @@ pub const EXIT_INVALID_INVOCATION: i32 = 2;
 
 /// PRJ-07: `orion export-case <CASE> <DEST>`. Returns the exit code.
 pub fn export_case(case: &std::path::Path, dest: &std::path::Path) -> i32 {
+    // MIL-07: a project's case carries the project's handling marking into the export. A marking
+    // that cannot be read stops the export, so marked data never leaves unmarked.
+    let marking = match project_store::marking::HandlingMarking::for_case_dir(case) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("{}", marking_unreadable(&e));
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
     let wsl = wsl2_bridge::windows_to_wsl_path(case).ok();
-    match crate::case_export::export_case(case, dest, wsl.as_deref()) {
+    match crate::case_export::export_case(case, dest, wsl.as_deref(), &marking) {
         Ok(report) => {
             let name = dest
                 .file_name()
@@ -348,6 +357,15 @@ pub fn export_case(case: &std::path::Path, dest: &std::path::Path) -> i32 {
             EXIT_OPERATIONAL_FAILURE
         }
     }
+}
+
+/// MIL-07: the error when a project's marking file cannot be read.
+fn marking_unreadable(e: &std::io::Error) -> String {
+    format!(
+        "Error: the project's handling marking (<project>.marking.json) could not be read \
+         ({e}). Nothing was exported. Open the project in ORION and set the marking again under \
+         History & Trust > Handling marking."
+    )
 }
 
 /// The case folders `paths` name: each path that is a case (has system/controlDict) itself, and
@@ -383,8 +401,16 @@ pub fn export_polar(cases: &[std::path::PathBuf], out: &std::path::Path) -> i32 
     use run_control::polar;
     let dirs = polar_case_dirs(cases);
     let mut points = Vec::with_capacity(dirs.len());
+    let mut markings = Vec::with_capacity(dirs.len());
     let mut failed = false;
     for dir in &dirs {
+        match project_store::marking::HandlingMarking::for_case_dir(dir) {
+            Ok(m) => markings.push(m),
+            Err(e) => {
+                eprintln!("{}", marking_unreadable(&e));
+                return EXIT_OPERATIONAL_FAILURE;
+            }
+        }
         match polar::read_case_point(dir) {
             Ok(p) => points.push(p),
             Err(e) => {
@@ -401,6 +427,14 @@ pub fn export_polar(cases: &[std::path::PathBuf], out: &std::path::Path) -> i32 
         eprintln!("No polar files were written. Fix or leave out the cases above and run again.");
         return EXIT_OPERATIONAL_FAILURE;
     }
+    // MIL-07: one marking for the polar files, from every case's project.
+    let marking = match project_store::marking::HandlingMarking::combine(&markings) {
+        Ok(m) => m,
+        Err(problem) => {
+            eprintln!("Error: {problem}. No polar files were written.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
     let polar = polar::build_polar(points);
     let created = rfc3339(std::time::SystemTime::now());
     // MIL-03: the WSL2 distribution is the one chosen in Settings > OpenFOAM, when saved.
@@ -430,6 +464,10 @@ pub fn export_polar(cases: &[std::path::PathBuf], out: &std::path::Path) -> i32 
     for w in &polar.warnings {
         eprintln!("Warning: {w}");
     }
+    let files: Vec<(&str, String)> = files
+        .into_iter()
+        .map(|(name, text)| (name, mark_polar_file(name, &text, &marking)))
+        .collect();
     if let Err(e) = std::fs::create_dir_all(out) {
         eprintln!("Error: could not create the output folder ({e}). Choose a writable folder.");
         return EXIT_OPERATIONAL_FAILURE;
@@ -448,6 +486,28 @@ pub fn export_polar(cases: &[std::path::PathBuf], out: &std::path::Path) -> i32 
         if polar.fit.is_some() { "yes" } else { "no" }
     );
     EXIT_SUCCESS
+}
+
+/// MIL-07: a polar file with the marking — `# ` lines in CSV and TOML, a `"marking"` list of
+/// lines in JSON. Unchanged with no marking.
+pub fn mark_polar_file(
+    name: &str,
+    text: &str,
+    marking: &project_store::marking::HandlingMarking,
+) -> String {
+    if marking.is_empty() {
+        return text.to_string();
+    }
+    if name.ends_with(".json") {
+        if let Ok(serde_json::Value::Object(mut map)) = serde_json::from_str(text) {
+            map.insert("marking".to_string(), serde_json::json!(marking.lines()));
+            let mut out = serde_json::to_string_pretty(&serde_json::Value::Object(map))
+                .unwrap_or_else(|_| text.to_string());
+            out.push('\n');
+            return out;
+        }
+    }
+    marking.mark_text(text, "# ")
 }
 
 /// TOR-01-wCJb3Tc: the one stdout line a case produces — `<case>: completed` or

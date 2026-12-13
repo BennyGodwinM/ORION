@@ -874,6 +874,8 @@ struct OrionApp {
     case_export_dialog: ReportPathPicker,
     /// PRJ-07: the last case export's outcome, shown above every tab until dismissed.
     export_note: Option<String>,
+    /// MIL-07: the open project's handling marking and its editor (History & Trust).
+    marking: crate::screens::handling_marking::MarkingEditor,
     /// RUN-10: the user's run queue (Run & Monitoring).
     run_queue: crate::screens::run_queue::RunQueuePanel,
     /// RUN-10: asks for a case folder to queue (a native folder picker; tests substitute one).
@@ -1289,6 +1291,7 @@ impl OrionApp {
             clock_offset: std::time::Duration::ZERO,
             post_processing_entered: false,
             report_save_dialog: Box::new(save_report_dialog),
+            marking: Default::default(),
             case_export_dialog: Box::new(export_case_dialog),
             export_note: None,
             run_queue: Default::default(),
@@ -2819,6 +2822,20 @@ impl OrionApp {
                 }
             }
         }
+        // MIL-07: the project's own handling marking. One that cannot be read is reported, so a
+        // marked project is never taken for an unmarked one without the user knowing.
+        self.marking = match project_store::marking::HandlingMarking::load(&dir, &name) {
+            Ok(marking) => crate::screens::handling_marking::MarkingEditor::with_saved(marking),
+            Err(e) => {
+                tracing::error!("handling marking could not be read: {e}");
+                self.project_banner = Some(ErrorBanner::new(
+                    format!("The project's handling marking could not be read ({e})."),
+                    "Set it again under History & Trust > Handling marking before exporting.",
+                    "Dismiss",
+                ));
+                Default::default()
+            }
+        };
         if let Err(problem) = self
             .run_monitoring
             .load_history(dir.join(run_history_file_name(&name)))
@@ -3326,6 +3343,14 @@ impl OrionApp {
         // between the dialog's own controls.
         let modal_open = self.any_modal_open();
         self.geometry.modal_open = modal_open;
+        // MIL-07: the handling marking stays in view above every tab while one is set.
+        if let Some(banner) = self.marking.saved.banner() {
+            egui::TopBottomPanel::top("handling_marking_banner").show(ctx, |ui| {
+                ui.vertical_centered(|ui| {
+                    ui.label(egui::RichText::new(banner).strong());
+                });
+            });
+        }
         egui::TopBottomPanel::top("workflow_bar").show(ctx, |ui| {
             // TOR-01-4yTl4vG: `horizontal_wrapped` lets the workflow tabs and version button
             // drop to a second line at the 1024px minimum width instead of clipping.
@@ -4898,11 +4923,36 @@ impl OrionApp {
             if self.history_trust.state != HistoryScreenState::Error {
                 self.history_trust.render_trust_regions(ui);
             }
+            // MIL-07: the project's handling marking, folded at the end.
+            ui.separator();
+            if let Some(marking) = self.marking.render(ui) {
+                self.save_marking(marking);
+            }
         });
         // TOR-07-6iiNBJ9: "Attach to Report" puts the record into the Post-Processing (S-05)
         // Report Preview and the exported report.
         if let Some(lines) = self.history_trust.credibility.attach_request.take() {
             self.post_processing.attached_credibility = Some(lines);
+        }
+    }
+
+    /// MIL-07: saves the handling marking beside the project file; a failed save keeps the
+    /// marking already saved and says why and what to do.
+    fn save_marking(&mut self, marking: project_store::marking::HandlingMarking) {
+        let (dir, name) = self.project_dir_and_name();
+        match marking.save(&dir, &name) {
+            Ok(()) => {
+                tracing::info!("handling marking saved");
+                self.marking.saved_as(marking);
+            }
+            Err(e) => {
+                tracing::error!("handling marking could not be saved: {e}");
+                self.marking.status = Some(format!(
+                    "Could not save the marking ({e}). Check the project folder is writable, \
+                     then click {} again.",
+                    crate::screens::handling_marking::SAVE_MARKING_LABEL
+                ));
+            }
         }
     }
 
@@ -5054,7 +5104,8 @@ impl OrionApp {
             return;
         };
         let wsl = wsl2_bridge::windows_to_wsl_path(&case_dir).ok();
-        match crate::case_export::export_case(&case_dir, &dest, wsl.as_deref()) {
+        let marking = self.marking.saved.clone();
+        match crate::case_export::export_case(&case_dir, &dest, wsl.as_deref(), &marking) {
             Ok(report) => {
                 let folder = dest
                     .file_name()
@@ -5092,6 +5143,8 @@ impl OrionApp {
         let default_name = format!("{}-report.txt", self.post_processing.case_name);
         if let Some(path) = (self.report_save_dialog)(&default_name) {
             self.post_processing.chosen_installation = self.openfoam.usable().ok();
+            // MIL-07: the report carries the project's handling marking.
+            self.post_processing.marking = self.marking.saved.clone();
             // The outcome (success line or failure banner) is kept on the screen itself.
             let _ = self.post_processing.export_report_to(&path);
         }

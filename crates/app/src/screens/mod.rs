@@ -4,6 +4,7 @@ pub mod credibility_record;
 pub mod general_settings;
 pub mod geometry_transform;
 pub mod geometry_workspace;
+pub mod handling_marking;
 pub mod history_trust;
 pub mod import_units;
 pub mod log_view;

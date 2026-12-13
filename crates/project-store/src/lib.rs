@@ -12,6 +12,7 @@ pub mod atomic_write;
 pub mod autosave;
 pub mod disk_space;
 pub mod lock;
+pub mod marking;
 pub mod project_file;
 pub mod rollback_journal;
 pub mod run_lock;

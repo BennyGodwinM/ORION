@@ -913,6 +913,75 @@ fn test_export_polar_writes_the_avides_files() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MIL-07: cases of projects marked Distribution Statement D with the export-control warning
+/// give polar files that all carry both (`#` lines in CSV and TOML, a "marking" list in JSON),
+/// and the files still parse. Cases whose projects carry different statements are refused.
+#[test]
+fn test_mil_07_export_polar_carries_the_projects_marking() {
+    use project_store::marking::{Distribution, HandlingMarking, EXPORT_CONTROL_WARNING};
+    let dir = unique_temp_dir("polar-marked");
+    let marking = HandlingMarking {
+        distribution: Some(Distribution::D),
+        reason: "Critical Technology".into(),
+        date: "13 Dec 2026".into(),
+        office: "AFRL/RQ".into(),
+        export_control: true,
+        cui: false,
+    };
+    let statement = marking.distribution_text().unwrap();
+    for alpha in [0.0, 2.0, 4.0, 6.0] {
+        let cl = 0.1 * alpha;
+        let name = format!("a{alpha}");
+        polar_case(
+            &dir.join(format!("{name}.case")),
+            alpha,
+            cl,
+            0.02 + 0.05 * cl * cl,
+        );
+        marking.save(&dir, &name).unwrap();
+    }
+    let out = dir.join("polar-out");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args(["export-polar", dir.to_str().unwrap(), "--out"])
+        .arg(&out)
+        .assert()
+        .code(0)
+        .stdout("polar.csv\npolar.json\naero_cfd.toml\n");
+    for file in ["polar.csv", "polar.json", "aero_cfd.toml"] {
+        let text = std::fs::read_to_string(out.join(file)).unwrap();
+        assert!(text.contains(&statement), "{file}: {text}");
+        assert!(text.contains(EXPORT_CONTROL_WARNING), "{file}: {text}");
+    }
+    let toml_text = std::fs::read_to_string(out.join("aero_cfd.toml")).unwrap();
+    assert!(toml_text.parse::<toml::Table>().is_ok());
+    let json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(out.join("polar.json")).unwrap()).unwrap();
+    assert_eq!(json["marking"][0].as_str(), Some(statement.as_str()));
+    let csv = std::fs::read_to_string(out.join("polar.csv")).unwrap();
+    assert_eq!(csv.lines().filter(|l| !l.starts_with('#')).count(), 5);
+
+    // One case's project released for public release: the statements differ, nothing written.
+    HandlingMarking {
+        distribution: Some(Distribution::A),
+        ..Default::default()
+    }
+    .save(&dir, "a0")
+    .unwrap();
+    let out2 = dir.join("polar-out-2");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args(["export-polar", dir.to_str().unwrap(), "--out"])
+        .arg(&out2)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains(
+            "different distribution statements",
+        ));
+    assert!(!out2.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// ORN-C-005: a case that cannot be read fails the export with exit 1, names the case on stderr,
 /// and writes nothing.
 #[test]
