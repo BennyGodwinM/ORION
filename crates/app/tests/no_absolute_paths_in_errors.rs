@@ -75,7 +75,9 @@ fn shipped_source(path: &Path) -> String {
 /// Whether a `{:?}` on line `n` formats something named like a path: the format string and the
 /// arguments on the next two lines (a multi-line `format!` puts them there).
 fn debug_formats_a_path(lines: &[&str], n: usize) -> bool {
-    let line = lines[n];
+    // A shell `${NAME:?}` (the exported `Allrun`) is not a Rust format.
+    let line = without_shell_expansions(lines[n]);
+    let line = line.as_str();
     if !(line.contains("{:?}") || line.contains(":?}")) {
         return false;
     }
@@ -85,6 +87,20 @@ fn debug_formats_a_path(lines: &[&str], n: usize) -> bool {
     }
     let window = lines[n..lines.len().min(n + 3)].join(" ");
     names_a_path(&window)
+}
+
+/// `line` with every shell `${..}` expansion removed.
+fn without_shell_expansions(line: &str) -> String {
+    let mut kept = String::new();
+    let mut rest = line;
+    while let Some(start) = rest.find("${") {
+        let Some(len) = rest[start..].find('}') else {
+            break;
+        };
+        kept.push_str(&rest[..start]);
+        rest = &rest[start + len + 1..];
+    }
+    kept + rest
 }
 
 fn names_a_path(line: &str) -> bool {

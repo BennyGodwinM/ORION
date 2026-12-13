@@ -8972,7 +8972,11 @@ fn test_issue_53_view_reset_layout_restores_the_panels() {
             .expect("the third menu is View");
         assert_eq!(
             native_menu_strings(&view),
-            vec![RESET_LAYOUT_MENU_TEXT, LAYOUTS_MENU_TEXT]
+            vec![
+                RESET_LAYOUT_MENU_TEXT,
+                LAYOUTS_MENU_TEXT,
+                COMPACT_TOOLBAR_MENU_TEXT
+            ]
         );
     }
     drop(native);
@@ -14316,7 +14320,11 @@ fn test_prj08_project_tree_items_and_every_menu_entry_work() {
                     assert_eq!(app.geometry.refinement_boxes.len(), 2)
                 }
                 TreeCommand::OpenRunLog(0) => {
-                    assert_eq!(opened.lock().unwrap().last(), Some(&log))
+                    // The log is opened by its resolved path (`log_path_within_case_dir`).
+                    assert_eq!(
+                        opened.lock().unwrap().last(),
+                        Some(&log.canonicalize().unwrap())
+                    )
                 }
                 TreeCommand::ExportCase => {
                     assert!(

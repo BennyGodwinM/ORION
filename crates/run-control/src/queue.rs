@@ -123,7 +123,7 @@ impl RunQueue {
         let id = inner.next_id;
         // The folder's own name, split on either separator (a Windows path on any host).
         let name = dir
-            .to_string_lossy()
+            .to_string_lossy() // path-ok: split down to the folder's own name
             .rsplit(['\\', '/'])
             .find(|part| !part.is_empty())
             .unwrap_or("case")

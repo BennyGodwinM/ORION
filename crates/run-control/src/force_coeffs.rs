@@ -723,9 +723,12 @@ mod tests {
 
     fn unique_case(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "stokesfoam-fc-{tag}-{}-{:?}",
+            "stokesfoam-fc-{tag}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         let _ = std::fs::remove_dir_all(&dir);
         dir
