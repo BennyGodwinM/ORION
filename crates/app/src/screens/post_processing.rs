@@ -354,6 +354,8 @@ struct ViewCache {
     field_choices: Vec<(String, String)>,
     summary_lines: Vec<String>,
     legend: Option<String>,
+    /// MON-14: `unlisted_fields_note`.
+    unlisted_note: Option<String>,
     point_readout: Option<String>,
     selected_value_text: Option<String>,
 }
@@ -730,6 +732,7 @@ impl PostProcessing {
                 .collect(),
             summary_lines: self.field_summary_lines(),
             legend: self.color_legend(),
+            unlisted_note: self.unlisted_fields_note(),
             point_readout: self.point_readout(),
             selected_value_text: self.selected_field_value_text(),
         };
@@ -1233,11 +1236,39 @@ impl PostProcessing {
         let Some(fields) = &self.fields else {
             return Vec::new();
         };
-        DISPLAY_ORDER
+        // MON-14: the known fields in their usual order, then every other cell field the
+        // solver wrote, by name.
+        let mut names: Vec<String> = DISPLAY_ORDER
             .iter()
             .filter(|n| fields.fields.contains_key(**n))
             .map(|n| n.to_string())
-            .collect()
+            .collect();
+        names.extend(
+            fields
+                .fields
+                .keys()
+                .filter(|n| !DISPLAY_ORDER.contains(&n.as_str()))
+                .cloned(),
+        );
+        names
+    }
+
+    /// MON-14: the files in the shown time directory that are not offered as fields, each with
+    /// why, e.g. `Not listed: phi (a face field (surfaceScalarField), …)`.
+    pub fn unlisted_fields_note(&self) -> Option<String> {
+        let skipped = &self.fields.as_ref()?.skipped;
+        if skipped.is_empty() {
+            return None;
+        }
+        let parts: Vec<String> = skipped
+            .iter()
+            .map(|(name, why)| format!("{name} ({why})"))
+            .collect();
+        Some(format!(
+            "Not listed from time {}: {}.",
+            self.time_name,
+            parts.join("; ")
+        ))
     }
 
     fn is_vector_field(&self, name: &str) -> bool {
@@ -2101,6 +2132,9 @@ impl PostProcessing {
             self.color_field = color_field;
             self.mesh_dirty = true;
             self.refresh_view();
+        }
+        if let Some(note) = &self.view.unlisted_note {
+            ui.label(note);
         }
         self.render_colour_range(ui);
 
@@ -4144,6 +4178,45 @@ mod tests {
         assert_eq!(screen.colour_range(), Some((7.0, final_range.1)));
         screen.range_mode = ColourRangeMode::Latest;
         assert_eq!(screen.colour_range(), Some((7.0, 7.0)));
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// MON-14: a field the solver wrote beyond the known names (nut) is offered after them in
+    /// Colour by; a face field (phi) is not, and the screen names it with why.
+    #[test]
+    fn test_mon_14_colour_by_lists_every_cell_field_written_and_names_the_rest() {
+        let case_dir = unique_dir("mon14-screen");
+        fixtures::write_grid_case(&case_dir, "simpleFoam", KINEMATIC, linear_p, linear_u);
+        let n = fixtures::cell_centres().len();
+        let values: String = (0..n).map(|i| format!("{}\n", i as f64 * 0.001)).collect();
+        std::fs::write(
+            case_dir.join("1000").join("nut"),
+            format!(
+                "{}dimensions [0 2 -1 0 0 0 0];\ninternalField nonuniform List<scalar>\n{n}\n(\n{values})\n;\n",
+                foam_header("volScalarField", "nut")
+            ),
+        )
+        .unwrap();
+        std::fs::write(
+            case_dir.join("1000").join("phi"),
+            format!(
+                "{}dimensions [0 3 -1 0 0 0 0];\ninternalField uniform 0;\n",
+                foam_header("surfaceScalarField", "phi")
+            ),
+        )
+        .unwrap();
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "case");
+        assert_eq!(screen.state, ScreenState::Populated);
+        assert_eq!(screen.field_names(), vec!["p", "U", "nut"]);
+        let note = screen.unlisted_fields_note().unwrap();
+        assert!(note.contains("phi (a face field"), "{note}");
+        assert!(screen
+            .field_summary_lines()
+            .iter()
+            .any(|l| l.starts_with("nut: min 0")));
+        screen.color_field = "nut".into();
+        assert!(screen.color_legend().unwrap().contains("nut"));
         let _ = std::fs::remove_dir_all(&case_dir);
     }
 }

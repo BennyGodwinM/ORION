@@ -331,7 +331,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MON-11 | P0  | 2   | S    | Cursor value check                     | In progress |
 | MON-12 | P1  | 7   | S    | CSV row count check                    | Not started |
 | MON-13 | P0  | 7   | S    | motorBike cut plane during run         | Not started |
-| MON-14 | P0  | 7   | I    | Written and unwritten variable lists   | Not started |
+| MON-14 | P0  | 7   | I    | Written and unwritten variable lists   | Passing     |
 | MON-15 | P0  | 7   | U    | Plane at x = 1.0 m                     | Not started |
 | MON-16 | P0  | 7   | A    | Colour-blindness simulator             | Not started |
 | MON-17 | P0  | 7   | U    | Fixed range 0 to 100                   | Passing     |

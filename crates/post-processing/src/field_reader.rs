@@ -103,6 +103,10 @@ pub struct ResultFields {
     /// Each field's unit label, from its own `dimensions [...]` entry (`unit_label`). A field
     /// file with no `dimensions` entry is labelled `UNITS_UNKNOWN` — named, never guessed.
     pub units: BTreeMap<String, String>,
+    /// MON-14: every other file in the time directory that OpenFOAM wrote but that cannot be
+    /// shown as a cell field, with why (a face field, a tensor field, a file that does not
+    /// read or does not match the mesh) — named on screen, never silently left out.
+    pub skipped: BTreeMap<String, String>,
 }
 
 /// The unit label of a field whose file carries no `dimensions` entry.
@@ -117,6 +121,31 @@ pub const REQUIRED_FIELDS: [&str; 2] = ["U", "p"];
 pub const OPTIONAL_FIELDS: [&str; 6] = ["k", "epsilon", "omega", "T", "rho", "Ma"];
 
 impl ResultFields {
+    /// MON-14: moves every field beyond `REQUIRED_FIELDS` and `OPTIONAL_FIELDS` whose value
+    /// count is not the mesh's cell count into `skipped`, so one odd extra file (a function
+    /// object's output on another mesh) does not stop the case from loading.
+    pub fn set_aside_mismatched_extras(&mut self, cell_count: usize) {
+        let mismatched: Vec<(String, usize)> = self
+            .fields
+            .iter()
+            .filter(|(name, _)| !is_known_field(name))
+            .filter_map(|(name, data)| match data {
+                FieldData::NonUniform(values) if values.len() != cell_count => {
+                    Some((name.clone(), values.len()))
+                }
+                _ => None,
+            })
+            .collect();
+        for (name, count) in mismatched {
+            self.fields.remove(&name);
+            self.units.remove(&name);
+            self.skipped.insert(
+                name,
+                format!("it holds {count} values but the mesh has {cell_count} cells"),
+            );
+        }
+    }
+
     /// Every field's per-cell scalar values, `None` if the field is absent, not scalar, or has
     /// fewer than `cell_count` values.
     pub fn scalar_values(&self, name: &str, cell_count: usize) -> Option<Vec<f64>> {
@@ -349,6 +378,86 @@ fn parse_binary_field(
     Ok((FieldData::NonUniform(values), dimensions))
 }
 
+fn is_known_field(name: &str) -> bool {
+    REQUIRED_FIELDS.contains(&name) || OPTIONAL_FIELDS.contains(&name)
+}
+
+/// MON-14: the `class` of an OpenFOAM file, read from its first 4 KB, or `None` when the file
+/// has no `FoamFile` header there (not an OpenFOAM data file).
+fn header_class(path: &Path) -> Option<String> {
+    use std::io::Read;
+    let mut head = Vec::with_capacity(4096);
+    std::fs::File::open(path)
+        .ok()?
+        .take(4096)
+        .read_to_end(&mut head)
+        .ok()?;
+    foam_files::parse_header(&head).ok().map(|h| h.class)
+}
+
+/// MON-14: why a written file of `class` is not offered as a cell field, or `None` when it is
+/// one (`volScalarField`, `volVectorField`).
+fn unshown_class_reason(class: &str) -> Option<String> {
+    match class {
+        "volScalarField" | "volVectorField" => None,
+        c if c.starts_with("surface") => Some(format!(
+            "a face field ({c}), not a cell field; it cannot colour the cells"
+        )),
+        c if c.starts_with("point") => Some(format!(
+            "a point field ({c}); ORION colours by cell fields only"
+        )),
+        c if c.starts_with("vol") => Some(format!(
+            "a {c}; ORION colours by scalar and vector cell fields only"
+        )),
+        c => Some(format!("not a field ({c})")),
+    }
+}
+
+/// MON-14: every other field the solver wrote into `time_dir` (beyond the known names), read
+/// when it is a cell scalar or vector field, otherwise named in `skipped` with why.
+fn read_other_fields(time_dir: &Path, result: &mut ResultFields) {
+    let Ok(entries) = std::fs::read_dir(time_dir) else {
+        return;
+    };
+    let mut names: Vec<(String, PathBuf)> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().to_string();
+            let backup = name.ends_with(".gz") || name.ends_with(".orig") || name.ends_with('~');
+            (!backup && !is_known_field(&name)).then(|| (name, e.path()))
+        })
+        .collect();
+    names.sort();
+    for (name, path) in names {
+        let Some(class) = header_class(&path) else {
+            continue;
+        };
+        if let Some(reason) = unshown_class_reason(&class) {
+            result.skipped.insert(name, reason);
+            continue;
+        }
+        match read_field_file(&path) {
+            Ok((data, dimensions)) => {
+                result.fields.insert(name.clone(), data);
+                let unit = dimensions
+                    .map(unit_label)
+                    .unwrap_or_else(|| UNITS_UNKNOWN.to_string());
+                result.units.insert(name, unit);
+            }
+            Err(e) => {
+                let detail = match e {
+                    PostProcessingError::File(f) => f.detail,
+                    PostProcessingError::Incomplete => "it ends early".to_string(),
+                };
+                result
+                    .skipped
+                    .insert(name, format!("it could not be read: {detail}"));
+            }
+        }
+    }
+}
+
 /// TOR-05-NdYX1ws: a missing `U` or `p` (`REQUIRED_FIELDS`), or any present field file that
 /// fails to parse (a truncated mid-write file), is `PostProcessingError::Incomplete` — never a
 /// panic, per the risk register's warning about reading solver output while it's still being
@@ -378,6 +487,7 @@ pub fn read_result_fields(time_dir: &Path) -> Result<ResultFields, PostProcessin
             .unwrap_or_else(|| UNITS_UNKNOWN.to_string());
         result.units.insert(name.to_string(), unit);
     }
+    read_other_fields(time_dir, &mut result);
     Ok(result)
 }
 
@@ -778,5 +888,63 @@ internalField   nonuniform List<vector>
             other => panic!("expected the compressed refusal, got {other:?}"),
         }
         let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    fn field_text(class: &str, object: &str, body: &str) -> String {
+        format!(
+            "FoamFile\n{{\n    version 2.0;\n    format ascii;\n    class {class};\n    object {object};\n}}\ndimensions [0 2 -1 0 0 0 0];\n{body}\n"
+        )
+    }
+
+    /// MON-14: every cell scalar/vector field the solver wrote is read, whatever its name; a
+    /// face, point or tensor field is named in `skipped` with why; backups and non-OpenFOAM
+    /// files are not variables and are neither.
+    #[test]
+    fn test_mon_14_every_written_cell_field_is_read_and_the_rest_named() {
+        let dir = unique_dir("mon14");
+        std::fs::create_dir_all(&dir).unwrap();
+        let scalars = "internalField nonuniform List<scalar>\n3\n(\n1\n2\n3\n)\n;";
+        let vectors =
+            "internalField nonuniform List<vector>\n3\n(\n(1 0 0)\n(0 1 0)\n(0 0 1)\n)\n;";
+        let write = |name: &str, class: &str, body: &str| {
+            std::fs::write(dir.join(name), field_text(class, name, body)).unwrap();
+        };
+        write("p", "volScalarField", scalars);
+        write("U", "volVectorField", vectors);
+        write("nut", "volScalarField", scalars);
+        write("vorticity", "volVectorField", vectors);
+        write("phi", "surfaceScalarField", "internalField uniform 0;");
+        write(
+            "gradU",
+            "volTensorField",
+            "internalField uniform (0 0 0 0 0 0 0 0 0);",
+        );
+        write(
+            "pointDisplacement",
+            "pointVectorField",
+            "internalField uniform (0 0 0);",
+        );
+        write("p.orig", "volScalarField", scalars);
+        std::fs::write(dir.join("notes.txt"), "not an OpenFOAM file").unwrap();
+        std::fs::create_dir_all(dir.join("uniform")).unwrap();
+
+        let mut fields = read_result_fields(&dir).unwrap();
+        let names: Vec<&str> = fields.fields.keys().map(String::as_str).collect();
+        assert_eq!(names, vec!["U", "nut", "p", "vorticity"]);
+        assert_eq!(fields.unit("nut"), "m²/s");
+        let skipped: Vec<&str> = fields.skipped.keys().map(String::as_str).collect();
+        assert_eq!(skipped, vec!["gradU", "phi", "pointDisplacement"]);
+        assert!(fields.skipped["phi"].contains("face field"));
+        assert!(fields.skipped["gradU"].contains("volTensorField"));
+
+        // An extra field on another mesh is set aside, not a load failure.
+        fields.set_aside_mismatched_extras(4);
+        assert!(!fields.fields.contains_key("nut"));
+        assert!(fields.skipped["nut"].contains("3 values but the mesh has 4 cells"));
+        assert!(
+            fields.fields.contains_key("p"),
+            "known fields stay for validation"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
