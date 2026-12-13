@@ -324,6 +324,101 @@ impl Default for SchemeDefaults {
     }
 }
 
+/// PHY-18: the discretisation-scheme presets for a solver family. A preset fills the three
+/// scheme fields; the user can still edit each one afterwards (the preset then reads Custom).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SchemePreset {
+    /// First-order upwind convection: converges on poor meshes, most numerical diffusion.
+    /// The same schemes as `SchemeDefaults::default()`.
+    Robust,
+    /// Second-order `linearUpwind` convection with a limited gradient and limited non-orthogonal
+    /// correction: second order on most meshes, still stable on skewed cells.
+    Balanced,
+    /// Second-order TVD convection (`limitedLinear 1`) with an unlimited gradient and full
+    /// non-orthogonal correction: least diffusion, needs a good-quality mesh. (`linearUpwind`
+    /// with an unlimited gradient diverged on OpenFOAM 11's pitzDailySteady, so it is not used.)
+    Accurate,
+}
+
+impl SchemePreset {
+    pub const ALL: [SchemePreset; 3] = [
+        SchemePreset::Robust,
+        SchemePreset::Balanced,
+        SchemePreset::Accurate,
+    ];
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            SchemePreset::Robust => "Robust",
+            SchemePreset::Balanced => "Balanced",
+            SchemePreset::Accurate => "Accurate",
+        }
+    }
+
+    /// One line for the UI: what the preset trades.
+    pub fn description(&self) -> &'static str {
+        match self {
+            SchemePreset::Robust => {
+                "First-order upwind convection. Converges on poor meshes; most numerical diffusion."
+            }
+            SchemePreset::Balanced => {
+                "Second-order convection with limited gradients. A good default on a decent mesh."
+            }
+            SchemePreset::Accurate => {
+                "Second-order TVD convection, unlimited gradients. Least diffusion; needs a good mesh."
+            }
+        }
+    }
+
+    /// `(divergence, gradient, laplacian)` scheme text for `family`.
+    pub fn schemes(&self, family: SolverFamily) -> (&'static str, &'static str, &'static str) {
+        match (family, self) {
+            (SolverFamily::SteadyIncompressibleRans, SchemePreset::Robust) => {
+                ("Gauss upwind", "Gauss linear", "Gauss linear corrected")
+            }
+            (SolverFamily::SteadyIncompressibleRans, SchemePreset::Balanced) => (
+                "Gauss linearUpwind grad(U)",
+                "cellLimited Gauss linear 1",
+                "Gauss linear limited corrected 0.5",
+            ),
+            (SolverFamily::SteadyIncompressibleRans, SchemePreset::Accurate) => (
+                "Gauss limitedLinear 1",
+                "Gauss linear",
+                "Gauss linear corrected",
+            ),
+        }
+    }
+}
+
+impl SchemeDefaults {
+    /// PHY-18: sets the three scheme fields to `preset`'s, keeping the turbulence model.
+    pub fn apply_preset(&mut self, preset: SchemePreset, family: SolverFamily) {
+        let (div, grad, laplacian) = preset.schemes(family);
+        self.div_scheme = div.to_string();
+        self.grad_scheme = grad.to_string();
+        self.laplacian_scheme = laplacian.to_string();
+    }
+
+    /// The preset whose schemes these are (spacing and a leading `bounded` ignored), or `None`
+    /// when the user edited them (Custom).
+    pub fn preset(&self, family: SolverFamily) -> Option<SchemePreset> {
+        let norm = |s: &str| {
+            let s = s.trim();
+            s.strip_prefix("bounded ")
+                .unwrap_or(s)
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        SchemePreset::ALL.into_iter().find(|p| {
+            let (div, grad, laplacian) = p.schemes(family);
+            norm(&self.div_scheme) == div
+                && norm(&self.grad_scheme) == grad
+                && norm(&self.laplacian_scheme) == laplacian
+        })
+    }
+}
+
 /// The wizard's individually validated, non-patch inputs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FieldId {
@@ -2634,5 +2729,34 @@ mod tests {
         state.prefill_declared_defaults(Some(1.0));
         let nu: f64 = state.kinematic_viscosity_text.parse().unwrap();
         assert!((nu - 1.5e-5 * 10.763_910_4).abs() / nu < 1e-3, "{nu}");
+    }
+
+    #[test]
+    fn phy_18_each_preset_round_trips_and_robust_is_the_default() {
+        let family = SolverFamily::SteadyIncompressibleRans;
+        assert_eq!(
+            SchemeDefaults::default().preset(family),
+            Some(SchemePreset::Robust)
+        );
+        for preset in SchemePreset::ALL {
+            let mut s = SchemeDefaults {
+                turbulence_model: TurbulenceModel::KOmegaSst,
+                ..SchemeDefaults::default()
+            };
+            s.apply_preset(preset, family);
+            assert_eq!(s.preset(family), Some(preset));
+            assert_eq!(s.turbulence_model, TurbulenceModel::KOmegaSst);
+            let state = WizardState {
+                schemes: s.clone(),
+                ..WizardState::default()
+            };
+            assert!(state.numerics_errors().is_empty(), "{preset:?}");
+        }
+        let mut s = SchemeDefaults::default();
+        s.apply_preset(SchemePreset::Balanced, family);
+        s.div_scheme = "bounded  Gauss   linearUpwind grad(U) ".into();
+        assert_eq!(s.preset(family), Some(SchemePreset::Balanced));
+        s.div_scheme = "Gauss vanLeer".into();
+        assert_eq!(s.preset(family), None);
     }
 }
