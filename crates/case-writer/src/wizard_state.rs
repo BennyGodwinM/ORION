@@ -631,6 +631,10 @@ pub struct WizardState {
     /// which is what they always wrote.
     #[serde(default)]
     pub wall_treatment: WallTreatment,
+    /// PHY-01: the physics wizard's answers (physics type, time treatment, turbulence), when
+    /// given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub physics: Option<crate::physics::PhysicsChoice>,
 }
 
 /// PHY-21: the optional function objects, each off until the user picks it.

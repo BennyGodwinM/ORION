@@ -17,6 +17,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- PHY-01: a Physics wizard at the start of Case Setup: physics type (incompressible,
+  compressible, hypersonic, multiphase, heat transfer, combustion, particles), steady or
+  transient, and laminar / RANS / LES / DES. Each answer names its solver in both OpenFOAM
+  v2406 and OpenFOAM 11 (`foamRun -solver …`) and its simulationType, says whether ORION writes
+  that case yet, or explains why a combination is not valid (steady LES, steady VoF) and what
+  to choose instead.
 - MON-08: a Convergence state section on Run & Monitoring: every plotted residual and Cl, Cd,
   Cm with its latest value, an editable criterion (a residual target, defaulting to the case's
   residualControl; a coefficient tolerance in percent) and its state: Converged, Not converged

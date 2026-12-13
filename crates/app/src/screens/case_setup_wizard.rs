@@ -306,6 +306,9 @@ impl CaseSetupWizard {
     ) {
         match self.state {
             ScreenState::Empty => {
+                let physics = self.wizard.physics.get_or_insert(DEFAULT_PHYSICS);
+                render_physics_wizard(ui, physics);
+                ui.separator();
                 if let Some(family) = Self::render_empty_state(ui) {
                     match mesh_patches(case_dir, geometry) {
                         Ok(patches) => {
@@ -1985,7 +1988,15 @@ mod tests {
         let (_, selector) = update
             .nodes
             .iter()
-            .find(|(_, n)| n.role() == egui::accesskit::Role::ComboBox)
+            .filter(|(_, n)| n.role() == egui::accesskit::Role::ComboBox)
+            .find(|(_, n)| {
+                n.labelled_by().iter().any(|l| {
+                    update
+                        .nodes
+                        .iter()
+                        .any(|(id, m)| id == l && m.name() == Some("Solver family"))
+                })
+            })
             .expect("solver-family selector node");
         assert!(!selector.is_disabled());
         let selector_labels: Vec<Option<&str>> = selector
@@ -3328,5 +3339,139 @@ mod tests {
             wizard.take_pending_history().is_empty(),
             "seeded, not edited"
         );
+    }
+}
+
+/// PHY-01: the physics wizard's starting answers.
+pub const DEFAULT_PHYSICS: case_writer::physics::PhysicsChoice =
+    case_writer::physics::PhysicsChoice {
+        physics: case_writer::physics::PhysicsType::Incompressible,
+        time: case_writer::physics::TimeTreatment::Steady,
+        turbulence: case_writer::physics::TurbulenceApproach::Rans,
+    };
+/// PHY-01: the physics wizard's heading.
+pub const PHYSICS_HEADING: &str = "Physics";
+
+/// PHY-01: the solver line for `choice`: both distributions' solvers and the simulation type,
+/// whether ORION writes such a case yet, or why the combination is not valid (`Err`).
+pub fn physics_summary(choice: case_writer::physics::PhysicsChoice) -> Result<Vec<String>, String> {
+    let s = case_writer::physics::solver_for(choice)?;
+    let mut lines = vec![format!(
+        "Solver: {} (OpenFOAM v2406), foamRun -solver {} (OpenFOAM 11); simulationType {}.",
+        s.v2406, s.of11_module, s.simulation_type
+    )];
+    if let Some(note) = s.note {
+        lines.push(note.to_string());
+    }
+    lines.push(if s.orion_writes {
+        "ORION writes this case: choose the solver family below.".to_string()
+    } else {
+        "ORION does not write this kind of case yet. Today it writes steady incompressible \
+         RANS (simpleFoam); choose it below, or set this case up by hand."
+            .to_string()
+    });
+    Ok(lines)
+}
+
+/// PHY-01: the physics wizard: physics type, time treatment and turbulence approach, and the
+/// solver they give.
+fn render_physics_wizard(ui: &mut egui::Ui, choice: &mut case_writer::physics::PhysicsChoice) {
+    use case_writer::physics::{PhysicsType, TimeTreatment, TurbulenceApproach};
+    ui.strong(PHYSICS_HEADING);
+    egui::Grid::new("case_setup_physics_grid").show(ui, |ui| {
+        let l = ui.label("Physics type");
+        egui::ComboBox::from_id_source("case_setup_physics_type")
+            .selected_text(choice.physics.label())
+            .show_ui(ui, |ui| {
+                for p in PhysicsType::ALL {
+                    crate::widgets::selectable::selectable_value(
+                        ui,
+                        &mut choice.physics,
+                        p,
+                        p.label(),
+                    );
+                }
+            })
+            .response
+            .labelled_by(l.id);
+        ui.end_row();
+        let l = ui.label("Time treatment");
+        egui::ComboBox::from_id_source("case_setup_time_treatment")
+            .selected_text(choice.time.label())
+            .show_ui(ui, |ui| {
+                for t in TimeTreatment::ALL {
+                    crate::widgets::selectable::selectable_value(
+                        ui,
+                        &mut choice.time,
+                        t,
+                        t.label(),
+                    );
+                }
+            })
+            .response
+            .labelled_by(l.id);
+        ui.end_row();
+        let l = ui.label("Turbulence");
+        egui::ComboBox::from_id_source("case_setup_turbulence_approach")
+            .selected_text(choice.turbulence.label())
+            .show_ui(ui, |ui| {
+                for t in TurbulenceApproach::ALL {
+                    crate::widgets::selectable::selectable_value(
+                        ui,
+                        &mut choice.turbulence,
+                        t,
+                        t.label(),
+                    );
+                }
+            })
+            .response
+            .labelled_by(l.id);
+        ui.end_row();
+    });
+    match physics_summary(*choice) {
+        Ok(lines) => {
+            for line in lines {
+                ui.label(line);
+            }
+        }
+        Err(reason) => {
+            ui.colored_label(ui.visuals().error_fg_color, reason);
+        }
+    }
+}
+
+#[cfg(test)]
+mod physics_wizard_tests {
+    use super::*;
+    use case_writer::physics::{PhysicsChoice, PhysicsType, TimeTreatment, TurbulenceApproach};
+
+    /// PHY-01: the wizard's line for the default answers names simpleFoam and the OpenFOAM 11
+    /// module and says ORION writes it; a compressible transient LES names rhoPimpleFoam and
+    /// says ORION does not write it yet; a steady LES gives the reason and the fix.
+    #[test]
+    fn test_phy_01_wizard_summary_names_the_solver_or_the_fix() {
+        let lines = physics_summary(DEFAULT_PHYSICS).unwrap();
+        assert_eq!(
+            lines[0],
+            "Solver: simpleFoam (OpenFOAM v2406), foamRun -solver incompressibleFluid \
+             (OpenFOAM 11); simulationType RAS."
+        );
+        assert!(lines[1].starts_with("ORION writes this case"));
+        let les = PhysicsChoice {
+            physics: PhysicsType::Compressible,
+            time: TimeTreatment::Transient,
+            turbulence: TurbulenceApproach::Les,
+        };
+        let lines = physics_summary(les).unwrap();
+        assert!(lines[0].starts_with("Solver: rhoPimpleFoam"));
+        assert!(lines[0].ends_with("simulationType LES."));
+        assert!(lines[1].starts_with("ORION does not write this kind of case yet"));
+        let steady_les = PhysicsChoice {
+            time: TimeTreatment::Steady,
+            ..les
+        };
+        assert!(physics_summary(steady_les)
+            .unwrap_err()
+            .contains("Choose Transient"));
     }
 }

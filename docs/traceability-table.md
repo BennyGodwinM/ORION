@@ -231,7 +231,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                      | Status      |
 |--------|-----|-----|------|-------------------------------------|-------------|
-| PHY-01 | P0  | 2   | U    | Table of all wizard combinations    | Not started |
+| PHY-01 | P0  | 2   | U    | Table of all wizard combinations    | Passing     |
 | PHY-02 | P0  | 4   | S    | UI control audit per family         | Not started |
 | PHY-03 | P0  | 4   | G    | LES case without averaging time     | Not started |
 | PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Not started |
