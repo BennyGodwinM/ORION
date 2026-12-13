@@ -347,7 +347,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                                 | Status      |
 |--------|-----|-----|------|------------------------------------------------|-------------|
 | PST-01 | P0  | 7   | S    | motorBike results from outside the application | In progress |
-| PST-02 | P0  | 7   | S    | Time slider on cylinder case                   | In progress |
+| PST-02 | P0  | 7   | S    | Time slider on cylinder case                   | Passing     |
 | PST-03 | P0  | 7   | V    | Independent ParaView calculation               | Not started |
 | PST-04 | P0  | 7   | V    | Surface pressure vs forces output              | Not started |
 | PST-05 | P0  | 7   | U    | Reference profile at 100 points                | Passing     |
