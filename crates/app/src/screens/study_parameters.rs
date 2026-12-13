@@ -107,6 +107,18 @@ impl StudyParameters {
         }
     }
 
+    /// Edits the parameter named `name` through `change` (what a row's fields do), keeping the
+    /// edit only when the whole set stays valid. Returns whether the parameter exists.
+    pub fn edit(&mut self, name: &str, change: impl FnOnce(&mut Parameter)) -> bool {
+        let Some(index) = self.set.parameters.iter().position(|p| p.name == name) else {
+            return false;
+        };
+        let mut edited = self.set.parameters[index].clone();
+        change(&mut edited);
+        self.try_edit(index, edited);
+        true
+    }
+
     /// Replaces row `index` by `edited` when the whole set stays valid; otherwise keeps the row
     /// and records why.
     fn try_edit(&mut self, index: usize, edited: Parameter) {

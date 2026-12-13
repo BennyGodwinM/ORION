@@ -16,6 +16,7 @@ use crate::project_state::ProjectState;
 use crate::screens::geometry_workspace::{count_of, open_edge_loops_text};
 use change_history::ChangeEntry;
 use meshing::refinement_zone::{RefinementZone, ZoneShape};
+use study::{Parameter, ParameterSet, StudyMatrix};
 
 /// The kind of every entry made here.
 pub const PROJECT_EDIT_KIND: &str = "project_edit";
@@ -273,6 +274,194 @@ fn geometry_differs(before: &ProjectState, after: &ProjectState) -> bool {
     }
 }
 
+/// What a parameter, factor or case that does not exist reads (PHY-35).
+const NO_ITEM: &str = "(none)";
+
+/// A parameter as one sentence: `Angle of attack (alpha) = 4 deg, range -10 to 20 deg`, with the
+/// expression that sets it when it has one.
+fn parameter_text(p: &Parameter) -> String {
+    let mut text = format!(
+        "{} = {}, range {}",
+        p.kind.label(),
+        p.kind.with_unit(p.value),
+        p.range_text()
+    );
+    if let Some(expr) = &p.expression {
+        text.push_str(&format!(", set by {expr}"));
+    }
+    text
+}
+
+/// PHY-35: the entries for the parameters section. A parameter added or removed is one entry
+/// (`Parameter alpha`); a parameter that stayed has one entry per changed attribute (type, value,
+/// minimum, maximum, expression), each value with its unit.
+fn parameter_changes(
+    before: &ParameterSet,
+    after: &ParameterSet,
+    timestamp: &str,
+) -> Vec<ChangeEntry> {
+    let mut out = Vec::new();
+    let mut names: Vec<&str> = after.parameters.iter().map(|p| p.name.as_str()).collect();
+    for p in &before.parameters {
+        if after.get(&p.name).is_none() {
+            names.push(&p.name);
+        }
+    }
+    for name in names {
+        let field = format!("Parameter {name}");
+        match (before.get(name), after.get(name)) {
+            (None, Some(new)) => out.push(entry(
+                field,
+                NO_ITEM.to_string(),
+                parameter_text(new),
+                timestamp,
+            )),
+            (Some(old), None) => out.push(entry(
+                field,
+                parameter_text(old),
+                NO_ITEM.to_string(),
+                timestamp,
+            )),
+            (Some(old), Some(new)) => {
+                let mut attribute = |what: &str, o: String, n: String| {
+                    if o != n {
+                        out.push(entry(format!("{field} {what}"), o, n, timestamp));
+                    }
+                };
+                attribute("type", old.kind.label().into(), new.kind.label().into());
+                attribute(
+                    "value",
+                    old.kind.with_unit(old.value),
+                    new.kind.with_unit(new.value),
+                );
+                attribute(
+                    "minimum",
+                    old.kind.with_unit(old.min),
+                    new.kind.with_unit(new.min),
+                );
+                attribute(
+                    "maximum",
+                    old.kind.with_unit(old.max),
+                    new.kind.with_unit(new.max),
+                );
+                attribute(
+                    "expression",
+                    old.expression.clone().unwrap_or_else(|| NO_ITEM.into()),
+                    new.expression.clone().unwrap_or_else(|| NO_ITEM.into()),
+                );
+            }
+            (None, None) => {}
+        }
+    }
+    out
+}
+
+fn matrix_type(matrix: &Option<StudyMatrix>) -> String {
+    match matrix {
+        None => NO_ITEM.to_string(),
+        Some(StudyMatrix::FullFactorial { .. }) => "Full factorial".to_string(),
+        Some(StudyMatrix::OneAtATime { .. }) => "One factor at a time".to_string(),
+        Some(StudyMatrix::Explicit { .. }) => "Explicit list of cases".to_string(),
+    }
+}
+
+fn matrix_factors(matrix: &Option<StudyMatrix>) -> &[study::Factor] {
+    match matrix {
+        Some(StudyMatrix::FullFactorial { factors })
+        | Some(StudyMatrix::OneAtATime { factors }) => factors,
+        _ => &[],
+    }
+}
+
+/// `alpha = 4 deg, flap = 20 deg` for one explicit case (`baseline` when it sets nothing).
+fn case_label(
+    case: &std::collections::BTreeMap<String, f64>,
+    before: &ParameterSet,
+    after: &ParameterSet,
+) -> String {
+    if case.is_empty() {
+        return "baseline".to_string();
+    }
+    case.iter()
+        .map(
+            |(name, v)| match after.get(name).or_else(|| before.get(name)) {
+                Some(p) => format!("{name} = {}", p.kind.with_unit(*v)),
+                None => format!("{name} = {}", study::parameters::format_number(*v)),
+            },
+        )
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// PHY-35: the entries for the study matrix section: its type, each factor (by the parameter it
+/// varies) and each explicit case (by position), with values in the parameter's unit.
+fn matrix_changes(
+    before: &(ParameterSet, Option<StudyMatrix>),
+    after: &(ParameterSet, Option<StudyMatrix>),
+    timestamp: &str,
+) -> Vec<ChangeEntry> {
+    let (set_b, mb) = before;
+    let (set_a, ma) = after;
+    let mut out = Vec::new();
+    let (tb, ta) = (matrix_type(mb), matrix_type(ma));
+    if tb != ta {
+        out.push(entry("Study matrix type".to_string(), tb, ta, timestamp));
+    }
+    let factor_text = |f: &study::Factor| {
+        let unit = match set_a.get(&f.parameter).or_else(|| set_b.get(&f.parameter)) {
+            Some(p) if !p.unit().is_empty() => format!(" {}", p.unit()),
+            _ => String::new(),
+        };
+        let values = f
+            .values
+            .iter()
+            .map(|v| study::parameters::format_number(*v))
+            .collect::<Vec<_>>()
+            .join(", ");
+        if values.is_empty() {
+            "no values".to_string()
+        } else {
+            format!("{values}{unit}")
+        }
+    };
+    let (fb, fa) = (matrix_factors(mb), matrix_factors(ma));
+    let mut names: Vec<&str> = fa.iter().map(|f| f.parameter.as_str()).collect();
+    for f in fb {
+        if !fa.iter().any(|g| g.parameter == f.parameter) {
+            names.push(&f.parameter);
+        }
+    }
+    for name in names {
+        let old = fb.iter().find(|f| f.parameter == name).map(&factor_text);
+        let new = fa.iter().find(|f| f.parameter == name).map(&factor_text);
+        if old != new {
+            out.push(entry(
+                format!("Study factor {name}"),
+                old.unwrap_or_else(|| NO_ITEM.to_string()),
+                new.unwrap_or_else(|| NO_ITEM.to_string()),
+                timestamp,
+            ));
+        }
+    }
+    let cases = |m: &Option<StudyMatrix>| -> Vec<String> {
+        match m {
+            Some(StudyMatrix::Explicit { cases }) => {
+                cases.iter().map(|c| case_label(c, set_b, set_a)).collect()
+            }
+            _ => Vec::new(),
+        }
+    };
+    for (field, o, n) in list_changes("Study case", &cases(mb), &cases(ma)) {
+        out.push(entry(
+            field,
+            if o == NONE { NO_ITEM.to_string() } else { o },
+            if n == NONE { NO_ITEM.to_string() } else { n },
+            timestamp,
+        ));
+    }
+    out
+}
+
 fn entry(field: String, old_value: String, new_value: String, timestamp: &str) -> ChangeEntry {
     ChangeEntry {
         timestamp: timestamp.to_string(),
@@ -358,6 +547,17 @@ pub fn changes(before: &ProjectState, after: &ProjectState, timestamp: &str) -> 
             }
         }
     }
+    // PHY-35: the Parameters and Study matrix sections of Case Setup.
+    out.extend(parameter_changes(
+        &before.parameters,
+        &after.parameters,
+        timestamp,
+    ));
+    out.extend(matrix_changes(
+        &(before.parameters.clone(), before.study_matrix.clone()),
+        &(after.parameters.clone(), after.study_matrix.clone()),
+        timestamp,
+    ));
     out
 }
 
