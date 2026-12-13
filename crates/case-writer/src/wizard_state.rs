@@ -647,6 +647,13 @@ pub struct WizardState {
     /// PHY-17: the previous case a mapped start maps from (its folder).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub map_source: Option<std::path::PathBuf>,
+    /// PHY-19: the linear solvers and tolerances. Older project files use Standard, what they
+    /// always wrote (and Standard is not saved, so their files are unchanged).
+    #[serde(
+        default,
+        skip_serializing_if = "crate::linear_solvers::LinearSolverPreset::is_standard"
+    )]
+    pub linear_solvers: crate::linear_solvers::LinearSolverPreset,
 }
 
 /// PHY-21: the optional function objects, each off until the user picks it.
@@ -2007,6 +2014,10 @@ impl WizardState {
             self.wall_treatment.history_value().to_string(),
         ));
         values.push((
+            crate::linear_solvers::LINEAR_SOLVERS_FIELD.to_string(),
+            self.linear_solvers.history_value().to_string(),
+        ));
+        values.push((
             crate::initial_conditions::INITIAL_CONDITIONS_FIELD.to_string(),
             self.initial_condition.history_value().to_string(),
         ));
@@ -2123,6 +2134,13 @@ impl WizardState {
                     ))
                 }
             };
+            return Ok(true);
+        }
+        if field == crate::linear_solvers::LINEAR_SOLVERS_FIELD {
+            self.linear_solvers = crate::linear_solvers::LinearSolverPreset::from_history_value(
+                value,
+            )
+            .ok_or_else(|| format!("'{value}' is not a linear solver preset this wizard offers"))?;
             return Ok(true);
         }
         if field == crate::initial_conditions::MAP_SOURCE_FIELD {
