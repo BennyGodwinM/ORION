@@ -252,7 +252,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-14 | P0  | 2   | I    | Smoke test of every offered type         | In progress |
 | PHY-15 | P0  | 4   | U    | Standard atmosphere table, 10,000 m      | Passing     |
 | PHY-16 | P0  | 2   | U    | Alpha 5 degrees, beta 2 degrees          | Passing     |
-| PHY-17 | P0  | 4   | S    | Coarse-to-fine mapping case              | Not started |
+| PHY-17 | P0  | 4   | S    | Coarse-to-fine mapping case              | Passing     |
 | PHY-18 | P0  | 4   | S    | Three scheme presets on tutorial         | Passing     |
 | PHY-19 | P0  | 4   | S    | One tutorial per family                  | Not started |
 | PHY-20 | P0  | 2   | V    | Flat plate                               | In progress |
@@ -360,7 +360,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PST-12 | P2  | 7   | S    | 100-frame animation                            | Not started |
 | PST-13 | P0  | 7   | S    | Exported VTK in ParaView                       | Not started |
 | PST-14 | P1  | 7   | S    | Report of 24-case study                        | Not started |
-| PST-15 | P0  | 6   | S    | 24-case parametric study                       | In progress |
+| PST-15 | P0  | 6   | S    | 24-case parametric study                       | Passing     |
 | PST-16 | P1  | 7   | R    | 50 GB case                                     | Not started |
 
 ### 5.3 User Interface and Help (UIX)
