@@ -1,0 +1,297 @@
+//! PHY-24 / PHY-27: the study parameters (flow conditions, angles, control surface deflections,
+//! each with a unit and a valid range, optionally set by an expression over the others), shown
+//! as a collapsible "Parameters" section on the Case Setup tab. The parameters themselves are
+//! part of the project state (`ProjectState::parameters`); this holds only what is being typed
+//! and the problems found.
+
+use egui::{DragValue, Ui};
+use std::collections::BTreeMap;
+use study::{check_one, Parameter, ParameterKind, ParameterSet};
+
+/// The section's heading.
+pub const HEADING: &str = "Parameters";
+/// What the table shows while there are none.
+pub const EMPTY_TEXT: &str = "No parameters yet. Add one below to vary it in a study.";
+/// The Add row's button.
+pub const ADD_LABEL: &str = "Add parameter";
+
+/// The Add row's fields as typed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Draft {
+    pub name: String,
+    pub kind: ParameterKind,
+    pub value: String,
+    pub expression: String,
+}
+
+impl Default for Draft {
+    fn default() -> Self {
+        Draft {
+            name: String::new(),
+            kind: ParameterKind::Alpha,
+            value: "0".to_string(),
+            expression: String::new(),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct StudyParameters {
+    /// The project's parameters (saved with it).
+    pub set: ParameterSet,
+    pub draft: Draft,
+    /// The Add row's problem, shown beside its fields.
+    pub add_error: Option<String>,
+    /// A row's problem (an edit refused, a removal refused), by parameter name.
+    pub row_errors: BTreeMap<String, String>,
+    focus_name: bool,
+}
+
+impl StudyParameters {
+    /// Replaces the parameters (project load, undo) and drops the problems shown for the old ones.
+    pub fn restore(&mut self, set: &ParameterSet) {
+        self.set = set.clone();
+        self.add_error = None;
+        self.row_errors.clear();
+    }
+
+    /// The Add button: checks and adds the drafted parameter. On a problem nothing is added,
+    /// the problem is kept for display and focus returns to the name field.
+    pub fn add_draft(&mut self) {
+        let d = self.draft.clone();
+        let result = d
+            .value
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())
+            .ok_or_else(|| {
+                "Enter the value as a number, for example 5 (or leave it and give an expression)."
+                    .to_string()
+            })
+            .and_then(|value| {
+                let mut p = Parameter::new(&d.name, d.kind, value);
+                let expr = d.expression.trim();
+                if !expr.is_empty() {
+                    p.expression = Some(expr.to_string());
+                }
+                self.set.add(p)
+            });
+        match result {
+            Ok(()) => {
+                self.draft = Draft {
+                    kind: d.kind,
+                    ..Draft::default()
+                };
+                self.add_error = None;
+            }
+            Err(e) => {
+                self.add_error = Some(e);
+                self.focus_name = true;
+            }
+        }
+    }
+
+    /// The Remove button of the row named `name`.
+    pub fn remove(&mut self, name: &str) {
+        match self.set.remove(name) {
+            Ok(_) => {
+                self.row_errors.remove(name);
+            }
+            Err(e) => {
+                self.row_errors.insert(name.to_string(), e);
+            }
+        }
+    }
+
+    /// Replaces row `index` by `edited` when the whole set stays valid; otherwise keeps the row
+    /// and records why.
+    fn try_edit(&mut self, index: usize, edited: Parameter) {
+        let name = self.set.parameters[index].name.clone();
+        let mut trial = self.set.clone();
+        trial.parameters[index] = edited;
+        let result =
+            check_one(&trial.parameters[index]).and_then(|()| trial.evaluate().map(|_| ()));
+        match result {
+            Ok(()) => {
+                self.set = trial;
+                self.row_errors.remove(&name);
+            }
+            Err(e) => {
+                self.row_errors.insert(name, e);
+            }
+        }
+    }
+
+    pub fn render(&mut self, ui: &mut Ui) {
+        egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
+            .id_source("study_parameters_section")
+            .default_open(true)
+            .show(ui, |ui| self.render_body(ui));
+    }
+
+    fn render_body(&mut self, ui: &mut Ui) {
+        if self.set.parameters.is_empty() {
+            ui.label(EMPTY_TEXT);
+        } else {
+            self.render_table(ui);
+        }
+        ui.separator();
+        self.render_add_row(ui);
+    }
+
+    fn render_table(&mut self, ui: &mut Ui) {
+        let evaluated = self.set.evaluate().ok();
+        let mut remove: Option<String> = None;
+        let mut edit: Option<(usize, Parameter)> = None;
+        egui::ScrollArea::horizontal()
+            .id_source("study_parameters_table")
+            .show(ui, |ui| {
+                egui::Grid::new("study_parameters_grid")
+                    .striped(true)
+                    .num_columns(8)
+                    .show(ui, |ui| {
+                        for h in [
+                            "Name",
+                            "Type",
+                            "Value",
+                            "Range",
+                            "Lowest",
+                            "Highest",
+                            "Expression",
+                            "",
+                        ] {
+                            ui.strong(h);
+                        }
+                        ui.end_row();
+                        for (i, p) in self.set.parameters.iter().enumerate() {
+                            let mut e = p.clone();
+                            let name_label = ui.label(&p.name);
+                            ui.label(p.kind.label());
+                            ui.horizontal(|ui| {
+                                if p.expression.is_some() {
+                                    let v = evaluated.as_ref().and_then(|m| m.get(&p.name));
+                                    ui.label(match v {
+                                        Some(v) => p.kind.with_unit(*v),
+                                        None => "not worked out".to_string(),
+                                    });
+                                } else {
+                                    let step = ((p.max - p.min) / 200.0).max(1e-6);
+                                    ui.add(
+                                        DragValue::new(&mut e.value).speed(step).max_decimals(6),
+                                    )
+                                    .labelled_by(name_label.id);
+                                    if !p.unit().is_empty() {
+                                        ui.label(p.unit());
+                                    }
+                                }
+                            });
+                            ui.label(p.range_text());
+                            let step = ((p.max - p.min) / 200.0).max(1e-6);
+                            ui.add(DragValue::new(&mut e.min).speed(step).max_decimals(6))
+                                .labelled_by(name_label.id)
+                                .on_hover_text(format!("Lowest value of {}", p.name));
+                            ui.add(DragValue::new(&mut e.max).speed(step).max_decimals(6))
+                                .labelled_by(name_label.id)
+                                .on_hover_text(format!("Highest value of {}", p.name));
+                            let id = egui::Id::new(("study_parameter_expression", &p.name));
+                            let mut text = ui
+                                .data_mut(|d| d.get_temp::<String>(id))
+                                .unwrap_or_else(|| p.expression.clone().unwrap_or_default());
+                            let r = ui
+                                .add(egui::TextEdit::singleline(&mut text).desired_width(140.0))
+                                .labelled_by(name_label.id)
+                                .on_hover_text(format!("Expression of {}", p.name));
+                            if r.changed() {
+                                ui.data_mut(|d| d.insert_temp(id, text.clone()));
+                            }
+                            if r.lost_focus() {
+                                ui.data_mut(|d| d.remove_temp::<String>(id));
+                                let t = text.trim();
+                                e.expression = (!t.is_empty()).then(|| t.to_string());
+                            } else if !r.has_focus() && !r.changed() {
+                                ui.data_mut(|d| d.remove_temp::<String>(id));
+                            }
+                            if ui
+                                .button("Remove")
+                                .on_hover_text(format!("Remove {}", p.name))
+                                .clicked()
+                            {
+                                remove = Some(p.name.clone());
+                            }
+                            ui.end_row();
+                            if &e != p && edit.is_none() {
+                                edit = Some((i, e));
+                            }
+                            if let Some(problem) = self.row_errors.get(&p.name) {
+                                ui.colored_label(ui.visuals().error_fg_color, &p.name);
+                                ui.colored_label(ui.visuals().error_fg_color, problem);
+                                ui.end_row();
+                            }
+                        }
+                    });
+            });
+        if let Some((i, e)) = edit {
+            self.try_edit(i, e);
+        }
+        if let Some(name) = remove {
+            self.remove(&name);
+        }
+    }
+
+    fn render_add_row(&mut self, ui: &mut Ui) {
+        ui.strong("Add a parameter");
+        let mut submit = false;
+        ui.horizontal_wrapped(|ui| {
+            let l = ui.label("Parameter name");
+            let r = ui
+                .add(egui::TextEdit::singleline(&mut self.draft.name).desired_width(110.0))
+                .labelled_by(l.id);
+            if std::mem::take(&mut self.focus_name) {
+                r.request_focus();
+            }
+            submit |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+
+            let l = ui.label("Parameter type");
+            egui::ComboBox::from_id_source("study_parameter_kind")
+                .selected_text(self.draft.kind.label())
+                .show_ui(ui, |ui| {
+                    for kind in ParameterKind::ALL {
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut self.draft.kind,
+                            kind,
+                            kind.label(),
+                        );
+                    }
+                })
+                .response
+                .labelled_by(l.id);
+
+            let l = ui.label("Parameter value");
+            let r = ui
+                .add(egui::TextEdit::singleline(&mut self.draft.value).desired_width(70.0))
+                .labelled_by(l.id);
+            submit |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if !self.draft.kind.unit().is_empty() {
+                ui.label(self.draft.kind.unit());
+            }
+
+            let l = ui.label("Parameter expression (optional)");
+            let r = ui
+                .add(egui::TextEdit::singleline(&mut self.draft.expression).desired_width(140.0))
+                .labelled_by(l.id);
+            submit |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+
+            if ui.button(ADD_LABEL).clicked() {
+                submit = true;
+            }
+        });
+        if let Some(e) = &self.add_error {
+            ui.colored_label(ui.visuals().error_fg_color, e);
+        }
+        if submit {
+            self.add_draft();
+        }
+    }
+}

@@ -28,6 +28,19 @@
     "11",
     "v2406"
   ],
+  "ParameterKind": [
+    "Aileron",
+    "Alpha",
+    "Altitude",
+    "Beta",
+    "Elevator",
+    "Flap",
+    "Gamma",
+    "Gear",
+    "Mach",
+    "Rudder",
+    "Velocity"
+  ],
   "PatchKind": [
     "Inlet",
     "Outlet",

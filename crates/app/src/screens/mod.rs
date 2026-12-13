@@ -20,3 +20,4 @@ pub mod raw_file_editor;
 pub mod run_monitoring;
 pub mod run_queue;
 pub mod setup_guide;
+pub mod study_parameters;

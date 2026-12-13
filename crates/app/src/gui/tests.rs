@@ -16100,3 +16100,191 @@ fn test_uix_35_mesh_workspace_cell_pick_opens_the_query_panel() {
     assert!(text.contains(crate::cell_query::NO_RESULTS), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A Case Setup frame with the Parameters section on screen, in a window tall enough for it.
+fn parameters_app(label: &str) -> (PathBuf, OrionApp, egui::Context) {
+    let dir = unique_dir(label);
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, "Study");
+    app.mesh.override_recorded = true; // the Case Setup tab is unlocked
+    app.active_tab = 2;
+    WINDOW_SIZE.with(|s| s.set(TALL_WINDOW));
+    (dir, app, egui::Context::default())
+}
+
+fn add_parameter(
+    app: &mut OrionApp,
+    name: &str,
+    kind: study::ParameterKind,
+    value: &str,
+    expression: &str,
+) {
+    app.with_undo_snapshot(|app| {
+        let study = &mut app.case_setup.study;
+        study.draft.name = name.to_string();
+        study.draft.kind = kind;
+        study.draft.value = value.to_string();
+        study.draft.expression = expression.to_string();
+        study.add_draft();
+    });
+}
+
+/// PHY-24 — Given 10 parameters of mixed types, When Case Setup shows them, Then each row paints
+/// its unit and its range; When the project is saved and loaded, Then the parameters are equal.
+#[test]
+fn test_phy_24_parameters_show_unit_and_range_and_are_saved_with_the_project() {
+    use study::ParameterKind as K;
+    let (dir, mut app, ctx) = parameters_app("phy24-save");
+    let ctx_empty = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[
+            crate::screens::study_parameters::HEADING,
+            crate::screens::study_parameters::EMPTY_TEXT,
+        ],
+    );
+    assert!(text_list(&ctx_empty).contains(&"Add parameter".to_string()));
+
+    let rows = [
+        ("V", K::Velocity, "60"),
+        ("M", K::Mach, "0.3"),
+        ("h", K::Altitude, "3000"),
+        ("alpha", K::Alpha, "4"),
+        ("beta", K::Beta, "0"),
+        ("gamma", K::Gamma, "0"),
+        ("aileron", K::Aileron, "5"),
+        ("flap", K::Flap, "20"),
+        ("elevator", K::Elevator, "-3"),
+        ("gear", K::Gear, "90"),
+    ];
+    for (name, kind, value) in rows {
+        add_parameter(&mut app, name, kind, value, "");
+        assert_eq!(app.case_setup.study.add_error, None, "{name}");
+    }
+    assert_eq!(app.case_setup.study.set.parameters.len(), 10);
+    let output = frames_until_visible(&ctx, &mut app, &["gear"]);
+    let painted = text_list(&output);
+    assert!(!painted.contains(&crate::screens::study_parameters::EMPTY_TEXT.to_string()));
+    for p in &app.case_setup.study.set.parameters {
+        assert!(painted.contains(&p.name), "{} not painted", p.name);
+        assert!(painted.contains(&p.range_text()), "{}", p.range_text());
+        assert!(painted.contains(&p.kind.label().to_string()));
+        if !p.unit().is_empty() {
+            assert!(
+                painted.iter().any(|t| t == p.unit()),
+                "unit {} of {} not painted",
+                p.unit(),
+                p.name
+            );
+        }
+    }
+
+    assert!(app.save_project());
+    let file = project_file_path(&dir, "Study");
+    let (saved, _) = project_store::autosave::load_stamped::<ProjectState>(&file).unwrap();
+    assert_eq!(saved.parameters, app.case_setup.study.set);
+    assert_eq!(saved.parameters.parameters.len(), 10);
+
+    let expected = app.case_setup.study.set.clone();
+    drop(app);
+    let mut reopened = test_app();
+    reopened.load_project(&dir, "Study").unwrap();
+    assert_eq!(reopened.case_setup.study.set, expected);
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PHY-27 — Given an expression that makes a circle, When it is added, Then the circular-reference
+/// message is on screen next to the Add row and nothing is added.
+#[test]
+fn test_phy_27_circular_expression_shows_the_message_and_adds_nothing() {
+    use study::ParameterKind as K;
+    let (dir, mut app, ctx) = parameters_app("phy27-circle");
+    add_parameter(&mut app, "trim", K::Alpha, "2", "");
+    add_parameter(&mut app, "flapset", K::Flap, "0", "2 * trim");
+    assert_eq!(app.case_setup.study.add_error, None);
+    assert_eq!(app.case_setup.study.set.parameters.len(), 2);
+    // A parameter that reads itself.
+    add_parameter(&mut app, "loop", K::Beta, "0", "loop + 1");
+    assert_eq!(
+        app.case_setup.study.set.parameters.len(),
+        2,
+        "nothing added"
+    );
+    let output = frames_until_visible(&ctx, &mut app, &["Add parameter"]);
+    let message = app.case_setup.study.add_error.clone().expect("an error");
+    assert!(message.contains("in a circle"), "{message}");
+    assert!(
+        text_list(&output).contains(&message),
+        "the message is painted: {:?}",
+        text_list(&output)
+    );
+    // A parameter another one reads cannot be removed; the row says why.
+    app.case_setup.study.remove("trim");
+    let output = frames_until_visible(&ctx, &mut app, &["Remove"]);
+    assert!(text_list(&output)
+        .iter()
+        .any(|t| t.contains("is used in the expression of flapset")));
+    assert_eq!(app.case_setup.study.set.parameters.len(), 2);
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PHY-24 — Given an added parameter, When the user presses Ctrl+Z, Then it is gone; Ctrl+Shift+Z
+/// brings it back. The Add button itself is clicked on screen.
+#[test]
+fn test_phy_24_add_button_adds_a_parameter_and_undo_removes_it() {
+    use study::ParameterKind as K;
+    let (dir, mut app, ctx) = parameters_app("phy24-undo");
+    let output = frames_until_visible(&ctx, &mut app, &["Add parameter"]);
+    app.case_setup.study.draft.name = "alpha".to_string();
+    app.case_setup.study.draft.kind = K::Alpha;
+    app.case_setup.study.draft.value = "4".to_string();
+    let _ = click(&ctx, &mut app, &output, "Add parameter");
+    assert_eq!(app.case_setup.study.set.parameters.len(), 1);
+    assert_eq!(app.case_setup.study.add_error, None);
+    assert!(app.has_unsaved_changes());
+    press_undo_keys(&ctx, &mut app, false);
+    assert!(app.case_setup.study.set.parameters.is_empty(), "undone");
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[crate::screens::study_parameters::EMPTY_TEXT],
+    );
+    assert!(text_list(&output).contains(&"Add parameter".to_string()));
+    press_undo_keys(&ctx, &mut app, true);
+    assert_eq!(app.case_setup.study.set.parameters.len(), 1, "redone");
+    // A refused add (bad value) names the problem and keeps focus on the name field's row.
+    add_parameter(&mut app, "alpha", K::Alpha, "4", "");
+    let e = app.case_setup.study.add_error.clone().unwrap();
+    assert!(e.contains("already exists"), "{e}");
+    assert_eq!(app.case_setup.study.set.parameters.len(), 1);
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PHY-24 — Given a project file saved before parameters existed, When it is loaded, Then it
+/// opens with no parameters.
+#[test]
+fn test_phy_24_project_file_without_parameters_loads() {
+    let (dir, mut app, _ctx) = parameters_app("phy24-old");
+    assert!(app.save_project());
+    let state = serde_json::to_value(app.current_project_state()).unwrap();
+    let mut state = state;
+    assert!(state
+        .as_object_mut()
+        .unwrap()
+        .remove("parameters")
+        .is_some());
+    let file = project_file_path(&dir, "Study");
+    let old = serde_json::json!({ "saved_at_unix_ns": 1u64, "state": state });
+    std::fs::write(&file, serde_json::to_vec(&old).unwrap()).unwrap();
+    let (loaded, _) = project_store::autosave::load_stamped::<ProjectState>(&file).unwrap();
+    assert!(loaded.parameters.parameters.is_empty());
+    drop(app);
+    let mut reopened = test_app();
+    reopened.load_project(&dir, "Study").unwrap();
+    assert!(reopened.case_setup.study.set.parameters.is_empty());
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
