@@ -19,6 +19,7 @@ use post_processing::cut_plane::{self, CutPlane};
 use post_processing::derived_fields::{self, DerivedFields, WallFaceSample};
 use post_processing::field_reader::ResultFields;
 use post_processing::forces_reader::{ForceBreakdown, ForceBreakdownState};
+use post_processing::line_plot;
 use post_processing::nonphysical;
 use post_processing::poly_mesh::PolyMesh;
 use post_processing::report::{self, ReportContent};
@@ -58,6 +59,82 @@ pub const FIELD_SELECTOR_LABEL: &str = "Field";
 /// TOR-05-vVxfHwY: the Force Breakdown table's (collapsible) caption — clicking it opens the
 /// table.
 pub const FORCE_BREAKDOWN_TITLE: &str = "Force Breakdown";
+/// PST-05: the Plot Over Line section.
+pub const LINE_PLOT_TITLE: &str = "Plot Over Line";
+pub const LINE_PLOT_BUTTON: &str = "Plot";
+pub const LINE_EXPORT_LABEL: &str = "Export line (CSV)…";
+pub const LINE_PLOT_EMPTY: &str =
+    "Enter a start and an end point, choose a variable, then press Plot.";
+
+/// PST-05: what the plot shows, and how many points had no value.
+pub fn line_summary(points: usize, missing: usize, variable: &str) -> String {
+    if missing == 0 {
+        format!("{variable} at {points} points along the line.")
+    } else {
+        format!(
+            "{variable} at {} of {points} points along the line; {missing} {} outside the mesh \
+             and {} no value. Move the ends inside the mesh to plot the whole line.",
+            points - missing,
+            if missing == 1 {
+                "point is"
+            } else {
+                "points are"
+            },
+            if missing == 1 { "has" } else { "have" },
+        )
+    }
+}
+
+/// PST-05: Plot Over Line's inputs, as typed (metres).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LinePlotInputs {
+    pub start: [String; 3],
+    pub end: [String; 3],
+    pub points: String,
+    pub variable: Option<line_plot::LineVariable>,
+}
+
+impl LinePlotInputs {
+    /// A line through the middle of the mesh along x, 100 points (only fills blank inputs).
+    pub fn prefill(&mut self, min: [f64; 3], max: [f64; 3]) {
+        let mid = |a: usize| format_number((min[a] + max[a]) / 2.0);
+        if self.start.iter().all(String::is_empty) {
+            self.start = [format_number(min[0]), mid(1), mid(2)];
+        }
+        if self.end.iter().all(String::is_empty) {
+            self.end = [format_number(max[0]), mid(1), mid(2)];
+        }
+        if self.points.is_empty() {
+            self.points = "100".into();
+        }
+    }
+
+    /// The typed start, end and number of points; the error names the input and the fix.
+    pub fn parsed(&self) -> Result<([f64; 3], [f64; 3], usize), String> {
+        let point = |name: &str, texts: &[String; 3]| {
+            let mut out = [0.0; 3];
+            for (i, (t, axis)) in texts.iter().zip(["x", "y", "z"]).enumerate() {
+                out[i] = t
+                    .trim()
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|v| v.is_finite())
+                    .ok_or_else(|| {
+                        format!("{name} {axis} must be a number. Enter it in metres.")
+                    })?;
+            }
+            Ok::<_, String>(out)
+        };
+        let start = point("Start", &self.start)?;
+        let end = point("End", &self.end)?;
+        let n =
+            self.points.trim().parse::<usize>().map_err(|_| {
+                "Points must be a whole number, 2 or more. Enter e.g. 100.".to_string()
+            })?;
+        Ok((start, end, n))
+    }
+}
+
 /// NUM-04: the wall-treatment check section's title.
 pub const WALL_CHECK_TITLE: &str = "Wall treatment check";
 
@@ -277,6 +354,12 @@ pub struct PostProcessing {
     pub forces: Option<ForceBreakdownState>,
     /// NUM-04: the loaded case's wall-treatment check.
     pub wall_check: Option<Result<post_processing::wall_treatment::WallTreatmentCheck, String>>,
+    /// PST-05: Plot Over Line's inputs as typed and its last result.
+    pub line: LinePlotInputs,
+    pub line_samples: Option<Result<Vec<line_plot::LineSample>, String>>,
+    /// PST-05: Export line (CSV)… was pressed (the app asks where to save).
+    pub line_export_request: bool,
+    pub line_note: Option<Result<String, String>>,
     /// `derived_fields::resolved_axes` of the loaded mesh, for point reconstruction.
     resolved_axes: [bool; 3],
     /// The loaded mesh's bounding box.
@@ -338,6 +421,10 @@ impl Default for PostProcessing {
             derived: None,
             forces: None,
             wall_check: None,
+            line: LinePlotInputs::default(),
+            line_samples: None,
+            line_export_request: false,
+            line_note: None,
             resolved_axes: [false; 3],
             bounds: None,
             view: ViewCache::default(),
@@ -788,6 +875,13 @@ impl PostProcessing {
                 self.derived = Some(loaded.derived);
                 self.forces = Some(loaded.forces);
                 self.wall_check = Some(loaded.wall_check);
+                self.line_samples = None;
+                self.line_note = None;
+                if let Some((min, max)) =
+                    cut_plane::bounds(self.poly_mesh.as_ref().map_or(&[][..], |m| &m.cell_centers))
+                {
+                    self.line.prefill(min, max);
+                }
                 if !self.field_names().contains(&self.color_field) {
                     self.color_field = "p".to_string();
                 }
@@ -1729,7 +1823,170 @@ impl PostProcessing {
         }
         ui.separator();
         self.render_wall_check(ui);
+        ui.separator();
+        self.render_line_plot(ui);
         action
+    }
+
+    /// PST-05: samples the chosen variable along the typed line.
+    pub fn plot_line(&mut self) {
+        let (Some(mesh), Some(fields)) = (&self.poly_mesh, &self.fields) else {
+            self.line_samples = Some(Err("Load a case first.".into()));
+            return;
+        };
+        self.line_note = None;
+        self.line_samples = Some(self.line.parsed().and_then(|(start, end, n)| {
+            let variable = self
+                .line
+                .variable
+                .clone()
+                .ok_or("Choose a variable to plot.")?;
+            line_plot::sample_line(mesh, fields, self.resolved_axes, &variable, start, end, n)
+        }));
+    }
+
+    /// PST-05: writes the last line's samples to `path`, with a note.
+    pub fn export_line_to(&mut self, path: &std::path::Path) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let (Some(Ok(samples)), Some(variable)) = (&self.line_samples, &self.line.variable) else {
+            self.line_note = Some(Err("Press Plot first.".into()));
+            return;
+        };
+        let csv = line_plot::samples_csv(samples, variable);
+        self.line_note = Some(
+            match project_store::atomic_write::atomic_write(path, csv.as_bytes()) {
+                Ok(()) => Ok(format!("Exported {} points to {name}.", samples.len())),
+                Err(e) => Err(format!(
+                    "Could not write {name} ({e}). Choose a folder you can write to, then export \
+                     again."
+                )),
+            },
+        );
+    }
+
+    /// PST-05: the Plot Over Line section: start and end points, number of points, variable,
+    /// Plot, the plot of value against distance, and CSV export.
+    pub fn render_line_plot(&mut self, ui: &mut egui::Ui) {
+        egui::CollapsingHeader::new(egui::RichText::new(LINE_PLOT_TITLE).strong())
+            .id_source("plot_over_line")
+            .default_open(false)
+            .show(ui, |ui| {
+                let variables = match (&self.fields, &self.poly_mesh) {
+                    (Some(f), Some(m)) => line_plot::LineVariable::all(f, m.cell_centers.len()),
+                    _ => Vec::new(),
+                };
+                if self
+                    .line
+                    .variable
+                    .as_ref()
+                    .is_none_or(|v| !variables.contains(v))
+                {
+                    self.line.variable = variables.first().cloned();
+                }
+                egui::Grid::new("line_plot_inputs").show(ui, |ui| {
+                    for (label, values) in [
+                        ("Start (x, y, z) m", &mut self.line.start),
+                        ("End (x, y, z) m", &mut self.line.end),
+                    ] {
+                        let l = ui.label(label);
+                        ui.horizontal(|ui| {
+                            for (axis, v) in ["x", "y", "z"].iter().zip(values.iter_mut()) {
+                                ui.add(egui::TextEdit::singleline(v).desired_width(70.0))
+                                    .labelled_by(l.id)
+                                    .on_hover_text(format!("{label}: {axis}"));
+                            }
+                        });
+                        ui.end_row();
+                    }
+                    let l = ui.label("Points");
+                    ui.add(egui::TextEdit::singleline(&mut self.line.points).desired_width(70.0))
+                        .labelled_by(l.id);
+                    ui.end_row();
+                    let l = ui.label("Variable");
+                    let selected = self
+                        .line
+                        .variable
+                        .as_ref()
+                        .map(|v| v.label())
+                        .unwrap_or_default();
+                    egui::ComboBox::from_id_source("line_plot_variable")
+                        .selected_text(selected)
+                        .show_ui(ui, |ui| {
+                            for v in &variables {
+                                let label = v.label();
+                                crate::widgets::selectable::selectable_value(
+                                    ui,
+                                    &mut self.line.variable,
+                                    Some(v.clone()),
+                                    label.as_str(),
+                                );
+                            }
+                        })
+                        .response
+                        .labelled_by(l.id);
+                    ui.end_row();
+                });
+                let mut plot = false;
+                let mut export = false;
+                ui.horizontal(|ui| {
+                    plot = ui.button(LINE_PLOT_BUTTON).clicked();
+                    if matches!(self.line_samples, Some(Ok(_))) {
+                        export = ui.button(LINE_EXPORT_LABEL).clicked();
+                    }
+                });
+                if plot {
+                    self.plot_line();
+                }
+                if export {
+                    self.line_export_request = true;
+                }
+                match &self.line_samples {
+                    None => {
+                        ui.label(LINE_PLOT_EMPTY);
+                    }
+                    Some(Err(e)) => {
+                        ui.colored_label(ui.visuals().error_fg_color, e.as_str());
+                    }
+                    Some(Ok(samples)) => {
+                        let points: Vec<[f64; 2]> = samples
+                            .iter()
+                            .filter_map(|s| s.value.as_ref().ok().map(|v| [s.distance, *v]))
+                            .collect();
+                        let missing = samples.len() - points.len();
+                        let label = self
+                            .line
+                            .variable
+                            .as_ref()
+                            .map(|v| v.label())
+                            .unwrap_or_default();
+                        ui.label(line_summary(samples.len(), missing, &label));
+                        egui_plot::Plot::new("line_plot")
+                            .height(220.0)
+                            .x_axis_label("Distance along the line (m)")
+                            .y_axis_label(label.as_str())
+                            .show(ui, |p| {
+                                p.line(
+                                    egui_plot::Line::new(egui_plot::PlotPoints::from(
+                                        points.clone(),
+                                    ))
+                                    .name(label.as_str()),
+                                );
+                            });
+                    }
+                }
+                match &self.line_note {
+                    Some(Ok(n)) => {
+                        ui.label(n.as_str());
+                    }
+                    Some(Err(e)) => {
+                        ui.colored_label(ui.visuals().error_fg_color, e.as_str());
+                    }
+                    None => {}
+                }
+            });
     }
 
     /// NUM-04: the wall-treatment check: the percentage of wall faces whose y+ is outside the
@@ -3116,6 +3373,78 @@ mod tests {
     /// TOR-05-qfryvEN: "Total pressure", "Vorticity", "Q-criterion", "Wall shear stress", and
     /// "y+" are listed, and each matches the reference fixture's analytic value within 0.1
     /// percent in every cell (cell-based fields) or wall face (wall-based fields).
+    /// PST-05 — Given the 10-cell reference case (U = (-k y, k x, 0)), When Plot Over Line
+    /// plots Uy along its prefilled line at 100 points, Then each plotted value equals the
+    /// reference profile k x at that point, and the CSV export holds the same 100 values.
+    #[test]
+    fn test_pst_05_plot_over_line_on_the_reference_case() {
+        use rotation_fixture::K;
+        let case_dir = unique_dir("line-plot");
+        rotation_fixture::write_fixture(&case_dir);
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "reference");
+        assert_eq!(screen.state, ScreenState::Populated);
+        assert_eq!(screen.line.points, "100");
+        screen.line.variable = Some(line_plot::LineVariable::Component("U".into(), 1));
+        screen.plot_line();
+        let Some(Ok(samples)) = &screen.line_samples else {
+            panic!("{:?}", screen.line_samples);
+        };
+        assert_eq!(samples.len(), 100);
+        for s in samples {
+            let v = *s.value.as_ref().unwrap();
+            assert!((v - K * s.point[0]).abs() < 1e-9, "{:?}: {v}", s.point);
+        }
+        let csv = case_dir.join("line.csv");
+        screen.export_line_to(&csv);
+        assert_eq!(
+            screen.line_note,
+            Some(Ok("Exported 100 points to line.csv.".to_string()))
+        );
+        let text = std::fs::read_to_string(&csv).unwrap();
+        assert_eq!(text.lines().count(), 101);
+        assert!(text.starts_with("distance,x,y,z,Uy\n"));
+        // A typing mistake is named with its fix; nothing is plotted.
+        screen.line.end[1] = "one".into();
+        screen.plot_line();
+        assert_eq!(
+            screen.line_samples,
+            Some(Err(
+                "End y must be a number. Enter it in metres.".to_string()
+            ))
+        );
+        assert!(super::line_summary(100, 3, "p").contains("3 points are outside the mesh"));
+        // The section draws its inputs, the summary and the plot (opened, three frames).
+        screen.line.end[1] = "1".into();
+        screen.plot_line();
+        let ctx = egui::Context::default();
+        ctx.memory_mut(|m| m.set_everything_is_visible(true)); // draw collapsed bodies too
+        let mut shown = Vec::new();
+        for _ in 0..3 {
+            let out = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    screen.render_line_plot(ui);
+                });
+            });
+            shown = out
+                .shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::epaint::Shape::Text(t) => Some(t.galley.text().to_string()),
+                    _ => None,
+                })
+                .collect();
+        }
+        assert!(
+            shown
+                .iter()
+                .any(|t| t == "Uy at 100 points along the line."),
+            "{shown:?}"
+        );
+        assert!(shown.iter().any(|t| t == LINE_EXPORT_LABEL), "{shown:?}");
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
     #[test]
     fn test_derived_fields_match_analytic_reference_fixture_within_tolerance() {
         use rotation_fixture::{K, NU, P0};
