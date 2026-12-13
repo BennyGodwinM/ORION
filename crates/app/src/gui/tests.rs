@@ -10577,6 +10577,35 @@ fn test_tor_01_6mzie5m_about_names_the_openfoam_licence_separate_program_and_no_
     assert!(ABOUT_NOT_ENDORSED_LINE.contains("OpenFOAM Foundation"));
 }
 
+/// INT-19: Help > About lists every library the build uses with its licence (the generated
+/// list, checked against the dependency graph by spec-check): the heading names the count, and
+/// opening it shows the libraries, e.g. egui and its MIT OR Apache-2.0 licence.
+#[test]
+fn test_int_19_about_lists_every_library_and_licence() {
+    let libraries = third_party_libraries();
+    assert!(libraries.len() > 100, "{}", libraries.len());
+    let egui_row = libraries
+        .iter()
+        .find(|(name, _, _)| *name == "egui")
+        .expect("egui is listed");
+    assert_eq!(egui_row.2, "MIT OR Apache-2.0");
+    assert!(libraries
+        .iter()
+        .all(|(n, v, l)| !n.is_empty() && !v.is_empty() && !l.is_empty()));
+
+    let mut app = test_app();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    open_about(&ctx, &mut app);
+    let heading = format!("{ABOUT_LIBRARIES_HEADING} ({})", libraries.len());
+    let output = frames_until_visible(&ctx, &mut app, &[heading.as_str()]);
+    click(&ctx, &mut app, &output, &heading);
+    let first = format!("{} {}", libraries[0].0, libraries[0].1);
+    let output = frames_until_visible(&ctx, &mut app, &[first.as_str()]);
+    assert!(painted(&output, libraries[0].2), "{:?}", text_list(&output));
+    assert!(app.show_about, "opening the list keeps the dialog open");
+}
+
 /// Issue #52 (UX Baseline "Keyboard & focus") — Given the About dialog is open, Then focus is on
 /// "Close"; When the user presses Escape, Then the dialog closes; And with the dialog opened
 /// again, "Close" closes it.
