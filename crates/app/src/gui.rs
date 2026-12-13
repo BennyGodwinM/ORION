@@ -4716,6 +4716,17 @@ impl OrionApp {
                 self.study_results.export_csv_to(&path);
             }
         }
+        // NUM-12: Load measured data (CSV)… and Export differences (CSV)….
+        if std::mem::take(&mut self.study_results.measured_request) {
+            if let Some(path) = (self.study_csv_open_dialog)("Choose measured data (CSV)") {
+                self.study_results.load_measured(&path);
+            }
+        }
+        if std::mem::take(&mut self.study_results.differences_export_request) {
+            if let Some(path) = (self.study_csv_dialog)("measured-differences.csv") {
+                self.study_results.export_differences_to(&path);
+            }
+        }
         // INT-13: Merge with another study (CSV)… asks for the other table, then where to save.
         if std::mem::take(&mut self.study_results.merge_request) {
             if let Some(other) =

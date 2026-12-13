@@ -17288,6 +17288,87 @@ fn test_int_13_merge_with_another_study_writes_one_table() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// NUM-12 — Given a study with results for alpha 0, 4, 8, When a CSV of 100 measured points
+/// is loaded with Load measured data (CSV)…, Then the plot's legend names the measured data, the
+/// note counts 100 points, and Export differences (CSV)… writes the difference table, whose
+/// rows equal a hand calculation.
+#[test]
+fn test_num_12_measured_data_on_the_plot_with_a_difference_table() {
+    let (dir, mut app, ctx) = parameters_app("num12-measured");
+    let study = dir.join("Study.study");
+    for (i, (alpha, cl)) in [(0, "0.0"), (4, "0.48"), (8, "0.9")].iter().enumerate() {
+        let case = study.join(format!("case-{:03}", i + 1));
+        std::fs::create_dir_all(case.join("postProcessing/fc/0")).unwrap();
+        std::fs::write(
+            case.join(crate::study_run::CASE_RECORD),
+            format!(r#"{{"label":"alpha = {alpha}","parameters":{{"alpha":{alpha}.0}}}}"#),
+        )
+        .unwrap();
+        std::fs::write(
+            case.join("postProcessing/fc/0/forceCoeffs.dat"),
+            format!("# Time Cd Cl\n500 0.01 {cl}\n"),
+        )
+        .unwrap();
+    }
+    let measured = dir.join("wt.csv");
+    let mut text = String::from("alpha,CL\n");
+    for i in 0..100 {
+        let a = -1.0 + 0.1 * i as f64;
+        text.push_str(&format!("{a},{}\n", 0.11 * a + 0.02));
+    }
+    std::fs::write(&measured, text).unwrap();
+    let out = dir.join("diff.csv");
+    let (m, o) = (measured.clone(), out.clone());
+    app.study_csv_open_dialog = Box::new(move |_| Some(m.clone()));
+    app.study_csv_dialog = Box::new(move |name| {
+        assert_eq!(name, "measured-differences.csv");
+        Some(o.clone())
+    });
+    let label = crate::screens::study_results::MEASURED_LABEL;
+    let output = frames_until_visible(&ctx, &mut app, &["3 of 3 cases have results", label]);
+    click(&ctx, &mut app, &output, label);
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[
+            "Measured data: wt.csv, 100 points (Cl against alpha).",
+            crate::screens::study_results::DIFFERENCE_HEADING,
+            "Measured (wt.csv)",
+        ],
+    );
+    click(
+        &ctx,
+        &mut app,
+        &output,
+        crate::screens::study_results::DIFFERENCE_EXPORT_LABEL,
+    );
+    let _ = frames_until_visible(&ctx, &mut app, &["Exported 100 differences to diff.csv."]);
+    let csv = std::fs::read_to_string(&out).unwrap();
+    let lines: Vec<&str> = csv.lines().collect();
+    assert_eq!(lines.len(), 101);
+    assert_eq!(
+        lines[0],
+        "series,alpha,measured Cl,CFD Cl,difference,difference %"
+    );
+    assert!(lines[1].starts_with("all cases,-1,"), "{}", lines[1]);
+    assert!(
+        lines[1].ends_with(",,,"),
+        "outside the CFD range: {}",
+        lines[1]
+    );
+    // By hand at alpha 5 (i = 60): CFD = 0.48 + (0.9 - 0.48) / 4 = 0.585, measured 0.57.
+    let row: Vec<f64> = lines[61]
+        .split(',')
+        .skip(1)
+        .map(|f| f.parse().unwrap())
+        .collect();
+    assert!((row[0] - 5.0).abs() < 1e-9, "{}", lines[61]);
+    assert!((row[2] - 0.585).abs() < 1e-9 && (row[3] - 0.015).abs() < 1e-9);
+    assert!((row[4] - 2.631_578_9).abs() < 1e-5);
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Presses Run study and runs frames until the study's copy has ended.
 fn run_study_and_wait(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
     let output = frames_until_visible(ctx, app, &["Run study"]);

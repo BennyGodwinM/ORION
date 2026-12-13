@@ -15,6 +15,14 @@ pub const EMPTY_TEXT: &str = "No study results yet. Press Run study above, run t
 pub const LOADING_TEXT: &str = "Reading the study's results…";
 pub const REFRESH_LABEL: &str = "Refresh";
 pub const EXPORT_LABEL: &str = "Export results (CSV)…";
+/// NUM-12: loads a measured-data CSV to compare with the plotted results.
+pub const MEASURED_LABEL: &str = "Load measured data (CSV)…";
+/// NUM-12: takes the measured data off the plot.
+pub const MEASURED_REMOVE_LABEL: &str = "Remove measured data";
+/// NUM-12: the difference table's heading.
+pub const DIFFERENCE_HEADING: &str = "Difference from measured data";
+/// NUM-12: saves the difference table.
+pub const DIFFERENCE_EXPORT_LABEL: &str = "Export differences (CSV)…";
 /// INT-13: merges this study's table with another study's exported table into a new file.
 pub const MERGE_LABEL: &str = "Merge with another study (CSV)…";
 /// PHY-34: what an out-of-date case's row says after its folder name.
@@ -88,6 +96,12 @@ pub struct StudyResultsView {
     /// INT-13: Merge with another study (CSV)… was pressed (the GUI asks for the files).
     pub merge_request: bool,
     pub export_note: Option<Result<String, String>>,
+    /// NUM-12: the measured data on the plot, or why the chosen file could not be read.
+    pub measured: Option<Result<crate::measured_data::MeasuredTable, String>>,
+    /// NUM-12: Load measured data (CSV)… was pressed (the GUI asks for the file).
+    pub measured_request: bool,
+    /// NUM-12: Export differences (CSV)… was pressed (the GUI asks where to save).
+    pub differences_export_request: bool,
     /// PHY-34: the case Case Setup writes (the study's base), whose inputs each case is
     /// compared with to find the out-of-date ones. Set by the app each frame.
     pub base_case: Option<PathBuf>,
@@ -264,6 +278,66 @@ impl StudyResultsView {
         });
     }
 
+    /// NUM-12: reads the measured-data file at `path` for the plot and the difference table.
+    pub fn load_measured(&mut self, path: &Path) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        self.measured = Some(
+            std::fs::read_to_string(path)
+                .map_err(|e| {
+                    format!("Could not read {name} ({e}). Choose a CSV file you can open.")
+                })
+                .and_then(|text| {
+                    crate::measured_data::parse_measured(&text, &name)
+                        .map_err(|e| format!("Could not load {name}: {e}."))
+                }),
+        );
+    }
+
+    /// NUM-12: the measured points for the current plot and their differences from the CFD
+    /// series, or why there are none. `None` when no measured data is loaded.
+    pub fn comparison(
+        &self,
+        r: &StudyResults,
+    ) -> Option<Result<crate::measured_data::Comparison, String>> {
+        let table = match self.measured.as_ref()? {
+            Ok(t) => t,
+            Err(e) => return Some(Err(e.clone())),
+        };
+        Some(table.points(&self.x, &self.y).map(|points| {
+            let rows = crate::measured_data::differences(&series(r, &self.x, &self.y), &points);
+            (points, rows)
+        }))
+    }
+
+    /// NUM-12: writes the difference table to `path`, with a note saying what happened.
+    pub fn export_differences_to(&mut self, path: &Path) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let ResultsState::Populated(r) = &self.state else {
+            return;
+        };
+        let note = match self.comparison(r) {
+            Some(Ok((_, rows))) => {
+                let csv = crate::measured_data::differences_csv(&rows, &self.x, &self.y);
+                match project_store::atomic_write::atomic_write(path, csv.as_bytes()) {
+                    Ok(()) => Ok(format!("Exported {} differences to {name}.", rows.len())),
+                    Err(e) => Err(format!(
+                        "Could not write {name} ({e}). Choose a folder you can write to, then \
+                         export again."
+                    )),
+                }
+            }
+            Some(Err(e)) => Err(e),
+            None => Err("Load measured data first.".to_string()),
+        };
+        self.export_note = Some(note);
+    }
+
     /// INT-13: merges this study's table (named `this_name` in the `study` column) with the
     /// exported table at `other` (the newer study) and writes the merged table to `out`, with a
     /// note saying what happened.
@@ -397,6 +471,92 @@ impl StudyResultsView {
         }
     }
 
+    /// NUM-12: the measured-data buttons, its note or error, and the difference table.
+    fn render_measured(
+        &mut self,
+        ui: &mut Ui,
+        comparison: Option<Result<crate::measured_data::Comparison, String>>,
+        error: egui::Color32,
+    ) {
+        ui.horizontal(|ui| {
+            if ui
+                .button(MEASURED_LABEL)
+                .on_hover_text(
+                    "Compare with wind tunnel, flight test or other measured data: a CSV with a \
+                     header naming the plotted parameter and coefficient",
+                )
+                .clicked()
+            {
+                self.measured_request = true;
+            }
+            if self.measured.is_some() && ui.button(MEASURED_REMOVE_LABEL).clicked() {
+                self.measured = None;
+            }
+        });
+        let rows = match comparison {
+            None => return,
+            Some(Err(e)) => {
+                ui.colored_label(error, e);
+                return;
+            }
+            Some(Ok((points, rows))) => {
+                if let Some(Ok(t)) = &self.measured {
+                    ui.label(format!(
+                        "Measured data: {}, {} {} ({} against {}).",
+                        t.file_name,
+                        points.len(),
+                        if points.len() == 1 { "point" } else { "points" },
+                        self.y,
+                        self.x
+                    ));
+                }
+                rows
+            }
+        };
+        egui::CollapsingHeader::new(DIFFERENCE_HEADING)
+            .id_source("study_results_differences")
+            .default_open(true)
+            .show(ui, |ui| {
+                if ui.button(DIFFERENCE_EXPORT_LABEL).clicked() {
+                    self.differences_export_request = true;
+                }
+                let fmt = |v: Option<f64>| v.map(|v| format!("{v:.6}")).unwrap_or("—".into());
+                egui::ScrollArea::both()
+                    .id_source("study_results_differences_table")
+                    .max_height(220.0)
+                    .show(ui, |ui| {
+                        egui::Grid::new("study_results_differences_grid")
+                            .striped(true)
+                            .show(ui, |ui| {
+                                for h in [
+                                    "Series".to_string(),
+                                    self.x.clone(),
+                                    format!("Measured {}", self.y),
+                                    format!("CFD {}", self.y),
+                                    "Difference".into(),
+                                    "Difference %".into(),
+                                ] {
+                                    ui.strong(h);
+                                }
+                                ui.end_row();
+                                for row in rows.iter().take(TABLE_CAP) {
+                                    ui.label(row.series.as_str());
+                                    ui.label(format!("{}", row.x));
+                                    ui.label(format!("{}", row.measured));
+                                    if row.cfd.is_none() {
+                                        ui.label("outside the study's range");
+                                    } else {
+                                        ui.label(fmt(row.cfd));
+                                    }
+                                    ui.label(fmt(row.difference));
+                                    ui.label(fmt(row.percent));
+                                    ui.end_row();
+                                }
+                            });
+                    });
+            });
+    }
+
     fn render_populated(&mut self, ui: &mut Ui, r: &StudyResults, error: egui::Color32) {
         ui.strong(format!(
             "{} of {} have results",
@@ -449,6 +609,15 @@ impl StudyResultsView {
                     .labelled_by(l.id);
             });
             let lines = series(r, &self.x, &self.y);
+            let comparison = self.comparison(r);
+            let measured_points = match &comparison {
+                Some(Ok((points, _))) => Some(points.clone()),
+                _ => None,
+            };
+            let measured_name = match &self.measured {
+                Some(Ok(t)) => format!("Measured ({})", t.file_name),
+                _ => String::new(),
+            };
             egui_plot::Plot::new("study_results_plot")
                 .height(240.0)
                 .legend(egui_plot::Legend::default())
@@ -466,7 +635,16 @@ impl StudyResultsView {
                                 .name(&s.name),
                         );
                     }
+                    if let Some(points) = &measured_points {
+                        plot.points(
+                            egui_plot::Points::new(egui_plot::PlotPoints::from(points.clone()))
+                                .shape(egui_plot::MarkerShape::Diamond)
+                                .radius(4.0_f32)
+                                .name(&measured_name),
+                        );
+                    }
                 });
+            self.render_measured(ui, comparison, error);
         }
         egui::ScrollArea::both()
             .id_source("study_results_table")
