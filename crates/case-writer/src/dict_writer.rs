@@ -1887,6 +1887,7 @@ mod tests {
             reference_length_text: "1000".to_string(),
             reference_area_text: "200000".to_string(),
             drag_direction_text: "(2, 0, 0)".to_string(),
+            force_axes_typed: true,
             ..valid_state()
         }
     }
@@ -2660,6 +2661,84 @@ mod tests {
 
     /// TOR-02-beIdTso / TOR-04-RGQuJRC: the written `decomposeParDict` names exactly the given
     /// core count.
+    /// The `(x, y, z)` of the `key (x y z);` line in `block`.
+    fn vector_of(block: &str, key: &str) -> [f64; 3] {
+        let line = block
+            .lines()
+            .find(|l| l.trim_start().starts_with(key))
+            .unwrap_or_else(|| panic!("{key} missing from {block}"));
+        let inner = &line[line.find('(').unwrap() + 1..line.find(')').unwrap()];
+        let v: Vec<f64> = inner
+            .split_whitespace()
+            .map(|c| c.parse().unwrap())
+            .collect();
+        [v[0], v[1], v[2]]
+    }
+
+    fn assert_vec_close(got: [f64; 3], want: [f64; 3]) {
+        for (g, w) in got.iter().zip(want) {
+            assert!((g - w).abs() < 1e-6, "got {got:?}, want {want:?}");
+        }
+    }
+
+    /// PHY-26: with "Force axes follow the inflow" on, alpha 30 writes the hand-calculated wind
+    /// axes into forceCoeffs (cos 30 = 0.8660254, sin 30 = 0.5): dragDir (0.866025 0 0.5),
+    /// liftDir (-0.5 0 0.866025), pitchAxis (0 1 0) = lift x drag, and 0/U is along dragDir; the
+    /// typed directions are ignored. With the option off the typed directions are written.
+    #[test]
+    fn test_phy_26_force_axes_follow_alpha_in_the_written_case() {
+        let dir = meshed_case_dir("phy26");
+        let mut state = valid_state();
+        state.force_axes_typed = false;
+        state.drag_direction_text = "(0, 1, 0)".into();
+        state.lift_direction_text = "(0, 0, 1)".into();
+        state.controls.angle_of_attack_text = "30".into();
+        write_case(&dir, &state, M).expect("valid state writes");
+        let control = read(&dir, "system/controlDict");
+        let block = function_block(&control, "forceCoeffs1");
+        assert_vec_close(vector_of(&block, "dragDir"), [0.866_025, 0.0, 0.5]);
+        assert_vec_close(vector_of(&block, "liftDir"), [-0.5, 0.0, 0.866_025]);
+        assert_vec_close(vector_of(&block, "pitchAxis"), [0.0, 1.0, 0.0]);
+        assert!(!block.contains("-0 "), "no negative zero: {block}");
+        let u = read(&dir, "0/U");
+        let inlet = boundary_entry(&u, "inlet").expect("inlet entry");
+        let at = inlet.find("uniform (").unwrap();
+        let v = vector_of(&inlet[at..], "uniform");
+        assert_vec_close(v, [20.0 * 0.866_025_4, 0.0, 10.0]);
+
+        // Off: the typed directions are used exactly.
+        state.force_axes_typed = true;
+        state.drag_direction_text = "(1, 0, 0)".into();
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        let block = function_block(&control, "forceCoeffs1");
+        assert_vec_close(vector_of(&block, "dragDir"), [1.0, 0.0, 0.0]);
+        assert_vec_close(vector_of(&block, "liftDir"), [0.0, 0.0, 1.0]);
+        assert_vec_close(vector_of(&block, "pitchAxis"), [0.0, 1.0, 0.0]);
+    }
+
+    /// PHY-26: a saved wizard state from before the option has no entry and loads with the
+    /// option off (typed directions kept); a new state has it on; the toggle replays from the
+    /// change history.
+    #[test]
+    fn test_phy_26_old_saved_state_loads_with_the_option_off() {
+        assert!(WizardState::default().force_axes_follow_inflow());
+        let mut json = serde_json::to_value(valid_state()).unwrap();
+        json.as_object_mut().unwrap().remove("force_axes_typed");
+        let old: WizardState = serde_json::from_value(json).unwrap();
+        assert!(!old.force_axes_follow_inflow());
+        let mut state = WizardState::default();
+        assert_eq!(
+            state.apply_history_field(crate::wizard_state::FORCE_AXES_FOLLOW_FIELD, "Off"),
+            Ok(true)
+        );
+        assert!(!state.force_axes_follow_inflow());
+        assert!(state.history_field_values().contains(&(
+            crate::wizard_state::FORCE_AXES_FOLLOW_FIELD.to_string(),
+            "Off".to_string()
+        )));
+    }
+
     /// PHY-16.1: alpha 5 and beta 2 degrees give inlet velocity components within 1e-6
     /// relative error of the hand calculation U·(cos α cos β, sin β, sin α cos β), written into
     /// 0/U for the inlet's fixedValue and the freestream patch.
