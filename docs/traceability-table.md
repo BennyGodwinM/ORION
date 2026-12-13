@@ -76,7 +76,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | BAS-03 | P0  | 1   | P    | 100 scripted edits, undo and redo          | Passing     |
 | BAS-04 | P0  | 1   | S    | Missing-file recent list                   | Passing     |
 | BAS-05 | P0  | 1   | S    | Scripted shortcut test                     | In progress |
-| BAS-06 | P0  | 1   | F    | 20 injected faults                         | Not started |
+| BAS-06 | P0  | 1   | F    | 20 injected faults                         | Passing     |
 | BAS-07 | P0  | 1   | I    | Stub backend with long operations          | Passing     |
 | BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | Not started |
 | BAS-09 | P0  | 1   | U    | SI to Imperial conversion table            | In progress |

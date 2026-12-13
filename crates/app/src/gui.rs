@@ -2938,8 +2938,14 @@ impl OrionApp {
             }
             Err(e) => {
                 tracing::error!("project file could not be read: {e}");
+                // BAS-06: a file that is simply not there is said so, not as an OS error code.
+                let why = if e.kind() == std::io::ErrorKind::NotFound {
+                    "its project file was not found".to_string()
+                } else {
+                    format!("its project file could not be read ({e})")
+                };
                 return Err(ErrorBanner::new(
-                    format!("Could not open project '{name}': its project file could not be read ({e})."),
+                    format!("Could not open project '{name}': {why}."),
                     "Use File > Open Project… to choose the project file.",
                     "Dismiss",
                 ));
