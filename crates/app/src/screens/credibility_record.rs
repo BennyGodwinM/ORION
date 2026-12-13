@@ -40,6 +40,10 @@ pub struct CredibilityPanel {
     pub attach_request: Option<Vec<String>>,
     /// The toast's text and the time (egui seconds) it was shown.
     pub toast: Option<(String, f64)>,
+    /// TOR-06-7j3FtMm: set by the app while the mesh is out of date (what
+    /// `OutOfDate::flag_detail` says): the record is then marked as built on an out-of-date
+    /// mesh in its card and in its report lines.
+    pub out_of_date_mesh: Option<String>,
 }
 
 impl CredibilityPanel {
@@ -111,6 +115,15 @@ impl CredibilityPanel {
             .unwrap_or_default()
     }
 
+    /// TOR-06-7j3FtMm: marks (or, with `None`, un-marks) the shown record as built on an
+    /// out-of-date mesh.
+    pub fn set_out_of_date_mesh(&mut self, detail: Option<String>) {
+        if let Some(record) = &mut self.record {
+            record.out_of_date_mesh.clone_from(&detail);
+        }
+        self.out_of_date_mesh = detail;
+    }
+
     /// TOR-07-96GojK7: rebuilds the four-item record for the selected run.
     pub fn rebuild(&mut self, studies: &StudyStore, base_case: &Path) {
         self.record = None;
@@ -126,7 +139,7 @@ impl CredibilityPanel {
         let study = studies.mesh_study_for_run(base_case, &run.id);
         match build_record(run, study, &self.bases()) {
             Ok(record) => {
-                self.record = Some(record);
+                self.record = Some(record.with_out_of_date_mesh(self.out_of_date_mesh.clone()));
                 self.error = None;
             }
             Err(e) => {
@@ -271,6 +284,13 @@ impl CredibilityPanel {
             return;
         };
         let error_color = ui.visuals().error_fg_color;
+        // TOR-06-7j3FtMm: text, not colour only.
+        if let Some(detail) = &record.out_of_date_mesh {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                numerical_trust::credibility::flag_line(detail),
+            );
+        }
         egui::Grid::new("credibility_record_table")
             .striped(true)
             .show(ui, |ui| {

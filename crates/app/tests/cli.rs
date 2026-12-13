@@ -940,3 +940,49 @@ fn test_export_polar_unreadable_case_exits_1_and_writes_nothing() {
     assert!(!out.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// TOR-06-CGM1u0g (headless): Given a project file that marks its mesh out of date because
+/// change #4 was suppressed, When the Tool is Run with 'run-script sweep.toml --headless', Then
+/// no case starts, the exit code is exactly 1, and stderr names change #4 and the next action —
+/// the same text the GUI's refused Run shows. A project whose mesh is current runs as before.
+#[test]
+fn test_tor_06_cgm1u0g_headless_run_is_refused_on_an_out_of_date_mesh() {
+    use app::mesh_currency::{HowChanged, OutOfDate};
+    use app::project_state::ProjectState;
+
+    let (folder, sweep_path) = sweep_folder("cgm1u0g", 2, 1);
+    let project_file = folder.join("project").join("Wing Study.orion.json");
+    let mut state = ProjectState::default();
+    state.mesh.out_of_date =
+        Some(OutOfDate::new(4, "Domain upstream (chords)").with_how(HowChanged::Suppressed));
+    std::fs::write(&project_file, serde_json::to_string(&state).unwrap()).unwrap();
+
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args([
+            "run-script",
+            sweep_path.to_str().unwrap(),
+            "--headless",
+            "--stub-backend",
+        ])
+        .assert()
+        .code(1)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("change #4"))
+        .stderr(predicate::str::contains(
+            "click \"Mesh\" on the Mesh Workspace (S-02)",
+        ));
+    assert!(
+        !folder.join("sweep-variants").exists(),
+        "a refused run writes nothing"
+    );
+
+    // The mesh is current again: the sweep goes ahead (the stub's first case fails: exit 1 with
+    // its own message, and variants written).
+    state.mesh.out_of_date = None;
+    std::fs::write(&project_file, serde_json::to_string(&state).unwrap()).unwrap();
+    let output = run_stub_sweep(&sweep_path);
+    assert!(folder.join("sweep-variants").exists());
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("out of date"));
+    let _ = std::fs::remove_dir_all(&folder);
+}

@@ -627,6 +627,22 @@ fn migrate_legacy_project(dir: &Path, name: &str) {
     }
 }
 
+/// Epic czhzI0d: what a history action running on its background thread hands back — the
+/// snapshotter it borrowed, and what it did.
+struct HistoryJobDone {
+    snapshotter: crate::case_snapshots::Snapshotter,
+    result: Result<crate::history_actions::Applied, ErrorBanner>,
+}
+
+/// Epic czhzI0d: a roll-back or suppression being carried out off the UI thread. The window is
+/// disabled behind it (`any_modal_open`), so nothing changes the case until it has finished.
+struct HistoryJob {
+    handle: std::thread::JoinHandle<HistoryJobDone>,
+    /// The case as it was, for the undo stack.
+    before: ProjectState,
+    request: crate::history_requests::HistoryRequest,
+}
+
 struct OrionApp {
     mode: Mode,
     /// Issue #73: the colours last applied to the window (`None` until the first frame).
@@ -694,6 +710,17 @@ struct OrionApp {
     /// Issue #49 / TOR-06-euXu5ZG: edits outside Case Setup not yet written to the change
     /// history, and when the last one was made (they are written once edits pause).
     pending_state_edits: crate::state_history::PendingEdits,
+    /// Epic czhzI0d: the case before the first of the queued edits and after the latest one — what
+    /// their snapshots are made from when they are written (`assign_state_snapshots`).
+    pending_state_before: Option<ProjectState>,
+    pending_state_after: Option<ProjectState>,
+    /// Epic czhzI0d: records and applies the snapshots of the open project; `None` with no project
+    /// open, or while a history action holds it on its background thread.
+    snapshotter: Option<crate::case_snapshots::Snapshotter>,
+    /// Epic czhzI0d: a roll-back or suppression being carried out on its background thread.
+    history_job: Option<HistoryJob>,
+    /// Epic czhzI0d: the snapshot count and size last read from the store, and when.
+    snapshot_stats: Option<(Instant, usize, f64)>,
     last_state_edit_at: Option<Instant>,
     /// Issue #49 review: a mouse button is down or a text field has focus — an edit may still
     /// be going on (a drag, a typed value), so its history entry and its project-file save are
@@ -1180,6 +1207,11 @@ impl OrionApp {
             recovery_banner: None,
             project_banner: None,
             pending_state_edits: Default::default(),
+            pending_state_before: None,
+            pending_state_after: None,
+            snapshotter: None,
+            history_job: None,
+            snapshot_stats: None,
             last_state_edit_at: None,
             interaction_active: false,
             deferred_save: None,
@@ -1634,6 +1666,9 @@ impl OrionApp {
     }
 
     fn do_undo(&mut self) {
+        if self.history_job.is_some() {
+            return;
+        }
         self.sync_project_core_count();
         let current = self.current_project_state();
         if let Some(previous) = self.undo.undo(current) {
@@ -1646,6 +1681,9 @@ impl OrionApp {
     }
 
     fn do_redo(&mut self) {
+        if self.history_job.is_some() {
+            return;
+        }
         self.sync_project_core_count();
         let current = self.current_project_state();
         if let Some(next) = self.undo.redo(current) {
@@ -1871,6 +1909,18 @@ impl OrionApp {
         let entries = crate::state_history::changes(before, after, &change_history::now_rfc3339());
         if !entries.is_empty() {
             self.pending_state_edits.push(entries);
+            // Epic czhzI0d: the snapshots of these edits are made from the case before the first
+            // and after the latest. A new surface starts being stored now, off the UI thread, so
+            // it is ready when the edit is written.
+            if self.pending_state_before.is_none() {
+                self.pending_state_before = Some(before.clone());
+            }
+            self.pending_state_after = Some(after.clone());
+            if let Some(snapshotter) = self.snapshotter.as_mut() {
+                if let Err(e) = snapshotter.is_ready(after) {
+                    tracing::warn!("snapshot: the geometry could not be stored ahead of time: {e}");
+                }
+            }
             self.last_state_edit_at = Some(self.now());
         }
     }
@@ -1928,18 +1978,38 @@ impl OrionApp {
     /// edits were written (or there were none).
     fn append_pending_state_history(&mut self, report: bool) -> bool {
         if self.pending_state_edits.is_empty() {
+            self.clear_pending_state_snapshots();
             return true;
         }
-        let entries = self.pending_state_edits.take();
+        let original = self.pending_state_edits.take();
         let (Some(dir), Some(name)) = (
             self.open_project_dir.clone(),
             self.open_project_name.clone(),
         ) else {
             return true;
         };
+        // Epic czhzI0d: each entry gets the snapshot of the case right after it. A large surface
+        // still being stored on its background thread holds the entry back (never the frame).
+        let mut entries = original.clone();
+        match self.assign_state_snapshots(&mut entries, &dir, &name, false) {
+            Ok(true) => {}
+            Ok(false) => {
+                self.pending_state_edits.requeue(original);
+                self.last_state_edit_at = Some(self.now());
+                if let Some(ctx) = &self.wake_ctx {
+                    ctx.request_repaint_after(std::time::Duration::from_millis(50));
+                }
+                return false;
+            }
+            Err(e) => {
+                entries = original.clone();
+                self.snapshots_not_kept(&e);
+            }
+        }
         match change_history::append_entries(&dir, &name, &entries) {
             Ok(()) => {
                 tracing::info!("change history: {} edit(s) recorded", entries.len());
+                self.clear_pending_state_snapshots();
                 self.history_caught_up();
                 true
             }
@@ -1954,10 +2024,100 @@ impl OrionApp {
                         ctx.request_repaint();
                     }
                 }
-                self.pending_state_edits.requeue(entries);
+                // Without the snapshot data given above: they are made again on the retry.
+                self.pending_state_edits.requeue(original);
                 false
             }
         }
+    }
+
+    fn clear_pending_state_snapshots(&mut self) {
+        self.pending_state_before = None;
+        self.pending_state_after = None;
+    }
+
+    /// Epic czhzI0d (TOR-06-xNpQNiR): gives `entries` (the queued edits, about to be appended to
+    /// the history of `dir`/`name`) their category and a snapshot of the case after each, numbered
+    /// like the entry. `Ok(false)` while a large surface is still being stored (`wait` is false);
+    /// with `wait` the call blocks for it. With no snapshotter the entries are left as they are.
+    fn assign_state_snapshots(
+        &mut self,
+        entries: &mut [change_history::ChangeEntry],
+        dir: &Path,
+        name: &str,
+        wait: bool,
+    ) -> std::io::Result<bool> {
+        let (Some(snapshotter), Some(before), Some(after)) = (
+            self.snapshotter.as_mut(),
+            self.pending_state_before.as_ref(),
+            self.pending_state_after.as_ref(),
+        ) else {
+            return Ok(true);
+        };
+        if !wait && !(snapshotter.is_ready(before)? && snapshotter.is_ready(after)?) {
+            return Ok(false);
+        }
+        // A history that cannot even be counted cannot be appended to either: that failure is
+        // reported by the append, not as a snapshot problem.
+        let Ok(lines) = change_history::history_line_count(dir, name) else {
+            return Ok(true);
+        };
+        snapshotter.assign_project_edits(lines as u64 + 1, before, after, entries)?;
+        Ok(true)
+    }
+
+    /// Epic czhzI0d: the snapshot of the case after each of `entries` (Case Setup's committed
+    /// edits), numbered like the entries; see `assign_state_snapshots`.
+    fn assign_case_snapshots(
+        &mut self,
+        entries: &mut [change_history::ChangeEntry],
+        dir: &Path,
+        name: &str,
+    ) -> std::io::Result<()> {
+        if self.snapshotter.is_none() || self.open_project_dir.is_none() {
+            return Ok(());
+        }
+        let state = self.current_project_state();
+        let Ok(lines) = change_history::history_line_count(dir, name) else {
+            return Ok(());
+        };
+        match self.snapshotter.as_mut() {
+            Some(snapshotter) => snapshotter.assign_current(lines as u64 + 1, &state, entries),
+            None => Ok(()),
+        }
+    }
+
+    /// Epic czhzI0d: lends the History & Trust screen the snapshot store and the project as it
+    /// stands, for the entries its Case Setup suppress, restore and resolve record (they are
+    /// applied by the screen, so their snapshot is taken there). Not while a roll-back runs.
+    fn lend_legacy_snapshots(&mut self) {
+        if self.history_job.is_some() || self.history_trust.legacy_snapshots.is_some() {
+            return;
+        }
+        if let Some(snapshotter) = self.snapshotter.take() {
+            let base = self.current_project_state();
+            self.history_trust.legacy_snapshots =
+                Some(crate::screens::history_trust::LegacySnapshots { snapshotter, base });
+        }
+    }
+
+    fn take_back_legacy_snapshots(&mut self) {
+        if let Some(lent) = self.history_trust.legacy_snapshots.take() {
+            self.snapshotter = Some(lent.snapshotter);
+        }
+    }
+
+    /// Epic czhzI0d: snapshots could not be kept for edits being recorded; the edits are recorded
+    /// without them, and cannot be rolled back to or suppressed.
+    fn snapshots_not_kept(&mut self, error: &std::io::Error) {
+        tracing::error!("snapshots could not be kept: {error}");
+        self.project_banner = Some(ErrorBanner::new(
+            format!(
+                "The change history was written, but a snapshot of the case could not be kept                  ({error}), so the newest change cannot be rolled back to or suppressed."
+            ),
+            "Check the project folder is writable and the disk is not full; later changes keep              their snapshots once it is.",
+            "Dismiss",
+        ));
     }
 
     /// Issue #149: the change history cannot be written, so the project save waits for it (the
@@ -2128,6 +2288,7 @@ impl OrionApp {
     fn leave_ahead_of_history(&mut self) -> std::io::Result<()> {
         self.save_project_anyway()?;
         let _ = self.pending_state_edits.take();
+        self.clear_pending_state_snapshots();
         let _ = self.case_setup.take_all_history();
         self.last_state_edit_at = None;
         self.history_behind = false;
@@ -2150,6 +2311,13 @@ impl OrionApp {
         // Issue #49: edits made before these Case Setup ones are written first, in order.
         self.flush_state_history();
         let (dir, name) = self.project_dir_and_name();
+        // Epic czhzI0d: with the snapshot of the case after them (the originals are queued again
+        // if the write fails, so no half-made snapshot data stays on them).
+        let original = entries.clone();
+        if let Err(e) = self.assign_case_snapshots(&mut entries, &dir, &name) {
+            entries = original.clone();
+            self.snapshots_not_kept(&e);
+        }
         match change_history::append_entries(&dir, &name, &entries) {
             Ok(()) => {
                 tracing::info!("change history: {} field edit(s) recorded", entries.len());
@@ -2163,7 +2331,268 @@ impl OrionApp {
                      will be saved with your next change.",
                     "Dismiss",
                 ));
-                self.case_setup.requeue_pending_history(entries);
+                self.case_setup.requeue_pending_history(original);
+            }
+        }
+    }
+
+    /// Epic czhzI0d (TOR-06-1nZkFiD): tells the user that the project was put back to how it was
+    /// before a roll-back or suppression the last session did not finish.
+    fn show_interrupted_history_action(&mut self) {
+        let mine = crate::history_actions::interrupted_banner();
+        self.recovery_banner = Some(match self.recovery_banner.take() {
+            None => mine,
+            Some(other) => ErrorBanner::new(
+                format!("{} {}", mine.problem, other.problem),
+                other.next_action,
+                "Dismiss",
+            ),
+        });
+    }
+
+    /// Epic czhzI0d: what the History & Trust screen is told each frame — the mesher or solver
+    /// that is running, and the size of the snapshot store (read at most every two seconds).
+    fn history_context(&mut self) -> crate::history_requests::HistoryContext {
+        let running_job = if self.mesh.state == MeshScreenState::Loading {
+            Some("The mesh run".to_string())
+        } else if self.run_monitoring.is_running() {
+            Some("The solver run".to_string())
+        } else {
+            None
+        };
+        let stale = self
+            .snapshot_stats
+            .is_none_or(|(at, _, _)| self.now().saturating_duration_since(at).as_secs() >= 2);
+        if stale && self.active_tab == 5 {
+            if let Some(snapshotter) = &self.snapshotter {
+                let store = snapshotter.store();
+                if let (Ok(count), Ok(bytes)) = (store.entry_count(), store.size_bytes()) {
+                    self.snapshot_stats = Some((self.now(), count, bytes as f64 / 1_000_000.0));
+                }
+            }
+        }
+        crate::history_requests::HistoryContext {
+            running_job,
+            snapshot_count: self.snapshot_stats.map(|(_, count, _)| count),
+            snapshot_megabytes: self.snapshot_stats.map(|(_, _, mb)| mb),
+        }
+    }
+
+    /// Epic czhzI0d: once a frame — finishes a roll-back or suppression whose background thread has
+    /// ended, hands the screen its context, and starts the request the screen left.
+    fn drive_history_requests(&mut self, ctx: &egui::Context) {
+        if let Some(job) = self.history_job.take() {
+            if job.handle.is_finished() {
+                self.finish_history_job(job);
+            } else {
+                self.history_job = Some(job);
+                ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            }
+        }
+        self.history_trust.context = self.history_context();
+        if self.history_job.is_some() {
+            return;
+        }
+        if let Some(request) = self.history_trust.pending_request.take() {
+            self.start_history_request(request, ctx);
+        }
+    }
+
+    /// Epic czhzI0d: carries `request` out on a background thread (the surface is read, the case
+    /// rebuilt and checked, and the files written off the UI thread), after everything queued has
+    /// been written, so the history on disk is the history the action works from.
+    fn start_history_request(
+        &mut self,
+        request: crate::history_requests::HistoryRequest,
+        ctx: &egui::Context,
+    ) {
+        let refuse = |app: &mut Self, banner: ErrorBanner| {
+            app.history_trust.finish_request(Err(banner));
+        };
+        let (Some(dir), Some(name)) = (
+            self.open_project_dir.clone(),
+            self.open_project_name.clone(),
+        ) else {
+            return refuse(
+                self,
+                ErrorBanner::new(
+                    "Could not change the case from its history: no project is open.",
+                    "Open or create a project, then try again.",
+                    "Dismiss",
+                ),
+            );
+        };
+        if let Some(job) = self.history_context().running_job {
+            return refuse(
+                self,
+                crate::history_actions::refused_while_running(&job, &request),
+            );
+        }
+        // What the user typed or dragged last is part of the case: written first.
+        self.case_setup.commit_edits();
+        self.flush_case_history();
+        self.flush_state_history();
+        if self.history_hold || !self.unwritten_history().is_empty() {
+            return refuse(
+                self,
+                ErrorBanner::new(
+                    "Could not change the case from its history: the latest changes could not \
+                     be written to the change history yet. The case was left unchanged.",
+                    "Check the project folder is writable and the disk is not full, then try \
+                     again.",
+                    "Dismiss",
+                ),
+            );
+        }
+        let live = self.current_project_state();
+        if !project_file_path(&dir, &name).exists() {
+            self.save_project_file(live.clone());
+        }
+        // No queued save may land after the action's own.
+        self.writer.flush();
+        let reports = self.writer.drain_reports();
+        self.show_write_reports(reports);
+        let log = match change_history::ChangeLog::load(&dir, &name) {
+            Ok(log) => log,
+            Err(e) => {
+                return refuse(
+                    self,
+                    ErrorBanner::new(
+                        format!(
+                            "Could not change the case from its history: the change history \
+                             could not be read ({e}). The case was left unchanged."
+                        ),
+                        "Check the project folder, then reopen the project.",
+                        "Dismiss",
+                    ),
+                )
+            }
+        };
+        if !crate::history_actions::handles(&log, &request) {
+            return refuse(
+                self,
+                ErrorBanner::new(
+                    "This change is a Case Setup value, which is suppressed and restored from its \
+                     own row on the History & Trust table.",
+                    "Use the button on the change's row.",
+                    "Dismiss",
+                ),
+            );
+        }
+        let snapshotter = match self.snapshotter.take() {
+            Some(snapshotter) => snapshotter,
+            None => match crate::case_snapshots::Snapshotter::open(&dir, &name) {
+                Ok(snapshotter) => snapshotter,
+                Err(e) => {
+                    return refuse(
+                        self,
+                        ErrorBanner::new(
+                            format!(
+                                "Could not change the case from its history: the snapshots \
+                                 could not be opened ({e}). The case was left unchanged."
+                            ),
+                            "Check the project folder is writable, then reopen the project.",
+                            "Dismiss",
+                        ),
+                    )
+                }
+            },
+        };
+        let (before, wake, request_kept) = (live.clone(), ctx.clone(), request.clone());
+        let spawned = std::thread::Builder::new()
+            .name("orion-history".to_string())
+            .spawn(move || {
+                let (mut snapshotter, mut log) = (snapshotter, log);
+                let result = crate::history_actions::carry_out(
+                    &request,
+                    &live,
+                    &mut log,
+                    &mut snapshotter,
+                    &dir,
+                    &name,
+                    None,
+                );
+                wake.request_repaint();
+                HistoryJobDone {
+                    snapshotter,
+                    result,
+                }
+            });
+        match spawned {
+            Ok(handle) => {
+                self.history_job = Some(HistoryJob {
+                    handle,
+                    before,
+                    request: request_kept,
+                })
+            }
+            Err(e) => {
+                // The snapshotter went with the closure; the next use opens it again.
+                tracing::error!("history action could not start a thread: {e}");
+                refuse(
+                    self,
+                    ErrorBanner::new(
+                        "Could not change the case from its history: the operating system \
+                         refused a new thread. The case was left unchanged.",
+                        "Close other programs, then try again.",
+                        "Dismiss",
+                    ),
+                );
+            }
+        }
+    }
+
+    /// Epic czhzI0d: a roll-back or suppression has finished on its thread: the new case goes on
+    /// every screen, without counting as an edit, and the screen is told what happened.
+    fn finish_history_job(&mut self, job: HistoryJob) {
+        let done = match job.handle.join() {
+            Ok(done) => done,
+            Err(_) => {
+                tracing::error!("a history action stopped unexpectedly");
+                if let (Some(dir), Some(name)) = (&self.open_project_dir, &self.open_project_name) {
+                    self.snapshotter = crate::case_snapshots::Snapshotter::open(dir, name).ok();
+                }
+                self.history_trust_opened = false;
+                self.history_trust.finish_request(Err(ErrorBanner::new(
+                    "The roll-back or suppression stopped unexpectedly. If it had not finished, \
+                     it is undone the next time the project is opened.",
+                    "Reopen the project, then try again.",
+                    "Dismiss",
+                )));
+                return;
+            }
+        };
+        self.snapshotter = Some(done.snapshotter);
+        self.snapshot_stats = None;
+        // The table reads the history again the next frame it is shown.
+        self.history_trust_opened = false;
+        match done.result {
+            Ok(applied) => {
+                self.apply_state(&applied.state);
+                // The new values are the case, not edits to record.
+                self.case_setup.rebaseline_history();
+                self.undo.push(job.before);
+                self.resync_snapshot();
+                tracing::info!("history action done: {}", applied.outcome.summary);
+                // The mesh-currency check is told after every action: it marks the mesh out of
+                // date, or clears the mark when the case equals the state the mesh was built from.
+                let how = match job.request {
+                    crate::history_requests::HistoryRequest::RollBack { .. }
+                    | crate::history_requests::HistoryRequest::UndoRollback { .. } => {
+                        crate::mesh_currency::HowChanged::RolledBack
+                    }
+                    _ => crate::mesh_currency::HowChanged::Suppressed,
+                };
+                self.note_case_changed(
+                    applied.change_id,
+                    applied.outcome.summary.clone(),
+                    Some(how),
+                );
+                self.history_trust.finish_request(Ok(applied.outcome));
+            }
+            Err(banner) => {
+                tracing::warn!("history action refused: {}", banner.problem);
+                self.history_trust.finish_request(Err(banner));
             }
         }
     }
@@ -2199,17 +2628,28 @@ impl OrionApp {
         ) else {
             return Ok(());
         };
-        let state_edits = self.pending_state_edits.take();
-        if !state_edits.is_empty() {
+        let original_state = self.pending_state_edits.take();
+        if !original_state.is_empty() {
+            let mut state_edits = original_state.clone();
+            if let Err(e) = self.assign_state_snapshots(&mut state_edits, &dir, &name, true) {
+                state_edits = original_state.clone();
+                self.snapshots_not_kept(&e);
+            }
             if let Err(e) = change_history::append_entries(&dir, &name, &state_edits) {
-                self.pending_state_edits.requeue(state_edits);
+                self.pending_state_edits.requeue(original_state);
                 return Err(e);
             }
         }
-        let case_edits = self.case_setup.take_all_history();
-        if !case_edits.is_empty() {
+        self.clear_pending_state_snapshots();
+        let original_case = self.case_setup.take_all_history();
+        if !original_case.is_empty() {
+            let mut case_edits = original_case.clone();
+            if let Err(e) = self.assign_case_snapshots(&mut case_edits, &dir, &name) {
+                case_edits = original_case.clone();
+                self.snapshots_not_kept(&e);
+            }
             if let Err(e) = change_history::append_entries(&dir, &name, &case_edits) {
-                self.case_setup.requeue_pending_history(case_edits);
+                self.case_setup.requeue_pending_history(original_case);
                 return Err(e);
             }
         }
@@ -2396,6 +2836,24 @@ impl OrionApp {
         self.mesh.case_dir = crate::project::case_dir(&dir, &name);
         // BAS-04: every project opened or created goes to the top of the recent list.
         self.recent_projects.record(&dir, &name);
+        // Epic czhzI0d: the snapshots of this project (kept in a folder beside it).
+        self.snapshotter = match crate::case_snapshots::Snapshotter::open(&dir, &name) {
+            Ok(snapshotter) => Some(snapshotter),
+            Err(e) => {
+                tracing::error!("snapshots cannot be kept for this project: {e}");
+                self.project_banner = Some(ErrorBanner::new(
+                    format!(
+                        "Changes to this project cannot be rolled back or suppressed: its \
+                         snapshot folder could not be opened ({e})."
+                    ),
+                    "Check the project folder is writable, then reopen the project.",
+                    "Dismiss",
+                ));
+                None
+            }
+        };
+        self.snapshot_stats = None;
+        self.clear_pending_state_snapshots();
         self.open_project_dir = Some(dir);
         self.open_project_name = Some(name);
         // BAS-02: nothing of the new project is known to be saved until its caller says so.
@@ -2438,6 +2896,9 @@ impl OrionApp {
                 Err(e) => return Err(lock_unreadable_banner(name, &e)),
             }
         }
+        // Epic czhzI0d (TOR-06-1nZkFiD): a roll-back or suppression the last session did not finish
+        // is undone before the project is read.
+        let interrupted = crate::history_actions::recover_interrupted(dir, name)?;
         let (state, saved_at) = match project_store::autosave::load_stamped::<ProjectState>(&path) {
             Ok(found) => found,
             Err(e) => {
@@ -2495,6 +2956,7 @@ impl OrionApp {
             }
         }
         self.apply_state(&state);
+        self.adopt_mesh_basis_if_missing();
         // A loaded state is the starting point for change recording, not an edit.
         self.case_setup.rebaseline_history();
         self.open_project(dir.to_path_buf(), name.to_string());
@@ -2508,6 +2970,9 @@ impl OrionApp {
         // Issue #149: edits the history got but the project never did (a crash between the two).
         self.note_unsaved_history(dir, name, saved_at);
         self.reconcile_history_marker(dir, name);
+        if interrupted {
+            self.show_interrupted_history_action();
+        }
         tracing::info!("project opened");
         self.reattach_running_solver();
         Ok(())
@@ -2718,6 +3183,7 @@ impl OrionApp {
             || self.case_setup.modal_open()
             || self.history_trust.modal_open()
             || self.history_trust.convergence.modal_open()
+            || self.history_job.is_some()
     }
 
     /// TOR-01-x9cOO3y / BAS-02: the page title, with the Windows unsaved marker (a leading `*`)
@@ -3131,7 +3597,9 @@ impl OrionApp {
                         // History & Trust owns its own single vertical scroll area
                         // (`HistoryTrust::scroll_area`, Epic KbcEj8T); wrapping it in a second
                         // vertical `ScrollArea` would nest two and break its layout.
+                        app.lend_legacy_snapshots();
                         app.render_history_trust(ui);
+                        app.take_back_legacy_snapshots();
                         return;
                     }
                     // Layout floor: every other tab's body scrolls instead of clipping at the
@@ -3169,8 +3637,10 @@ impl OrionApp {
                 app.start_solver_run();
             }
             if active_tab == 5 {
+                app.lend_legacy_snapshots();
                 app.history_trust
                     .render_dialogs(ctx, &mut app.case_setup, &app.mesh.case_dir);
+                app.take_back_legacy_snapshots();
             }
             app.sync_project_core_count();
             // Issue #49 review: read after this frame's widgets ran, for the next edit's save.
@@ -3178,6 +3648,7 @@ impl OrionApp {
         });
         self.flush_case_history();
         self.flush_settled_state_history(ctx);
+        self.drive_history_requests(ctx);
         self.track_case_file_writes();
 
         // TOR-08-9pSr1Ek: the recovery prompt is drawn from here, over whichever tab is active.
@@ -3565,6 +4036,10 @@ impl eframe::App for OrionApp {
     /// every queued save (project and app state) is finished first, then the lock file is
     /// removed: exactly what lets the *next* launch tell a clean exit apart from an unclean one.
     fn on_exit(&mut self, _gl: Option<&glow::Context>) {
+        // Epic czhzI0d: a roll-back or suppression under way is let finish (all or nothing).
+        if let Some(job) = self.history_job.take() {
+            let _ = job.handle.join();
+        }
         self.flush_state_history();
         // BAS-02: the project file is not written here — the user already chose Save or Discard
         // for any unsaved changes when the window was asked to close.
@@ -3851,6 +4326,8 @@ impl OrionApp {
             self.run_monitoring.acknowledge_process_gone();
         }
         self.mesh.length_unit = self.geometry.length_units().map(Into::into);
+        // Epic czhzI0d (TOR-06-7j3FtMm): the out-of-date-mesh text.
+        crate::widgets::out_of_date_notice::show(ui, self.mesh.out_of_date.as_ref());
         if let Some(mesh) = &self.geometry.imported_mesh {
             self.mesh.resolution.sync_cached(
                 mesh,
@@ -3982,6 +4459,9 @@ impl OrionApp {
     /// Empty and Populated states. The tab itself is gated behind `self.case_setup.solved`.
     fn render_run_monitoring(&mut self, ui: &mut egui::Ui) {
         let mut history_action = None;
+        // Epic czhzI0d (TOR-06-7j3FtMm / TOR-06-CGM1u0g): the out-of-date-mesh text.
+        self.drop_stale_out_of_date_refusal();
+        crate::widgets::out_of_date_notice::show(ui, self.mesh.out_of_date.as_ref());
         // Issue #101 review: the way back from an unconfirmed process comes from the marker on
         // disk, so it is offered in every state and after a restart.
         if crate::widgets::unconfirmed_banner::show(ui, &self.mesh.case_dir) {
@@ -4030,7 +4510,11 @@ impl OrionApp {
                     // An "Open Settings" refusal action opens S-07 instead (TOR-04-WPrADCJ).
                     if banner.ui(ui).clicked() && !banner.opens_settings() {
                         self.run_monitoring.error = None;
-                        self.start_solver_run();
+                        if banner.action_label == currency::GO_TO_MESH_LABEL {
+                            self.leave_refused_run_for_mesh_workspace();
+                        } else {
+                            self.start_solver_run();
+                        }
                     }
                 }
                 // The settings a failed start may name as the fix (e.g. the core count).
@@ -4337,6 +4821,8 @@ impl OrionApp {
     /// suppression/restoration applies its rebuilt values to the live Case Setup (and so to
     /// the project file and the case written next).
     fn render_history_trust(&mut self, ui: &mut egui::Ui) {
+        // Epic czhzI0d (TOR-06-7j3FtMm): the credibility record follows the out-of-date mark.
+        self.sync_out_of_date_flags();
         if !self.history_trust_opened {
             let (dir, name) = self.project_dir_and_name();
             self.history_trust.open(&dir, &name);
@@ -4413,6 +4899,10 @@ impl OrionApp {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(100));
         }
+        // Epic czhzI0d (TOR-06-7j3FtMm): the out-of-date-results text, and the flag on a credibility
+        // record already attached to the report.
+        self.sync_out_of_date_flags();
+        crate::widgets::out_of_date_notice::show(ui, self.mesh.out_of_date.as_ref());
 
         match self.post_processing.state {
             PostProcessingScreenState::Empty => {
@@ -4561,6 +5051,12 @@ impl OrionApp {
     /// own Run History file. Also how Retry and Resume run the case again: a stopped case's
     /// `controlDict` already says `startFrom latestTime;`.
     fn start_solver_run(&mut self) {
+        // TOR-06-CGM1u0g: no solver starts on a mesh a suppression or roll-back made out of
+        // date; the message names the change and says to mesh again.
+        if let Some(banner) = self.out_of_date_refusal() {
+            self.run_monitoring.show_refusal(banner);
+            return;
+        }
         // Issue #101 review: every entry (Run, Resume, Re-run, F5) refuses while the case has an
         // unconfirmed process — the banner above the buttons has the way back.
         if let Some(reason) = wsl2_bridge::unconfirmed_refusal(&self.mesh.case_dir) {
@@ -4644,6 +5140,15 @@ impl OrionApp {
         }
     }
 
+    // ---- Epic czhzI0d: mesh currency (TOR-06-7j3FtMm / TOR-06-EA4pCRv) -----------------------
+    /// Marks the mesh out of date, naming change `change_id`, or clears the mark when a state
+    /// comparison finds the case equal to the state the mesh was built from, without saying how
+    /// the case changed. The history actions call `note_case_changed` with the wording.
+    #[cfg(test)]
+    pub(crate) fn note_case_changed_by_history(&mut self, change_id: u64, description: String) {
+        self.note_case_changed(change_id, description, None);
+    }
+
     /// Writes the case and starts a mesh run against the real WSL2 bridge, from the current
     /// project's imported geometry, domain, refinement boxes, and patches.
     /// RUN-02: checks the existing mesh alone (no re-mesh), in the usable installation.
@@ -4722,6 +5227,8 @@ impl OrionApp {
         if case_rewritten {
             self.case_setup.solved = false;
         }
+        // Epic czhzI0d: the case this run meshes is the mesh's basis if the run succeeds.
+        self.record_pending_mesh_basis();
         // Issue #83 review: Mesh was refused for an invalid S-01 domain or refinement-box
         // value. Go to the Geometry Workspace with that field focused, where its message is
         // shown next to it. The S-02 banner stays for when the user comes back.
@@ -5235,6 +5742,14 @@ impl OrionApp {
                 self.clear_stale_lock_or_report(&project_path, &name);
             }
             RecoverChoice::Recovered => {
+                // Epic czhzI0d: an unfinished roll-back or suppression is undone first.
+                let interrupted = match crate::history_actions::recover_interrupted(&dir, &name) {
+                    Ok(interrupted) => interrupted,
+                    Err(banner) => {
+                        self.recovery_banner = Some(banner);
+                        return;
+                    }
+                };
                 let outcome =
                     project_store::autosave::recover::<ProjectState>(&dir, &name, &project_path);
                 let recovered_at = outcome.recovered_at_unix_ns;
@@ -5284,6 +5799,9 @@ impl OrionApp {
                         }
                         // REL-11: a solve the crash left running is reconnected too.
                         self.reattach_running_solver();
+                        if interrupted {
+                            self.show_interrupted_history_action();
+                        }
                     }
                     None => {
                         let problem = unrecoverable
@@ -5748,6 +6266,8 @@ pub fn run(app_data: Option<std::path::PathBuf>, backend: ExecutionBackend) {
 }
 
 mod layouts;
+
+mod currency;
 
 #[cfg(test)]
 mod tests;

@@ -212,6 +212,14 @@ pub struct MeshWorkspace {
     /// Issue #57: the stamp of the mesh files when `last_outcome` was made
     /// (`case_files::mesh_stamp`), saved with the project state.
     pub disk_stamp: Option<u64>,
+    /// Epic czhzI0d (TOR-06-7j3FtMm / TOR-06-EA4pCRv): what the current mesh was built from, and
+    /// the mark that a suppression or roll-back changed it (see `crate::mesh_currency`). Saved
+    /// with the project state.
+    pub built_from: Option<crate::mesh_currency::MeshBasis>,
+    pub out_of_date: Option<crate::mesh_currency::OutOfDate>,
+    /// The basis of the run in flight (`gui.rs` takes it when the run starts); it becomes
+    /// `built_from` only if that run succeeds, and then clears `out_of_date`.
+    pub pending_basis: Option<crate::mesh_currency::MeshBasis>,
     /// Issue #98: the state an OpenFOAM-installation refusal replaced — restored as soon as a
     /// usable installation is chosen (`clear_refusal`), so Mesh/Re-mesh is offered again.
     refused_from: Option<ScreenState>,
@@ -290,6 +298,9 @@ impl Default for MeshWorkspace {
             pending_modal_tabs: Vec::new(),
             log_problem: None,
             disk_stamp: None,
+            built_from: None,
+            out_of_date: None,
+            pending_basis: None,
             refused_from: None,
             focus_after_refusal: false,
             case_dir: crate::project::unsaved_case_dir(),
@@ -710,6 +721,10 @@ impl MeshWorkspace {
             outcome.checks.len()
         );
         self.last_outcome = Some(outcome);
+        // Epic czhzI0d (TOR-06-7j3FtMm): a fresh mesh is the mesh of the case it was built from,
+        // so it takes that case as its basis and is no longer out of date.
+        self.built_from = self.pending_basis.take();
+        self.out_of_date = None;
         self.error = None;
         self.state = ScreenState::Populated;
         self.suggested_fix = self.compute_suggested_fix();
@@ -2475,6 +2490,64 @@ pub(crate) mod tests {
         );
         screen_frame(ctx, workspace, vec![pointer(pos, true)], now, project_dir);
         screen_frame(ctx, workspace, vec![pointer(pos, false)], now, project_dir)
+    }
+
+    // ---- Epic czhzI0d: the mesh's basis ---------------------------------------------------
+
+    /// TOR-06-7j3FtMm / TOR-06-EA4pCRv: a successful mesh run takes the basis recorded when it
+    /// started and clears the out-of-date mark; a failed run changes neither.
+    #[test]
+    fn test_tor_06_ea4pcrv_a_fresh_successful_mesh_takes_its_basis_and_clears_the_mark() {
+        use crate::mesh_currency::{MeshBasis, OutOfDate};
+        let basis = MeshBasis::from_case_inputs(&serde_json::json!({
+            "geometry": { "domain": { "upstream_chords": 1.0 } },
+            "mesh_settings": {},
+        }));
+        let mark = OutOfDate::new(4, "Domain upstream (chords)");
+        let mut ws = workspace();
+        ws.out_of_date = Some(mark.clone());
+        ws.pending_basis = Some(basis.clone());
+
+        // A run whose mesher failed leaves the mark and takes no basis.
+        ws.finish_mesh(MeshRunOutcome {
+            stage_failed: Some(MeshStage::SnappyHexMesh),
+            ..MeshRunOutcome::default()
+        });
+        assert_eq!(ws.state, ScreenState::Error);
+        assert_eq!(ws.out_of_date, Some(mark.clone()));
+        assert_eq!(ws.built_from, None);
+        // So does one whose checkMesh reported nothing.
+        ws.finish_mesh(MeshRunOutcome::default());
+        assert_eq!(ws.out_of_date, Some(mark));
+        assert_eq!(ws.built_from, None);
+
+        // A cancelled run neither.
+        ws.finish_mesh(MeshRunOutcome {
+            cancelled: true,
+            ..MeshRunOutcome::default()
+        });
+        assert_eq!(ws.built_from, None);
+
+        // A run that meshed and checked takes the basis it started with, and clears the mark.
+        ws.finish_mesh(MeshRunOutcome {
+            checks: vec![QualityCheck {
+                name: "Skewness".to_string(),
+                value: 2.0,
+                value_text: "2".to_string(),
+                limit: "max 4".to_string(),
+                passed: true,
+                failed_cells: vec![],
+                failed_cells_problem: None,
+                advisory: None,
+                overridable_blocked: false,
+                problem: None,
+            }],
+            ..MeshRunOutcome::default()
+        });
+        assert_eq!(ws.state, ScreenState::Populated, "{:?}", ws.error);
+        assert_eq!(ws.out_of_date, None);
+        assert_eq!(ws.built_from, Some(basis));
+        assert_eq!(ws.pending_basis, None);
     }
 
     // ---- TOR-02-yyvFKQN -----------------------------------------------------------------

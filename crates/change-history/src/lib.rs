@@ -1612,8 +1612,7 @@ mod tests {
     /// and comes back.
     #[test]
     fn test_running_line_count_matches_the_whole_file_count() {
-        let dir =
-            std::env::temp_dir().join(format!("stokesfoam-history-count-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orion-history-count-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let name = "demo";
