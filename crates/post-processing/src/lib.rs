@@ -4,6 +4,7 @@ pub mod derived_fields;
 pub mod field_reader;
 pub mod foam_files;
 pub mod forces_reader;
+pub mod line_plot;
 pub mod nonphysical;
 pub mod poly_mesh;
 pub mod provenance;

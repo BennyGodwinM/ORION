@@ -350,7 +350,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PST-02 | P0  | 7   | S    | Time slider on cylinder case                   | Not started |
 | PST-03 | P0  | 7   | V    | Independent ParaView calculation               | Not started |
 | PST-04 | P0  | 7   | V    | Surface pressure vs forces output              | Not started |
-| PST-05 | P0  | 7   | U    | Reference profile at 100 points                | Not started |
+| PST-05 | P0  | 7   | U    | Reference profile at 100 points                | Passing     |
 | PST-06 | P0  | 7   | U    | 10-cell hand calculation case                  | Passing     |
 | PST-07 | P0  | 7   | V    | yPlus utility on flat plate                    | In progress |
 | PST-08 | P0  | 7   | V    | Flat plate                                     | In progress |

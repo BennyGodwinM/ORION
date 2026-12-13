@@ -884,6 +884,8 @@ struct OrionApp {
     study_csv_dialog: ReportPathPicker,
     /// INT-13: the native Open dialog for another study's results table.
     study_csv_open_dialog: ReportPathPicker,
+    /// PST-05: the native Save dialog for a Plot Over Line CSV.
+    line_csv_dialog: ReportPathPicker,
     /// INT-06: the native Save / Open dialogs for a case setup text file.
     setup_file_save_dialog: ReportPathPicker,
     setup_file_open_dialog: ReportPathPicker,
@@ -1002,6 +1004,15 @@ fn save_report_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
         .set_file_name(default_name)
         .add_filter("Text report", &["txt"])
+        .save_file()
+}
+
+/// PST-05: the native Save dialog for a Plot Over Line CSV.
+fn save_line_csv_dialog(default_name: &str) -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .set_title("Export line")
+        .set_file_name(default_name)
+        .add_filter("CSV (comma-separated values)", &["csv"])
         .save_file()
 }
 
@@ -1349,6 +1360,7 @@ impl OrionApp {
             report_save_dialog: Box::new(save_report_dialog),
             study_csv_dialog: Box::new(save_cases_csv_dialog),
             study_csv_open_dialog: Box::new(open_study_csv_dialog),
+            line_csv_dialog: Box::new(save_line_csv_dialog),
             setup_file_save_dialog: Box::new(|name| setup_file_dialog(name, true)),
             setup_file_open_dialog: Box::new(|name| setup_file_dialog(name, false)),
             marking: Default::default(),
@@ -5795,6 +5807,12 @@ impl OrionApp {
                 }
                 if action.reload {
                     self.post_processing.retry(now);
+                }
+                // PST-05: Export line (CSV)… asks where to save the sampled line.
+                if std::mem::take(&mut self.post_processing.line_export_request) {
+                    if let Some(path) = (self.line_csv_dialog)("line.csv") {
+                        self.post_processing.export_line_to(&path);
+                    }
                 }
             }
         }
