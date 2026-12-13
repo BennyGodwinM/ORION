@@ -522,6 +522,34 @@ pub fn resume_time_in_processors(case_dir: &Path) -> Option<String> {
     None
 }
 
+/// REL-14: renames each newest time at the case root that is visibly cut off (a field file
+/// without its closing divider, or fewer field files than the time before it) to
+/// `<time>.incomplete`, newest first, until the latest time is whole. The first time (the
+/// initial conditions) is never touched. Returns (time, new folder name) for each one set
+/// aside. Nothing is deleted; OpenFOAM ignores a folder whose name is not a number.
+pub fn set_aside_incomplete_times(case_dir: &Path) -> std::io::Result<Vec<(String, String)>> {
+    let mut aside = Vec::new();
+    loop {
+        let mut times = time_dirs(case_dir);
+        if times.len() < 2 {
+            return Ok(aside);
+        }
+        times.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let (_, latest) = times.last().cloned().expect("two or more times");
+        if !processor_time_is_cut_off(case_dir, &latest) {
+            return Ok(aside);
+        }
+        let mut renamed = format!("{latest}.incomplete");
+        let mut n = 2;
+        while case_dir.join(&renamed).exists() {
+            renamed = format!("{latest}.incomplete-{n}");
+            n += 1;
+        }
+        std::fs::rename(case_dir.join(&latest), case_dir.join(&renamed))?;
+        aside.push((latest, renamed));
+    }
+}
+
 /// OpenFOAM's last line of every field file it finishes writing (ASCII and binary alike).
 const FOAM_END_DIVIDER: &str = "// ***";
 
@@ -1001,6 +1029,26 @@ impl RunSession {
                     "an incomplete reconstructed time could not be removed from the case folder \
                      ({e}). Close any program using the case folder, then try again."
                 )))
+            }
+        }
+        // REL-14: a resume never starts from a time the solver was cut off writing.
+        if starts_from_latest_time(case_dir) {
+            match set_aside_incomplete_times(case_dir) {
+                Ok(aside) => {
+                    for (time, renamed) in aside {
+                        log_text.push_str(&format!(
+                            "ORION: time {time} is incomplete (cut off while it was being \
+                             written); set aside as {renamed}, the run continues from the time \
+                             before it\n"
+                        ));
+                    }
+                }
+                Err(e) => {
+                    return Err(BackendError::ProcessError(format!(
+                        "an incomplete time could not be set aside in the case folder ({e}). \
+                         Close any program using the case folder, then try again."
+                    )))
+                }
             }
         }
         let mut recovering_times = Vec::new();
@@ -4236,6 +4284,61 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
             "{control}"
         );
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// REL-14: a final time cut short by hand (one field file truncated, another missing) is
+    /// found and set aside when the run resumes; the run continues from the time before it.
+    #[test]
+    fn test_rel_14_cut_off_final_time_is_skipped_and_the_run_continues_before_it() {
+        let dir = unique_dir("rel-14-cut-off");
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        std::fs::write(
+            dir.join("system/controlDict"),
+            "application     simpleFoam;\nstartFrom       latestTime;\nstopAt          endTime;\n\
+             endTime         1000;\nwriteControl    timeStep;\nwriteInterval   100;\n",
+        )
+        .unwrap();
+        let field = |body: &str| {
+            format!(
+                "FoamFile\n{{\n    class volScalarField;\n}}\n{body}\n\n\
+                 // ************************************************************************* //\n"
+            )
+        };
+        for t in ["0", "100", "200"] {
+            std::fs::create_dir_all(dir.join(t)).unwrap();
+            std::fs::write(dir.join(t).join("p"), field("internalField uniform 0;")).unwrap();
+            std::fs::write(
+                dir.join(t).join("U"),
+                field("internalField uniform (1 0 0);"),
+            )
+            .unwrap();
+        }
+        // Time 300 cut short by hand: p truncated mid-list, U never written.
+        std::fs::create_dir_all(dir.join("300")).unwrap();
+        std::fs::write(
+            dir.join("300/p"),
+            "FoamFile\n{\n    class volScalarField;\n}\ninternalField nonuniform List<scalar> 4(1 2",
+        )
+        .unwrap();
+        let backend = StubBackend::new().with_exit_code(0);
+        let session = RunSession::start(&v2406(), &dir, Box::new(backend), 1).expect("starts");
+        assert!(
+            session
+                .log_text()
+                .contains("ORION: time 300 is incomplete (cut off while it was being written); set aside as 300.incomplete, the run continues from the time before it"),
+            "{}",
+            session.log_text()
+        );
+        assert!(dir.join("300.incomplete/p").is_file(), "kept, not deleted");
+        assert!(!dir.join("300").exists());
+        let latest = time_dirs(&dir)
+            .into_iter()
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, n)| n);
+        assert_eq!(latest.as_deref(), Some("200"), "the run continues from 200");
+        // A whole latest time is left alone.
+        assert!(set_aside_incomplete_times(&dir).unwrap().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
