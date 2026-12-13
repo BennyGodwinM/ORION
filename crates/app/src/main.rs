@@ -28,6 +28,10 @@ fn main() {
             logging::init();
             std::process::exit(cli::export_case(&case, &dest));
         }
+        Some(Command::ExportPolar { cases, out }) => {
+            logging::init();
+            std::process::exit(cli::export_polar(&cases, &out));
+        }
         Some(command @ Command::RunScript { .. }) => {
             logging::init();
             let options = command.headless_options().unwrap_or_default();

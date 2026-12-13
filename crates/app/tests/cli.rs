@@ -842,3 +842,100 @@ fn test_prj07_export_case_refuses_a_folder_that_is_not_empty() {
     );
     let _ = std::fs::remove_dir_all(case.parent().unwrap());
 }
+
+/// A finished case at angle of attack `alpha` (degrees) whose forceCoeffs object is in wind
+/// axes and whose last 60 samples hold `cl` and `cd`.
+fn polar_case(dir: &Path, alpha: f64, cl: f64, cd: f64) {
+    let a = alpha.to_radians();
+    std::fs::create_dir_all(dir.join("0")).unwrap();
+    std::fs::create_dir_all(dir.join("system")).unwrap();
+    std::fs::write(
+        dir.join("0/U"),
+        format!(
+            "internalField uniform ({} 0 {});\n",
+            40.0 * a.cos(),
+            40.0 * a.sin()
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("system/controlDict"),
+        format!(
+            "application simpleFoam;\nfunctions\n{{\n    forceCoeffs1\n    {{\n        type            forceCoeffs;\n        liftDir         ({} 0 {});\n        dragDir         ({} 0 {});\n        magUInf         40;\n        lRef            1;\n        Aref            1;\n        CofR            (0.25 0 0);\n    }}\n}}\n",
+            -a.sin(),
+            a.cos(),
+            a.cos(),
+            a.sin()
+        ),
+    )
+    .unwrap();
+    let out = dir.join("postProcessing/forceCoeffs1/0");
+    std::fs::create_dir_all(&out).unwrap();
+    let mut text = String::from("# Time Cm Cd Cl Cl(f) Cl(r)\n");
+    for i in 1..=60 {
+        text.push_str(&format!("{i}\t0\t{cd}\t{cl}\t0\t0\n"));
+    }
+    std::fs::write(out.join("forceCoeffs.dat"), text).unwrap();
+}
+
+/// ORN-C-005: `export-polar` on a folder of finished cases writes polar.csv, polar.json and the
+/// `[aero_cfd]` block AVIDES reads, prints one line per file, and exits 0.
+#[test]
+fn test_export_polar_writes_the_avides_files() {
+    let dir = unique_temp_dir("polar");
+    for alpha in [0.0, 2.0, 4.0, 6.0] {
+        let cl = 0.1 * alpha;
+        polar_case(
+            &dir.join(format!("a{alpha}")),
+            alpha,
+            cl,
+            0.02 + 0.05 * cl * cl,
+        );
+    }
+    let out = dir.join("polar-out");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args(["export-polar", dir.to_str().unwrap(), "--out"])
+        .arg(&out)
+        .assert()
+        .code(0)
+        .stdout("polar.csv\npolar.json\naero_cfd.toml\n");
+    let block: toml::Table = std::fs::read_to_string(out.join("aero_cfd.toml"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    let a = block["aero_cfd"].as_table().unwrap();
+    assert!((a["cd0"].as_float().unwrap() - 0.02).abs() < 1e-5);
+    assert!((a["k1"].as_float().unwrap() - 0.05).abs() < 1e-5);
+    let csv = std::fs::read_to_string(out.join("polar.csv")).unwrap();
+    assert_eq!(csv.lines().count(), 5);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ORN-C-005: a case that cannot be read fails the export with exit 1, names the case on stderr,
+/// and writes nothing.
+#[test]
+fn test_export_polar_unreadable_case_exits_1_and_writes_nothing() {
+    let dir = unique_temp_dir("polar-bad");
+    polar_case(&dir.join("good"), 2.0, 0.2, 0.02);
+    std::fs::create_dir_all(dir.join("bad/system")).unwrap();
+    std::fs::write(
+        dir.join("bad/system/controlDict"),
+        "application simpleFoam;\n",
+    )
+    .unwrap();
+    let out = dir.join("polar-out");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args(["export-polar"])
+        .arg(dir.join("good"))
+        .arg(dir.join("bad"))
+        .arg("--out")
+        .arg(&out)
+        .assert()
+        .code(1)
+        .stdout("")
+        .stderr(predicate::str::contains("case 'bad'"));
+    assert!(!out.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}

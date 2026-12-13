@@ -126,6 +126,24 @@ pub enum Command {
         /// The new folder to write the clean copy to.
         dest: std::path::PathBuf,
     },
+    /// ORN-C-005: export the CFD drag polar of a set of finished cases (one per angle of attack)
+    /// for AVIDES — `polar.csv`, `polar.json` (schema `orion-polar` 1.0) and `aero_cfd.toml`,
+    /// the `[aero_cfd]` table AVIDES sizes with. Format: docs/contracts/polar-format.md.
+    ///
+    /// Each case gives the mean wind-axis CL, CD and Cm of its last 50 forceCoeffs samples, at
+    /// the angle of attack of its 0/U freestream. A folder with no system/controlDict is taken
+    /// as a folder of cases (a sweep's variants folder) and each sub-folder that is a case is
+    /// read. Exit 0 when the files were written, 1 when a case cannot be read (nothing is
+    /// written), 2 for an invalid invocation. stdout gets one line per file written; stderr
+    /// gets warnings (unsettled cases, no fit).
+    ExportPolar {
+        /// The case folders, or one folder that holds them.
+        #[arg(required = true)]
+        cases: Vec<std::path::PathBuf>,
+        /// The folder to write the polar files to (created when missing).
+        #[arg(long, value_name = "DIR")]
+        out: std::path::PathBuf,
+    },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
     #[command(hide = true)]
@@ -330,6 +348,97 @@ pub fn export_case(case: &std::path::Path, dest: &std::path::Path) -> i32 {
             EXIT_OPERATIONAL_FAILURE
         }
     }
+}
+
+/// The case folders `paths` name: each path that is a case (has system/controlDict) itself, and
+/// for any other folder, its sub-folders that are cases, in name order.
+pub fn polar_case_dirs(paths: &[std::path::PathBuf]) -> Vec<std::path::PathBuf> {
+    let is_case = |p: &std::path::Path| p.join("system").join("controlDict").is_file();
+    let mut out = Vec::new();
+    for path in paths {
+        if is_case(path) {
+            out.push(path.clone());
+            continue;
+        }
+        let mut subs: Vec<_> = std::fs::read_dir(path)
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.path())
+                    .filter(|p| is_case(p))
+                    .collect()
+            })
+            .unwrap_or_default();
+        subs.sort();
+        if subs.is_empty() {
+            // Keep it so reading it reports what is missing.
+            out.push(path.clone());
+        }
+        out.extend(subs);
+    }
+    out
+}
+
+/// ORN-C-005: `orion export-polar` — see `Command::ExportPolar`.
+pub fn export_polar(cases: &[std::path::PathBuf], out: &std::path::Path) -> i32 {
+    use run_control::polar;
+    let dirs = polar_case_dirs(cases);
+    let mut points = Vec::with_capacity(dirs.len());
+    let mut failed = false;
+    for dir in &dirs {
+        match polar::read_case_point(dir) {
+            Ok(p) => points.push(p),
+            Err(e) => {
+                let name = dir
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                eprintln!("Error: case '{name}': {e}");
+                failed = true;
+            }
+        }
+    }
+    if failed {
+        eprintln!("No polar files were written. Fix or leave out the cases above and run again.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    let polar = polar::build_polar(points);
+    let version = env!("CARGO_PKG_VERSION");
+    let created = rfc3339(std::time::SystemTime::now());
+    let mut files = vec![
+        ("polar.csv", polar::polar_csv(&polar)),
+        ("polar.json", polar::polar_json(&polar, version, &created)),
+    ];
+    if let Some(text) = polar::aero_cfd_toml(&polar, version, &created) {
+        files.push(("aero_cfd.toml", text));
+    } else if let Some(fit) = polar.fit.filter(|f| !polar::avides_accepts(f)) {
+        eprintln!(
+            "Warning: the fitted polar (cd0 {:.5}, k1 {:.5}) is outside what AVIDES accepts \
+             (0 < cd0 < 1, 0 < k1 < 2); aero_cfd.toml was not written. Check the cases' \
+             reference area and the angles of attack.",
+            fit.cd0, fit.k1
+        );
+    }
+    for w in &polar.warnings {
+        eprintln!("Warning: {w}");
+    }
+    if let Err(e) = std::fs::create_dir_all(out) {
+        eprintln!("Error: could not create the output folder ({e}). Choose a writable folder.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    for (name, text) in &files {
+        if let Err(e) = project_store::atomic_write::atomic_write(&out.join(name), text.as_bytes())
+        {
+            eprintln!("Error: could not write {name} ({e}). Choose a writable folder.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+        println!("{name}");
+    }
+    tracing::info!(
+        "export-polar: {} cases, fit {}",
+        polar.points.len(),
+        if polar.fit.is_some() { "yes" } else { "no" }
+    );
+    EXIT_SUCCESS
 }
 
 /// TOR-01-wCJb3Tc: the one stdout line a case produces — `<case>: completed` or

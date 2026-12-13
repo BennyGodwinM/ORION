@@ -252,6 +252,7 @@ dependencies = [
  "serde_json",
  "single-instance",
  "stub-backend",
+ "toml 0.8.2",
  "tracing",
  "tracing-subscriber",
  "wgpu",
