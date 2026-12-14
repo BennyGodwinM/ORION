@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-14T01:17:54Z",
+ "generated": "2026-12-14T05:25:59Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "33a84c8",
+ "develop_sha": "a8d27aa",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 220,
-   "In progress": 87,
-   "Passing": 83
+   "Not started": 216,
+   "In progress": 88,
+   "Passing": 86
   },
   "families": {
    "ADV": {
@@ -4485,6 +4485,81 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 310,
+   "title": "docs(readme): refresh status and features (PRs 304-309)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/310",
+   "created": "2026-12-14T01:18:31Z",
+   "merged": "2026-12-14T01:19:03Z",
+   "closed": "2026-12-14T01:19:03Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 311,
+   "title": "PST-04 surface pressure force vs forces output",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/311",
+   "created": "2026-12-14T01:22:47Z",
+   "merged": "2026-12-14T01:22:51Z",
+   "closed": "2026-12-14T01:22:51Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 312,
+   "title": "MON-16 colour maps including a colour-blind-safe one",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/312",
+   "created": "2026-12-14T01:25:16Z",
+   "merged": "2026-12-14T01:25:20Z",
+   "closed": "2026-12-14T01:25:20Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 313,
+   "title": "PST-13 export results to VTK and cell values CSV",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/313",
+   "created": "2026-12-14T01:30:59Z",
+   "merged": "2026-12-14T01:31:03Z",
+   "closed": "2026-12-14T01:31:03Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 314,
+   "title": "MON-15 cut plane set by numbers that slices the field",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/314",
+   "created": "2026-12-14T03:26:06Z",
+   "merged": "2026-12-14T03:26:10Z",
+   "closed": "2026-12-14T03:26:11Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -6724,7 +6799,8 @@
   }
  },
  "commits": {
-  "2026-12-13": 99
+  "2026-12-13": 104,
+  "2026-12-14": 7
  },
  "annotations": [
   {
@@ -6772,7 +6848,7 @@
   {
    "title": "Advance ORION roadmap",
    "state": "working",
-   "updated": "2026-12-14T01:17:35Z"
+   "updated": "2026-12-14T05:25:40Z"
   },
   {
    "title": "Continue ORION roadmap (part 8)",
