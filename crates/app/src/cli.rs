@@ -144,6 +144,34 @@ pub enum Command {
         #[arg(long, value_name = "DIR")]
         out: std::path::PathBuf,
     },
+    /// PST-10: the frequency spectrum of a probe signal. Reads the case's probes output for
+    /// FIELD (every start-time folder, in time order), takes probe PROBE's values (a vector's
+    /// COMPONENT, or its magnitude), optionally from time FROM on (to leave out the start-up
+    /// transient), and writes OUT as `frequency_hz,amplitude` rows (one-sided amplitude in the
+    /// field's unit, Hann window, evenly resampled). stdout gets OUT's name, then
+    /// `peak_hz <f>` and `peak_amplitude <a>`.
+    ///
+    /// Exit 0 when OUT was written, 1 when the probes output is missing or too short (stderr
+    /// names the next action; nothing is written), 2 for an invalid invocation.
+    Spectrum {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// The probed field.
+        #[arg(long, default_value = "p")]
+        field: String,
+        /// The probe, counting from 0 in the order of the probes output.
+        #[arg(long, default_value_t = 0)]
+        probe: usize,
+        /// For a vector field: x, y, z or mag (the default).
+        #[arg(long, value_parser = ["x", "y", "z", "mag"])]
+        component: Option<String>,
+        /// Leave out samples before this time, seconds.
+        #[arg(long, value_name = "TIME")]
+        from: Option<f64>,
+        /// The CSV file to write.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+    },
     /// ADV-27 / MIL-11: export a finished case's surface pressure loads for a structural tool:
     /// OUT gets one row per wall face (`face,patch,x,y,z,ax,ay,az,p,fx,fy,fz`, SI units in the
     /// header comments) and `<stem>-sections.csv` next to it the sectional loads (N equal strips
@@ -521,6 +549,86 @@ fn make_parent_dir(out: &std::path::Path) -> Result<(), String> {
         }),
         None => Ok(()),
     }
+}
+
+/// What `orion spectrum` reads.
+pub struct SpectrumArgs<'a> {
+    pub field: &'a str,
+    pub probe: usize,
+    pub component: Option<&'a str>,
+    pub from: Option<f64>,
+}
+
+/// PST-10: `orion spectrum` — see `Command::Spectrum`.
+pub fn spectrum(case: &std::path::Path, out: &std::path::Path, args: &SpectrumArgs) -> i32 {
+    use post_processing::{probes, spectrum};
+    let fail = |e: String| {
+        eprintln!("Error: {e}. Nothing was written.");
+        EXIT_OPERATIONAL_FAILURE
+    };
+    let sets = probes::probe_sets(case, args.field);
+    let Some(set) = sets
+        .iter()
+        .find(|s| s.file_name().is_some_and(|n| n == "probes"))
+        .or(sets.first())
+    else {
+        return fail(format!(
+            "the case has no probes output for {}. Turn on probes in Case Setup and run the case",
+            args.field
+        ));
+    };
+    let history = match probes::read_probe_set(set, args.field) {
+        Ok(h) => h,
+        Err(e) => return fail(e),
+    };
+    let component = match args.component {
+        Some("x") => Some(0),
+        Some("y") => Some(1),
+        Some("z") => Some(2),
+        _ => None,
+    };
+    let Some(values) = history.signal(args.probe, component) else {
+        eprintln!(
+            "Error: the probes output has {} probes, so there is no probe {}. Choose --probe 0 to {}.",
+            history.probes.len(),
+            args.probe,
+            history.probes.len().saturating_sub(1)
+        );
+        return EXIT_INVALID_INVOCATION;
+    };
+    let from = args.from.unwrap_or(f64::NEG_INFINITY);
+    let (times, values): (Vec<f64>, Vec<f64>) = history
+        .times
+        .iter()
+        .zip(values)
+        .filter(|(t, _)| **t >= from)
+        .map(|(t, v)| (*t, v))
+        .unzip();
+    let s = match spectrum::amplitude_spectrum(&times, &values) {
+        Ok(s) => s,
+        Err(e) => return fail(e),
+    };
+    if let Err(e) = make_parent_dir(out) {
+        eprintln!("{e}");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    let name = out
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if let Err(e) = project_store::atomic_write::atomic_write(out, s.to_csv().as_bytes()) {
+        eprintln!("Error: could not write {name} ({e}). Choose a writable folder.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    println!("{name}");
+    println!("peak_hz {:e}", s.peak_hz);
+    println!("peak_amplitude {:e}", s.peak_amplitude);
+    tracing::info!(
+        "spectrum: {} samples, peak {:.6e} Hz",
+        times.len(),
+        s.peak_hz
+    );
+    EXIT_SUCCESS
 }
 
 /// ADV-27 / MIL-11: `orion export-loads` — see `Command::ExportLoads`.

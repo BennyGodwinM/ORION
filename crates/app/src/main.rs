@@ -42,6 +42,26 @@ fn main() {
             logging::init();
             std::process::exit(cli::export_alder(&case, &out, &loads, surface));
         }
+        Some(Command::Spectrum {
+            case,
+            field,
+            probe,
+            component,
+            from,
+            out,
+        }) => {
+            logging::init();
+            std::process::exit(cli::spectrum(
+                &case,
+                &out,
+                &cli::SpectrumArgs {
+                    field: &field,
+                    probe,
+                    component: component.as_deref(),
+                    from,
+                },
+            ));
+        }
         Some(Command::ExportLoads { case, out, loads }) => {
             logging::init();
             std::process::exit(cli::export_loads(&case, &out, &loads));

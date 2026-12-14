@@ -1677,3 +1677,95 @@ fn test_export_loads_exit_codes_and_messages() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// PST-10: `orion spectrum` on a probes output holding a 50 Hz test signal (two restarts'
+/// start-time folders, OpenFOAM's file layout) writes the spectrum CSV and reports a peak at
+/// 50 Hz within 1 percent; a missing probe exits 2 and a case without probes exits 1, each
+/// writing nothing.
+#[test]
+fn test_pst_10_spectrum_of_a_50_hz_probe_signal() {
+    let dir = unique_temp_dir("spectrum");
+    let set = dir.join("case/postProcessing/probes");
+    let header = "# Probe 0 (0.1 0 0)\n#     Probe 0\n#      Time\n";
+    // The second run restarted at 0.15 s and wrote 0.15 again: the overlap is read once.
+    for (start, range) in [("0", 0..200), ("0.15", 150..400)] {
+        let (mut p, mut u) = (header.to_string(), header.to_string());
+        for i in range {
+            let t = i as f64 * 1e-3;
+            let s = (2.0 * std::f64::consts::PI * 50.0 * t).sin();
+            p.push_str(&format!("{t:e} {}\n", 100.0 + 3.0 * s));
+            u.push_str(&format!("{t:e} ({s} 0 0)\n"));
+        }
+        std::fs::create_dir_all(set.join(start)).unwrap();
+        std::fs::write(set.join(start).join("p"), p).unwrap();
+        std::fs::write(set.join(start).join("U"), u).unwrap();
+    }
+    let case = dir.join("case");
+    let out = dir.join("out/spectrum.csv");
+    let assert = Command::cargo_bin("orion")
+        .unwrap()
+        .arg("spectrum")
+        .arg(&case)
+        .arg("--out")
+        .arg(&out)
+        .assert()
+        .code(0);
+    let stdout = String::from_utf8(assert.get_output().stdout.clone()).unwrap();
+    let mut lines = stdout.lines();
+    assert_eq!(lines.next(), Some("spectrum.csv"));
+    let peak: f64 = lines
+        .next()
+        .unwrap()
+        .strip_prefix("peak_hz ")
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((peak - 50.0).abs() / 50.0 < 0.01, "{peak}");
+    let amp: f64 = lines
+        .next()
+        .unwrap()
+        .strip_prefix("peak_amplitude ")
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(amp > 2.4 && amp < 3.15, "{amp}");
+    let csv = std::fs::read_to_string(&out).unwrap();
+    assert!(csv.starts_with("frequency_hz,amplitude\n"));
+    // The vector field's x component carries the same tone.
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args([
+            "spectrum",
+            case.to_str().unwrap(),
+            "--field",
+            "U",
+            "--component",
+            "x",
+        ])
+        .arg("--out")
+        .arg(dir.join("out/ux.csv"))
+        .assert()
+        .code(0)
+        .stdout(predicates::str::contains("peak_hz 4.99"));
+    // No probe 3: exit 2; no probes output: exit 1; nothing written either way.
+    let missing = dir.join("out/missing.csv");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args(["spectrum", case.to_str().unwrap(), "--probe", "3", "--out"])
+        .arg(&missing)
+        .assert()
+        .code(2)
+        .stderr(predicates::str::contains("Choose --probe 0 to 0"));
+    std::fs::create_dir_all(dir.join("empty")).unwrap();
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("spectrum")
+        .arg(dir.join("empty"))
+        .arg("--out")
+        .arg(&missing)
+        .assert()
+        .code(1)
+        .stderr(predicates::str::contains("Turn on probes in Case Setup"));
+    assert!(!missing.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
