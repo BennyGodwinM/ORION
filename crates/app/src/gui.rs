@@ -886,6 +886,8 @@ struct OrionApp {
     study_csv_open_dialog: ReportPathPicker,
     /// PST-05: the native Save dialog for a Plot Over Line CSV.
     line_csv_dialog: ReportPathPicker,
+    vtk_save_dialog: ReportPathPicker,
+    cell_csv_dialog: ReportPathPicker,
     /// INT-06: the native Save / Open dialogs for a case setup text file.
     setup_file_save_dialog: ReportPathPicker,
     setup_file_open_dialog: ReportPathPicker,
@@ -1011,6 +1013,24 @@ fn save_report_dialog(default_name: &str) -> Option<PathBuf> {
 fn save_line_csv_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
         .set_title("Export line")
+        .set_file_name(default_name)
+        .add_filter("CSV (comma-separated values)", &["csv"])
+        .save_file()
+}
+
+/// PST-13: the native Save dialog for the VTK export, filtered to `.vtu`.
+fn save_vtk_dialog(default_name: &str) -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .set_title("Export VTK")
+        .set_file_name(default_name)
+        .add_filter("VTK unstructured grid (ParaView)", &["vtu"])
+        .save_file()
+}
+
+/// PST-13: the native Save dialog for the cell values CSV.
+fn save_cell_values_csv_dialog(default_name: &str) -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .set_title("Export cell values")
         .set_file_name(default_name)
         .add_filter("CSV (comma-separated values)", &["csv"])
         .save_file()
@@ -1361,6 +1381,8 @@ impl OrionApp {
             study_csv_dialog: Box::new(save_cases_csv_dialog),
             study_csv_open_dialog: Box::new(open_study_csv_dialog),
             line_csv_dialog: Box::new(save_line_csv_dialog),
+            vtk_save_dialog: Box::new(save_vtk_dialog),
+            cell_csv_dialog: Box::new(save_cell_values_csv_dialog),
             setup_file_save_dialog: Box::new(|name| setup_file_dialog(name, true)),
             setup_file_open_dialog: Box::new(|name| setup_file_dialog(name, false)),
             marking: Default::default(),
@@ -5862,6 +5884,19 @@ impl OrionApp {
                 if std::mem::take(&mut self.post_processing.line_export_request) {
                     if let Some(path) = (self.line_csv_dialog)("line.csv") {
                         self.post_processing.export_line_to(&path);
+                    }
+                }
+                // PST-13: Export VTK… / Export cell values (CSV)… ask where to save.
+                if std::mem::take(&mut self.post_processing.vtk_export_request) {
+                    let name = format!("{}.vtu", self.post_processing.case_name);
+                    if let Some(path) = (self.vtk_save_dialog)(&name) {
+                        self.post_processing.export_vtk_to(&path);
+                    }
+                }
+                if std::mem::take(&mut self.post_processing.cell_csv_export_request) {
+                    let name = format!("{}-cells.csv", self.post_processing.case_name);
+                    if let Some(path) = (self.cell_csv_dialog)(&name) {
+                        self.post_processing.export_cell_values_to(&path);
                     }
                 }
             }

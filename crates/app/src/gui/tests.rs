@@ -5759,6 +5759,49 @@ fn test_pst_04_surface_pressure_force_per_wall_patch_beside_the_forces_output() 
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-13: Post-Processing offers Export VTK… and Export cell values (CSV)… beside the
+/// report export; each asks where to save and writes a file with the case's cell count.
+#[test]
+fn test_pst_13_export_vtk_and_cell_values_buttons_write_the_cases_cells() {
+    use crate::screens::post_processing::{CELL_CSV_EXPORT_LABEL, VTK_EXPORT_LABEL};
+    let (dir, case_dir, mut app, ctx) = s05_app("pst13");
+    write_reference_case(&case_dir);
+    let output = open_s05(&ctx, &mut app, &[VTK_EXPORT_LABEL, CELL_CSV_EXPORT_LABEL]);
+    assert!(painted(&output, VTK_EXPORT_LABEL));
+    assert!(painted(&output, CELL_CSV_EXPORT_LABEL));
+    let cells = fixtures::cell_centres().len();
+
+    let vtu = dir.join("out.vtu");
+    let csv = dir.join("out.csv");
+    let (v, c) = (vtu.clone(), csv.clone());
+    app.vtk_save_dialog = Box::new(move |_| Some(v.clone()));
+    app.cell_csv_dialog = Box::new(move |_| Some(c.clone()));
+
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, VTK_EXPORT_LABEL);
+    let text = std::fs::read_to_string(&vtu).expect("the VTK file was written");
+    assert!(
+        text.contains(&format!("NumberOfCells=\"{cells}\"")),
+        "{text:.300}"
+    );
+    assert!(text.contains("Name=\"p\""));
+    let shown = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &[&format!("Exported {cells} cells to out.vtu.")],
+    );
+    assert!(painted(
+        &shown,
+        &format!("Exported {cells} cells to out.vtu.")
+    ));
+
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, CELL_CSV_EXPORT_LABEL);
+    let rows = std::fs::read_to_string(&csv).expect("the CSV file was written");
+    assert_eq!(rows.lines().count(), cells + 1);
+    assert!(rows.starts_with("cell,x,y,z,"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// MON-18: the Populated state draws a colour bar titled with the variable and its unit.
 #[test]
 fn test_mon_18_post_processing_shows_a_colour_bar_with_name_and_unit() {
