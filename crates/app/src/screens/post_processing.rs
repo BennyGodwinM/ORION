@@ -63,6 +63,9 @@ pub const FORCE_BREAKDOWN_TITLE: &str = "Force Breakdown";
 pub const LINE_PLOT_TITLE: &str = "Plot Over Line";
 pub const LINE_PLOT_BUTTON: &str = "Plot";
 pub const LINE_EXPORT_LABEL: &str = "Export line (CSV)…";
+/// PST-13: export the mesh and the shown time's cell fields to VTK, and the cell values to CSV.
+pub const VTK_EXPORT_LABEL: &str = "Export VTK…";
+pub const CELL_CSV_EXPORT_LABEL: &str = "Export cell values (CSV)…";
 pub const LINE_PLOT_EMPTY: &str =
     "Enter a start and an end point, choose a variable, then press Plot.";
 
@@ -439,6 +442,12 @@ pub struct PostProcessing {
     pub line_samples: Option<Result<Vec<line_plot::LineSample>, String>>,
     /// PST-05: Export line (CSV)… was pressed (the app asks where to save).
     pub line_export_request: bool,
+    /// PST-13: "Export VTK…" / "Export cell values (CSV)…" was clicked; the app asks where to
+    /// save, then calls `export_vtk_to` / `export_cell_values_to`.
+    pub vtk_export_request: bool,
+    pub cell_csv_export_request: bool,
+    /// PST-13: the outcome of the last VTK or cell-values export, shown beside the buttons.
+    pub data_export_note: Option<Result<String, String>>,
     pub line_note: Option<Result<String, String>>,
     /// `derived_fields::resolved_axes` of the loaded mesh, for point reconstruction.
     resolved_axes: [bool; 3],
@@ -512,6 +521,9 @@ impl Default for PostProcessing {
             line: LinePlotInputs::default(),
             line_samples: None,
             line_export_request: false,
+            vtk_export_request: false,
+            cell_csv_export_request: false,
+            data_export_note: None,
             line_note: None,
             resolved_axes: [false; 3],
             bounds: None,
@@ -2164,6 +2176,12 @@ impl PostProcessing {
             if ui.button(PICK_CENTRE_LABEL).clicked() {
                 self.pick_plane_centre();
             }
+            if ui.button(VTK_EXPORT_LABEL).clicked() {
+                self.vtk_export_request = true;
+            }
+            if ui.button(CELL_CSV_EXPORT_LABEL).clicked() {
+                self.cell_csv_export_request = true;
+            }
             if ui.button(RELOAD_LABEL).clicked() {
                 action.reload = true;
             }
@@ -2179,6 +2197,15 @@ impl PostProcessing {
         }
         if let Some(status) = &self.report_status {
             ui.label(status);
+        }
+        match &self.data_export_note {
+            Some(Ok(note)) => {
+                ui.label(note.as_str());
+            }
+            Some(Err(e)) => {
+                ui.colored_label(ui.visuals().error_fg_color, e.as_str());
+            }
+            None => {}
         }
         if let Some(banner) = self.report_banner.clone() {
             if ui
@@ -2326,6 +2353,45 @@ impl PostProcessing {
                 )),
             },
         );
+    }
+
+    /// PST-13: writes the mesh and the shown time's cell fields to `path` as a VTK `.vtu`.
+    pub fn export_vtk_to(&mut self, path: &Path) {
+        let name = Self::export_name(path);
+        self.data_export_note = Some(match &self.fields {
+            None => Err("Load a case first, then export again.".to_string()),
+            Some(fields) => post_processing::vtk_export::export_vtk(&self.case_dir, fields, path)
+                .map(|cells| format!("Exported {cells} cells to {name}.")),
+        });
+        self.log_export("VTK", &self.data_export_note);
+    }
+
+    /// PST-13: writes one row per cell (centre and every field) to `path` as CSV.
+    pub fn export_cell_values_to(&mut self, path: &Path) {
+        let name = Self::export_name(path);
+        self.data_export_note = Some(match (&self.poly_mesh, &self.fields) {
+            (Some(mesh), Some(fields)) => {
+                post_processing::vtk_export::export_cell_values(mesh, fields, path)
+                    .map(|cells| format!("Exported {cells} cells to {name}."))
+            }
+            _ => Err("Load a case first, then export again.".to_string()),
+        });
+        self.log_export("cell values", &self.data_export_note);
+    }
+
+    fn export_name(path: &Path) -> String {
+        path.file_name().map_or_else(
+            || "the file".to_string(),
+            |n| n.to_string_lossy().into_owned(),
+        )
+    }
+
+    fn log_export(&self, what: &str, note: &Option<Result<String, String>>) {
+        match note {
+            Some(Ok(_)) => tracing::info!("post-processing: {what} export written"),
+            Some(Err(e)) => tracing::error!("post-processing: {what} export failed: {e}"),
+            None => {}
+        }
     }
 
     /// PST-05: the Plot Over Line section: start and end points, number of points, variable,
