@@ -676,6 +676,8 @@ struct OrionApp {
     /// MSH-41: the Mesh Workspace's mesh statistics section.
     mesh_statistics: crate::screens::mesh_statistics::MeshStatistics,
     post_viewport: MeshViewport,
+    /// MON-13: the live field view on Run & Monitoring.
+    live_view: crate::screens::post_processing::LiveFieldView,
     show_about: bool,
     /// The About dialog has had its first frame (it takes focus once, when it opens).
     about_focused: bool,
@@ -1285,6 +1287,7 @@ impl OrionApp {
             mesh_query: None,
             mesh_statistics: Default::default(),
             post_viewport: MeshViewport::new(),
+            live_view: Default::default(),
             show_about: false,
             about_focused: false,
             undo: project_store::undo::UndoStack::new(),
@@ -3774,7 +3777,7 @@ impl OrionApp {
                             } else if active_tab == 2 {
                                 app.render_case_setup_wizard(ui);
                             } else if active_tab == 3 {
-                                app.render_run_monitoring(ui);
+                                app.render_run_monitoring(ui, wgpu_render_state);
                             } else if active_tab == 4 {
                                 app.render_post_processing(ui, wgpu_render_state);
                             } else {
@@ -5259,7 +5262,11 @@ impl OrionApp {
     /// TOR-04-5XAwmFI / TOR-08-HqCeiax: the Run & Monitoring screen's Empty/Loading/Error/
     /// Populated states, with the Run History (and its Lock/Re-run/Delete controls) on the
     /// Empty and Populated states. The tab itself is gated behind `self.case_setup.solved`.
-    fn render_run_monitoring(&mut self, ui: &mut egui::Ui) {
+    fn render_run_monitoring(
+        &mut self,
+        ui: &mut egui::Ui,
+        render_state: Option<&egui_wgpu::RenderState>,
+    ) {
         let mut history_action = None;
         // REL-16: the stored times shown are those of the open project's case.
         self.run_monitoring.project_case_dir = Some(self.mesh.case_dir.clone());
@@ -5339,6 +5346,7 @@ impl OrionApp {
                 if action.run_clicked && !self.run_monitoring.process_unconfirmed() {
                     self.start_solver_run();
                 }
+                self.render_live_field_view(ui, render_state);
                 history_action = Some(self.run_monitoring.render_run_history(ui));
             }
         }
@@ -5364,6 +5372,31 @@ impl OrionApp {
                 }
             }
         }
+    }
+
+    /// MON-13: the folded "Live field view" under the run's plots: the fields of the latest time
+    /// directory, following the solver while it runs and showing the final time after it ends.
+    fn render_live_field_view(
+        &mut self,
+        ui: &mut egui::Ui,
+        render_state: Option<&egui_wgpu::RenderState>,
+    ) {
+        let now = self.now();
+        let running = self.run_monitoring.is_running();
+        let case_dir = self.run_monitoring.case_dir.clone();
+        let (_, case_name) = self.project_dir_and_name();
+        let live = &mut self.live_view;
+        egui::CollapsingHeader::new("Live field view")
+            .id_source("live_field_view")
+            .default_open(false)
+            .show(ui, |ui| {
+                live.tick(&case_dir, &case_name, now);
+                live.render(ui, render_state, now);
+                if running || live.screen.loading_time().is_some() {
+                    ui.ctx()
+                        .request_repaint_after(crate::screens::post_processing::LIVE_POLL_INTERVAL);
+                }
+            });
     }
 
     /// PRJ-08: the project tree: the geometry (patches, refinement boxes), the mesh, the case

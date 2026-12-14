@@ -32,6 +32,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
+mod live;
+pub use live::{LiveFieldView, LIVE_POLL_INTERVAL};
+
 /// TOR-05-QgkX7gX: the Empty state's text and its link to Run & Monitoring (S-04).
 pub const EMPTY_TEXT: &str = "No converged run to inspect yet.";
 pub const GO_TO_RUN_LINK: &str = "Go to Run & Monitor";
@@ -645,6 +648,11 @@ pub struct PostProcessing {
     pub report_status: Option<String>,
     pub report_banner: Option<ErrorBanner>,
     job: Option<LoadJob>,
+    /// MON-13: a failed time step leaves the shown time up (the live view retries) instead of
+    /// turning the screen to Error.
+    keep_view_on_error: bool,
+    /// MON-13: the last time step failed and was kept out (`keep_view_on_error`).
+    step_failed: bool,
     pub loader: CaseLoader,
     /// RUN-02 "post only": the reconstruct started from the banner's "Reconstruct results",
     /// with when it started (for the Loading state's elapsed time and Cancel).
@@ -719,6 +727,8 @@ impl Default for PostProcessing {
             report_status: None,
             report_banner: None,
             job: None,
+            keep_view_on_error: false,
+            step_failed: false,
             loader: Arc::new(case_loader::load_case_at),
             reconstruct: None,
 
@@ -1174,7 +1184,7 @@ impl PostProcessing {
         match job.rx.try_recv() {
             Ok(result) => {
                 let step = self.job.take().and_then(|j| j.time_step).is_some();
-                self.apply_load(result, step);
+                self.finish_load(result, step);
             }
             Err(mpsc::TryRecvError::Empty) => {}
             Err(mpsc::TryRecvError::Disconnected) => {
@@ -1199,8 +1209,21 @@ impl PostProcessing {
                 .rx
                 .recv_timeout(Duration::from_secs(30))
                 .expect("the case loader never delivered");
-            self.apply_load(result, job.time_step.is_some());
+            self.finish_load(result, job.time_step.is_some());
         }
+    }
+
+    /// Applies a finished load; a failed time step is kept out when `keep_view_on_error` and
+    /// the Populated view is up (MON-13: the solver may still be writing that time).
+    fn finish_load(&mut self, result: Result<LoadedCase, CaseLoadError>, step: bool) {
+        if step && self.keep_view_on_error && self.state == ScreenState::Populated {
+            if let Err(e) = &result {
+                tracing::info!("post-processing: a time step could not be read yet: {e:?}");
+                self.step_failed = true;
+                return;
+            }
+        }
+        self.apply_load(result, step);
     }
 
     /// UX Baseline "Progress feedback": Cancel on a load that has run 10 s or more.
@@ -2529,6 +2552,76 @@ impl PostProcessing {
         }
     }
 
+    /// The field view proper: colour field and range, the viewport (boundary surface and cut
+    /// plane, click to pick), colour bar, legend and the cut plane's inputs. Shared by the
+    /// Post-Processing screen and the Run & Monitoring live field view (MON-13).
+    pub fn render_field_view(
+        &mut self,
+        ui: &mut egui::Ui,
+        viewport: &mut MeshViewport,
+        render_state: Option<&egui_wgpu::RenderState>,
+    ) {
+        let mut color_field = self.color_field.clone();
+        let selected_text = self
+            .view
+            .field_choices
+            .iter()
+            .find(|(n, _)| *n == color_field)
+            .map(|(_, shown)| shown.clone())
+            .unwrap_or_else(|| color_field.clone());
+        egui::ComboBox::from_label("Colour by")
+            .selected_text(selected_text)
+            .show_ui(ui, |ui| {
+                for (name, shown) in &self.view.field_choices {
+                    crate::widgets::selectable::selectable_value(
+                        ui,
+                        &mut color_field,
+                        name.clone(),
+                        shown,
+                    );
+                }
+            });
+        if color_field != self.color_field {
+            self.color_field = color_field;
+            self.mesh_dirty = true;
+            self.refresh_view();
+        }
+        if let Some(note) = &self.view.unlisted_note {
+            ui.label(note);
+        }
+        self.render_colour_range(ui);
+
+        let response = viewport.ui_with_response(ui, render_state);
+        let rect = response.rect;
+        self.viewport_rect = Some(rect);
+        if response.clicked() && self.cut_plane.is_some() {
+            match response.interact_pointer_pos() {
+                Some(pos) => {
+                    let (origin, direction) = viewport.screen_to_ray(pos, rect);
+                    self.pick_on_ray(origin, direction);
+                }
+                // Keyboard activation (Enter/Space on the focused viewport) has no pointer.
+                None => self.pick_plane_centre(),
+            }
+        }
+        self.draw_viewport_overlay(ui, viewport, rect);
+        if let Some(bar) = &self.view.colour_bar {
+            Self::render_colour_bar(ui, bar, self.colour_map);
+        }
+        if let Some(legend) = &self.view.legend {
+            ui.label(legend);
+        }
+        if let Some(text) = self.cut_plane_text() {
+            ui.label(format!("Cut plane: {text}"));
+        }
+        if self.cut_plane.is_some() {
+            self.render_plane_inputs(ui);
+        }
+        if let Some(line) = &self.view.slice_line {
+            ui.label(line);
+        }
+    }
+
     /// TOR-05-jOrfkkV / TOR-05-z7SkUGs / TOR-05-7Bqk6Wh: the Populated state — actions, run
     /// line, the coloured mesh with its cut plane and pick, the point readout, the field
     /// summary, the report preview, the derived-field selector, and the Force Breakdown.
@@ -2601,65 +2694,7 @@ impl PostProcessing {
             }
         }
 
-        let mut color_field = self.color_field.clone();
-        let selected_text = self
-            .view
-            .field_choices
-            .iter()
-            .find(|(n, _)| *n == color_field)
-            .map(|(_, shown)| shown.clone())
-            .unwrap_or_else(|| color_field.clone());
-        egui::ComboBox::from_label("Colour by")
-            .selected_text(selected_text)
-            .show_ui(ui, |ui| {
-                for (name, shown) in &self.view.field_choices {
-                    crate::widgets::selectable::selectable_value(
-                        ui,
-                        &mut color_field,
-                        name.clone(),
-                        shown,
-                    );
-                }
-            });
-        if color_field != self.color_field {
-            self.color_field = color_field;
-            self.mesh_dirty = true;
-            self.refresh_view();
-        }
-        if let Some(note) = &self.view.unlisted_note {
-            ui.label(note);
-        }
-        self.render_colour_range(ui);
-
-        let response = viewport.ui_with_response(ui, render_state);
-        let rect = response.rect;
-        self.viewport_rect = Some(rect);
-        if response.clicked() && self.cut_plane.is_some() {
-            match response.interact_pointer_pos() {
-                Some(pos) => {
-                    let (origin, direction) = viewport.screen_to_ray(pos, rect);
-                    self.pick_on_ray(origin, direction);
-                }
-                // Keyboard activation (Enter/Space on the focused viewport) has no pointer.
-                None => self.pick_plane_centre(),
-            }
-        }
-        self.draw_viewport_overlay(ui, viewport, rect);
-        if let Some(bar) = &self.view.colour_bar {
-            Self::render_colour_bar(ui, bar, self.colour_map);
-        }
-        if let Some(legend) = &self.view.legend {
-            ui.label(legend);
-        }
-        if let Some(text) = self.cut_plane_text() {
-            ui.label(format!("Cut plane: {text}"));
-        }
-        if self.cut_plane.is_some() {
-            self.render_plane_inputs(ui);
-        }
-        if let Some(line) = &self.view.slice_line {
-            ui.label(line);
-        }
+        self.render_field_view(ui, viewport, render_state);
 
         ui.label(PICK_HINT);
         if let Some(message) = &self.pick_message {
@@ -4781,6 +4816,172 @@ mod tests {
         screen.toggle_play(t0);
         assert!(!screen.playing);
         let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// MON-13: a grid case whose only result time is `time` (linear p).
+    fn live_case(label: &str, time: &str) -> PathBuf {
+        let case_dir = two_time_case(label);
+        std::fs::remove_dir_all(case_dir.join("500")).unwrap();
+        std::fs::rename(case_dir.join("1000"), case_dir.join(time)).unwrap();
+        case_dir
+    }
+
+    /// MON-13: the solver writes time `time` (every cell's p = `p`) into `case_dir`.
+    fn write_live_time(case_dir: &Path, time: &str, p: f64) -> PathBuf {
+        let other = unique_dir("live-writer");
+        fixtures::write_grid_case(&other, "simpleFoam", KINEMATIC, |_| p, linear_u);
+        std::fs::rename(other.join("1000"), case_dir.join(time)).unwrap();
+        let _ = std::fs::remove_dir_all(&other);
+        case_dir.join(time)
+    }
+
+    /// One frame of the live view at `at`, with any background load waited for.
+    fn live_frame(view: &mut LiveFieldView, case_dir: &Path, at: Instant) {
+        view.tick(case_dir, "case", at);
+        view.screen.wait_for_load();
+        view.tick(case_dir, "case", at);
+    }
+
+    /// MON-13: a time directory written while the live view is open is shown within 5 s (on an
+    /// injected clock), and the latest-time line says so.
+    #[test]
+    fn test_mon_13_new_time_directory_is_shown_within_five_seconds() {
+        let case_dir = live_case("mon13-new", "500");
+        let mut view = LiveFieldView::default();
+        let t0 = Instant::now();
+        live_frame(&mut view, &case_dir, t0);
+        live_frame(&mut view, &case_dir, t0 + Duration::from_secs(1));
+        assert_eq!(view.shown_time(), Some("500"));
+        assert_eq!(
+            view.time_line().unwrap(),
+            "Showing time 500 (latest written: 500)"
+        );
+
+        let written = Duration::from_millis(1500);
+        write_live_time(&case_dir, "1000", 7.0);
+        let mut shown_at = None;
+        for step in 2..=12 {
+            let at = t0 + Duration::from_millis(500 * step);
+            live_frame(&mut view, &case_dir, at);
+            if view.shown_time() == Some("1000") {
+                shown_at = Some(at);
+                break;
+            }
+        }
+        let shown_at = shown_at.expect("the new time was never shown");
+        assert!(shown_at - (t0 + written) <= Duration::from_secs(5));
+        let p = view.screen.cell_magnitudes("p").unwrap();
+        assert!(p.iter().all(|v| (*v - 7.0).abs() < 1e-12), "{p:?}");
+        assert_eq!(
+            view.time_line().unwrap(),
+            "Showing time 1000 (latest written: 1000)"
+        );
+        assert!(view.note.is_none());
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// MON-13 / risk register: a truncated field file in the newest time leaves the previous
+    /// time up with a quiet note; once the file is complete the time loads.
+    #[test]
+    fn test_mon_13_truncated_field_keeps_previous_time_until_complete() {
+        let case_dir = live_case("mon13-partial", "500");
+        let mut view = LiveFieldView::default();
+        let t0 = Instant::now();
+        live_frame(&mut view, &case_dir, t0);
+        live_frame(&mut view, &case_dir, t0 + Duration::from_secs(1));
+        assert_eq!(view.shown_time(), Some("500"));
+
+        let dir = write_live_time(&case_dir, "1000", 7.0);
+        let full = std::fs::read_to_string(dir.join("p")).unwrap();
+        std::fs::write(dir.join("p"), &full[..full.len() / 2]).unwrap();
+        for s in 2..=5 {
+            live_frame(&mut view, &case_dir, t0 + Duration::from_secs(s));
+        }
+        assert_eq!(view.shown_time(), Some("500"), "the previous time stays");
+        assert_eq!(view.screen.state, ScreenState::Populated);
+        assert_eq!(
+            view.note.as_deref(),
+            Some("Time 1000 is still being written; showing time 500.")
+        );
+
+        std::fs::write(dir.join("p"), &full).unwrap();
+        for s in 6..=9 {
+            live_frame(&mut view, &case_dir, t0 + Duration::from_secs(s));
+        }
+        assert_eq!(view.shown_time(), Some("1000"));
+        assert!(view.note.is_none());
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// MON-13: the colour field and the cut plane are kept across the time change.
+    #[test]
+    fn test_mon_13_cut_plane_and_colour_settings_survive_the_time_change() {
+        let case_dir = live_case("mon13-plane", "500");
+        let mut view = LiveFieldView::default();
+        let t0 = Instant::now();
+        live_frame(&mut view, &case_dir, t0);
+        live_frame(&mut view, &case_dir, t0 + Duration::from_secs(1));
+        view.screen.add_cut_plane();
+        view.screen.color_field = "U".to_string();
+        let plane = view.screen.cut_plane;
+        assert!(plane.is_some());
+
+        write_live_time(&case_dir, "1000", 7.0);
+        for s in 2..=5 {
+            live_frame(&mut view, &case_dir, t0 + Duration::from_secs(s));
+        }
+        assert_eq!(view.shown_time(), Some("1000"));
+        assert_eq!(view.screen.cut_plane, plane);
+        assert_eq!(view.screen.color_field, "U");
+        assert!(view.screen.slice_line().is_some());
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// MON-13: with Follow off a new time does not change the shown time; the time slider
+    /// still works, and Follow on catches up.
+    #[test]
+    fn test_mon_13_follow_off_keeps_the_shown_time() {
+        let case_dir = live_case("mon13-nofollow", "500");
+        let mut view = LiveFieldView::default();
+        let t0 = Instant::now();
+        live_frame(&mut view, &case_dir, t0);
+        live_frame(&mut view, &case_dir, t0 + Duration::from_secs(1));
+        view.follow = false;
+        write_live_time(&case_dir, "1000", 7.0);
+        for s in 2..=6 {
+            live_frame(&mut view, &case_dir, t0 + Duration::from_secs(s));
+        }
+        assert_eq!(view.shown_time(), Some("500"));
+        assert_eq!(view.latest.as_deref(), Some("1000"));
+        assert_eq!(
+            view.time_line().unwrap(),
+            "Showing time 500 (latest written: 1000)"
+        );
+        view.screen.select_time(1, t0 + Duration::from_secs(7));
+        view.screen.wait_for_load();
+        assert_eq!(view.screen.time_name, "1000");
+        view.screen.select_time(0, t0 + Duration::from_secs(7));
+        view.screen.wait_for_load();
+        view.follow = true;
+        for s in 8..=11 {
+            live_frame(&mut view, &case_dir, t0 + Duration::from_secs(s));
+        }
+        assert_eq!(view.shown_time(), Some("1000"));
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// MON-13: between polls a frame reads nothing from the case folder.
+    #[test]
+    fn test_mon_13_frames_between_polls_do_no_file_io() {
+        let case_dir = live_case("mon13-noio", "500");
+        let mut view = LiveFieldView::default();
+        let t0 = Instant::now();
+        live_frame(&mut view, &case_dir, t0);
+        let _ = std::fs::remove_dir_all(&case_dir);
+        view.tick(&case_dir, "case", t0 + Duration::from_millis(500));
+        assert_eq!(view.latest.as_deref(), Some("500"), "no poll yet");
+        view.tick(&case_dir, "case", t0 + Duration::from_millis(1100));
+        assert_eq!(view.latest, None, "the poll saw the empty folder");
     }
 
     /// PST-02: a time removed from disk after the slider listed it is a named error whose
