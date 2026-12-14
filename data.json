@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-14T17:25:54Z",
+ "generated": "2026-12-14T21:25:52Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "d9c63c2",
+ "develop_sha": "95b270b",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 213,
-   "In progress": 89,
-   "Passing": 88
+   "Not started": 211,
+   "In progress": 90,
+   "Passing": 89
   },
   "families": {
    "ADV": {
@@ -4770,6 +4770,36 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 329,
+   "title": "docs: README status refresh (9:25 AM PT, 14 Dec)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/329",
+   "created": "2026-12-14T17:26:07Z",
+   "merged": "2026-12-14T17:26:12Z",
+   "closed": "2026-12-14T17:26:12Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 330,
+   "title": "PST-10: frequency spectra of probe signals (orion spectrum)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/330",
+   "created": "2026-12-14T17:32:11Z",
+   "merged": "2026-12-14T17:32:16Z",
+   "closed": "2026-12-14T17:32:16Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -7010,7 +7040,7 @@
  },
  "commits": {
   "2026-12-13": 84,
-  "2026-12-14": 27
+  "2026-12-14": 31
  },
  "annotations": [
   {
@@ -7058,7 +7088,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-14T17:25:37Z"
+   "updated": "2026-12-14T21:25:34Z"
   },
   {
    "title": "Advance ORION roadmap",
