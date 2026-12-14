@@ -66,7 +66,10 @@ pub fn inflow_turbulence(inputs: &PhysicalInputs) -> InflowTurbulence {
 ///
 /// A killed or crashed run restarts from its newest written time, so it loses at most
 /// `write_interval` iterations. The interval is a twentieth of the run (so a restart point is
-/// never far behind), between 1 and 100 iterations. `purge_write` keeps only that many newest
+/// never far behind), between 1 and 100 iterations, lowered to the nearest whole divisor of
+/// the run: OpenFOAM writes only on multiples of the interval and does not write the final
+/// iteration otherwise (v2406, endTime 61 and writeInterval 20 leaves times 20, 40 and 60 on
+/// disk), so the final results would be lost. `purge_write` keeps only that many newest
 /// written times (OpenFOAM never purges the initial `0` time), so the results on disk stay
 /// bounded however long the run is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,8 +85,13 @@ impl RestartWritePolicy {
     pub const KEPT_TIMES: u32 = 5;
 
     pub fn for_iterations(iterations: u64) -> Self {
+        let target = (iterations / 20).clamp(1, Self::MAX_WRITE_INTERVAL);
+        let write_interval = (1..=target)
+            .rev()
+            .find(|d| iterations.is_multiple_of(*d))
+            .unwrap_or(1);
         Self {
-            write_interval: (iterations / 20).clamp(1, Self::MAX_WRITE_INTERVAL),
+            write_interval,
             purge_write: Self::KEPT_TIMES,
         }
     }
@@ -2992,12 +3000,14 @@ mod tests {
     /// the run.
     #[test]
     fn test_rel_12_restart_loses_at_most_one_write_interval() {
-        for iterations in [1, 10, 200, 1000, 2000, 2500, 100_000] {
+        for iterations in [1, 10, 61, 200, 997, 1000, 1234, 2000, 2500, 100_000] {
             let policy = RestartWritePolicy::for_iterations(iterations);
             assert!(policy.write_interval >= 1);
             assert!(policy.write_interval <= RestartWritePolicy::MAX_WRITE_INTERVAL);
             assert!(policy.write_interval <= iterations.max(20) / 20);
             assert_eq!(policy.purge_write, 5);
+            // The final iteration is always a written time.
+            assert!(iterations.is_multiple_of(policy.write_interval), "{iterations}");
             for killed_at in 0..=iterations.min(5000) {
                 let latest = policy.latest_written(killed_at);
                 assert!(latest <= killed_at);
@@ -3008,6 +3018,12 @@ mod tests {
             }
         }
         assert_eq!(RestartWritePolicy::for_iterations(1000).write_interval, 50);
+        // 61 iterations: a twentieth is 3, which does not divide 61; 1 does.
+        assert_eq!(RestartWritePolicy::for_iterations(61).write_interval, 1);
+        // 1234 = 2 x 617: a twentieth is 61, lowered to 2.
+        assert_eq!(RestartWritePolicy::for_iterations(1234).write_interval, 2);
+        assert_eq!(RestartWritePolicy::for_iterations(2500).write_interval, 100);
+        assert_eq!(RestartWritePolicy::for_iterations(1500).write_interval, 75);
     }
 
     /// PHY-07 / PHY-16: an out-of-range control blocks the write and names the field and fix.
