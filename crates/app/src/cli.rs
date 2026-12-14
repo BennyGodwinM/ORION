@@ -144,14 +144,41 @@ pub enum Command {
         #[arg(long, value_name = "DIR")]
         out: std::path::PathBuf,
     },
+    /// ADV-27 / MIL-11: export a finished case's surface pressure loads for a structural tool:
+    /// OUT gets one row per wall face (`face,patch,x,y,z,ax,ay,az,p,fx,fy,fz`, SI units in the
+    /// header comments) and `<stem>-sections.csv` next to it the sectional loads (N equal strips
+    /// along a span or body axis: force, moment, normal force per metre), both headed by the
+    /// load-case label and the flight condition. Loads are pressure only unless the latest time
+    /// holds a wallShearStress field (the header says which). Body axes are the case frame.
+    /// Format: docs/contracts/alder-format.md.
+    ///
+    /// Exit 0 when both files were written (stdout gets their names), 1 when a value is missing
+    /// (stderr names it and the next action; nothing is written), 2 for an invalid invocation.
+    ExportLoads {
+        /// The finished case folder.
+        case: std::path::PathBuf,
+        /// The face CSV to write.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+        #[command(flatten)]
+        loads: LoadArgs,
+    },
     /// ORN-C-008: write the ALDER aero exchange (`orion-to-alder` schema 0.1) of a finished case:
     /// forces per wall patch and in total, CL/CD/Cm, the frame and references, the ORION and
-    /// OpenFOAM identity, whether the run settled, and the SHA-256 of each source file.
+    /// OpenFOAM identity, whether the run settled, the SHA-256 of each source file, and the
+    /// sectional loads (ORN-C-009) along the span axis.
     /// Format: docs/contracts/alder-format.md. Import it with `alder import orion`.
     ///
     /// Exit 0 when OUT was written (stdout gets its name), 1 when a value is missing (stderr
     /// names it and the next action; nothing is written), 2 for an invalid invocation.
     ExportAlder {
+        #[command(flatten)]
+        loads: LoadArgs,
+        /// The ALDER surface name the sectional loads are filed under (it must match a surface
+        /// of the contract the importer adds them to); the patch names joined with `+` when
+        /// omitted.
+        #[arg(long, value_name = "NAME")]
+        surface: Option<String>,
         /// The finished case folder.
         case: std::path::PathBuf,
         /// The TOML file to write.
@@ -458,12 +485,108 @@ pub fn merge_studies(
     EXIT_SUCCESS
 }
 
+/// ADV-27 / MIL-11: the options both `export-loads` and `export-alder` take.
+#[derive(clap::Args, Debug, Clone)]
+pub struct LoadArgs {
+    /// Wall patches to export (comma separated); every wall patch when omitted.
+    #[arg(long, value_name = "A,B", value_delimiter = ',')]
+    pub patches: Vec<String>,
+    /// The axis the sections are cut along: the span axis (y) or a body axis (x or z).
+    #[arg(long, value_name = "AXIS", default_value = "y", value_parser = ["x", "y", "z"])]
+    pub axis: String,
+    /// The number of equal strips between the patches' smallest and largest coordinate.
+    #[arg(long, value_name = "N", default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=10000))]
+    pub sections: u32,
+    /// The load-case label written into the headers; the case folder's name when omitted.
+    #[arg(long, value_name = "NAME")]
+    pub label: Option<String>,
+}
+
+impl LoadArgs {
+    pub fn options(&self, surface: Option<String>) -> run_control::case_loads::LoadOptions {
+        run_control::case_loads::LoadOptions {
+            patches: self.patches.clone(),
+            axis: run_control::case_loads::axis_index(&self.axis).unwrap_or(1),
+            sections: self.sections as usize,
+            label: self.label.clone(),
+            surface,
+        }
+    }
+}
+
+fn make_parent_dir(out: &std::path::Path) -> Result<(), String> {
+    match out.parent().filter(|d| !d.as_os_str().is_empty()) {
+        Some(dir) => std::fs::create_dir_all(dir).map_err(|e| {
+            format!("Error: could not create the output folder ({e}). Choose a writable folder.")
+        }),
+        None => Ok(()),
+    }
+}
+
+/// ADV-27 / MIL-11: `orion export-loads` — see `Command::ExportLoads`.
+pub fn export_loads(case: &std::path::Path, out: &std::path::Path, args: &LoadArgs) -> i32 {
+    let loads = match run_control::case_loads::case_loads(case, &args.options(None)) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("Error: {e}. Nothing was exported.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let stem = out
+        .file_stem()
+        .map(|n| n.to_string_lossy().into_owned()) // path-ok: the file stem only
+        .unwrap_or_else(|| "loads".into());
+    let sections_out = out.with_file_name(format!("{stem}-sections.csv"));
+    if sections_out == out {
+        eprintln!("Error: OUT must not be named like its sections file. Choose another --out.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    if let Err(e) = make_parent_dir(out) {
+        eprintln!("{e}");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    let name_of = |p: &std::path::Path| {
+        p.file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    };
+    for (path, text) in [
+        (out, loads.face_csv()),
+        (sections_out.as_path(), loads.section_csv()),
+    ] {
+        if let Err(e) = project_store::atomic_write::atomic_write(path, text.as_bytes()) {
+            eprintln!(
+                "Error: could not write {} ({e}). Choose a writable folder.",
+                name_of(path)
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    }
+    println!("{}", name_of(out));
+    println!("{}", name_of(&sections_out));
+    tracing::info!(
+        "export-loads: wrote {} and {}",
+        name_of(out),
+        name_of(&sections_out)
+    );
+    EXIT_SUCCESS
+}
+
 /// ORN-C-008: `orion export-alder` — see `Command::ExportAlder`.
-pub fn export_alder(case: &std::path::Path, out: &std::path::Path) -> i32 {
+pub fn export_alder(
+    case: &std::path::Path,
+    out: &std::path::Path,
+    args: &LoadArgs,
+    surface: Option<String>,
+) -> i32 {
     let producer = run_control::alder_export::Producer {
         orion_version: env!("CARGO_PKG_VERSION"),
     };
-    let text = match run_control::alder_export::alder_exchange_toml(case, &producer) {
+    let text = match run_control::alder_export::alder_exchange_toml(
+        case,
+        &producer,
+        &args.options(surface),
+    ) {
         Ok(t) => t,
         Err(e) => {
             eprintln!("Error: {e}. Nothing was exported.");

@@ -145,7 +145,7 @@ contracts:
     title: ORION writes the ALDER aero exchange file (forces and coefficients)
     direction: provides
     counterpart: ALDER
-    status: open
+    status: complete
     priority: P1
     rationale: >-
       ALDER already ships an importer for this file (schema stokesfoam-to-alder v0.1) but
@@ -161,14 +161,14 @@ contracts:
     title: ORION exports spanwise sectional loads for ALDER
     direction: provides
     counterpart: ALDER
-    status: open
+    status: complete
     priority: P2
     rationale: >-
       ALDER's spanwise load distribution needs it (schema field sectional_loads, marked
       PLANNED). It is ORION's ADV-27, a later phase, so P2 for ORION now.
     acceptance: >-
       Integrated sectional force matches the CFD surface force within 0.5 percent.
-    evidence: [ALDER/crates/alder-core/schemas/stokesfoam-to-alder.schema.json]
+    evidence: [ALDER/contracts/orion-to-alder/schema.json, crates/post-processing/src/surface_loads.rs, crates/run-control/src/case_loads.rs, crates/post-processing/tests/real_surface_loads.rs, docs/contracts/alder-format.md]
     orion_reqs: [ADV-27]
 
   - id: ORN-C-010
@@ -221,6 +221,10 @@ contracts:
 changelog:
   - date: "2026-12-14"
     changes:
+      - {action: changed, ids: [ORN-C-009],
+         why: "Marked complete: `orion export-loads` and `orion export-alder` now write sectional loads (ADV-27, MIL-11; docs/contracts/alder-format.md). On a real OpenFOAM v2406 pitzDaily run the face export's pressure force matches the forces function object per patch within 3e-5 percent, and 20 strips sum to the total within 3e-14 (acceptance is 0.5 percent). Not yet checked on a 3D lifting wing."}
+      - {action: changed, ids: [ORN-C-008],
+         why: "Marked complete: export-alder now writes sectional_loads, the export validates against ALDER's orion-to-alder schema.json and `alder import orion` accepts it (writes aero.sectional) on a real pitzDaily export, which was the reason it stayed open."}
       - {action: changed, ids: [ORN-C-008],
          why: "Built `orion export-alder <case> --out <file.toml>` (docs/contracts/alder-format.md): forces per wall patch and total, CL/CD/Cm, frame, references, ORION and OpenFOAM identity, converged flag, and SHA-256 of each source .dat file and of controlDict. Checked on a fixture and on a real OpenFOAM v2406 pitzDaily run: the file validates against ALDER's orion-to-alder schema.json (jsonschema) and deserializes in ALDER's importer, which passes its reference and frame checks. Left OPEN because `alder import orion` still refuses any export without sectional_loads (\"no sectional_loads ... nothing to put in aero.sectional\"), including ALDER's own coefficients_only example; with sectional_loads added by hand the same file imports. It closes when ALDER maps forces/coefficients or ORION writes sectional_loads (ORN-C-009)."}
       - {action: none, ids: [ORN-C-011],

@@ -1123,6 +1123,148 @@ fn test_int_13_merge_studies_writes_one_table() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Number of cells (and of `wing` faces) of the strip mesh `write_strip_mesh` writes.
+const STRIP_CELLS: usize = 20;
+
+/// A strip mesh of `STRIP_CELLS` hex cells stacked along y (each 0.5 x 0.1 x 1 m), its bottom
+/// (z = 0) faces the wall patch `wing` (area 0.05 m2, normal out of the fluid -z), every other
+/// boundary face one `type patch` patch `rest`; and a result time `2` with p = 100 + cell
+/// index (kinematic, m2/s2) and a uniform U.
+fn write_strip_mesh(dir: &Path) {
+    let n = STRIP_CELLS;
+    let (dx, dy) = (0.5, 0.1);
+    let pt = |i: usize, j: usize, k: usize| i + 2 * (j + (n + 1) * k);
+    let mut points = String::new();
+    for k in 0..2 {
+        for j in 0..=n {
+            for i in 0..2 {
+                points += &format!("({} {} {})\n", i as f64 * dx, j as f64 * dy, k as f64);
+            }
+        }
+    }
+    // (vertices, owner, neighbour)
+    let quad = |a: [usize; 4]| format!("4({} {} {} {})", a[0], a[1], a[2], a[3]);
+    let mut internal = Vec::new();
+    for j in 1..n {
+        internal.push((
+            quad([pt(0, j, 0), pt(1, j, 0), pt(1, j, 1), pt(0, j, 1)]),
+            j - 1,
+            j,
+        ));
+    }
+    let mut wing = Vec::new();
+    for j in 0..n {
+        wing.push((
+            quad([pt(0, j, 0), pt(0, j + 1, 0), pt(1, j + 1, 0), pt(1, j, 0)]),
+            j,
+        ));
+    }
+    let mut rest = Vec::new();
+    for j in 0..n {
+        rest.push((
+            quad([pt(0, j, 1), pt(1, j, 1), pt(1, j + 1, 1), pt(0, j + 1, 1)]),
+            j,
+        ));
+        rest.push((
+            quad([pt(0, j, 0), pt(0, j, 1), pt(0, j + 1, 1), pt(0, j + 1, 0)]),
+            j,
+        ));
+        rest.push((
+            quad([pt(1, j, 0), pt(1, j + 1, 0), pt(1, j + 1, 1), pt(1, j, 1)]),
+            j,
+        ));
+    }
+    rest.push((
+        quad([pt(0, 0, 0), pt(1, 0, 0), pt(1, 0, 1), pt(0, 0, 1)]),
+        0,
+    ));
+    rest.push((
+        quad([pt(0, n, 0), pt(0, n, 1), pt(1, n, 1), pt(1, n, 0)]),
+        n - 1,
+    ));
+    let header = |class: &str, object: &str, note: &str| {
+        format!("FoamFile\n{{\n    version 2.0;\n    format ascii;\n    class {class};\n    {note}object {object};\n}}\n")
+    };
+    let mut faces = String::new();
+    let mut owner = String::new();
+    let mut neighbour = String::new();
+    for (f, o, nb) in &internal {
+        faces += &format!("{f}\n");
+        owner += &format!("{o}\n");
+        neighbour += &format!("{nb}\n");
+    }
+    for (f, o) in wing.iter().chain(rest.iter()) {
+        faces += &format!("{f}\n");
+        owner += &format!("{o}\n");
+    }
+    let n_faces = internal.len() + wing.len() + rest.len();
+    let write = |rel: &str, text: String| {
+        let p = dir.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    };
+    write(
+        "constant/polyMesh/points",
+        format!(
+            "{}{}\n(\n{points})\n",
+            header("vectorField", "points", ""),
+            2 * (n + 1) * 2
+        ),
+    );
+    write(
+        "constant/polyMesh/faces",
+        format!(
+            "{}{n_faces}\n(\n{faces})\n",
+            header("faceList", "faces", "")
+        ),
+    );
+    let note = format!(
+        "note \"nPoints:{} nCells:{n} nFaces:{n_faces} nInternalFaces:{}\";\n    ",
+        2 * (n + 1) * 2,
+        internal.len()
+    );
+    write(
+        "constant/polyMesh/owner",
+        format!(
+            "{}{n_faces}\n(\n{owner})\n",
+            header("labelList", "owner", &note)
+        ),
+    );
+    write(
+        "constant/polyMesh/neighbour",
+        format!(
+            "{}{}\n(\n{neighbour})\n",
+            header("labelList", "neighbour", &note),
+            internal.len()
+        ),
+    );
+    write(
+        "constant/polyMesh/boundary",
+        format!(
+            "{}2\n(\n    wing\n    {{\n        type wall;\n        nFaces {};\n        startFace {};\n    }}\n    rest\n    {{\n        type patch;\n        nFaces {};\n        startFace {};\n    }}\n)\n",
+            header("polyBoundaryMesh", "boundary", ""),
+            wing.len(),
+            internal.len(),
+            rest.len(),
+            internal.len() + wing.len(),
+        ),
+    );
+    let p_values: String = (0..n).map(|j| format!("{}\n", 100 + j)).collect();
+    write(
+        "2/p",
+        format!("{}dimensions [0 2 -2 0 0 0 0];\ninternalField nonuniform List<scalar>\n{n}\n(\n{p_values})\n;\nboundaryField\n{{\n    wing {{ type zeroGradient; }}\n}}\n", header("volScalarField", "p", "")),
+    );
+    write(
+        "2/U",
+        format!("{}dimensions [0 1 -1 0 0 0 0];\ninternalField uniform (40 0 0);\nboundaryField\n{{\n    wing {{ type noSlip; }}\n}}\n", header("volVectorField", "U", "")),
+    );
+}
+
+/// The `Fz` the strip mesh's pressure gives with rhoInf 1.2: `-1.2 * 0.05 * sum(p)`.
+fn strip_mesh_lift() -> f64 {
+    -1.2 * 0.05 * (0..STRIP_CELLS).map(|j| 100.0 + j as f64).sum::<f64>()
+}
+
 /// A finished OpenFOAM 11 case with forces (combined `forces.dat`) on `wing` and forceCoeffs,
 /// as ORION writes them: wall patch `wing`, rhoInf 1.2, CofR (0.25 0 0), a solver log naming 11.
 fn alder_case(dir: &Path, with_coeffs: bool) {
@@ -1153,6 +1295,7 @@ fn alder_case(dir: &Path, with_coeffs: bool) {
         "postProcessing/forceCoeffs1/0/forceCoeffs.dat",
         "# Time Cm Cd Cl Cl(f) Cl(r)\n1\t-0.05\t0.03\t0.3\t0\t0\n2\t-0.04\t0.02\t0.4\t0\t0\n",
     );
+    write_strip_mesh(dir);
 }
 
 fn sha256_hex(path: &Path) -> String {
@@ -1223,7 +1366,51 @@ fn test_export_alder_writes_the_exchange_with_provenance_hashes() {
         forces[0]["force_pressure_n"].as_array().unwrap()[2].as_float(),
         Some(20.0)
     );
-    assert!(doc.get("sectional_loads").is_none());
+    // ORN-C-009: the sectional loads, 20 strips along y, filed under the patch name.
+    let sl = doc["sectional_loads"].as_array().unwrap();
+    assert_eq!(sl.len(), 1);
+    let sl = sl[0].as_table().unwrap();
+    assert_eq!(sl["surface"].as_str(), Some("wing"));
+    let eta: Vec<f64> = sl["eta"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_float().unwrap())
+        .collect();
+    assert_eq!(eta.len(), 20);
+    assert!(eta.windows(2).all(|w| w[1] > w[0]) && eta[0] > 0.0 && eta[19] < 1.0);
+    let n_prime: Vec<f64> = sl["normal_force_per_span_n_m"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_float().unwrap())
+        .collect();
+    assert_eq!(sl["moment_per_span_nm_m"].as_array().unwrap().len(), 20);
+    assert_eq!(sl["axis_frac_chord"].as_float(), Some(0.25));
+    // The face centres span y = 0.05..1.95 m, so each of the 20 strips is 0.095 m wide.
+    let integrated = sl["integrated_normal_force_n"].as_float().unwrap();
+    assert!(
+        (integrated - strip_mesh_lift()).abs() < 1e-9 * strip_mesh_lift().abs(),
+        "{integrated}"
+    );
+    let width = (1.95 - 0.05) / 20.0;
+    let sum: f64 = n_prime.iter().map(|n| n * width).sum();
+    assert!((sum - integrated).abs() < 1e-9 * integrated.abs());
+    // `--sections` and `--surface` change the file.
+    let out2 = dir.join("aero10.toml");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("export-alder")
+        .arg(&case)
+        .arg("--out")
+        .arg(&out2)
+        .args(["--sections", "10", "--surface", "main_wing"])
+        .assert()
+        .success();
+    let doc2: toml::Table = std::fs::read_to_string(&out2).unwrap().parse().unwrap();
+    let sl2 = doc2["sectional_loads"][0].as_table().unwrap();
+    assert_eq!(sl2["surface"].as_str(), Some("main_wing"));
+    assert_eq!(sl2["eta"].as_array().unwrap().len(), 10);
     // Each source file's hash is that file's SHA-256.
     let prov = doc["provenance"].as_array().unwrap();
     for (rel, covers) in [
@@ -1295,6 +1482,151 @@ fn test_export_alder_invalid_invocation_exits_2() {
             dir.to_str().unwrap(),
             "--out",
             "x.toml",
+            "--bogus",
+        ],
+    ] {
+        Command::cargo_bin("orion")
+            .unwrap()
+            .args(&args)
+            .assert()
+            .code(2)
+            .stdout("");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ADV-27 / MIL-11: `export-loads` writes the face CSV and, next to it, `<stem>-sections.csv`,
+/// each headed by the load-case label, the flight condition and the units; the face forces and
+/// the 20 strips both add up to the analytic force.
+#[test]
+fn test_export_loads_writes_face_and_section_csv_that_add_up() {
+    let dir = unique_temp_dir("loads");
+    let case = dir.join("wingcase");
+    alder_case(&case, true);
+    let out = dir.join("sub/loads.csv");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("export-loads")
+        .arg(&case)
+        .arg("--out")
+        .arg(&out)
+        .args(["--label", "cruise-1g"])
+        .assert()
+        .success()
+        .stdout("loads.csv\nloads-sections.csv\n");
+    let faces = std::fs::read_to_string(&out).unwrap();
+    let sections = std::fs::read_to_string(dir.join("sub/loads-sections.csv")).unwrap();
+    for text in [&faces, &sections] {
+        assert!(text.contains("# load case: cruise-1g"), "{text}");
+        assert!(
+            text.contains("# flight condition: rho 1.2e0 kg/m3, U 4e1 m/s"),
+            "{text}"
+        );
+        assert!(text.contains("# forces: PRESSURE ONLY"), "{text}");
+        assert!(text.contains("body axes are the case frame"), "{text}");
+    }
+    assert!(faces.contains("SI units"));
+    let rows = |text: &str, header: &str| -> Vec<Vec<f64>> {
+        let mut lines = text.lines().filter(|l| !l.starts_with('#'));
+        assert_eq!(
+            lines
+                .next()
+                .unwrap()
+                .split(',')
+                .skip(0)
+                .collect::<Vec<_>>()
+                .join(","),
+            header
+        );
+        lines
+            .map(|l| l.split(',').filter_map(|c| c.parse::<f64>().ok()).collect())
+            .collect()
+    };
+    let face_rows = rows(&faces, "face,patch,x,y,z,ax,ay,az,p,fx,fy,fz");
+    assert_eq!(face_rows.len(), STRIP_CELLS);
+    let fz: f64 = face_rows.iter().map(|r| r[r.len() - 1]).sum();
+    assert!(
+        (fz - strip_mesh_lift()).abs() < 1e-9 * strip_mesh_lift().abs(),
+        "{fz}"
+    );
+    // p in the file is Pa: kinematic 100 times rhoInf 1.2.
+    assert!((face_rows[0][face_rows[0].len() - 4] - 120.0).abs() < 1e-9);
+    let section_rows = rows(
+        &sections,
+        "section,axis_min_m,axis_max_m,station_m,width_m,faces,fx,fy,fz,mx,my,mz,normal_force_per_m,chord_m",
+    );
+    assert_eq!(section_rows.len(), 20);
+    let sz: f64 = section_rows.iter().map(|r| r[8]).sum();
+    assert!((sz - fz).abs() < 1e-12 * fz.abs(), "{sz} vs {fz}");
+    // n' = Fz / width with lift dir +z; the strip width is 0.095 m.
+    assert!((section_rows[0][12] - section_rows[0][8] / 0.095).abs() < 1e-9);
+    assert!(!dir.join("sub").read_dir().unwrap().any(|e| e
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .contains("tmp")));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ADV-27: a missing value or an unknown patch exits 1 naming the fix, with no full path and
+/// nothing written; bad flags exit 2.
+#[test]
+fn test_export_loads_exit_codes_and_messages() {
+    let dir = unique_temp_dir("loads-errors");
+    let case = dir.join("c");
+    alder_case(&case, true);
+    let out = dir.join("l.csv");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("export-loads")
+        .arg(&case)
+        .arg("--out")
+        .arg(&out)
+        .args(["--patches", "nope"])
+        .assert()
+        .code(1)
+        .stdout("")
+        .stderr(predicate::str::contains("'nope' is not a wall patch"))
+        .stderr(predicate::str::contains("--patches"))
+        .stderr(predicate::str::contains("Nothing was exported."))
+        .stderr(predicate::str::contains(dir.to_str().unwrap()).not());
+    let bare = dir.join("bare");
+    alder_case(&bare, false);
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("export-loads")
+        .arg(&bare)
+        .arg("--out")
+        .arg(&out)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("no forceCoeffs function object"));
+    assert!(!out.exists());
+    assert!(!dir.join("l-sections.csv").exists());
+    for args in [
+        vec!["export-loads"],
+        vec!["export-loads", case.to_str().unwrap()],
+        vec![
+            "export-loads",
+            case.to_str().unwrap(),
+            "--out",
+            "x.csv",
+            "--axis",
+            "w",
+        ],
+        vec![
+            "export-loads",
+            case.to_str().unwrap(),
+            "--out",
+            "x.csv",
+            "--sections",
+            "0",
+        ],
+        vec![
+            "export-loads",
+            case.to_str().unwrap(),
+            "--out",
+            "x.csv",
             "--bogus",
         ],
     ] {

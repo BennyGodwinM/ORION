@@ -32,9 +32,19 @@ fn main() {
             logging::init();
             std::process::exit(cli::merge_studies(&first, &second, &out));
         }
-        Some(Command::ExportAlder { case, out, .. }) => {
+        Some(Command::ExportAlder {
+            case,
+            out,
+            loads,
+            surface,
+            ..
+        }) => {
             logging::init();
-            std::process::exit(cli::export_alder(&case, &out));
+            std::process::exit(cli::export_alder(&case, &out, &loads, surface));
+        }
+        Some(Command::ExportLoads { case, out, loads }) => {
+            logging::init();
+            std::process::exit(cli::export_loads(&case, &out, &loads));
         }
         Some(Command::ExportPolar { cases, out }) => {
             logging::init();

@@ -12,6 +12,7 @@ pub mod provenance;
 pub mod reconstruct_marker;
 pub mod report;
 pub mod slice;
+pub mod surface_loads;
 pub mod surface_pressure;
 pub mod vector_glyphs;
 pub mod vtk_export;
