@@ -5873,6 +5873,20 @@ fn test_mon_15_numeric_cut_plane_slices_the_field_and_validates() {
         "{:?}",
         text_list(&output)
     );
+    // The boundary faces in front of the plane (x > 2) are clipped away, so the slice shows:
+    // every boundary vertex left in the surface is at x <= 2, and the slice's own vertices
+    // are at x = 2.
+    let (surface, _) = app.post_processing.boundary_surface().expect("surface");
+    let used: std::collections::BTreeSet<u32> =
+        surface.triangles.iter().flatten().copied().collect();
+    assert!(!used.is_empty());
+    for v in used {
+        assert!(
+            surface.vertices[v as usize][0] <= 2.0 + 1e-6,
+            "{:?}",
+            surface.vertices[v as usize]
+        );
+    }
 
     // A Custom normal of zero is refused in text beside the field, and the plane stays.
     app.post_processing.plane_inputs.normal = PlaneNormal::Custom;

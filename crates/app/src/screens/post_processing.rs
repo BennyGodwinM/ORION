@@ -1535,7 +1535,26 @@ impl PostProcessing {
             .collect();
         let mut triangles = Vec::new();
         let mut colors = Vec::new();
+        // MON-15: with a slice shown, boundary faces on the plane's normal side are left out
+        // (a clip), so the slice is not hidden inside the closed boundary surface.
+        let clip = match (&self.slice, self.cut_plane) {
+            (Some(Ok(_)), Some(plane)) => Some(plane),
+            _ => None,
+        };
         for face in &mesh.boundary_faces {
+            if let Some(plane) = clip {
+                let n = face.vertices.len().max(1) as f64;
+                let mut centre = [0.0; 3];
+                for &v in &face.vertices {
+                    let p = mesh.points.get(v)?;
+                    for i in 0..3 {
+                        centre[i] += p[i] / n;
+                    }
+                }
+                if plane.signed_distance(centre) > 0.0 {
+                    continue;
+                }
+            }
             let value = *values.get(face.owner_cell)?;
             let t = if span > 0.0 {
                 ((value - min) / span) as f32
