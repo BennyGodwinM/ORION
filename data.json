@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-14T13:25:43Z",
+ "generated": "2026-12-14T17:25:54Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "1eef4d1",
+ "develop_sha": "d9c63c2",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -4755,6 +4755,21 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 328,
+   "title": "PST-03: clip with the cut plane (volume and mean, checked against VTK)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/328",
+   "created": "2026-12-14T13:32:23Z",
+   "merged": "2026-12-14T13:32:28Z",
+   "closed": "2026-12-14T13:32:28Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -6995,7 +7010,7 @@
  },
  "commits": {
   "2026-12-13": 84,
-  "2026-12-14": 25
+  "2026-12-14": 27
  },
  "annotations": [
   {
@@ -7043,7 +7058,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-14T13:25:25Z"
+   "updated": "2026-12-14T17:25:37Z"
   },
   {
    "title": "Advance ORION roadmap",
