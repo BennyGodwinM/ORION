@@ -5,7 +5,7 @@ This file is read by the session that manages contracts and requirements across 
 
 - **Source of truth:** [`contracts.yaml`](contracts.yaml) (same content, machine-readable). This page is regenerated from it.
 - **Scope rule:** ORION never edits another repository. Anything ORION needs from another tool is listed as **needs**, for that tool's own sessions to act on.
-- **Updated:** 2026-12-13, refreshed nightly, midnight US Pacific.
+- **Updated:** 2026-12-14, refreshed nightly, midnight US Pacific.
 - **Priority** is for ORION's own progress: P0 blocks ORION's current phase, P1 next, P2 later.
 - **Sources checked:** ORION develop @ 6e17674; AVIDES main @ 7522fbd (read-only); ALDER main @ d70746b (read-only); interface-contracts not readable from ORION sessions (see ORN-C-012).
 
@@ -112,8 +112,8 @@ This file is read by the session that manages contracts and requirements across 
 - Direction: provides (ORION → ALDER)
 - Status: open  ·  Priority: P1
 - Why: ALDER already ships an importer for this file (schema stokesfoam-to-alder v0.1) but ORION has no exporter, so the importer has no real input. ORION already reads every value the schema asks for (post-processing forces_reader, run-control force_coeffs).
-- Done when: `orion` writes a file that validates against stokesfoam-to-alder.schema.json v0.1 and `alder import` accepts, with provenance SHA-256 of each source .dat file.
-- Evidence: `ALDER/crates/alder-core/schemas/stokesfoam-to-alder.schema.json`, `crates/post-processing/src/forces_reader.rs`
+- Done when: `orion` writes a file that validates against orion-to-alder schema.json v0.1 and `alder import orion` accepts, with provenance SHA-256 of each source .dat file.
+- Evidence: `ALDER/contracts/orion-to-alder/schema.json`, `crates/run-control/src/alder_export.rs`, `docs/contracts/alder-format.md`
 - ORION requirements: INT-13, ADV-27
 
 ### ORN-C-009
@@ -164,6 +164,8 @@ This file is read by the session that manages contracts and requirements across 
 
 Every added or removed contract states why.
 
+- 2026-12-14: **changed** ORN-C-008. Why: Built `orion export-alder <case> --out <file.toml>` (docs/contracts/alder-format.md): forces per wall patch and total, CL/CD/Cm, frame, references, ORION and OpenFOAM identity, converged flag, and SHA-256 of each source .dat file and of controlDict. Checked on a fixture and on a real OpenFOAM v2406 pitzDaily run: the file validates against ALDER's orion-to-alder schema.json (jsonschema) and deserializes in ALDER's importer, which passes its reference and frame checks. Left OPEN because `alder import orion` still refuses any export without sectional_loads ("no sectional_loads ... nothing to put in aero.sectional"), including ALDER's own coefficients_only example; with sectional_loads added by hand the same file imports. It closes when ALDER maps forces/coefficients or ORION writes sectional_loads (ORN-C-009).
+- 2026-12-14: **none** ORN-C-011. Why: Left open. export-alder meets it (tool ORION, semver, openfoam_flavour, OpenFOAM version, converged, SHA-256 per source file), but export-polar's polar.json has no openfoam_flavour, no top-level converged flag per export beyond per-point, and hashes the case inputs rather than each source .dat file.
 - 2026-12-14: **changed** ORN-C-010. Why: Marked complete: ALDER now ships contracts/orion-to-alder/schema.json with producer.tool const "ORION", and its importer (alder import orion) accepts "ORION" and the old "StokesFOAM" (ALDER commit f078e1b). Evidence paths updated.
 - 2026-12-14: **changed** ORN-C-012. Why: Marked complete: ALDER's public repo now carries the shared schemas under contracts/ (alder-contract, avides-to-alder, orion-to-alder), which ORION sessions can read with a plain clone, so no copy in docs/contracts/ is needed.
 - 2026-12-14: **changed** ORN-C-011. Why: Evidence moved to ALDER's contracts/orion-to-alder/schema.json, which now requires tool, tool_version, openfoam_flavour and openfoam_version. Still open: ORION has no ALDER exporter yet (ORN-C-008).

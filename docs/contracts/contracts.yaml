@@ -15,7 +15,7 @@
 schema_version: "1.0"
 owner_repo: BennyGodwinM/ORION
 orion_version: "0.1.0"
-last_updated: "2026-12-13"
+last_updated: "2026-12-14"
 update_cadence: "nightly, midnight US Pacific"
 sources_checked:
   ORION: "develop @ 6e17674"
@@ -152,9 +152,9 @@ contracts:
       ORION has no exporter, so the importer has no real input. ORION already reads every
       value the schema asks for (post-processing forces_reader, run-control force_coeffs).
     acceptance: >-
-      `orion` writes a file that validates against stokesfoam-to-alder.schema.json v0.1 and
-      `alder import` accepts, with provenance SHA-256 of each source .dat file.
-    evidence: [ALDER/crates/alder-core/schemas/stokesfoam-to-alder.schema.json, crates/post-processing/src/forces_reader.rs]
+      `orion` writes a file that validates against orion-to-alder schema.json v0.1 and
+      `alder import orion` accepts, with provenance SHA-256 of each source .dat file.
+    evidence: [ALDER/contracts/orion-to-alder/schema.json, crates/run-control/src/alder_export.rs, docs/contracts/alder-format.md]
     orion_reqs: [INT-13, ADV-27]
 
   - id: ORN-C-009
@@ -219,6 +219,12 @@ contracts:
     orion_reqs: []
 
 changelog:
+  - date: "2026-12-14"
+    changes:
+      - {action: changed, ids: [ORN-C-008],
+         why: "Built `orion export-alder <case> --out <file.toml>` (docs/contracts/alder-format.md): forces per wall patch and total, CL/CD/Cm, frame, references, ORION and OpenFOAM identity, converged flag, and SHA-256 of each source .dat file and of controlDict. Checked on a fixture and on a real OpenFOAM v2406 pitzDaily run: the file validates against ALDER's orion-to-alder schema.json (jsonschema) and deserializes in ALDER's importer, which passes its reference and frame checks. Left OPEN because `alder import orion` still refuses any export without sectional_loads (\"no sectional_loads ... nothing to put in aero.sectional\"), including ALDER's own coefficients_only example; with sectional_loads added by hand the same file imports. It closes when ALDER maps forces/coefficients or ORION writes sectional_loads (ORN-C-009)."}
+      - {action: none, ids: [ORN-C-011],
+         why: "Left open. export-alder meets it (tool ORION, semver, openfoam_flavour, OpenFOAM version, converged, SHA-256 per source file), but export-polar's polar.json has no openfoam_flavour, no top-level converged flag per export beyond per-point, and hashes the case inputs rather than each source .dat file."}
   - date: "2026-12-14"
     changes:
       - {action: changed, ids: [ORN-C-010],

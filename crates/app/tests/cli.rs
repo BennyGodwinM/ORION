@@ -1122,3 +1122,188 @@ fn test_int_13_merge_studies_writes_one_table() {
         .code(2);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A finished OpenFOAM 11 case with forces (combined `forces.dat`) on `wing` and forceCoeffs,
+/// as ORION writes them: wall patch `wing`, rhoInf 1.2, CofR (0.25 0 0), a solver log naming 11.
+fn alder_case(dir: &Path, with_coeffs: bool) {
+    let write = |rel: &str, text: &str| {
+        let p = dir.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    };
+    let coeffs = if with_coeffs {
+        "    forceCoeffs1\n    {\n        type            forceCoeffs;\n        patches         (wing);\n        rho             rhoInf;\n        rhoInf          1.2;\n        liftDir         (0 0 1);\n        dragDir         (1 0 0);\n        pitchAxis       (0 1 0);\n        magUInf         40;\n        lRef            1.5;\n        Aref            2;\n        CofR            (0.25 0 0);\n    }\n"
+    } else {
+        ""
+    };
+    write(
+        "system/controlDict",
+        &format!("application simpleFoam;\nfunctions\n{{\n    wing_forces\n    {{\n        type            forces;\n        patches         (wing);\n        rho             rhoInf;\n        rhoInf          1.2;\n        CofR            (0.25 0 0);\n    }}\n{coeffs}}}\n"),
+    );
+    write(
+        "0/p",
+        "dimensions      [0 2 -2 0 0 0 0];\ninternalField uniform 0;\n",
+    );
+    write("log.simpleFoam", "Build  : 11-abc\nExec   : simpleFoam\n");
+    write(
+        "postProcessing/wing_forces/0/forces.dat",
+        "# Time forces(pressure viscous) moments(pressure viscous)\n1 ((1 0 10) (0.1 0 0)) ((0 -1 0) (0 -0.01 0))\n2 ((2 0 20) (0.2 0 0)) ((0 -2 0) (0 -0.02 0))\n",
+    );
+    write(
+        "postProcessing/forceCoeffs1/0/forceCoeffs.dat",
+        "# Time Cm Cd Cl Cl(f) Cl(r)\n1\t-0.05\t0.03\t0.3\t0\t0\n2\t-0.04\t0.02\t0.4\t0\t0\n",
+    );
+}
+
+fn sha256_hex(path: &Path) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(std::fs::read(path).unwrap())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// ORN-C-008 / ORN-C-011: `export-alder` writes the orion-to-alder exchange: schema 0.1, ORION
+/// and OpenFOAM identity, frame, references, per-patch and total forces, the last coefficients,
+/// and the SHA-256 of each source `.dat` file.
+#[test]
+fn test_export_alder_writes_the_exchange_with_provenance_hashes() {
+    let dir = unique_temp_dir("alder");
+    let case = dir.join("wingcase");
+    alder_case(&case, true);
+    let out = dir.join("sub/aero.toml");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("export-alder")
+        .arg(&case)
+        .arg("--out")
+        .arg(&out)
+        .assert()
+        .success()
+        .stdout("aero.toml\n");
+    let doc: toml::Table = std::fs::read_to_string(&out).unwrap().parse().unwrap();
+    assert_eq!(doc["schema_version"].as_str(), Some("0.1"));
+    let producer = doc["producer"].as_table().unwrap();
+    assert_eq!(producer["tool"].as_str(), Some("ORION"));
+    assert_eq!(
+        producer["tool_version"].as_str(),
+        Some(env!("CARGO_PKG_VERSION"))
+    );
+    assert_eq!(producer["openfoam_flavour"].as_str(), Some("openfoam_org"));
+    assert_eq!(producer["openfoam_version"].as_str(), Some("11-abc"));
+    let c = doc["case"].as_table().unwrap();
+    assert_eq!(c["name"].as_str(), Some("wingcase"));
+    assert_eq!(c["solver"].as_str(), Some("simpleFoam"));
+    assert_eq!(c["result_time"].as_float(), Some(2.0));
+    assert_eq!(
+        c["converged"].as_bool(),
+        Some(false),
+        "2 samples cannot settle"
+    );
+    let r = doc["reference"].as_table().unwrap();
+    assert_eq!(r["area_m2"].as_float(), Some(2.0));
+    assert_eq!(r["length_m"].as_float(), Some(1.5));
+    assert_eq!(r["speed_ms"].as_float(), Some(40.0));
+    assert_eq!(r["density_kgm3"].as_float(), Some(1.2));
+    let f = doc["frame"].as_table().unwrap();
+    for key in ["lift_dir", "drag_dir", "pitch_axis", "centre_of_rotation_m"] {
+        assert_eq!(f[key].as_array().unwrap().len(), 3, "{key}");
+    }
+    let k = doc["coefficients"].as_table().unwrap();
+    assert_eq!(k["cl"].as_float(), Some(0.4));
+    assert_eq!(k["cd"].as_float(), Some(0.02));
+    assert_eq!(k["cm_pitch"].as_float(), Some(-0.04));
+    let forces = doc["forces"].as_array().unwrap();
+    let patches: Vec<&str> = forces
+        .iter()
+        .map(|f| f["patch"].as_str().unwrap())
+        .collect();
+    assert_eq!(patches, ["wing", "__total__"]);
+    assert_eq!(
+        forces[0]["force_pressure_n"].as_array().unwrap()[2].as_float(),
+        Some(20.0)
+    );
+    assert!(doc.get("sectional_loads").is_none());
+    // Each source file's hash is that file's SHA-256.
+    let prov = doc["provenance"].as_array().unwrap();
+    for (rel, covers) in [
+        ("postProcessing/wing_forces/0/forces.dat", "forces (wing)"),
+        (
+            "postProcessing/forceCoeffs1/0/forceCoeffs.dat",
+            "coefficients",
+        ),
+        ("system/controlDict", "reference and frame"),
+    ] {
+        let entry = prov
+            .iter()
+            .find(|p| p["source_file"].as_str() == Some(rel))
+            .unwrap_or_else(|| panic!("no provenance for {rel}"));
+        assert_eq!(entry["covers"].as_str(), Some(covers));
+        assert_eq!(entry["basis"].as_str(), Some("computed"));
+        assert_eq!(
+            entry["source_file_sha256"].as_str().unwrap(),
+            sha256_hex(&case.join(rel)),
+            "{rel}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ORN-C-008: a case with no forceCoeffs object exits 1, names what is missing and how to add
+/// it, shows no full path, and writes nothing.
+#[test]
+fn test_export_alder_without_force_coeffs_exits_1_and_writes_nothing() {
+    let dir = unique_temp_dir("alder-missing");
+    let case = dir.join("c");
+    alder_case(&case, false);
+    let out = dir.join("aero.toml");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("export-alder")
+        .arg(&case)
+        .arg("--out")
+        .arg(&out)
+        .assert()
+        .code(1)
+        .stdout("")
+        .stderr(predicate::str::contains("no forceCoeffs function object"))
+        .stderr(predicate::str::contains("Case Setup"))
+        .stderr(predicate::str::contains("Nothing was exported."))
+        .stderr(predicate::str::contains(dir.to_str().unwrap()).not());
+    assert!(!out.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ORN-C-008: bad flags and a missing --out exit 2.
+#[test]
+fn test_export_alder_invalid_invocation_exits_2() {
+    let dir = unique_temp_dir("alder-bad-flags");
+    alder_case(&dir, true);
+    for args in [
+        vec!["export-alder"],
+        vec!["export-alder", dir.to_str().unwrap()],
+        vec![
+            "export-alder",
+            dir.to_str().unwrap(),
+            "--out",
+            "x.toml",
+            "--time",
+            "5",
+        ],
+        vec![
+            "export-alder",
+            dir.to_str().unwrap(),
+            "--out",
+            "x.toml",
+            "--bogus",
+        ],
+    ] {
+        Command::cargo_bin("orion")
+            .unwrap()
+            .args(&args)
+            .assert()
+            .code(2)
+            .stdout("");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

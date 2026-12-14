@@ -144,6 +144,23 @@ pub enum Command {
         #[arg(long, value_name = "DIR")]
         out: std::path::PathBuf,
     },
+    /// ORN-C-008: write the ALDER aero exchange (`orion-to-alder` schema 0.1) of a finished case:
+    /// forces per wall patch and in total, CL/CD/Cm, the frame and references, the ORION and
+    /// OpenFOAM identity, whether the run settled, and the SHA-256 of each source file.
+    /// Format: docs/contracts/alder-format.md. Import it with `alder import orion`.
+    ///
+    /// Exit 0 when OUT was written (stdout gets its name), 1 when a value is missing (stderr
+    /// names it and the next action; nothing is written), 2 for an invalid invocation.
+    ExportAlder {
+        /// The finished case folder.
+        case: std::path::PathBuf,
+        /// The TOML file to write.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+        /// Which results to export; only the latest are supported.
+        #[arg(long, value_name = "TIME", default_value = "latest", value_parser = ["latest"])]
+        time: String,
+    },
     /// INT-13: merge two studies' results tables (Study results' Export results (CSV)) into one
     /// table with no duplicate rows, written to OUT.
     ///
@@ -438,6 +455,37 @@ pub fn merge_studies(
         return EXIT_OPERATIONAL_FAILURE;
     }
     println!("{}", crate::study_merge::outcome_text(&merged, &name));
+    EXIT_SUCCESS
+}
+
+/// ORN-C-008: `orion export-alder` — see `Command::ExportAlder`.
+pub fn export_alder(case: &std::path::Path, out: &std::path::Path) -> i32 {
+    let producer = run_control::alder_export::Producer {
+        orion_version: env!("CARGO_PKG_VERSION"),
+    };
+    let text = match run_control::alder_export::alder_exchange_toml(case, &producer) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("Error: {e}. Nothing was exported.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let name = out
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if let Some(dir) = out.parent().filter(|d| !d.as_os_str().is_empty()) {
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            eprintln!("Error: could not create the output folder ({e}). Choose a writable folder.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    }
+    if let Err(e) = project_store::atomic_write::atomic_write(out, text.as_bytes()) {
+        eprintln!("Error: could not write {name} ({e}). Choose a writable folder.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    println!("{name}");
+    tracing::info!("export-alder: wrote {name}");
     EXIT_SUCCESS
 }
 

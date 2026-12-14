@@ -61,6 +61,18 @@ pub fn case_inputs_sha256(case_dir: &Path) -> Result<String, String> {
         .collect())
 }
 
+/// SHA-256 (lower-case hex) of one file's bytes. `Err` names the problem and the file.
+pub fn file_sha256(path: &Path) -> Result<String, String> {
+    let bytes = std::fs::read(path).map_err(|e| {
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+        format!("could not read {} ({e})", name.unwrap_or_default())
+    })?;
+    Ok(Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
 /// The identity of the configuration that made an export.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ConfigIdentity {
