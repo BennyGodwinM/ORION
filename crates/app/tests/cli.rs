@@ -1769,3 +1769,70 @@ fn test_pst_10_spectrum_of_a_50_hz_probe_signal() {
     assert!(!missing.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// PST-09: `orion average --field p --from T` on a probe holding a sine test signal (offset 100,
+/// amplitude 3, 50 Hz) prints the mean and the RMS of the fluctuation within 0.1 percent of the
+/// exact values (100 and 3 / √2); without forceCoeffs output the coefficient average exits 1
+/// naming the fix, and a start after the last time exits 1.
+#[test]
+fn test_pst_09_average_of_a_sine_probe_signal() {
+    let dir = unique_temp_dir("average");
+    let start_dir = dir.join("case/postProcessing/probes/0");
+    std::fs::create_dir_all(&start_dir).unwrap();
+    let mut p = String::from("# Probe 0 (0.1 0 0)\n#      Time\n");
+    // A start-up ramp before 0.1 s, then 20 whole periods (0.1 to 0.5 s).
+    for i in 0..=5000 {
+        let t = i as f64 * 1e-4;
+        let s = 100.0 + 3.0 * (2.0 * std::f64::consts::PI * 50.0 * t).sin();
+        let v = if t < 0.1 {
+            s + 40.0 * (0.1 - t) / 0.1
+        } else {
+            s
+        };
+        p.push_str(&format!("{t:e} {v}\n"));
+    }
+    std::fs::write(start_dir.join("p"), p).unwrap();
+    let case = dir.join("case");
+    let assert = Command::cargo_bin("orion")
+        .unwrap()
+        .args([
+            "average",
+            case.to_str().unwrap(),
+            "--field",
+            "p",
+            "--from",
+            "0.1",
+        ])
+        .assert()
+        .code(0);
+    let stdout = String::from_utf8(assert.get_output().stdout.clone()).unwrap();
+    let mut lines = stdout.lines();
+    assert_eq!(lines.next(), Some("from 1e-1"));
+    let words: Vec<&str> = lines.next().unwrap().split_whitespace().collect();
+    assert_eq!(&words[..2], ["p[0]", "mean"]);
+    let mean: f64 = words[2].parse().unwrap();
+    let rms: f64 = words[4].parse().unwrap();
+    assert!((mean - 100.0).abs() / 100.0 < 1e-3, "{mean}");
+    let exact = 3.0 / 2f64.sqrt();
+    assert!((rms - exact).abs() / exact < 1e-3, "{rms}");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args(["average", case.to_str().unwrap()])
+        .assert()
+        .code(1)
+        .stderr(predicates::str::contains("Turn on force coefficients"));
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args([
+            "average",
+            case.to_str().unwrap(),
+            "--field",
+            "p",
+            "--from",
+            "9",
+        ])
+        .assert()
+        .code(1)
+        .stderr(predicates::str::contains("Choose an earlier start"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
