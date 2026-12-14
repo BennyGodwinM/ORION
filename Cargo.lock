@@ -242,6 +242,7 @@ dependencies = [
  "meshing",
  "muda",
  "numerical-trust",
+ "png 0.18.1",
  "post-processing",
  "predicates",
  "project-store",

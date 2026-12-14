@@ -5802,6 +5802,72 @@ fn test_pst_13_export_vtk_and_cell_values_buttons_write_the_cases_cells() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-13: "Export image (PNG)…" crops the renderer's screenshot to the 3D viewport.
+#[test]
+fn test_pst_13_export_image_button_writes_the_cropped_viewport_png() {
+    use crate::screens::post_processing::IMAGE_EXPORT_LABEL;
+    let (dir, case_dir, mut app, ctx) = s05_app("pst13-img");
+    write_reference_case(&case_dir);
+    let output = open_s05(&ctx, &mut app, &[IMAGE_EXPORT_LABEL]);
+    assert!(painted(&output, IMAGE_EXPORT_LABEL));
+    let png_path = dir.join("view.png");
+    let p = png_path.clone();
+    app.image_save_dialog = Box::new(move |_| Some(p.clone()));
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, IMAGE_EXPORT_LABEL);
+    assert!(app.post_processing.pending_image.is_some());
+    let rect = app.post_processing.viewport_rect.expect("viewport drawn");
+    let (w, h) = (TALL_WINDOW.x as usize, TALL_WINDOW.y as usize);
+    let shot = std::sync::Arc::new(egui::ColorImage::new(
+        [w, h],
+        egui::Color32::from_rgb(10, 20, 30),
+    ));
+    frame_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        vec![egui::Event::Screenshot {
+            viewport_id: egui::ViewportId::ROOT,
+            image: shot,
+        }],
+    );
+    assert!(app.post_processing.pending_image.is_none());
+    let bytes = std::fs::read(&png_path).expect("the PNG was written");
+    let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    let mut reader = decoder.read_info().unwrap();
+    let mut buf = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut buf).unwrap();
+    assert_eq!(
+        info.width,
+        rect.max.x.round() as u32 - rect.min.x.round() as u32
+    );
+    assert_eq!(
+        info.height,
+        rect.max.y.round() as u32 - rect.min.y.round() as u32
+    );
+    assert_eq!(&buf[..3], &[10, 20, 30]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PST-13: a screenshot that never arrives is reported with the next action.
+#[test]
+fn test_pst_13_export_image_reports_a_missing_screenshot() {
+    use crate::screens::post_processing::IMAGE_CAPTURE_TIMEOUT;
+    let (dir, case_dir, mut app, ctx) = s05_app("pst13-img-timeout");
+    write_reference_case(&case_dir);
+    open_s05(&ctx, &mut app, &[]);
+    let t0 = std::time::Instant::now();
+    app.post_processing
+        .begin_image_export(&ctx, dir.join("x.png"), t0);
+    app.post_processing
+        .poll_image_export(&ctx, t0 + IMAGE_CAPTURE_TIMEOUT);
+    let note = app.post_processing.data_export_note.clone().unwrap();
+    assert!(note
+        .unwrap_err()
+        .starts_with("Could not capture the 3D view."));
+    assert!(!dir.join("x.png").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// MON-18: the Populated state draws a colour bar titled with the variable and its unit.
 #[test]
 fn test_mon_18_post_processing_shows_a_colour_bar_with_name_and_unit() {

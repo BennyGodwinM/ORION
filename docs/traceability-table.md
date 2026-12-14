@@ -358,7 +358,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PST-10 | P1  | 7   | U    | 50 Hz test signal                              | Not started |
 | PST-11 | P1  | 7   | U    | Two identical runs                             | Not started |
 | PST-12 | P2  | 7   | S    | 100-frame animation                            | Not started |
-| PST-13 | P0  | 7   | S    | Exported VTK in ParaView                       | In progress |
+| PST-13 | P0  | 7   | S    | Exported VTK in ParaView                       | Passing     |
 | PST-14 | P1  | 7   | S    | Report of 24-case study                        | Not started |
 | PST-15 | P0  | 6   | S    | 24-case parametric study                       | Passing     |
 | PST-16 | P1  | 7   | R    | 50 GB case                                     | Not started |

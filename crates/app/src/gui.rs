@@ -887,6 +887,7 @@ struct OrionApp {
     /// PST-05: the native Save dialog for a Plot Over Line CSV.
     line_csv_dialog: ReportPathPicker,
     vtk_save_dialog: ReportPathPicker,
+    image_save_dialog: ReportPathPicker,
     cell_csv_dialog: ReportPathPicker,
     /// INT-06: the native Save / Open dialogs for a case setup text file.
     setup_file_save_dialog: ReportPathPicker,
@@ -1024,6 +1025,15 @@ fn save_vtk_dialog(default_name: &str) -> Option<PathBuf> {
         .set_title("Export VTK")
         .set_file_name(default_name)
         .add_filter("VTK unstructured grid (ParaView)", &["vtu"])
+        .save_file()
+}
+
+/// PST-13: the native Save dialog for the 3D view image, filtered to `.png`.
+fn save_image_dialog(default_name: &str) -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .set_title("Export image")
+        .set_file_name(default_name)
+        .add_filter("PNG image", &["png"])
         .save_file()
 }
 
@@ -1382,6 +1392,7 @@ impl OrionApp {
             study_csv_open_dialog: Box::new(open_study_csv_dialog),
             line_csv_dialog: Box::new(save_line_csv_dialog),
             vtk_save_dialog: Box::new(save_vtk_dialog),
+            image_save_dialog: Box::new(save_image_dialog),
             cell_csv_dialog: Box::new(save_cell_values_csv_dialog),
             setup_file_save_dialog: Box::new(|name| setup_file_dialog(name, true)),
             setup_file_open_dialog: Box::new(|name| setup_file_dialog(name, false)),
@@ -5893,6 +5904,13 @@ impl OrionApp {
                         self.post_processing.export_vtk_to(&path);
                     }
                 }
+                if std::mem::take(&mut self.post_processing.image_export_request) {
+                    let name = format!("{}.png", self.post_processing.case_name);
+                    if let Some(path) = (self.image_save_dialog)(&name) {
+                        self.post_processing.begin_image_export(ui.ctx(), path, now);
+                    }
+                }
+                self.post_processing.poll_image_export(ui.ctx(), now);
                 if std::mem::take(&mut self.post_processing.cell_csv_export_request) {
                     let name = format!("{}-cells.csv", self.post_processing.case_name);
                     if let Some(path) = (self.cell_csv_dialog)(&name) {
