@@ -18,13 +18,13 @@ This file is read by the session that manages contracts and requirements across 
 | [ORN-C-003](#orn-c-003) | Import AVIDES geometry as STEP (model.stp) | needs | AVIDES | open | P1 |
 | [ORN-C-004](#orn-c-004) | AVIDES provides reference values and flight condition per design point | needs | AVIDES | open | P1 |
 | [ORN-C-008](#orn-c-008) | ORION writes the ALDER aero exchange file (forces and coefficients) | provides | ALDER | open | P1 |
-| [ORN-C-010](#orn-c-010) | ALDER accepts producer.tool "ORION" (schema still says const "StokesFOAM") | needs | ALDER | open | P1 |
 | [ORN-C-011](#orn-c-011) | Every exchange file carries provenance (tool, version, OpenFOAM flavour/version, hashes) | provides | any | open | P1 |
 | [ORN-C-009](#orn-c-009) | ORION exports spanwise sectional loads for ALDER | provides | ALDER | open | P2 |
-| [ORN-C-012](#orn-c-012) | Shared schemas readable from ORION sessions | needs | any | open | P2 |
 | [ORN-C-006](#orn-c-006) | ORION headless command line for other tools to drive | provides | any | **complete** ✅ | P1 |
+| [ORN-C-010](#orn-c-010) | ALDER accepts producer.tool "ORION" (schema still says const "StokesFOAM") | needs | ALDER | **complete** ✅ | P1 |
 | [ORN-C-005](#orn-c-005) | ORION sends CFD polars to AVIDES (aero_cfd.toml, plus polar.csv/polar.json) | provides | AVIDES | **complete** ✅ | P2 |
 | [ORN-C-007](#orn-c-007) | ORION exports a portable OpenFOAM case (system/, constant/, 0/, Allrun) | provides | any | **complete** ✅ | P2 |
+| [ORN-C-012](#orn-c-012) | Shared schemas readable from ORION sessions | needs | any | **complete** ✅ | P2 |
 
 ## Contracts
 
@@ -132,10 +132,10 @@ This file is read by the session that manages contracts and requirements across 
 **ALDER accepts producer.tool "ORION" (schema still says const "StokesFOAM")**
 
 - Direction: needs (ALDER → ORION)
-- Status: open  ·  Priority: P1
+- Status: complete  ·  Priority: P1
 - Why: StokesFOAM was renamed ORION (PR 224). The schema fixes producer.tool to "StokesFOAM", so ORION would have to write its old name to pass validation. ORION will not edit ALDER; ALDER should accept "ORION" (keeping "StokesFOAM" for old files) and may rename the schema/command to orion-to-alder.
 - Done when: A file with producer.tool = "ORION" validates and imports.
-- Evidence: `ALDER/crates/alder-core/schemas/stokesfoam-to-alder.schema.json`, `ALDER/README.md`
+- Evidence: `ALDER/contracts/orion-to-alder/schema.json`, `ALDER/crates/alder-core/src/import/orion.rs`
 - ORION requirements: none
 
 ### ORN-C-011
@@ -146,7 +146,7 @@ This file is read by the session that manages contracts and requirements across 
 - Status: open  ·  Priority: P1
 - Why: Downstream tools (ALDER flags unconverged or estimated data) must know which ORION and OpenFOAM produced a number and whether ORION judged it converged. One rule for all ORION exports avoids each format inventing its own.
 - Done when: Each ORION export names tool "ORION", its semver, openfoam_flavour (openfoam_org|esi), OpenFOAM version, converged flag, and SHA-256 of each source file.
-- Evidence: `ALDER/crates/alder-core/schemas/stokesfoam-to-alder.schema.json`
+- Evidence: `ALDER/contracts/orion-to-alder/schema.json`
 - ORION requirements: VER-11, INT-13
 
 ### ORN-C-012
@@ -154,16 +154,20 @@ This file is read by the session that manages contracts and requirements across 
 **Shared schemas readable from ORION sessions**
 
 - Direction: needs (any → ORION)
-- Status: open  ·  Priority: P2
+- Status: complete  ·  Priority: P2
 - Why: ALDER's README points to BennyGodwinM/interface-contracts for versioned shared schemas, but ORION sessions cannot read that repo, so this file was built from ALDER's own schema copy. Either grant read access or copy released schemas here.
 - Done when: ORION sessions can read the current shared schemas, or a copy lives in docs/contracts/.
-- Evidence: `ALDER/README.md`
+- Evidence: `ALDER/contracts/README.md`, `ALDER/contracts/orion-to-alder/schema.json`
 - ORION requirements: none
 
 ## Changelog
 
 Every added or removed contract states why.
 
+- 2026-12-14: **changed** ORN-C-010. Why: Marked complete: ALDER now ships contracts/orion-to-alder/schema.json with producer.tool const "ORION", and its importer (alder import orion) accepts "ORION" and the old "StokesFOAM" (ALDER commit f078e1b). Evidence paths updated.
+- 2026-12-14: **changed** ORN-C-012. Why: Marked complete: ALDER's public repo now carries the shared schemas under contracts/ (alder-contract, avides-to-alder, orion-to-alder), which ORION sessions can read with a plain clone, so no copy in docs/contracts/ is needed.
+- 2026-12-14: **changed** ORN-C-011. Why: Evidence moved to ALDER's contracts/orion-to-alder/schema.json, which now requires tool, tool_version, openfoam_flavour and openfoam_version. Still open: ORION has no ALDER exporter yet (ORN-C-008).
+- 2026-12-14: **none** . Why: No contracts added or removed tonight. ORION's new exports (VTK .vtu, per-cell CSV, PNG; PRs 313 and 316) are standalone outputs that no counterpart consumes, so they are not contracts.
 - 2026-12-13: **changed** ORN-C-005. Why: Benny decided ORION sends CFD polars to AVIDES (not AVIDES calling ORION's CLI). Built as `orion export-polar` writing AVIDES's existing [aero_cfd] table with AVIDES's own fit; marked complete. Kept at P2 because Benny said ORION is primarily standalone.
 - 2026-12-13: **added** ORN-C-001, ORN-C-002, ORN-C-003, ORN-C-004, ORN-C-005, ORN-C-006, ORN-C-007, ORN-C-008, ORN-C-009, ORN-C-010, ORN-C-011, ORN-C-012. Why: First version, from a read of ORION develop and the AVIDES and ALDER repos; each entry's rationale says why it exists.
 - 2026-12-13: **removed-from-draft** shared theme palette and logo/brand items. Why: Benny clarified on 2026-12-13 that the contract covers interfaces between the tools, not branding.
