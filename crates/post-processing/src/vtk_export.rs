@@ -14,6 +14,66 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+/// How many cells are processed between two looks at the cancel flag.
+const CHECK_EVERY: usize = 10_000;
+
+/// Why an export did not produce a file.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ExportError {
+    /// The user cancelled; no file was written and no temporary file is left behind.
+    Cancelled,
+    /// The export failed; the text names the problem and the next action.
+    Failed(String),
+}
+
+impl From<String> for ExportError {
+    fn from(text: String) -> Self {
+        ExportError::Failed(text)
+    }
+}
+
+impl std::fmt::Display for ExportError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ExportError::Cancelled => f.write_str("Export cancelled. No file was written."),
+            ExportError::Failed(text) => f.write_str(text),
+        }
+    }
+}
+
+/// Shared between an export thread and the UI: the cells done so far out of `total`
+/// (`total` is 0 until the mesh is read), and the cancel flag the writer checks periodically.
+#[derive(Debug, Default)]
+pub struct ExportProgress {
+    pub done: AtomicUsize,
+    pub total: AtomicUsize,
+    pub cancel: AtomicBool,
+}
+
+impl ExportProgress {
+    /// The fraction done, 0 to 1 (0 while the total is not known yet).
+    pub fn fraction(&self) -> f32 {
+        let total = self.total.load(Ordering::Relaxed);
+        if total == 0 {
+            return 0.0;
+        }
+        (self.done.load(Ordering::Relaxed) as f32 / total as f32).min(1.0)
+    }
+
+    fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::SeqCst)
+    }
+
+    fn step(&self, cells_done: usize) -> Result<(), ExportError> {
+        self.done.store(cells_done, Ordering::Relaxed);
+        if cells_done.is_multiple_of(CHECK_EVERY) && self.cancelled() {
+            return Err(ExportError::Cancelled);
+        }
+        Ok(())
+    }
+}
 
 /// VTK cell type of an arbitrary polyhedron.
 pub const VTK_POLYHEDRON: u8 = 42;
@@ -130,10 +190,20 @@ fn xml_escape(text: &str) -> String {
 
 /// The `.vtu` text for `mesh` with `fields` as cell data.
 pub fn vtu_text(mesh: &ExportMesh, fields: &ResultFields) -> Result<String, String> {
+    vtu_text_with_progress(mesh, fields, &ExportProgress::default()).map_err(|e| e.to_string())
+}
+
+/// `vtu_text`, reporting cells done and stopping early when `progress.cancel` is set.
+pub fn vtu_text_with_progress(
+    mesh: &ExportMesh,
+    fields: &ResultFields,
+    progress: &ExportProgress,
+) -> Result<String, ExportError> {
     mesh.check()?;
     let cell_count = mesh.cell_count();
+    progress.total.store(cell_count, Ordering::Relaxed);
     if cell_count == 0 {
-        return Err("The mesh has no cells, so there is nothing to export. Mesh the case, then export again.".into());
+        return Err("The mesh has no cells, so there is nothing to export. Mesh the case, then export again.".to_string().into());
     }
     let columns = columns(fields, cell_count)?;
 
@@ -152,7 +222,8 @@ pub fn vtu_text(mesh: &ExportMesh, fields: &ResultFields) -> Result<String, Stri
     let mut faces = String::new();
     let mut face_offsets = String::new();
     let (mut conn_len, mut faces_len) = (0usize, 0usize);
-    for cell in &cell_faces {
+    for (done, cell) in cell_faces.iter().enumerate() {
+        progress.step(done)?;
         let unique: BTreeSet<usize> = cell
             .iter()
             .flat_map(|&(f, _)| mesh.faces[f].iter().copied())
@@ -181,6 +252,7 @@ pub fn vtu_text(mesh: &ExportMesh, fields: &ResultFields) -> Result<String, Stri
         }
         let _ = write!(face_offsets, "{faces_len} ");
     }
+    progress.step(cell_count)?;
 
     let mut out = String::new();
     let _ = writeln!(
@@ -247,9 +319,20 @@ fn csv_cell(text: &str) -> String {
 
 /// One row per cell: `cell,x,y,z`, then each field (a vector as `name_x,name_y,name_z`).
 pub fn cell_values_csv(cell_centres: &[[f64; 3]], fields: &ResultFields) -> Result<String, String> {
+    cell_values_csv_with_progress(cell_centres, fields, &ExportProgress::default())
+        .map_err(|e| e.to_string())
+}
+
+/// `cell_values_csv`, reporting cells done and stopping early when `progress.cancel` is set.
+pub fn cell_values_csv_with_progress(
+    cell_centres: &[[f64; 3]],
+    fields: &ResultFields,
+    progress: &ExportProgress,
+) -> Result<String, ExportError> {
     let cell_count = cell_centres.len();
+    progress.total.store(cell_count, Ordering::Relaxed);
     if cell_count == 0 {
-        return Err("The mesh has no cells, so there is nothing to export. Mesh the case, then export again.".into());
+        return Err("The mesh has no cells, so there is nothing to export. Mesh the case, then export again.".to_string().into());
     }
     let columns = columns(fields, cell_count)?;
     let mut out = String::from("cell,x,y,z");
@@ -267,6 +350,7 @@ pub fn cell_values_csv(cell_centres: &[[f64; 3]], fields: &ResultFields) -> Resu
     }
     out.push('\n');
     for (i, c) in cell_centres.iter().enumerate() {
+        progress.step(i)?;
         let _ = write!(out, "{i},{},{},{}", c[0], c[1], c[2]);
         for (_, column) in &columns {
             match column {
@@ -280,11 +364,22 @@ pub fn cell_values_csv(cell_centres: &[[f64; 3]], fields: &ResultFields) -> Resu
         }
         out.push('\n');
     }
+    progress.step(cell_count)?;
     Ok(out)
 }
 
 /// Writes `text` to a temporary file beside `path`, flushes it, and renames it over `path`.
 pub fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
+    write_atomic_with_progress(path, text, &ExportProgress::default()).map_err(|e| e.to_string())
+}
+
+/// `write_atomic`, checking `progress.cancel` between chunks and before the rename; a cancelled
+/// write removes its temporary file and leaves `path` untouched.
+pub fn write_atomic_with_progress(
+    path: &Path,
+    text: &str,
+    progress: &ExportProgress,
+) -> Result<(), ExportError> {
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -299,23 +394,56 @@ pub fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     tmp_name.push(".orion-tmp");
     let tmp = path.with_file_name(tmp_name);
     let result = (|| {
+        if progress.cancelled() {
+            return Ok(false);
+        }
         let mut file = std::fs::File::create(&tmp)?;
-        file.write_all(text.as_bytes())?;
+        for chunk in text.as_bytes().chunks(8 << 20) {
+            if progress.cancelled() {
+                return Ok(false);
+            }
+            file.write_all(chunk)?;
+        }
         file.sync_all()?;
-        std::fs::rename(&tmp, path)
+        drop(file);
+        if progress.cancelled() {
+            return Ok(false);
+        }
+        std::fs::rename(&tmp, path)?;
+        Ok(true)
     })();
-    if let Err(e) = result {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(fail(e));
+    match result {
+        Ok(true) => Ok(()),
+        Ok(false) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(ExportError::Cancelled)
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(ExportError::Failed(fail(e)))
+        }
     }
-    Ok(())
 }
 
 /// Exports the case's mesh and `fields` to `path` as a `.vtu`; returns the cell count written.
 pub fn export_vtk(case_dir: &Path, fields: &ResultFields, path: &Path) -> Result<usize, String> {
+    export_vtk_with_progress(case_dir, fields, path, &ExportProgress::default())
+        .map_err(|e| e.to_string())
+}
+
+/// `export_vtk` for a background thread: reports progress and honours `progress.cancel`.
+pub fn export_vtk_with_progress(
+    case_dir: &Path,
+    fields: &ResultFields,
+    path: &Path,
+    progress: &ExportProgress,
+) -> Result<usize, ExportError> {
     let mesh = ExportMesh::load(case_dir)?;
-    let text = vtu_text(&mesh, fields)?;
-    write_atomic(path, &text)?;
+    if progress.cancelled() {
+        return Err(ExportError::Cancelled);
+    }
+    let text = vtu_text_with_progress(&mesh, fields, progress)?;
+    write_atomic_with_progress(path, &text, progress)?;
     Ok(mesh.cell_count())
 }
 
@@ -325,9 +453,21 @@ pub fn export_cell_values(
     fields: &ResultFields,
     path: &Path,
 ) -> Result<usize, String> {
-    let text = cell_values_csv(&mesh.cell_centers, fields)?;
-    write_atomic(path, &text)?;
-    Ok(mesh.cell_centers.len())
+    export_cell_values_with_progress(&mesh.cell_centers, fields, path, &ExportProgress::default())
+        .map_err(|e| e.to_string())
+}
+
+/// `export_cell_values` for a background thread (it needs only the cell centres): reports
+/// progress and honours `progress.cancel`.
+pub fn export_cell_values_with_progress(
+    cell_centres: &[[f64; 3]],
+    fields: &ResultFields,
+    path: &Path,
+    progress: &ExportProgress,
+) -> Result<usize, ExportError> {
+    let text = cell_values_csv_with_progress(cell_centres, fields, progress)?;
+    write_atomic_with_progress(path, &text, progress)?;
+    Ok(cell_centres.len())
 }
 
 #[cfg(test)]
@@ -518,6 +658,26 @@ mod tests {
             err.contains("b.vtu") && !err.contains(dir.to_str().unwrap()),
             "{err}"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_set_cancel_flag_leaves_no_file_and_no_temp_file() {
+        let dir = std::env::temp_dir().join(format!("orion-vtk-cancel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("out.vtu");
+        let progress = ExportProgress::default();
+        progress.cancel.store(true, Ordering::SeqCst);
+        let result = write_atomic_with_progress(&path, "text", &progress);
+        assert_eq!(result, Err(ExportError::Cancelled));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+
+        let centres = vec![[0.0; 3]; 3];
+        let fields = ResultFields::default();
+        let result = export_cell_values_with_progress(&centres, &fields, &path, &progress);
+        assert_eq!(result, Err(ExportError::Cancelled));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
