@@ -68,6 +68,49 @@ pub const LINE_EXPORT_LABEL: &str = "Export line (CSV)…";
 /// PST-13: export the mesh and the shown time's cell fields to VTK, and the cell values to CSV.
 pub const VTK_EXPORT_LABEL: &str = "Export VTK…";
 pub const CELL_CSV_EXPORT_LABEL: &str = "Export cell values (CSV)…";
+pub const IMAGE_EXPORT_LABEL: &str = "Export image (PNG)…";
+/// How long a requested screenshot may take before the export is reported as failed.
+pub const IMAGE_CAPTURE_TIMEOUT: Duration = Duration::from_secs(2);
+const IMAGE_CAPTURE_FAILED: &str = "Could not capture the 3D view. Try again, or use Windows' \
+     Snipping Tool (Win+Shift+S).";
+
+/// PST-13: crops `image` to `rect_px` (`[x0, y0, x1, y1]` in pixels), clamped to the image.
+/// Returns an empty image when nothing of the rectangle is inside.
+pub fn crop_color_image(image: &egui::ColorImage, rect_px: [f32; 4]) -> egui::ColorImage {
+    let [w, h] = image.size;
+    let clamp = |v: f32, max: usize| (v.max(0.0).round() as usize).min(max);
+    let (x0, x1) = (clamp(rect_px[0], w), clamp(rect_px[2], w));
+    let (y0, y1) = (clamp(rect_px[1], h), clamp(rect_px[3], h));
+    if x1 <= x0 || y1 <= y0 {
+        return egui::ColorImage::new([0, 0], egui::Color32::TRANSPARENT);
+    }
+    let mut pixels = Vec::with_capacity((x1 - x0) * (y1 - y0));
+    for y in y0..y1 {
+        pixels.extend_from_slice(&image.pixels[y * w + x0..y * w + x1]);
+    }
+    egui::ColorImage {
+        size: [x1 - x0, y1 - y0],
+        pixels,
+    }
+}
+
+/// PST-13: encodes `image` as an opaque 8-bit RGB PNG.
+pub fn encode_png(image: &egui::ColorImage) -> Result<Vec<u8>, String> {
+    let [w, h] = image.size;
+    let rgb: Vec<u8> = image
+        .pixels
+        .iter()
+        .flat_map(|p| [p.r(), p.g(), p.b()])
+        .collect();
+    let mut out = Vec::new();
+    let mut encoder = png::Encoder::new(&mut out, w as u32, h as u32);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+    writer.write_image_data(&rgb).map_err(|e| e.to_string())?;
+    writer.finish().map_err(|e| e.to_string())?;
+    Ok(out)
+}
 pub const LINE_PLOT_EMPTY: &str =
     "Enter a start and an end point, choose a variable, then press Plot.";
 
@@ -578,6 +621,11 @@ pub struct PostProcessing {
     /// save, then calls `export_vtk_to` / `export_cell_values_to`.
     pub vtk_export_request: bool,
     pub cell_csv_export_request: bool,
+    /// PST-13: "Export image (PNG)…" was clicked; the app asks where to save, then calls
+    /// `begin_image_export`.
+    pub image_export_request: bool,
+    /// PST-13: where the PNG goes, and when its screenshot was requested.
+    pub pending_image: Option<(PathBuf, Instant)>,
     /// PST-13: the outcome of the last VTK or cell-values export, shown beside the buttons.
     pub data_export_note: Option<Result<String, String>>,
     pub line_note: Option<Result<String, String>>,
@@ -658,6 +706,8 @@ impl Default for PostProcessing {
             line_export_request: false,
             vtk_export_request: false,
             cell_csv_export_request: false,
+            image_export_request: false,
+            pending_image: None,
             data_export_note: None,
             line_note: None,
             resolved_axes: [false; 3],
@@ -2513,6 +2563,9 @@ impl PostProcessing {
             if ui.button(CELL_CSV_EXPORT_LABEL).clicked() {
                 self.cell_csv_export_request = true;
             }
+            if ui.button(IMAGE_EXPORT_LABEL).clicked() {
+                self.image_export_request = true;
+            }
             if ui.button(RELOAD_LABEL).clicked() {
                 action.reload = true;
             }
@@ -2714,6 +2767,75 @@ impl PostProcessing {
             _ => Err("Load a case first, then export again.".to_string()),
         });
         self.log_export("cell values", &self.data_export_note);
+    }
+
+    /// PST-13: remembers where the PNG goes and asks the renderer for a screenshot; `poll_image_export`
+    /// finishes the export on a later frame.
+    pub fn begin_image_export(&mut self, ctx: &egui::Context, path: PathBuf, now: Instant) {
+        self.pending_image = Some((path, now));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot);
+        ctx.request_repaint();
+    }
+
+    /// PST-13: finishes a pending image export once the screenshot arrives (or times out).
+    pub fn poll_image_export(&mut self, ctx: &egui::Context, now: Instant) {
+        let Some((path, asked)) = self.pending_image.clone() else {
+            return;
+        };
+        let shot = ctx.input(|i| {
+            i.raw.events.iter().find_map(|e| match e {
+                egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                _ => None,
+            })
+        });
+        match shot {
+            Some(image) => {
+                self.pending_image = None;
+                self.export_image_to(&path, &image, ctx.pixels_per_point());
+            }
+            None if now.duration_since(asked) >= IMAGE_CAPTURE_TIMEOUT => {
+                self.pending_image = None;
+                self.data_export_note = Some(Err(IMAGE_CAPTURE_FAILED.to_string()));
+                self.log_export("image", &self.data_export_note);
+            }
+            None => ctx.request_repaint_after(Duration::from_millis(100)),
+        }
+    }
+
+    /// PST-13: crops `screenshot` to the 3D viewport and writes it to `path` as a PNG.
+    pub fn export_image_to(&mut self, path: &Path, screenshot: &egui::ColorImage, scale: f32) {
+        let name = Self::export_name(path);
+        self.data_export_note = Some(match self.viewport_rect {
+            None => Err(IMAGE_CAPTURE_FAILED.to_string()),
+            Some(r) => {
+                let crop = crop_color_image(
+                    screenshot,
+                    [
+                        r.min.x * scale,
+                        r.min.y * scale,
+                        r.max.x * scale,
+                        r.max.y * scale,
+                    ],
+                );
+                if crop.size[0] == 0 || crop.size[1] == 0 {
+                    Err(IMAGE_CAPTURE_FAILED.to_string())
+                } else {
+                    encode_png(&crop)
+                        .and_then(|bytes| {
+                            project_store::atomic_write::atomic_write(path, &bytes)
+                                .map_err(|e| e.kind().to_string())
+                        })
+                        .map(|()| format!("Exported the 3D view to {name}."))
+                        .map_err(|e| {
+                            format!(
+                                "Could not write {name} ({e}). Choose a folder you can write \
+                                 to, then export again."
+                            )
+                        })
+                }
+            }
+        });
+        self.log_export("image", &self.data_export_note);
     }
 
     fn export_name(path: &Path) -> String {
@@ -4794,6 +4916,38 @@ mod tests {
 
     /// MON-18: the colour bar names the colour field and its unit, and its ends are the colour
     /// range's (following the range mode); a dimensionless field says so.
+    /// PST-13: the crop is clamped to the image and follows the HiDPI scale.
+    #[test]
+    fn test_pst_13_crop_color_image_clamps_and_scales() {
+        let mut img = egui::ColorImage::new([8, 6], egui::Color32::BLACK);
+        img.pixels[2 * 8 + 3] = egui::Color32::from_rgb(1, 2, 3);
+        let c = crop_color_image(&img, [3.0, 2.0, 5.0, 4.0]);
+        assert_eq!(c.size, [2, 2]);
+        assert_eq!(c.pixels[0], egui::Color32::from_rgb(1, 2, 3));
+        let clamped = crop_color_image(&img, [-4.0, -4.0, 100.0, 100.0]);
+        assert_eq!(clamped.size, [8, 6]);
+        // A 1.5x display: a 2 x 2 point rect at (2, 1) is 3 x 3 pixels at (3, 1.5).
+        let hidpi = crop_color_image(&img, [2.0 * 1.5, 1.0 * 1.5, 4.0 * 1.5, 3.0 * 1.5]);
+        assert_eq!(hidpi.size, [3, 3]);
+        assert_eq!(crop_color_image(&img, [9.0, 9.0, 12.0, 12.0]).size, [0, 0]);
+    }
+
+    /// PST-13: the PNG decodes back to the same size and pixels.
+    #[test]
+    fn test_pst_13_encode_png_round_trips() {
+        let mut img = egui::ColorImage::new([3, 2], egui::Color32::from_rgb(9, 8, 7));
+        img.pixels[4] = egui::Color32::from_rgb(200, 100, 50);
+        let bytes = encode_png(&img).unwrap();
+        let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+            .read_info()
+            .unwrap();
+        let mut buf = vec![0; reader.output_buffer_size().unwrap()];
+        let info = reader.next_frame(&mut buf).unwrap();
+        assert_eq!((info.width, info.height), (3, 2));
+        assert_eq!(&buf[4 * 3..4 * 3 + 3], &[200, 100, 50]);
+        assert_eq!(&buf[..3], &[9, 8, 7]);
+    }
+
     #[test]
     fn test_mon_18_colour_bar_names_the_variable_and_unit() {
         let case_dir = unique_dir("mon18");

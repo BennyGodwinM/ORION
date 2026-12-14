@@ -42,6 +42,8 @@ glam = "0.29"
 egui_dock = { version = "0.13", features = ["serde"] }
 muda = "0.13"
 rfd = "0.14"
+# PST-13: PNG export of the 3D view (already a transitive dependency of egui/eframe).
+png = "0.18"
 single-instance = "0.3"
 raw-window-handle = "0.6"
 serde = { version = "1", features = ["derive", "rc"] }
