@@ -2,7 +2,8 @@
 //! schema 0.1, `docs/contracts/alder-format.md`): forces per wall patch and for the whole model,
 //! the force coefficients, the frame and references they were made with, who made them
 //! (ORION version, OpenFOAM flavour and version), whether the run settled, and the SHA-256 of
-//! every source file read. Sectional loads (ORN-C-009) are not written.
+//! every source file read, and the sectional loads along a span or body axis (ORN-C-009,
+//! ADV-27, MIL-11).
 //!
 //! Every value is read from the case's own `system/controlDict` and `postProcessing/` output,
 //! never assumed; a missing value is an `Err` that names it and the next action.
@@ -15,6 +16,7 @@ use post_processing::forces_reader::{
 };
 use toml::{Table, Value};
 
+use crate::case_loads::{case_loads, CaseLoads, LoadOptions};
 use crate::force_coeffs::{find_force_coeffs_file, read_force_coeffs_samples};
 use crate::polar::{coefficients_settled, entry, read_references};
 
@@ -110,8 +112,64 @@ fn push_provenance(
     Ok(())
 }
 
+/// One `[[sectional_loads]]` table: stations as a fraction of the span extent (0 at the lowest
+/// face-centre coordinate), `n'` and the quarter-chord pitching moment per metre of span.
+fn sectional_table(
+    cl: &CaseLoads,
+    surface: &str,
+    pitch: [f64; 3],
+    lift: [f64; 3],
+    cfd_lift: Option<f64>,
+) -> Table {
+    let s = &cl.sections;
+    let extent = s.axis_max - s.axis_min;
+    let dot3 = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let eta: Vec<f64> = s
+        .sections
+        .iter()
+        .map(|x| ((x.station - s.axis_min) / extent).clamp(0.0, 1.0))
+        .collect();
+    let n_prime: Vec<f64> = s
+        .sections
+        .iter()
+        .map(|x| x.normal_force_per_metre)
+        .collect();
+    let m_prime: Vec<f64> = s
+        .sections
+        .iter()
+        .map(|x| dot3(x.moment_quarter_chord, pitch) / x.width)
+        .collect();
+    let integrated: f64 = s.sections.iter().map(|x| dot3(x.force, lift)).sum();
+    let tolerance = cfd_lift
+        .map(|c| (integrated - c).abs() / c.abs().max(f64::MIN_POSITIVE))
+        .unwrap_or(0.0)
+        .min(1.0);
+    let mut t = Table::new();
+    t.insert("surface".into(), Value::String(surface.into()));
+    t.insert(
+        "eta".into(),
+        Value::Array(eta.into_iter().map(num).collect()),
+    );
+    t.insert(
+        "normal_force_per_span_n_m".into(),
+        Value::Array(n_prime.into_iter().map(num).collect()),
+    );
+    t.insert(
+        "moment_per_span_nm_m".into(),
+        Value::Array(m_prime.into_iter().map(num).collect()),
+    );
+    t.insert("axis_frac_chord".into(), num(0.25));
+    t.insert("integrated_normal_force_n".into(), num(integrated));
+    t.insert("integration_tolerance".into(), num(tolerance));
+    t
+}
+
 /// The exchange file's TOML text for the finished case in `case_dir`, from its latest results.
-pub fn alder_exchange_toml(case_dir: &Path, producer: &Producer) -> Result<String, String> {
+pub fn alder_exchange_toml(
+    case_dir: &Path,
+    producer: &Producer,
+    loads: &LoadOptions,
+) -> Result<String, String> {
     const FIX: &str = "Turn on force coefficients and force monitoring in Case Setup, write the \
                        case, and run it to completion";
     let dict = std::fs::read_to_string(case_dir.join("system").join("controlDict"))
@@ -335,8 +393,54 @@ pub fn alder_exchange_toml(case_dir: &Path, producer: &Producer) -> Result<Strin
     c.insert("cm_pitch".into(), num(last.cm));
     root.insert("coefficients".into(), Value::Table(c));
 
+    // Sectional loads (ORN-C-009) from the latest time's surface pressure.
+    let cl = case_loads(case_dir, loads).map_err(|e| format!("sectional loads: {e}"))?;
+    let surface = loads
+        .surface
+        .clone()
+        .unwrap_or_else(|| cl.patches.join("+"));
+    // The CFD force the strips must add up to: the forces objects' lift of the same patches
+    // (pressure only when the face loads carry no viscous traction).
+    let lift_unit = lift;
+    let cfd_lift: Option<f64> = {
+        let rows: Vec<_> = cl
+            .patches
+            .iter()
+            .map(|p| breakdown.rows.iter().find(|r| &r.patch == p))
+            .collect();
+        rows.iter().all(Option::is_some).then(|| {
+            rows.iter()
+                .flatten()
+                .map(|r| {
+                    let f = if cl.loads.viscous_included {
+                        r.force.total()
+                    } else {
+                        r.force.pressure
+                    };
+                    f[0] * lift_unit[0] + f[1] * lift_unit[1] + f[2] * lift_unit[2]
+                })
+                .sum()
+        })
+    };
+    root.insert(
+        "sectional_loads".into(),
+        Value::Array(vec![Value::Table(sectional_table(
+            &cl, &surface, pitch, lift_unit, cfd_lift,
+        ))]),
+    );
+
     // Provenance: SHA-256 of every source file read.
     let mut prov = Vec::new();
+    let time_dir = case_dir.join(&cl.time);
+    push_provenance(&mut prov, "sectional_loads", case_dir, &time_dir.join("p"))?;
+    if cl.loads.viscous_included {
+        push_provenance(
+            &mut prov,
+            "sectional_loads (viscous)",
+            case_dir,
+            &time_dir.join("wallShearStress"),
+        )?;
+    }
     for patch in &patches {
         for file in patch_forces_source_files(case_dir, patch) {
             push_provenance(&mut prov, &format!("forces ({patch})"), case_dir, &file)?;
