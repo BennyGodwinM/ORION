@@ -354,7 +354,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PST-06 | P0  | 7   | U    | 10-cell hand calculation case                  | Passing     |
 | PST-07 | P0  | 7   | V    | yPlus utility on flat plate                    | In progress |
 | PST-08 | P0  | 7   | V    | Flat plate                                     | In progress |
-| PST-09 | P1  | 7   | U    | Sine wave signal                               | Not started |
+| PST-09 | P1  | 7   | U    | Sine wave signal                               | Passing     |
 | PST-10 | P1  | 7   | U    | 50 Hz test signal                              | Passing     |
 | PST-11 | P1  | 7   | U    | Two identical runs                             | Not started |
 | PST-12 | P2  | 7   | S    | 100-frame animation                            | Not started |

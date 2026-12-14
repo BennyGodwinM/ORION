@@ -42,6 +42,24 @@ fn main() {
             logging::init();
             std::process::exit(cli::export_alder(&case, &out, &loads, surface));
         }
+        Some(Command::Average {
+            case,
+            from,
+            field,
+            probe,
+            component,
+        }) => {
+            logging::init();
+            std::process::exit(cli::average(
+                &case,
+                &cli::AverageArgs {
+                    from,
+                    field: field.as_deref(),
+                    probe,
+                    component: component.as_deref(),
+                },
+            ));
+        }
         Some(Command::Spectrum {
             case,
             field,

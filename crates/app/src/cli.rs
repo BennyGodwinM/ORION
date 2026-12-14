@@ -144,6 +144,31 @@ pub enum Command {
         #[arg(long, value_name = "DIR")]
         out: std::path::PathBuf,
     },
+    /// PST-09: the time average and RMS (of the fluctuation about the mean) of a transient run
+    /// from time FROM on. Without --field: the force coefficients CD, CL and Cm; with --field:
+    /// probe PROBE's signal of that field (a vector's COMPONENT, or its magnitude). FROM
+    /// defaults to the averaging start NUM-07 suggests from CD (or, for a probe, from its own
+    /// signal). Uneven time steps are weighted by the time they cover.
+    ///
+    /// stdout gets `from <T>` and then one `<name> mean <m> rms <r>` line per signal. Exit 0 on
+    /// success, 1 when the output is missing, too short, or has no suggested start (stderr names
+    /// the next action, such as giving --from), 2 for an invalid invocation.
+    Average {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Average from this time, seconds (default: the suggested averaging start).
+        #[arg(long, value_name = "TIME")]
+        from: Option<f64>,
+        /// Average a probed field instead of the force coefficients.
+        #[arg(long)]
+        field: Option<String>,
+        /// The probe, counting from 0 in the order of the probes output.
+        #[arg(long, default_value_t = 0)]
+        probe: usize,
+        /// For a vector field: x, y, z or mag (the default).
+        #[arg(long, value_parser = ["x", "y", "z", "mag"])]
+        component: Option<String>,
+    },
     /// PST-10: the frequency spectrum of a probe signal. Reads the case's probes output for
     /// FIELD (every start-time folder, in time order), takes probe PROBE's values (a vector's
     /// COMPONENT, or its magnitude), optionally from time FROM on (to leave out the start-up
@@ -551,6 +576,126 @@ fn make_parent_dir(out: &std::path::Path) -> Result<(), String> {
     }
 }
 
+/// The probe signal `field`/`probe`/`component` of `case`: (times, values), or the exit code
+/// after its error was printed.
+fn probe_signal(
+    case: &std::path::Path,
+    field: &str,
+    probe: usize,
+    component: Option<&str>,
+) -> Result<(Vec<f64>, Vec<f64>), i32> {
+    use post_processing::probes;
+    let sets = probes::probe_sets(case, field);
+    let Some(set) = sets
+        .iter()
+        .find(|s| s.file_name().is_some_and(|n| n == "probes"))
+        .or(sets.first())
+    else {
+        eprintln!(
+            "Error: the case has no probes output for {field}. Turn on probes in Case Setup and run the case. Nothing was written."
+        );
+        return Err(EXIT_OPERATIONAL_FAILURE);
+    };
+    let history = probes::read_probe_set(set, field).map_err(|e| {
+        eprintln!("Error: {e}. Nothing was written.");
+        EXIT_OPERATIONAL_FAILURE
+    })?;
+    let component = match component {
+        Some("x") => Some(0),
+        Some("y") => Some(1),
+        Some("z") => Some(2),
+        _ => None,
+    };
+    let Some(values) = history.signal(probe, component) else {
+        eprintln!(
+            "Error: the probes output has {} probes, so there is no probe {probe}. Choose --probe 0 to {}.",
+            history.probes.len(),
+            history.probes.len().saturating_sub(1)
+        );
+        return Err(EXIT_INVALID_INVOCATION);
+    };
+    Ok((history.times, values))
+}
+
+/// What `orion average` reads.
+pub struct AverageArgs<'a> {
+    pub from: Option<f64>,
+    pub field: Option<&'a str>,
+    pub probe: usize,
+    pub component: Option<&'a str>,
+}
+
+/// PST-09: `orion average` — see `Command::Average`.
+pub fn average(case: &std::path::Path, args: &AverageArgs) -> i32 {
+    use run_control::averaging_start::{suggest, AveragingStart};
+    use run_control::time_average::time_average;
+    let signals: Vec<(String, Vec<f64>, Vec<f64>)> = match args.field {
+        Some(field) => match probe_signal(case, field, args.probe, args.component) {
+            Ok((t, v)) => vec![(format!("{field}[{}]", args.probe), t, v)],
+            Err(code) => return code,
+        },
+        None => {
+            let samples = run_control::force_coeffs::find_force_coeffs_file(case)
+                .and_then(|f| run_control::force_coeffs::read_force_coeffs_samples(&f))
+                .unwrap_or_default();
+            if samples.is_empty() {
+                eprintln!(
+                    "Error: the case has no forceCoeffs output. Turn on force coefficients in Case Setup and run the case, or give --field to average a probe."
+                );
+                return EXIT_OPERATIONAL_FAILURE;
+            }
+            let t: Vec<f64> = samples.iter().map(|s| s.time).collect();
+            vec![
+                (
+                    "CD".into(),
+                    t.clone(),
+                    samples.iter().map(|s| s.cd).collect(),
+                ),
+                (
+                    "CL".into(),
+                    t.clone(),
+                    samples.iter().map(|s| s.cl).collect(),
+                ),
+                ("Cm".into(), t, samples.iter().map(|s| s.cm).collect()),
+            ]
+        }
+    };
+    let from = match args.from {
+        Some(from) => from,
+        None => match suggest(&signals[0].1, &signals[0].2) {
+            AveragingStart::Settled {
+                suggested_start, ..
+            } => suggested_start,
+            AveragingStart::NotSettled(why) => {
+                eprintln!(
+                    "Error: no averaging start can be suggested ({why}). Give --from with the time to average from."
+                );
+                return EXIT_OPERATIONAL_FAILURE;
+            }
+        },
+    };
+    let mut lines = Vec::new();
+    for (name, times, values) in &signals {
+        match time_average(times, values, from) {
+            Ok(a) => {
+                if lines.is_empty() {
+                    lines.push(format!("from {:e}", a.start));
+                }
+                lines.push(format!("{name} mean {:e} rms {:e}", a.mean, a.rms));
+            }
+            Err(e) => {
+                eprintln!("Error: {name}: {e}.");
+                return EXIT_OPERATIONAL_FAILURE;
+            }
+        }
+    }
+    for line in &lines {
+        println!("{line}");
+    }
+    tracing::info!("average: {} signals from {from:e} s", signals.len());
+    EXIT_SUCCESS
+}
+
 /// What `orion spectrum` reads.
 pub struct SpectrumArgs<'a> {
     pub field: &'a str,
@@ -561,44 +706,17 @@ pub struct SpectrumArgs<'a> {
 
 /// PST-10: `orion spectrum` — see `Command::Spectrum`.
 pub fn spectrum(case: &std::path::Path, out: &std::path::Path, args: &SpectrumArgs) -> i32 {
-    use post_processing::{probes, spectrum};
+    use post_processing::spectrum;
     let fail = |e: String| {
         eprintln!("Error: {e}. Nothing was written.");
         EXIT_OPERATIONAL_FAILURE
     };
-    let sets = probes::probe_sets(case, args.field);
-    let Some(set) = sets
-        .iter()
-        .find(|s| s.file_name().is_some_and(|n| n == "probes"))
-        .or(sets.first())
-    else {
-        return fail(format!(
-            "the case has no probes output for {}. Turn on probes in Case Setup and run the case",
-            args.field
-        ));
-    };
-    let history = match probes::read_probe_set(set, args.field) {
-        Ok(h) => h,
-        Err(e) => return fail(e),
-    };
-    let component = match args.component {
-        Some("x") => Some(0),
-        Some("y") => Some(1),
-        Some("z") => Some(2),
-        _ => None,
-    };
-    let Some(values) = history.signal(args.probe, component) else {
-        eprintln!(
-            "Error: the probes output has {} probes, so there is no probe {}. Choose --probe 0 to {}.",
-            history.probes.len(),
-            args.probe,
-            history.probes.len().saturating_sub(1)
-        );
-        return EXIT_INVALID_INVOCATION;
+    let (times, values) = match probe_signal(case, args.field, args.probe, args.component) {
+        Ok(signal) => signal,
+        Err(code) => return code,
     };
     let from = args.from.unwrap_or(f64::NEG_INFINITY);
-    let (times, values): (Vec<f64>, Vec<f64>) = history
-        .times
+    let (times, values): (Vec<f64>, Vec<f64>) = times
         .iter()
         .zip(values)
         .filter(|(t, _)| **t >= from)

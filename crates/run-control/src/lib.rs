@@ -19,4 +19,5 @@ pub mod run_inputs;
 pub mod session;
 pub mod storage;
 pub mod sweep;
+pub mod time_average;
 pub mod value_state;
