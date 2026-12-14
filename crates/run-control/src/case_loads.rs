@@ -16,7 +16,9 @@ use post_processing::surface_loads::{
     SectionalLoads, SurfaceLoads,
 };
 
-use crate::polar::{entry, read_freestream, read_references, CaseReferences};
+use crate::export_provenance::{OpenFoamIdentity, SourceFile, ORION_VERSION};
+use crate::force_coeffs::{find_force_coeffs_file, read_force_coeffs_samples};
+use crate::polar::{coefficients_settled, entry, read_freestream, read_references, CaseReferences};
 
 /// What to export.
 #[derive(Clone, Debug)]
@@ -66,6 +68,13 @@ pub struct CaseLoads {
     pub freestream: Option<[f64; 3]>,
     /// The reference point of the moments (`CofR`).
     pub reference_point: [f64; 3],
+    /// ORN-C-011: the OpenFOAM that made the results (from the solver log), when named.
+    pub openfoam: Option<OpenFoamIdentity>,
+    /// ORN-C-011: whether the force coefficients settled (the polar's check), `None` when the
+    /// case has no forceCoeffs output.
+    pub converged: Option<bool>,
+    /// ORN-C-011: SHA-256 of each file the loads were read from.
+    pub source_files: Vec<SourceFile>,
 }
 
 const FIX: &str = "Turn on force coefficients and force monitoring in Case Setup, write the case \
@@ -148,6 +157,30 @@ pub fn case_loads(case_dir: &Path, options: &LoadOptions) -> Result<CaseLoads, S
     });
     let mut patch_names: Vec<String> = loads.faces.iter().map(|f| f.patch.clone()).collect();
     patch_names.dedup();
+    let mut source_files = vec![SourceFile::read(case_dir, "pressure", &time_dir.join("p"))?];
+    if loads.viscous_included {
+        source_files.push(SourceFile::read(
+            case_dir,
+            "wall shear stress",
+            &time_dir.join("wallShearStress"),
+        )?);
+    }
+    let mesh_dir = case_dir.join("constant").join("polyMesh");
+    for name in ["points", "faces", "owner", "neighbour", "boundary"] {
+        let file = mesh_dir.join(name);
+        if file.is_file() {
+            source_files.push(SourceFile::read(case_dir, "mesh", &file)?);
+        }
+    }
+    source_files.push(SourceFile::read(
+        case_dir,
+        "references",
+        &case_dir.join("system").join("controlDict"),
+    )?);
+    let converged = find_force_coeffs_file(case_dir)
+        .and_then(|f| read_force_coeffs_samples(&f))
+        .filter(|s| !s.is_empty())
+        .map(|s| coefficients_settled(&s));
     Ok(CaseLoads {
         label,
         time: loaded.time_name.clone(),
@@ -157,6 +190,9 @@ pub fn case_loads(case_dir: &Path, options: &LoadOptions) -> Result<CaseLoads, S
         freestream: read_freestream(case_dir).ok(),
         reference_point: refs.cof_r_m,
         references: refs,
+        openfoam: OpenFoamIdentity::from_case(case_dir),
+        converged,
+        source_files,
     })
 }
 
@@ -178,7 +214,16 @@ impl CaseLoads {
     fn common_comments(&self) -> Vec<String> {
         let r = &self.references;
         let mut c = vec![
-            "ORION surface loads (ADV-27 / MIL-11); SI units".to_string(),
+            format!("ORION v{ORION_VERSION} surface loads (ADV-27 / MIL-11); SI units"),
+            OpenFoamIdentity::comment(self.openfoam.as_ref()),
+            format!(
+                "converged: {}",
+                match self.converged {
+                    Some(true) => "true (force coefficients settled)",
+                    Some(false) => "false (force coefficients still moving)",
+                    None => "unknown (no forceCoeffs output)",
+                }
+            ),
             format!("load case: {}", self.label),
             format!("result time: {}", self.time),
             format!("patches: {}", self.patches.join(" ")),
@@ -208,6 +253,7 @@ impl CaseLoads {
              traction is included)"
                 .to_string()
         });
+        c.extend(self.source_files.iter().map(SourceFile::comment));
         c
     }
 

@@ -17,6 +17,7 @@ use post_processing::forces_reader::{
 use toml::{Table, Value};
 
 use crate::case_loads::{case_loads, CaseLoads, LoadOptions};
+use crate::export_provenance::{rel_path, version_and_flavour};
 use crate::force_coeffs::{find_force_coeffs_file, read_force_coeffs_samples};
 use crate::polar::{coefficients_settled, entry, read_references};
 
@@ -51,33 +52,6 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 
 fn finite(v: &[f64]) -> bool {
     v.iter().all(|x| x.is_finite())
-}
-
-/// `rel` as `/`-separated text relative to the case folder.
-fn rel_path(case_dir: &Path, path: &Path) -> String {
-    path.strip_prefix(case_dir)
-        .unwrap_or(path)
-        .components()
-        .map(|c| c.as_os_str().to_string_lossy().into_owned())
-        .collect::<Vec<_>>()
-        .join("/")
-}
-
-/// The OpenFOAM version and flavour a solver log header names. ESI (OpenCFD) logs read
-/// `Version: v2406` or, in their `Build` line, `... OPENFOAM=2406 ...`; Foundation logs read
-/// `11` or `11-abc`.
-fn version_and_flavour(raw: &str) -> (String, &'static str) {
-    let raw = raw.trim();
-    if let Some(rest) = raw.split("OPENFOAM=").nth(1) {
-        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
-        if !digits.is_empty() {
-            return (format!("v{digits}"), "esi");
-        }
-    }
-    if raw.starts_with(['v', 'V']) {
-        return (raw.to_string(), "esi");
-    }
-    (raw.to_string(), "openfoam_org")
 }
 
 fn controldict_entry(text: &str, key: &str) -> Option<String> {

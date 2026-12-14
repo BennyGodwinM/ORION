@@ -17,10 +17,10 @@ This file is read by the session that manages contracts and requirements across 
 | [ORN-C-002](#orn-c-002) | AVIDES states the length unit and axis convention of exported geometry | needs | AVIDES | open | P1 |
 | [ORN-C-003](#orn-c-003) | Import AVIDES geometry as STEP (model.stp) | needs | AVIDES | open | P1 |
 | [ORN-C-004](#orn-c-004) | AVIDES provides reference values and flight condition per design point | needs | AVIDES | open | P1 |
-| [ORN-C-011](#orn-c-011) | Every exchange file carries provenance (tool, version, OpenFOAM flavour/version, hashes) | provides | any | open | P1 |
 | [ORN-C-006](#orn-c-006) | ORION headless command line for other tools to drive | provides | any | **complete** ✅ | P1 |
 | [ORN-C-008](#orn-c-008) | ORION writes the ALDER aero exchange file (forces and coefficients) | provides | ALDER | **complete** ✅ | P1 |
 | [ORN-C-010](#orn-c-010) | ALDER accepts producer.tool "ORION" (schema still says const "StokesFOAM") | needs | ALDER | **complete** ✅ | P1 |
+| [ORN-C-011](#orn-c-011) | Every exchange file carries provenance (tool, version, OpenFOAM flavour/version, hashes) | provides | any | **complete** ✅ | P1 |
 | [ORN-C-005](#orn-c-005) | ORION sends CFD polars to AVIDES (aero_cfd.toml, plus polar.csv/polar.json) | provides | AVIDES | **complete** ✅ | P2 |
 | [ORN-C-007](#orn-c-007) | ORION exports a portable OpenFOAM case (system/, constant/, 0/, Allrun) | provides | any | **complete** ✅ | P2 |
 | [ORN-C-009](#orn-c-009) | ORION exports spanwise sectional loads for ALDER | provides | ALDER | **complete** ✅ | P2 |
@@ -143,10 +143,10 @@ This file is read by the session that manages contracts and requirements across 
 **Every exchange file carries provenance (tool, version, OpenFOAM flavour/version, hashes)**
 
 - Direction: provides (ORION → any)
-- Status: open  ·  Priority: P1
+- Status: complete  ·  Priority: P1
 - Why: Downstream tools (ALDER flags unconverged or estimated data) must know which ORION and OpenFOAM produced a number and whether ORION judged it converged. One rule for all ORION exports avoids each format inventing its own.
 - Done when: Each ORION export names tool "ORION", its semver, openfoam_flavour (openfoam_org|esi), OpenFOAM version, converged flag, and SHA-256 of each source file.
-- Evidence: `ALDER/contracts/orion-to-alder/schema.json`
+- Evidence: `ALDER/contracts/orion-to-alder/schema.json`, `docs/contracts/polar-format.md`, `docs/contracts/alder-format.md`, `crates/run-control/src/export_provenance.rs`
 - ORION requirements: VER-11, INT-13
 
 ### ORN-C-012
@@ -164,6 +164,7 @@ This file is read by the session that manages contracts and requirements across 
 
 Every added or removed contract states why.
 
+- 2026-12-14: **changed** ORN-C-011. Why: Marked complete: one shared provenance rule (run_control::export_provenance) now feeds every exchange export. polar.json (orion-polar 1.1) adds openfoam_flavour, a top-level converged flag, and per point the OpenFOAM version/flavour and the SHA-256 of each source file (forceCoeffs .dat, controlDict, 0/U); the export-loads CSVs add ORION version, OpenFOAM version/flavour, converged and per-file SHA-256 lines; export-alder already met it. aero_cfd.toml keeps only the keys AVIDES accepts (deny_unknown_fields) and points to polar.json for provenance.
 - 2026-12-14: **changed** ORN-C-009. Why: Marked complete: `orion export-loads` and `orion export-alder` now write sectional loads (ADV-27, MIL-11; docs/contracts/alder-format.md). On a real OpenFOAM v2406 pitzDaily run the face export's pressure force matches the forces function object per patch within 3e-5 percent, and 20 strips sum to the total within 3e-14 (acceptance is 0.5 percent). Not yet checked on a 3D lifting wing.
 - 2026-12-14: **changed** ORN-C-008. Why: Marked complete: export-alder now writes sectional_loads, the export validates against ALDER's orion-to-alder schema.json and `alder import orion` accepts it (writes aero.sectional) on a real pitzDaily export, which was the reason it stayed open.
 - 2026-12-14: **changed** ORN-C-008. Why: Built `orion export-alder <case> --out <file.toml>` (docs/contracts/alder-format.md): forces per wall patch and total, CL/CD/Cm, frame, references, ORION and OpenFOAM identity, converged flag, and SHA-256 of each source .dat file and of controlDict. Checked on a fixture and on a real OpenFOAM v2406 pitzDaily run: the file validates against ALDER's orion-to-alder schema.json (jsonschema) and deserializes in ALDER's importer, which passes its reference and frame checks. Left OPEN because `alder import orion` still refuses any export without sectional_loads ("no sectional_loads ... nothing to put in aero.sectional"), including ALDER's own coefficients_only example; with sectional_loads added by hand the same file imports. It closes when ALDER maps forces/coefficients or ORION writes sectional_loads (ORN-C-009).

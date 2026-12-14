@@ -11,6 +11,7 @@
 use std::path::Path;
 
 use crate::convergence::spread_percent;
+use crate::export_provenance::{OpenFoamIdentity, SourceFile};
 use crate::force_coeffs::{find_force_coeffs_file, read_force_coeffs_samples, ForceCoeffSample};
 
 /// The number of final `forceCoeffs` samples averaged into a point and checked for settling.
@@ -25,7 +26,7 @@ pub const SETTLE_CD_ABS: f64 = 0.0002;
 
 /// The schema name and version written into `polar.json`.
 pub const SCHEMA: &str = "orion-polar";
-pub const SCHEMA_VERSION: &str = "1.0";
+pub const SCHEMA_VERSION: &str = "1.1";
 
 /// The force references a case's `forceCoeffs` object was written with.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -61,6 +62,9 @@ pub struct PolarPoint {
     pub openfoam_version: Option<String>,
     /// MIL-03: SHA-256 of the case's input files (`post_processing::provenance`).
     pub inputs_sha256: Option<String>,
+    /// ORN-C-011: SHA-256 of each file the point was read from (coefficients, references,
+    /// freestream), by case-relative path.
+    pub source_files: Vec<SourceFile>,
 }
 
 /// MIL-03: who made the export (written into every polar file).
@@ -290,6 +294,15 @@ pub fn read_case_point(case_dir: &Path) -> Result<PolarPoint, String> {
         references: refs,
         openfoam_version: post_processing::provenance::openfoam_version_from_logs(case_dir),
         inputs_sha256: post_processing::provenance::case_inputs_sha256(case_dir).ok(),
+        source_files: vec![
+            SourceFile::read(case_dir, "coefficients", &file)?,
+            SourceFile::read(
+                case_dir,
+                "references",
+                &case_dir.join("system").join("controlDict"),
+            )?,
+            SourceFile::read(case_dir, "freestream", &case_dir.join("0").join("U"))?,
+        ],
     })
 }
 
@@ -438,11 +451,16 @@ pub fn polar_csv(polar: &Polar, producer: &Producer) -> String {
     let openfoam = polar
         .points
         .iter()
-        .find_map(|p| p.openfoam_version.clone())
+        .find_map(|p| p.openfoam_version.as_deref())
+        .map(|raw| {
+            let id = OpenFoamIdentity::from_log_text(raw);
+            format!("{} ({})", id.version, id.flavour)
+        })
         .unwrap_or_else(|| "not recorded".into());
     let mut out = format!(
         "# ORION v{} (build {}), {}\n# OpenFOAM: {openfoam}\n# WSL2 distribution: {}\n\
-         # case_inputs_sha256: SHA-256 of each case's 0/, constant/ and system/ files\n",
+         # case_inputs_sha256: SHA-256 of each case's 0/, constant/ and system/ files\n\
+         # SHA-256 of each source file a point was read from: polar.json points[].source_files\n",
         producer.orion_version,
         producer.build_id,
         producer.created_utc,
@@ -482,7 +500,14 @@ pub fn polar_json(polar: &Polar, producer: &Producer) -> String {
             "speed_mps": r.mag_u_inf_mps,
         })
     });
-    let openfoam = polar.points.iter().find_map(|p| p.openfoam_version.clone());
+    let identity = |p: &PolarPoint| {
+        p.openfoam_version
+            .as_deref()
+            .map(OpenFoamIdentity::from_log_text)
+    };
+    let first = polar.points.iter().find_map(identity);
+    let openfoam = first.as_ref().map(|id| id.version.clone());
+    let flavour = first.as_ref().map(|id| id.flavour);
     let value = serde_json::json!({
         "schema": SCHEMA,
         "schema_version": SCHEMA_VERSION,
@@ -491,12 +516,14 @@ pub fn polar_json(polar: &Polar, producer: &Producer) -> String {
             "version": producer.orion_version,
             "build_id": producer.build_id,
             "openfoam_version": openfoam,
+            "openfoam_flavour": flavour,
             "wsl_distribution": producer.wsl_distribution,
             "created_utc": producer.created_utc,
         },
         "axes": "wind",
         "coefficient_basis": "mean of the last forceCoeffs samples (see samples_averaged)",
         "settle_window": SETTLE_WINDOW,
+        "converged": !polar.points.is_empty() && polar.points.iter().all(|p| p.converged),
         "references": refs,
         "points": polar.points.iter().map(|p| serde_json::json!({
             "case": p.case,
@@ -510,6 +537,9 @@ pub fn polar_json(polar: &Polar, producer: &Producer) -> String {
             "samples_averaged": p.samples_averaged,
             "converged": p.converged,
             "case_inputs_sha256": p.inputs_sha256,
+            "openfoam_version": identity(p).map(|id| id.version),
+            "openfoam_flavour": identity(p).map(|id| id.flavour),
+            "source_files": p.source_files.iter().map(SourceFile::to_json).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
         "fit": polar.fit.map(|f| serde_json::json!({
             "model": "CD = cd0 + k1 (CL - cl0_drag)^2, CL = cl0 + cl_alpha_per_deg * alpha_deg",
@@ -604,6 +634,7 @@ mod tests {
             },
             openfoam_version: None,
             inputs_sha256: None,
+            source_files: Vec::new(),
         }
     }
 
@@ -775,6 +806,21 @@ mod tests {
         assert_eq!(p.references.a_ref_m2, 2.0);
         assert_eq!(p.openfoam_version.as_deref(), Some("11-abc"));
         assert_eq!(p.inputs_sha256.as_ref().map(|h| h.len()), Some(64));
+        // ORN-C-011: each source file by case-relative path and SHA-256.
+        let paths: Vec<&str> = p.source_files.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(paths[1..], ["system/controlDict", "0/U"]);
+        assert!(paths[0].starts_with("postProcessing/"), "{paths:?}");
+        assert!(p.source_files.iter().all(|f| f.sha256.len() == 64));
+        let json: serde_json::Value =
+            serde_json::from_str(&polar_json(&build_polar(vec![p.clone()]), &PRODUCER)).unwrap();
+        assert_eq!(json["schema_version"], "1.1");
+        assert_eq!(json["converged"], true);
+        assert_eq!(json["producer"]["openfoam_flavour"], "openfoam_org");
+        assert_eq!(json["points"][0]["openfoam_flavour"], "openfoam_org");
+        assert_eq!(
+            json["points"][0]["source_files"][1]["path"],
+            "system/controlDict"
+        );
 
         let short = tmp.join("short");
         write_case(&short, 0.0, &[(1, 0.02, 0.0), (2, 0.021, 0.0)]);
