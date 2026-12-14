@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-13T15:19:57Z",
+ "generated": "2026-12-14T01:17:54Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "5dffb71",
+ "develop_sha": "33a84c8",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 227,
-   "In progress": 84,
-   "Passing": 79
+   "Not started": 220,
+   "In progress": 87,
+   "Passing": 83
   },
   "families": {
    "ADV": {
@@ -4380,6 +4380,111 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 303,
+   "title": "docs: refresh README status and features (PRs 294-302)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/303",
+   "created": "2026-12-13T15:20:13Z",
+   "merged": "2026-12-13T15:20:16Z",
+   "closed": "2026-12-13T15:20:16Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-98s9u7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 304,
+   "title": "feat(post-processing): PST-05 Plot Over Line",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/304",
+   "created": "2026-12-13T15:21:24Z",
+   "merged": "2026-12-13T15:21:34Z",
+   "closed": "2026-12-13T15:21:34Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-5m6re7",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 305,
+   "title": "PST-02 time slider and MON-17 colour range modes",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/305",
+   "created": "2026-12-13T15:33:22Z",
+   "merged": "2026-12-13T15:33:30Z",
+   "closed": "2026-12-13T15:33:30Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l9jnct",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 306,
+   "title": "PST-02 real transient case check",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/306",
+   "created": "2026-12-13T15:34:23Z",
+   "merged": "2026-12-13T15:34:27Z",
+   "closed": "2026-12-13T15:34:28Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l9jnct",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 307,
+   "title": "MON-14 offer every field the solver writes",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/307",
+   "created": "2026-12-13T15:40:35Z",
+   "merged": "2026-12-13T15:40:39Z",
+   "closed": "2026-12-13T15:40:39Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l9jnct",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 308,
+   "title": "INT-19 About window lists every library and licence",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/308",
+   "created": "2026-12-13T15:46:57Z",
+   "merged": "2026-12-13T15:47:01Z",
+   "closed": "2026-12-13T15:47:01Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l9jnct",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 309,
+   "title": "MON-18 colour bar with variable name and unit",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/309",
+   "created": "2026-12-13T15:52:10Z",
+   "merged": "2026-12-13T15:52:14Z",
+   "closed": "2026-12-13T15:52:14Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l9jnct",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -6619,14 +6724,7 @@
   }
  },
  "commits": {
-  "2026-11-18": 26,
-  "2026-11-19": 6,
-  "2026-11-21": 1,
-  "2026-11-22": 187,
-  "2026-11-23": 192,
-  "2026-12-11": 99,
-  "2026-12-12": 16,
-  "2026-12-13": 154
+  "2026-12-13": 99
  },
  "annotations": [
   {
@@ -6663,27 +6761,42 @@
    "date": "2026-12-13",
    "label": "Rebrand to ORION",
    "detail": "StokesFOAM renamed ORION (OpenFOAM Research and Integrated Optimization Navigator); the GitHub repository is now BennyGodwinM/ORION."
+  },
+  {
+   "date": "2026-12-13",
+   "label": "Work paused, then resumed",
+   "detail": "Benny paused all work at 7:55 AM PT on 13 Dec and resumed it at 5:17 PM PT the same day, with Gantt and README refreshes every 4 hours."
   }
  ],
  "threads": [
   {
-   "title": "Rewrite README with status and schedule",
+   "title": "Advance ORION roadmap",
    "state": "working",
-   "updated": "2026-12-13T15:19:37Z"
+   "updated": "2026-12-14T01:17:35Z"
   },
   {
-   "title": "Publish project Gantt chart on GitHub Pages",
-   "state": "working",
-   "updated": "2026-12-13T15:19:35Z"
+   "title": "Continue ORION roadmap (part 8)",
+   "state": "done",
+   "updated": "2026-12-13T15:59:18Z"
   },
   {
    "title": "Continue ORION roadmap (part 7)",
-   "state": "working",
-   "updated": "2026-12-13T15:18:22Z"
+   "state": "done",
+   "updated": "2026-12-13T15:22:31Z"
+  },
+  {
+   "title": "Rewrite README with status and schedule",
+   "state": "done",
+   "updated": "2026-12-13T15:20:30Z"
+  },
+  {
+   "title": "Publish project Gantt chart on GitHub Pages",
+   "state": "done",
+   "updated": "2026-12-13T15:20:06Z"
   },
   {
    "title": "Continue ORION roadmap (part 6)",
-   "state": "blocked",
+   "state": "done",
    "updated": "2026-12-13T14:41:13Z"
   },
   {
@@ -6698,28 +6811,13 @@
   },
   {
    "title": "Continue ORION roadmap overnight (part 3)",
-   "state": "review_ready",
+   "state": "done",
    "updated": "2026-12-13T11:34:30Z"
   },
   {
    "title": "Continue ORION roadmap overnight (part 2)",
-   "state": "blocked",
+   "state": "done",
    "updated": "2026-12-13T10:15:52Z"
-  },
-  {
-   "title": "Advance ORION roadmap overnight",
-   "state": "done",
-   "updated": "2026-12-13T08:45:44Z"
-  },
-  {
-   "title": "Update ORION repo description like ALDER",
-   "state": "done",
-   "updated": "2026-12-13T08:33:38Z"
-  },
-  {
-   "title": "Integrate MIL-spec then FAA requirements",
-   "state": "done",
-   "updated": "2026-12-13T08:23:41Z"
   },
   {
    "title": "Maintain cross-project contracts file",
@@ -6727,14 +6825,9 @@
    "updated": "2026-12-13T08:04:56Z"
   },
   {
-   "title": "Design an ORION logo",
-   "state": "done",
-   "updated": "2026-12-13T08:03:20Z"
-  },
-  {
-   "title": "Restyle ORION UI like AVIDES",
-   "state": "done",
-   "updated": "2026-12-13T07:49:07Z"
+   "title": "Verify develop on Windows",
+   "state": "review_ready",
+   "updated": "2026-12-13T05:09:49Z"
   }
  ]
 }

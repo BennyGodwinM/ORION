@@ -1,22 +1,32 @@
 [
  {
-  "title": "Rewrite README with status and schedule",
+  "title": "Advance ORION roadmap",
   "state": "working",
-  "updated": "2026-12-13T15:19:37Z"
+  "updated": "2026-12-14T01:17:35Z"
  },
  {
-  "title": "Publish project Gantt chart on GitHub Pages",
-  "state": "working",
-  "updated": "2026-12-13T15:19:35Z"
+  "title": "Continue ORION roadmap (part 8)",
+  "state": "done",
+  "updated": "2026-12-13T15:59:18Z"
  },
  {
   "title": "Continue ORION roadmap (part 7)",
-  "state": "working",
-  "updated": "2026-12-13T15:18:22Z"
+  "state": "done",
+  "updated": "2026-12-13T15:22:31Z"
+ },
+ {
+  "title": "Rewrite README with status and schedule",
+  "state": "done",
+  "updated": "2026-12-13T15:20:30Z"
+ },
+ {
+  "title": "Publish project Gantt chart on GitHub Pages",
+  "state": "done",
+  "updated": "2026-12-13T15:20:06Z"
  },
  {
   "title": "Continue ORION roadmap (part 6)",
-  "state": "blocked",
+  "state": "done",
   "updated": "2026-12-13T14:41:13Z"
  },
  {
@@ -31,28 +41,13 @@
  },
  {
   "title": "Continue ORION roadmap overnight (part 3)",
-  "state": "review_ready",
+  "state": "done",
   "updated": "2026-12-13T11:34:30Z"
  },
  {
   "title": "Continue ORION roadmap overnight (part 2)",
-  "state": "blocked",
+  "state": "done",
   "updated": "2026-12-13T10:15:52Z"
- },
- {
-  "title": "Advance ORION roadmap overnight",
-  "state": "done",
-  "updated": "2026-12-13T08:45:44Z"
- },
- {
-  "title": "Update ORION repo description like ALDER",
-  "state": "done",
-  "updated": "2026-12-13T08:33:38Z"
- },
- {
-  "title": "Integrate MIL-spec then FAA requirements",
-  "state": "done",
-  "updated": "2026-12-13T08:23:41Z"
  },
  {
   "title": "Maintain cross-project contracts file",
@@ -60,13 +55,8 @@
   "updated": "2026-12-13T08:04:56Z"
  },
  {
-  "title": "Design an ORION logo",
-  "state": "done",
-  "updated": "2026-12-13T08:03:20Z"
- },
- {
-  "title": "Restyle ORION UI like AVIDES",
-  "state": "done",
-  "updated": "2026-12-13T07:49:07Z"
+  "title": "Verify develop on Windows",
+  "state": "review_ready",
+  "updated": "2026-12-13T05:09:49Z"
  }
 ]
