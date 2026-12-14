@@ -39,6 +39,8 @@ pub struct Tokens {
     /// both non-text graphics, so >= 3:1 against `viewport_bg` (test_viewport_token_contrast).
     pub cut_plane: Rgb,
     pub pick_marker: Rgb,
+    /// PST-03: the cut-plane vector arrows (drawn over a dark halo of `viewport_bg`).
+    pub vector_arrow: Rgb,
 }
 
 /// The palette follows AVIDES (BennyGodwinM/AVIDES, `crates/acd-ui/src/theme.rs`): cool
@@ -66,6 +68,7 @@ pub const DARK: Tokens = Tokens {
     mesh_highlight: (0xD9, 0x40, 0x33),
     cut_plane: (0x4F, 0xC3, 0xF7),
     pick_marker: (0xFF, 0xD5, 0x4F),
+    vector_arrow: (0xF2, 0xF5, 0xF8),
 };
 
 pub const LIGHT: Tokens = Tokens {
@@ -86,6 +89,7 @@ pub const LIGHT: Tokens = Tokens {
     mesh_highlight: (0xD9, 0x40, 0x33),
     cut_plane: (0x4F, 0xC3, 0xF7),
     pick_marker: (0xFF, 0xD5, 0x4F),
+    vector_arrow: (0xF2, 0xF5, 0xF8),
 };
 
 /// Corner radius (points) of buttons, inputs and other controls (AVIDES: `RADIUS - 2`).
@@ -546,6 +550,7 @@ mod tests {
             assert!(contrast_ratio(tokens.viewport_text, tokens.viewport_bg) >= 4.5);
             assert!(contrast_ratio(tokens.cut_plane, tokens.viewport_bg) >= 3.0);
             assert!(contrast_ratio(tokens.pick_marker, tokens.viewport_bg) >= 3.0);
+            assert!(contrast_ratio(tokens.vector_arrow, tokens.viewport_bg) >= 3.0);
             assert!(contrast_ratio(tokens.mesh_surface, tokens.viewport_bg) >= 3.0);
         }
     }
