@@ -910,6 +910,19 @@ fn test_export_polar_writes_the_avides_files() {
     let csv = std::fs::read_to_string(out.join("polar.csv")).unwrap();
     assert_eq!(csv.lines().filter(|l| !l.starts_with('#')).count(), 5);
     assert!(csv.contains("# ORION v"), "{csv}");
+    // ORN-C-011: polar.json names each point's source files by case-relative path and hash.
+    let json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(out.join("polar.json")).unwrap()).unwrap();
+    assert_eq!(json["producer"]["tool"], "ORION");
+    assert!(json["converged"].is_boolean());
+    for point in json["points"].as_array().unwrap() {
+        let files = point["source_files"].as_array().unwrap();
+        assert_eq!(files.len(), 3, "{point}");
+        for f in files {
+            assert_eq!(f["sha256"].as_str().unwrap().len(), 64, "{f}");
+            assert!(!f["path"].as_str().unwrap().contains(dir.to_str().unwrap()));
+        }
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1526,6 +1539,31 @@ fn test_export_loads_writes_face_and_section_csv_that_add_up() {
         assert!(text.contains("body axes are the case frame"), "{text}");
     }
     assert!(faces.contains("SI units"));
+    // ORN-C-011: tool, version, OpenFOAM identity, converged flag and each source file's hash.
+    for text in [&faces, &sections] {
+        assert!(
+            text.contains(&format!(
+                "# ORION v{} surface loads",
+                env!("CARGO_PKG_VERSION")
+            )),
+            "{text}"
+        );
+        assert!(text.contains("# openfoam: "), "{text}");
+        assert!(text.contains("# converged: "), "{text}");
+        for covers in ["pressure", "mesh", "references"] {
+            let line = text
+                .lines()
+                .find(|l| l.starts_with(&format!("# source {covers}: ")))
+                .unwrap_or_else(|| panic!("no {covers} source in {text}"));
+            let hash = line.rsplit(" sha256 ").next().unwrap();
+            assert_eq!(hash.len(), 64, "{line}");
+        }
+        assert!(text.contains("# source references: system/controlDict sha256 "));
+        assert!(
+            !text.contains(dir.to_str().unwrap()),
+            "full path leaked: {text}"
+        );
+    }
     let rows = |text: &str, header: &str| -> Vec<Vec<f64>> {
         let mut lines = text.lines().filter(|l| !l.starts_with('#'));
         assert_eq!(

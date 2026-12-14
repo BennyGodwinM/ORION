@@ -5,6 +5,7 @@ pub mod convergence;
 pub mod convergence_report;
 pub mod divergence;
 pub mod eta;
+pub mod export_provenance;
 pub mod failure_cause;
 pub mod force_coeffs;
 pub mod history;

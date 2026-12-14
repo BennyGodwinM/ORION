@@ -191,7 +191,7 @@ contracts:
     title: Every exchange file carries provenance (tool, version, OpenFOAM flavour/version, hashes)
     direction: provides
     counterpart: any
-    status: open
+    status: complete
     priority: P1
     rationale: >-
       Downstream tools (ALDER flags unconverged or estimated data) must know which ORION and
@@ -200,7 +200,7 @@ contracts:
     acceptance: >-
       Each ORION export names tool "ORION", its semver, openfoam_flavour (openfoam_org|esi),
       OpenFOAM version, converged flag, and SHA-256 of each source file.
-    evidence: [ALDER/contracts/orion-to-alder/schema.json]
+    evidence: [ALDER/contracts/orion-to-alder/schema.json, docs/contracts/polar-format.md, docs/contracts/alder-format.md, crates/run-control/src/export_provenance.rs]
     orion_reqs: [VER-11, INT-13]
 
   - id: ORN-C-012
@@ -219,6 +219,10 @@ contracts:
     orion_reqs: []
 
 changelog:
+  - date: "2026-12-14"
+    changes:
+      - {action: changed, ids: [ORN-C-011],
+         why: "Marked complete: one shared provenance rule (run_control::export_provenance) now feeds every exchange export. polar.json (orion-polar 1.1) adds openfoam_flavour, a top-level converged flag, and per point the OpenFOAM version/flavour and the SHA-256 of each source file (forceCoeffs .dat, controlDict, 0/U); the export-loads CSVs add ORION version, OpenFOAM version/flavour, converged and per-file SHA-256 lines; export-alder already met it. aero_cfd.toml keeps only the keys AVIDES accepts (deny_unknown_fields) and points to polar.json for provenance."}
   - date: "2026-12-14"
     changes:
       - {action: changed, ids: [ORN-C-009],
