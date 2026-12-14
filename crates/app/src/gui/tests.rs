@@ -5734,6 +5734,31 @@ fn test_s05_force_breakdown_columns_reachable_at_minimum_window() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-04: the Surface pressure force section integrates p over each wall patch — the wing's
+/// three unit bottom faces carry p = 100.25, 100.45 and 100.65, so (0, -301.35, 0) m⁴/s² — and
+/// sets it beside the forces output's own pressure force for that patch.
+#[test]
+fn test_pst_04_surface_pressure_force_per_wall_patch_beside_the_forces_output() {
+    use crate::screens::post_processing::SURFACE_PRESSURE_TITLE;
+    let (dir, _case_dir, mut app, ctx) =
+        s05_force_case("pst04", ForcesLayout::Flat, ForcesLayout::Flat);
+    open_s05(&ctx, &mut app, &[SURFACE_PRESSURE_TITLE]);
+    let lines = app.post_processing.surface_pressure_lines().unwrap();
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with("wing: (0, -301.35, 0) m⁴/s² over 3 m²")),
+        "{lines:#?}"
+    );
+    assert!(
+        lines.iter().any(
+            |l| l.starts_with("wing: forces output pressure force") && l.contains("difference")
+        ),
+        "{lines:#?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// MON-18: the Populated state draws a colour bar titled with the variable and its unit.
 #[test]
 fn test_mon_18_post_processing_shows_a_colour_bar_with_name_and_unit() {

@@ -778,6 +778,7 @@ mod tests {
             normal: [0.0, -1.0, 0.0],
             distance: 0.0,
             centre: [0.0; 3],
+            area: 1.0,
         };
         assert!(wall_shear_and_y_plus([1.0, 0.0, 0.0], &wall_face, 0.01).is_err());
     }
@@ -854,6 +855,7 @@ mod tests {
             normal: [0.0, -1.0, 0.0], // outward from the domain, pointing to -y
             distance,
             centre: [1.5, 0.0, 0.5],
+            area: 1.0,
         };
         let sample = wall_shear_and_y_plus(u_cell, &wall_face, nu).unwrap();
 
