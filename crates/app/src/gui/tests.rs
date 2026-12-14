@@ -5842,6 +5842,55 @@ fn test_mon_16_every_colour_map_applies_to_every_variable() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MON-15 — Given a loaded case with a cut plane, When the user chooses the X normal and types
+/// the position 2, Then the cut plane reads "x = 2 m", the slice line states the cut cells and
+/// the section area, and a Custom normal of zero shows the error next to the field.
+#[test]
+fn test_mon_15_numeric_cut_plane_slices_the_field_and_validates() {
+    use crate::screens::post_processing::{
+        plane_normal_field_id, plane_position_field_id, PlaneNormal, ADD_CUT_PLANE_LABEL,
+    };
+    let (dir, case_dir, mut app, ctx) = s05_app("mon15-gui");
+    write_reference_case(&case_dir);
+    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL]);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ADD_CUT_PLANE_LABEL);
+    settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &["Cut plane: z = 0.5 m", "Position (m)"],
+    );
+
+    app.post_processing.plane_inputs.normal = PlaneNormal::X;
+    type_into_field(&ctx, &mut app, plane_position_field_id(), "2");
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &["Cut plane: x = 2 m"]);
+    // The reference grid is 5 x 2 x 1 cells of unit size: a section at x = 2 is 2 x 1.
+    assert!(
+        painted(&output, "Slice: 2 cells, area 2 m², mean p 100.825 Pa")
+            || text_list(&output)
+                .iter()
+                .any(|t| t.starts_with("Slice: 2 cells, area 2 m², mean p ")),
+        "{:?}",
+        text_list(&output)
+    );
+
+    // A Custom normal of zero is refused in text beside the field, and the plane stays.
+    app.post_processing.plane_inputs.normal = PlaneNormal::Custom;
+    app.post_processing.plane_inputs.origin = ["1".into(), "1".into(), "0.5".into()];
+    settled_with(&ctx, &mut app, TALL_WINDOW, &["Normal vector (nx, ny, nz)"]);
+    for (i, v) in ["0", "0", "0"].iter().enumerate() {
+        type_into_field(&ctx, &mut app, plane_normal_field_id(i), v);
+    }
+    let output = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &["The normal cannot be zero in every direction. Set at least one of nx, ny, nz to a number other than 0."],
+    );
+    assert!(painted(&output, "Cut plane: x = 2 m"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PST-02: the Populated state shows the time slider row; clicking Step back loads the earlier
 /// time directory and the row then names it.
 #[test]
