@@ -10,6 +10,7 @@ pub mod poly_mesh;
 pub mod provenance;
 pub mod reconstruct_marker;
 pub mod report;
+pub mod slice;
 pub mod surface_pressure;
 pub mod vtk_export;
 pub mod wall_treatment;

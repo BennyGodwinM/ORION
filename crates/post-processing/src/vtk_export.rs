@@ -51,7 +51,7 @@ impl ExportMesh {
             .map_or(0, |m| m + 1)
     }
 
-    fn check(&self) -> Result<(), String> {
+    pub(crate) fn check(&self) -> Result<(), String> {
         let bad = |why: &str| {
             Err(format!(
                 "The mesh files do not agree ({why}). Mesh or run the case again, then export again."

@@ -15,7 +15,7 @@ use crate::viewport::MeshViewport;
 use crate::widgets::error_banner::ErrorBanner;
 use geometry::mesh::TriangleMesh;
 use post_processing::case_loader::{self, CaseLoadError, LoadedCase};
-use post_processing::cut_plane::{self, CutPlane};
+use post_processing::cut_plane::{self, Axis, CutPlane};
 use post_processing::derived_fields::{self, DerivedFields, WallFaceSample};
 use post_processing::field_reader::ResultFields;
 use post_processing::forces_reader::{ForceBreakdown, ForceBreakdownState};
@@ -23,6 +23,8 @@ use post_processing::line_plot;
 use post_processing::nonphysical;
 use post_processing::poly_mesh::PolyMesh;
 use post_processing::report::{self, ReportContent};
+use post_processing::slice::{self, Slice};
+use post_processing::vtk_export::ExportMesh;
 use run_control::history::{RunHistory, RunStatusRecord};
 use run_control::session::{RunSession, RunStatus};
 use std::path::{Path, PathBuf};
@@ -85,6 +87,128 @@ pub fn line_summary(points: usize, missing: usize, variable: &str) -> String {
             },
             if missing == 1 { "has" } else { "have" },
         )
+    }
+}
+
+/// MON-15: the cut plane's inputs.
+pub const PLANE_NORMAL_LABEL: &str = "Normal";
+pub const PLANE_POSITION_LABEL: &str = "Position (m)";
+pub const PLANE_ORIGIN_LABEL: &str = "Origin (x, y, z) m";
+pub const PLANE_NORMAL_VECTOR_LABEL: &str = "Normal vector (nx, ny, nz)";
+
+/// MON-15: the id of the position field (axis normals) and of the three normal-vector fields.
+pub fn plane_position_field_id() -> egui::Id {
+    egui::Id::new("orion.cut_plane.position")
+}
+
+pub fn plane_normal_field_id(i: usize) -> egui::Id {
+    egui::Id::new(("orion.cut_plane.normal", i))
+}
+
+/// MON-15: which direction the cut plane's normal points.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlaneNormal {
+    X,
+    Y,
+    Z,
+    Custom,
+}
+
+impl PlaneNormal {
+    pub const ALL: [PlaneNormal; 4] = [
+        PlaneNormal::X,
+        PlaneNormal::Y,
+        PlaneNormal::Z,
+        PlaneNormal::Custom,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            PlaneNormal::X => "X",
+            PlaneNormal::Y => "Y",
+            PlaneNormal::Z => "Z",
+            PlaneNormal::Custom => "Custom",
+        }
+    }
+
+    fn axis(self) -> Option<Axis> {
+        match self {
+            PlaneNormal::X => Some(Axis::X),
+            PlaneNormal::Y => Some(Axis::Y),
+            PlaneNormal::Z => Some(Axis::Z),
+            PlaneNormal::Custom => None,
+        }
+    }
+}
+
+/// MON-15: the cut plane's inputs as typed (metres). `position` is the offset along an axis
+/// normal; `origin` and `normal` are used for a Custom normal.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlaneInputs {
+    pub normal: PlaneNormal,
+    pub position: String,
+    pub origin: [String; 3],
+    pub normal_vector: [String; 3],
+}
+
+impl Default for PlaneInputs {
+    fn default() -> Self {
+        Self {
+            normal: PlaneNormal::Z,
+            position: String::new(),
+            origin: Default::default(),
+            normal_vector: Default::default(),
+        }
+    }
+}
+
+fn parse_finite(text: &str, what: &str) -> Result<f64, String> {
+    text.trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
+        .ok_or_else(|| format!("Type a number for the {what}, such as 0.5."))
+}
+
+impl PlaneInputs {
+    /// Inputs that describe `plane`.
+    pub fn from_plane(plane: CutPlane) -> Self {
+        let text = |v: [f64; 3]| v.map(format_number);
+        let (normal, position) = match plane.axis_aligned() {
+            Some((Axis::X, v)) => (PlaneNormal::X, v),
+            Some((Axis::Y, v)) => (PlaneNormal::Y, v),
+            Some((Axis::Z, v)) => (PlaneNormal::Z, v),
+            None => (PlaneNormal::Custom, 0.0),
+        };
+        Self {
+            normal,
+            position: format_number(position),
+            origin: text(plane.origin),
+            normal_vector: text(plane.normal),
+        }
+    }
+
+    /// The typed plane, or the problem with it and its fix.
+    pub fn parsed(&self) -> Result<CutPlane, String> {
+        if let Some(axis) = self.normal.axis() {
+            return Ok(CutPlane::axis(
+                axis,
+                parse_finite(&self.position, "position")?,
+            ));
+        }
+        let mut origin = [0.0; 3];
+        let mut normal = [0.0; 3];
+        for (i, name) in ["x", "y", "z"].iter().enumerate() {
+            origin[i] = parse_finite(&self.origin[i], &format!("origin {name}"))?;
+        }
+        for (i, name) in ["nx", "ny", "nz"].iter().enumerate() {
+            normal[i] = parse_finite(&self.normal_vector[i], &format!("normal {name}"))?;
+        }
+        CutPlane::from_normal(origin, normal).ok_or_else(|| {
+            "The normal cannot be zero in every direction. Set at least one of nx, ny, nz \
+             to a number other than 0."
+                .to_string()
+        })
     }
 }
 
@@ -375,6 +499,8 @@ struct ViewCache {
     unlisted_note: Option<String>,
     point_readout: Option<String>,
     selected_value_text: Option<String>,
+    /// MON-15: `slice_line`.
+    slice_line: Option<String>,
 }
 
 pub struct PostProcessing {
@@ -408,6 +534,12 @@ pub struct PostProcessing {
     /// folder every frame.
     decided_for: Option<(PathBuf, RunSignal)>,
     pub cut_plane: Option<CutPlane>,
+    /// MON-15: the cut plane's typed inputs.
+    pub plane_inputs: PlaneInputs,
+    /// MON-15: the mesh topology the slice reads, loaded when the first plane is added.
+    slice_mesh: Option<ExportMesh>,
+    /// MON-15: the slice of the cut plane, or why there is none.
+    slice: Option<Result<Slice, String>>,
     pub picked_point: Option<[f64; 3]>,
     /// Why the last click picked nothing (e.g. it missed the cut plane).
     pub pick_message: Option<String>,
@@ -505,6 +637,9 @@ impl Default for PostProcessing {
             run: RunSignal::NoRecord,
             decided_for: None,
             cut_plane: None,
+            plane_inputs: PlaneInputs::default(),
+            slice_mesh: None,
+            slice: None,
             picked_point: None,
             pick_message: None,
             selected_field: DerivedField::TotalPressure,
@@ -738,6 +873,9 @@ impl PostProcessing {
         self.resolved_axes = [false; 3];
         self.bounds = None;
         self.cut_plane = None;
+        self.plane_inputs = PlaneInputs::default();
+        self.slice_mesh = None;
+        self.slice = None;
         self.picked_point = None;
         self.pick_message = None;
         self.report_status = None;
@@ -765,6 +903,7 @@ impl PostProcessing {
             colour_bar: self.colour_bar(),
             point_readout: self.point_readout(),
             selected_value_text: self.selected_field_value_text(),
+            slice_line: self.slice_line(),
         };
         self.view_refreshes += 1;
     }
@@ -1154,6 +1293,10 @@ impl PostProcessing {
                     self.color_field = "p".to_string();
                 }
                 self.record_seen_ranges();
+                if self.cut_plane.is_some() && !step {
+                    self.slice_mesh = None;
+                }
+                self.recompute_slice();
                 self.mesh_dirty = true;
                 self.error = None;
                 self.state = ScreenState::Populated;
@@ -1392,7 +1535,26 @@ impl PostProcessing {
             .collect();
         let mut triangles = Vec::new();
         let mut colors = Vec::new();
+        // MON-15: with a slice shown, boundary faces on the plane's normal side are left out
+        // (a clip), so the slice is not hidden inside the closed boundary surface.
+        let clip = match (&self.slice, self.cut_plane) {
+            (Some(Ok(_)), Some(plane)) => Some(plane),
+            _ => None,
+        };
         for face in &mesh.boundary_faces {
+            if let Some(plane) = clip {
+                let n = face.vertices.len().max(1) as f64;
+                let mut centre = [0.0; 3];
+                for &v in &face.vertices {
+                    let p = mesh.points.get(v)?;
+                    for i in 0..3 {
+                        centre[i] += p[i] / n;
+                    }
+                }
+                if plane.signed_distance(centre) > 0.0 {
+                    continue;
+                }
+            }
             let value = *values.get(face.owner_cell)?;
             let t = if span > 0.0 {
                 ((value - min) / span) as f32
@@ -1407,6 +1569,30 @@ impl PostProcessing {
                     face.vertices[k + 1] as u32,
                 ]);
                 colors.push(color);
+            }
+        }
+        let mut vertices: Vec<[f32; 3]> = vertices;
+        // MON-15: the slice's polygons, fanned into triangles, coloured by their cell's value.
+        if let Some(Ok(slice)) = &self.slice {
+            for polygon in &slice.polygons {
+                let value = *values.get(polygon.cell)?;
+                let t = if span > 0.0 {
+                    ((value - min) / span) as f32
+                } else {
+                    0.5
+                };
+                let color = self.colour_map.sample(t);
+                let base = vertices.len() as u32;
+                vertices.extend(
+                    polygon
+                        .points
+                        .iter()
+                        .map(|p| [p[0] as f32, p[1] as f32, p[2] as f32]),
+                );
+                for k in 1..polygon.points.len() - 1 {
+                    triangles.push([base, base + k as u32, base + k as u32 + 1]);
+                    colors.push(color);
+                }
             }
         }
         Some((
@@ -1621,20 +1807,165 @@ impl PostProcessing {
         let Some((min, max)) = self.mesh_bounds() else {
             return;
         };
-        self.cut_plane = Some(cut_plane::default_cut_plane([
+        let plane = cut_plane::default_cut_plane([
             (min[0] + max[0]) / 2.0,
             (min[1] + max[1]) / 2.0,
             (min[2] + max[2]) / 2.0,
-        ]));
+        ]);
+        self.cut_plane = Some(plane);
+        self.plane_inputs = PlaneInputs::from_plane(plane);
         self.picked_point = None;
         self.pick_message = None;
+        self.recompute_slice();
+        self.mesh_dirty = true;
         self.refresh_view();
     }
 
-    /// The cut plane's description, e.g. `z = 0.5 m` (OpenFOAM meshes are in metres).
+    /// MON-15: makes the typed plane the cut plane and slices with it. An input that does not
+    /// parse leaves the last good plane in place (its error shows by the field).
+    pub fn apply_plane_inputs(&mut self) {
+        let Ok(plane) = self.plane_inputs.parsed() else {
+            return;
+        };
+        if self.cut_plane == Some(plane) {
+            return;
+        }
+        self.cut_plane = Some(plane);
+        self.picked_point = None;
+        self.pick_message = None;
+        self.recompute_slice();
+        self.mesh_dirty = true;
+        self.refresh_view();
+    }
+
+    /// MON-15: slices the mesh with the cut plane (PST-03: the section's data are the cells'
+    /// own values).
+    fn recompute_slice(&mut self) {
+        let Some(plane) = self.cut_plane else {
+            self.slice = None;
+            return;
+        };
+        if self.slice_mesh.is_none() {
+            match ExportMesh::load(&self.case_dir) {
+                Ok(mesh) => self.slice_mesh = Some(mesh),
+                Err(e) => {
+                    self.slice = Some(Err(format!(
+                        "The slice could not be made: {e} Reload the results, then add the cut \
+                         plane again."
+                    )));
+                    return;
+                }
+            }
+        }
+        self.slice = self
+            .slice_mesh
+            .as_ref()
+            .map(|mesh| slice::slice(mesh, plane));
+    }
+
+    /// MON-15: "Slice: N cells, area A m², mean p V Pa" for the colour field, or the problem.
+    fn slice_line(&self) -> Option<String> {
+        match self.slice.as_ref()? {
+            Err(e) => Some(e.clone()),
+            Ok(slice) => {
+                let name = self.display_name(&self.color_field);
+                let mean = self
+                    .cell_magnitudes(&self.color_field)
+                    .and_then(|values| slice.area_weighted_mean(&values));
+                let mean = match mean {
+                    Some(m) => with_unit(format_number(m), &self.unit_of(&self.color_field)),
+                    None => "not available".to_string(),
+                };
+                Some(format!(
+                    "Slice: {} cells, area {} m², mean {name} {mean}",
+                    slice.cell_count(),
+                    format_number(slice.area()),
+                ))
+            }
+        }
+    }
+
+    /// The cut plane's description, e.g. `z = 0.5 m` (OpenFOAM meshes are in metres), or for a
+    /// plane at another angle `through (x, y, z) m, normal (nx, ny, nz)`.
     pub fn cut_plane_text(&self) -> Option<String> {
-        self.cut_plane
-            .map(|p| format!("{} = {} m", p.axis.name(), format_number(p.offset)))
+        self.cut_plane.map(|p| match p.axis_aligned() {
+            Some((axis, v)) => format!("{} = {} m", axis.name(), format_number(v)),
+            None => format!(
+                "through {} m, normal {}",
+                format_vector(p.origin),
+                format_vector(p.normal)
+            ),
+        })
+    }
+
+    /// MON-15: the cut plane's numeric inputs — the normal, and the position (or the origin and
+    /// normal vector for Custom) — with each error in text next to its field.
+    pub fn render_plane_inputs(&mut self, ui: &mut egui::Ui) {
+        let before = self.plane_inputs.clone();
+        let mut normal = self.plane_inputs.normal;
+        egui::ComboBox::from_label(PLANE_NORMAL_LABEL)
+            .selected_text(normal.label())
+            .show_ui(ui, |ui| {
+                for n in PlaneNormal::ALL {
+                    crate::widgets::selectable::selectable_value(ui, &mut normal, n, n.label());
+                }
+            });
+        if normal != before.normal {
+            // Carry the current plane over to the new choice, so switching never blanks a field.
+            if let Some(plane) = self.cut_plane {
+                let mut inputs = PlaneInputs::from_plane(plane);
+                if let Some(axis) = normal.axis() {
+                    inputs.position = format_number(plane.origin[axis.index()]);
+                }
+                inputs.normal = normal;
+                self.plane_inputs = inputs;
+            } else {
+                self.plane_inputs.normal = normal;
+            }
+        }
+        if self.plane_inputs.normal == PlaneNormal::Custom {
+            for (label, values, axes) in [
+                (
+                    PLANE_ORIGIN_LABEL,
+                    &mut self.plane_inputs.origin,
+                    ["x", "y", "z"],
+                ),
+                (
+                    PLANE_NORMAL_VECTOR_LABEL,
+                    &mut self.plane_inputs.normal_vector,
+                    ["nx", "ny", "nz"],
+                ),
+            ] {
+                ui.horizontal(|ui| {
+                    let l = ui.label(label);
+                    for (i, (axis, v)) in axes.iter().zip(values.iter_mut()).enumerate() {
+                        let mut edit = egui::TextEdit::singleline(v).desired_width(70.0);
+                        if label == PLANE_NORMAL_VECTOR_LABEL {
+                            edit = edit.id(plane_normal_field_id(i));
+                        }
+                        ui.add(edit)
+                            .labelled_by(l.id)
+                            .on_hover_text(format!("{label}: {axis}"));
+                    }
+                });
+            }
+        } else {
+            ui.horizontal(|ui| {
+                let l = ui.label(PLANE_POSITION_LABEL);
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.plane_inputs.position)
+                        .id(plane_position_field_id())
+                        .desired_width(90.0),
+                )
+                .labelled_by(l.id);
+            });
+        }
+        if let Err(e) = self.plane_inputs.parsed() {
+            ui.colored_label(ui.visuals().error_fg_color, e);
+        }
+        if self.plane_inputs != before {
+            self.apply_plane_inputs();
+        }
     }
 
     /// TOR-05-z7SkUGs: picks where a world-space ray (from `MeshViewport::screen_to_ray`)
@@ -2114,7 +2445,7 @@ impl PostProcessing {
                 .into_iter()
                 .map(to_screen)
                 .collect();
-            if let Some(corners) = corners {
+            if let Some(corners) = corners.filter(|c| c.len() >= 3) {
                 let (r, g, b) = tokens.cut_plane;
                 painter.add(egui::Shape::convex_polygon(
                     corners,
@@ -2269,6 +2600,12 @@ impl PostProcessing {
         }
         if let Some(text) = self.cut_plane_text() {
             ui.label(format!("Cut plane: {text}"));
+        }
+        if self.cut_plane.is_some() {
+            self.render_plane_inputs(ui);
+        }
+        if let Some(line) = &self.view.slice_line {
+            ui.label(line);
         }
 
         ui.label(PICK_HINT);
