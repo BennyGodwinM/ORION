@@ -74,6 +74,43 @@ impl Slice {
 
 /// Slices `mesh` with `plane`.
 pub fn slice(mesh: &ExportMesh, plane: CutPlane) -> Result<Slice, String> {
+    slice_impl(mesh, plane, None).map(|(slice, _)| slice)
+}
+
+/// A slice whose polygon vertices carry a point value, linearly interpolated along the mesh edge
+/// each vertex lies on (or the mesh point's own value for a vertex on the plane): what
+/// `vtkCutter` does with point data. `values[k][i]` belongs to `slice.polygons[k].points[i]`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ValuedSlice {
+    pub slice: Slice,
+    pub values: Vec<Vec<f64>>,
+}
+
+/// Slices `mesh` with `plane`, carrying `point_values` (one per mesh point, e.g. from
+/// `contours::cell_to_point`) onto the polygon vertices.
+pub fn slice_point_values(
+    mesh: &ExportMesh,
+    plane: CutPlane,
+    point_values: &[f64],
+) -> Result<ValuedSlice, String> {
+    mesh.check()?;
+    if point_values.len() != mesh.points.len() {
+        return Err(format!(
+            "The point values do not match the mesh ({} values for {} points). Reload the \
+             results, then try again.",
+            point_values.len(),
+            mesh.points.len()
+        ));
+    }
+    let (slice, values) = slice_impl(mesh, plane, Some(point_values))?;
+    Ok(ValuedSlice { slice, values })
+}
+
+fn slice_impl(
+    mesh: &ExportMesh,
+    plane: CutPlane,
+    point_values: Option<&[f64]>,
+) -> Result<(Slice, Vec<Vec<f64>>), String> {
     mesh.check()?;
     let cell_count = mesh.cell_count();
     let (mut min, mut max) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
@@ -115,8 +152,10 @@ pub fn slice(mesh: &ExportMesh, plane: CutPlane) -> Result<Slice, String> {
     }
 
     let mut polygons = Vec::new();
+    let mut polygon_values = Vec::new();
     for (cell, edges) in cell_edges.iter().enumerate() {
         let mut points: Vec<[f64; 3]> = Vec::new();
+        let mut values: Vec<f64> = Vec::new();
         let (mut above, mut below) = (false, false);
         for &(a, b) in edges {
             let (da, db) = (distance[a], distance[b]);
@@ -137,25 +176,38 @@ pub fn slice(mesh: &ExportMesh, plane: CutPlane) -> Result<Slice, String> {
                 .any(|q| (0..3).all(|i| (q[i] - point[i]).abs() <= tol.max(1e-14)))
             {
                 points.push(point);
+                if let Some(pv) = point_values {
+                    values.push(pv[a] + t * (pv[b] - pv[a]));
+                }
             }
         }
         if !(above && below) || points.len() < 3 {
             continue;
         }
+        let unordered = points.clone();
         plane.order_around_centroid(&mut points);
+        if point_values.is_some() {
+            // Ordering only permutes the points, so each is found again exactly.
+            polygon_values.push(
+                points
+                    .iter()
+                    .map(|p| values[unordered.iter().position(|q| q == p).unwrap_or(0)])
+                    .collect(),
+            );
+        }
         polygons.push(SlicePolygon { cell, points });
     }
-    Ok(Slice { plane, polygons })
+    Ok((Slice { plane, polygons }, polygon_values))
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::cut_plane::Axis;
 
     /// A box from the origin to (`nx` * dx, `ny`, `nz`) of unit-height hex cells, cell size
     /// `dx` in x and 1 / ny in y.
-    fn box_mesh(nx: usize, ny: usize, size: [f64; 3]) -> ExportMesh {
+    pub(crate) fn box_mesh(nx: usize, ny: usize, size: [f64; 3]) -> ExportMesh {
         let (dx, dy, dz) = (size[0] / nx as f64, size[1] / ny as f64, size[2]);
         let id = |i: usize, j: usize, k: usize| (k * (ny + 1) + j) * (nx + 1) + i;
         let mut points = Vec::new();

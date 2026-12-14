@@ -6002,6 +6002,56 @@ fn test_pst_03_vectors_show_arrows_of_the_vector_field_on_the_cut_plane() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-03 (contours): with a cut plane, ticking "Show contours" draws contour lines of the
+/// colour field on it and says so in a "Contours:" line; a bad "Levels" entry is named in text
+/// next to the field and draws nothing.
+#[test]
+fn test_pst_03_contours_show_lines_of_the_scalar_on_the_cut_plane() {
+    use crate::screens::post_processing::{ADD_CUT_PLANE_LABEL, SHOW_CONTOURS_LABEL};
+    let (dir, case_dir, mut app, ctx) = s05_app("pst03-contours-gui");
+    write_reference_case(&case_dir);
+    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL]);
+    assert!(!text_list(&output)
+        .iter()
+        .any(|t| t.starts_with("Contours:")));
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ADD_CUT_PLANE_LABEL);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[SHOW_CONTOURS_LABEL]);
+    assert!(!app.post_processing.show_contours);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, SHOW_CONTOURS_LABEL);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &["Contour field", "Levels"]);
+    assert!(app.post_processing.show_contours);
+    assert_eq!(
+        app.post_processing.effective_contour_field().as_deref(),
+        Some(app.post_processing.color_field.as_str())
+    );
+    let line = text_list(&output)
+        .into_iter()
+        .find(|t| t.starts_with("Contours:"))
+        .unwrap_or_default();
+    assert!(
+        line.starts_with(&format!(
+            "Contours: {}, 10 levels from ",
+            app.post_processing.color_field
+        )) && line.contains(" to "),
+        "{line:?}"
+    );
+    assert!(!app.post_processing.view_contour_segments().is_empty());
+    // A level count outside 1..=50 is named next to the field, and nothing is drawn.
+    app.post_processing.contour_levels_text = "99".to_string();
+    app.post_processing.refresh_view();
+    let output = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &["Levels must be a whole number from 1 to 50. Enter a number such as 10."],
+    );
+    assert!(!text_list(&output)
+        .iter()
+        .any(|t| t.starts_with("Contours:")));
+    assert!(app.post_processing.view_contour_segments().is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PST-02: the Populated state shows the time slider row; clicking Step back loads the earlier
 /// time directory and the row then names it.
 #[test]
