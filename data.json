@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-14T05:25:59Z",
+ "generated": "2026-12-14T09:25:49Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "a8d27aa",
+ "develop_sha": "a07f1a7",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 216,
-   "In progress": 88,
-   "Passing": 86
+   "Not started": 213,
+   "In progress": 89,
+   "Passing": 88
   },
   "families": {
    "ADV": {
@@ -4560,6 +4560,171 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 315,
+   "title": "docs(readme): refresh status and features (PRs 311-314)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/315",
+   "created": "2026-12-14T05:26:14Z",
+   "merged": "2026-12-14T05:26:18Z",
+   "closed": "2026-12-14T05:26:18Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 316,
+   "title": "PST-13 export the 3D view as PNG",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/316",
+   "created": "2026-12-14T05:30:42Z",
+   "merged": "2026-12-14T05:30:47Z",
+   "closed": "2026-12-14T05:30:47Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 317,
+   "title": "MON-13 live field view follows the latest time while the solver runs",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/317",
+   "created": "2026-12-14T06:39:39Z",
+   "merged": "2026-12-14T06:39:43Z",
+   "closed": "2026-12-14T06:39:43Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 318,
+   "title": "PST-03 vector arrows on the cut plane",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/318",
+   "created": "2026-12-14T06:43:46Z",
+   "merged": "2026-12-14T06:43:50Z",
+   "closed": "2026-12-14T06:43:50Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 319,
+   "title": "PST-03 contour lines on the cut plane",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/319",
+   "created": "2026-12-14T06:49:14Z",
+   "merged": "2026-12-14T06:49:18Z",
+   "closed": "2026-12-14T06:49:18Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 320,
+   "title": "docs(contracts): nightly update 2026-12-14",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/320",
+   "created": "2026-12-14T06:50:02Z",
+   "merged": "2026-12-14T06:50:05Z",
+   "closed": "2026-12-14T06:50:06Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 321,
+   "title": "export-alder writes ALDER's orion-to-alder exchange (ORN-C-008)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/321",
+   "created": "2026-12-14T06:55:53Z",
+   "merged": "2026-12-14T06:55:58Z",
+   "closed": "2026-12-14T06:55:58Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 322,
+   "title": "ADV-27/MIL-11 surface and sectional load export (completes ALDER contracts)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/322",
+   "created": "2026-12-14T07:04:31Z",
+   "merged": "2026-12-14T07:04:35Z",
+   "closed": "2026-12-14T07:04:36Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 323,
+   "title": "VTK and CSV exports run in the background with progress and cancel",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/323",
+   "created": "2026-12-14T08:04:44Z",
+   "merged": "2026-12-14T08:04:48Z",
+   "closed": "2026-12-14T08:04:48Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-l8zu78",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 324,
+   "title": "Refresh managed contract file (2026-12-14)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/324",
+   "created": "2026-12-14T08:11:24Z",
+   "merged": "2026-12-14T08:16:10Z",
+   "closed": "2026-12-14T08:16:10Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/contracts-refresh-2026-12-14",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 325,
+   "title": "ORN-C-011: provenance in polar and loads exports",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/325",
+   "created": "2026-12-14T08:14:00Z",
+   "merged": "2026-12-14T08:14:08Z",
+   "closed": "2026-12-14T08:14:08Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -6799,8 +6964,8 @@
   }
  },
  "commits": {
-  "2026-12-13": 104,
-  "2026-12-14": 7
+  "2026-12-13": 84,
+  "2026-12-14": 21
  },
  "annotations": [
   {
@@ -6846,9 +7011,14 @@
  ],
  "threads": [
   {
-   "title": "Advance ORION roadmap",
+   "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-14T05:25:40Z"
+   "updated": "2026-12-14T09:25:30Z"
+  },
+  {
+   "title": "Advance ORION roadmap",
+   "state": "done",
+   "updated": "2026-12-14T08:05:15Z"
   },
   {
    "title": "Continue ORION roadmap (part 8)",
