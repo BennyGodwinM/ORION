@@ -251,6 +251,7 @@ dependencies = [
  "run-control",
  "serde",
  "serde_json",
+ "sha2",
  "single-instance",
  "stub-backend",
  "study",

@@ -222,6 +222,20 @@ fn newest_forces_output(post_dir: &Path) -> Option<ForcesOutput> {
     best.map(|(_, _, output)| output)
 }
 
+/// ORN-C-008: the file(s) `read_patch_forces` reads for `patch` — OpenFOAM 11's `forces.dat`, or
+/// ESI v2406's `force.dat` and `moment.dat` — so an export can hash exactly what it used.
+/// Empty when the patch has no forces output.
+pub fn patch_forces_source_files(case_dir: &Path, patch: &str) -> Vec<PathBuf> {
+    let post_dir = case_dir
+        .join("postProcessing")
+        .join(format!("{patch}_forces"));
+    match newest_forces_output(&post_dir) {
+        Some(ForcesOutput::Nested(path)) => vec![path],
+        Some(ForcesOutput::Flat { force, moment }) => vec![force, moment],
+        None => Vec::new(),
+    }
+}
+
 /// Reads one patch's latest forces/moments from the newest output under
 /// `<case_dir>/postProcessing/<patch>_forces/<time>/`: OpenFOAM 11's combined `forces.dat` or
 /// ESI v2406's separate `force.dat`/`moment.dat` (either possibly suffixed `_<n>`).

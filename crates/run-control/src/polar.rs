@@ -108,7 +108,7 @@ fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 }
 
 /// `( a b c )` → `[a, b, c]`.
-fn parse_vector(text: &str) -> Option<[f64; 3]> {
+pub(crate) fn parse_vector(text: &str) -> Option<[f64; 3]> {
     let inner = text.trim().strip_prefix('(')?.strip_suffix(')')?;
     let v: Vec<f64> = inner
         .split_whitespace()
@@ -118,7 +118,7 @@ fn parse_vector(text: &str) -> Option<[f64; 3]> {
 }
 
 /// The value text of the first `key value;` line in `body`, without the `;`.
-fn entry<'a>(body: &'a str, key: &str) -> Option<&'a str> {
+pub(crate) fn entry<'a>(body: &'a str, key: &str) -> Option<&'a str> {
     body.lines().find_map(|line| {
         let rest = line.trim().strip_prefix(key)?;
         if !rest.starts_with([' ', '\t']) {
@@ -238,6 +238,15 @@ fn settled(values: &[f64], abs_floor: f64) -> bool {
     let min = values.iter().cloned().fold(f64::MAX, f64::min);
     let m = mean(values).abs();
     (max - min) <= abs_floor.max(m * SETTLE_RELATIVE_PERCENT / 100.0)
+}
+
+/// ORN-C-008: whether the last `SETTLE_WINDOW` samples of CL and CD settled (the same check
+/// `read_case_point` makes for a polar point's `converged`), on the coefficients as written.
+pub fn coefficients_settled(samples: &[ForceCoeffSample]) -> bool {
+    let tail = &samples[samples.len().saturating_sub(SETTLE_WINDOW)..];
+    let cls: Vec<f64> = tail.iter().map(|s| s.cl).collect();
+    let cds: Vec<f64> = tail.iter().map(|s| s.cd).collect();
+    tail.len() == SETTLE_WINDOW && settled(&cls, SETTLE_CL_ABS) && settled(&cds, SETTLE_CD_ABS)
 }
 
 /// The polar point from one finished case.
