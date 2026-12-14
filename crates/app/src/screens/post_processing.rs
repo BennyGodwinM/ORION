@@ -15,6 +15,9 @@ use crate::viewport::MeshViewport;
 use crate::widgets::error_banner::ErrorBanner;
 use geometry::mesh::TriangleMesh;
 use post_processing::case_loader::{self, CaseLoadError, LoadedCase};
+use post_processing::contours::{
+    cell_to_point, contour_lines, even_levels, value_range, ContourSegment,
+};
 use post_processing::cut_plane::{self, Axis, CutPlane};
 use post_processing::derived_fields::{self, DerivedFields, WallFaceSample};
 use post_processing::field_reader::ResultFields;
@@ -23,7 +26,7 @@ use post_processing::line_plot;
 use post_processing::nonphysical;
 use post_processing::poly_mesh::PolyMesh;
 use post_processing::report::{self, ReportContent};
-use post_processing::slice::{self, Slice};
+use post_processing::slice::{self, slice_point_values, Slice};
 use post_processing::vector_glyphs::{vector_glyphs, Glyph, DEFAULT_MAX_GLYPHS};
 use post_processing::vtk_export::ExportMesh;
 use run_control::history::{RunHistory, RunStatusRecord};
@@ -142,9 +145,21 @@ pub const PLANE_NORMAL_LABEL: &str = "Normal";
 /// PST-03: the vector arrows on the cut plane.
 pub const SHOW_VECTORS_LABEL: &str = "Show vectors";
 pub const VECTOR_FIELD_LABEL: &str = "Vector field";
+/// PST-03: the contour lines of a scalar on the cut plane.
+pub const SHOW_CONTOURS_LABEL: &str = "Show contours";
+pub const CONTOUR_FIELD_LABEL: &str = "Contour field";
+pub const CONTOUR_LEVELS_LABEL: &str = "Levels";
+/// The most contour levels, and the default.
+pub const MAX_CONTOUR_LEVELS: usize = 50;
+pub const DEFAULT_CONTOUR_LEVELS: usize = 10;
 pub const PLANE_POSITION_LABEL: &str = "Position (m)";
 pub const PLANE_ORIGIN_LABEL: &str = "Origin (x, y, z) m";
 pub const PLANE_NORMAL_VECTOR_LABEL: &str = "Normal vector (nx, ny, nz)";
+
+/// PST-03: the id of the contour "Levels" field.
+pub fn contour_levels_field_id() -> egui::Id {
+    egui::Id::new("post-processing-contour-levels")
+}
 
 /// MON-15: the id of the position field (axis normals) and of the three normal-vector fields.
 pub fn plane_position_field_id() -> egui::Id {
@@ -554,6 +569,9 @@ struct ViewCache {
     /// PST-03: the arrows on the cut plane and their line, empty when vectors are off.
     glyphs: Vec<Glyph>,
     vectors_line: Option<String>,
+    /// PST-03: the contour segments on the cut plane and their line, empty when contours are off.
+    contour_segments: Vec<ContourSegment>,
+    contours_line: Option<String>,
 }
 
 pub struct PostProcessing {
@@ -597,6 +615,12 @@ pub struct PostProcessing {
     pub show_vectors: bool,
     /// PST-03: the vector field drawn (empty: `U` if present, else the first vector field).
     pub vector_field: String,
+    /// PST-03: draw contour lines of a scalar on the cut plane.
+    pub show_contours: bool,
+    /// PST-03: the contour field (empty: the colour field).
+    pub contour_field: String,
+    /// PST-03: the typed number of levels.
+    pub contour_levels_text: String,
     pub picked_point: Option<[f64; 3]>,
     /// Why the last click picked nothing (e.g. it missed the cut plane).
     pub pick_message: Option<String>,
@@ -709,6 +733,9 @@ impl Default for PostProcessing {
             slice: None,
             show_vectors: false,
             vector_field: String::new(),
+            show_contours: false,
+            contour_field: String::new(),
+            contour_levels_text: DEFAULT_CONTOUR_LEVELS.to_string(),
             picked_point: None,
             pick_message: None,
             selected_field: DerivedField::TotalPressure,
@@ -960,8 +987,9 @@ impl PostProcessing {
     /// Rebuilds `view` from the current inputs. Called by every mutator that changes what the
     /// Populated state shows (load, colour field, cut plane, pick, field selection) — never
     /// from a plain redraw.
-    fn refresh_view(&mut self) {
+    pub(crate) fn refresh_view(&mut self) {
         let (glyphs, vectors_line) = self.vector_view();
+        let (contour_segments, contours_line) = self.contour_view();
         self.view = ViewCache {
             field_choices: self
                 .field_names()
@@ -980,6 +1008,8 @@ impl PostProcessing {
             slice_line: self.slice_line(),
             glyphs,
             vectors_line,
+            contour_segments,
+            contours_line,
         };
         self.view_refreshes += 1;
     }
@@ -2606,6 +2636,145 @@ impl PostProcessing {
         }
     }
 
+    /// PST-03: the contour segments last computed for the view.
+    pub fn view_contour_segments(&self) -> &[ContourSegment] {
+        &self.view.contour_segments
+    }
+
+    /// PST-03: the contour field drawn: the chosen one, else the colour field, else the first.
+    pub fn effective_contour_field(&self) -> Option<String> {
+        let names = self.field_names();
+        names
+            .iter()
+            .find(|n| **n == self.contour_field)
+            .or_else(|| names.iter().find(|n| **n == self.color_field))
+            .or_else(|| names.first())
+            .cloned()
+    }
+
+    /// PST-03: the typed level count, or what is wrong with it and how to fix it.
+    pub fn contour_level_count(&self) -> Result<usize, String> {
+        match self.contour_levels_text.trim().parse::<usize>() {
+            Ok(n) if (1..=MAX_CONTOUR_LEVELS).contains(&n) => Ok(n),
+            _ => Err(format!(
+                "Levels must be a whole number from 1 to {MAX_CONTOUR_LEVELS}. Enter a number \
+                 such as {DEFAULT_CONTOUR_LEVELS}."
+            )),
+        }
+    }
+
+    /// PST-03: the contour segments on the cut plane and the "Contours: ..." line. The levels
+    /// are even, strictly inside the range of the slice's point values (cell values averaged
+    /// onto the mesh points, then interpolated to the cut).
+    fn contour_view(&self) -> (Vec<ContourSegment>, Option<String>) {
+        let (true, Some(Ok(slice)), Some(mesh)) =
+            (self.show_contours, &self.slice, &self.slice_mesh)
+        else {
+            return (Vec::new(), None);
+        };
+        let (Some(name), Ok(count)) = (self.effective_contour_field(), self.contour_level_count())
+        else {
+            return (Vec::new(), None);
+        };
+        let Some(cells) = self.cell_magnitudes(&name) else {
+            return (Vec::new(), None);
+        };
+        let points = cell_to_point(mesh, &cells);
+        let valued = match slice_point_values(mesh, slice.plane, &points) {
+            Ok(v) => v,
+            Err(e) => return (Vec::new(), Some(format!("Contours: {e}"))),
+        };
+        let Some((lo, hi)) = value_range(&valued) else {
+            return (Vec::new(), Some("Contours: the cut plane crosses no cells, so there is nothing to contour. Move the plane into the mesh.".to_string()));
+        };
+        let levels = even_levels(lo, hi, count);
+        let (Some(first), Some(last)) = (levels.first(), levels.last()) else {
+            return (
+                Vec::new(),
+                Some(format!(
+                    "Contours: {} is constant on the cut plane, so it has no contour lines. Choose another field or move the plane.",
+                    self.display_name(&name)
+                )),
+            );
+        };
+        let unit = self.unit_of(&name);
+        let line = format!(
+            "Contours: {}, {} levels from {} to {}",
+            self.display_name(&name),
+            levels.len(),
+            format_number(*first),
+            with_unit(format_number(*last), &unit),
+        );
+        (contour_lines(&valued, &levels), Some(line))
+    }
+
+    /// PST-03: the "Show contours" checkbox, "Contour field" selector and "Levels" field.
+    pub fn render_contour_inputs(&mut self, ui: &mut egui::Ui) {
+        let mut changed = ui
+            .checkbox(&mut self.show_contours, SHOW_CONTOURS_LABEL)
+            .changed();
+        if self.show_contours {
+            let names = self.field_names();
+            let current = self.effective_contour_field().unwrap_or_default();
+            let mut chosen = current.clone();
+            egui::ComboBox::from_label(CONTOUR_FIELD_LABEL)
+                .selected_text(self.display_name(&current))
+                .show_ui(ui, |ui| {
+                    for name in &names {
+                        let shown = self.display_name(name);
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut chosen,
+                            name.clone(),
+                            shown,
+                        );
+                    }
+                });
+            if chosen != current {
+                self.contour_field = chosen;
+                changed = true;
+            }
+            ui.horizontal(|ui| {
+                let l = ui.label(CONTOUR_LEVELS_LABEL);
+                let edit = ui.add(
+                    egui::TextEdit::singleline(&mut self.contour_levels_text)
+                        .id(contour_levels_field_id())
+                        .desired_width(50.0),
+                );
+                changed |= edit.changed();
+                edit.labelled_by(l.id);
+                if let Err(e) = self.contour_level_count() {
+                    ui.colored_label(ui.visuals().error_fg_color, e);
+                }
+            });
+        }
+        if changed {
+            self.refresh_view();
+        }
+    }
+
+    /// PST-03: draws the contour segments, over a dark halo.
+    fn draw_contour_lines(
+        &self,
+        painter: &egui::Painter,
+        to_screen: &dyn Fn([f64; 3]) -> Option<egui::Pos2>,
+        tokens: &theme::Tokens,
+    ) {
+        let halo = egui::Stroke::new(3.5_f32, theme::color32(tokens.viewport_bg));
+        let stroke = egui::Stroke::new(1.5_f32, theme::color32(tokens.contour_line));
+        let screen: Vec<[egui::Pos2; 2]> = self
+            .view
+            .contour_segments
+            .iter()
+            .filter_map(|s| Some([to_screen(s.a)?, to_screen(s.b)?]))
+            .collect();
+        for s in [halo, stroke] {
+            for seg in &screen {
+                painter.line_segment(*seg, s);
+            }
+        }
+    }
+
     /// PST-03: draws the arrows, the longest being a twentieth of the mesh's diagonal.
     fn draw_vector_arrows(
         &self,
@@ -2679,6 +2848,7 @@ impl PostProcessing {
                 ));
             }
         }
+        self.draw_contour_lines(&painter, &to_screen, &tokens);
         self.draw_vector_arrows(&painter, &to_screen, &tokens);
         if self.show_nonphysical_cells {
             let flag = ui.visuals().error_fg_color;
@@ -2770,11 +2940,15 @@ impl PostProcessing {
         if self.cut_plane.is_some() {
             self.render_plane_inputs(ui);
             self.render_vector_inputs(ui);
+            self.render_contour_inputs(ui);
         }
         if let Some(line) = &self.view.slice_line {
             ui.label(line);
         }
         if let Some(line) = &self.view.vectors_line {
+            ui.label(line);
+        }
+        if let Some(line) = &self.view.contours_line {
             ui.label(line);
         }
     }
