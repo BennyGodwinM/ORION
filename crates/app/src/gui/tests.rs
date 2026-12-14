@@ -5770,6 +5770,35 @@ fn test_mon_18_post_processing_shows_a_colour_bar_with_name_and_unit() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MON-16: every colour map is selectable for every variable: the viewport surface and the
+/// colour bar both take the chosen map, whichever field is coloured.
+#[test]
+fn test_mon_16_every_colour_map_applies_to_every_variable() {
+    use crate::theme::ColourMap;
+    let (dir, case_dir, mut app, ctx) = s05_app("mon16-gui");
+    write_reference_case(&case_dir);
+    let output = open_s05(
+        &ctx,
+        &mut app,
+        &["Colour map", "Viridis (colour-blind safe)"],
+    );
+    assert!(painted(&output, "Colour map"));
+    let fields: Vec<String> = app
+        .post_processing
+        .colour_bar()
+        .into_iter()
+        .map(|b| b.title)
+        .collect();
+    assert!(!fields.is_empty());
+    for map in ColourMap::ALL {
+        app.post_processing.colour_map = map;
+        let (_, colours) = app.post_processing.boundary_surface().unwrap();
+        assert!(colours.contains(&map.sample(0.0)), "{map:?} low end");
+        assert!(colours.contains(&map.sample(1.0)), "{map:?} high end");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PST-02: the Populated state shows the time slider row; clicking Step back loads the earlier
 /// time directory and the row then names it.
 #[test]

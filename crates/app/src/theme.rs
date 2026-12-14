@@ -212,15 +212,76 @@ pub const FIELD_COLORMAP: [Rgb; 5] = [
 ];
 
 /// `FIELD_COLORMAP` sampled at `t` in [0, 1] (clamped; NaN reads as 0), linearly between
-/// stops, as linear 0-1 floats for the GPU.
+/// stops, as linear 0-1 floats for the GPU. This is the Viridis map; see [`ColourMap`].
 pub fn colormap(t: f32) -> [f32; 3] {
-    let t = if t.is_nan() { 0.0 } else { t.clamp(0.0, 1.0) };
-    let scaled = t * (FIELD_COLORMAP.len() - 1) as f32;
-    let i = (scaled.floor() as usize).min(FIELD_COLORMAP.len() - 2);
-    let f = scaled - i as f32;
-    let (a, b) = (FIELD_COLORMAP[i], FIELD_COLORMAP[i + 1]);
-    let lerp = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * f) / 255.0;
-    [lerp(a.0, b.0), lerp(a.1, b.1), lerp(a.2, b.2)]
+    ColourMap::Viridis.sample(t)
+}
+
+const RAINBOW_STOPS: [Rgb; 5] = [
+    (0x00, 0x00, 0xFF),
+    (0x00, 0xFF, 0xFF),
+    (0x00, 0xFF, 0x00),
+    (0xFF, 0xFF, 0x00),
+    (0xFF, 0x00, 0x00),
+];
+/// Moreland's cool-to-warm diverging map.
+const COOL_TO_WARM_STOPS: [Rgb; 3] = [(59, 76, 192), (221, 221, 221), (180, 4, 38)];
+const GREY_STOPS: [Rgb; 2] = [(0, 0, 0), (255, 255, 255)];
+const HEAT_STOPS: [Rgb; 4] = [(0, 0, 0), (255, 0, 0), (255, 255, 0), (255, 255, 255)];
+
+/// MON-16: the colour maps offered for the field views. Viridis is the default and the
+/// colour-blind-safe one; Rainbow is offered for familiarity and is not colour-blind safe.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ColourMap {
+    #[default]
+    Viridis,
+    Rainbow,
+    CoolToWarm,
+    Grey,
+    Heat,
+}
+
+impl ColourMap {
+    pub const ALL: [ColourMap; 5] = [
+        ColourMap::Viridis,
+        ColourMap::Rainbow,
+        ColourMap::CoolToWarm,
+        ColourMap::Grey,
+        ColourMap::Heat,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ColourMap::Viridis => "Viridis (colour-blind safe)",
+            ColourMap::Rainbow => "Rainbow",
+            ColourMap::CoolToWarm => "Cool to warm",
+            ColourMap::Grey => "Grey",
+            ColourMap::Heat => "Heat",
+        }
+    }
+
+    /// The map's stops, low to high.
+    pub fn stops(self) -> &'static [Rgb] {
+        match self {
+            ColourMap::Viridis => &FIELD_COLORMAP,
+            ColourMap::Rainbow => &RAINBOW_STOPS,
+            ColourMap::CoolToWarm => &COOL_TO_WARM_STOPS,
+            ColourMap::Grey => &GREY_STOPS,
+            ColourMap::Heat => &HEAT_STOPS,
+        }
+    }
+
+    /// The map at `t` in [0, 1] (clamped; NaN reads as 0), linear between stops, as 0-1 floats.
+    pub fn sample(self, t: f32) -> [f32; 3] {
+        let stops = self.stops();
+        let t = if t.is_nan() { 0.0 } else { t.clamp(0.0, 1.0) };
+        let scaled = t * (stops.len() - 1) as f32;
+        let i = (scaled.floor() as usize).min(stops.len() - 2);
+        let f = scaled - i as f32;
+        let (a, b) = (stops[i], stops[i + 1]);
+        let lerp = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * f) / 255.0;
+        [lerp(a.0, b.0), lerp(a.1, b.1), lerp(a.2, b.2)]
+    }
 }
 
 /// A token as linear 0-1 floats, for GPU vertex colours.
@@ -562,5 +623,115 @@ mod tests {
         assert_eq!(colormap(-5.0), colormap(0.0));
         assert_eq!(colormap(f32::NAN), colormap(0.0));
         assert_eq!(colormap(0.5), rgb_f32(FIELD_COLORMAP[2]));
+    }
+
+    /// Machado et al. 2009, severity 1.0, applied in linear RGB.
+    const CVD_MATRICES: [[[f32; 3]; 3]; 3] = [
+        // protanopia
+        [
+            [0.152286, 1.052583, -0.204868],
+            [0.114503, 0.786281, 0.099216],
+            [-0.003882, -0.048116, 1.051998],
+        ],
+        // deuteranopia
+        [
+            [0.367322, 0.860646, -0.227968],
+            [0.280085, 0.672501, 0.047413],
+            [-0.011820, 0.042940, 0.968881],
+        ],
+        // tritanopia
+        [
+            [1.255528, -0.076749, -0.178779],
+            [-0.078411, 0.930809, 0.147602],
+            [0.004733, 0.691367, 0.303900],
+        ],
+    ];
+
+    fn to_linear(c: f32) -> f32 {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    }
+
+    fn lab(rgb: [f32; 3], m: &[[f32; 3]; 3]) -> [f32; 3] {
+        let lin = [to_linear(rgb[0]), to_linear(rgb[1]), to_linear(rgb[2])];
+        let sim: Vec<f32> = m
+            .iter()
+            .map(|r| (r[0] * lin[0] + r[1] * lin[1] + r[2] * lin[2]).clamp(0.0, 1.0))
+            .collect();
+        let (r, g, b) = (sim[0], sim[1], sim[2]);
+        let x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
+        let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        let z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+        let f = |t: f32| {
+            if t > 0.008856 {
+                t.cbrt()
+            } else {
+                7.787 * t + 16.0 / 116.0
+            }
+        };
+        [
+            116.0 * f(y) - 16.0,
+            500.0 * (f(x) - f(y)),
+            200.0 * (f(y) - f(z)),
+        ]
+    }
+
+    fn delta_e(a: [f32; 3], b: [f32; 3]) -> f32 {
+        ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+    }
+
+    #[test]
+    fn test_mon_16_every_map_has_endpoints_and_clamps() {
+        assert_eq!(ColourMap::default(), ColourMap::Viridis);
+        assert_eq!(ColourMap::ALL.len(), 5);
+        for map in ColourMap::ALL {
+            let stops = map.stops();
+            assert_eq!(map.sample(0.0), rgb_f32(stops[0]), "{map:?}");
+            assert_eq!(map.sample(1.0), rgb_f32(*stops.last().unwrap()), "{map:?}");
+            assert_eq!(map.sample(-3.0), map.sample(0.0));
+            assert_eq!(map.sample(f32::NAN), map.sample(0.0));
+            assert_ne!(map.sample(0.0), map.sample(1.0));
+        }
+        assert_eq!(ColourMap::Rainbow.sample(0.0), [0.0, 0.0, 1.0]);
+        assert_eq!(ColourMap::Rainbow.sample(1.0), [1.0, 0.0, 0.0]);
+        assert_eq!(ColourMap::Grey.sample(0.0), [0.0; 3]);
+        assert_eq!(ColourMap::Grey.sample(1.0), [1.0; 3]);
+        assert_eq!(ColourMap::Heat.sample(1.0), [1.0; 3]);
+        assert_eq!(ColourMap::CoolToWarm.sample(0.5), rgb_f32((221, 221, 221)));
+        let labels: std::collections::BTreeSet<_> =
+            ColourMap::ALL.iter().map(|m| m.label()).collect();
+        assert_eq!(labels.len(), 5);
+        assert_eq!(ColourMap::Viridis.label(), "Viridis (colour-blind safe)");
+    }
+
+    #[test]
+    fn test_mon_16_grey_and_heat_lightness_rise_monotonically() {
+        let identity = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        for map in [ColourMap::Grey, ColourMap::Heat] {
+            let ls: Vec<f32> = (0..16)
+                .map(|i| lab(map.sample(i as f32 / 15.0), &identity)[0])
+                .collect();
+            assert!(ls.windows(2).all(|w| w[1] > w[0]), "{map:?}: {ls:?}");
+        }
+    }
+
+    #[test]
+    fn test_mon_16_viridis_stays_readable_under_colour_blindness_simulation() {
+        for (name, m) in ["protanopia", "deuteranopia", "tritanopia"]
+            .iter()
+            .zip(CVD_MATRICES.iter())
+        {
+            let labs: Vec<[f32; 3]> = (0..16)
+                .map(|i| lab(ColourMap::Viridis.sample(i as f32 / 15.0), m))
+                .collect();
+            for w in labs.windows(2) {
+                assert!(w[1][0] > w[0][0], "{name}: lightness not rising {labs:?}");
+                let de = delta_e(w[0], w[1]);
+                assert!(de > 3.0, "{name}: neighbouring samples differ by only {de}");
+            }
+        }
     }
 }
