@@ -13,6 +13,7 @@
 use crate::theme;
 use crate::viewport::MeshViewport;
 use crate::widgets::error_banner::ErrorBanner;
+use crate::widgets::skippable::add_enabled_skippable;
 use geometry::mesh::TriangleMesh;
 use post_processing::case_loader::{self, CaseLoadError, LoadedCase};
 use post_processing::contours::{
@@ -28,7 +29,7 @@ use post_processing::poly_mesh::PolyMesh;
 use post_processing::report::{self, ReportContent};
 use post_processing::slice::{self, slice_point_values, Slice};
 use post_processing::vector_glyphs::{vector_glyphs, Glyph, DEFAULT_MAX_GLYPHS};
-use post_processing::vtk_export::ExportMesh;
+use post_processing::vtk_export::{self, ExportError, ExportMesh, ExportProgress};
 use run_control::history::{RunHistory, RunStatusRecord};
 use run_control::session::{RunSession, RunStatus};
 use std::path::{Path, PathBuf};
@@ -74,6 +75,9 @@ pub const LINE_PLOT_BUTTON: &str = "Plot";
 pub const LINE_EXPORT_LABEL: &str = "Export line (CSV)…";
 /// PST-13: export the mesh and the shown time's cell fields to VTK, and the cell values to CSV.
 pub const VTK_EXPORT_LABEL: &str = "Export VTK…";
+/// The Cancel button beside a running export's progress bar.
+pub const EXPORT_CANCEL_LABEL: &str = "Cancel";
+const NO_CASE_FOR_EXPORT: &str = "Load a case first, then export again.";
 pub const CELL_CSV_EXPORT_LABEL: &str = "Export cell values (CSV)…";
 pub const IMAGE_EXPORT_LABEL: &str = "Export image (PNG)…";
 /// How long a requested screenshot may take before the export is reported as failed.
@@ -480,6 +484,20 @@ pub type CaseLoader = Arc<
     dyn Fn(&Path, Option<&str>, &AtomicBool) -> Result<LoadedCase, CaseLoadError> + Send + Sync,
 >;
 
+/// Runs inside an export thread just before the writer starts; tests substitute one they hold
+/// open to exercise the progress line and Cancel.
+pub type ExportHook = Arc<dyn Fn(&ExportProgress) + Send + Sync>;
+
+/// PST-13 / BAS-07: a VTK or CSV export running on its own thread.
+struct ExportJob {
+    rx: mpsc::Receiver<Result<usize, ExportError>>,
+    progress: Arc<ExportProgress>,
+    /// "VTK" or "cell values" (the progress line and the log).
+    what: &'static str,
+    /// The file name the note names.
+    name: String,
+}
+
 struct LoadJob {
     rx: mpsc::Receiver<Result<LoadedCase, CaseLoadError>>,
     cancel: Arc<AtomicBool>,
@@ -689,6 +707,9 @@ pub struct PostProcessing {
     /// MON-13: the last time step failed and was kept out (`keep_view_on_error`).
     step_failed: bool,
     pub loader: CaseLoader,
+    /// Test hook: see `ExportHook`.
+    pub export_hook: Option<ExportHook>,
+    export_job: Option<ExportJob>,
     /// RUN-02 "post only": the reconstruct started from the banner's "Reconstruct results",
     /// with when it started (for the Loading state's elapsed time and Cancel).
     reconstruct: Option<(RunSession, Instant)>,
@@ -770,6 +791,8 @@ impl Default for PostProcessing {
             keep_view_on_error: false,
             step_failed: false,
             loader: Arc::new(case_loader::load_case_at),
+            export_hook: None,
+            export_job: None,
             reconstruct: None,
 
             attached_credibility: None,
@@ -2981,10 +3004,14 @@ impl PostProcessing {
             if ui.button(PICK_CENTRE_LABEL).clicked() {
                 self.pick_plane_centre();
             }
-            if ui.button(VTK_EXPORT_LABEL).clicked() {
+            let exporting = self.export_job.is_some();
+            if add_enabled_skippable(ui, !exporting, egui::Button::new(VTK_EXPORT_LABEL)).clicked()
+            {
                 self.vtk_export_request = true;
             }
-            if ui.button(CELL_CSV_EXPORT_LABEL).clicked() {
+            if add_enabled_skippable(ui, !exporting, egui::Button::new(CELL_CSV_EXPORT_LABEL))
+                .clicked()
+            {
                 self.cell_csv_export_request = true;
             }
             if ui.button(IMAGE_EXPORT_LABEL).clicked() {
@@ -2994,6 +3021,7 @@ impl PostProcessing {
                 action.reload = true;
             }
         });
+        self.render_export_progress(ui);
         ui.label(self.run_line());
         if let Some(time) = &self.unchecked_time {
             ui.colored_label(
@@ -3111,28 +3139,162 @@ impl PostProcessing {
         );
     }
 
-    /// PST-13: writes the mesh and the shown time's cell fields to `path` as a VTK `.vtu`.
+    /// PST-13: starts writing the mesh and the shown time's cell fields to `path` as a VTK
+    /// `.vtu` on a background thread; `poll_export` finishes it.
     pub fn export_vtk_to(&mut self, path: &Path) {
-        let name = Self::export_name(path);
-        self.data_export_note = Some(match &self.fields {
-            None => Err("Load a case first, then export again.".to_string()),
-            Some(fields) => post_processing::vtk_export::export_vtk(&self.case_dir, fields, path)
-                .map(|cells| format!("Exported {cells} cells to {name}.")),
+        if self.export_job.is_some() {
+            return;
+        }
+        let Some(fields) = self.fields.clone() else {
+            self.finish_export(
+                "VTK",
+                Err(ExportError::Failed(NO_CASE_FOR_EXPORT.into())),
+                "",
+            );
+            return;
+        };
+        let case_dir = self.case_dir.clone();
+        let path = path.to_path_buf();
+        let name = Self::export_name(&path);
+        self.spawn_export("VTK", name, move |progress| {
+            vtk_export::export_vtk_with_progress(&case_dir, &fields, &path, progress)
         });
-        self.log_export("VTK", &self.data_export_note);
     }
 
-    /// PST-13: writes one row per cell (centre and every field) to `path` as CSV.
+    /// PST-13: starts writing one row per cell (centre and every field) to `path` as CSV on a
+    /// background thread; `poll_export` finishes it.
     pub fn export_cell_values_to(&mut self, path: &Path) {
-        let name = Self::export_name(path);
-        self.data_export_note = Some(match (&self.poly_mesh, &self.fields) {
-            (Some(mesh), Some(fields)) => {
-                post_processing::vtk_export::export_cell_values(mesh, fields, path)
-                    .map(|cells| format!("Exported {cells} cells to {name}."))
-            }
-            _ => Err("Load a case first, then export again.".to_string()),
+        if self.export_job.is_some() {
+            return;
+        }
+        let (Some(mesh), Some(fields)) = (&self.poly_mesh, &self.fields) else {
+            self.finish_export(
+                "cell values",
+                Err(ExportError::Failed(NO_CASE_FOR_EXPORT.into())),
+                "",
+            );
+            return;
+        };
+        let (centres, fields) = (mesh.cell_centers.clone(), fields.clone());
+        let path = path.to_path_buf();
+        let name = Self::export_name(&path);
+        self.spawn_export("cell values", name, move |progress| {
+            vtk_export::export_cell_values_with_progress(&centres, &fields, &path, progress)
         });
-        self.log_export("cell values", &self.data_export_note);
+    }
+
+    fn spawn_export(
+        &mut self,
+        what: &'static str,
+        name: String,
+        work: impl FnOnce(&ExportProgress) -> Result<usize, ExportError> + Send + 'static,
+    ) {
+        let progress = Arc::new(ExportProgress::default());
+        let (tx, rx) = mpsc::channel();
+        let thread_progress = Arc::clone(&progress);
+        let hook = self.export_hook.clone();
+        let spawned = std::thread::Builder::new()
+            .name("orion-export".into())
+            .spawn(move || {
+                if let Some(hook) = hook {
+                    hook(&thread_progress);
+                }
+                let result = if thread_progress.cancel.load(Ordering::SeqCst) {
+                    Err(ExportError::Cancelled)
+                } else {
+                    work(&thread_progress)
+                };
+                let _ = tx.send(result);
+            });
+        match spawned {
+            Ok(_) => {
+                self.export_job = Some(ExportJob {
+                    rx,
+                    progress,
+                    what,
+                    name,
+                })
+            }
+            Err(e) => {
+                tracing::error!("post-processing: could not start the export thread: {e}");
+                self.finish_export(
+                    what,
+                    Err(ExportError::Failed(
+                        "Could not start the export: the system refused a new thread. Close \
+                         other programs, then export again."
+                            .into(),
+                    )),
+                    &name,
+                );
+            }
+        }
+    }
+
+    /// True while a VTK or CSV export is running in the background.
+    pub fn export_running(&self) -> bool {
+        self.export_job.is_some()
+    }
+
+    /// The running export's progress, 0 to 1 (`None` when none is running).
+    pub fn export_fraction(&self) -> Option<f32> {
+        self.export_job.as_ref().map(|j| j.progress.fraction())
+    }
+
+    /// Asks the running export to stop; it writes no file.
+    pub fn cancel_export(&mut self) {
+        if let Some(job) = &self.export_job {
+            job.progress.cancel.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// Collects a finished export and keeps the UI repainting while one runs.
+    pub fn poll_export(&mut self, ctx: &egui::Context) {
+        let Some(job) = &self.export_job else {
+            return;
+        };
+        let result = match job.rx.try_recv() {
+            Ok(result) => result,
+            Err(mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(Duration::from_millis(50));
+                return;
+            }
+            Err(mpsc::TryRecvError::Disconnected) => Err(ExportError::Failed(
+                "The export stopped unexpectedly and no file was written. Export again.".into(),
+            )),
+        };
+        let (what, name) = (job.what, job.name.clone());
+        self.export_job = None;
+        self.finish_export(what, result, &name);
+        ctx.request_repaint();
+    }
+
+    fn finish_export(&mut self, what: &str, result: Result<usize, ExportError>, name: &str) {
+        self.data_export_note = Some(match result {
+            Ok(cells) => Ok(format!("Exported {cells} cells to {name}.")),
+            Err(e) => Err(e.to_string()),
+        });
+        self.log_export(what, &self.data_export_note);
+    }
+
+    /// The progress line and Cancel button under the button row while an export runs.
+    fn render_export_progress(&mut self, ui: &mut egui::Ui) {
+        let Some(job) = &self.export_job else {
+            return;
+        };
+        let fraction = job.progress.fraction();
+        let text = format!("Exporting {}… {:.0} %", job.what, fraction * 100.0);
+        let mut cancel = false;
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::ProgressBar::new(fraction)
+                    .desired_width(240.0)
+                    .text(text),
+            );
+            cancel = ui.button(EXPORT_CANCEL_LABEL).clicked();
+        });
+        if cancel {
+            self.cancel_export();
+        }
     }
 
     /// PST-13: remembers where the PNG goes and asks the renderer for a screenshot; `poll_image_export`

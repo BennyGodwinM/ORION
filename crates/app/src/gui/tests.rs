@@ -5778,27 +5778,113 @@ fn test_pst_13_export_vtk_and_cell_values_buttons_write_the_cases_cells() {
     app.cell_csv_dialog = Box::new(move |_| Some(c.clone()));
 
     click_text_at(&ctx, &mut app, TALL_WINDOW, &output, VTK_EXPORT_LABEL);
-    let text = std::fs::read_to_string(&vtu).expect("the VTK file was written");
-    assert!(
-        text.contains(&format!("NumberOfCells=\"{cells}\"")),
-        "{text:.300}"
-    );
-    assert!(text.contains("Name=\"p\""));
     let shown = settled_with(
         &ctx,
         &mut app,
         TALL_WINDOW,
         &[&format!("Exported {cells} cells to out.vtu.")],
     );
+    let text = std::fs::read_to_string(&vtu).expect("the VTK file was written");
+    assert!(
+        text.contains(&format!("NumberOfCells=\"{cells}\"")),
+        "{text:.300}"
+    );
+    assert!(text.contains("Name=\"p\""));
     assert!(painted(
         &shown,
         &format!("Exported {cells} cells to out.vtu.")
     ));
 
     click_text_at(&ctx, &mut app, TALL_WINDOW, &output, CELL_CSV_EXPORT_LABEL);
+    settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &[&format!("Exported {cells} cells to out.csv.")],
+    );
     let rows = std::fs::read_to_string(&csv).expect("the CSV file was written");
     assert_eq!(rows.lines().count(), cells + 1);
     assert!(rows.starts_with("cell,x,y,z,"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PST-13 / BAS-07, BAS-08: the VTK and CSV exports run on a background thread: a progress line
+/// and Cancel show while one runs, a second export cannot start, Cancel writes no file, and an
+/// uncancelled export finishes with the usual note.
+#[test]
+fn test_pst_13_export_runs_in_background_with_progress_and_cancel() {
+    use crate::screens::post_processing::{
+        CELL_CSV_EXPORT_LABEL, EXPORT_CANCEL_LABEL, VTK_EXPORT_LABEL,
+    };
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    let (dir, case_dir, mut app, ctx) = s05_app("pst13-bg");
+    write_reference_case(&case_dir);
+    let output = open_s05(&ctx, &mut app, &[VTK_EXPORT_LABEL, CELL_CSV_EXPORT_LABEL]);
+    let cells = fixtures::cell_centres().len();
+    let vtu = dir.join("bg.vtu");
+    let csv = dir.join("bg.csv");
+    let (v, c) = (vtu.clone(), csv.clone());
+    app.vtk_save_dialog = Box::new(move |_| Some(v.clone()));
+    app.cell_csv_dialog = Box::new(move |_| Some(c.clone()));
+
+    // The writer is held open until released or cancelled.
+    let release = Arc::new(AtomicBool::new(false));
+    let held = Arc::clone(&release);
+    app.post_processing.export_hook = Some(Arc::new(move |progress| {
+        while !held.load(Ordering::SeqCst) && !progress.cancel.load(Ordering::SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }));
+
+    // Start: the progress line and Cancel appear, the window is not blocked.
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, VTK_EXPORT_LABEL);
+    assert!(app.post_processing.export_running());
+    let running = settled_with(&ctx, &mut app, TALL_WINDOW, &[EXPORT_CANCEL_LABEL]);
+    assert!(
+        text_list(&running)
+            .iter()
+            .any(|t| t.starts_with("Exporting VTK…") && t.ends_with(" %")),
+        "{:?}",
+        text_list(&running)
+    );
+    assert!(app.post_processing.export_fraction().is_some());
+
+    // A second export cannot start while one runs.
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &running, CELL_CSV_EXPORT_LABEL);
+    frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(!csv.exists());
+
+    // Cancel: the thread stops, nothing is written, the note says so.
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &running, EXPORT_CANCEL_LABEL);
+    let note = "Export cancelled. No file was written.";
+    let cancelled = settled_with(&ctx, &mut app, TALL_WINDOW, &[note]);
+    assert!(painted(&cancelled, note));
+    assert!(!app.post_processing.export_running());
+    assert!(!vtu.exists());
+    let leftovers: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .filter(|n| n.to_string_lossy().ends_with(".orion-tmp"))
+        .collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+
+    // Released and not cancelled: the CSV export completes with the usual note.
+    release.store(true, Ordering::SeqCst);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &cancelled,
+        CELL_CSV_EXPORT_LABEL,
+    );
+    settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &[&format!("Exported {cells} cells to bg.csv.")],
+    );
+    assert!(csv.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

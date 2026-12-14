@@ -5944,6 +5944,7 @@ impl OrionApp {
                     }
                 }
                 self.post_processing.poll_image_export(ui.ctx(), now);
+                self.post_processing.poll_export(ui.ctx());
                 if std::mem::take(&mut self.post_processing.cell_csv_export_request) {
                     let name = format!("{}-cells.csv", self.post_processing.case_name);
                     if let Some(path) = (self.cell_csv_dialog)(&name) {
