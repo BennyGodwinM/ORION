@@ -175,7 +175,7 @@ contracts:
     title: ALDER accepts producer.tool "ORION" (schema still says const "StokesFOAM")
     direction: needs
     counterpart: ALDER
-    status: open
+    status: complete
     priority: P1
     rationale: >-
       StokesFOAM was renamed ORION (PR 224). The schema fixes producer.tool to "StokesFOAM",
@@ -184,7 +184,7 @@ contracts:
       the schema/command to orion-to-alder.
     acceptance: >-
       A file with producer.tool = "ORION" validates and imports.
-    evidence: [ALDER/crates/alder-core/schemas/stokesfoam-to-alder.schema.json, ALDER/README.md]
+    evidence: [ALDER/contracts/orion-to-alder/schema.json, ALDER/crates/alder-core/src/import/orion.rs]
     orion_reqs: []
 
   - id: ORN-C-011
@@ -200,14 +200,14 @@ contracts:
     acceptance: >-
       Each ORION export names tool "ORION", its semver, openfoam_flavour (openfoam_org|esi),
       OpenFOAM version, converged flag, and SHA-256 of each source file.
-    evidence: [ALDER/crates/alder-core/schemas/stokesfoam-to-alder.schema.json]
+    evidence: [ALDER/contracts/orion-to-alder/schema.json]
     orion_reqs: [VER-11, INT-13]
 
   - id: ORN-C-012
     title: Shared schemas readable from ORION sessions
     direction: needs
     counterpart: any
-    status: open
+    status: complete
     priority: P2
     rationale: >-
       ALDER's README points to BennyGodwinM/interface-contracts for versioned shared schemas,
@@ -215,10 +215,20 @@ contracts:
       schema copy. Either grant read access or copy released schemas here.
     acceptance: >-
       ORION sessions can read the current shared schemas, or a copy lives in docs/contracts/.
-    evidence: [ALDER/README.md]
+    evidence: [ALDER/contracts/README.md, ALDER/contracts/orion-to-alder/schema.json]
     orion_reqs: []
 
 changelog:
+  - date: "2026-12-14"
+    changes:
+      - {action: changed, ids: [ORN-C-010],
+         why: "Marked complete: ALDER now ships contracts/orion-to-alder/schema.json with producer.tool const \"ORION\", and its importer (alder import orion) accepts \"ORION\" and the old \"StokesFOAM\" (ALDER commit f078e1b). Evidence paths updated."}
+      - {action: changed, ids: [ORN-C-012],
+         why: "Marked complete: ALDER's public repo now carries the shared schemas under contracts/ (alder-contract, avides-to-alder, orion-to-alder), which ORION sessions can read with a plain clone, so no copy in docs/contracts/ is needed."}
+      - {action: changed, ids: [ORN-C-011],
+         why: "Evidence moved to ALDER's contracts/orion-to-alder/schema.json, which now requires tool, tool_version, openfoam_flavour and openfoam_version. Still open: ORION has no ALDER exporter yet (ORN-C-008)."}
+      - {action: none, ids: [],
+         why: "No contracts added or removed tonight. ORION's new exports (VTK .vtu, per-cell CSV, PNG; PRs 313 and 316) are standalone outputs that no counterpart consumes, so they are not contracts."}
   - date: "2026-12-13"
     changes:
       - {action: changed, ids: [ORN-C-005],
