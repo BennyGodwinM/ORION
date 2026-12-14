@@ -5971,6 +5971,37 @@ fn test_mon_15_numeric_cut_plane_slices_the_field_and_validates() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-03 (vectors): with a cut plane, ticking "Show vectors" draws arrows of U on it and says
+/// so in a "Vectors:" line (field, arrow count, largest |U| with its unit).
+#[test]
+fn test_pst_03_vectors_show_arrows_of_the_vector_field_on_the_cut_plane() {
+    use crate::screens::post_processing::{ADD_CUT_PLANE_LABEL, SHOW_VECTORS_LABEL};
+    let (dir, case_dir, mut app, ctx) = s05_app("pst03-vectors-gui");
+    write_reference_case(&case_dir);
+    let output = open_s05(&ctx, &mut app, &[ADD_CUT_PLANE_LABEL]);
+    assert!(!text_list(&output).iter().any(|t| t.starts_with("Vectors:")));
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ADD_CUT_PLANE_LABEL);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[SHOW_VECTORS_LABEL]);
+    assert!(!app.post_processing.show_vectors);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, SHOW_VECTORS_LABEL);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &["Vector field"]);
+    assert!(app.post_processing.show_vectors);
+    assert_eq!(
+        app.post_processing.effective_vector_field().as_deref(),
+        Some("U")
+    );
+    // The reference grid is 5 x 2 x 1 unit cells; a plane at z = 0.5 cuts all 10 of them.
+    let line = text_list(&output)
+        .into_iter()
+        .find(|t| t.starts_with("Vectors:"))
+        .unwrap_or_default();
+    assert!(
+        line.starts_with("Vectors: U, 10 arrows, max |U| ") && line.ends_with(" m/s"),
+        "{line:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PST-02: the Populated state shows the time slider row; clicking Step back loads the earlier
 /// time directory and the row then names it.
 #[test]

@@ -24,6 +24,7 @@ use post_processing::nonphysical;
 use post_processing::poly_mesh::PolyMesh;
 use post_processing::report::{self, ReportContent};
 use post_processing::slice::{self, Slice};
+use post_processing::vector_glyphs::{vector_glyphs, Glyph, DEFAULT_MAX_GLYPHS};
 use post_processing::vtk_export::ExportMesh;
 use run_control::history::{RunHistory, RunStatusRecord};
 use run_control::session::{RunSession, RunStatus};
@@ -138,6 +139,9 @@ pub fn line_summary(points: usize, missing: usize, variable: &str) -> String {
 
 /// MON-15: the cut plane's inputs.
 pub const PLANE_NORMAL_LABEL: &str = "Normal";
+/// PST-03: the vector arrows on the cut plane.
+pub const SHOW_VECTORS_LABEL: &str = "Show vectors";
+pub const VECTOR_FIELD_LABEL: &str = "Vector field";
 pub const PLANE_POSITION_LABEL: &str = "Position (m)";
 pub const PLANE_ORIGIN_LABEL: &str = "Origin (x, y, z) m";
 pub const PLANE_NORMAL_VECTOR_LABEL: &str = "Normal vector (nx, ny, nz)";
@@ -547,6 +551,9 @@ struct ViewCache {
     selected_value_text: Option<String>,
     /// MON-15: `slice_line`.
     slice_line: Option<String>,
+    /// PST-03: the arrows on the cut plane and their line, empty when vectors are off.
+    glyphs: Vec<Glyph>,
+    vectors_line: Option<String>,
 }
 
 pub struct PostProcessing {
@@ -586,6 +593,10 @@ pub struct PostProcessing {
     slice_mesh: Option<ExportMesh>,
     /// MON-15: the slice of the cut plane, or why there is none.
     slice: Option<Result<Slice, String>>,
+    /// PST-03: draw vector arrows on the cut plane.
+    pub show_vectors: bool,
+    /// PST-03: the vector field drawn (empty: `U` if present, else the first vector field).
+    pub vector_field: String,
     pub picked_point: Option<[f64; 3]>,
     /// Why the last click picked nothing (e.g. it missed the cut plane).
     pub pick_message: Option<String>,
@@ -696,6 +707,8 @@ impl Default for PostProcessing {
             plane_inputs: PlaneInputs::default(),
             slice_mesh: None,
             slice: None,
+            show_vectors: false,
+            vector_field: String::new(),
             picked_point: None,
             pick_message: None,
             selected_field: DerivedField::TotalPressure,
@@ -948,6 +961,7 @@ impl PostProcessing {
     /// Populated state shows (load, colour field, cut plane, pick, field selection) — never
     /// from a plain redraw.
     fn refresh_view(&mut self) {
+        let (glyphs, vectors_line) = self.vector_view();
         self.view = ViewCache {
             field_choices: self
                 .field_names()
@@ -964,6 +978,8 @@ impl PostProcessing {
             point_readout: self.point_readout(),
             selected_value_text: self.selected_field_value_text(),
             slice_line: self.slice_line(),
+            glyphs,
+            vectors_line,
         };
         self.view_refreshes += 1;
     }
@@ -2506,6 +2522,142 @@ impl PostProcessing {
         }
     }
 
+    /// PST-03: the vector fields on offer, in field order.
+    pub fn vector_field_names(&self) -> Vec<String> {
+        self.field_names()
+            .into_iter()
+            .filter(|n| self.is_vector_field(n))
+            .collect()
+    }
+
+    /// PST-03: the vector field drawn: the chosen one, else `U`, else the first.
+    pub fn effective_vector_field(&self) -> Option<String> {
+        let names = self.vector_field_names();
+        names
+            .iter()
+            .find(|n| **n == self.vector_field)
+            .or_else(|| names.iter().find(|n| *n == "U"))
+            .or_else(|| names.first())
+            .cloned()
+    }
+
+    /// PST-03: the arrows (at most `DEFAULT_MAX_GLYPHS`) and the "Vectors: ..." line.
+    fn vector_view(&self) -> (Vec<Glyph>, Option<String>) {
+        let (true, Some(Ok(slice))) = (self.show_vectors, &self.slice) else {
+            return (Vec::new(), None);
+        };
+        let Some(name) = self.effective_vector_field() else {
+            return (
+                Vec::new(),
+                Some("Vectors: no vector field in these results. Run a solver that writes one, such as U.".to_string()),
+            );
+        };
+        let Some(values) = self
+            .fields
+            .as_ref()
+            .and_then(|f| f.vector_values(&name, self.cell_count()))
+        else {
+            return (Vec::new(), None);
+        };
+        let max = slice
+            .polygons
+            .iter()
+            .filter_map(|p| values.get(p.cell))
+            .map(|v| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt())
+            .fold(0.0_f64, f64::max);
+        let glyphs = vector_glyphs(slice, &values, DEFAULT_MAX_GLYPHS);
+        let line = format!(
+            "Vectors: {name}, {} arrows, max {} {}",
+            glyphs.len(),
+            self.display_name(&name),
+            with_unit(format_number(max), &self.unit_of(&name)),
+        );
+        (glyphs, Some(line))
+    }
+
+    /// PST-03: the "Show vectors" checkbox and the "Vector field" selector.
+    pub fn render_vector_inputs(&mut self, ui: &mut egui::Ui) {
+        let mut changed = ui
+            .checkbox(&mut self.show_vectors, SHOW_VECTORS_LABEL)
+            .changed();
+        let names = self.vector_field_names();
+        if self.show_vectors && !names.is_empty() {
+            let current = self.effective_vector_field().unwrap_or_default();
+            let mut chosen = current.clone();
+            egui::ComboBox::from_label(VECTOR_FIELD_LABEL)
+                .selected_text(current.clone())
+                .show_ui(ui, |ui| {
+                    for name in &names {
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut chosen,
+                            name.clone(),
+                            name,
+                        );
+                    }
+                });
+            if chosen != current {
+                self.vector_field = chosen;
+                changed = true;
+            }
+        }
+        if changed {
+            self.refresh_view();
+        }
+    }
+
+    /// PST-03: draws the arrows, the longest being a twentieth of the mesh's diagonal.
+    fn draw_vector_arrows(
+        &self,
+        painter: &egui::Painter,
+        to_screen: &dyn Fn([f64; 3]) -> Option<egui::Pos2>,
+        tokens: &theme::Tokens,
+    ) {
+        let (Some((lo, hi)), true) = (self.mesh_bounds(), !self.view.glyphs.is_empty()) else {
+            return;
+        };
+        let diagonal = (0..3).map(|i| (hi[i] - lo[i]).powi(2)).sum::<f64>().sqrt();
+        let longest = self
+            .view
+            .glyphs
+            .iter()
+            .map(|g| g.in_plane.iter().map(|c| c * c).sum::<f64>().sqrt())
+            .fold(0.0_f64, f64::max);
+        if diagonal <= 0.0 || longest <= 0.0 {
+            return;
+        }
+        let scale = diagonal / 20.0 / longest;
+        let halo = egui::Stroke::new(4.0_f32, theme::color32(tokens.viewport_bg));
+        let stroke = egui::Stroke::new(1.5_f32, theme::color32(tokens.vector_arrow));
+        for g in &self.view.glyphs {
+            let tip_world = [
+                g.base[0] + g.in_plane[0] * scale,
+                g.base[1] + g.in_plane[1] * scale,
+                g.base[2] + g.in_plane[2] * scale,
+            ];
+            let (Some(a), Some(b)) = (to_screen(g.base), to_screen(tip_world)) else {
+                continue;
+            };
+            let dir = b - a;
+            let len = dir.length();
+            if len < 1.0 {
+                continue;
+            }
+            let dir = dir / len;
+            let head = (len * 0.3).clamp(3.0, 8.0);
+            let normal = egui::vec2(-dir.y, dir.x);
+            let (left, right) = (
+                b - dir * head + normal * head * 0.5,
+                b - dir * head - normal * head * 0.5,
+            );
+            for s in [halo, stroke] {
+                painter.line_segment([a, b], s);
+                painter.line_segment([b, left], s);
+                painter.line_segment([b, right], s);
+            }
+        }
+    }
+
     /// TOR-05-z7SkUGs: draws the cut plane (its in-mesh rectangle, projected through the
     /// viewport's own camera) and the picked-point marker over the viewport, in theme tokens.
     pub fn draw_viewport_overlay(&self, ui: &egui::Ui, viewport: &MeshViewport, rect: egui::Rect) {
@@ -2527,6 +2679,7 @@ impl PostProcessing {
                 ));
             }
         }
+        self.draw_vector_arrows(&painter, &to_screen, &tokens);
         if self.show_nonphysical_cells {
             let flag = ui.visuals().error_fg_color;
             for pos in self
@@ -2616,8 +2769,12 @@ impl PostProcessing {
         }
         if self.cut_plane.is_some() {
             self.render_plane_inputs(ui);
+            self.render_vector_inputs(ui);
         }
         if let Some(line) = &self.view.slice_line {
+            ui.label(line);
+        }
+        if let Some(line) = &self.view.vectors_line {
             ui.label(line);
         }
     }
