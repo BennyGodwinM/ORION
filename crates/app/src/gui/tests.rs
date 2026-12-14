@@ -6025,6 +6025,14 @@ fn test_mon_15_numeric_cut_plane_slices_the_field_and_validates() {
         "{:?}",
         text_list(&output)
     );
+    // PST-03: the clip keeps the 2 x 2 x 1 cells behind the plane (x < 2) whole, none cut.
+    assert!(
+        text_list(&output)
+            .iter()
+            .any(|t| t.starts_with("Clip (kept side): 4 cells (0 cut), volume 4 m³, mean p ")),
+        "{:?}",
+        text_list(&output)
+    );
     // The boundary faces in front of the plane (x > 2) are clipped away, so the slice shows:
     // every boundary vertex left in the surface is at x <= 2, and the slice's own vertices
     // are at x = 2.

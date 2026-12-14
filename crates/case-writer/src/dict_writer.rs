@@ -3007,7 +3007,10 @@ mod tests {
             assert!(policy.write_interval <= iterations.max(20) / 20);
             assert_eq!(policy.purge_write, 5);
             // The final iteration is always a written time.
-            assert!(iterations.is_multiple_of(policy.write_interval), "{iterations}");
+            assert!(
+                iterations.is_multiple_of(policy.write_interval),
+                "{iterations}"
+            );
             for killed_at in 0..=iterations.min(5000) {
                 let latest = policy.latest_written(killed_at);
                 assert!(latest <= killed_at);
