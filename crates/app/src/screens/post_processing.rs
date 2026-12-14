@@ -336,6 +336,7 @@ impl ColourRangeMode {
 
 /// MON-17: the colour range controls' labels.
 pub const COLOUR_RANGE_LABEL: &str = "Colour range";
+pub const COLOUR_MAP_LABEL: &str = "Colour map";
 pub const RANGE_MIN_LABEL: &str = "Minimum";
 pub const RANGE_MAX_LABEL: &str = "Maximum";
 
@@ -413,6 +414,8 @@ pub struct PostProcessing {
     pub color_field: String,
     /// MON-17: how the colour range is set, and the fixed range as typed.
     pub range_mode: ColourRangeMode,
+    /// MON-16: the colour map used for the viewport and the colour bar, for any variable.
+    pub colour_map: theme::ColourMap,
     pub fixed_min: String,
     pub fixed_max: String,
     /// MON-17: each field's widest (min, max) over every time loaded since the case was opened
@@ -498,6 +501,7 @@ impl Default for PostProcessing {
             selected_field: DerivedField::TotalPressure,
             color_field: "p".to_string(),
             range_mode: ColourRangeMode::default(),
+            colour_map: theme::ColourMap::default(),
             fixed_min: String::new(),
             fixed_max: String::new(),
             seen_ranges: Default::default(),
@@ -1383,7 +1387,7 @@ impl PostProcessing {
             } else {
                 0.5
             };
-            let color = theme::colormap(t);
+            let color = self.colour_map.sample(t);
             for k in 1..face.vertices.len().saturating_sub(1) {
                 triangles.push([
                     face.vertices[0] as u32,
@@ -1450,7 +1454,7 @@ impl PostProcessing {
 
     /// MON-18: draws the colour bar — its title, the low value, the colour map from low to high,
     /// and the high value.
-    fn render_colour_bar(ui: &mut egui::Ui, bar: &ColourBar) {
+    fn render_colour_bar(ui: &mut egui::Ui, bar: &ColourBar, map: theme::ColourMap) {
         ui.horizontal(|ui| {
             ui.label(&bar.title);
             ui.label(&bar.low);
@@ -1459,7 +1463,7 @@ impl PostProcessing {
             let painter = ui.painter_at(rect);
             let width = rect.width() / STEPS as f32;
             for i in 0..STEPS {
-                let c = theme::colormap((i as f32 + 0.5) / STEPS as f32);
+                let c = map.sample((i as f32 + 0.5) / STEPS as f32);
                 let colour = egui::Color32::from_rgb(
                     (c[0] * 255.0).round() as u8,
                     (c[1] * 255.0).round() as u8,
@@ -1547,6 +1551,18 @@ impl PostProcessing {
                 }
             });
         let mut changed = false;
+        let mut map = self.colour_map;
+        egui::ComboBox::from_label(COLOUR_MAP_LABEL)
+            .selected_text(map.label())
+            .show_ui(ui, |ui| {
+                for m in theme::ColourMap::ALL {
+                    crate::widgets::selectable::selectable_value(ui, &mut map, m, m.label());
+                }
+            });
+        if map != self.colour_map {
+            self.colour_map = map;
+            changed = true;
+        }
         if mode != self.range_mode {
             if mode == ColourRangeMode::Fixed
                 && self.fixed_min.trim().is_empty()
@@ -2219,7 +2235,7 @@ impl PostProcessing {
         }
         self.draw_viewport_overlay(ui, viewport, rect);
         if let Some(bar) = &self.view.colour_bar {
-            Self::render_colour_bar(ui, bar);
+            Self::render_colour_bar(ui, bar, self.colour_map);
         }
         if let Some(legend) = &self.view.legend {
             ui.label(legend);
