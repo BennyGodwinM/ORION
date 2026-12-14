@@ -16,6 +16,7 @@ use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::skippable::add_enabled_skippable;
 use geometry::mesh::TriangleMesh;
 use post_processing::case_loader::{self, CaseLoadError, LoadedCase};
+use post_processing::clip::{self, Clip};
 use post_processing::contours::{
     cell_to_point, contour_lines, even_levels, value_range, ContourSegment,
 };
@@ -584,6 +585,8 @@ struct ViewCache {
     selected_value_text: Option<String>,
     /// MON-15: `slice_line`.
     slice_line: Option<String>,
+    /// PST-03: `clip_line`.
+    clip_line: Option<String>,
     /// PST-03: the arrows on the cut plane and their line, empty when vectors are off.
     glyphs: Vec<Glyph>,
     vectors_line: Option<String>,
@@ -629,6 +632,8 @@ pub struct PostProcessing {
     slice_mesh: Option<ExportMesh>,
     /// MON-15: the slice of the cut plane, or why there is none.
     slice: Option<Result<Slice, String>>,
+    /// PST-03: the clip the cut plane makes (its negative side), when there is a slice.
+    clip: Option<Clip>,
     /// PST-03: draw vector arrows on the cut plane.
     pub show_vectors: bool,
     /// PST-03: the vector field drawn (empty: `U` if present, else the first vector field).
@@ -752,6 +757,7 @@ impl Default for PostProcessing {
             plane_inputs: PlaneInputs::default(),
             slice_mesh: None,
             slice: None,
+            clip: None,
             show_vectors: false,
             vector_field: String::new(),
             show_contours: false,
@@ -999,6 +1005,7 @@ impl PostProcessing {
         self.plane_inputs = PlaneInputs::default();
         self.slice_mesh = None;
         self.slice = None;
+        self.clip = None;
         self.picked_point = None;
         self.pick_message = None;
         self.report_status = None;
@@ -1029,6 +1036,7 @@ impl PostProcessing {
             point_readout: self.point_readout(),
             selected_value_text: self.selected_field_value_text(),
             slice_line: self.slice_line(),
+            clip_line: self.clip_line(),
             glyphs,
             vectors_line,
             contour_segments,
@@ -1983,6 +1991,7 @@ impl PostProcessing {
     /// MON-15: slices the mesh with the cut plane (PST-03: the section's data are the cells'
     /// own values).
     fn recompute_slice(&mut self) {
+        self.clip = None;
         let Some(plane) = self.cut_plane else {
             self.slice = None;
             return;
@@ -2003,6 +2012,31 @@ impl PostProcessing {
             .slice_mesh
             .as_ref()
             .map(|mesh| slice::slice(mesh, plane));
+        // PST-03: the clip is the region the 3D view keeps (the plane's negative side).
+        self.clip = self
+            .slice_mesh
+            .as_ref()
+            .and_then(|mesh| clip::clip(mesh, plane).ok());
+    }
+
+    /// PST-03: "Clip (kept side): N cells (M cut), volume V m³, mean p X Pa" for the colour
+    /// field; `None` without a clip.
+    fn clip_line(&self) -> Option<String> {
+        let clip = self.clip.as_ref()?;
+        let name = self.display_name(&self.color_field);
+        let mean = match self
+            .cell_magnitudes(&self.color_field)
+            .and_then(|values| clip.volume_weighted_mean(&values))
+        {
+            Some(m) => with_unit(format_number(m), &self.unit_of(&self.color_field)),
+            None => "not available".to_string(),
+        };
+        Some(format!(
+            "Clip (kept side): {} cells ({} cut), volume {} m³, mean {name} {mean}",
+            clip.cell_count(),
+            clip.cut_cells.len(),
+            format_number(clip.volume()),
+        ))
     }
 
     /// MON-15: "Slice: N cells, area A m², mean p V Pa" for the colour field, or the problem.
@@ -2966,6 +3000,9 @@ impl PostProcessing {
             self.render_contour_inputs(ui);
         }
         if let Some(line) = &self.view.slice_line {
+            ui.label(line);
+        }
+        if let Some(line) = &self.view.clip_line {
             ui.label(line);
         }
         if let Some(line) = &self.view.vectors_line {
