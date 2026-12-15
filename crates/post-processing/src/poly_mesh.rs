@@ -231,6 +231,9 @@ pub struct PolyMesh {
     /// Keyed by patch name — empty when the case has no `constant/polyMesh/boundary` file, or
     /// no patch declares `type wall;`.
     pub wall_faces: std::collections::BTreeMap<String, Vec<WallFace>>,
+    /// PST-07: each wall face's OpenFOAM `y` and `delta` (`y_plus::wall_geometry`), keyed and
+    /// ordered as `wall_faces`.
+    pub wall_geometry: std::collections::BTreeMap<String, Vec<crate::y_plus::WallGeometry>>,
 }
 
 /// A cell's center is approximated as the average of the centers of every face that touches it
@@ -553,7 +556,7 @@ pub fn load_poly_mesh(case_dir: &Path) -> Result<PolyMesh, PostProcessingError> 
     let cell_neighbours = compute_cell_neighbours(&owner, &neighbour);
 
     let boundary_path = dir.join("boundary");
-    let wall_faces = if boundary_path.exists() {
+    let (wall_faces, wall_geometry) = if boundary_path.exists() {
         let damaged = |_| {
             foam_files::FileProblem::new(
                 foam_files::FileErrorKind::Damaged,
@@ -564,9 +567,12 @@ pub fn load_poly_mesh(case_dir: &Path) -> Result<PolyMesh, PostProcessingError> 
         let boundary =
             parse_boundary(&foam_files::read_checked_text(&boundary_path)?).map_err(damaged)?;
         validate_boundary_consistency(&boundary, faces.len()).map_err(damaged)?;
-        build_wall_faces(&points, &faces, &owner, &cell_centers, &boundary).map_err(damaged)?
+        let walls =
+            build_wall_faces(&points, &faces, &owner, &cell_centers, &boundary).map_err(damaged)?;
+        let geometry = crate::y_plus::wall_geometry(&points, &faces, &owner, &neighbour, &boundary);
+        (walls, geometry)
     } else {
-        std::collections::BTreeMap::new()
+        Default::default()
     };
 
     let boundary_faces = faces
@@ -585,6 +591,7 @@ pub fn load_poly_mesh(case_dir: &Path) -> Result<PolyMesh, PostProcessingError> 
         cell_centers,
         cell_neighbours,
         wall_faces,
+        wall_geometry,
     })
 }
 

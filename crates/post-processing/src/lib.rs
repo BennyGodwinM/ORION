@@ -21,6 +21,7 @@ pub mod surface_pressure;
 pub mod vector_glyphs;
 pub mod vtk_export;
 pub mod wall_treatment;
+pub mod y_plus;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PostProcessingError {
