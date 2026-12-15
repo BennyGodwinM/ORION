@@ -37,8 +37,9 @@ fn real_pst_07_y_plus_matches_openfoams_y_plus_function_object() {
         loaded.derived.y_plus_method,
         post_processing::derived_fields::YPlusMethod::OpenFoam
     );
-    let text = std::fs::read_to_string(case.join(&loaded.time_name).join("yPlus"))
-        .expect("run the yPlus function object first");
+    let text =
+        post_processing::foam_files::read_field_text(&case.join(&loaded.time_name).join("yPlus"))
+            .expect("run the yPlus function object first");
     let samples = loaded.derived.wall.expect("wall values");
     for patch in loaded.poly_mesh.wall_faces.keys() {
         let theirs = written_values(&text, patch);

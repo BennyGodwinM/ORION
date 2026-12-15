@@ -593,6 +593,89 @@ pub fn read_checked_text(path: &Path) -> Result<String, FileError> {
     Ok(text)
 }
 
+/// A field file as ASCII text: an ASCII file as it is, a binary one with each binary
+/// `List<scalar|vector|symmTensor|tensor|sphericalTensor>` written out as ASCII numbers, so the
+/// text parsers (boundary conditions, patch values) read either format. Labels in binary
+/// `List<label>` are not expected in field files and are left as they are.
+pub fn read_field_text(path: &Path) -> Result<String, FileError> {
+    let bytes = read_bytes(path)?;
+    field_text(&bytes).map_err(|p| p.for_file(path))
+}
+
+pub(crate) fn field_text(bytes: &[u8]) -> Result<String, FileProblem> {
+    let header = parse_header(bytes)?;
+    let (scalar_bytes, big_endian) = match header.format {
+        Format::Ascii => return text_of(bytes).map(str::to_string),
+        Format::Binary {
+            scalar_bytes,
+            big_endian,
+            ..
+        } => (scalar_bytes, big_endian),
+    };
+    const KINDS: [(&[u8], usize); 5] = [
+        (b"List<scalar>", 1),
+        (b"List<vector>", 3),
+        (b"List<symmTensor>", 6),
+        (b"List<tensor>", 9),
+        (b"List<sphericalTensor>", 1),
+    ];
+    let mut out = Vec::with_capacity(bytes.len() * 2);
+    let mut pos = 0;
+    while pos < bytes.len() {
+        let next = KINDS
+            .iter()
+            .filter_map(|(tag, n)| find(&bytes[pos..], tag).map(|i| (pos + i, tag.len(), *n)))
+            .min_by_key(|(at, _, _)| *at);
+        let Some((at, tag_len, components)) = next else {
+            out.extend_from_slice(&bytes[pos..]);
+            break;
+        };
+        out.extend_from_slice(&bytes[pos..at + tag_len]);
+        let mut cursor = Cursor {
+            bytes,
+            pos: at + tag_len,
+        };
+        cursor.skip_blank();
+        // `N{value}` (a uniform list) is ASCII even in a binary file: copy it as it is.
+        let mut probe = Cursor {
+            bytes,
+            pos: cursor.pos
+                + bytes[cursor.pos..]
+                    .iter()
+                    .take_while(|b| b.is_ascii_digit())
+                    .count(),
+        };
+        probe.skip_blank();
+        if bytes.get(probe.pos) != Some(&b'(') {
+            pos = at + tag_len;
+            continue;
+        }
+        let data = cursor.list(components * scalar_bytes)?;
+        let count = data.len() / (components * scalar_bytes);
+        out.extend_from_slice(format!("\n{count}\n(\n").as_bytes());
+        for item in data.chunks(components * scalar_bytes) {
+            let values: Vec<String> = item
+                .chunks(scalar_bytes)
+                .map(|b| format!("{:?}", decode_scalar(b, big_endian)))
+                .collect();
+            if components == 1 {
+                out.extend_from_slice(values[0].as_bytes());
+            } else {
+                out.extend_from_slice(format!("({})", values.join(" ")).as_bytes());
+            }
+            out.push(b'\n');
+        }
+        out.push(b')');
+        pos = cursor.pos;
+    }
+    String::from_utf8(out).map_err(|_| {
+        FileProblem::new(
+            FileErrorKind::Damaged,
+            "its text between the binary lists is not valid text",
+        )
+    })
+}
+
 /// `points`: one `[x, y, z]` per point, in metres.
 pub fn read_points(path: &Path) -> Result<Vec<[f64; 3]>, FileError> {
     read_points_inner(path).map_err(|p| p.for_file(path))
@@ -720,6 +803,33 @@ fn read_faces_inner(path: &Path) -> Result<Vec<Vec<usize>>, FileProblem> {
                 })
                 .collect()
         }
+    }
+}
+
+#[cfg(test)]
+mod field_text_tests {
+    use super::*;
+
+    /// PST-01: a binary field file reads as the ASCII file OpenFOAM would write.
+    #[test]
+    fn test_pst_01_binary_field_reads_as_ascii_text() {
+        let mut bytes = b"FoamFile\n{\n    format binary;\n    arch \"LSB;label=32;scalar=64\";\n    class volVectorField;\n}\ndimensions [0 1 -1 0 0 0 0];\ninternalField nonuniform List<vector> 2(".to_vec();
+        for v in [1.0_f64, 2.0, 3.0, -4.5, 0.25, 6e-7] {
+            bytes.extend_from_slice(&v.to_le_bytes());
+        }
+        bytes.extend_from_slice(b");\nboundaryField\n{\n    wall\n    {\n        type fixedValue;\n        value nonuniform List<scalar> 1(");
+        bytes.extend_from_slice(&7.5_f64.to_le_bytes());
+        bytes.extend_from_slice(b");\n    }\n    other\n    {\n        type calculated;\n        value nonuniform List<scalar> 3{2};\n    }\n}\n");
+        let text = field_text(&bytes).unwrap();
+        assert!(
+            text.contains("List<vector>\n2\n(\n(1.0 2.0 3.0)\n(-4.5 0.25 6e-7)\n);"),
+            "{text}"
+        );
+        assert!(text.contains("List<scalar>\n1\n(\n7.5\n);"), "{text}");
+        assert!(text.contains("List<scalar> 3{2};"), "{text}");
+        // ASCII files come back as they are.
+        let ascii = b"FoamFile\n{\n    format ascii;\n}\ninternalField uniform 0;\n";
+        assert_eq!(field_text(ascii).unwrap().as_bytes(), ascii);
     }
 }
 

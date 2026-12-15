@@ -529,7 +529,7 @@ pub const FORCE_COEFFS_ENTRY: &str = "forceCoeffs1";
 /// TOR-05-iCIHWPF: the axes from `forceCoeffs1` in `system/controlDict`, or `None` when the case
 /// has none (e.g. written before Epic KkBQccl) — never assumed.
 pub fn read_force_axes(case_dir: &Path) -> Option<ForceAxes> {
-    let text = std::fs::read_to_string(case_dir.join("system").join("controlDict")).ok()?;
+    let text = read_control_dict(case_dir).ok()?;
     let text = crate::poly_mesh::strip_comments(&text);
     let body = dict_block(&text, FORCE_COEFFS_ENTRY)?;
     let get = |key| entry_value(body, key).and_then(parse_vector);
@@ -540,11 +540,42 @@ pub fn read_force_axes(case_dir: &Path) -> Option<ForceAxes> {
     })
 }
 
+/// PST-01: `system/controlDict` with each `#include "file"` replaced by that file's text
+/// (relative to `system/`, two levels deep), as OpenFOAM reads it: a case set up outside
+/// ORION, such as the motorBike tutorial, keeps its function objects in included files.
+/// `#includeFunc` (a packaged function object) is left as it is.
+pub fn read_control_dict(case_dir: &Path) -> std::io::Result<String> {
+    let system = case_dir.join("system");
+    fn expand(text: &str, dir: &Path, depth: usize) -> String {
+        text.lines()
+            .map(|line| {
+                let t = line.trim();
+                let name = t
+                    .strip_prefix("#include")
+                    .filter(|r| r.starts_with(char::is_whitespace))
+                    .map(|r| r.trim().trim_end_matches(';').trim().trim_matches('"'));
+                match name {
+                    Some(name) if depth > 0 && !name.is_empty() => {
+                        match std::fs::read_to_string(dir.join(name)) {
+                            Ok(included) => expand(&included, dir, depth - 1),
+                            Err(_) => line.to_string(),
+                        }
+                    }
+                    _ => line.to_string(),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+    let text = std::fs::read_to_string(system.join("controlDict"))?;
+    Ok(expand(&text, &system, 2))
+}
+
 /// TOR-05-38fDxPS: whether the case was solved with force and moment monitoring off — its
 /// `system/controlDict` has no `<patch>_forces` function object for any wall patch and no
 /// `forceCoeffs1`. `false` when the file cannot be read (that is reported elsewhere).
 pub fn monitoring_was_off(case_dir: &Path, wall_patches: &[String]) -> bool {
-    let Ok(text) = std::fs::read_to_string(case_dir.join("system").join("controlDict")) else {
+    let Ok(text) = read_control_dict(case_dir) else {
         return false;
     };
     let text = crate::poly_mesh::strip_comments(&text);
@@ -560,7 +591,7 @@ pub fn read_forces_settings(
     case_dir: &Path,
     wall_patches: &[String],
 ) -> Result<ForcesSettings, String> {
-    let raw = std::fs::read_to_string(case_dir.join("system").join("controlDict"))
+    let raw = read_control_dict(case_dir)
         .map_err(|_| format!("system/controlDict could not be read. {REWRITE_AND_RERUN}"))?;
     let text = crate::poly_mesh::strip_comments(&raw);
     let mut settings: Option<(String, ForcesSettings)> = None;
@@ -785,6 +816,32 @@ mod tests {
             }
             assert_eq!(moved.force, row.force);
         }
+    }
+
+    /// PST-01: function objects kept in an `#include`d file (the motorBike tutorial's layout)
+    /// are read; a missing include is left as it is.
+    #[test]
+    fn test_pst_01_control_dict_includes_are_expanded() {
+        let case_dir = unique_dir("include");
+        std::fs::create_dir_all(case_dir.join("system")).unwrap();
+        std::fs::write(
+            case_dir.join("system/controlDict"),
+            "application simpleFoam;\nfunctions\n{\n    #include \"forceCoeffs\"\n    #include \"missing\"\n    #includeFunc yPlus\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            case_dir.join("system/forceCoeffs"),
+            "forceCoeffs1\n{\n    type forceCoeffs;\n    liftDir (0 0 1);\n    dragDir (1 0 0);\n    pitchAxis (0 1 0);\n}\n",
+        )
+        .unwrap();
+        let text = read_control_dict(&case_dir).unwrap();
+        assert!(text.contains("forceCoeffs1\n{"), "{text}");
+        assert!(text.contains("#include \"missing\""), "{text}");
+        assert!(text.contains("#includeFunc yPlus"), "{text}");
+        let axes = read_force_axes(&case_dir).expect("axes from the included file");
+        assert_eq!(axes.lift, [0.0, 0.0, 1.0]);
+        assert!(!monitoring_was_off(&case_dir, &["wall".to_string()]));
+        let _ = std::fs::remove_dir_all(&case_dir);
     }
 
     #[test]

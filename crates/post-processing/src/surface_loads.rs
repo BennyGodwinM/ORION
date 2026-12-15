@@ -445,10 +445,12 @@ pub fn read_wall_shear_stress(
     if !path.is_file() {
         return Ok(None);
     }
-    let text = std::fs::read_to_string(&path).map_err(|_| {
-        "the wallShearStress field could not be read as text (binary or compressed). Write it in \
-         ASCII or remove it"
-            .to_string()
+    let text = crate::foam_files::read_field_text(&path).map_err(|e| {
+        format!(
+            "the wallShearStress field could not be read ({}). Re-run wallShearStress or \
+             remove the field",
+            e.problem()
+        )
     })?;
     let text = crate::poly_mesh::strip_comments(&text);
     let bf = text
