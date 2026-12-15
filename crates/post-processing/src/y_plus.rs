@@ -110,15 +110,13 @@ fn cell_centres(
         let est = scale(est, 1.0 / geo.len() as f64);
         let (mut sum, mut vol) = ([0.0; 3], 0.0);
         for (&f, (fc, sf)) in faces.iter().zip(&geo) {
-            // OpenFOAM signs this by owner/neighbour; on a valid mesh (outward boundary faces,
-            // the face-centre mean inside the cell) every pyramid is positive, so the magnitude
-            // is the same there and also tolerates a face wound the wrong way.
+            // Signed by owner/neighbour as OpenFOAM does: a concave (snappyHexMesh) cell has
+            // negative pyramids that must count as such.
             let pyr3 = if owner[f] == cell {
                 dot(*sf, sub(*fc, est))
             } else {
                 dot(*sf, sub(est, *fc))
-            }
-            .abs();
+            };
             let pc = add(scale(*fc, 0.75), scale(est, 0.25));
             sum = add(sum, scale(pc, pyr3));
             vol += pyr3;
@@ -364,12 +362,17 @@ pub fn case_y_plus(
         .vector_values("U", n)
         .ok_or("the time read has no per-cell U")?;
     let k = fields.scalar_values("k", n);
-    let u_text = std::fs::read_to_string(time_dir.join("U"))
-        .map_err(|_| "the U field could not be read as text".to_string())?;
-    let u_entries = boundary_entries(&u_text);
-    let nut_entries = std::fs::read_to_string(time_dir.join("nut"))
-        .ok()
-        .map(|t| boundary_entries(&t));
+    let read = |name: &str| {
+        crate::foam_files::read_field_text(&time_dir.join(name))
+            .map_err(|e| format!("the {name} field could not be read: {}", e.problem()))
+    };
+    let u_entries = boundary_entries(&read("U")?);
+    // No nut file: a laminar case (nut = 0 on every wall).
+    let nut_entries = if time_dir.join("nut").is_file() {
+        Some(boundary_entries(&read("nut")?))
+    } else {
+        None
+    };
     let mut out = BTreeMap::new();
     for (patch, faces) in &mesh.wall_faces {
         let Some(geometry) = mesh.wall_geometry.get(patch) else {

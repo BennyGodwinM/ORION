@@ -285,7 +285,7 @@ pub fn check_case(
 ) -> Result<WallTreatmentCheck, String> {
     let text = [time_name, "0"]
         .iter()
-        .find_map(|t| std::fs::read_to_string(case_dir.join(t).join("nut")).ok())
+        .find_map(|t| crate::foam_files::read_field_text(&case_dir.join(t).join("nut")).ok())
         .ok_or_else(|| {
             "No wall treatment to check: the case has no nut field (a laminar case, or one \
              whose turbulence model writes none)."

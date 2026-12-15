@@ -4366,11 +4366,12 @@ pub(crate) mod fixtures {
         for k in 0..NZ {
             for j in 1..NY {
                 for i in 0..NX {
+                    // Normal +y, out of the owner (the cell below), as OpenFOAM orders faces.
                     faces.push(vec![
                         vertex_index(i, j, k),
-                        vertex_index(i + 1, j, k),
-                        vertex_index(i + 1, j, k + 1),
                         vertex_index(i, j, k + 1),
+                        vertex_index(i + 1, j, k + 1),
+                        vertex_index(i + 1, j, k),
                     ]);
                     owner.push(cell_index(i, j - 1, k));
                     neighbour.push(cell_index(i, j, k));
@@ -4434,12 +4435,17 @@ pub(crate) mod fixtures {
         for &(k, owner_k) in &[(0, 0), (NZ, NZ - 1)] {
             for j in 0..NY {
                 for i in 0..NX {
-                    faces.push(vec![
+                    let mut face = vec![
                         vertex_index(i, j, k),
                         vertex_index(i + 1, j, k),
                         vertex_index(i + 1, j + 1, k),
                         vertex_index(i, j + 1, k),
-                    ]);
+                    ];
+                    // Outward, as OpenFOAM orders every boundary face: -z at the back.
+                    if k == 0 {
+                        face.reverse();
+                    }
+                    faces.push(face);
                     owner.push(cell_index(i, j, owner_k));
                 }
             }
