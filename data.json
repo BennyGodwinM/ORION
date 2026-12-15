@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-15T13:26:02Z",
+ "generated": "2026-12-15T17:25:47Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "76b28ba",
+ "develop_sha": "26bb339",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -973,8 +973,8 @@
   "rows": 390,
   "status": {
    "Not started": 209,
-   "In progress": 90,
-   "Passing": 91
+   "In progress": 89,
+   "Passing": 92
   },
   "families": {
    "ADV": {
@@ -4935,6 +4935,36 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 340,
+   "title": "docs: refresh README status and features (5:25 AM PT)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/340",
+   "created": "2026-12-15T13:26:22Z",
+   "merged": "2026-12-15T13:26:26Z",
+   "closed": "2026-12-15T13:26:26Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 341,
+   "title": "feat(post-processing): y+ as OpenFOAM's yPlus computes it (PST-07)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/341",
+   "created": "2026-12-15T13:49:59Z",
+   "merged": "2026-12-15T13:50:04Z",
+   "closed": "2026-12-15T13:50:04Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -7176,7 +7206,7 @@
  "commits": {
   "2026-12-13": 84,
   "2026-12-14": 39,
-  "2026-12-15": 10
+  "2026-12-15": 14
  },
  "annotations": [
   {
@@ -7224,7 +7254,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-15T13:25:55Z"
+   "updated": "2026-12-15T17:25:42Z"
   },
   {
    "title": "Advance ORION roadmap",
