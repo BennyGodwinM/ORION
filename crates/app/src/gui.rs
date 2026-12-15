@@ -891,6 +891,8 @@ struct OrionApp {
     vtk_save_dialog: ReportPathPicker,
     image_save_dialog: ReportPathPicker,
     cell_csv_dialog: ReportPathPicker,
+    /// PST-11: the native folder picker for the run to compare with.
+    compare_dialog: ReportPathPicker,
     /// INT-06: the native Save / Open dialogs for a case setup text file.
     setup_file_save_dialog: ReportPathPicker,
     setup_file_open_dialog: ReportPathPicker,
@@ -1397,6 +1399,11 @@ impl OrionApp {
             vtk_save_dialog: Box::new(save_vtk_dialog),
             image_save_dialog: Box::new(save_image_dialog),
             cell_csv_dialog: Box::new(save_cell_values_csv_dialog),
+            compare_dialog: Box::new(|_| {
+                rfd::FileDialog::new()
+                    .set_title("Compare with another run (case folder)")
+                    .pick_folder()
+            }),
             setup_file_save_dialog: Box::new(|name| setup_file_dialog(name, true)),
             setup_file_open_dialog: Box::new(|name| setup_file_dialog(name, false)),
             marking: Default::default(),
@@ -5945,6 +5952,12 @@ impl OrionApp {
                 }
                 self.post_processing.poll_image_export(ui.ctx(), now);
                 self.post_processing.poll_export(ui.ctx());
+                if std::mem::take(&mut self.post_processing.compare_browse_request) {
+                    if let Some(folder) = (self.compare_dialog)("") {
+                        // path-ok: the chosen folder goes into the user's own path field
+                        self.post_processing.compare_path_text = folder.display().to_string();
+                    }
+                }
                 if std::mem::take(&mut self.post_processing.cell_csv_export_request) {
                     let name = format!("{}-cells.csv", self.post_processing.case_name);
                     if let Some(path) = (self.cell_csv_dialog)(&name) {

@@ -490,6 +490,68 @@ pub type CaseLoader = Arc<
 pub type ExportHook = Arc<dyn Fn(&ExportProgress) + Send + Sync>;
 
 /// PST-13 / BAS-07: a VTK or CSV export running on its own thread.
+/// PST-11: the other run being loaded for a comparison.
+struct CompareJob {
+    rx: mpsc::Receiver<Result<OtherRun, String>>,
+    cancel: Arc<AtomicBool>,
+    name: String,
+}
+
+/// PST-11: the run this one is compared with: its folder name, the time read and its fields.
+#[derive(Clone)]
+struct OtherRun {
+    name: String,
+    time: String,
+    fields: ResultFields,
+}
+
+/// PST-11: the name suffix of a difference field (`p_diff`).
+pub const DIFF_SUFFIX: &str = "_diff";
+
+/// PST-11: the Compare runs section's heading, field caption and buttons.
+pub const COMPARE_HEADING: &str = "Compare with another run";
+pub const COMPARE_PATH_LABEL: &str = "Other run (case folder)";
+pub const COMPARE_BROWSE_LABEL: &str = "Browse…";
+pub const COMPARE_LABEL: &str = "Compare";
+pub const COMPARE_CANCEL_LABEL: &str = "Cancel comparison";
+pub const COMPARE_CLEAR_LABEL: &str = "Clear comparison";
+
+/// PST-11: the other-run path field's id.
+pub fn compare_path_field_id() -> egui::Id {
+    egui::Id::new("post-processing-compare-path")
+}
+
+/// Loads `other` (latest time) in the background and checks it shares `this` run's mesh.
+fn load_other_run(this: &Path, other: &Path, cancel: &AtomicBool) -> Result<OtherRun, String> {
+    let name = other
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "the other run".into());
+    let loaded = post_processing::case_loader::load_case(other, cancel).map_err(|e| match e {
+        CaseLoadError::Cancelled => "The comparison was cancelled.".to_string(),
+        e => format!(
+            // path-ok: CaseLoadError carries only case-relative file names
+            "The results of {name} could not be loaded ({e:?}). Choose a case folder that has \
+             been run, then click Compare again."
+        ),
+    })?;
+    let mesh_this = ExportMesh::load(this).map_err(|e| format!("This run's mesh: {e}"))?;
+    let mesh_other = ExportMesh::load(other).map_err(|e| format!("The mesh of {name}: {e}"))?;
+    post_processing::run_compare::same_mesh(&mesh_other, &mesh_this).map_err(|e| {
+        let mut c = e.chars();
+        let first = c
+            .next()
+            .map(|f| f.to_uppercase().to_string())
+            .unwrap_or_default();
+        format!("{first}{}, then click Compare again.", c.as_str())
+    })?;
+    Ok(OtherRun {
+        name,
+        time: loaded.time_name,
+        fields: loaded.fields,
+    })
+}
+
 struct ExportJob {
     rx: mpsc::Receiver<Result<usize, ExportError>>,
     progress: Arc<ExportProgress>,
@@ -715,6 +777,14 @@ pub struct PostProcessing {
     /// Test hook: see `ExportHook`.
     pub export_hook: Option<ExportHook>,
     export_job: Option<ExportJob>,
+    /// PST-11: the other run's case folder as typed or browsed.
+    pub compare_path_text: String,
+    /// PST-11: set by Browse…; the app opens the folder picker and fills `compare_path_text`.
+    pub compare_browse_request: bool,
+    compare_job: Option<CompareJob>,
+    compare_other: Option<OtherRun>,
+    /// PST-11: the comparison's problem, shown next to the path field.
+    compare_error: Option<String>,
     /// RUN-02 "post only": the reconstruct started from the banner's "Reconstruct results",
     /// with when it started (for the Loading state's elapsed time and Cancel).
     reconstruct: Option<(RunSession, Instant)>,
@@ -799,6 +869,11 @@ impl Default for PostProcessing {
             loader: Arc::new(case_loader::load_case_at),
             export_hook: None,
             export_job: None,
+            compare_path_text: String::new(),
+            compare_browse_request: false,
+            compare_job: None,
+            compare_other: None,
+            compare_error: None,
             reconstruct: None,
 
             attached_credibility: None,
@@ -1423,6 +1498,7 @@ impl PostProcessing {
                 self.poly_mesh = Some(loaded.poly_mesh);
                 self.fields = Some(loaded.fields);
                 self.time_name = loaded.time_name;
+                self.apply_comparison();
                 self.times = loaded.times;
                 self.nu = loaded.nu;
                 self.solver = loaded.solver;
@@ -3059,12 +3135,13 @@ impl PostProcessing {
             }
         });
         self.render_export_progress(ui);
+        self.render_compare(ui);
         ui.label(self.run_line());
         if let Some(time) = &self.unchecked_time {
             ui.colored_label(
                 ui.visuals().warn_fg_color,
                 format!(
-                    "Time {time} may be incomplete: a stopped reconstruct was writing it and its \n                     processor folders are gone, so it could not be checked. Re-run, or \n                     reconstruct it by hand, before trusting these results."
+                    "Time {time} may be incomplete: a stopped reconstruct was writing it and its processor folders are gone, so it could not be checked. Re-run, or reconstruct it by hand, before trusting these results."
                 ),
             );
         }
@@ -3311,6 +3388,186 @@ impl PostProcessing {
             Err(e) => Err(e.to_string()),
         });
         self.log_export(what, &self.data_export_note);
+    }
+
+    /// PST-11: starts loading the run in `compare_path_text` in the background.
+    pub fn start_compare(&mut self) {
+        let other = PathBuf::from(self.compare_path_text.trim());
+        if self.compare_path_text.trim().is_empty() {
+            self.compare_error =
+                Some("Enter or browse to the other run's case folder, then click Compare.".into());
+            return;
+        }
+        if other == self.case_dir {
+            self.compare_error =
+                Some("That is this run's own folder. Choose another run's case folder.".into());
+            return;
+        }
+        self.compare_error = None;
+        let (tx, rx) = mpsc::channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let name = other
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let this = self.case_dir.clone();
+        let flag = cancel.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(load_other_run(&this, &other, &flag));
+        });
+        self.compare_job = Some(CompareJob { rx, cancel, name });
+    }
+
+    /// PST-11: collects a finished comparison load; `true` while one is still running.
+    pub fn poll_compare(&mut self) -> bool {
+        let Some(job) = &self.compare_job else {
+            return false;
+        };
+        let result = match job.rx.try_recv() {
+            Ok(r) => r,
+            Err(mpsc::TryRecvError::Empty) => return true,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                Err("The comparison stopped unexpectedly. Click Compare again.".into())
+            }
+        };
+        self.compare_job = None;
+        match result {
+            Ok(other) => {
+                self.compare_other = Some(other);
+                self.apply_comparison();
+            }
+            Err(e) => {
+                // A failed comparison must not leave the previous run's differences on show.
+                self.clear_comparison();
+                self.compare_error = Some(e);
+            }
+        }
+        false
+    }
+
+    /// PST-11: removes the difference fields and forgets the other run.
+    pub fn clear_comparison(&mut self) {
+        self.compare_other = None;
+        self.compare_error = None;
+        if let Some(fields) = &mut self.fields {
+            fields.fields.retain(|n, _| !n.ends_with(DIFF_SUFFIX));
+            fields.units.retain(|n, _| !n.ends_with(DIFF_SUFFIX));
+        }
+    }
+
+    /// PST-11: (re)computes the difference fields (this run at the shown time minus the other
+    /// run) into the field list, so each can be chosen as the colour field.
+    fn apply_comparison(&mut self) {
+        let Some(other) = &self.compare_other else {
+            return;
+        };
+        let n = self.cell_count();
+        let Some(fields) = &mut self.fields else {
+            return;
+        };
+        fields.fields.retain(|name, _| !name.ends_with(DIFF_SUFFIX));
+        fields.units.retain(|name, _| !name.ends_with(DIFF_SUFFIX));
+        match post_processing::run_compare::compare_fields(&other.fields, fields, n) {
+            Ok(c) => {
+                let diff = c.as_result_fields();
+                fields.fields.extend(diff.fields);
+                fields.units.extend(diff.units);
+            }
+            Err(e) => self.compare_error = Some(format!("{e}.")),
+        }
+    }
+
+    /// The comparison error, if the last comparison failed.
+    pub fn compare_error_text(&self) -> Option<&str> {
+        self.compare_error.as_deref()
+    }
+
+    /// PST-11: one line per difference field: "p_diff: max |Δ| 0 Pa, RMS 0 Pa", after the line
+    /// naming what is compared. Empty without a comparison.
+    pub fn compare_lines(&self) -> Vec<String> {
+        let Some(other) = &self.compare_other else {
+            return Vec::new();
+        };
+        let mut lines = vec![format!(
+            "Difference = this run (time {}) minus {} (time {}). Choose a \"{DIFF_SUFFIX}\" \
+             field as the colour field to see it in the view.",
+            self.time_name, other.name, other.time
+        )];
+        for name in self
+            .field_names()
+            .into_iter()
+            .filter(|n| n.ends_with(DIFF_SUFFIX))
+        {
+            let Some(values) = self.cell_magnitudes(&name) else {
+                continue;
+            };
+            let max = values.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+            let rms = if values.is_empty() {
+                0.0
+            } else {
+                (values.iter().map(|v| v * v).sum::<f64>() / values.len() as f64).sqrt()
+            };
+            let unit = self.unit_of(&name);
+            lines.push(format!(
+                "{name}: max |Δ| {}, RMS {}",
+                with_unit(format_number(max), &unit),
+                with_unit(format_number(rms), &unit)
+            ));
+        }
+        lines
+    }
+
+    /// PST-11: the Compare with another run section.
+    fn render_compare(&mut self, ui: &mut egui::Ui) {
+        let running = self.poll_compare();
+        if running {
+            ui.ctx().request_repaint_after(Duration::from_millis(50));
+        }
+        egui::CollapsingHeader::new(COMPARE_HEADING)
+            .id_source("post-processing-compare")
+            .default_open(self.compare_other.is_some())
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let label = ui.label(COMPARE_PATH_LABEL);
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.compare_path_text)
+                            .id(compare_path_field_id())
+                            .desired_width(280.0),
+                    )
+                    .labelled_by(label.id);
+                    if ui.button(COMPARE_BROWSE_LABEL).clicked() {
+                        self.compare_browse_request = true;
+                    }
+                    if add_enabled_skippable(ui, !running, egui::Button::new(COMPARE_LABEL))
+                        .clicked()
+                    {
+                        self.start_compare();
+                    }
+                    if let Some(e) = &self.compare_error {
+                        ui.colored_label(ui.visuals().error_fg_color, e);
+                    }
+                });
+                if let Some(job) = &self.compare_job {
+                    let mut cancel = false;
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(format!("Loading {} to compare…", job.name));
+                        cancel = ui.button(COMPARE_CANCEL_LABEL).clicked();
+                    });
+                    if cancel {
+                        job.cancel.store(true, Ordering::SeqCst);
+                    }
+                }
+                let lines = self.compare_lines();
+                if !lines.is_empty() {
+                    for line in &lines {
+                        ui.label(line);
+                    }
+                    if ui.button(COMPARE_CLEAR_LABEL).clicked() {
+                        self.clear_comparison();
+                    }
+                }
+            });
     }
 
     /// The progress line and Cancel button under the button row while an export runs.
@@ -3592,7 +3849,7 @@ impl PostProcessing {
                         format!("difference {}", format_percent(d))
                     });
                 lines.push(format!(
-                    "{}: forces output pressure force ({x}, {y}, {z}) {output_unit} (last row                      written); {diff}",
+                    "{}: forces output pressure force ({x}, {y}, {z}) {output_unit} (last row written); {diff}",
                     row.patch
                 ));
             }

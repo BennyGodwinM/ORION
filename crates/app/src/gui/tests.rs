@@ -18128,3 +18128,102 @@ fn test_phy_29_run_study_refuses_an_existing_study_folder_and_leaves_it_alone() 
     );
     assert!(queue_names(&app).is_empty());
 }
+
+/// PST-11 — Given a loaded case, When the user enters another run of the same mesh under
+/// "Compare with another run" and clicks Compare, Then a `p_diff` field (this run minus the
+/// other) is offered as a colour field and the section states its max and RMS: 2 Pa for a run
+/// whose p is 2 Pa higher everywhere, 0 for an identical run. A folder with no results shows
+/// the problem next to the field.
+#[test]
+fn test_pst_11_compare_with_another_run_in_post_processing() {
+    use crate::screens::post_processing::{
+        compare_path_field_id, COMPARE_HEADING, COMPARE_LABEL, COMPARE_PATH_LABEL,
+    };
+    let (dir, case_dir, mut app, ctx) = s05_app("pst11-gui");
+    write_reference_case(&case_dir);
+    let higher = dir.join("higher");
+    fixtures::write_grid_case(
+        &higher,
+        "rhoSimpleFoam",
+        fixtures::PASCALS,
+        |c| fixtures::linear_p(c) + 2.0,
+        fixtures::linear_u,
+    );
+    let same = dir.join("same");
+    write_reference_case(&same);
+    let output = open_s05(&ctx, &mut app, &[COMPARE_HEADING]);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, COMPARE_HEADING);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[COMPARE_PATH_LABEL]);
+    assert!(painted(&output, COMPARE_LABEL));
+
+    let compare = |app: &mut OrionApp, other: &std::path::Path| {
+        type_into_field(
+            &ctx,
+            app,
+            compare_path_field_id(),
+            &other.display().to_string(),
+        );
+        app.post_processing.start_compare();
+        let start = std::time::Instant::now();
+        while app.post_processing.poll_compare() {
+            assert!(
+                start.elapsed().as_secs() < 30,
+                "the comparison never finished"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    };
+    compare(&mut app, &higher);
+    assert!(app
+        .post_processing
+        .field_names()
+        .contains(&"p_diff".to_string()));
+    let lines = app.post_processing.compare_lines();
+    assert!(lines[0].starts_with("Difference = this run (time 1000) minus higher (time 1000)."));
+    assert!(
+        lines.contains(&"p_diff: max |Δ| 2 Pa, RMS 2 Pa".to_string()),
+        "{lines:?}"
+    );
+    let output = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &["p_diff: max |Δ| 2 Pa, RMS 2 Pa"],
+    );
+    assert!(painted(&output, "p_diff: max |Δ| 2 Pa, RMS 2 Pa"));
+
+    app.post_processing.compare_path_text.clear();
+    compare(&mut app, &same);
+    let lines = app.post_processing.compare_lines();
+    assert!(
+        lines.contains(&"p_diff: max |Δ| 0 Pa, RMS 0 Pa".to_string()),
+        "{lines:?}"
+    );
+    assert!(
+        lines.iter().any(|l| l.starts_with("U_diff: max |Δ| 0")),
+        "{lines:?}"
+    );
+
+    let empty = dir.join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    app.post_processing.compare_path_text.clear();
+    compare(&mut app, &empty);
+    let message = app
+        .post_processing
+        .compare_error_text()
+        .expect("an error")
+        .to_string();
+    assert!(
+        message.starts_with("The results of empty could not be loaded"),
+        "{message}"
+    );
+    assert!(message.ends_with("Choose a case folder that has been run, then click Compare again."));
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[message.as_str()]);
+    assert!(painted(&output, &message));
+    assert!(!app
+        .post_processing
+        .field_names()
+        .contains(&"p_diff".to_string()));
+    assert!(app.post_processing.compare_lines().is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
