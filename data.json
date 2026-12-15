@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-15T17:25:47Z",
+ "generated": "2026-12-15T21:25:48Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "26bb339",
+ "develop_sha": "09140eb",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -4965,6 +4965,36 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 342,
+   "title": "docs: refresh README status and features (9:25 AM PT)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/342",
+   "created": "2026-12-15T17:26:03Z",
+   "merged": "2026-12-15T17:26:08Z",
+   "closed": "2026-12-15T17:26:08Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 343,
+   "title": "feat(post-processing): choose the moment centre and axes in Force Breakdown (PST-08)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/343",
+   "created": "2026-12-15T17:35:19Z",
+   "merged": "2026-12-15T17:35:23Z",
+   "closed": "2026-12-15T17:35:23Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -7206,7 +7236,7 @@
  "commits": {
   "2026-12-13": 84,
   "2026-12-14": 39,
-  "2026-12-15": 14
+  "2026-12-15": 18
  },
  "annotations": [
   {
@@ -7254,7 +7284,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-15T17:25:42Z"
+   "updated": "2026-12-15T21:25:41Z"
   },
   {
    "title": "Advance ORION roadmap",
