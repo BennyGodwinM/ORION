@@ -42,6 +42,10 @@ fn main() {
             logging::init();
             std::process::exit(cli::export_alder(&case, &out, &loads, surface));
         }
+        Some(Command::Compare { first, second, out }) => {
+            logging::init();
+            std::process::exit(cli::compare(&first, &second, out.as_deref()));
+        }
         Some(Command::Average {
             case,
             from,
