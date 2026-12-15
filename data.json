@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-15T05:25:43Z",
+ "generated": "2026-12-15T09:26:01Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "9f2c475",
+ "develop_sha": "cf64bdd",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,8 +972,8 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 210,
-   "In progress": 90,
+   "Not started": 209,
+   "In progress": 91,
    "Passing": 90
   },
   "families": {
@@ -4860,6 +4860,51 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 335,
+   "title": "docs: README status refresh (9:25 PM PT, 14 Dec)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/335",
+   "created": "2026-12-15T05:25:55Z",
+   "merged": "2026-12-15T05:25:59Z",
+   "closed": "2026-12-15T05:25:59Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 336,
+   "title": "PST-11: compare two runs as a difference field (orion compare)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/336",
+   "created": "2026-12-15T05:30:35Z",
+   "merged": "2026-12-15T05:30:39Z",
+   "closed": "2026-12-15T05:30:39Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 337,
+   "title": "docs(contracts): nightly refresh 15 Dec (no changes)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/337",
+   "created": "2026-12-15T08:01:31Z",
+   "merged": "2026-12-15T08:01:35Z",
+   "closed": "2026-12-15T08:01:35Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -7100,8 +7145,8 @@
  },
  "commits": {
   "2026-12-13": 84,
-  "2026-12-14": 37,
-  "2026-12-15": 2
+  "2026-12-14": 39,
+  "2026-12-15": 6
  },
  "annotations": [
   {
@@ -7149,7 +7194,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-15T05:25:24Z"
+   "updated": "2026-12-15T09:25:34Z"
   },
   {
    "title": "Advance ORION roadmap",
