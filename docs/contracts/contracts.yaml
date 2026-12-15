@@ -219,6 +219,16 @@ contracts:
     orion_reqs: []
 
 changelog:
+  - date: "2026-12-15"
+    changes:
+      - {action: none, ids: [],
+         why: "Nightly check, no contracts added, removed or changed. ORION's new outputs since the last refresh (orion spectrum CSV, orion average stdout, orion compare difference .vtu, the Run Monitoring averages; PRs 330-336) are standalone results that no counterpart consumes, so they are not contracts."}
+      - {action: none, ids: [ORN-C-002],
+         why: "Still open: AVIDES's interface-contracts item 6 (geometry frame and units for exported geometry) is blocked waiting on Benny, so AVIDES still states no frame or unit for model.stl/model.stp."}
+      - {action: none, ids: [ORN-C-005],
+         why: "Stays complete on ORION's side (orion export-polar writes AVIDES's [aero_cfd] table). AVIDES lists reading it back as its own todo (interface-contracts item 7); nothing for ORION to do."}
+      - {action: none, ids: [ORN-C-008, ORN-C-009],
+         why: "Stay complete. ALDER's interface-contracts notes that its importer's handling of a frame mismatch is undocumented; ORION already writes an explicit frame, so nothing changes here."}
   - date: "2026-12-14"
     changes:
       - {action: changed, ids: [ORN-C-011],
