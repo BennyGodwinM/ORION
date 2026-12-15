@@ -144,6 +144,23 @@ pub enum Command {
         #[arg(long, value_name = "DIR")]
         out: std::path::PathBuf,
     },
+    /// PST-11: compare two runs on the same mesh as a difference field (SECOND minus FIRST, at
+    /// each run's latest time). stdout gets one `<field> max_abs <m> rms <r>` line per field
+    /// both runs wrote (a vector's magnitude); stderr names fields only one run wrote. With
+    /// --out the differences are written as a VTK file (`<field>_diff` cell data; opens in
+    /// ParaView). Two identical runs give zero everywhere.
+    ///
+    /// Exit 0 on success, 1 when a run cannot be loaded or the meshes differ (stderr names the
+    /// reason; nothing is written), 2 for an invalid invocation.
+    Compare {
+        /// The first (reference) case folder.
+        first: std::path::PathBuf,
+        /// The second case folder.
+        second: std::path::PathBuf,
+        /// Write the difference fields to this `.vtu` file.
+        #[arg(long, value_name = "FILE")]
+        out: Option<std::path::PathBuf>,
+    },
     /// PST-09: the time average and RMS (of the fluctuation about the mean) of a transient run
     /// from time FROM on. Without --field: the force coefficients CD, CL and Cm; with --field:
     /// probe PROBE's signal of that field (a vector's COMPONENT, or its magnitude). FROM
@@ -615,6 +632,94 @@ fn probe_signal(
         return Err(EXIT_INVALID_INVOCATION);
     };
     Ok((history.times, values))
+}
+
+/// PST-11: `orion compare` — see `Command::Compare`.
+pub fn compare(
+    first: &std::path::Path,
+    second: &std::path::Path,
+    out: Option<&std::path::Path>,
+) -> i32 {
+    use post_processing::{case_loader, run_compare, vtk_export::ExportMesh};
+    use std::sync::atomic::AtomicBool;
+    let name = |p: &std::path::Path| {
+        p.file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "case".into())
+    };
+    let fail = |e: String| {
+        eprintln!("Error: {e}. Nothing was written.");
+        EXIT_OPERATIONAL_FAILURE
+    };
+    let mut loaded = Vec::new();
+    for case in [first, second] {
+        let fields = match case_loader::load_case(case, &AtomicBool::new(false)) {
+            Ok(l) => l.fields,
+            Err(e) => {
+                return fail(format!(
+                    "the results of '{}' could not be loaded ({e:?}). Run the case first",
+                    name(case)
+                ))
+            }
+        };
+        let mesh = match ExportMesh::load(case) {
+            Ok(m) => m,
+            Err(e) => {
+                return fail(format!(
+                    "the mesh of '{}' could not be read: {e}",
+                    name(case)
+                ))
+            }
+        };
+        loaded.push((mesh, fields));
+    }
+    let (mesh, fields_b) = loaded.pop().expect("two runs");
+    let (mesh_a, fields_a) = loaded.pop().expect("two runs");
+    if let Err(e) = run_compare::same_mesh(&mesh_a, &mesh) {
+        return fail(e);
+    }
+    let comparison = match run_compare::compare_fields(&fields_a, &fields_b, mesh.cell_count()) {
+        Ok(c) => c,
+        Err(e) => return fail(e),
+    };
+    if let Some(out) = out {
+        let text =
+            match post_processing::vtk_export::vtu_text(&mesh, &comparison.as_result_fields()) {
+                Ok(t) => t,
+                Err(e) => return fail(e),
+            };
+        if let Err(e) = make_parent_dir(out) {
+            eprintln!("{e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+        if let Err(e) = project_store::atomic_write::atomic_write(out, text.as_bytes()) {
+            eprintln!(
+                "Error: could not write {} ({e}). Choose a writable folder.",
+                name(out)
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    }
+    for d in &comparison.fields {
+        println!("{} max_abs {:e} rms {:e}", d.name, d.max_abs, d.rms);
+    }
+    for (which, names) in [
+        ("first", &comparison.only_in_first),
+        ("second", &comparison.only_in_second),
+    ] {
+        if !names.is_empty() {
+            eprintln!(
+                "Note: only the {which} run wrote {}; not compared.",
+                names.join(", ")
+            );
+        }
+    }
+    tracing::info!(
+        "compare: {} fields over {} cells",
+        comparison.fields.len(),
+        comparison.cell_count
+    );
+    EXIT_SUCCESS
 }
 
 /// What `orion average` reads.

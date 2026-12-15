@@ -1836,3 +1836,48 @@ fn test_pst_09_average_of_a_sine_probe_signal() {
         .stderr(predicates::str::contains("Choose an earlier start"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// PST-11: `orion compare` of two identical runs prints a zero difference for every field and
+/// writes a VTK file of `<field>_diff` cell data; a run without results exits 1 and writes
+/// nothing.
+#[test]
+fn test_pst_11_compare_identical_runs_gives_zero_everywhere() {
+    let dir = unique_temp_dir("compare");
+    let (a, b) = (dir.join("a"), dir.join("b"));
+    alder_case(&a, true);
+    alder_case(&b, true);
+    let out = dir.join("out/diff.vtu");
+    let assert = Command::cargo_bin("orion")
+        .unwrap()
+        .arg("compare")
+        .arg(&a)
+        .arg(&b)
+        .arg("--out")
+        .arg(&out)
+        .assert()
+        .code(0);
+    let stdout = String::from_utf8(assert.get_output().stdout.clone()).unwrap();
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert!(lines.iter().any(|l| l.starts_with("p ")), "{stdout}");
+    assert!(lines.iter().any(|l| l.starts_with("U ")), "{stdout}");
+    for line in &lines {
+        assert!(line.ends_with(" max_abs 0e0 rms 0e0"), "{line}");
+    }
+    let vtu = std::fs::read_to_string(&out).unwrap();
+    assert!(vtu.contains("Name=\"p_diff\""), "p_diff missing");
+    let empty = dir.join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let missing = dir.join("out/missing.vtu");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("compare")
+        .arg(&a)
+        .arg(&empty)
+        .arg("--out")
+        .arg(&missing)
+        .assert()
+        .code(1)
+        .stderr(predicates::str::contains("Run the case first"));
+    assert!(!missing.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
