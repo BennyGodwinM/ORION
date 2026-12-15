@@ -253,6 +253,19 @@ pub struct DerivedFields {
     pub q_criterion: Result<Vec<f64>, String>,
     /// Wall shear stress and y+ per wall face, every wall patch in name order.
     pub wall: Result<Vec<WallFaceSample>, String>,
+    /// PST-07: how `wall`'s y+ was found. The case loader replaces the estimate with
+    /// OpenFOAM's own formula (`y_plus::case_y_plus`) wherever the case allows.
+    pub y_plus_method: YPlusMethod,
+}
+
+/// PST-07: where the y+ shown came from.
+#[derive(Clone, Debug, PartialEq)]
+pub enum YPlusMethod {
+    /// Every wall patch's y+ is what OpenFOAM's yPlus function object computes.
+    OpenFoam,
+    /// Some or all patches use the laminar estimate `y sqrt(nu |U|/y) / nu`; the text names
+    /// which and why.
+    Estimate(String),
 }
 
 /// The next action shown with any "nu unavailable" message.
@@ -349,6 +362,9 @@ pub fn compute_derived_fields(
         vorticity,
         q_criterion,
         wall,
+        y_plus_method: YPlusMethod::Estimate(
+            "y+ is the laminar estimate from the wall-adjacent velocity".into(),
+        ),
     }
 }
 

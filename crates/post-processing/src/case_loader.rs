@@ -246,7 +246,11 @@ pub fn load_case_at(
     check(cancel)?;
     let nu = crate::derived_fields::read_case_kinematic_viscosity(case_dir);
     let gas = crate::derived_fields::read_case_ideal_gas(case_dir);
-    let derived = crate::derived_fields::compute_derived_fields(&poly_mesh, &fields, nu, gas);
+    let mut derived = crate::derived_fields::compute_derived_fields(&poly_mesh, &fields, nu, gas);
+    if let Ok(samples) = &mut derived.wall {
+        derived.y_plus_method =
+            crate::y_plus::apply_to_samples(&time_dir, &poly_mesh, &fields, nu, samples);
+    }
 
     check(cancel)?;
     let wall_patches: Vec<String> = poly_mesh.wall_faces.keys().cloned().collect();

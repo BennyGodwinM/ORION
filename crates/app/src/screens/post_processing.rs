@@ -332,6 +332,10 @@ impl LinePlotInputs {
     }
 }
 
+/// PST-07: the wall check's note when every wall's y+ is computed as OpenFOAM computes it.
+pub const Y_PLUS_OPENFOAM_LINE: &str = "y+ is computed as OpenFOAM's yPlus function object \
+     computes it, from each wall's nut model.";
+
 /// NUM-04: the wall-treatment check section's title.
 pub const WALL_CHECK_TITLE: &str = "Wall treatment check";
 /// PST-04: the surface pressure section's title.
@@ -3879,6 +3883,15 @@ impl PostProcessing {
             });
     }
 
+    /// PST-07: which y+ the wall check and the y+ colouring show: OpenFOAM's own, or the
+    /// estimate and why. `None` with no case loaded.
+    pub fn y_plus_method_line(&self) -> Option<String> {
+        match &self.derived.as_ref()?.y_plus_method {
+            derived_fields::YPlusMethod::OpenFoam => Some(Y_PLUS_OPENFOAM_LINE.to_string()),
+            derived_fields::YPlusMethod::Estimate(why) => Some(why.clone()),
+        }
+    }
+
     /// NUM-04: the wall-treatment check: the percentage of wall faces whose y+ is outside the
     /// range their wall model needs, in total and per wall patch.
     pub fn render_wall_check(&self, ui: &mut egui::Ui) {
@@ -3902,6 +3915,9 @@ impl PostProcessing {
                 Some(Ok(c)) => {
                     let (faces, out) = c.totals();
                     ui.label(wall_check_summary(faces, out, c.percent()));
+                    if let Some(line) = self.y_plus_method_line() {
+                        ui.label(line);
+                    }
                     egui::Grid::new("wall_treatment_grid")
                         .striped(true)
                         .show(ui, |ui| {
@@ -5403,6 +5419,11 @@ mod tests {
 
         let wall_patches = screen.wall_patch_names();
         assert_eq!(wall_patches, vec!["walls".to_string()]);
+        // PST-07: a noSlip wall in a case with no nut field uses OpenFOAM's plain-wall y+.
+        assert_eq!(
+            screen.y_plus_method_line().as_deref(),
+            Some(Y_PLUS_OPENFOAM_LINE)
+        );
 
         let tau = screen
             .derived_wall_face_values(DerivedField::WallShearStress)
@@ -5420,8 +5441,12 @@ mod tests {
         let y_plus = screen
             .derived_wall_face_values(DerivedField::YPlus)
             .unwrap();
-        let expected_y_plus = 0.5 * (NU * K).sqrt() / NU;
+        // PST-07: y+ as OpenFOAM's yPlus computes it on this noSlip wall (the whole cell
+        // velocity, wall-normal part included): y sqrt(nu |U_cell| / delta) / nu with
+        // y = delta = 0.5 and U_cell = K (-0.5, x_c, 0).
         for (face, got) in y_plus.iter().enumerate() {
+            let x_c = face as f64 + 0.5;
+            let expected_y_plus = 0.5 * (NU * K * (0.25 + x_c * x_c).sqrt() / 0.5).sqrt() / NU;
             let rel_err = (got - expected_y_plus).abs() / expected_y_plus;
             assert!(
                 rel_err < 0.001,

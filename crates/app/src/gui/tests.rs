@@ -6335,7 +6335,13 @@ fn test_tor_05_qfryven_field_selector_lists_derived_fields_matching_analytic_val
         ("Vorticity", Box::new(|_| 2.0 * k), "1/s"),
         ("Q-criterion", Box::new(|_| k * k), "1/s²"),
         ("Wall shear stress", Box::new(|_| nu * k), "m²/s²"),
-        ("y+", Box::new(|_| 0.5 * (nu * k).sqrt() / nu), ""),
+        // PST-07: y+ as OpenFOAM's yPlus computes it on this noSlip wall,
+        // y sqrt(nu |U_cell| / delta) / nu with y = delta = 0.5, U_cell = k (-0.5, x).
+        (
+            "y+",
+            Box::new(|c: [f64; 3]| 0.5 * (nu * k * (0.25 + c[0] * c[0]).sqrt() / 0.5).sqrt() / nu),
+            "",
+        ),
     ];
     for (label, analytic, unit) in &checks {
         select_derived_field(&ctx, &mut app, label);
