@@ -161,6 +161,122 @@ pub fn averaging_note(
     }
 }
 
+/// PST-09 / PST-10: what a cached transient analysis was computed from (coefficient sample
+/// count, start text, case folder).
+type AnalysisKey = (usize, String, std::path::PathBuf);
+
+/// PST-09 / PST-10: the heading of a finished transient run's averages and spectrum.
+pub const TRANSIENT_ANALYSIS_HEADING: &str = "Time averages and spectrum (transient run)";
+/// PST-09: the caption of the averaging start field.
+pub const AVERAGE_FROM_LABEL: &str = "Average from (s)";
+
+/// PST-09: the averaging start field's id.
+pub fn average_from_field_id() -> egui::Id {
+    egui::Id::new("run_average_from_field")
+}
+
+/// A value with about five significant figures (`0.012346`, `123.46`, `1.2346e-7`).
+fn significant(v: f64) -> String {
+    let a = v.abs();
+    if v == 0.0 {
+        return "0".into();
+    }
+    if !(1e-3..1e5).contains(&a) {
+        return format!("{v:.4e}");
+    }
+    let decimals = (4 - a.log10().floor() as i32).max(0) as usize;
+    let s = format!("{v:.decimals$}");
+    if s.contains('.') {
+        s.trim_end_matches('0').trim_end_matches('.').to_string()
+    } else {
+        s
+    }
+}
+
+/// PST-09 / PST-10: a transient run's time averages (mean and RMS of the fluctuation) of CD,
+/// CL and Cm from the start typed in `from_text` (empty: NUM-07's suggested start, else the
+/// first sample), and the peak of CL's spectrum over the same span. `Err` is the problem with
+/// the start, for display next to the field.
+pub fn transient_analysis(
+    samples: &[run_control::force_coeffs::ForceCoeffSample],
+    from_text: &str,
+) -> Result<Vec<String>, String> {
+    use run_control::averaging_start::{suggest, AveragingStart};
+    use run_control::time_average::time_average;
+    let times: Vec<f64> = samples.iter().map(|s| s.time).collect();
+    let cd: Vec<f64> = samples.iter().map(|s| s.cd).collect();
+    let cl: Vec<f64> = samples.iter().map(|s| s.cl).collect();
+    let cm: Vec<f64> = samples.iter().map(|s| s.cm).collect();
+    let mut lines = Vec::new();
+    let from = if from_text.trim().is_empty() {
+        match suggest(&times, &cd) {
+            AveragingStart::Settled {
+                suggested_start, ..
+            } => {
+                lines.push(format!(
+                    "From {} s (the suggested averaging start; type another start to change it).",
+                    significant(suggested_start)
+                ));
+                suggested_start
+            }
+            AveragingStart::NotSettled(_) => {
+                let first = times.first().copied().unwrap_or(0.0);
+                lines.push(format!(
+                    "From {} s (the start of the run: no settled start was found; type a start time to leave out the start-up transient).",
+                    significant(first)
+                ));
+                first
+            }
+        }
+    } else {
+        let from: f64 = from_text
+            .trim()
+            .parse()
+            .ok()
+            .filter(|v: &f64| v.is_finite())
+            .ok_or("Enter a start time in seconds (a number such as 2.5).")?;
+        lines.push(format!("From {} s.", significant(from)));
+        from
+    };
+    for (name, values) in [("CD", &cd), ("CL", &cl), ("Cm", &cm)] {
+        let a = time_average(&times, values, from).map_err(|e| {
+            let mut c = e.chars();
+            match c.next() {
+                Some(f) => format!("{}{}.", f.to_uppercase(), c.as_str()),
+                None => e,
+            }
+        })?;
+        // Rounding leaves a constant signal a fluctuation of about 1e-16: show it as 0.
+        let rms = if a.rms <= 1e-12 * a.mean.abs().max(1e-300) {
+            0.0
+        } else {
+            a.rms
+        };
+        lines.push(format!(
+            "{name}: mean {}, RMS {}",
+            significant(a.mean),
+            significant(rms)
+        ));
+    }
+    let (t, v): (Vec<f64>, Vec<f64>) = times
+        .iter()
+        .zip(&cl)
+        .filter(|(t, _)| **t >= from)
+        .map(|(t, v)| (*t, *v))
+        .unzip();
+    lines.push(
+        match post_processing::spectrum::amplitude_spectrum(&t, &v) {
+            Ok(s) => format!(
+                "CL spectrum: peak at {} Hz (amplitude {})",
+                significant(s.peak_hz),
+                significant(s.peak_amplitude)
+            ),
+            Err(e) => format!("CL spectrum: not available ({e})."),
+        },
+    );
+    Ok(lines)
+}
+
 /// NUM-07: the start of the averaging-start line.
 pub const AVERAGING_HEADING: &str = "Averaging start (transient run)";
 
@@ -356,6 +472,11 @@ pub struct RunMonitoring {
     )>,
     pub convergence_window: String,
     pub convergence_enabled: bool,
+    /// PST-09: the averaging start as typed (empty: the suggested start).
+    pub average_from_text: String,
+    /// PST-09 / PST-10: the last transient analysis and what it was computed from (coefficient
+    /// sample count, start text, case folder).
+    analysis_cache: Option<(AnalysisKey, Result<Vec<String>, String>)>,
     /// RUN-13: whether the divergence guard is on (it is by default), and its residual limit
     /// as typed, with the problem shown next to it when it is not a positive number.
     pub divergence_guard_enabled: bool,
@@ -474,6 +595,8 @@ impl Default for RunMonitoring {
             report_cache: None,
             convergence_window: "100".to_string(),
             convergence_enabled: false,
+            average_from_text: String::new(),
+            analysis_cache: None,
             divergence_guard_enabled: true,
             divergence_limit_text: format!("{}", run_control::divergence::DEFAULT_RESIDUAL_LIMIT),
             divergence_limit_error: None,
@@ -1666,6 +1789,58 @@ impl RunMonitoring {
         }
     }
 
+    /// PST-09 / PST-10: `transient_analysis`, recomputed only when the samples, the start or
+    /// the case change; `None` for a steady case or fewer than two coefficient samples.
+    pub fn cached_transient_analysis(&mut self) -> Option<Result<Vec<String>, String>> {
+        if self.force_coeff_samples().len() < 2 || !is_transient_case(&self.case_dir) {
+            return None;
+        }
+        let key = (
+            self.force_coeff_samples().len(),
+            self.average_from_text.clone(),
+            self.case_dir.clone(),
+        );
+        if let Some((k, result)) = &self.analysis_cache {
+            if *k == key {
+                return Some(result.clone());
+            }
+        }
+        let result = transient_analysis(self.force_coeff_samples(), &self.average_from_text);
+        self.analysis_cache = Some((key, result.clone()));
+        Some(result)
+    }
+
+    /// PST-09 / PST-10: a finished transient run's averages from a start the user types, and
+    /// CL's spectrum peak; folded by default like the convergence report.
+    fn render_transient_analysis(&mut self, ui: &mut egui::Ui) {
+        let Some(result) = self.cached_transient_analysis() else {
+            return;
+        };
+        egui::CollapsingHeader::new(TRANSIENT_ANALYSIS_HEADING)
+            .id_source("run_transient_analysis")
+            .default_open(false)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let label = ui.label(AVERAGE_FROM_LABEL);
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.average_from_text)
+                            .id(average_from_field_id())
+                            .hint_text("suggested")
+                            .desired_width(80.0),
+                    )
+                    .labelled_by(label.id);
+                    if let Err(message) = &result {
+                        ui.colored_label(ui.visuals().error_fg_color, message);
+                    }
+                });
+                if let Ok(lines) = &result {
+                    for line in lines {
+                        ui.label(line);
+                    }
+                }
+            });
+    }
+
     /// MON-08: the Convergence state section: one row per plotted value with its latest value,
     /// an editable criterion (the default shown as the hint) and its state in words.
     fn render_value_states(&mut self, ui: &mut egui::Ui) {
@@ -2103,6 +2278,7 @@ impl RunMonitoring {
                         ui.label(line);
                     }
                 });
+            self.render_transient_analysis(ui);
         }
 
         // MON-03: one checkbox per field the solver solves; a cleared field's line is gone
@@ -2878,6 +3054,67 @@ mod tests {
              Settings > OpenFOAM to choose a distribution, then click Retry."
         );
         assert_eq!(banner.action_label, "Retry");
+    }
+
+    /// PST-09 / PST-10 — Given a finished transient run whose CD has a 2 s start-up transient
+    /// and whose CL sheds at 4 Hz, When the averages are shown with an empty start, Then they
+    /// start at the suggested start and give CD's mean 0.4 and RMS 0.02 / sqrt(2) and a CL
+    /// peak at 4 Hz; a typed start is used as typed, and a bad one is the field's error.
+    #[test]
+    fn test_pst_09_10_transient_averages_and_cl_spectrum() {
+        use run_control::force_coeffs::ForceCoeffSample;
+        let tau = 2.0 * std::f64::consts::PI;
+        let samples: Vec<ForceCoeffSample> = (0..=5000)
+            .map(|i| {
+                let t = i as f64 * 2e-3;
+                let transient = if t < 2.0 {
+                    0.8 * (1.0 - t / 2.0).powi(2)
+                } else {
+                    0.0
+                };
+                ForceCoeffSample {
+                    iteration: t as u32,
+                    time: t,
+                    cl: 0.3 * (tau * 4.0 * t).sin(),
+                    cd: 0.4 + 0.02 * (tau * 8.0 * t).sin() + transient,
+                    cm: -0.05,
+                }
+            })
+            .collect();
+        let number = |line: &str, key: &str| -> f64 {
+            line.split(key)
+                .nth(1)
+                .unwrap()
+                .split([',', ' ', ')'])
+                .next()
+                .unwrap()
+                .parse()
+                .unwrap()
+        };
+        let lines = transient_analysis(&samples, "").unwrap();
+        assert!(lines[0].contains("suggested averaging start"), "{lines:?}");
+        let from = number(&lines[0], "From ");
+        assert!((2.0..4.0).contains(&from), "{from}");
+        let cd = lines.iter().find(|l| l.starts_with("CD:")).unwrap();
+        assert!((number(cd, "mean ") - 0.4).abs() < 4e-4, "{cd}");
+        assert!(
+            (number(cd, "RMS ") - 0.02 / 2f64.sqrt()).abs() < 3e-4,
+            "{cd}"
+        );
+        let cm = lines.iter().find(|l| l.starts_with("Cm:")).unwrap();
+        assert_eq!(cm, "Cm: mean -0.05, RMS 0");
+        let peak = lines.iter().find(|l| l.starts_with("CL spectrum")).unwrap();
+        assert!((number(peak, "peak at ") - 4.0).abs() < 0.04, "{peak}");
+
+        let typed = transient_analysis(&samples, " 6 ").unwrap();
+        assert_eq!(typed[0], "From 6 s.");
+        assert_eq!(
+            transient_analysis(&samples, "soon").unwrap_err(),
+            "Enter a start time in seconds (a number such as 2.5)."
+        );
+        assert!(transient_analysis(&samples, "20")
+            .unwrap_err()
+            .contains("Choose an earlier start."));
     }
 
     /// NUM-07: a transient run whose CD has a 2 s start-up transient gets an averaging start
