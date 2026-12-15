@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-14T21:25:52Z",
+ "generated": "2026-12-15T01:25:41Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "95b270b",
+ "develop_sha": "a3a125d",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 211,
+   "Not started": 210,
    "In progress": 90,
-   "Passing": 89
+   "Passing": 90
   },
   "families": {
    "ADV": {
@@ -4800,6 +4800,36 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 331,
+   "title": "docs: README status refresh (1:25 PM PT, 14 Dec)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/331",
+   "created": "2026-12-14T21:26:06Z",
+   "merged": "2026-12-14T21:26:11Z",
+   "closed": "2026-12-14T21:26:11Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 332,
+   "title": "PST-09: time average and RMS of transient signals (orion average)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/332",
+   "created": "2026-12-14T21:30:41Z",
+   "merged": "2026-12-14T21:30:46Z",
+   "closed": "2026-12-14T21:30:46Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -7040,7 +7070,7 @@
  },
  "commits": {
   "2026-12-13": 84,
-  "2026-12-14": 31
+  "2026-12-14": 35
  },
  "annotations": [
   {
@@ -7088,7 +7118,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-14T21:25:34Z"
+   "updated": "2026-12-15T01:25:24Z"
   },
   {
    "title": "Advance ORION roadmap",
