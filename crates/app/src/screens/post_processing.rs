@@ -23,7 +23,7 @@ use post_processing::contours::{
 use post_processing::cut_plane::{self, Axis, CutPlane};
 use post_processing::derived_fields::{self, DerivedFields, WallFaceSample};
 use post_processing::field_reader::ResultFields;
-use post_processing::forces_reader::{ForceBreakdown, ForceBreakdownState};
+use post_processing::forces_reader::{ForceAxes, ForceBreakdown, ForceBreakdownState};
 use post_processing::line_plot;
 use post_processing::nonphysical;
 use post_processing::poly_mesh::PolyMesh;
@@ -281,6 +281,61 @@ impl PlaneInputs {
         })
     }
 }
+
+/// PST-08: the moment centre and axes the user chose for the Force Breakdown, as typed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ForceFrameInputs {
+    /// Metres.
+    pub centre: [String; 3],
+    pub drag: [String; 3],
+    pub lift: [String; 3],
+    /// The last Apply's problem, naming the field and the fix.
+    pub error: Option<String>,
+    /// The applied choice: moments about this centre, with these axes.
+    pub chosen: Option<([f64; 3], ForceAxes)>,
+}
+
+impl ForceFrameInputs {
+    /// Fills the inputs from the case's own centre and axes (drag x, lift y when the case
+    /// has none).
+    pub fn reset_to(&mut self, breakdown: &ForceBreakdown) {
+        let text = |v: [f64; 3]| v.map(format_number);
+        let axes = breakdown.axes.unwrap_or(ForceAxes {
+            drag: [1.0, 0.0, 0.0],
+            lift: [0.0, 1.0, 0.0],
+            pitch: [0.0, 0.0, -1.0],
+        });
+        self.centre = text(breakdown.moment_centre);
+        self.drag = text(axes.drag);
+        self.lift = text(axes.lift);
+        self.error = None;
+        self.chosen = None;
+    }
+
+    /// The typed centre and axes, or the first problem with its fix.
+    pub fn parsed(&self) -> Result<([f64; 3], ForceAxes), String> {
+        let vector = |texts: &[String; 3], what: &str| -> Result<[f64; 3], String> {
+            let mut out = [0.0; 3];
+            for (i, axis) in ["x", "y", "z"].iter().enumerate() {
+                out[i] = parse_finite(&texts[i], &format!("{what} {axis}"))?;
+            }
+            Ok(out)
+        };
+        let centre = vector(&self.centre, "moment centre")?;
+        let axes = ForceAxes::from_drag_lift(
+            vector(&self.drag, "drag direction")?,
+            vector(&self.lift, "lift direction")?,
+        )?;
+        Ok((centre, axes))
+    }
+}
+
+/// PST-08: the Force Breakdown's frame inputs: labels and buttons.
+pub const FORCE_FRAME_CENTRE_LABEL: &str = "Moment centre (x, y, z) m";
+pub const FORCE_FRAME_DRAG_LABEL: &str = "Drag direction (x, y, z)";
+pub const FORCE_FRAME_LIFT_LABEL: &str = "Lift direction (x, y, z)";
+pub const FORCE_FRAME_APPLY_LABEL: &str = "Apply centre and axes";
+pub const FORCE_FRAME_RESET_LABEL: &str = "Use Case Setup values";
 
 /// PST-05: Plot Over Line's inputs, as typed (metres).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -739,6 +794,8 @@ pub struct PostProcessing {
     pub forces: Option<ForceBreakdownState>,
     /// NUM-04: the loaded case's wall-treatment check.
     pub wall_check: Option<Result<post_processing::wall_treatment::WallTreatmentCheck, String>>,
+    /// PST-08: the moment centre and axes chosen for the Force Breakdown.
+    pub force_frame: ForceFrameInputs,
     /// PST-05: Plot Over Line's inputs as typed and its last result.
     pub line: LinePlotInputs,
     pub line_samples: Option<Result<Vec<line_plot::LineSample>, String>>,
@@ -850,6 +907,7 @@ impl Default for PostProcessing {
             derived: None,
             forces: None,
             wall_check: None,
+            force_frame: ForceFrameInputs::default(),
             line: LinePlotInputs::default(),
             line_samples: None,
             line_export_request: false,
@@ -1509,6 +1567,13 @@ impl PostProcessing {
                 self.unchecked_time = loaded.unchecked_time;
                 self.derived = Some(loaded.derived);
                 self.forces = Some(loaded.forces);
+                // PST-08: a newly opened case starts from its own centre and axes; a time step
+                // keeps the user's choice.
+                if let Some(ForceBreakdownState::Ready(b)) = &self.forces {
+                    if !step || self.force_frame.centre.iter().all(String::is_empty) {
+                        self.force_frame.reset_to(b);
+                    }
+                }
                 self.wall_check = Some(loaded.wall_check);
                 self.line_samples = None;
                 self.line_note = None;
@@ -3989,8 +4054,11 @@ impl PostProcessing {
     /// "Total" — a compact long layout that fits the 1024 px minimum window, inside a
     /// horizontal scroll area for very long patch names. Empty and error states are explicit
     /// text with the next action. Returns whether "Reload Results" was clicked.
-    pub fn render_force_breakdown(&self, ui: &mut egui::Ui) -> bool {
+    pub fn render_force_breakdown(&mut self, ui: &mut egui::Ui) -> bool {
         let mut reload = false;
+        let mut apply = false;
+        let mut reset = false;
+        let frame = &mut self.force_frame;
         egui::CollapsingHeader::new(egui::RichText::new(FORCE_BREAKDOWN_TITLE).strong())
             .id_source("force_breakdown")
             .default_open(false)
@@ -4012,14 +4080,81 @@ impl PostProcessing {
                         .clicked();
                 }
                 Some(ForceBreakdownState::Ready(breakdown)) => {
-                    Self::render_force_table(ui, breakdown);
+                    let (a, r) = Self::render_force_frame(ui, frame);
+                    (apply, reset) = (a, r);
+                    match frame.chosen {
+                        Some((centre, axes)) => {
+                            let shown = breakdown.in_frame(centre, Some(axes));
+                            Self::render_force_table(ui, &shown, Some(breakdown.moment_centre));
+                        }
+                        None => Self::render_force_table(ui, breakdown, None),
+                    }
                 }
             });
+        if apply {
+            self.apply_force_frame();
+        }
+        if reset {
+            if let Some(ForceBreakdownState::Ready(b)) = &self.forces {
+                self.force_frame.reset_to(b);
+            }
+        }
         reload
     }
 
-    fn render_force_table(ui: &mut egui::Ui, breakdown: &ForceBreakdown) {
-        ui.label(moment_centre_caption(breakdown.moment_centre));
+    /// PST-08: applies the typed moment centre and axes to the Force Breakdown, or shows the
+    /// first problem next to the inputs (the shown values stay as they were).
+    pub fn apply_force_frame(&mut self) {
+        match self.force_frame.parsed() {
+            Ok(choice) => {
+                self.force_frame.chosen = Some(choice);
+                self.force_frame.error = None;
+            }
+            Err(e) => self.force_frame.error = Some(e),
+        }
+    }
+
+    /// PST-08: the moment centre and drag/lift inputs with Apply and reset; returns which
+    /// button was clicked.
+    fn render_force_frame(ui: &mut egui::Ui, frame: &mut ForceFrameInputs) -> (bool, bool) {
+        egui::Grid::new("force_frame_inputs").show(ui, |ui| {
+            for (label, values) in [
+                (FORCE_FRAME_CENTRE_LABEL, &mut frame.centre),
+                (FORCE_FRAME_DRAG_LABEL, &mut frame.drag),
+                (FORCE_FRAME_LIFT_LABEL, &mut frame.lift),
+            ] {
+                let l = ui.label(label);
+                ui.horizontal(|ui| {
+                    for (axis, v) in ["x", "y", "z"].iter().zip(values.iter_mut()) {
+                        ui.add(egui::TextEdit::singleline(v).desired_width(70.0))
+                            .labelled_by(l.id)
+                            .on_hover_text(format!("{label}: {axis}"));
+                    }
+                });
+                ui.end_row();
+            }
+        });
+        let mut clicked = (false, false);
+        ui.horizontal(|ui| {
+            clicked.0 = ui.button(FORCE_FRAME_APPLY_LABEL).clicked();
+            clicked.1 = ui.button(FORCE_FRAME_RESET_LABEL).clicked();
+        });
+        if let Some(e) = &frame.error {
+            ui.colored_label(ui.visuals().error_fg_color, e);
+        }
+        clicked
+    }
+
+    /// `case_centre` is the Case Setup centre when the user chose another one (PST-08).
+    fn render_force_table(
+        ui: &mut egui::Ui,
+        breakdown: &ForceBreakdown,
+        case_centre: Option<[f64; 3]>,
+    ) {
+        ui.label(match case_centre {
+            Some(case) => chosen_centre_caption(breakdown.moment_centre, case),
+            None => moment_centre_caption(breakdown.moment_centre),
+        });
         ui.label(breakdown.units.note());
         let force_quantity = format!("Force ({})", breakdown.units.force_unit());
         let moment_quantity = format!("Moment ({})", breakdown.units.moment_unit());
@@ -4118,6 +4253,16 @@ pub fn moment_centre_caption(centre: [f64; 3]) -> String {
     format!(
         "Moments about the moment centre set in Case Setup ({cx}, {cy}, {cz}) m (CofR of the \
          forces function objects in system/controlDict)."
+    )
+}
+
+/// PST-08: the caption when the user chose the centre, naming the Case Setup one too.
+pub fn chosen_centre_caption(centre: [f64; 3], case: [f64; 3]) -> String {
+    let [cx, cy, cz] = centre.map(format_significant);
+    let [sx, sy, sz] = case.map(format_significant);
+    format!(
+        "Moments about the chosen centre ({cx}, {cy}, {cz}) m, moved from the Case Setup \
+         centre ({sx}, {sy}, {sz}) m by adding (old centre - new centre) x force."
     )
 }
 

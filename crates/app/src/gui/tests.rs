@@ -5430,6 +5430,94 @@ fn test_tor_05_icihwpf_axis_columns_rendered_from_case_axes() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-08 — Given the converged "wing"/"fuselage" run, When the user types another moment
+/// centre in the Force Breakdown and clicks "Apply centre and axes", Then the table names the
+/// chosen centre and the Total pitching moment is the case's moment moved to it
+/// (M + (old - new) x F); a lift direction parallel to drag is refused with its fix next to
+/// the inputs, and "Use Case Setup values" goes back to the case's own centre.
+#[test]
+fn test_pst_08_choose_moment_centre_and_axes_in_force_breakdown() {
+    use crate::screens::post_processing::{
+        chosen_centre_caption, format_significant, moment_centre_caption, FORCE_FRAME_APPLY_LABEL,
+        FORCE_FRAME_RESET_LABEL,
+    };
+    use post_processing::forces_reader::ForceBreakdownState;
+    let (dir, _case_dir, mut app, ctx) =
+        s05_force_case("pst08", ForcesLayout::Nested, ForcesLayout::Flat);
+    let output = open_force_breakdown(&ctx, &mut app, &[FORCE_FRAME_APPLY_LABEL]);
+    let Some(ForceBreakdownState::Ready(case)) = app.post_processing.forces.clone() else {
+        panic!("force breakdown not ready");
+    };
+    // Prefilled from the case: its centre, drag (1, 0, 0) and lift (0, 0, 1).
+    let frame = &app.post_processing.force_frame;
+    assert_eq!(frame.drag, ["1", "0", "0"].map(String::from));
+    assert_eq!(frame.lift, ["0", "0", "1"].map(String::from));
+    assert!(painted(&output, &moment_centre_caption(case.moment_centre)));
+
+    app.post_processing.force_frame.centre = ["1", "2", "3"].map(String::from);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[FORCE_FRAME_APPLY_LABEL]);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        FORCE_FRAME_APPLY_LABEL,
+    );
+    let caption = chosen_centre_caption([1.0, 2.0, 3.0], case.moment_centre);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[caption.as_str()]);
+    let total = case.rows.last().unwrap();
+    assert_eq!(total.patch, "Total");
+    let (f, m, c) = (
+        total.force.total(),
+        total.moment.total(),
+        case.moment_centre,
+    );
+    let r = [c[0] - 1.0, c[1] - 2.0, c[2] - 3.0];
+    // Pitch axis (0, 1, 0): the y component of M + r x F.
+    let pitching = m[1] + (r[2] * f[0] - r[0] * f[2]);
+    assert!(
+        painted(&output, &format_significant(pitching)),
+        "moved pitching moment {pitching} not painted"
+    );
+
+    app.post_processing.force_frame.lift = ["-1", "0", "0"].map(String::from);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        FORCE_FRAME_APPLY_LABEL,
+    );
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[caption.as_str()]);
+    let error = app
+        .post_processing
+        .force_frame
+        .error
+        .clone()
+        .expect("refused");
+    assert!(
+        error.starts_with("The drag and lift directions are parallel."),
+        "{error}"
+    );
+    assert!(painted(&output, &error));
+    assert!(
+        app.post_processing.force_frame.chosen.is_some(),
+        "the last good choice stays"
+    );
+
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        FORCE_FRAME_RESET_LABEL,
+    );
+    let back = moment_centre_caption(case.moment_centre);
+    settled_with(&ctx, &mut app, TALL_WINDOW, &[back.as_str()]);
+    assert!(app.post_processing.force_frame.chosen.is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Issue #175: waits on a real solve by its progress, not by the clock. A loaded machine solves
 /// slowly, never wrongly, so no total time is bounded: the watch fails only when the run has shown
 /// no sign of life — no new solver iteration (residual sample) and no change of stage — for

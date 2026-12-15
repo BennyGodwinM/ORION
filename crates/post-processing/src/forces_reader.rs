@@ -60,6 +60,37 @@ pub struct PatchForces {
     pub moment: ForceMomentComponents,
 }
 
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+/// PST-08: `m + r x f`, the moment `m` (about some point) moved to a point `r` back from it.
+fn shifted(m: [f64; 3], r: [f64; 3], f: [f64; 3]) -> [f64; 3] {
+    let c = cross(r, f);
+    [m[0] + c[0], m[1] + c[1], m[2] + c[2]]
+}
+
+impl PatchForces {
+    /// PST-08: the same forces with the moments about `to` instead of `from`. Exact: a moment
+    /// about `c` is the sum of `(x - c) x f` over the faces, so moving the centre adds
+    /// `(from - to) x F`, for the pressure and viscous parts each.
+    pub fn about(&self, from: [f64; 3], to: [f64; 3]) -> PatchForces {
+        let r = [from[0] - to[0], from[1] - to[1], from[2] - to[2]];
+        PatchForces {
+            patch: self.patch.clone(),
+            force: self.force,
+            moment: ForceMomentComponents {
+                pressure: shifted(self.moment.pressure, r, self.force.pressure),
+                viscous: shifted(self.moment.viscous, r, self.force.viscous),
+            },
+        }
+    }
+}
+
 /// OpenFOAM 11's layout: `<time> ((px py pz) (vx vy vz)) ((mpx mpy mpz) (mvx mvy mvz))` — the
 /// form a real OpenFOAM 11 run with no porous zones writes (header `# Time forces(pressure
 /// viscous) moments(pressure viscous)`, seen on the WSL2 backend while validating Epic
@@ -441,6 +472,57 @@ impl ForceAxes {
     }
 }
 
+impl ForceAxes {
+    /// PST-08: axes from a drag and a lift direction the user chose: both normalised, and the
+    /// pitch axis lift x drag (the convention `forceCoeffs1` is written with). The error names
+    /// the problem and the fix.
+    pub fn from_drag_lift(drag: [f64; 3], lift: [f64; 3]) -> Result<Self, String> {
+        let norm = |v: [f64; 3], name: &str| {
+            let m = dot(v, v).sqrt();
+            if m > 0.0 && m.is_finite() {
+                Ok([v[0] / m, v[1] / m, v[2] / m])
+            } else {
+                Err(format!(
+                    "The {name} direction is zero. Enter a direction with a non-zero component."
+                ))
+            }
+        };
+        let drag = norm(drag, "drag")?;
+        let lift = norm(lift, "lift")?;
+        let pitch = cross(lift, drag);
+        let m = dot(pitch, pitch).sqrt();
+        if m < 1e-9 {
+            return Err(
+                "The drag and lift directions are parallel. Enter a lift direction at right \
+                 angles to the drag direction."
+                    .into(),
+            );
+        }
+        Ok(ForceAxes {
+            drag,
+            lift,
+            pitch: [pitch[0] / m, pitch[1] / m, pitch[2] / m],
+        })
+    }
+}
+
+impl ForceBreakdown {
+    /// PST-08: the breakdown with every row's moments about `centre` and, when given, `axes`
+    /// for the axis table (the case's own otherwise).
+    pub fn in_frame(&self, centre: [f64; 3], axes: Option<ForceAxes>) -> ForceBreakdown {
+        ForceBreakdown {
+            rows: self
+                .rows
+                .iter()
+                .map(|r| r.about(self.moment_centre, centre))
+                .collect(),
+            moment_centre: centre,
+            units: self.units,
+            axes: axes.or(self.axes),
+        }
+    }
+}
+
 /// The name of the force-coefficient function object `case-writer` writes.
 pub const FORCE_COEFFS_ENTRY: &str = "forceCoeffs1";
 
@@ -667,6 +749,58 @@ pub fn read_force_breakdown(
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// PST-08: two point forces; moments about any centre equal the direct sum of (x - c) x f.
+    #[test]
+    fn test_pst_08_moments_about_a_new_centre_equal_the_direct_sum() {
+        let forces = [
+            ([1.0, 2.0, 0.5], [3.0, -1.0, 2.0]),
+            ([-2.0, 0.0, 1.0], [0.5, 4.0, -1.0]),
+        ];
+        let moment_about = |c: [f64; 3]| {
+            forces.iter().fold([0.0; 3], |m, (x, f)| {
+                let r = [x[0] - c[0], x[1] - c[1], x[2] - c[2]];
+                let t = cross(r, *f);
+                [m[0] + t[0], m[1] + t[1], m[2] + t[2]]
+            })
+        };
+        let total_f = [3.5, 3.0, 1.0];
+        let from = [0.25, 0.0, 0.0];
+        let row = PatchForces {
+            patch: "wing".into(),
+            force: ForceMomentComponents {
+                pressure: total_f,
+                viscous: [0.0; 3],
+            },
+            moment: ForceMomentComponents {
+                pressure: moment_about(from),
+                viscous: [0.0; 3],
+            },
+        };
+        for to in [[0.0; 3], [1.0, -2.0, 3.0], [0.25, 0.0, 0.0]] {
+            let moved = row.about(from, to);
+            let expected = moment_about(to);
+            for (got, want) in moved.moment.pressure.iter().zip(expected) {
+                assert!((got - want).abs() < 1e-12, "{to:?}");
+            }
+            assert_eq!(moved.force, row.force);
+        }
+    }
+
+    #[test]
+    fn test_pst_08_axes_from_drag_and_lift() {
+        let a = ForceAxes::from_drag_lift([2.0, 0.0, 0.0], [0.0, 3.0, 0.0]).unwrap();
+        assert_eq!(a.drag, [1.0, 0.0, 0.0]);
+        assert_eq!(a.lift, [0.0, 1.0, 0.0]);
+        assert_eq!(a.pitch, [0.0, 0.0, -1.0]);
+        let e = ForceAxes::from_drag_lift([0.0; 3], [0.0, 1.0, 0.0]).unwrap_err();
+        assert!(e.starts_with("The drag direction is zero."), "{e}");
+        let e = ForceAxes::from_drag_lift([1.0, 0.0, 0.0], [-2.0, 0.0, 0.0]).unwrap_err();
+        assert!(
+            e.starts_with("The drag and lift directions are parallel."),
+            "{e}"
+        );
+    }
 
     fn unique_dir(label: &str) -> std::path::PathBuf {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
