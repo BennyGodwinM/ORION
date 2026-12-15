@@ -1,67 +1,67 @@
 [
- {
-  "title": "Advance ORION roadmap (part 2)",
-  "state": "working",
-  "updated": "2026-12-15T09:25:34Z"
- },
- {
-  "title": "Advance ORION roadmap",
-  "state": "done",
-  "updated": "2026-12-14T08:05:15Z"
- },
- {
-  "title": "Continue ORION roadmap (part 8)",
-  "state": "done",
-  "updated": "2026-12-13T15:59:18Z"
- },
- {
-  "title": "Continue ORION roadmap (part 7)",
-  "state": "done",
-  "updated": "2026-12-13T15:22:31Z"
- },
- {
-  "title": "Rewrite README with status and schedule",
-  "state": "done",
-  "updated": "2026-12-13T15:20:30Z"
- },
- {
-  "title": "Publish project Gantt chart on GitHub Pages",
-  "state": "done",
-  "updated": "2026-12-13T15:20:06Z"
- },
- {
-  "title": "Continue ORION roadmap (part 6)",
-  "state": "done",
-  "updated": "2026-12-13T14:41:13Z"
- },
- {
-  "title": "Continue ORION roadmap overnight (part 5)",
-  "state": "done",
-  "updated": "2026-12-13T13:49:08Z"
- },
- {
-  "title": "Continue ORION roadmap overnight (part 4)",
-  "state": "done",
-  "updated": "2026-12-13T12:54:32Z"
- },
- {
-  "title": "Continue ORION roadmap overnight (part 3)",
-  "state": "done",
-  "updated": "2026-12-13T11:34:30Z"
- },
- {
-  "title": "Continue ORION roadmap overnight (part 2)",
-  "state": "done",
-  "updated": "2026-12-13T10:15:52Z"
- },
- {
-  "title": "Maintain cross-project contracts file",
-  "state": "review_ready",
-  "updated": "2026-12-13T08:04:56Z"
- },
- {
-  "title": "Verify develop on Windows",
-  "state": "review_ready",
-  "updated": "2026-12-13T05:09:49Z"
- }
+  {
+    "title": "Advance ORION roadmap (part 2)",
+    "state": "working",
+    "updated": "2026-12-15T13:25:55Z"
+  },
+  {
+    "title": "Advance ORION roadmap",
+    "state": "done",
+    "updated": "2026-12-14T08:05:15Z"
+  },
+  {
+    "title": "Continue ORION roadmap (part 8)",
+    "state": "done",
+    "updated": "2026-12-13T15:59:18Z"
+  },
+  {
+    "title": "Continue ORION roadmap (part 7)",
+    "state": "done",
+    "updated": "2026-12-13T15:22:31Z"
+  },
+  {
+    "title": "Rewrite README with status and schedule",
+    "state": "done",
+    "updated": "2026-12-13T15:20:30Z"
+  },
+  {
+    "title": "Publish project Gantt chart on GitHub Pages",
+    "state": "done",
+    "updated": "2026-12-13T15:20:06Z"
+  },
+  {
+    "title": "Continue ORION roadmap (part 6)",
+    "state": "done",
+    "updated": "2026-12-13T14:41:13Z"
+  },
+  {
+    "title": "Continue ORION roadmap overnight (part 5)",
+    "state": "done",
+    "updated": "2026-12-13T13:49:08Z"
+  },
+  {
+    "title": "Continue ORION roadmap overnight (part 4)",
+    "state": "done",
+    "updated": "2026-12-13T12:54:32Z"
+  },
+  {
+    "title": "Continue ORION roadmap overnight (part 3)",
+    "state": "done",
+    "updated": "2026-12-13T11:34:30Z"
+  },
+  {
+    "title": "Continue ORION roadmap overnight (part 2)",
+    "state": "done",
+    "updated": "2026-12-13T10:15:52Z"
+  },
+  {
+    "title": "Maintain cross-project contracts file",
+    "state": "review_ready",
+    "updated": "2026-12-13T08:04:56Z"
+  },
+  {
+    "title": "Verify develop on Windows",
+    "state": "review_ready",
+    "updated": "2026-12-13T05:09:49Z"
+  }
 ]

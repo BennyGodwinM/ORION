@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-15T09:26:01Z",
+ "generated": "2026-12-15T13:26:02Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "cf64bdd",
+ "develop_sha": "76b28ba",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -973,8 +973,8 @@
   "rows": 390,
   "status": {
    "Not started": 209,
-   "In progress": 91,
-   "Passing": 90
+   "In progress": 90,
+   "Passing": 91
   },
   "families": {
    "ADV": {
@@ -4905,6 +4905,36 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 338,
+   "title": "docs: README status refresh (1:25 AM PT, 15 Dec)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/338",
+   "created": "2026-12-15T09:26:15Z",
+   "merged": "2026-12-15T09:26:21Z",
+   "closed": "2026-12-15T09:26:21Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 339,
+   "title": "feat(post-processing): compare with another run in the app (PST-11)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/339",
+   "created": "2026-12-15T09:41:48Z",
+   "merged": "2026-12-15T09:41:52Z",
+   "closed": "2026-12-15T09:41:52Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -7146,7 +7176,7 @@
  "commits": {
   "2026-12-13": 84,
   "2026-12-14": 39,
-  "2026-12-15": 6
+  "2026-12-15": 10
  },
  "annotations": [
   {
@@ -7194,7 +7224,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-15T09:25:34Z"
+   "updated": "2026-12-15T13:25:55Z"
   },
   {
    "title": "Advance ORION roadmap",
