@@ -47,8 +47,9 @@ What is on `develop` today, by workflow step:
   transform it, detect feature edges, and name patches (wall, inlet, outlet, symmetry). Pick
   faces, edges, and patches in the 3D viewport.
 - **Meshing.** blockMesh background mesh with a six-patch domain box, structured multi-block
-  O-grids around a cylinder (`orion o-grid`: graded cells, curved edges), axisymmetric wedge
-  pipe meshes (`orion wedge-pipe`), snappyHexMesh with base
+  O-grids around a cylinder (`orion o-grid`: graded cells, curved edges), 2D O-grids around a
+  NACA airfoil (`orion airfoil-grid`, one empty layer), axisymmetric wedge pipe meshes
+  (`orion wedge-pipe`), snappyHexMesh with base
   cell size, per-surface refinement levels, refinement zones, distance shells, and boundary
   layers. A mesh quality gate runs `checkMesh`, lists every failed check with the exact
   values, highlights the failed cells, blocks the solve, and records any override. A y+
