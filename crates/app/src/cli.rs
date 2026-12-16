@@ -253,6 +253,39 @@ pub enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// MSH-07: write an axisymmetric (wedge) mesh of a pipe along the x axis as
+    /// CASE/system/blockMeshDict: one block one cell thick across a wedge of ANGLE degrees
+    /// (under 5), patches `front`/`back` (wedge), `wall`, `inlet` and `outlet`. Run `blockMesh`
+    /// in CASE to build it.
+    ///
+    /// stdout gets the file written and `blocks 1 cells <m>`. Exit 0 when written, 1 when an
+    /// input is out of range or a blockMeshDict already exists without --overwrite (stderr
+    /// names the fix; nothing is written), 2 for an invalid invocation.
+    WedgePipe {
+        /// The case folder (made if missing).
+        case: std::path::PathBuf,
+        /// Pipe radius, m.
+        #[arg(long)]
+        radius: f64,
+        /// Pipe length along x, m.
+        #[arg(long)]
+        length: f64,
+        /// Whole wedge angle, degrees (more than 0, less than 5).
+        #[arg(long, default_value_t = 2.0)]
+        angle: f64,
+        /// Cells from the axis to the wall.
+        #[arg(long, default_value_t = 20)]
+        radial_cells: u32,
+        /// Cells along the pipe.
+        #[arg(long, default_value_t = 100)]
+        axial_cells: u32,
+        /// Cell at the wall over the cell at the axis (below 1 = finer at the wall).
+        #[arg(long, default_value_t = 1.0)]
+        radial_grading: f64,
+        /// Replace an existing system/blockMeshDict.
+        #[arg(long)]
+        overwrite: bool,
+    },
     /// ADV-27 / MIL-11: export a finished case's surface pressure loads for a structural tool:
     /// OUT gets one row per wall face (`face,patch,x,y,z,ax,ay,az,p,fx,fy,fz`, SI units in the
     /// header comments) and `<stem>-sections.csv` next to it the sectional loads (N equal strips
@@ -763,7 +796,37 @@ pub fn compare(
 
 /// MSH-02: `orion o-grid` — see `Command::OGrid`.
 pub fn o_grid(case: &std::path::Path, grid: &meshing::block_mesh::OGrid, overwrite: bool) -> i32 {
-    let mesh = match meshing::block_mesh::o_grid_cylinder(grid) {
+    write_block_mesh(
+        case,
+        meshing::block_mesh::o_grid_cylinder(grid),
+        overwrite,
+        "o-grid",
+    )
+}
+
+/// MSH-07: `orion wedge-pipe` — see `Command::WedgePipe`.
+pub fn wedge_pipe(
+    case: &std::path::Path,
+    pipe: &meshing::block_mesh::WedgePipe,
+    overwrite: bool,
+) -> i32 {
+    write_block_mesh(
+        case,
+        meshing::block_mesh::wedge_pipe(pipe),
+        overwrite,
+        "wedge-pipe",
+    )
+}
+
+/// Writes CASE/system/blockMeshDict (refusing to replace one without `overwrite`) and prints
+/// the blocks and cells.
+fn write_block_mesh(
+    case: &std::path::Path,
+    mesh: Result<meshing::block_mesh::BlockMesh, String>,
+    overwrite: bool,
+    what: &str,
+) -> i32 {
+    let mesh = match mesh {
         Ok(m) => m,
         Err(why) => {
             eprintln!("Error: {why}");
@@ -793,7 +856,7 @@ pub fn o_grid(case: &std::path::Path, grid: &meshing::block_mesh::OGrid, overwri
         .sum();
     println!("system/blockMeshDict");
     println!("blocks {} cells {cells}", mesh.blocks.len());
-    tracing::info!("o-grid: {} blocks, {cells} cells", mesh.blocks.len());
+    tracing::info!("{what}: {} blocks, {cells} cells", mesh.blocks.len());
     0
 }
 
