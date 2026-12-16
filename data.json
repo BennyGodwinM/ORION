@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-16T05:25:56Z",
+ "generated": "2026-12-16T09:25:48Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "6632e3e",
+ "develop_sha": "24a941c",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,8 +972,8 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 209,
-   "In progress": 88,
+   "Not started": 208,
+   "In progress": 89,
    "Passing": 93
   },
   "families": {
@@ -5055,6 +5055,51 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 348,
+   "title": "docs: refresh README status and features (9:25 PM PT)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/348",
+   "created": "2026-12-16T05:26:09Z",
+   "merged": "2026-12-16T05:26:13Z",
+   "closed": "2026-12-16T05:26:13Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 349,
+   "title": "feat(meshing): multi-block blockMesh with O-grid template (MSH-02)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/349",
+   "created": "2026-12-16T05:31:20Z",
+   "merged": "2026-12-16T05:31:27Z",
+   "closed": "2026-12-16T05:31:27Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 350,
+   "title": "docs(contracts): nightly refresh 2026-12-16",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/350",
+   "created": "2026-12-16T08:01:22Z",
+   "merged": "2026-12-16T08:01:29Z",
+   "closed": "2026-12-16T08:01:29Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -7296,8 +7341,8 @@
  "commits": {
   "2026-12-13": 84,
   "2026-12-14": 39,
-  "2026-12-15": 24,
-  "2026-12-16": 2
+  "2026-12-15": 26,
+  "2026-12-16": 6
  },
  "annotations": [
   {
@@ -7345,7 +7390,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-16T05:25:49Z"
+   "updated": "2026-12-16T09:25:39Z"
   },
   {
    "title": "Advance ORION roadmap",
