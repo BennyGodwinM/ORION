@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-15T21:25:48Z",
+ "generated": "2026-12-16T01:25:46Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "09140eb",
+ "develop_sha": "eda8902",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -973,8 +973,8 @@
   "rows": 390,
   "status": {
    "Not started": 209,
-   "In progress": 89,
-   "Passing": 92
+   "In progress": 88,
+   "Passing": 93
   },
   "families": {
    "ADV": {
@@ -4995,6 +4995,36 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 344,
+   "title": "docs: refresh README status and features (1:25 PM PT)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/344",
+   "created": "2026-12-15T21:25:59Z",
+   "merged": "2026-12-15T21:26:03Z",
+   "closed": "2026-12-15T21:26:03Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 345,
+   "title": "fix(post-processing): open outside runs fully: binary fields, #include (PST-01)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/345",
+   "created": "2026-12-15T21:41:12Z",
+   "merged": "2026-12-15T21:41:16Z",
+   "closed": "2026-12-15T21:41:16Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -7236,7 +7266,7 @@
  "commits": {
   "2026-12-13": 84,
   "2026-12-14": 39,
-  "2026-12-15": 18
+  "2026-12-15": 22
  },
  "annotations": [
   {
@@ -7284,7 +7314,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-15T21:25:41Z"
+   "updated": "2026-12-16T01:25:39Z"
   },
   {
    "title": "Advance ORION roadmap",
