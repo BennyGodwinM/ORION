@@ -1,3 +1,4 @@
+pub mod block_mesh;
 pub mod case_writer;
 pub mod cell_level;
 pub mod control_surface;
