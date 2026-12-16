@@ -253,6 +253,42 @@ pub enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// MSH-06: write a 2D O-grid around a symmetric NACA 4-digit airfoil (leading edge at the
+    /// origin, chord along +x) as CASE/system/blockMeshDict: 4 blocks whose inner edges follow
+    /// the airfoil, one cell thick, patches `airfoil` (wall), `farfield` (patch) and
+    /// `front`/`back` (empty). Run `blockMesh` in CASE to build it.
+    ///
+    /// stdout gets the file written and `blocks 4 cells <m>`. Exit 0 when written, 1 when an
+    /// input is out of range or a blockMeshDict already exists without --overwrite (stderr
+    /// names the fix; nothing is written), 2 for an invalid invocation.
+    AirfoilGrid {
+        /// The case folder (made if missing).
+        case: std::path::PathBuf,
+        /// Chord, m.
+        #[arg(long, default_value_t = 1.0)]
+        chord: f64,
+        /// Thickness over chord (0.12 = NACA 0012).
+        #[arg(long, default_value_t = 0.12)]
+        thickness: f64,
+        /// Outer boundary radius about mid-chord, m (at least 2 chords).
+        #[arg(long, default_value_t = 20.0)]
+        outer_radius: f64,
+        /// Thickness of the 2D mesh along z, m.
+        #[arg(long, default_value_t = 0.1)]
+        span: f64,
+        /// Cells from the airfoil to the outer boundary.
+        #[arg(long, default_value_t = 60)]
+        radial_cells: u32,
+        /// Cells along each quarter of the airfoil.
+        #[arg(long, default_value_t = 40)]
+        cells_per_sector: u32,
+        /// Outermost radial cell over the cell at the airfoil.
+        #[arg(long, default_value_t = 200.0)]
+        radial_grading: f64,
+        /// Replace an existing system/blockMeshDict.
+        #[arg(long)]
+        overwrite: bool,
+    },
     /// MSH-07: write an axisymmetric (wedge) mesh of a pipe along the x axis as
     /// CASE/system/blockMeshDict: one block one cell thick across a wedge of ANGLE degrees
     /// (under 5), patches `front`/`back` (wedge), `wall`, `inlet` and `outlet`. Run `blockMesh`
@@ -801,6 +837,20 @@ pub fn o_grid(case: &std::path::Path, grid: &meshing::block_mesh::OGrid, overwri
         meshing::block_mesh::o_grid_cylinder(grid),
         overwrite,
         "o-grid",
+    )
+}
+
+/// MSH-06: `orion airfoil-grid` — see `Command::AirfoilGrid`.
+pub fn airfoil_grid(
+    case: &std::path::Path,
+    grid: &meshing::block_mesh::AirfoilOGrid,
+    overwrite: bool,
+) -> i32 {
+    write_block_mesh(
+        case,
+        meshing::block_mesh::o_grid_airfoil(grid),
+        overwrite,
+        "airfoil-grid",
     )
 }
 

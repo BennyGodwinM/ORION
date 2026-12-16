@@ -1955,3 +1955,30 @@ fn test_msh_07_wedge_pipe_writes_block_mesh_dict() {
         .stderr(predicate::str::contains("less than 5 degrees"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// MSH-06: `orion airfoil-grid` writes a 2D NACA O-grid blockMeshDict (empty front and back)
+/// and refuses a thickness outside 0 to 0.4.
+#[test]
+fn test_msh_06_airfoil_grid_writes_block_mesh_dict() {
+    let dir = std::env::temp_dir().join(format!("orion-airfoil-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("airfoil-grid")
+        .arg(&dir)
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("blocks 4 cells 9600"));
+    let dict = std::fs::read_to_string(dir.join("system/blockMeshDict")).unwrap();
+    assert_eq!(dict.matches("type empty;").count(), 2, "{dict}");
+    assert_eq!(dict.matches("polyLine ").count(), 8, "{dict}");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("airfoil-grid")
+        .arg(&dir)
+        .args(["--thickness", "0.5", "--overwrite"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("between 0 and 0.4"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

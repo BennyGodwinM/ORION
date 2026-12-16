@@ -112,6 +112,32 @@ fn main() {
                 overwrite,
             ));
         }
+        Some(Command::AirfoilGrid {
+            case,
+            chord,
+            thickness,
+            outer_radius,
+            span,
+            radial_cells,
+            cells_per_sector,
+            radial_grading,
+            overwrite,
+        }) => {
+            logging::init();
+            std::process::exit(cli::airfoil_grid(
+                &case,
+                &meshing::block_mesh::AirfoilOGrid {
+                    chord,
+                    thickness,
+                    outer_radius,
+                    span,
+                    radial_cells,
+                    cells_per_sector,
+                    radial_grading,
+                },
+                overwrite,
+            ));
+        }
         Some(Command::WedgePipe {
             case,
             radius,
