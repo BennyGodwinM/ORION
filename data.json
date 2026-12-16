@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-16T09:25:48Z",
+ "generated": "2026-12-16T13:25:52Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "24a941c",
+ "develop_sha": "f274644",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -973,8 +973,8 @@
   "rows": 390,
   "status": {
    "Not started": 208,
-   "In progress": 89,
-   "Passing": 93
+   "In progress": 88,
+   "Passing": 94
   },
   "families": {
    "ADV": {
@@ -5100,6 +5100,36 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 351,
+   "title": "docs: refresh README status (1:25 AM PT)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/351",
+   "created": "2026-12-16T09:26:06Z",
+   "merged": "2026-12-16T09:26:13Z",
+   "closed": "2026-12-16T09:26:13Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 352,
+   "title": "feat(cli): orion o-grid writes a multi-block O-grid (MSH-02)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/352",
+   "created": "2026-12-16T09:31:26Z",
+   "merged": "2026-12-16T09:31:34Z",
+   "closed": "2026-12-16T09:31:34Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -7342,7 +7372,7 @@
   "2026-12-13": 84,
   "2026-12-14": 39,
   "2026-12-15": 26,
-  "2026-12-16": 6
+  "2026-12-16": 10
  },
  "annotations": [
   {
@@ -7390,7 +7420,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-16T09:25:39Z"
+   "updated": "2026-12-16T13:25:44Z"
   },
   {
    "title": "Advance ORION roadmap",
