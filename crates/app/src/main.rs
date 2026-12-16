@@ -112,6 +112,30 @@ fn main() {
                 overwrite,
             ));
         }
+        Some(Command::WedgePipe {
+            case,
+            radius,
+            length,
+            angle,
+            radial_cells,
+            axial_cells,
+            radial_grading,
+            overwrite,
+        }) => {
+            logging::init();
+            std::process::exit(cli::wedge_pipe(
+                &case,
+                &meshing::block_mesh::WedgePipe {
+                    radius,
+                    length,
+                    angle_deg: angle,
+                    radial_cells,
+                    axial_cells,
+                    radial_grading,
+                },
+                overwrite,
+            ));
+        }
         Some(Command::ExportLoads { case, out, loads }) => {
             logging::init();
             std::process::exit(cli::export_loads(&case, &out, &loads));

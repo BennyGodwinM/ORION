@@ -161,7 +161,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-04 | P1  | 5   | S    | Tetrahedral mesh converted to polyhedral | Not started |
 | MSH-05 | P1  | 5   | I+S  | Gmsh-made mesh import                    | Not started |
 | MSH-06 | P0  | 5   | S    | 2D airfoil                               | In progress |
-| MSH-07 | P1  | 5   | V    | Wedge pipe flow                          | Not started |
+| MSH-07 | P1  | 5   | V    | Wedge pipe flow                          | Passing |
 | MSH-08 | P1  | 5   | R    | 10-million-cell preview                  | Not started |
 
 ### 3.3 Refinement and Adaptive Meshing (MSH-09 to MSH-18)

@@ -1920,3 +1920,38 @@ fn test_msh_02_o_grid_writes_block_mesh_dict() {
         .stderr(predicate::str::contains("outer radius must be larger"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// MSH-07: `orion wedge-pipe` writes an axisymmetric pipe blockMeshDict with two wedge patches
+/// and refuses a wedge angle of 5 degrees or more.
+#[test]
+fn test_msh_07_wedge_pipe_writes_block_mesh_dict() {
+    let dir = std::env::temp_dir().join(format!("orion-wedge-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("wedge-pipe")
+        .arg(&dir)
+        .args(["--radius", "0.5", "--length", "10", "--radial-cells", "20"])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("blocks 1 cells 2000"));
+    let dict = std::fs::read_to_string(dir.join("system/blockMeshDict")).unwrap();
+    assert_eq!(dict.matches("type wedge;").count(), 2, "{dict}");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("wedge-pipe")
+        .arg(&dir)
+        .args([
+            "--radius",
+            "0.5",
+            "--length",
+            "10",
+            "--angle",
+            "5",
+            "--overwrite",
+        ])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("less than 5 degrees"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

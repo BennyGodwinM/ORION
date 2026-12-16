@@ -275,6 +275,102 @@ pub fn o_grid_cylinder(g: &OGrid) -> Result<BlockMesh, String> {
     Ok(mesh)
 }
 
+/// MSH-07: an axisymmetric pipe as one wedge block, inputs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WedgePipe {
+    /// Pipe radius, m.
+    pub radius: f64,
+    /// Pipe length along x, m.
+    pub length: f64,
+    /// Whole wedge angle, degrees (more than 0, less than 5).
+    pub angle_deg: f64,
+    /// Cells from the axis to the wall.
+    pub radial_cells: u32,
+    /// Cells along the pipe.
+    pub axial_cells: u32,
+    /// Cell at the wall over the cell at the axis (simpleGrading's ratio; below 1 makes the
+    /// cells finer at the wall).
+    pub radial_grading: f64,
+}
+
+/// MSH-07: the wedge pipe's patch names.
+pub const WEDGE_FRONT_PATCH: &str = "front";
+pub const WEDGE_BACK_PATCH: &str = "back";
+pub const PIPE_WALL_PATCH: &str = "wall";
+pub const PIPE_INLET_PATCH: &str = "inlet";
+pub const PIPE_OUTLET_PATCH: &str = "outlet";
+pub const PIPE_AXIS_PATCH: &str = "axis";
+
+/// MSH-07: an axisymmetric (wedge) mesh of a pipe along the x axis: one block, one cell
+/// thick across the wedge, symmetric about the x-y plane, its axis edge collapsed (blockMesh
+/// leaves no faces there). `front` and `back` are `wedge` patches; the wall edges are arcs.
+pub fn wedge_pipe(w: &WedgePipe) -> Result<BlockMesh, String> {
+    if !(w.radius > 0.0 && w.radius.is_finite()) {
+        return Err("The pipe radius must be a positive number of metres.".into());
+    }
+    if !(w.length > 0.0 && w.length.is_finite()) {
+        return Err("The pipe length must be a positive number of metres.".into());
+    }
+    if !(w.angle_deg > 0.0 && w.angle_deg < 5.0) {
+        return Err(
+            "The wedge angle must be more than 0 and less than 5 degrees. Enter an angle such \
+             as 2."
+                .into(),
+        );
+    }
+    let half = (w.angle_deg / 2.0).to_radians();
+    let (c, s) = (w.radius * half.cos(), w.radius * half.sin());
+    let (l, r) = (w.length, w.radius);
+    // 0, 3: axis at x = 0 and x = L; 1, 2: wall on the back (z < 0) side; 4, 5: front side.
+    // The block runs radially (x1, on the front side), along x (x2) and towards the back
+    // (x3), which keeps it right-handed.
+    let mut mesh = BlockMesh {
+        vertices: vec![
+            [0.0, 0.0, 0.0],
+            [0.0, c, -s],
+            [l, c, -s],
+            [l, 0.0, 0.0],
+            [0.0, c, s],
+            [l, c, s],
+        ],
+        blocks: vec![HexBlock {
+            vertices: [0, 4, 5, 3, 0, 1, 2, 3],
+            cells: [w.radial_cells, w.axial_cells, 1],
+            grading: [w.radial_grading, 1.0, 1.0],
+        }],
+        arcs: vec![
+            ArcEdge {
+                start: 1,
+                end: 4,
+                through: [0.0, r, 0.0],
+            },
+            ArcEdge {
+                start: 2,
+                end: 5,
+                through: [l, r, 0.0],
+            },
+        ],
+        patches: Vec::new(),
+    };
+    let patch = |name: &str, patch_type: &str, faces: Vec<[usize; 4]>| BlockPatch {
+        name: name.into(),
+        patch_type: patch_type.into(),
+        faces,
+    };
+    mesh.patches = vec![
+        patch(WEDGE_FRONT_PATCH, "wedge", vec![[0, 4, 5, 3]]),
+        patch(WEDGE_BACK_PATCH, "wedge", vec![[0, 3, 2, 1]]),
+        patch(PIPE_WALL_PATCH, "wall", vec![[1, 2, 5, 4]]),
+        patch(PIPE_INLET_PATCH, "patch", vec![[0, 1, 4, 0]]),
+        patch(PIPE_OUTLET_PATCH, "patch", vec![[3, 5, 2, 3]]),
+        // The collapsed axis face has no area; naming it keeps blockMesh from warning about
+        // an undefined face. It holds no faces in the mesh.
+        patch(PIPE_AXIS_PATCH, "empty", vec![[0, 3, 3, 0]]),
+    ];
+    mesh.validate()?;
+    Ok(mesh)
+}
+
 /// MSH-02: the radial points of a mesh along the line at angle 0 and z = 0, nearest the
 /// cylinder first — for checking the written mesh's expansion ratio.
 pub fn radial_line(points: &[[f64; 3]], tolerance: f64) -> Vec<f64> {
@@ -380,5 +476,40 @@ mod tests {
             [1.0, 1.0, 0.0],
         ];
         assert_eq!(radial_line(&pts, 1e-9), vec![0.5, 1.0, 2.0]);
+    }
+
+    #[test]
+    fn test_msh_07_wedge_pipe_is_one_block_with_two_wedge_patches() {
+        let w = WedgePipe {
+            radius: 0.5,
+            length: 10.0,
+            angle_deg: 2.0,
+            radial_cells: 20,
+            axial_cells: 100,
+            radial_grading: 1.0,
+        };
+        let mesh = wedge_pipe(&w).unwrap();
+        assert_eq!(mesh.blocks.len(), 1);
+        assert_eq!(mesh.blocks[0].cells, [20, 100, 1]);
+        let wedges: Vec<&str> = mesh
+            .patches
+            .iter()
+            .filter(|p| p.patch_type == "wedge")
+            .map(|p| p.name.as_str())
+            .collect();
+        assert_eq!(wedges, [WEDGE_FRONT_PATCH, WEDGE_BACK_PATCH]);
+        // The wall points sit at plus and minus half the angle about the x-y plane.
+        let [_, y, z] = mesh.vertices[4];
+        assert!((z.atan2(y).to_degrees() - 1.0).abs() < 1e-12);
+        let text = mesh.dict_text();
+        assert!(text.contains("hex (0 4 5 3 0 1 2 3) (20 100 1)"), "{text}");
+        for bad in [0.0, 5.0, -1.0] {
+            let err = wedge_pipe(&WedgePipe {
+                angle_deg: bad,
+                ..w.clone()
+            })
+            .unwrap_err();
+            assert!(err.contains("less than 5 degrees"), "{err}");
+        }
     }
 }
