@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-16T17:25:44Z",
+ "generated": "2026-12-16T21:25:58Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "cc4e66b",
+ "develop_sha": "d79ee0f",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -973,8 +973,8 @@
   "rows": 390,
   "status": {
    "Not started": 207,
-   "In progress": 88,
-   "Passing": 95
+   "In progress": 87,
+   "Passing": 96
   },
   "families": {
    "ADV": {
@@ -5160,6 +5160,36 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 355,
+   "title": "docs: refresh README status (9:25 AM PT)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/355",
+   "created": "2026-12-16T17:25:49Z",
+   "merged": "2026-12-16T17:25:57Z",
+   "closed": "2026-12-16T17:25:57Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 356,
+   "title": "feat(meshing): 2D NACA airfoil O-grid, orion airfoil-grid (MSH-06)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/356",
+   "created": "2026-12-16T17:33:25Z",
+   "merged": "2026-12-16T17:33:33Z",
+   "closed": "2026-12-16T17:33:33Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -7402,7 +7432,7 @@
   "2026-12-13": 84,
   "2026-12-14": 39,
   "2026-12-15": 26,
-  "2026-12-16": 14
+  "2026-12-16": 18
  },
  "annotations": [
   {
@@ -7450,7 +7480,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-16T17:25:38Z"
+   "updated": "2026-12-16T21:25:50Z"
   },
   {
    "title": "Advance ORION roadmap",
