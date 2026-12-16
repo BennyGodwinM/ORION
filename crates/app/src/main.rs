@@ -84,6 +84,34 @@ fn main() {
                 },
             ));
         }
+        Some(Command::OGrid {
+            case,
+            radius,
+            outer_radius,
+            span,
+            sectors,
+            radial_cells,
+            cells_per_sector,
+            span_cells,
+            radial_grading,
+            overwrite,
+        }) => {
+            logging::init();
+            std::process::exit(cli::o_grid(
+                &case,
+                &meshing::block_mesh::OGrid {
+                    radius,
+                    outer_radius,
+                    span,
+                    sectors,
+                    radial_cells,
+                    cells_per_sector,
+                    span_cells,
+                    radial_grading,
+                },
+                overwrite,
+            ));
+        }
         Some(Command::ExportLoads { case, out, loads }) => {
             logging::init();
             std::process::exit(cli::export_loads(&case, &out, &loads));

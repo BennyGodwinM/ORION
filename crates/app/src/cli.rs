@@ -214,6 +214,45 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
     },
+    /// MSH-02: write a structured multi-block O-grid around a cylinder on the z axis as
+    /// CASE/system/blockMeshDict: SECTORS graded hex blocks around the ring, curved (arc)
+    /// edges, patches `cylinder` (wall), `farfield` (patch) and `front`/`back` (empty when
+    /// --span-cells is 1, so the mesh is 2D). Run `blockMesh` in CASE to build it.
+    ///
+    /// stdout gets the file written and `blocks <n> cells <m>`. Exit 0 when written, 1 when an
+    /// input is out of range or a blockMeshDict already exists without --overwrite (stderr
+    /// names the fix; nothing is written), 2 for an invalid invocation.
+    OGrid {
+        /// The case folder (made if missing).
+        case: std::path::PathBuf,
+        /// Cylinder radius, m.
+        #[arg(long)]
+        radius: f64,
+        /// Outer boundary radius, m.
+        #[arg(long)]
+        outer_radius: f64,
+        /// Span along z, m.
+        #[arg(long, default_value_t = 0.1)]
+        span: f64,
+        /// Blocks around the cylinder (3 or more).
+        #[arg(long, default_value_t = 4)]
+        sectors: usize,
+        /// Cells from the cylinder to the outer boundary.
+        #[arg(long, default_value_t = 40)]
+        radial_cells: u32,
+        /// Cells around each block.
+        #[arg(long, default_value_t = 20)]
+        cells_per_sector: u32,
+        /// Cells along z (1 = 2D mesh).
+        #[arg(long, default_value_t = 1)]
+        span_cells: u32,
+        /// Outermost radial cell over the cell at the cylinder.
+        #[arg(long, default_value_t = 10.0)]
+        radial_grading: f64,
+        /// Replace an existing system/blockMeshDict.
+        #[arg(long)]
+        overwrite: bool,
+    },
     /// ADV-27 / MIL-11: export a finished case's surface pressure loads for a structural tool:
     /// OUT gets one row per wall face (`face,patch,x,y,z,ax,ay,az,p,fx,fy,fz`, SI units in the
     /// header comments) and `<stem>-sections.csv` next to it the sectional loads (N equal strips
@@ -720,6 +759,42 @@ pub fn compare(
         comparison.cell_count
     );
     EXIT_SUCCESS
+}
+
+/// MSH-02: `orion o-grid` — see `Command::OGrid`.
+pub fn o_grid(case: &std::path::Path, grid: &meshing::block_mesh::OGrid, overwrite: bool) -> i32 {
+    let mesh = match meshing::block_mesh::o_grid_cylinder(grid) {
+        Ok(m) => m,
+        Err(why) => {
+            eprintln!("Error: {why}");
+            return 1;
+        }
+    };
+    let dict = case.join("system").join("blockMeshDict");
+    if dict.exists() && !overwrite {
+        eprintln!(
+            "Error: the case already has system/blockMeshDict. Give --overwrite to replace it, or choose another case folder."
+        );
+        return 1;
+    }
+    if let Err(e) = std::fs::create_dir_all(case.join("system"))
+        .and_then(|()| std::fs::write(&dict, mesh.dict_text()))
+    {
+        eprintln!(
+            "Error: could not write system/blockMeshDict ({}). Check that the case folder is writable.",
+            e.kind()
+        );
+        return 1;
+    }
+    let cells: u64 = mesh
+        .blocks
+        .iter()
+        .map(|b| b.cells.iter().map(|&c| u64::from(c)).product::<u64>())
+        .sum();
+    println!("system/blockMeshDict");
+    println!("blocks {} cells {cells}", mesh.blocks.len());
+    tracing::info!("o-grid: {} blocks, {cells} cells", mesh.blocks.len());
+    0
 }
 
 /// What `orion average` reads.
