@@ -15,12 +15,12 @@
 schema_version: "1.0"
 owner_repo: BennyGodwinM/ORION
 orion_version: "0.1.0"
-last_updated: "2026-12-14"
+last_updated: "2026-12-16"
 update_cadence: "nightly, midnight US Pacific"
 sources_checked:
-  ORION: "develop @ 6e17674"
-  AVIDES: "main @ 7522fbd (read-only)"
-  ALDER: "main @ d70746b (read-only)"
+  ORION: "develop @ cba21ac"
+  AVIDES: "main @ 9045625 (read-only)"
+  ALDER: "main @ 48fdca2 (read-only)"
   interface-contracts: "not readable from ORION sessions (see ORN-C-012)"
 
 contracts:
@@ -219,6 +219,14 @@ contracts:
     orion_reqs: []
 
 changelog:
+  - date: "2026-12-16"
+    changes:
+      - {action: none, ids: [],
+         why: "Nightly check, no contracts added, removed or changed. ORION's work since the last refresh (OpenFOAM-matching y+, force moment centre and axes, binary field reading, exact plot read-out, multi-block blockMesh O-grid; PRs 339-349) is internal to ORION and no counterpart consumes it. AVIDES's changes since (CCBlade, Nastran/Code_Aster, TiGL STEP, sync settings) state no new need from ORION."}
+      - {action: none, ids: [ORN-C-008, ORN-C-009],
+         why: "Stay complete. ALDER's own tracker (docs/contracts/REQUIREMENTS.md, 2026-12-15) lists them as ORN-1/ORN-2 'in progress' because it read ORION's exporter in source only; ORION's side was run end to end through `alder import orion` in PR 322, so nothing changes here."}
+      - {action: none, ids: [ORN-C-001, ORN-C-002, ORN-C-003, ORN-C-004],
+         why: "Still open, all waiting on AVIDES (geometry frame/units item 6 still blocked on Benny)."}
   - date: "2026-12-15"
     changes:
       - {action: none, ids: [],
