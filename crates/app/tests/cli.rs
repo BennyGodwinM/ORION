@@ -1881,3 +1881,42 @@ fn test_pst_11_compare_identical_runs_gives_zero_everywhere() {
     assert!(!missing.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// MSH-02: `orion o-grid` writes a multi-block O-grid blockMeshDict, reports its blocks and
+/// cells, and refuses to replace an existing one without --overwrite.
+#[test]
+fn test_msh_02_o_grid_writes_block_mesh_dict() {
+    let dir = std::env::temp_dir().join(format!("orion-ogrid-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let run = |extra: &[&str]| {
+        let mut c = Command::cargo_bin("orion").unwrap();
+        c.arg("o-grid")
+            .arg(&dir)
+            .args(["--radius", "0.5", "--outer-radius", "5", "--sectors", "3"])
+            .args(["--radial-cells", "8", "--cells-per-sector", "6"])
+            .args(extra);
+        c.assert()
+    };
+    run(&[])
+        .code(0)
+        .stdout(predicate::str::contains("blocks 3 cells 144"));
+    let dict = std::fs::read_to_string(dir.join("system/blockMeshDict")).unwrap();
+    assert_eq!(dict.matches("hex (").count(), 3, "{dict}");
+    assert_eq!(dict.matches("arc ").count(), 12, "{dict}");
+    assert!(dict.contains("simpleGrading (10.0 1.0 1.0)"), "{dict}");
+    run(&[])
+        .code(1)
+        .stderr(predicate::str::contains("Give --overwrite"));
+    run(&["--overwrite", "--span-cells", "2"])
+        .code(0)
+        .stdout(predicate::str::contains("cells 288"));
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("o-grid")
+        .arg(&dir)
+        .args(["--radius", "0.5", "--outer-radius", "0.1", "--overwrite"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("outer radius must be larger"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
