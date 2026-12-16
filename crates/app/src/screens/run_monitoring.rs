@@ -2303,8 +2303,19 @@ impl RunMonitoring {
         self.render_value_states(ui);
         let plotted = self.plotted_residual_fields();
         let series = self.residual_series.borrow();
+        // MON-11: drag pans, Ctrl+scroll zooms, double-click or this button resets.
+        let reset_residuals = ui
+            .push_id("reset_residual_view", |ui| {
+                ui.button(crate::screens::plot_series::RESET_VIEW_LABEL)
+            })
+            .inner
+            .clicked();
         // MON-02: logarithmic residual axis (log10 drawn, real values labelled).
-        egui_plot::Plot::new("residual_plot")
+        let mut residual_plot = egui_plot::Plot::new("residual_plot");
+        if reset_residuals {
+            residual_plot = residual_plot.reset();
+        }
+        residual_plot
             .height(220.0)
             .y_axis_label("Residual (log scale)")
             .x_axis_label("Iteration")
@@ -2315,7 +2326,13 @@ impl RunMonitoring {
                 crate::screens::plot_series::log_tick_label(mark.value)
             })
             .label_formatter(|name, point| {
-                crate::screens::plot_series::residual_cursor_label(name, point.x, point.y)
+                // MON-11: on a line, the stored residual at that iteration, exactly.
+                match crate::screens::plot_series::nearest_sample(series.full(name), point.x) {
+                    Some(sample) if !name.is_empty() => {
+                        crate::screens::plot_series::exact_cursor_label(name, "Residual", sample)
+                    }
+                    _ => crate::screens::plot_series::residual_cursor_label(name, point.x, point.y),
+                }
             })
             .show(ui, |plot_ui| {
                 for field in &plotted {
@@ -2332,10 +2349,41 @@ impl RunMonitoring {
         if force_coeffs.is_empty() {
             ui.label(FORCE_COEFFS_EMPTY_TEXT);
         }
-        egui_plot::Plot::new("force_coeffs_plot")
+        let reset_coeffs = ui
+            .push_id("reset_force_coeffs_view", |ui| {
+                ui.button(crate::screens::plot_series::RESET_VIEW_LABEL)
+            })
+            .inner
+            .clicked();
+        let coeff_series = |name: &str| -> Vec<[f64; 2]> {
+            let pick: fn(&run_control::force_coeffs::ForceCoeffSample) -> f64 = match name {
+                "Cl" => |s| s.cl,
+                "Cd" => |s| s.cd,
+                "Cm" => |s| s.cm,
+                _ => return Vec::new(),
+            };
+            force_coeffs
+                .iter()
+                .map(|s| [s.iteration as f64, pick(s)])
+                .collect()
+        };
+        let mut coeffs_plot = egui_plot::Plot::new("force_coeffs_plot");
+        if reset_coeffs {
+            coeffs_plot = coeffs_plot.reset();
+        }
+        coeffs_plot
             .height(220.0)
             .y_axis_label("Coefficient")
             .x_axis_label("Iteration")
+            .label_formatter(|name, point| {
+                // MON-11: on a line, the stored coefficient at that iteration, exactly.
+                match crate::screens::plot_series::nearest_sample(&coeff_series(name), point.x) {
+                    Some(sample) => {
+                        crate::screens::plot_series::exact_cursor_label(name, name, sample)
+                    }
+                    None => format!("Iteration {:.0}\nValue {:.4e}", point.x, point.y),
+                }
+            })
             .show(ui, |plot_ui| {
                 for (label, pick) in [
                     (

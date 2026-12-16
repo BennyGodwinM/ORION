@@ -101,6 +101,32 @@ pub fn residual_cursor_label(field: &str, iteration: f64, log_value: f64) -> Str
     }
 }
 
+/// MON-11: the stored sample of `series` (in iteration order) whose iteration is nearest
+/// `at`. The plot draws a decimated, log-scaled copy, so the hovered point is looked up here to
+/// show the value exactly as stored.
+pub fn nearest_sample(series: &[[f64; 2]], at: f64) -> Option<[f64; 2]> {
+    let i = series.partition_point(|p| p[0] < at);
+    [i.checked_sub(1), Some(i)]
+        .into_iter()
+        .flatten()
+        .filter_map(|j| series.get(j))
+        .min_by(|a, b| (a[0] - at).abs().total_cmp(&(b[0] - at).abs()))
+        .copied()
+}
+
+/// MON-11: the hover read-out of a stored sample: the line's name, the iteration and the value
+/// in full (Rust's shortest round-trip form, so it reads back as the stored number).
+pub fn exact_cursor_label(name: &str, quantity: &str, sample: [f64; 2]) -> String {
+    format!(
+        "{name}\nIteration {}\n{quantity} {:e}",
+        sample[0].round() as i64,
+        sample[1]
+    )
+}
+
+/// MON-11: the label of each plot's button that returns it to showing all of its data.
+pub const RESET_VIEW_LABEL: &str = "Reset view";
+
 /// One run's residual series, appended to as samples arrive.
 #[derive(Clone, Debug, Default)]
 pub struct ResidualSeries {
@@ -222,6 +248,34 @@ mod tests {
         assert_eq!(values, vec![-6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0]);
         assert!(log_decade_marks(-300.0, 0.0).len() <= 13);
         assert!(log_decade_marks(f64::NAN, 0.0).is_empty());
+    }
+
+    #[test]
+    /// MON-11.1: 100 points of a 10,000-sample series, hovered anywhere within half an
+    /// iteration of a sample, read back exactly the stored value at that iteration.
+    fn test_mon_11_cursor_reads_back_100_stored_values_exactly() {
+        let series: Vec<[f64; 2]> = (1..=10_000)
+            .map(|i| {
+                [
+                    i as f64,
+                    1.0e-3 * (-(i as f64) / 1234.5).exp() * (1.0 + 0.1 * (i as f64).sin()),
+                ]
+            })
+            .collect();
+        for k in 0..100 {
+            let stored = series[k * 97 + 13];
+            for offset in [-0.49, 0.0, 0.3] {
+                let hit = nearest_sample(&series, stored[0] + offset).unwrap();
+                assert_eq!(hit, stored);
+                let label = exact_cursor_label("p", "Residual", hit);
+                let shown: f64 = label.rsplit(' ').next().unwrap().parse().unwrap();
+                assert_eq!(shown, stored[1], "{label}");
+                assert!(label.starts_with(&format!("p\nIteration {}\n", stored[0] as i64)));
+            }
+        }
+        assert_eq!(nearest_sample(&[], 3.0), None);
+        assert_eq!(nearest_sample(&series, -5.0), Some(series[0]));
+        assert_eq!(nearest_sample(&series, 1e9), Some(series[9_999]));
     }
 
     #[test]
