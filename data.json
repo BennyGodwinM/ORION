@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-16T01:25:46Z",
+ "generated": "2026-12-16T05:25:56Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "eda8902",
+ "develop_sha": "6632e3e",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -5025,6 +5025,36 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 346,
+   "title": "docs: refresh README status and features (5:25 PM PT)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/346",
+   "created": "2026-12-16T01:25:59Z",
+   "merged": "2026-12-16T01:26:03Z",
+   "closed": "2026-12-16T01:26:03Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 347,
+   "title": "feat(run-monitoring): plot cursor reads the exact stored value (MON-11)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/347",
+   "created": "2026-12-16T01:32:55Z",
+   "merged": "2026-12-16T01:33:00Z",
+   "closed": "2026-12-16T01:33:00Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -7266,7 +7296,8 @@
  "commits": {
   "2026-12-13": 84,
   "2026-12-14": 39,
-  "2026-12-15": 22
+  "2026-12-15": 24,
+  "2026-12-16": 2
  },
  "annotations": [
   {
@@ -7314,7 +7345,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-16T01:25:39Z"
+   "updated": "2026-12-16T05:25:49Z"
   },
   {
    "title": "Advance ORION roadmap",
