@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-16T13:25:52Z",
+ "generated": "2026-12-16T17:25:44Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "f274644",
+ "develop_sha": "cc4e66b",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 208,
+   "Not started": 207,
    "In progress": 88,
-   "Passing": 94
+   "Passing": 95
   },
   "families": {
    "ADV": {
@@ -5130,6 +5130,36 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 353,
+   "title": "docs: refresh README status (5:25 AM PT)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/353",
+   "created": "2026-12-16T13:26:04Z",
+   "merged": "2026-12-16T13:26:11Z",
+   "closed": "2026-12-16T13:26:11Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 354,
+   "title": "feat(meshing): axisymmetric wedge pipe mesh, orion wedge-pipe (MSH-07)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/354",
+   "created": "2026-12-16T13:35:30Z",
+   "merged": "2026-12-16T13:35:38Z",
+   "closed": "2026-12-16T13:35:38Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -7372,7 +7402,7 @@
   "2026-12-13": 84,
   "2026-12-14": 39,
   "2026-12-15": 26,
-  "2026-12-16": 10
+  "2026-12-16": 14
  },
  "annotations": [
   {
@@ -7420,7 +7450,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-16T13:25:44Z"
+   "updated": "2026-12-16T17:25:38Z"
   },
   {
    "title": "Advance ORION roadmap",
