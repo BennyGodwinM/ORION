@@ -184,6 +184,8 @@ fn sections(state: &ProjectState) -> Vec<(String, Section)> {
     out.push(scalar("Castellated mesh", on_off(s.stages.castellated)));
     out.push(scalar("Snap to surface", on_off(s.stages.snap)));
     out.push(scalar("Add boundary layers", on_off(s.stages.add_layers)));
+    // MSH-04: the polyDualMesh switch.
+    out.push(scalar("Polyhedral cells", on_off(s.polyhedral)));
     let l = &s.layers;
     out.push(scalar("Layers", l.n_surface_layers.to_string()));
     out.push(scalar("Layer expansion ratio", number(l.expansion_ratio)));

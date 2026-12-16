@@ -146,6 +146,8 @@ fn test_issue_118_e6505f1_project_loads_with_every_field_intact() {
     assert_eq!(m.mesh_settings.legacy_levels(), Some((2, 4)));
     assert_eq!(m.mesh_settings.base_cell_size, None);
     assert!(m.mesh_settings.surface_levels.is_empty());
+    // MSH-04: a project saved before the polyhedral switch existed loads with it off.
+    assert!(!m.mesh_settings.polyhedral);
     assert_eq!(m.material_point, [0.25, 0.5, 0.0]);
     assert_eq!(m.num_cores, Some(3));
     assert_eq!(m.disk_stamp, None);
