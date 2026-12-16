@@ -844,6 +844,8 @@ impl ResolutionPanel {
             feature_angle_deg: None,
             // MSH-03: kept by the Mesh Workspace (`render_stage_settings`), set by its callers.
             stages: Default::default(),
+            // MSH-04: kept by the Mesh Workspace (`render_stage_settings`), set by its callers.
+            polyhedral: false,
             legacy_level_min: None,
             legacy_level_max: None,
         })

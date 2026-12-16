@@ -13,7 +13,9 @@ use meshing::case_writer::{LengthUnit, MeshSettings};
 use meshing::layer_coverage::LayerCoverage;
 use meshing::poly_topology::{CellHighlight, PolyTopology};
 use meshing::quality_parser::QualityCheck;
-use meshing::runner::{run_mesh_sequence_with_kill, FailureCause, MeshRunOutcome, MeshStage};
+use meshing::runner::{
+    run_mesh_sequence_with_options, FailureCause, MeshRunOptions, MeshRunOutcome, MeshStage,
+};
 use meshing::suggested_fix::SuggestedFix;
 use meshing::yplus::{self, YPlusInputs};
 use std::path::PathBuf;
@@ -22,6 +24,11 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 use wsl2_bridge::{Backend, OpenFoamInstallation};
 
+/// MSH-04: the Mesh Workspace switch that converts the finished mesh to polyhedral cells.
+pub const POLYHEDRAL_LABEL: &str = "Convert to polyhedral cells (polyDualMesh)";
+/// MSH-04: shown under the switch while it is on.
+pub const POLYHEDRAL_NOTE: &str =
+    "After meshing, polyDualMesh replaces the cells with polyhedra; checkMesh then checks them.";
 /// Label of the Mesh Workspace's log action on a failure banner.
 pub const VIEW_LOG_LABEL: &str = "View log";
 /// Label of the Error state's way back: starts a new mesh run with the current settings.
@@ -401,6 +408,7 @@ impl MeshWorkspace {
         };
         settings.feature_angle_deg = self.mesh_settings.feature_angle_deg;
         settings.stages = self.mesh_settings.stages;
+        settings.polyhedral = self.mesh_settings.polyhedral;
         if let Some(patch) = meshing::case_writer::patch_outside_domain(mesh, patches, domain) {
             self.error = Some(ErrorBanner::new(
                 format!(
@@ -521,15 +529,17 @@ impl MeshWorkspace {
         let case_dir = self.case_dir.clone();
         self.installation = Some(installation.clone());
         let run_installation = installation.clone();
+        let polyhedral = self.mesh_settings.polyhedral;
 
         let (tx, rx) = mpsc::channel();
         self.mesh_thread = Some(std::thread::spawn(move || {
             let mut backend = make_backend();
-            let mut outcome = run_mesh_sequence_with_kill(
+            let mut outcome = run_mesh_sequence_with_options(
                 &mut *backend,
                 &run_installation,
                 &case_dir,
                 num_cores,
+                MeshRunOptions { polyhedral },
                 &cancelled,
                 &kill_now,
                 &|stage| {
@@ -1389,6 +1399,7 @@ impl MeshWorkspace {
             .map(|mut settings| {
                 settings.feature_angle_deg = self.mesh_settings.feature_angle_deg;
                 settings.stages = self.mesh_settings.stages;
+                settings.polyhedral = self.mesh_settings.polyhedral;
                 settings
             })
             .unwrap_or_else(|_| self.mesh_settings.clone())
@@ -1449,6 +1460,11 @@ impl MeshWorkspace {
         }
         if !stages.castellated {
             ui.weak("Only the blockMesh background mesh is made.");
+        }
+        // MSH-04: polyDualMesh after meshing, before the quality check.
+        ui.checkbox(&mut self.mesh_settings.polyhedral, POLYHEDRAL_LABEL);
+        if self.mesh_settings.polyhedral {
+            ui.weak(POLYHEDRAL_NOTE);
         }
     }
 
@@ -2294,6 +2310,46 @@ pub(crate) mod tests {
         let mut reopened = MeshWorkspace::default();
         reopened.restore_settings(&saved);
         assert_eq!(reopened.mesh_settings.feature_angle(), 45.0);
+    }
+
+    /// MSH-04: the stage settings show the polyhedral switch (off by default, and off for a
+    /// project saved before it existed), its note only while on, and a save keeps it.
+    #[test]
+    fn test_msh_04_polyhedral_switch_is_shown_saved_and_restored() {
+        let texts_of = |screen: &mut MeshWorkspace| {
+            let ctx = egui::Context::default();
+            let output = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| screen.render_stage_settings(ui));
+            });
+            output
+                .shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut screen = MeshWorkspace::default();
+        assert!(!screen.mesh_settings.polyhedral);
+        let texts = texts_of(&mut screen);
+        assert!(texts.iter().any(|t| t == POLYHEDRAL_LABEL), "{texts:?}");
+        assert!(!texts.iter().any(|t| t == POLYHEDRAL_NOTE), "{texts:?}");
+
+        screen.mesh_settings.polyhedral = true;
+        let texts = texts_of(&mut screen);
+        assert!(texts.iter().any(|t| t == POLYHEDRAL_NOTE), "{texts:?}");
+        let saved = screen.settings_for_save();
+        assert!(saved.polyhedral);
+        let mut reopened = MeshWorkspace::default();
+        reopened.restore_settings(&saved);
+        assert!(reopened.mesh_settings.polyhedral);
+
+        let old: MeshSettings = serde_json::from_str("{}").unwrap();
+        assert!(
+            !old.polyhedral,
+            "an older project loads with the switch off"
+        );
     }
 
     /// MSH-13: the y-plus calculator's result is one click from the boundary layers: "Use as

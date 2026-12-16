@@ -217,6 +217,10 @@ pub struct MeshSettings {
     /// a project saved before the switches existed loads as.
     #[serde(default)]
     pub stages: SnappyStages,
+    /// MSH-04: after meshing, convert the cells to polyhedra with `polyDualMesh` (off by
+    /// default, which is also what an older project loads as).
+    #[serde(default)]
+    pub polyhedral: bool,
     /// Project files written before issue #55 held one level pair for every surface. Read so
     /// the Mesh Workspace can carry those user-set levels over to each patch
     /// (`MeshSettings::legacy_levels`); never written again.

@@ -154,6 +154,8 @@ pub enum MeshStage {
     /// TOR-02-beIdTso: merges the parallel run's per-processor mesh back into one mesh at the
     /// case root, before `checkMesh` runs against it.
     ReconstructParMesh,
+    /// MSH-04: converts the finished mesh to polyhedral cells, before `checkMesh` checks it.
+    PolyDualMesh,
     CheckMesh,
 }
 
@@ -164,6 +166,7 @@ impl MeshStage {
             MeshStage::DecomposePar => "decomposePar",
             MeshStage::SnappyHexMesh => "snappyHexMesh",
             MeshStage::ReconstructParMesh => "reconstructParMesh",
+            MeshStage::PolyDualMesh => "polyDualMesh",
             MeshStage::CheckMesh => "checkMesh",
         }
     }
@@ -399,6 +402,43 @@ pub fn run_mesh_sequence_with_kill(
         case_dir,
         num_cores,
         SequenceMode::Full,
+        MeshRunOptions::default(),
+        cancelled,
+        kill_now,
+        on_stage,
+    )
+}
+
+/// MSH-04: `polyDualMesh`'s feature angle, degrees: edges whose faces meet more sharply stay
+/// as edges of the dual (polyhedral) mesh. 80 is the value OpenFOAM's own examples use.
+pub const POLY_DUAL_FEATURE_ANGLE_DEG: u32 = 80;
+
+/// Optional stages of a full mesh run.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MeshRunOptions {
+    /// MSH-04: run `polyDualMesh` on the finished mesh before `checkMesh`.
+    pub polyhedral: bool,
+}
+
+/// `run_mesh_sequence_with_kill` with optional stages (MSH-04: `polyDualMesh`).
+#[allow(clippy::too_many_arguments)]
+pub fn run_mesh_sequence_with_options(
+    backend: &mut (impl Backend + ?Sized),
+    installation: &OpenFoamInstallation,
+    case_dir: &Path,
+    num_cores: u32,
+    options: MeshRunOptions,
+    cancelled: &AtomicBool,
+    kill_now: &AtomicBool,
+    on_stage: &dyn Fn(MeshStage),
+) -> MeshRunOutcome {
+    run_sequence(
+        backend,
+        installation,
+        case_dir,
+        num_cores,
+        SequenceMode::Full,
+        options,
         cancelled,
         kill_now,
         on_stage,
@@ -434,6 +474,7 @@ pub fn run_check_only_sequence(
         case_dir,
         1,
         SequenceMode::CheckOnly,
+        MeshRunOptions::default(),
         cancelled,
         kill_now,
         on_stage,
@@ -467,6 +508,7 @@ pub fn run_block_mesh_sequence(
         case_dir,
         1,
         SequenceMode::BlockMeshOnly,
+        MeshRunOptions::default(),
         cancelled,
         &AtomicBool::new(false),
         &|_| {},
@@ -480,6 +522,7 @@ fn run_sequence(
     case_dir: &Path,
     num_cores: u32,
     mode: SequenceMode,
+    options: MeshRunOptions,
     cancelled: &AtomicBool,
     kill_now: &AtomicBool,
     on_stage: &dyn Fn(MeshStage),
@@ -552,18 +595,18 @@ fn run_sequence(
     let mut log_text = String::new();
     let mut checks = Vec::new();
 
-    let stages: &[MeshStage] = if check_only {
-        &[MeshStage::CheckMesh]
+    let mut stages: Vec<MeshStage> = if check_only {
+        vec![MeshStage::CheckMesh]
     } else if block_mesh_only {
-        &[MeshStage::BlockMesh, MeshStage::CheckMesh]
+        vec![MeshStage::BlockMesh, MeshStage::CheckMesh]
     } else if serial {
-        &[
+        vec![
             MeshStage::BlockMesh,
             MeshStage::SnappyHexMesh,
             MeshStage::CheckMesh,
         ]
     } else {
-        &[
+        vec![
             MeshStage::BlockMesh,
             MeshStage::DecomposePar,
             MeshStage::SnappyHexMesh,
@@ -571,8 +614,12 @@ fn run_sequence(
             MeshStage::CheckMesh,
         ]
     };
+    // MSH-04: the dual mesh replaces the finished mesh, and checkMesh then checks it.
+    if options.polyhedral && !check_only {
+        stages.insert(stages.len() - 1, MeshStage::PolyDualMesh);
+    }
 
-    for &stage in stages {
+    for stage in stages {
         on_stage(stage);
         log_text.push_str(&format!("=== {} ===\n", stage.program()));
 
@@ -624,6 +671,18 @@ fn run_sequence(
                 "checkMesh",
                 &[
                     "-allGeometry".to_string(),
+                    "-case".to_string(),
+                    case_dir_arg.clone(),
+                ],
+            ),
+            // `-overwrite`: the dual mesh replaces constant/polyMesh instead of being written
+            // as a new time folder.
+            MeshStage::PolyDualMesh => backend.start(
+                distribution,
+                "polyDualMesh",
+                &[
+                    POLY_DUAL_FEATURE_ANGLE_DEG.to_string(),
+                    "-overwrite".to_string(),
                     "-case".to_string(),
                     case_dir_arg.clone(),
                 ],
@@ -817,6 +876,43 @@ mod tests {
             "{}",
             outcome.log_text
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MSH-04: with the polyhedral option, `polyDualMesh <angle> -overwrite` runs on the
+    /// finished mesh, right before `checkMesh`; without it, it never runs.
+    #[test]
+    fn test_msh_04_polyhedral_option_runs_poly_dual_mesh_before_check_mesh() {
+        let dir = unique_case_dir("poly-dual");
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        for polyhedral in [true, false] {
+            let mut backend = StubBackend::new().with_exit_code(0);
+            let outcome = run_mesh_sequence_with_options(
+                &mut backend,
+                &v2406(),
+                &dir,
+                1,
+                MeshRunOptions { polyhedral },
+                &AtomicBool::new(false),
+                &AtomicBool::new(false),
+                &|_| {},
+            );
+            assert_eq!(outcome.stage_failed, None);
+            let programs: Vec<&str> = backend
+                .programs_started
+                .iter()
+                .map(|(p, _)| p.as_str())
+                .collect();
+            if polyhedral {
+                assert_eq!(
+                    programs,
+                    ["blockMesh", "snappyHexMesh", "polyDualMesh", "checkMesh"]
+                );
+                assert_eq!(backend.programs_started[2].1[..2], ["80", "-overwrite"]);
+            } else {
+                assert_eq!(programs, ["blockMesh", "snappyHexMesh", "checkMesh"]);
+            }
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
