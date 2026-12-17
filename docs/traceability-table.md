@@ -168,10 +168,10 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case              | Status      |
 |--------|-----|-----|------|-----------------------------|-------------|
-| MSH-09 | P0  | 2   | S    | Wing surface at level 5     | In progress |
-| MSH-10 | P0  | 2   | S    | Box and sphere zones        | In progress |
+| MSH-09 | P0  | 2   | S    | Wing surface at level 5     | Passing     |
+| MSH-10 | P0  | 2   | S    | Box and sphere zones        | Passing     |
 | MSH-11 | P0  | 5   | S    | Three zones, size histogram | In progress |
-| MSH-12 | P0  | 5   | S    | Distance shells on airfoil  | In progress |
+| MSH-12 | P0  | 5   | S    | Distance shells on airfoil  | Passing     |
 | MSH-13 | P0  | 2   | V    | Flat plate y-plus           | In progress |
 | MSH-14 | P0  | 2   | G    | motorBike layer log         | Passing     |
 | MSH-15 | P1  | 5   | V    | Bow-shock case              | Not started |
