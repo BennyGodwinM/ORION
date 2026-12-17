@@ -176,7 +176,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-14 | P0  | 2   | G    | motorBike layer log         | Passing     |
 | MSH-15 | P1  | 5   | V    | Bow-shock case              | Not started |
 | MSH-16 | P1  | 5   | S    | 1,000-step cell-limit test  | Passing     |
-| MSH-17 | P2  | 5   | S    | Remesh from previous result | Not started |
+| MSH-17 | P2  | 5   | S    | Remesh from previous result | In progress |
 | MSH-18 | P0  | 2   | U    | 5 reference geometries      | In progress |
 
 ### 3.4 Solver-Aware Guidance (MSH-19 to MSH-25)

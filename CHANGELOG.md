@@ -17,6 +17,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MSH-17 (engine): `meshing::remesh` refines the mesh between two runs from the first run's
+  result. It reads the gradient magnitude of a field (`postProcess`), picks the top fraction of
+  cells with `topoSet` (`fieldToCell`), copies the case and splits those cells with
+  `refineMesh`, and maps the solution with `mapFields -consistent`; `restart_checks` and
+  `initial_over_final` compare the second run's first initial residuals with the first run's
+  last final ones. Real v2406 test (`crates/meshing/tests/real_remesh.rs`): 100 cells to 160,
+  `checkMesh` OK, and the second run settles to 1e-8, but its first residuals (3.7e-1) are
+  about 1e6 times the first run's last final residuals (4e-8), so the "below 10 times"
+  check (MSH-17.1) is not met: the mapped solution is piecewise constant in each split cell and
+  `mapFields` does not map the flux `phi`. MSH-17 stays In progress; there is no screen for it
+  yet.
 - FAA-05: an opt-in test (`crates/case-writer/tests/real_faa05_pitzdaily.rs`) writes a real
   blockMesh'd OpenFOAM v2406 pitzDaily case through ORION's case writer ten times; all ten
   trees are byte-identical (same SHA-256 hashes). Running `simpleFoam` on two of them gives
