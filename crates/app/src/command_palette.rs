@@ -456,6 +456,38 @@ mod tests {
         assert_eq!(search("").len(), COMMANDS.len());
     }
 
+    /// UIX-13: a command search finds the right command for 20 sample words (what a user would
+    /// type, not whole names): the command is among the top 3 results.
+    #[test]
+    fn test_uix_13_twenty_sample_words_find_their_command() {
+        let samples: [(&str, CommandId); 20] = [
+            ("open", CommandId::OpenProject),
+            ("save", CommandId::Save),
+            ("undo", CommandId::Undo),
+            ("redo", CommandId::Redo),
+            ("quit", CommandId::Quit),
+            ("shortcuts", CommandId::Shortcuts),
+            ("theme", CommandId::Theme),
+            ("export case", CommandId::ExportCase),
+            ("report", CommandId::ExportReport),
+            ("repair", CommandId::RepairOpenEdges),
+            ("refinement", CommandId::AddRefinementBox),
+            ("check mesh", CommandId::CheckMeshOnly),
+            ("mesh log", CommandId::OpenMeshLog),
+            ("solver", CommandId::Run),
+            ("stop", CommandId::Stop),
+            ("layout", CommandId::ResetLayout),
+            ("about", CommandId::About),
+            ("zoom fit", CommandId::ZoomToFit),
+            ("dark", CommandId::UseDarkTheme),
+            ("import", CommandId::ImportGeometry),
+        ];
+        for (word, expected) in samples {
+            let top: Vec<CommandId> = search(word).iter().take(3).map(|c| c.id).collect();
+            assert!(top.contains(&expected), "'{word}' found {top:?}");
+        }
+    }
+
     #[test]
     fn test_uix_28_names_are_unique_and_short_and_grouped() {
         for (i, a) in COMMANDS.iter().enumerate() {
