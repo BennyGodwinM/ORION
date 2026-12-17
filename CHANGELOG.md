@@ -17,6 +17,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MSH-44: every mesh of a convergence study records its mesh version (a SHA-256 over the
+  mesh's points, faces, owner and neighbour files) when its run starts. After the project is
+  reopened the study shows all three meshes, each with its version and whether the mesh on disk
+  still matches ("Matches", "Missing", "Changed since the run"), and all its results. A missing
+  or changed mesh is named above the results with the fix (start a new study). Studies saved
+  before this show "Not recorded".
 - MIL-08: `orion study-derivatives <study> --out <file> --sweep alpha|beta|<control>` writes the
   static stability and control derivatives of a finished study (CX, CY, CZ, Cl, Cm, Cn, and CL in
   the lift axis, against the swept parameter, per degree and per radian) in the stability and
