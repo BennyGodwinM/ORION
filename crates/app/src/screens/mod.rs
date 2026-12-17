@@ -31,3 +31,4 @@ pub mod study_matrix;
 pub mod study_parameters;
 pub mod study_results;
 pub mod study_validation;
+pub mod surface_averages;

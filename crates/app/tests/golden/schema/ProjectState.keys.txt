@@ -24,6 +24,7 @@ case_setup.wizard.function_objects.field_min_max: bool
 case_setup.wizard.function_objects.probe_locations_text: string
 case_setup.wizard.function_objects.probes: bool
 case_setup.wizard.function_objects.residuals: bool
+case_setup.wizard.function_objects.surface_averages: bool
 case_setup.wizard.function_objects.surface_sampling: bool
 case_setup.wizard.inlet_velocity_text: string
 case_setup.wizard.kinematic_viscosity_text: string
