@@ -17,6 +17,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MON-07: a "Field minimum and maximum" choice in Case Setup's function objects writes a
+  `fieldMinMax` function object for p, U and the turbulence fields, and the Run & Monitoring
+  field-range plot shows the minimum and maximum of every one of them each iteration (not only
+  fields the solver had to bound). Checked against a real OpenFOAM v2406 pitzDaily run.
 - MSH-30: an "Apply blade preset" button under Surface refinement gives each surface named like
   a rotor blade (blade, rotor, propeller, fan, impeller or turbine) levels 4 to 5 and each tip
   (also named "tip") levels 5 to 6; other surfaces stay as they were. The levels appear per

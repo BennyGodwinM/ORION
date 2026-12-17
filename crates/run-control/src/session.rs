@@ -222,6 +222,8 @@ pub struct RunSession {
     samples: Vec<ResidualSample>,
     force_coeff_samples: Vec<ForceCoeffSample>,
     force_coeffs_tail: ForceCoeffsTail,
+    /// MON-07: the `fieldMinMax` output's tail.
+    field_min_max_tail: crate::field_min_max::FieldMinMaxTail,
     /// REL-15: a resumed run's last carried-over force-coefficient iteration; newer samples only.
     force_coeff_floor: Option<u32>,
     /// REL-15: a resumed run's last carried-over residual iteration; newer samples only.
@@ -1067,6 +1069,7 @@ impl RunSession {
         }
         // Before anything runs: the coefficient files an earlier run left behind.
         let force_coeffs_tail = ForceCoeffsTail::ignoring_existing(case_dir);
+        let field_min_max_tail = crate::field_min_max::FieldMinMaxTail::ignoring_existing(case_dir);
         let num_cores = num_cores.max(1);
         let distribution = installation.distribution.as_str();
         let solver = installation.version.solver_command();
@@ -1241,6 +1244,7 @@ impl RunSession {
         session.archive_note = archive_note;
         session.log_text = log_text;
         session.force_coeffs_tail = force_coeffs_tail;
+        session.field_min_max_tail = field_min_max_tail;
         Ok(session)
     }
 
@@ -1345,6 +1349,7 @@ impl RunSession {
             samples: Vec::new(),
             force_coeff_samples: Vec::new(),
             force_coeffs_tail: ForceCoeffsTail::default(),
+            field_min_max_tail: crate::field_min_max::FieldMinMaxTail::default(),
             force_coeff_floor: None,
             residual_floor: None,
             log_text: String::new(),
@@ -1431,6 +1436,20 @@ impl RunSession {
         }
     }
 
+    /// MON-07: reads the rows `fieldMinMax` wrote since the last poll into the field-range
+    /// series; `true` when there were any.
+    fn poll_field_min_max(&mut self) -> bool {
+        let (rows, reset) = match self.field_min_max_tail.poll(&self.case_dir) {
+            crate::field_min_max::RangeUpdate::Appended(rows) => (rows, false),
+            crate::field_min_max::RangeUpdate::Reset(rows) => (rows, true),
+        };
+        if rows.is_empty() && !reset {
+            return false;
+        }
+        self.quantities.add_field_ranges(&rows, reset);
+        true
+    }
+
     /// TOR-04-vLvHbD1: checks the monitored-quantity convergence criterion, if one is set, and
     /// stops the run with it if its window has filled and its spread has fallen under
     /// tolerance. Checked ahead of (and independent of) the residual-based criterion, so it can
@@ -1490,6 +1509,7 @@ impl RunSession {
         self.check_residual_format();
         self.add_samples(finished);
         self.poll_force_coeffs();
+        self.poll_field_min_max();
         let exited = match self.backend.try_wait() {
             Some(Ok(0)) => true,
             Some(Ok(code)) => {
@@ -1911,6 +1931,7 @@ impl RunSession {
         let diverging = self.check_divergence(&finished);
         self.add_samples(finished);
         progressed |= self.poll_force_coeffs();
+        progressed |= self.poll_field_min_max();
         if diverging || self.check_wall_time() || self.check_memory_limit() {
             return RunEvent::Progress;
         }
@@ -4501,6 +4522,40 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         assert_eq!(last.cl, 0.031);
         assert_eq!(last.cm, 0.012);
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MON-07: a fieldMinMax file written to the case directory is tailed into the field-range
+    /// series, and an earlier run's file (already there at the start) is not read.
+    #[test]
+    fn test_field_min_max_file_is_tailed_into_the_field_range_series() {
+        let dir = unique_dir("field-min-max");
+        let post = dir.join("postProcessing/fieldMinMax1/0");
+        std::fs::create_dir_all(&post).unwrap();
+        let file = post.join("fieldMinMax.dat");
+        std::fs::write(&file, "# Time field min max\n1 p -9 9\n").unwrap();
+
+        let backend = StubBackend::new().with_keeps_running();
+        let mut session =
+            RunSession::start(&v2406(), &dir, Box::new(backend), 1).expect("should start");
+        session.poll();
+        assert!(
+            session.log_quantities().get("max p").is_none(),
+            "an earlier run's file is not read"
+        );
+
+        std::fs::write(
+            &file,
+            "# Time field min max\n1 p -9 9\n2 p -1 2\n3 p -0.5 1\n",
+        )
+        .unwrap();
+        // Until a file is found the tree is searched only every few polls.
+        for _ in 0..crate::field_min_max::FieldMinMaxTail::SEARCH_EVERY_POLLS {
+            session.poll();
+        }
+        let q = session.log_quantities();
+        assert_eq!(q["max p"], vec![[1.0, 9.0], [2.0, 2.0], [3.0, 1.0]]);
+        assert_eq!(q["min p"].len(), 3);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

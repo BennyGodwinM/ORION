@@ -670,15 +670,18 @@ pub struct FunctionObjectChoices {
     pub field_average: bool,
     /// p and U on the Wall patches, as VTK surfaces, at every write time.
     pub surface_sampling: bool,
+    /// MON-07: the minimum and maximum of p, U and the turbulence fields, every iteration.
+    pub field_min_max: bool,
 }
 
 /// PHY-21: the change-history names of the function-object choices, with how each is read
 /// and set.
-pub const FUNCTION_OBJECT_FIELDS: [&str; 4] = [
+pub const FUNCTION_OBJECT_FIELDS: [&str; 5] = [
     "Function object: probes",
     "Function object: residuals",
     "Function object: field averaging",
     "Function object: surface sampling",
+    "Function object: field minimum and maximum",
 ];
 
 impl FunctionObjectChoices {
@@ -687,7 +690,8 @@ impl FunctionObjectChoices {
             0 => &mut self.probes,
             1 => &mut self.residuals,
             2 => &mut self.field_average,
-            _ => &mut self.surface_sampling,
+            3 => &mut self.surface_sampling,
+            _ => &mut self.field_min_max,
         }
     }
 
@@ -696,7 +700,8 @@ impl FunctionObjectChoices {
             0 => self.probes,
             1 => self.residuals,
             2 => self.field_average,
-            _ => self.surface_sampling,
+            3 => self.surface_sampling,
+            _ => self.field_min_max,
         }
     }
 }
@@ -1423,6 +1428,13 @@ impl WizardState {
                 .map(|f| f.to_string())
                 .collect()
         });
+        let min_max_fields = choices.field_min_max.then(|| {
+            ["p", "U"]
+                .iter()
+                .chain(self.schemes.turbulence_model.transported_fields())
+                .map(|f| f.to_string())
+                .collect()
+        });
         let surface_patches = if choices.surface_sampling {
             let walls: Vec<String> = self
                 .patch_roles
@@ -1450,6 +1462,7 @@ impl WizardState {
             residual_fields,
             field_average: choices.field_average,
             surface_patches,
+            min_max_fields,
         })
     }
 
