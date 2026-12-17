@@ -485,6 +485,11 @@ pub enum Command {
         /// The power-law flow behaviour index n.
         #[arg(long, value_name = "N", requires = "power_law_consistency")]
         power_law_index: Option<f64>,
+        /// ADV-39: a fully developed inlet profile as a mapped condition: the inlet copies the
+        /// velocity (at the mean velocity) and the turbulence of the section at 90 percent of the
+        /// pipe length. Needs a pipe of at least 4 diameters.
+        #[arg(long)]
+        developed_inlet: bool,
     },
     /// ADV-37: write a 90 degree pipe bend with straight pipes before and after it (an O-grid
     /// `blockMesh` case, `docs/pipe-flow.md`) into CASE, for turbulent water or air flow; prints
@@ -977,6 +982,7 @@ pub fn bend_case(
             diameter_m: diameter,
             length_m: inlet_length + outlet_length,
             roughness_m: 0.0,
+            developed_inlet: false,
             fluid,
             drive: PipeDrive::FlowRate(flow_rate),
         },
@@ -1049,6 +1055,7 @@ pub fn pipe_case(
     viscosity: Option<f64>,
     roughness: f64,
     power_law: Option<(f64, f64)>,
+    developed_inlet: bool,
 ) -> i32 {
     use case_writer::pipe::{Fluid, PipeDrive, PipeSpec};
     let fluid = match (fluid, density, viscosity) {
@@ -1083,6 +1090,7 @@ pub fn pipe_case(
         diameter_m: diameter,
         length_m: length,
         roughness_m: roughness,
+        developed_inlet,
         fluid,
         drive,
     };
@@ -2543,6 +2551,7 @@ mod tests {
             None,
             0.0,
             None,
+            false,
         );
         assert_eq!(ok, EXIT_SUCCESS);
         // A power-law fluid (ADV-38) at a laminar flow rate.
@@ -2559,6 +2568,7 @@ mod tests {
             None,
             0.0,
             Some((0.5, 0.6)),
+            false,
         );
         assert_eq!(code, EXIT_SUCCESS);
         let transport = std::fs::read_to_string(pl.join("constant/transportProperties")).unwrap();
@@ -2568,7 +2578,19 @@ mod tests {
         assert!(dir.join("0/U").is_file());
         let bad = std::env::temp_dir().join(format!("orion-pipe-cli-bad-{}", std::process::id()));
         assert_eq!(
-            pipe_case(&bad, 0.0, 5.0, Some(q), None, None, None, None, 0.0, None),
+            pipe_case(
+                &bad,
+                0.0,
+                5.0,
+                Some(q),
+                None,
+                None,
+                None,
+                None,
+                0.0,
+                None,
+                false
+            ),
             EXIT_OPERATIONAL_FAILURE
         );
         assert_eq!(
@@ -2582,12 +2604,13 @@ mod tests {
                 None,
                 None,
                 0.0,
-                None
+                None,
+                false
             ),
             EXIT_INVALID_INVOCATION
         );
         assert_eq!(
-            pipe_case(&bad, 0.05, 5.0, None, None, None, None, None, 0.0, None),
+            pipe_case(&bad, 0.05, 5.0, None, None, None, None, None, 0.0, None, false),
             EXIT_INVALID_INVOCATION
         );
         assert!(!bad.exists());

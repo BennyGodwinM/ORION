@@ -113,7 +113,16 @@ pub struct PipeSpec {
     pub roughness_m: f64,
     pub fluid: Fluid,
     pub drive: PipeDrive,
+    /// ADV-39: a fully developed inlet as a mapped condition. The inlet takes its velocity (set
+    /// to the mean velocity) and its turbulence from the section at [`MAPPED_FRACTION`] of the
+    /// pipe length, so the inlet profile is the pipe's own developed profile and no entrance
+    /// length is needed.
+    #[serde(default)]
+    pub developed_inlet: bool,
 }
+
+/// Where a developed (mapped) inlet takes its profile from, as a fraction of the pipe length.
+pub const MAPPED_FRACTION: f64 = 0.9;
 
 /// The Darcy friction factor of the Moody chart: `64 / Re` below 2300, Colebrook-White from 2300
 /// up (between 2300 and 4000 the flow is transitional and the turbulent value is the upper
@@ -183,6 +192,14 @@ impl PipeSpec {
         if self.diameter_m > 0.0 && self.length_m > 0.0 && self.length_m < self.diameter_m {
             out.push(
                 "The pipe is shorter than its diameter. Enter a length of at least 1 diameter."
+                    .into(),
+            );
+        }
+        if self.developed_inlet && self.diameter_m > 0.0 && self.length_m < 4.0 * self.diameter_m {
+            out.push(
+                "A developed inlet needs a pipe of at least 4 diameters, so that the section it \
+                 copies is well inside the pipe. Enter a longer pipe or turn the developed inlet \
+                 off."
                     .into(),
             );
         }
@@ -401,8 +418,16 @@ pub fn block_mesh_dict(spec: &PipeSpec) -> String {
     let a = WEDGE_HALF_ANGLE_DEG.to_radians();
     let (yc, zs) = (r * a.cos(), r * a.sin());
     let l = spec.length_m;
+    let inlet = if spec.developed_inlet {
+        format!(
+            "type mappedPatch; sampleMode nearestCell; sampleRegion region0; samplePatch none; offsetMode uniform; offset ({:e} 0 0);",
+            MAPPED_FRACTION * l
+        )
+    } else {
+        "type patch;".to_string()
+    };
     format!(
-        "{}scale 1;\n\nvertices\n(\n    (0 0 0)\n    ({l:e} 0 0)\n    ({l:e} {yc:e} {zn:e})\n    (0 {yc:e} {zn:e})\n    (0 0 0)\n    ({l:e} 0 0)\n    ({l:e} {yc:e} {zs:e})\n    (0 {yc:e} {zs:e})\n);\n\nblocks\n(\n    hex (0 1 2 3 4 5 6 7) ({nx} {ny} 1) simpleGrading (1 {g:e} 1)\n);\n\nedges ();\n\nboundary\n(\n    inlet {{ type patch; faces ((0 4 7 3)); }}\n    outlet {{ type patch; faces ((1 2 6 5)); }}\n    wall {{ type wall; faces ((3 7 6 2)); }}\n    front {{ type wedge; faces ((0 3 2 1)); }}\n    back {{ type wedge; faces ((4 5 6 7)); }}\n    axis {{ type empty; faces ((0 1 5 4)); }}\n);\n",
+        "{}scale 1;\n\nvertices\n(\n    (0 0 0)\n    ({l:e} 0 0)\n    ({l:e} {yc:e} {zn:e})\n    (0 {yc:e} {zn:e})\n    (0 0 0)\n    ({l:e} 0 0)\n    ({l:e} {yc:e} {zs:e})\n    (0 {yc:e} {zs:e})\n);\n\nblocks\n(\n    hex (0 1 2 3 4 5 6 7) ({nx} {ny} 1) simpleGrading (1 {g:e} 1)\n);\n\nedges ();\n\nboundary\n(\n    inlet {{ {inlet} faces ((0 4 7 3)); }}\n    outlet {{ type patch; faces ((1 2 6 5)); }}\n    wall {{ type wall; faces ((3 7 6 2)); }}\n    front {{ type wedge; faces ((0 3 2 1)); }}\n    back {{ type wedge; faces ((4 5 6 7)); }}\n    axis {{ type empty; faces ((0 1 5 4)); }}\n);\n",
         header("dictionary", "blockMeshDict"),
         zn = -zs,
         nx = mesh.axial_cells,
@@ -565,12 +590,24 @@ fn write_files(dir: &Path, spec: &PipeSpec, summary: &PipeSummary) -> Result<(),
 
     let wedges_and_axis =
         "    front { type wedge; }\n    back { type wedge; }\n    axis { type empty; }\n";
+    let inlet_u = if spec.developed_inlet {
+        format!("type mapped; field U; setAverage yes; average ({u:e} 0 0); interpolationScheme cell; value uniform ({u:e} 0 0);")
+    } else {
+        format!("type fixedValue; value uniform ({u:e} 0 0);")
+    };
+    let inlet_scalar = |name: &str, v: f64| {
+        if spec.developed_inlet {
+            format!("type mapped; field {name}; setAverage no; average 0; interpolationScheme cell; value uniform {v:e};")
+        } else {
+            format!("type fixedValue; value uniform {v:e};")
+        }
+    };
     foam_file(
         dir,
         "0/U",
         "volVectorField",
         &format!(
-            "dimensions      [0 1 -1 0 0 0 0];\ninternalField   uniform ({u:e} 0 0);\nboundaryField\n{{\n    inlet {{ type fixedValue; value uniform ({u:e} 0 0); }}\n    outlet {{ type zeroGradient; }}\n    wall {{ type noSlip; }}\n{wedges_and_axis}}}\n"
+            "dimensions      [0 1 -1 0 0 0 0];\ninternalField   uniform ({u:e} 0 0);\nboundaryField\n{{\n    inlet {{ {inlet_u} }}\n    outlet {{ type zeroGradient; }}\n    wall {{ type noSlip; }}\n{wedges_and_axis}}}\n"
         ),
     )?;
     foam_file(
@@ -583,12 +620,13 @@ fn write_files(dir: &Path, spec: &PipeSpec, summary: &PipeSummary) -> Result<(),
     )?;
     if turbulent {
         let (k, epsilon, nut) = spec.inlet_turbulence();
+        let (ik, ie) = (inlet_scalar("k", k), inlet_scalar("epsilon", epsilon));
         foam_file(
             dir,
             "0/k",
             "volScalarField",
             &format!(
-                "dimensions      [0 2 -2 0 0 0 0];\ninternalField   uniform {k:e};\nboundaryField\n{{\n    inlet {{ type fixedValue; value uniform {k:e}; }}\n    outlet {{ type zeroGradient; }}\n    wall {{ type kqRWallFunction; value uniform {k:e}; }}\n{wedges_and_axis}}}\n"
+                "dimensions      [0 2 -2 0 0 0 0];\ninternalField   uniform {k:e};\nboundaryField\n{{\n    inlet {{ {ik} }}\n    outlet {{ type zeroGradient; }}\n    wall {{ type kqRWallFunction; value uniform {k:e}; }}\n{wedges_and_axis}}}\n"
             ),
         )?;
         foam_file(
@@ -596,7 +634,7 @@ fn write_files(dir: &Path, spec: &PipeSpec, summary: &PipeSummary) -> Result<(),
             "0/epsilon",
             "volScalarField",
             &format!(
-                "dimensions      [0 2 -3 0 0 0 0];\ninternalField   uniform {epsilon:e};\nboundaryField\n{{\n    inlet {{ type fixedValue; value uniform {epsilon:e}; }}\n    outlet {{ type zeroGradient; }}\n    wall {{ type epsilonWallFunction; value uniform {epsilon:e}; }}\n{wedges_and_axis}}}\n"
+                "dimensions      [0 2 -3 0 0 0 0];\ninternalField   uniform {epsilon:e};\nboundaryField\n{{\n    inlet {{ {ie} }}\n    outlet {{ type zeroGradient; }}\n    wall {{ type epsilonWallFunction; value uniform {epsilon:e}; }}\n{wedges_and_axis}}}\n"
             ),
         )?;
         foam_file(
@@ -611,7 +649,7 @@ fn write_files(dir: &Path, spec: &PipeSpec, summary: &PipeSummary) -> Result<(),
     std::fs::write(
         dir.join("pipe-template.json"),
         format!(
-            "{{\n  \"fluid\": \"{}\",\n  \"diameter_m\": {},\n  \"length_m\": {},\n  \"roughness_m\": {},\n  \"mean_velocity_m_s\": {},\n  \"reynolds\": {},\n  \"regime\": \"{}\",\n  \"moody_friction_factor\": {},\n  \"pressure_drop_pa\": {}\n}}\n",
+            "{{\n  \"fluid\": \"{}\",\n  \"diameter_m\": {},\n  \"length_m\": {},\n  \"roughness_m\": {},\n  \"mean_velocity_m_s\": {},\n  \"reynolds\": {},\n  \"regime\": \"{}\",\n  \"moody_friction_factor\": {},\n  \"pressure_drop_pa\": {},\n  \"developed_inlet\": {}\n}}\n",
             spec.fluid.name,
             spec.diameter_m,
             spec.length_m,
@@ -620,7 +658,8 @@ fn write_files(dir: &Path, spec: &PipeSpec, summary: &PipeSummary) -> Result<(),
             summary.reynolds,
             summary.regime.label(),
             summary.friction_factor,
-            summary.pressure_drop_pa
+            summary.pressure_drop_pa,
+            spec.developed_inlet
         ),
     )
     .map_err(|e| {
@@ -736,10 +775,27 @@ pub fn measured_velocity_profile(
     let at = text
         .find("internalField")
         .ok_or("The velocity file has no internalField. Run simpleFoam again.")?;
-    let rest = &text[at..];
+    let numbers = parse_vector_numbers(&text[at..])?;
+    if numbers.len() != 3 * nx * ny {
+        return Err(format!(
+            "The velocity field has {} cells but the case's mesh has {}. Run blockMesh again.",
+            numbers.len() / 3,
+            nx * ny
+        ));
+    }
+    let i = nx - 3;
+    let centres = mesh.radial_centres(spec.diameter_m / 2.0);
+    Ok((0..ny)
+        .map(|j| (centres[j], numbers[3 * (i + nx * j)]))
+        .collect())
+}
+
+/// The numbers of the first parenthesised list in `rest` (`( (a b c) (d e f) ... )`), three per
+/// vector, up to the matching closing parenthesis.
+fn parse_vector_numbers(rest: &str) -> Result<Vec<f64>, String> {
     let open = rest
         .find('(')
-        .ok_or("The velocity file's internalField is not a list. Run simpleFoam again.")?;
+        .ok_or("The velocity file has a field that is not a list. Run simpleFoam again.")?;
     let mut depth = 0;
     let mut end = open;
     for (i, c) in rest[open..].char_indices() {
@@ -755,26 +811,65 @@ pub fn measured_velocity_profile(
             _ => {}
         }
     }
-    let numbers: Vec<f64> = rest[open + 1..end]
+    rest[open + 1..end]
         .split(|c: char| c == '(' || c == ')' || c.is_whitespace())
         .filter(|t| !t.is_empty())
         .map(|t| {
             t.parse::<f64>()
                 .map_err(|_| "The velocity file has a value that is not a number.".to_string())
         })
-        .collect::<Result<_, _>>()?;
-    if numbers.len() != 3 * nx * ny {
+        .collect()
+}
+
+/// ADV-39: how far the exit velocity profile of a solved developed-inlet case is from its inlet
+/// profile: the largest difference over the radial cells, as a fraction of the largest inlet
+/// velocity. The inlet profile is the `inlet` patch values of `U`; the exit profile is the last
+/// cell column.
+pub fn exit_profile_difference(case_dir: &Path, spec: &PipeSpec) -> Result<f64, String> {
+    let mesh = spec.mesh();
+    let (nx, ny) = (mesh.axial_cells, mesh.radial_cells);
+    let time = latest_time_dir(case_dir)?;
+    let text = std::fs::read_to_string(time.join("U")).map_err(|e| {
+        format!(
+            "The latest time has no velocity file U ({}). Run simpleFoam in the case first.",
+            e.kind()
+        )
+    })?;
+    let internal = text
+        .find("internalField")
+        .ok_or("The velocity file has no internalField. Run simpleFoam again.")?;
+    let cells = parse_vector_numbers(&text[internal..])?;
+    if cells.len() != 3 * nx * ny {
         return Err(format!(
             "The velocity field has {} cells but the case's mesh has {}. Run blockMesh again.",
-            numbers.len() / 3,
+            cells.len() / 3,
             nx * ny
         ));
     }
-    let i = nx - 3;
-    let centres = mesh.radial_centres(spec.diameter_m / 2.0);
+    let boundary = text
+        .find("boundaryField")
+        .ok_or("The velocity file has no boundaryField. Run simpleFoam again.")?;
+    let inlet = text[boundary..]
+        .find("inlet")
+        .map(|i| boundary + i)
+        .ok_or("The velocity file has no inlet patch. Run simpleFoam again.")?;
+    let value = text[inlet..]
+        .find("value")
+        .map(|i| inlet + i)
+        .ok_or("The inlet patch has no values. Run simpleFoam again.")?;
+    let patch = parse_vector_numbers(&text[value..])?;
+    if patch.len() != 3 * ny {
+        return Err(
+            "The inlet patch of U is not a list of values. A developed inlet writes one value per \
+             face: make the case with the developed inlet turned on and run simpleFoam."
+                .into(),
+        );
+    }
+    let peak = (0..ny).map(|j| patch[3 * j]).fold(f64::MIN, f64::max);
     Ok((0..ny)
-        .map(|j| (centres[j], numbers[3 * (i + nx * j)]))
-        .collect())
+        .map(|j| (cells[3 * (nx - 1 + nx * j)] - patch[3 * j]).abs())
+        .fold(0.0, f64::max)
+        / peak)
 }
 
 fn latest_time_dir(case_dir: &Path) -> Result<std::path::PathBuf, String> {
@@ -825,6 +920,46 @@ fn parse_internal_scalars(text: &str) -> Result<Vec<f64>, String> {
 mod tests {
     use super::*;
 
+    /// ADV-39: a developed inlet makes the inlet patch a mapped patch that samples 90 percent of
+    /// the way along the pipe and gives U, k and epsilon a mapped inlet; a uniform inlet keeps
+    /// fixed values, and a pipe shorter than 4 diameters is refused with the fix.
+    #[test]
+    fn test_adv_39_developed_inlet_is_a_mapped_patch_and_mapped_fields() {
+        let mut spec = water_pipe(50_000.0);
+        let plain = block_mesh_dict(&spec);
+        assert!(plain.contains("inlet { type patch; faces"));
+        spec.developed_inlet = true;
+        let dict = block_mesh_dict(&spec);
+        assert!(dict.contains("type mappedPatch;"));
+        assert!(dict.contains(&format!(
+            "offset ({:e} 0 0);",
+            MAPPED_FRACTION * spec.length_m
+        )));
+        let dir = std::env::temp_dir().join(format!("orion-adv39-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        write_pipe_case(&dir, &spec).unwrap();
+        for (file, key) in [
+            ("U", "field U; setAverage yes;"),
+            ("k", "field k; setAverage no;"),
+            ("epsilon", "field epsilon; setAverage no;"),
+        ] {
+            let text = std::fs::read_to_string(dir.join("0").join(file)).unwrap();
+            assert!(
+                text.contains(&format!("type mapped; {key}")),
+                "{file}: {text}"
+            );
+        }
+        let json = std::fs::read_to_string(dir.join("pipe-template.json")).unwrap();
+        assert!(json.contains("\"developed_inlet\": true"));
+        let _ = std::fs::remove_dir_all(&dir);
+        spec.length_m = 2.0 * spec.diameter_m;
+        let problems = spec.problems();
+        assert!(
+            problems.iter().any(|p| p.contains("at least 4 diameters")),
+            "{problems:?}"
+        );
+    }
+
     fn water_pipe(re: f64) -> PipeSpec {
         let fluid = Fluid::water_20c();
         let d = 0.05;
@@ -834,6 +969,7 @@ mod tests {
             diameter_m: d,
             length_m: 5.0,
             roughness_m: 0.0,
+            developed_inlet: false,
             fluid,
             drive: PipeDrive::FlowRate(u * std::f64::consts::PI * d * d / 4.0),
         }
@@ -907,6 +1043,7 @@ mod tests {
             diameter_m: 0.1,
             length_m: 10.0,
             roughness_m: 0.0,
+            developed_inlet: false,
             fluid: Fluid::air_isa(),
             drive: PipeDrive::PressureDrop(50.0),
         };
@@ -962,6 +1099,7 @@ mod tests {
             diameter_m: 0.05,
             length_m: 3.0,
             roughness_m: 0.0,
+            developed_inlet: false,
             fluid: Fluid::power_law("test", 1000.0, k, n),
             drive: PipeDrive::FlowRate(u * std::f64::consts::PI * 0.05 * 0.05 / 4.0),
         }

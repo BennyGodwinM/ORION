@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-39 (Passing): a fully developed inlet for the pipe template: `orion pipe-case ... --developed-inlet`
+  (and the Fully developed inlet box in the Pipe flow section) makes the inlet an OpenFOAM mapped patch that
+  copies the velocity (at the mean velocity), `k` and `epsilon` from the section 90 percent along the pipe.
+  On real OpenFOAM v2406 the exit profile differs from the inlet profile by 0.001 percent (laminar, Re 1000)
+  and 0.000 percent (turbulent, Re 50000) of the peak velocity (limit 1 percent); the laminar profile is the
+  parabola within 0.16 percent (opt-in test
+  `real_adv_39_developed_inlet_gives_an_exit_profile_equal_to_the_inlet_profile`).
 - UIX-07 (In progress): a five-card guided tour (`tour.rs`) shows on the first start (a launch
   that keeps a state file, where `tour_done` is saved): welcome, the six steps, start a project,
   the command palette, and saving and help. Next and Back move between cards, "Skip tour" or
