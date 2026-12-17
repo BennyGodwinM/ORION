@@ -9,6 +9,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- MON-06: removing a probe while the solver runs no longer freezes the probe plot. The rows
+  narrow with no note of which probe went, so the reader now matches each value to its probe
+  by the case's current probe list: the removed probe's line ends (named "(removed)") and the
+  others keep plotting. Checked on real OpenFOAM v2406 (pitzDaily, probe removed at step 246).
+
 ### Changed
 - Renamed the app from StokesFOAM to ORION (OpenFOAM Research and Integrated Optimization
   Navigator): window and About titles, the `orion` binary and CLI, `<name>.orion.json` project
