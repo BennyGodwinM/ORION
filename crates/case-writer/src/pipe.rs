@@ -20,7 +20,20 @@ pub const RE_TURBULENT_MIN: f64 = 4000.0;
 pub struct Fluid {
     pub name: String,
     pub density_kg_m3: f64,
+    /// Dynamic viscosity, Pa s (not used by a power-law fluid).
     pub viscosity_pa_s: f64,
+    /// A power-law (Ostwald-de Waele) fluid: the viscosity is `K shear_rate^(n - 1)`.
+    #[serde(default)]
+    pub power_law: Option<PowerLaw>,
+}
+
+/// The power-law model of a non-Newtonian fluid (ADV-38).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PowerLaw {
+    /// Consistency `K`, Pa s^n.
+    pub consistency: f64,
+    /// Flow behaviour index `n` (below 1 shear-thinning, above 1 shear-thickening).
+    pub index: f64,
 }
 
 impl Fluid {
@@ -30,6 +43,7 @@ impl Fluid {
             name: "Water at 20 degC".into(),
             density_kg_m3: 998.2,
             viscosity_pa_s: 1.002e-3,
+            power_law: None,
         }
     }
 
@@ -39,6 +53,17 @@ impl Fluid {
             name: "Air at 15 degC".into(),
             density_kg_m3: 1.225,
             viscosity_pa_s: 1.7894e-5,
+            power_law: None,
+        }
+    }
+
+    /// A power-law fluid of the given density, consistency (Pa s^n) and index.
+    pub fn power_law(name: &str, density_kg_m3: f64, consistency: f64, index: f64) -> Self {
+        Self {
+            name: name.into(),
+            density_kg_m3,
+            viscosity_pa_s: consistency,
+            power_law: Some(PowerLaw { consistency, index }),
         }
     }
 
@@ -133,7 +158,13 @@ impl PipeSpec {
         positive("The pipe diameter", self.diameter_m, "m");
         positive("The pipe length", self.length_m, "m");
         positive("The fluid density", self.fluid.density_kg_m3, "kg/m3");
-        positive("The fluid viscosity", self.fluid.viscosity_pa_s, "Pa s");
+        match self.fluid.power_law {
+            None => positive("The fluid viscosity", self.fluid.viscosity_pa_s, "Pa s"),
+            Some(p) => {
+                positive("The power-law consistency", p.consistency, "Pa s^n");
+                positive("The power-law index", p.index, "(no unit)");
+            }
+        }
         match self.drive {
             PipeDrive::FlowRate(q) => positive("The flow rate", q, "m3/s"),
             PipeDrive::PressureDrop(dp) => positive("The pressure drop", dp, "Pa"),
@@ -155,6 +186,14 @@ impl PipeSpec {
                     .into(),
             );
         }
+        if out.is_empty() && self.fluid.power_law.is_some() && self.reynolds() >= RE_LAMINAR_MAX {
+            out.push(format!(
+                "The generalised Reynolds number of the power-law fluid is {:.0}. Only laminar \
+                 flow (below {RE_LAMINAR_MAX:.0}) of a non-Newtonian fluid is supported. Lower \
+                 the flow rate or the pressure drop, or use a smaller diameter.",
+                self.reynolds()
+            ));
+        }
         out
     }
 
@@ -162,9 +201,25 @@ impl PipeSpec {
         self.roughness_m / self.diameter_m
     }
 
-    /// Reynolds number of a mean velocity.
+    /// The viscosity the pipe flow sees at a mean velocity, Pa s: the fluid's, or for a power-law
+    /// fluid the Metzner-Reed wall value `K ((3n + 1) / 4n)^n (8 U / D)^(n - 1)`, which makes the
+    /// laminar friction factor `64 / Re` exact.
+    pub fn apparent_viscosity(&self, velocity_m_s: f64) -> f64 {
+        match self.fluid.power_law {
+            None => self.fluid.viscosity_pa_s,
+            Some(p) => {
+                let a = (3.0 * p.index + 1.0) / (4.0 * p.index);
+                p.consistency
+                    * a.powf(p.index)
+                    * (8.0 * velocity_m_s / self.diameter_m).powf(p.index - 1.0)
+            }
+        }
+    }
+
+    /// Reynolds number of a mean velocity (the generalised one for a power-law fluid).
     pub fn reynolds_of(&self, velocity_m_s: f64) -> f64 {
-        self.fluid.density_kg_m3 * velocity_m_s * self.diameter_m / self.fluid.viscosity_pa_s
+        self.fluid.density_kg_m3 * velocity_m_s * self.diameter_m
+            / self.apparent_viscosity(velocity_m_s)
     }
 
     fn pressure_drop_at(&self, velocity_m_s: f64) -> f64 {
@@ -465,11 +520,26 @@ fn write_files(dir: &Path, spec: &PipeSpec, summary: &PipeSummary) -> Result<(),
             "solvers\n{{\n    p {{ solver GAMG; smoother GaussSeidel; tolerance 1e-10; relTol 0.01; }}\n    \"(U|k|epsilon)\" {{ solver smoothSolver; smoother symGaussSeidel; tolerance 1e-10; relTol 0.01; }}\n}}\nSIMPLE\n{{\n    nNonOrthogonalCorrectors 0;\n    consistent yes;\n    residualControl {{ {residuals} }}\n}}\nrelaxationFactors\n{{\n    equations {{ U 0.9; \".*\" 0.9; }}\n}}\n"
         ),
     )?;
+    let transport = match spec.fluid.power_law {
+        None => format!("transportModel  Newtonian;\nnu              [0 2 -1 0 0 0 0] {nu:e};\n"),
+        Some(p) => {
+            // The viscosity is bounded far outside what the flow reaches: the shear rate goes to
+            // zero on the axis and the power law gives an unbounded viscosity there for n < 1.
+            let k = p.consistency / spec.fluid.density_kg_m3;
+            let nu_apparent = spec.apparent_viscosity(u) / spec.fluid.density_kg_m3;
+            format!(
+                "transportModel  powerLaw;\npowerLawCoeffs\n{{\n    k              [0 2 -1 0 0 0 0] {k:e};\n    n              [0 0 0 0 0 0 0] {n:e};\n    nuMax          [0 2 -1 0 0 0 0] {max:e};\n    nuMin          [0 2 -1 0 0 0 0] {min:e};\n}}\n",
+                n = p.index,
+                max = nu_apparent * 1e4,
+                min = nu_apparent * 1e-4,
+            )
+        }
+    };
     foam_file(
         dir,
         "constant/transportProperties",
         "dictionary",
-        &format!("transportModel  Newtonian;\nnu              [0 2 -1 0 0 0 0] {nu:e};\n"),
+        &transport,
     )?;
     let momentum = if turbulent {
         "simulationType RAS;\nRAS\n{\n    model           kEpsilon;\n    turbulence      on;\n    printCoeffs     on;\n}\n"
@@ -593,6 +663,104 @@ pub fn measured_friction_factor(case_dir: &Path, spec: &PipeSpec) -> Result<f64,
     let slope = (n * sxp - sx * sp) / (n * sxx - sx * sx);
     let u = spec.mean_velocity();
     Ok(-slope * spec.diameter_m / (u * u / 2.0))
+}
+
+impl PipeMesh {
+    /// The radius of every radial cell centre, m (from the axis to the wall), for a pipe of
+    /// `radius`: the cell widths grow geometrically from the axis, the last over the first being
+    /// the grading.
+    pub fn radial_centres(&self, radius: f64) -> Vec<f64> {
+        let n = self.radial_cells;
+        let ratio = self.radial_grading.powf(1.0 / (n as f64 - 1.0));
+        let widths: Vec<f64> = (0..n).map(|i| ratio.powi(i as i32)).collect();
+        let total: f64 = widths.iter().sum();
+        let mut edge = 0.0;
+        widths
+            .iter()
+            .map(|w| {
+                let width = w / total * radius;
+                // The cell on the axis is a prism with a triangular section: its centre is at
+                // 2/3 of its width.
+                let centre = if edge == 0.0 {
+                    width * 2.0 / 3.0
+                } else {
+                    edge + width / 2.0
+                };
+                edge += width;
+                centre
+            })
+            .collect()
+    }
+}
+
+impl PipeSpec {
+    /// The laminar velocity profile of a power-law fluid at radius `r`, m/s:
+    /// `U (3n + 1) / (n + 1) (1 - (r / R)^((n + 1) / n))` (`n = 1` is the Newtonian parabola).
+    pub fn analytic_profile(&self, r: f64) -> f64 {
+        let n = self.fluid.power_law.map_or(1.0, |p| p.index);
+        let radius = self.diameter_m / 2.0;
+        self.mean_velocity() * (3.0 * n + 1.0) / (n + 1.0)
+            * (1.0 - (r / radius).powf((n + 1.0) / n))
+    }
+}
+
+/// The axial velocity over the radius of a solved laminar case, at 3 cells before the outlet:
+/// pairs of (radius, velocity), from the axis to the wall.
+pub fn measured_velocity_profile(
+    case_dir: &Path,
+    spec: &PipeSpec,
+) -> Result<Vec<(f64, f64)>, String> {
+    let mesh = spec.mesh();
+    let (nx, ny) = (mesh.axial_cells, mesh.radial_cells);
+    let time = latest_time_dir(case_dir)?;
+    let text = std::fs::read_to_string(time.join("U")).map_err(|e| {
+        format!(
+            "The latest time has no velocity file U ({}). Run simpleFoam in the case first.",
+            e.kind()
+        )
+    })?;
+    let at = text
+        .find("internalField")
+        .ok_or("The velocity file has no internalField. Run simpleFoam again.")?;
+    let rest = &text[at..];
+    let open = rest
+        .find('(')
+        .ok_or("The velocity file's internalField is not a list. Run simpleFoam again.")?;
+    let mut depth = 0;
+    let mut end = open;
+    for (i, c) in rest[open..].char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    end = open + i;
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let numbers: Vec<f64> = rest[open + 1..end]
+        .split(|c: char| c == '(' || c == ')' || c.is_whitespace())
+        .filter(|t| !t.is_empty())
+        .map(|t| {
+            t.parse::<f64>()
+                .map_err(|_| "The velocity file has a value that is not a number.".to_string())
+        })
+        .collect::<Result<_, _>>()?;
+    if numbers.len() != 3 * nx * ny {
+        return Err(format!(
+            "The velocity field has {} cells but the case's mesh has {}. Run blockMesh again.",
+            numbers.len() / 3,
+            nx * ny
+        ));
+    }
+    let i = nx - 3;
+    let centres = mesh.radial_centres(spec.diameter_m / 2.0);
+    Ok((0..ny)
+        .map(|j| (centres[j], numbers[3 * (i + nx * j)]))
+        .collect())
 }
 
 fn latest_time_dir(case_dir: &Path) -> Result<std::path::PathBuf, String> {
@@ -773,5 +941,92 @@ mod tests {
             .unwrap()
             .contains("\"regime\": \"turbulent\""));
         std::fs::remove_dir_all(root).ok();
+    }
+
+    fn power_law_pipe(k: f64, n: f64, u: f64) -> PipeSpec {
+        PipeSpec {
+            diameter_m: 0.05,
+            length_m: 3.0,
+            roughness_m: 0.0,
+            fluid: Fluid::power_law("test", 1000.0, k, n),
+            drive: PipeDrive::FlowRate(u * std::f64::consts::PI * 0.05 * 0.05 / 4.0),
+        }
+    }
+
+    /// ADV-38: for n = 1 the power-law fluid is Newtonian; otherwise the laminar pressure drop is
+    /// the Rabinowitsch-Mooney one `dp = 4 L / D K ((3n + 1) / 4n)^n (8U / D)^n`.
+    #[test]
+    fn test_adv_38_power_law_pressure_drop_matches_the_closed_form() {
+        let newtonian = power_law_pipe(0.01, 1.0, 0.1);
+        let hp = 32.0 * 0.01 * 3.0 * 0.1 / (0.05 * 0.05);
+        assert!((newtonian.pressure_drop_pa() - hp).abs() / hp < 1e-9);
+        for (k, n, u) in [(0.5, 0.6, 0.15), (0.05, 1.4, 0.5)] {
+            let spec = power_law_pipe(k, n, u);
+            let tau = k * ((3.0 * n + 1.0) / (4.0 * n)).powf(n) * (8.0 * u / 0.05).powf(n);
+            let dp = 4.0 * 3.0 / 0.05 * tau;
+            assert!(
+                (spec.pressure_drop_pa() - dp).abs() / dp < 1e-9,
+                "n {n}: {} vs {dp}",
+                spec.pressure_drop_pa()
+            );
+            // The pressure drop as input gives the velocity back.
+            let by_drop = PipeSpec {
+                drive: PipeDrive::PressureDrop(dp),
+                ..spec.clone()
+            };
+            assert!((by_drop.mean_velocity() - u).abs() / u < 1e-6);
+            assert!(spec.problems().is_empty());
+        }
+    }
+
+    /// ADV-38: the analytic profile has the mean velocity as its area average and the centreline
+    /// `(3n + 1) / (n + 1)` times it; a turbulent power-law flow is refused with the next step.
+    #[test]
+    fn test_adv_38_profile_integrates_to_the_mean_and_turbulent_flow_is_refused() {
+        let spec = power_law_pipe(0.5, 0.6, 0.15);
+        let r_wall = 0.025;
+        let steps = 20_000;
+        let mut flow = 0.0;
+        for i in 0..steps {
+            let r = (i as f64 + 0.5) / steps as f64 * r_wall;
+            flow +=
+                spec.analytic_profile(r) * 2.0 * std::f64::consts::PI * r * (r_wall / steps as f64);
+        }
+        let mean = flow / (std::f64::consts::PI * r_wall * r_wall);
+        assert!((mean - 0.15).abs() / 0.15 < 1e-4, "{mean}");
+        assert!((spec.analytic_profile(0.0) - 0.15 * 2.8 / 1.6).abs() < 1e-12);
+        let fast = power_law_pipe(0.001, 0.8, 5.0);
+        let problems = fast.problems();
+        assert!(
+            problems.iter().any(|p| p.contains("Only laminar flow")),
+            "{problems:?}"
+        );
+        let bad = PipeSpec {
+            fluid: Fluid::power_law("x", 1000.0, -1.0, 0.0),
+            ..spec
+        };
+        assert!(bad
+            .problems()
+            .iter()
+            .any(|p| p.contains("power-law index must be")));
+    }
+
+    /// ADV-38: the radial cell centres run from the axis to the wall and the transport file
+    /// of a power-law case names the model.
+    #[test]
+    fn test_adv_38_cell_centres_and_transport_file() {
+        let spec = power_law_pipe(0.5, 0.6, 0.15);
+        let centres = spec.mesh().radial_centres(0.025);
+        assert_eq!(centres.len(), 40);
+        assert!(centres.windows(2).all(|w| w[0] < w[1]) && centres[39] < 0.025);
+        assert!((0.025 - centres[39]) < 0.0001);
+        let dir = std::env::temp_dir().join(format!("orion-pipe-pl-{}", std::process::id()));
+        write_pipe_case(&dir, &spec).unwrap();
+        let text = std::fs::read_to_string(dir.join("constant/transportProperties")).unwrap();
+        assert!(
+            text.contains("transportModel  powerLaw") && text.contains("5e-4"),
+            "{text}"
+        );
+        std::fs::remove_dir_all(dir).ok();
     }
 }

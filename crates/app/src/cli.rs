@@ -459,6 +459,13 @@ pub enum Command {
         /// Equivalent sand roughness of the wall, m (default 0, smooth).
         #[arg(long, value_name = "M", default_value_t = 0.0)]
         roughness: f64,
+        /// ADV-38: a power-law fluid's consistency K, Pa s^n (with --power-law-index and
+        /// --density; laminar flow only).
+        #[arg(long, value_name = "PA_SN", requires_all = ["power_law_index", "density"], conflicts_with_all = ["fluid", "viscosity"])]
+        power_law_consistency: Option<f64>,
+        /// The power-law flow behaviour index n.
+        #[arg(long, value_name = "N", requires = "power_law_consistency")]
+        power_law_index: Option<f64>,
     },
     /// MIL-08: compute the static stability and control derivatives of a finished study (a
     /// sweep over angle of attack, sideslip or a control deflection) and write them with their
@@ -868,13 +875,19 @@ pub fn pipe_case(
     density: Option<f64>,
     viscosity: Option<f64>,
     roughness: f64,
+    power_law: Option<(f64, f64)>,
 ) -> i32 {
     use case_writer::pipe::{Fluid, PipeDrive, PipeSpec};
     let fluid = match (fluid, density, viscosity) {
+        (_, Some(density_kg_m3), None) if power_law.is_some() => {
+            let (k, n) = power_law.unwrap_or_default();
+            Fluid::power_law("User power-law fluid", density_kg_m3, k, n)
+        }
         (_, Some(density_kg_m3), Some(viscosity_pa_s)) => Fluid {
             name: "User fluid".into(),
             density_kg_m3,
             viscosity_pa_s,
+            power_law: None,
         },
         (Some("water") | None, _, _) => Fluid::water_20c(),
         (Some("air"), _, _) => Fluid::air_isa(),
@@ -2288,21 +2301,52 @@ mod tests {
             None,
             None,
             0.0,
+            None,
         );
         assert_eq!(ok, EXIT_SUCCESS);
+        // A power-law fluid (ADV-38) at a laminar flow rate.
+        let pl = std::env::temp_dir().join(format!("orion-pipe-cli-pl-{}", std::process::id()));
+        let q_pl = 0.15 * std::f64::consts::PI * 0.05 * 0.05 / 4.0;
+        let code = pipe_case(
+            &pl,
+            0.05,
+            3.0,
+            Some(q_pl),
+            None,
+            None,
+            Some(1000.0),
+            None,
+            0.0,
+            Some((0.5, 0.6)),
+        );
+        assert_eq!(code, EXIT_SUCCESS);
+        let transport = std::fs::read_to_string(pl.join("constant/transportProperties")).unwrap();
+        assert!(transport.contains("powerLaw"));
+        let _ = std::fs::remove_dir_all(&pl);
         assert!(dir.join("system/blockMeshDict").is_file());
         assert!(dir.join("0/U").is_file());
         let bad = std::env::temp_dir().join(format!("orion-pipe-cli-bad-{}", std::process::id()));
         assert_eq!(
-            pipe_case(&bad, 0.0, 5.0, Some(q), None, None, None, None, 0.0),
+            pipe_case(&bad, 0.0, 5.0, Some(q), None, None, None, None, 0.0, None),
             EXIT_OPERATIONAL_FAILURE
         );
         assert_eq!(
-            pipe_case(&bad, 0.05, 5.0, Some(q), None, Some("oil"), None, None, 0.0),
+            pipe_case(
+                &bad,
+                0.05,
+                5.0,
+                Some(q),
+                None,
+                Some("oil"),
+                None,
+                None,
+                0.0,
+                None
+            ),
             EXIT_INVALID_INVOCATION
         );
         assert_eq!(
-            pipe_case(&bad, 0.05, 5.0, None, None, None, None, None, 0.0),
+            pipe_case(&bad, 0.05, 5.0, None, None, None, None, None, 0.0, None),
             EXIT_INVALID_INVOCATION
         );
         assert!(!bad.exists());

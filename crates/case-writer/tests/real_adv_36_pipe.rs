@@ -82,3 +82,57 @@ fn real_adv_36_water_pipe_friction_factor_is_within_3_percent_of_the_moody_chart
     check("turbulent-5e4", water_pipe(50_000.0, 4.0, 0.0), 4.0);
     check("turbulent-5e5", water_pipe(500_000.0, 4.0, 0.0), 4.0);
 }
+
+/// ADV-38: a shear-thinning power-law fluid (n = 0.6) in a laminar pipe: the developed velocity
+/// profile of the solved case matches `U (3n+1)/(n+1) (1 - (r/R)^((n+1)/n))` within 2 percent of
+/// the centreline velocity, and the friction factor `64 / Re` of the generalised Reynolds number.
+#[test]
+#[ignore = "needs OpenFOAM v2406"]
+fn real_adv_38_power_law_pipe_profile_is_within_2_percent_of_the_analytic_result() {
+    // Density 1000, 50 mm pipe: shear-thinning K = 0.5 Pa s^n, n = 0.6 at 0.15 m/s, and
+    // shear-thickening K = 0.05, n = 1.4 at 0.5 m/s.
+    power_law_case("thinning", 0.5, 0.6, 0.15);
+    power_law_case("thickening", 0.05, 1.4, 0.5);
+}
+
+fn power_law_case(tag: &str, k: f64, n: f64, u: f64) {
+    use case_writer::pipe::{measured_velocity_profile, PowerLaw};
+    let fluid = Fluid::power_law("Power-law fluid", 1000.0, k, n);
+    let d = 0.05;
+    let spec = PipeSpec {
+        diameter_m: d,
+        length_m: 3.0,
+        roughness_m: 0.0,
+        fluid,
+        drive: PipeDrive::FlowRate(u * std::f64::consts::PI * d * d / 4.0),
+    };
+    assert_eq!(
+        spec.fluid.power_law,
+        Some(PowerLaw {
+            consistency: k,
+            index: n
+        })
+    );
+    assert_eq!(spec.regime(), Regime::Laminar);
+    let dir = std::env::temp_dir().join(format!("orion-adv38-{tag}-{}", std::process::id()));
+    std::fs::remove_dir_all(&dir).ok();
+    let summary = write_pipe_case(&dir, &spec).expect("case written");
+    run(&dir, "blockMesh");
+    let log = run(&dir, "simpleFoam");
+    assert!(log.contains("SIMPLE solution converged"));
+    let profile = measured_velocity_profile(&dir, &spec).expect("profile");
+    let centre = spec.analytic_profile(0.0);
+    let mut worst: f64 = 0.0;
+    for (r, measured) in &profile {
+        let expected = spec.analytic_profile(*r);
+        worst = worst.max((measured - expected).abs() / centre * 100.0);
+    }
+    let f = measured_friction_factor(&dir, &spec).expect("friction factor");
+    println!(
+        "ADV-38 {tag}: n {n}, Re {:.1}, profile worst error {worst:.2} percent of the centreline velocity, friction factor {f:.4} vs {:.4}",
+        summary.reynolds, summary.friction_factor
+    );
+    assert!(worst < 2.0, "profile error {worst:.2} percent");
+    assert!(((f - summary.friction_factor) / summary.friction_factor).abs() < 0.03);
+    std::fs::remove_dir_all(&dir).ok();
+}

@@ -39,3 +39,28 @@ holds for laminar flow and nearly for turbulent flow with the standard k-epsilon
 limit for the turbulent cases is 4 percent. Not covered: rough walls on the real solver, pipes shorter
 than the entrance length, Reynolds numbers below 30000 (the wall functions are not valid there), the
 transitional range.
+
+## Power-law fluids (ADV-38)
+
+`--density <kg/m3> --power-law-consistency <K, Pa s^n> --power-law-index <n>` (no `--fluid`,
+`--viscosity`) makes a shear-thinning (n < 1) or shear-thickening (n > 1) fluid of `viscosity = K
+shear_rate^(n-1)`. Only laminar flow is supported: the generalised (Metzner-Reed) Reynolds number
+`rho U D / (K ((3n+1)/4n)^n (8U/D)^(n-1))` must be below 2300, otherwise the command says so and
+writes nothing. The friction factor is `64 / Re` of that number, the pressure drop is
+`4 L / D K ((3n+1)/4n)^n (8U/D)^n`, and the analytic velocity profile is
+`U (3n+1)/(n+1) (1 - (r/R)^((n+1)/n))` (`case_writer::pipe::PipeSpec::analytic_profile`). The case
+uses OpenFOAM's `powerLaw` transport model with the viscosity bounded 10000 times above and below
+the wall value, far outside what the flow reaches.
+
+`real_adv_38_power_law_pipe_profile_is_within_2_percent_of_the_analytic_result` (opt-in, OpenFOAM
+v2406, 37 s) solves two pipes of 50 mm and 3 m (density 1000 kg/m3) and compares the developed
+profile 3 cells before the outlet with the analytic one:
+
+| fluid | Re | worst profile error (of the centreline velocity) | friction factor measured / predicted |
+| --- | --- | --- | --- |
+| K 0.5, n 0.6, U 0.15 m/s | 48.8 | 0.18 percent | 1.3140 / 1.3127 |
+| K 0.05, n 1.4, U 0.5 m/s | 96.1 | 0.16 percent | 0.6666 / 0.6659 |
+
+The fluid library is water and air plus user-defined fluids (Newtonian or power law); no
+Herschel-Bulkley, Carreau or Cross model, no turbulent non-Newtonian flow, and the GUI has no
+panel for the template yet.
