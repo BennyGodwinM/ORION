@@ -4719,6 +4719,16 @@ impl OrionApp {
         if action.check_only {
             self.start_check_only();
         }
+        if action.import_mesh {
+            // MSH-05: Gmsh and Fluent both write `.msh`; the file's first bytes tell them apart.
+            if let Some(path) = rfd::FileDialog::new()
+                .set_title("Import a Gmsh or Fluent mesh")
+                .add_filter("Gmsh or Fluent mesh", &["msh", "MSH"])
+                .pick_file()
+            {
+                self.start_mesh_import(path);
+            }
+        }
         if action.view_log {
             self.open_mesh_log();
         }
@@ -6242,6 +6252,20 @@ impl OrionApp {
         let backend = (self.mesh_backend)(&installation);
         self.mesh
             .begin_check_only(named, &installation, move || backend);
+    }
+
+    /// MSH-05: imports `mesh_file` as the case's mesh, in the usable installation.
+    fn start_mesh_import(&mut self, mesh_file: std::path::PathBuf) {
+        let installation = match self.openfoam.usable() {
+            Ok(installation) => installation,
+            Err(refusal) => {
+                self.mesh.show_refusal(refusal.banner());
+                return;
+            }
+        };
+        let backend = (self.mesh_backend)(&installation);
+        self.mesh
+            .begin_import(mesh_file, &installation, move || backend);
     }
 
     fn start_mesh_run(&mut self) {

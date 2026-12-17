@@ -960,6 +960,24 @@ fn foam_file_header(object: &str) -> String {
     )
 }
 
+/// MSH-05: writes the `system/controlDict`, `fvSchemes` and `fvSolution` that a mesh converter
+/// (`gmshToFoam`, `fluentMeshToFoam`) and `checkMesh` need, each only where the case has none,
+/// so an imported mesh works in a fresh case and never replaces Case Setup's files.
+pub fn write_mesh_system_files_if_missing(case_dir: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(case_dir.join("system"))?;
+    for (name, text) in [
+        ("controlDict", control_dict_text()),
+        ("fvSchemes", fv_schemes_text()),
+        ("fvSolution", fv_solution_text()),
+    ] {
+        let path = case_dir.join("system").join(name);
+        if !path.exists() {
+            std::fs::write(path, text)?;
+        }
+    }
+    Ok(())
+}
+
 fn control_dict_text() -> String {
     // `endTime` is 1000, not 1: `blockMesh`/`snappyHexMesh`/`checkMesh` (this crate's own job)
     // never read it, but Epic YptOlU9's `simpleFoam` run does — residualControl (written by
