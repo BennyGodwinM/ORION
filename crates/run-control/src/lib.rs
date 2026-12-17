@@ -7,6 +7,7 @@ pub mod divergence;
 pub mod eta;
 pub mod export_provenance;
 pub mod failure_cause;
+pub mod field_min_max;
 pub mod force_coeffs;
 pub mod history;
 pub mod live_panel;

@@ -3047,7 +3047,7 @@ fn test_mon_07_continuity_and_field_range_plots_follow_the_log() {
     queue_stub_backends(&mut app, vec![backend]);
     let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
     press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
-    let mut output = frames_until_visible(&ctx, &mut app, &["Continuity errors"]);
+    let output = frames_until_visible(&ctx, &mut app, &["Continuity errors"]);
     assert!(
         painted(&output, CONTINUITY_EMPTY_TEXT) || !app.run_monitoring.log_quantities().is_empty()
     );
@@ -3061,7 +3061,7 @@ fn test_mon_07_continuity_and_field_range_plots_follow_the_log() {
         {
             break;
         }
-        output = frame(&ctx, &mut app, vec![]);
+        frame(&ctx, &mut app, vec![]);
     }
     let q = app.run_monitoring.log_quantities();
     assert_eq!(

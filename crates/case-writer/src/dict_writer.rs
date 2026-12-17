@@ -2145,6 +2145,7 @@ mod tests {
             residuals: true,
             field_average: true,
             surface_sampling: true,
+            field_min_max: true,
         };
         write_case(&dir, &state, MM).unwrap();
         let control = read(&dir, "system/controlDict");
@@ -2153,6 +2154,7 @@ mod tests {
             fo::RESIDUALS_ENTRY,
             fo::FIELD_AVERAGE_ENTRY,
             fo::SURFACES_ENTRY,
+            fo::FIELD_MIN_MAX_ENTRY,
         ] {
             assert!(function_block(&control, name).contains(fo::OWNER_MARKER));
         }

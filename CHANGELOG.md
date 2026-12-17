@@ -17,6 +17,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MON-07: a "Field minimum and maximum" choice in Case Setup's function objects writes a
+  `fieldMinMax` function object for p, U and the turbulence fields, and the Run & Monitoring
+  field-range plot shows the minimum and maximum of every one of them each iteration (not only
+  fields the solver had to bound). Checked against a real OpenFOAM v2406 pitzDaily run.
 - MSH-44: every mesh of a convergence study records its mesh version (a SHA-256 over the
   mesh's points, faces, owner and neighbour files) when its run starts. After the project is
   reopened the study shows all three meshes, each with its version and whether the mesh on disk
