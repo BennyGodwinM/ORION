@@ -47,8 +47,33 @@ each hold less than one droplet, because the solver drops those without a messag
 
 `icing-condition.json` records the envelope, liquid water content, median volume diameter,
 temperature and exposure time of the case, and the sentence every ice shape made from the result
-carries: "Analytical ice shape: needs validation before it is used for compliance." ORION does not
-grow or export ice shapes yet; the mark is the text such an export must carry.
+carries: "Analytical ice shape: needs validation before it is used for compliance."
+
+## The ice shape (FAA-11)
+
+Add `"ice_patches": ["cylinder"]` (the wall patches the ice grows on; the field may be left out) to the
+JSON file, or fill the Ice-shape wall patches field of the Study panel section. The droplet files then
+also record every parcel that sticks on those patches (OpenFOAM's `particlePostProcessing` cloud
+function, `iceHits`). After `uncoupledKinematicParcelFoam` has run in the case,
+
+`orion ice-shape <case> --patch cylinder [--ice-density 880] --out ice/`
+
+(or Export ice shape in the section, which writes `ice-shape/<patch>/` into the case folder) grows the
+ice and writes `ice-shape.csv` (per face: centre, normal, area, parcels, water, thickness),
+`ice-shape.stl` (the wall surface moved out by the ice) and `ice-shape.json` (totals). The model is
+RIME ice: all the water that reaches a wall face freezes where it hits (no runback, splash, bounce or
+heat balance), so the thickness is `water / (ice density x face area)` along the face normal; the
+water of a parcel is its droplet count times the mass of one droplet. Each vertex of the iced surface
+moves by the area-weighted mean thickness of the faces around it along their area-weighted normal.
+Every file carries the mark above (the CSV in its first lines, the STL as the name of the solid, the JSON as
+`ice_shape_mark`), and the CSV and JSON carry the 5 condition fields. The shape is not validated against a
+tunnel or flight test: glaze ice, runback and the shape's effect on the flow (a second flow
+solution on the iced surface) are not modelled.
+
+Check on the real solver (opt-in test `real_faa_11_cylinder_ice_shape_follows_the_stuck_droplets`, St 2
+cylinder): the 292 parcels the solver reports as stuck are the 292 hits read back, their water equals
+the solver's stuck mass (1.168e-2 kg), the ice holds all of it, it is thickest at the stagnation point,
+none grows behind the cylinder, and the three files carry the mark.
 
 ## Validation (ADV-32)
 

@@ -86,6 +86,7 @@ study.droplet_flow,Study,Droplet tracking,Droplet flow speed and pressure,basic
 study.droplet_window,Study,Droplet tracking,Droplet release window,basic
 study.droplet_tracking,Study,Droplet tracking,Droplet time step and release velocity,advanced
 study.droplet_write,Study,Droplet tracking,Write droplet files,basic
+study.droplet_ice,Study,Droplet tracking,Ice shape patches and export,basic
 study.pipe_shape,Study,Pipe flow,Pipe shape and fluid,basic
 study.pipe_size,Study,Pipe flow,Pipe diameter and length,basic
 study.pipe_drive,Study,Pipe flow,Flow rate or pressure drop,basic

@@ -62,7 +62,13 @@ fn stuck_on_cylinder(log: &str) -> (usize, f64) {
     (it.next().unwrap() as usize, it.next().unwrap())
 }
 
-fn efficiency_at(make_case: &str, stokes: f64) -> (f64, f64, f64) {
+/// Makes the cylinder case, writes ORION's droplet files (recording the hits on `ice_patches`)
+/// and runs `blockMesh`, `potentialFoam` and `uncoupledKinematicParcelFoam`.
+fn run_cylinder(
+    make_case: &str,
+    stokes: f64,
+    ice_patches: Vec<String>,
+) -> (std::path::PathBuf, DropletCase, String) {
     let dir = std::env::temp_dir().join(format!("orion-adv32-st{stokes}-{}", std::process::id()));
     std::fs::remove_dir_all(&dir).ok();
     let made = Command::new("python3")
@@ -107,12 +113,18 @@ fn efficiency_at(make_case: &str, stokes: f64) -> (f64, f64, f64) {
         gravity_m_s2: [0.0; 3],
         delta_t_s: 0.01,
         end_time_s: 60.0,
+        ice_patches,
     };
     write_cloud_files(&dir, &case).expect("ORION writes the droplet case");
 
     run(&dir, "blockMesh", &[]);
     run(&dir, "potentialFoam", &["-writePhi"]);
     let log = run(&dir, "uncoupledKinematicParcelFoam", &[]);
+    (dir, case, log)
+}
+
+fn efficiency_at(make_case: &str, stokes: f64) -> (f64, f64, f64) {
+    let (dir, case, log) = run_cylinder(make_case, stokes, Vec::new());
     let (stuck, mass) = stuck_on_cylinder(&log);
     let efficiency = stuck as f64 / N as f64;
     // The stuck mass is that fraction of the mass the window released (LWC * U * area * time).
@@ -146,5 +158,78 @@ fn real_adv_32_cylinder_collection_efficiency_is_within_10_percent_of_the_publis
             (mass_fraction - e).abs() < 1e-6,
             "mass {mass_fraction} vs count {e}"
         );
+    }
+}
+
+/// FAA-11 on the real solver: the droplets of the St 2 cylinder case that stick on the cylinder
+/// grow a rime ice shape (`ice_shape::accrete`) whose water is the water the solver counts as
+/// stuck, whose ice is thickest at the stagnation point and zero behind the cylinder, and whose
+/// exported files all carry the analytical mark.
+#[test]
+#[ignore = "needs OpenFOAM v2406 and ORION_REAL_ADV32_MAKE_CASE"]
+fn real_faa_11_cylinder_ice_shape_follows_the_stuck_droplets() {
+    use case_writer::ice_shape::{accrete, RIME_DENSITY_KG_M3};
+    use case_writer::icing::ANALYTICAL_ICE_MARK;
+    let make_case = std::env::var("ORION_REAL_ADV32_MAKE_CASE")
+        .expect("set ORION_REAL_ADV32_MAKE_CASE to validation/cylinder-case/make_case.py");
+    let (dir, case, log) = run_cylinder(&make_case, 2.0, vec!["cylinder".into()]);
+    let (stuck, stuck_mass) = stuck_on_cylinder(&log);
+    let shape = accrete(&dir, "cylinder", RIME_DENSITY_KG_M3).expect("ice shape");
+    println!(
+        "parcels {} (log {stuck}), water {:.6e} kg (log {stuck_mass}), max thickness {:.4e} m, faces {}",
+        shape.hits(),
+        shape.water_mass_kg(),
+        shape.max_thickness_m(),
+        shape.faces.len()
+    );
+    // The hits are the stuck parcels and their water is the stuck water (the log prints 4 digits).
+    assert_eq!(shape.hits(), stuck);
+    assert!(
+        (shape.water_mass_kg() - stuck_mass).abs() / stuck_mass < 5e-3,
+        "{} vs {stuck_mass}",
+        shape.water_mass_kg()
+    );
+    // The ice holds all of that water.
+    let ice_mass = shape.volume_m3() * RIME_DENSITY_KG_M3;
+    assert!((ice_mass - shape.water_mass_kg()).abs() / ice_mass < 1e-9);
+    assert!(shape.water_mass_kg() < case.released_mass_kg());
+    // Thickest at the stagnation point (x = -R, y = 0 side), none behind the cylinder, and
+    // thinner at 60 degrees from the stagnation point than at it.
+    let thickest = shape
+        .faces
+        .iter()
+        .max_by(|a, b| a.thickness_m.total_cmp(&b.thickness_m))
+        .unwrap();
+    let angle = |c: [f64; 3]| c[1].atan2(-c[0]).to_degrees().abs();
+    assert!(angle(thickest.centre) < 10.0, "{:?}", thickest.centre);
+    for f in &shape.faces {
+        if f.centre[0] > 0.0 {
+            assert_eq!(f.hits, 0, "ice behind the cylinder at {:?}", f.centre);
+        }
+    }
+    let near = |a: f64| {
+        shape
+            .faces
+            .iter()
+            .filter(|f| f.centre[1] >= 0.0 && (angle(f.centre) - a).abs() < 8.0)
+            .map(|f| f.thickness_m)
+            .fold(0.0, f64::max)
+    };
+    assert!(near(60.0) < 0.9 * thickest.thickness_m);
+    // The iced surface is outside the cylinder where the ice grew.
+    let radius = |v: &[f64; 3]| (v[0] * v[0] + v[1] * v[1]).sqrt();
+    let outer = shape.vertices.iter().map(radius).fold(0.0, f64::max);
+    assert!(
+        (outer - (1.0 + thickest.thickness_m)).abs() < 0.2 * thickest.thickness_m + 1e-6,
+        "{outer}"
+    );
+    let out = dir.join("ice-shape");
+    shape.write_files(&out).unwrap();
+    for name in ["ice-shape.csv", "ice-shape.stl", "ice-shape.json"] {
+        let text = std::fs::read_to_string(out.join(name)).unwrap();
+        assert!(text.contains(ANALYTICAL_ICE_MARK), "{name}");
+    }
+    if std::env::var("ORION_ADV32_KEEP").is_err() {
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

@@ -118,6 +118,7 @@ fn real_adv_33_particle_in_uniform_flow_relaxes_with_the_stokes_time_within_5_pe
         gravity_m_s2: [0.0; 3],
         delta_t_s: 0.001,
         end_time_s: 4.0,
+        ice_patches: Vec::new(),
     };
     write_cloud_files(&dir, &case).expect("ORION writes the particle case");
     run(&dir, "blockMesh", &[]);
