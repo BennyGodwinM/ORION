@@ -385,6 +385,46 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
     },
+    /// MIL-08: compute the static stability and control derivatives of a finished study (a
+    /// sweep over angle of attack, sideslip or a control deflection) and write them with their
+    /// axis systems, sign convention and reference values. Exit 0 when OUT was written, 1 when
+    /// the study cannot give them (stderr names the problem and the next action; nothing is
+    /// written), 2 for an invalid invocation.
+    StudyDerivatives {
+        /// The study folder (`<project name>.study`).
+        study: std::path::PathBuf,
+        /// The CSV to write.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+        /// The swept parameter: `alpha`, `beta`, or a control surface's name.
+        #[arg(long, value_name = "PARAMETER", default_value = "alpha")]
+        sweep: String,
+        /// The study parameter holding each case's angle of attack (degrees).
+        #[arg(long, value_name = "PARAMETER", default_value = "alpha")]
+        alpha_param: String,
+        /// The study parameter holding each case's sideslip (degrees).
+        #[arg(long, value_name = "PARAMETER", default_value = "beta")]
+        beta_param: String,
+        /// The reference angle of attack the stability and wind axes are fixed at, degrees.
+        #[arg(
+            long,
+            value_name = "DEG",
+            default_value_t = 0.0,
+            allow_negative_numbers = true
+        )]
+        alpha0: f64,
+        /// The reference sideslip the wind axes are fixed at, degrees.
+        #[arg(
+            long,
+            value_name = "DEG",
+            default_value_t = 0.0,
+            allow_negative_numbers = true
+        )]
+        beta0: f64,
+        /// The axis systems to report (comma separated).
+        #[arg(long, value_name = "A,B", value_delimiter = ',', default_value = "stability,body", value_parser = ["body", "stability", "wind"])]
+        axes: Vec<String>,
+    },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
     #[command(hide = true)]
@@ -660,6 +700,66 @@ pub fn merge_studies(
         return EXIT_OPERATIONAL_FAILURE;
     }
     println!("{}", crate::study_merge::outcome_text(&merged, &name));
+    EXIT_SUCCESS
+}
+
+/// MIL-08: `orion study-derivatives` — see `Command::StudyDerivatives`.
+#[allow(clippy::too_many_arguments)]
+pub fn study_derivatives(
+    study: &std::path::Path,
+    out: &std::path::Path,
+    sweep: &str,
+    alpha_param: &str,
+    beta_param: &str,
+    alpha0: f64,
+    beta0: f64,
+    axes: &[String],
+) -> i32 {
+    use post_processing::axis_systems::AxisSystem;
+    let results = match crate::study_results::read_study(study) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let request = crate::stability_derivatives::DerivativeRequest {
+        sweep: sweep.to_string(),
+        alpha_param: alpha_param.to_string(),
+        beta_param: beta_param.to_string(),
+        alpha0_deg: alpha0,
+        beta0_deg: beta0,
+        axes: axes
+            .iter()
+            .map(|a| match a.as_str() {
+                "body" => AxisSystem::Body,
+                "wind" => AxisSystem::Wind,
+                _ => AxisSystem::Stability,
+            })
+            .collect(),
+    };
+    let groups = match crate::stability_derivatives::derivatives(&results, &request) {
+        Ok(g) => g,
+        Err(e) => {
+            eprintln!("Error: {e}. Nothing was exported.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let references = results.cases.iter().find_map(|c| {
+        run_control::polar::read_references(&study.join(&c.folder))
+            .ok()
+            .map(|r| (r.a_ref_m2, r.l_ref_m, r.cof_r_m))
+    });
+    let name = out
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let text = crate::stability_derivatives::csv(&groups, &request, references);
+    if let Err(e) = project_store::atomic_write::atomic_write(out, text.as_bytes()) {
+        eprintln!("Error: could not write {name} ({e}). Choose a folder you can write to.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    println!("study-derivatives: wrote {name}");
     EXIT_SUCCESS
 }
 
