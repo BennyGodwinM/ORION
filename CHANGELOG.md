@@ -26,6 +26,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   points over several lines (`11` / `(` / one label a line / `)`), and the ascii `faces` reader
   stopped at the first `)`. Mesh statistics, the viewport and post-processing now read such meshes
   (`post-processing` `poly_mesh::parse_faces` and `compact_mesh::fast_faces`).
+- ADV-37 (Passing, command line only): `orion bend-case ...` writes a 90 degree pipe bend (O-grid `blockMesh`,
+  `case_writer::pipe_bend`); on real OpenFOAM v2406 water at Re 100000, r/D 1.5, gives a bend loss
+  coefficient 0.237 (with the bend's friction) against the handbook 0.225 (Rennels), 0.245 (Miller) and
+  0.227 (Ito), within 5.1 percent (opt-in test `real_adv_37_90_degree_bend_loss_coefficient`). Also
+  `orion flow-balance <case> --density D [--from P --to Q]`
+  (`post_processing::flow_balance`) prints the mass flow of each inlet and outlet patch, the mass flow
+  balance error, and the static and total pressure drop and loss coefficient between two patches. The
+  pipe template now also writes the `surfaceAverage_inlet/outlet` function objects it reads. On real
+  OpenFOAM v2406 the balance error of the pipe cases is 0.000 percent and the laminar pipe's static
+  pressure drop is within 0.15 percent of `f L / D` plus the 1.28 dynamic heads of the entrance
+  (opt-in test `real_adv_37_pipe_balances_mass_and_gives_the_pressure_drop`). (`docs/pipe-flow.md`).
 - MSH-13 (Passing) on real OpenFOAM v2406: a turbulent flat plate (Re 1e6, kOmegaSST) meshed with
   the first-layer height from the y-plus calculator for y+ 1 solves to y+ 0.96 at the trailing
   edge and 1.03 over the plate (from the solver's wall shear stress, `u_tau h / nu`), both

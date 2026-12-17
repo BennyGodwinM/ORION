@@ -44,6 +44,40 @@ fn main() {
             logging::init();
             std::process::exit(cli::droplet_case(&case, &conditions));
         }
+        Some(Command::BendCase {
+            case,
+            diameter,
+            bend_radius,
+            inlet_length,
+            outlet_length,
+            flow_rate,
+            fluid,
+        }) => {
+            logging::init();
+            std::process::exit(cli::bend_case(
+                &case,
+                diameter,
+                bend_radius,
+                inlet_length,
+                outlet_length,
+                flow_rate,
+                fluid.as_deref(),
+            ));
+        }
+        Some(Command::FlowBalance {
+            case,
+            density,
+            from,
+            to,
+        }) => {
+            logging::init();
+            std::process::exit(cli::flow_balance(
+                &case,
+                density,
+                from.as_deref(),
+                to.as_deref(),
+            ));
+        }
         Some(Command::PipeCase {
             case,
             diameter,

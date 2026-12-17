@@ -6,6 +6,7 @@ pub mod contours;
 pub mod cut_plane;
 pub mod derived_fields;
 pub mod field_reader;
+pub mod flow_balance;
 pub mod foam_files;
 pub mod forces_reader;
 pub mod iso_surface;

@@ -64,3 +64,52 @@ profile 3 cells before the outlet with the analytic one:
 The fluid library is water and air plus user-defined fluids (Newtonian or power law); no
 Herschel-Bulkley, Carreau or Cross model, no turbulent non-Newtonian flow, and the GUI has no
 panel for the template yet.
+
+## Mass flow balance, pressure drop and loss coefficient (ADV-37)
+
+`orion flow-balance <case> --density <kg/m3> [--from inlet --to outlet]` reads a solved case: the
+volume flux of each open patch is the sum of `phi` over its faces at the latest written time, the
+mass flow is that times the density, and the balance error is `|in - out| / max(in, out)` in
+percent. With `--from` and `--to` it also prints the static and total pressure drop between two
+patches and the loss coefficient `K = (P0_from - P0_to) / (rho V^2 / 2)`, where `V` is the bulk
+velocity `Q / A` at `--from` (the dynamic head of both patches uses their bulk velocity, which is a
+profile-free estimate: a developed laminar outlet has twice that kinetic energy). The pressures are
+the area averages of `p` of the `surfaceAverage_<patch>` function objects, which the pipe case
+writes for its inlet and outlet (`post_processing::flow_balance`). A wedge case reports the 5
+degree sector it solves, not the whole pipe.
+
+`real_adv_37_pipe_balances_mass_and_gives_the_pressure_drop` (opt-in, OpenFOAM v2406, 60 s):
+
+| case | mass balance error | result |
+| --- | --- | --- |
+| laminar, Re 1000, 140 diameters | 0.000 percent | static drop 2.063 Pa against `f L / D + 1.28` dynamic heads = 2.060 Pa (0.15 percent; 1.28 is the entrance loss of a uniform inlet, Shah and London 1978) |
+| turbulent, Re 50000 | 0.000 percent | static drop 833 Pa, K 1.66 |
+
+## 90 degree bend (ADV-37)
+
+`orion bend-case <case> --diameter <m> --bend-radius <m> --inlet-length <m> --outlet-length <m>
+--flow-rate <m3/s> [--fluid water|air]` writes a `blockMesh` case of a 90 degree bend (turning from
++x to +y) with straight pipes before and after it: 15 blocks (a square core of 8 x 8 cells and four
+10-cell blocks to the wall, graded to the wall, swept along the pipe in 3 segments, 5 cells per
+diameter axially), the pipe template's `simpleFoam` k-epsilon files and the inlet and outlet surface
+averages. The bend loss is read as the total pressure drop of the bend case less that of the
+straight pipe case of the same centre-line length (`orion pipe-case`, same solver settings), over
+the dynamic head of the bulk velocity; the friction of the bend's own length is added back to
+compare with a handbook, which includes it.
+
+`real_adv_37_90_degree_bend_loss_coefficient` (opt-in, OpenFOAM v2406, 60 s, 81000 cells) for water
+in a 50 mm pipe at Re 100000, centre-line radius 1.5 D, 20 D of pipe before and after:
+
+| quantity | value |
+| --- | --- |
+| mass balance error | 0.000 percent |
+| total pressure drop, bend case / straight pipe | 1959.8 Pa / 1567.5 Pa |
+| bend loss beyond the straight pipe | K 0.195 |
+| with the friction of the bend's length (f 0.0180, 2.36 D) | K 0.237 |
+| handbook (python-fluids `bend_rounded`): Rennels / Miller / Ito | 0.225 / 0.245 / 0.227 |
+
+The CFD value is 5.1, minus 3.2 and 4.4 percent from those, inside the 10 percent of the requirement.
+One bend geometry (r/D 1.5) and one Reynolds number were checked; the handbooks differ among
+themselves by 9 percent, and the straight pipe the loss is measured against is a uniform inlet that is
+not fully developed at 20 D, which is the same in both cases. Not done: other radii, compressible
+flow, and the GUI.
