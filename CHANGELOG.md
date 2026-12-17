@@ -10,6 +10,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MON-10 (In progress): a test draws a plot of a 5-million-point history for 120 frames from
+  the cached thinned line, laying it out and tessellating it as the painter does: 6.2 ms a frame
+  of CPU in a debug build (no GPU here, so the 60 frames per second check itself is still to do
+  on the reference machine). In a release build the test holds it under 16.7 ms.
 - MON-09 (In progress): the surface-averages plot no longer copies and thins its whole history
   on every frame. The output is read, finite-filtered and thinned once per read (at most once a
   second during a run) and drawn from that; 120 frames over 50,000 rows read the output once, at
