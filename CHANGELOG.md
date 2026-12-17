@@ -10,6 +10,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-28 (In progress): the command palette lists 50 commands (was 29). New: New Project, Import
+  Geometry, Zoom to Fit, Zoom to Selection, Reset View, Clear Selection, Copy Coordinates (the
+  open tab's 3D view), Use Dark Theme, Use Light Theme, Follow System Theme, General Settings,
+  Re-run Interrupted Mesh, Cancel Mesh Run, Export Study Results, Open Latest Run Log, Toggle
+  Notification Sound, Toggle Advanced Options (the open tab's), Next and Previous Workflow Tab,
+  Reload Settings File and Reload Theme File. A command that cannot run now says what is missing
+  inside the palette. Every command is also in Settings > Shortcuts for rebinding. Also: a
+  `path-ok` mark on the droplet target folder field that the no-absolute-paths test flagged.
 - UIX-37 (In progress): Case Setup marks its advanced options (A.3). The three custom scheme
   entries (divergence, gradient, laplacian) on the Numerics step and the function objects beyond
   forces, probes and residuals (field averaging, surface sampling, field minimum and maximum,
