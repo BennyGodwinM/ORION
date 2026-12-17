@@ -303,14 +303,28 @@ pub(crate) fn csv_field(text: &str) -> String {
     }
 }
 
-/// The results table as CSV: `case,settings,<parameters>,time,<coefficients>,status`. The
-/// coefficient and time columns are the solver's own text; a case without results has empty
-/// coefficient cells and its reason in `status`.
+/// MIL-12: the suffix of the column that follows each coefficient's own column group.
+pub const UNCERTAINTY_SUFFIX: &str = " uncertainty";
+
+/// MIL-12: what a coefficient with no numerical-uncertainty estimate reads (never blank).
+pub const UNQUANTIFIED: &str = "unquantified";
+
+/// The results table as CSV: `case,settings,<parameters>,time,<coefficients>,<coefficient
+/// uncertainties>,status`. The coefficient and time columns are the solver's own text; a case
+/// without results has empty coefficient cells and its reason in `status`. MIL-12: every
+/// coefficient has an `<name> uncertainty` column, which reads `unquantified` until a numerical
+/// uncertainty (NUM-09) exists for it.
 pub fn results_csv(results: &StudyResults) -> String {
     let mut header = vec!["case".to_string(), "settings".to_string()];
     header.extend(results.parameter_names.iter().cloned());
     header.push("time".into());
     header.extend(results.coefficient_names.iter().cloned());
+    header.extend(
+        results
+            .coefficient_names
+            .iter()
+            .map(|c| format!("{c}{UNCERTAINTY_SUFFIX}")),
+    );
     header.push("status".into());
     let mut out = header
         .iter()
@@ -334,10 +348,19 @@ pub fn results_csv(results: &StudyResults) -> String {
                         .iter()
                         .map(|n| c.text(n).unwrap_or_default().to_string()),
                 );
+                // A coefficient the case's file lacks has no value to quantify.
+                row.extend(results.coefficient_names.iter().map(|n| {
+                    if c.text(n).is_some() {
+                        UNQUANTIFIED.to_string()
+                    } else {
+                        String::new()
+                    }
+                }));
                 row.push("ok".into());
             }
             Err(e) => {
                 row.push(String::new());
+                row.extend(results.coefficient_names.iter().map(|_| String::new()));
                 row.extend(results.coefficient_names.iter().map(|_| String::new()));
                 row.push(e.clone());
             }

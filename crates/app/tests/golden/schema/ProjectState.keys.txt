@@ -20,6 +20,7 @@ case_setup.wizard.force_monitoring: bool
 case_setup.wizard.freestream_density_text: string
 case_setup.wizard.function_objects: object
 case_setup.wizard.function_objects.field_average: bool
+case_setup.wizard.function_objects.field_min_max: bool
 case_setup.wizard.function_objects.probe_locations_text: string
 case_setup.wizard.function_objects.probes: bool
 case_setup.wizard.function_objects.residuals: bool

@@ -1,7 +1,7 @@
 //! PHY-21: the function objects the user picks from a list in Case Setup, beyond the forces and
 //! force coefficients (`forces_function_object`, `dict_writer::append_force_coeffs_function_object`,
 //! switched by "Monitor forces and moments"): probes, residuals, field averaging and surface
-//! sampling.
+//! sampling, and (MON-07) the minimum and maximum of each solved field.
 //!
 //! Each is written into `system/controlDict`'s `functions { }` block under a fixed name, carrying
 //! `OWNER_MARKER`, and rewritten (or removed when deselected) on every Solve. An entry of the
@@ -33,12 +33,15 @@ pub const PROBES_ENTRY: &str = "probes";
 pub const RESIDUALS_ENTRY: &str = "residuals";
 pub const FIELD_AVERAGE_ENTRY: &str = "fieldAverage1";
 pub const SURFACES_ENTRY: &str = "surfaces";
+/// MON-07: the minimum and maximum of each solved field (`run_control::field_min_max` reads it).
+pub const FIELD_MIN_MAX_ENTRY: &str = "fieldMinMax1";
 
-const ALL_ENTRIES: [&str; 4] = [
+const ALL_ENTRIES: [&str; 5] = [
     PROBES_ENTRY,
     RESIDUALS_ENTRY,
     FIELD_AVERAGE_ENTRY,
     SURFACES_ENTRY,
+    FIELD_MIN_MAX_ENTRY,
 ];
 
 /// Which OpenFOAM dialect the residuals object is written for.
@@ -70,6 +73,9 @@ pub struct FunctionObjectsConfig {
     pub field_average: bool,
     /// The patches p and U are sampled on (VTK surfaces); `None` = not selected.
     pub surface_patches: Option<Vec<String>>,
+    /// MON-07: the fields whose minimum and maximum are written every iteration; `None` = not
+    /// selected.
+    pub min_max_fields: Option<Vec<String>>,
 }
 
 fn vector_text(v: [f64; 3]) -> String {
@@ -153,6 +159,21 @@ pub fn surfaces_text(patches: &[String]) -> String {
     entry_text(SURFACES_ENTRY, &lines)
 }
 
+/// MON-07: the `fieldMinMax` entry: each field's minimum and maximum (a vector by its
+/// magnitude) every iteration, without locations (the plot needs only the values).
+pub fn field_min_max_text(fields: &[String]) -> String {
+    let lines = vec![
+        "type            fieldMinMax;".to_string(),
+        "libs            (\"libfieldFunctionObjects.so\");".to_string(),
+        format!("fields          ({});", fields.join(" ")),
+        "mode            magnitude;".to_string(),
+        "location        no;".to_string(),
+        "writeControl    timeStep;".to_string(),
+        "writeInterval   1;".to_string(),
+    ];
+    entry_text(FIELD_MIN_MAX_ENTRY, &lines)
+}
+
 fn is_ours(text: &str, name: &str) -> bool {
     crate::functions_block::functions_entry_body(text, name)
         .is_some_and(|body| body.lines().any(is_owner_line))
@@ -191,6 +212,9 @@ pub fn apply_function_objects(text: &str, config: &FunctionObjectsConfig) -> Str
     }
     if let Some(patches) = &config.surface_patches {
         text = add(text, SURFACES_ENTRY, surfaces_text(patches));
+    }
+    if let Some(fields) = &config.min_max_fields {
+        text = add(text, FIELD_MIN_MAX_ENTRY, field_min_max_text(fields));
     }
     text
 }
@@ -260,6 +284,7 @@ mod tests {
             residual_fields: Some(vec!["p".into(), "U".into(), "k".into(), "omega".into()]),
             field_average: true,
             surface_patches: Some(vec!["wing".into(), "flap".into()]),
+            min_max_fields: Some(vec!["p".into(), "U".into(), "k".into()]),
         }
     }
 
@@ -279,6 +304,7 @@ mod tests {
             (RESIDUALS_ENTRY, "type            solverInfo;"),
             (FIELD_AVERAGE_ENTRY, "type            fieldAverage;"),
             (SURFACES_ENTRY, "type            surfaces;"),
+            (FIELD_MIN_MAX_ENTRY, "type            fieldMinMax;"),
         ] {
             let b = body(&text, name);
             assert!(b.contains(ty), "{name}: {b}");
@@ -287,6 +313,7 @@ mod tests {
         assert!(body(&text, PROBES_ENTRY).contains("(0.2 0 0.05)"));
         assert!(body(&text, RESIDUALS_ENTRY).contains("fields          (p U k omega);"));
         assert!(body(&text, SURFACES_ENTRY).contains("patches (wing flap);"));
+        assert!(body(&text, FIELD_MIN_MAX_ENTRY).contains("fields          (p U k);"));
         // Rewriting is idempotent: no duplicates.
         let again = apply_function_objects(&text, &all_selected());
         assert_eq!(again, text);

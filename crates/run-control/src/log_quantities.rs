@@ -24,6 +24,9 @@ pub const CONTINUITY_CUMULATIVE: &str = "Continuity cumulative";
 pub struct QuantityTracker {
     time: Option<f64>,
     series: BTreeMap<String, Vec<[f64; 2]>>,
+    /// Series a `fieldMinMax` file gives (every iteration): the sparser `bounding` lines no
+    /// longer add to these.
+    from_file: std::collections::BTreeSet<String>,
 }
 
 impl QuantityTracker {
@@ -37,7 +40,32 @@ impl QuantityTracker {
         name.starts_with("Continuity ")
     }
 
+    /// MON-07: sets `field`'s minimum and maximum series from `fieldMinMax` rows. With `reset`
+    /// the file was rewritten, so the earlier points of those series are dropped.
+    pub fn add_field_ranges(&mut self, rows: &[crate::field_min_max::FieldRange], reset: bool) {
+        if reset {
+            for name in std::mem::take(&mut self.from_file) {
+                self.series.remove(&name);
+            }
+        }
+        for row in rows {
+            for (prefix, value) in [("min", row.min), ("max", row.max)] {
+                let name = format!("{prefix} {}", row.field);
+                if !value.is_finite() {
+                    continue;
+                }
+                if self.from_file.insert(name.clone()) {
+                    self.series.remove(&name);
+                }
+                self.series.entry(name).or_default().push([row.time, value]);
+            }
+        }
+    }
+
     fn push(&mut self, name: String, value: f64) {
+        if self.from_file.contains(&name) {
+            return;
+        }
         if let (Some(t), true) = (self.time, value.is_finite()) {
             self.series.entry(name).or_default().push([t, value]);
         }
@@ -138,5 +166,31 @@ mod tests {
              bounding k, min: nan max: 1 average: 1",
         ));
         assert!(t.series().is_empty());
+    }
+
+    #[test]
+    fn field_min_max_rows_take_over_from_the_bounding_lines() {
+        let mut t = QuantityTracker::default();
+        t.feed_lines(&lines(
+            "Time = 1\nbounding epsilon, min: -1 max: 5 average: 2",
+        ));
+        let row = |time, min, max| crate::field_min_max::FieldRange {
+            time,
+            field: "epsilon".into(),
+            min,
+            max,
+        };
+        t.add_field_ranges(&[row(1.0, -1.0, 5.0), row(2.0, 0.0, 6.0)], false);
+        assert_eq!(t.series()["max epsilon"], vec![[1.0, 5.0], [2.0, 6.0]]);
+        t.feed_lines(&lines(
+            "Time = 3\nbounding epsilon, min: -9 max: 9 average: 2",
+        ));
+        assert_eq!(
+            t.series()["min epsilon"].len(),
+            2,
+            "the file is the source now"
+        );
+        t.add_field_ranges(&[row(1.0, 0.0, 1.0)], true);
+        assert_eq!(t.series()["max epsilon"], vec![[1.0, 1.0]]);
     }
 }
