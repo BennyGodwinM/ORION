@@ -223,7 +223,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-41 | P0  | 5   | U    | Skewed test mesh and motorBike mesh  | In progress |
 | MSH-42 | P1  | 6   | P    | Synthetic noisy signal, 1,000 trials | Passing |
 | MSH-43 | P0  | 6   | U    | Tolerance flip test                  | Passing     |
-| MSH-44 | P1  | 6   | S    | Project reopen with study            | In progress |
+| MSH-44 | P1  | 6   | S    | Project reopen with study            | Passing     |
 
 ## 4. Physics and Run Requirements (PHY, RUN)
 

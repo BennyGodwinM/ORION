@@ -4736,6 +4736,9 @@ impl OrionApp {
         if action.check_only {
             self.start_check_only();
         }
+        if action.rerun_interrupted {
+            self.start_interrupted_rerun();
+        }
         if action.import_mesh {
             // MSH-05: Gmsh and Fluent both write `.msh`; the file's first bytes tell them apart.
             if let Some(path) = rfd::FileDialog::new()
@@ -6324,6 +6327,22 @@ impl OrionApp {
         let backend = (self.mesh_backend)(&installation);
         self.mesh
             .begin_check_only(named, &installation, move || backend);
+    }
+
+    /// REL-08: re-runs the meshing a shutdown cut off, on the case's own dictionaries.
+    fn start_interrupted_rerun(&mut self) {
+        let installation = match self.openfoam.usable() {
+            Ok(installation) => installation,
+            Err(refusal) => {
+                self.mesh.show_refusal(refusal.banner());
+                return;
+            }
+        };
+        let backend = (self.mesh_backend)(&installation);
+        if self.mesh.begin_rerun(&installation, move || backend) {
+            self.case_setup.solved = false;
+            self.record_pending_mesh_basis();
+        }
     }
 
     /// MSH-05: imports `mesh_file` as the case's mesh, in the usable installation.

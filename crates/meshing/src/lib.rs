@@ -2,6 +2,7 @@ pub mod blade_preset;
 pub mod block_mesh;
 pub mod case_writer;
 pub mod cell_level;
+pub mod checkpoint;
 pub mod control_surface;
 pub mod foam_files;
 pub mod guidance;

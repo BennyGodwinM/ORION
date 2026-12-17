@@ -110,6 +110,12 @@ pub struct StudyCase {
     pub status: CaseStatus,
     pub cell_count: Option<usize>,
     pub final_values: Option<ForceValues>,
+    /// MSH-44: the version of the mesh that produced `final_values` — the SHA-256 over the
+    /// case's `polyMesh` point, face, owner and neighbour files (`mesh_version`), recorded
+    /// when the solve starts. `None` for a case not solved yet and for studies saved before
+    /// this field existed.
+    #[serde(default)]
+    pub mesh_version: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -162,6 +168,7 @@ impl ConvergenceStudy {
                 status: CaseStatus::Queued,
                 cell_count: None,
                 final_values: None,
+                mesh_version: None,
             })
             .collect();
         Self {
@@ -190,6 +197,47 @@ impl ConvergenceStudy {
 
     pub fn is_running(&self) -> bool {
         self.failure.is_none() && self.results.is_empty()
+    }
+
+    /// MSH-44: for each case, in order, whether its mesh on disk is the one that made its result.
+    pub fn mesh_links(&self) -> Vec<MeshLink> {
+        self.cases
+            .iter()
+            .map(|case| {
+                let Some(recorded) = &case.mesh_version else {
+                    return MeshLink::NotRecorded;
+                };
+                match mesh_version(&case.dir) {
+                    Ok(now) if &now == recorded => MeshLink::Matches,
+                    Ok(_) => MeshLink::Changed,
+                    Err(_) => MeshLink::Missing,
+                }
+            })
+            .collect()
+    }
+
+    /// MSH-44: how many of the study's items — its three meshes and its results — are gone
+    /// after the project is reopened. A mesh that exists but was changed counts: it is no
+    /// longer the mesh of its result. A completed study counts one result per chosen quantity;
+    /// a running or failed study has none to miss.
+    pub fn missing_items(&self) -> usize {
+        let meshes = self
+            .mesh_links()
+            .into_iter()
+            .filter(|l| matches!(l, MeshLink::Missing | MeshLink::Changed))
+            .count();
+        let results = if self.is_running() || self.failure.is_some() {
+            0
+        } else {
+            self.quantities.len().saturating_sub(self.results.len())
+        };
+        let case_values = self
+            .cases
+            .iter()
+            .filter(|c| c.status == CaseStatus::Done)
+            .filter(|c| c.cell_count.is_none() || c.final_values.is_none())
+            .count();
+        meshes + results + case_values
     }
 
     /// The finest mesh's GCI for the first chosen quantity, as a percent — what the
@@ -736,6 +784,65 @@ pub fn read_cell_count(case_dir: &Path) -> Result<usize, String> {
     Ok(max + 1)
 }
 
+/// The files of `constant/polyMesh` that define a mesh, in the order they are hashed.
+const HASHED_MESH_FILES: [&str; 4] = ["points", "faces", "owner", "neighbour"];
+
+/// MSH-44: the version of the case's mesh — the SHA-256 (hex) over the name and content of each
+/// of `constant/polyMesh`'s `points`, `faces`, `owner` and `neighbour` files that exists (a
+/// `.gz` copy counts as the file). Two cases with the same version have the same mesh; a
+/// remeshed case gets another. Fails if the case has no `owner` file (no mesh).
+pub fn mesh_version(case_dir: &Path) -> io::Result<String> {
+    let mesh_dir = case_dir.join("constant").join("polyMesh");
+    let mut digest = String::new();
+    let mut has_owner = false;
+    for name in HASHED_MESH_FILES {
+        for file in [name.to_string(), format!("{name}.gz")] {
+            let path = mesh_dir.join(&file);
+            if path.is_file() {
+                let bytes = std::fs::read(&path)?;
+                digest.push_str(&format!(
+                    "{name}:{}\n",
+                    project_store::snapshots::sha256_hex(&bytes)
+                ));
+                has_owner |= name == "owner";
+                break;
+            }
+        }
+    }
+    if !has_owner {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "the case has no mesh (constant/polyMesh/owner)",
+        ));
+    }
+    Ok(project_store::snapshots::sha256_hex(digest.as_bytes()))
+}
+
+/// MSH-44: whether a study mesh, on reopening the project, is still the one its results came
+/// from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MeshLink {
+    /// The mesh on disk has the recorded version.
+    Matches,
+    /// The mesh folder is gone, or has no mesh.
+    Missing,
+    /// The mesh on disk is not the one that made the results — it was remeshed or edited.
+    Changed,
+    /// The study did not record a version (saved before versions existed, or the case never ran).
+    NotRecorded,
+}
+
+impl MeshLink {
+    pub fn label(self) -> &'static str {
+        match self {
+            MeshLink::Matches => "Matches",
+            MeshLink::Missing => "Missing",
+            MeshLink::Changed => "Changed since the run",
+            MeshLink::NotRecorded => "Not recorded",
+        }
+    }
+}
+
 /// An `owner`/`neighbour` label list: through the header-aware (ascii or binary) reader first,
 /// then as a bare ascii list for a file with no `FoamFile` header.
 fn read_mesh_labels(path: &Path) -> Option<Vec<usize>> {
@@ -873,6 +980,8 @@ pub fn run_study(
             }
         }
 
+        // MSH-44: the result this case produces is linked to this exact mesh.
+        study.cases[i].mesh_version = mesh_version(&dir).ok();
         tracing::info!("Convergence study {}: {name}: solving", study.id);
         study.cases[i].status = CaseStatus::Solving;
         on_update(study);
@@ -2262,6 +2371,87 @@ pub(crate) mod tests {
         assert_eq!(StudyStore::load(&root, "proj").unwrap(), store);
         std::fs::write(StudyStore::path(&root, "proj"), "not json").unwrap();
         assert!(StudyStore::load(&root, "proj").is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// MSH-44 — Given a completed three-mesh study saved in a project, When the project is
+    /// reopened, Then all three meshes and every result are there, each result's case linked to
+    /// the version of the mesh that made it, and nothing is missing; a deleted or remeshed mesh
+    /// is reported.
+    #[test]
+    fn test_msh_44_reopened_study_has_every_mesh_and_result_linked_to_its_mesh_version() {
+        let root = unique_dir("msh44");
+        let base = root.join("case");
+        write_base_case(&base, 1_000);
+        let dirs = prepare_study(
+            &base,
+            &root.join("convergence-study-1"),
+            RefinementRatio::Two,
+        )
+        .unwrap();
+        let mut study = ConvergenceStudy::new(
+            1,
+            &base,
+            dirs,
+            RefinementRatio::Two,
+            vec![OutputQuantity::Cd, OutputQuantity::Cl],
+            3.0,
+        );
+        let factory = fake_factory(Arc::new(Mutex::new(Vec::new())), Arc::new(manufactured));
+        run_study(
+            &mut study,
+            &v2406(),
+            1,
+            &factory,
+            &AtomicBool::new(false),
+            &mut |_| {},
+        );
+        assert!(study.is_complete(), "{:?}", study.failure);
+        let versions: Vec<_> = study
+            .cases
+            .iter()
+            .map(|c| c.mesh_version.clone().expect("a mesh version"))
+            .collect();
+        assert_eq!(versions.len(), 3);
+        assert!(versions[0] != versions[1] && versions[1] != versions[2]);
+        assert!(versions.iter().all(|v| v.len() == 64));
+
+        let mut store = StudyStore::default();
+        store.upsert(study.clone());
+        store.save(&root, "proj").unwrap();
+        let reopened = StudyStore::load(&root, "proj").unwrap();
+        let again = &reopened.studies[0];
+        assert_eq!(again, &study, "the reopened study is the saved study");
+        assert_eq!(again.cases.len(), 3);
+        assert_eq!(again.results.len(), 2);
+        assert_eq!(again.mesh_links(), vec![MeshLink::Matches; 3]);
+        assert_eq!(again.missing_items(), 0);
+
+        // A mesh deleted from disk, and one remeshed: both are found, none is silent.
+        std::fs::remove_dir_all(again.cases[0].dir.join("constant").join("polyMesh")).unwrap();
+        write_owner(&again.cases[1].dir, 123);
+        assert_eq!(
+            again.mesh_links(),
+            vec![MeshLink::Missing, MeshLink::Changed, MeshLink::Matches]
+        );
+        assert_eq!(again.missing_items(), 2);
+
+        // A study saved before versions existed shows its meshes as not recorded.
+        let mut old = again.clone();
+        for case in &mut old.cases {
+            case.mesh_version = None;
+        }
+        assert_eq!(old.mesh_links(), vec![MeshLink::NotRecorded; 3]);
+        let json = serde_json::to_string(&old)
+            .unwrap()
+            .replace("\"mesh_version\":null,", "");
+        let parsed: ConvergenceStudy = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed, old);
+        // Results lost from the file count as missing.
+        let mut cut = study.clone();
+        cut.results.truncate(1);
+        // The two damaged meshes above plus the one chosen quantity with no result.
+        assert_eq!(cut.missing_items(), 3);
         let _ = std::fs::remove_dir_all(&root);
     }
 }
