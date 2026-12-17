@@ -855,6 +855,8 @@ impl ResolutionPanel {
             polyhedral: false,
             // MSH-26: kept by the Mesh Workspace (`render_rotor_zone`), set by its callers.
             rotor_zone: None,
+            // MSH-28: kept by the Mesh Workspace, set by its callers.
+            ami_zones: Vec::new(),
             legacy_level_min: None,
             legacy_level_max: None,
         })

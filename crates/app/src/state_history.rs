@@ -206,6 +206,28 @@ fn sections(state: &ProjectState) -> Vec<(String, Section)> {
             None => "off".to_string(),
         },
     ));
+    // MSH-28 / MSH-29: each rotating AMI zone is its own named entry.
+    for (i, a) in s.ami_zones.iter().enumerate() {
+        let z = &a.zone;
+        out.push(scalar(
+            &format!("Rotating zone {} (AMI)", i + 1),
+            format!(
+                "{} about ({} {} {}), axis ({} {} {}), radius {}, extent {}, {} rad/s, \
+                 interface level {}",
+                z.name,
+                z.origin[0],
+                z.origin[1],
+                z.origin[2],
+                z.axis[0],
+                z.axis[1],
+                z.axis[2],
+                z.radius,
+                z.extent,
+                z.rotation.omega(),
+                a.interface_level
+            ),
+        ));
+    }
     let l = &s.layers;
     out.push(scalar("Layers", l.n_surface_layers.to_string()));
     out.push(scalar("Layer expansion ratio", number(l.expansion_ratio)));

@@ -24,6 +24,9 @@ pub struct MeshCheckpoint {
     pub polyhedral: bool,
     /// MSH-26: the run makes the rotor's cell zone.
     pub topo_set: bool,
+    /// MSH-28: the run makes the rotating zones' AMI patches (a checkpoint written before this
+    /// existed reads as off).
+    pub create_baffles: bool,
     /// The program of the stage the run had reached (`blockMesh`, `snappyHexMesh`, ...).
     pub stage: Option<String>,
 }
@@ -40,6 +43,7 @@ impl MeshCheckpoint {
         }
         text.push_str(&format!("polyhedral={}\n", self.polyhedral));
         text.push_str(&format!("topo_set={}\n", self.topo_set));
+        text.push_str(&format!("create_baffles={}\n", self.create_baffles));
         if let Some(stage) = &self.stage {
             text.push_str(&format!("stage={stage}\n"));
         }
@@ -53,6 +57,7 @@ impl MeshCheckpoint {
             num_cores: None,
             polyhedral: false,
             topo_set: false,
+            create_baffles: false,
             stage: None,
         };
         for line in text.lines() {
@@ -60,6 +65,7 @@ impl MeshCheckpoint {
                 Some(("cores", v)) => checkpoint.num_cores = v.trim().parse().ok(),
                 Some(("polyhedral", v)) => checkpoint.polyhedral = v.trim() == "true",
                 Some(("topo_set", v)) => checkpoint.topo_set = v.trim() == "true",
+                Some(("create_baffles", v)) => checkpoint.create_baffles = v.trim() == "true",
                 Some(("stage", v)) if !v.trim().is_empty() => {
                     checkpoint.stage = Some(v.trim().to_string());
                 }
@@ -118,6 +124,7 @@ mod tests {
             num_cores: Some(4),
             polyhedral: true,
             topo_set: false,
+            create_baffles: true,
             stage: None,
         };
         checkpoint.write(&dir).unwrap();

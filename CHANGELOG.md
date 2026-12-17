@@ -25,6 +25,20 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   point label (`A at 0 m, n = 2.5`) in the matrix, the study case record and the cases CSV
   (`point` column). With a wing loading and lift-curve slope, each case also sets the angle of
   attack its load factor needs. Same-flow cases at different load factors stay separate cases.
+- MSH-28 / MSH-29: rotating zones with a sliding (AMI) interface for true transient rotor-stator
+  runs. The Mesh Workspace has a "Rotating zones (AMI)" section: add up to 8 cylinders, each
+  with its own origin, axis, radius, extent, rotation rate (rpm or rad/s, negative turns the
+  other way) and interface refinement level. A mesh run writes each interface into
+  `snappyHexMeshDict` (a smooth `searchableCylinder` with its own cell and face zone), runs
+  `createBaffles` and `mergeOrSplitBaffles -split` to make the `<zone>_AMI1` / `<zone>_AMI2`
+  `cyclicAMI` patch pair, and writes `constant/dynamicMeshDict` (`multiSolidBodyMotionSolver`)
+  so each zone turns at its own rate. `meshing::ami::parse_ami_weights` and `weight_check` read the
+  solver's `sum(weights)` lines against 1 ± 0.01. On real OpenFOAM v2406 (opt-in
+  `real_ami` tests), one full revolution of one zone and of two counter-rotating zones kept every
+  AMI weight sum between 1.00000 and 1.00026, and `checkMesh` passed at the start, at a quarter
+  turn and at the end. Without splitting the shared interface points the mesh at a quarter turn
+  is inside out, so the split stage always runs. An AMI zone cannot be used together with the
+  steady MRF zone or polyhedral conversion; either is refused with the fix.
 - UIX-37 (first part): `crates/app/options.csv` lists the options the app shows (id, panel,
   section, label, `basic` or `advanced` flag; a row without a flag fails a test). The Mesh
   Workspace settings are now in six collapsible sections (Parallel run, Mesh resolution,
