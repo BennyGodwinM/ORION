@@ -155,7 +155,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
-| MSH-01 | P0  | 5   | S    | Same body in five mesh types             | Not started |
+| MSH-01 | P0  | 5   | S    | Same body in five mesh types             | Passing     |
 | MSH-02 | P0  | 2   | S    | O-grid around a cylinder                 | Passing |
 | MSH-03 | P0  | 2   | S    | motorBike                                | In progress |
 | MSH-04 | P1  | 5   | S    | Tetrahedral mesh converted to polyhedral | Passing |
