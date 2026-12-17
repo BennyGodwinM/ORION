@@ -42,6 +42,7 @@ fn water_pipe(re: f64, length_m: f64, roughness_m: f64) -> PipeSpec {
         diameter_m: d,
         length_m,
         roughness_m,
+        developed_inlet: false,
         fluid,
         drive: PipeDrive::FlowRate(u * std::f64::consts::PI * d * d / 4.0),
     }
@@ -103,6 +104,7 @@ fn power_law_case(tag: &str, k: f64, n: f64, u: f64) {
         diameter_m: d,
         length_m: 3.0,
         roughness_m: 0.0,
+        developed_inlet: false,
         fluid,
         drive: PipeDrive::FlowRate(u * std::f64::consts::PI * d * d / 4.0),
     };
@@ -203,6 +205,7 @@ fn real_adv_37_90_degree_bend_loss_coefficient() {
             diameter_m: d,
             length_m: 1.0,
             roughness_m: 0.0,
+            developed_inlet: false,
             fluid: fluid.clone(),
             drive: PipeDrive::FlowRate(u * std::f64::consts::PI * d * d / 4.0),
         },
@@ -256,4 +259,79 @@ fn real_adv_37_90_degree_bend_loss_coefficient() {
         );
     }
     std::fs::remove_dir_all(&root).ok();
+}
+
+/// ADV-39 on the real solver: a developed (mapped) inlet. The inlet takes its profile from the
+/// section at 90 percent of the pipe, so after the solution has converged the exit profile is the
+/// inlet profile: it must differ by less than 1 percent of the peak velocity. The same pipes with
+/// a uniform inlet differ by far more (a short pipe is still developing at its exit).
+#[test]
+#[ignore = "needs OpenFOAM v2406"]
+fn real_adv_39_developed_inlet_gives_an_exit_profile_equal_to_the_inlet_profile() {
+    use case_writer::pipe::exit_profile_difference;
+    for (tag, re, length) in [("laminar", 1000.0, 1.0), ("turbulent", 50_000.0, 1.0)] {
+        let mut spec = water_pipe(re, length, 0.0);
+        spec.developed_inlet = true;
+        let dir = std::env::temp_dir().join(format!("orion-adv39-{tag}-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        write_pipe_case(&dir, &spec).expect("case written");
+        run(&dir, "blockMesh");
+        let log = run(&dir, "simpleFoam");
+        let converged = log.contains("SIMPLE solution converged");
+        let difference = exit_profile_difference(&dir, &spec).expect("profile difference");
+        // The same pipe with a uniform inlet, for comparison.
+        let mut uniform = spec.clone();
+        uniform.developed_inlet = false;
+        let udir = std::env::temp_dir().join(format!("orion-adv39u-{tag}-{}", std::process::id()));
+        std::fs::remove_dir_all(&udir).ok();
+        write_pipe_case(&udir, &uniform).expect("case written");
+        run(&udir, "blockMesh");
+        run(&udir, "simpleFoam");
+        let (uniform_inlet_peak, uniform_exit_peak) = uniform_peaks(&udir, &uniform);
+        println!(
+            "ADV-39 {tag}: Re {re}, converged {converged}, exit profile differs from the inlet profile by {:.3} percent of the peak (uniform inlet: inlet peak {uniform_inlet_peak:.4}, exit peak {uniform_exit_peak:.4} m/s)",
+            difference * 100.0
+        );
+        assert!(converged, "{tag} did not converge");
+        assert!(
+            difference < 0.01,
+            "{tag}: {:.3} percent",
+            difference * 100.0
+        );
+        // The profile that repeats itself is the developed one: the parabola for laminar flow,
+        // and for turbulent flow a centreline 1.15 to 1.25 times the mean (1.2 at this Re).
+        let profile = case_writer::pipe::measured_velocity_profile(&dir, &spec).expect("profile");
+        let peak = profile.iter().map(|p| p.1).fold(0.0, f64::max);
+        if re < 2300.0 {
+            let worst = profile
+                .iter()
+                .map(|(r, u)| (u - spec.analytic_profile(*r)).abs() / spec.analytic_profile(0.0))
+                .fold(0.0, f64::max);
+            println!("ADV-39 {tag}: developed profile differs from the parabola by {:.3} percent of the centreline velocity", worst * 100.0);
+            assert!(
+                worst < 0.01,
+                "{tag}: parabola error {:.3} percent",
+                worst * 100.0
+            );
+        } else {
+            let ratio = peak / spec.mean_velocity();
+            println!("ADV-39 {tag}: centreline over mean {ratio:.3}");
+            assert!((1.15..1.25).contains(&ratio), "{tag}: {ratio}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::remove_dir_all(&udir).ok();
+    }
+}
+
+/// The uniform inlet velocity and the largest velocity in the last cell column of a case.
+fn uniform_peaks(dir: &Path, spec: &PipeSpec) -> (f64, f64) {
+    let mesh = spec.mesh();
+    let (nx, ny) = (mesh.axial_cells, mesh.radial_cells);
+    let profile = case_writer::pipe::measured_velocity_profile(dir, spec).expect("profile");
+    assert_eq!(profile.len(), ny);
+    let _ = nx;
+    (
+        spec.mean_velocity(),
+        profile.iter().map(|p| p.1).fold(0.0, f64::max),
+    )
 }

@@ -114,6 +114,20 @@ themselves by 9 percent, and the straight pipe the loss is measured against is a
 not fully developed at 20 D, which is the same in both cases. Not done: other radii, compressible
 flow, and the GUI.
 
+## Fully developed inlet (ADV-39)
+
+`--developed-inlet` (the Fully developed inlet box in the app) makes the inlet a mapped condition:
+the inlet patch is an OpenFOAM `mappedPatch` that samples the cells 90 percent of the way along the
+pipe, `U` copies that section's velocity scaled to the mean velocity (`setAverage`), and `k` and
+`epsilon` copy theirs. The converged inlet profile is then the profile the pipe produces itself, with
+no entrance length. The pipe must be at least 4 diameters long; bends do not have it.
+
+Real OpenFOAM v2406 (`real_adv_39_developed_inlet_gives_an_exit_profile_equal_to_the_inlet_profile`,
+water, 50 mm pipe, 1 m long): the exit profile differs from the inlet profile by 0.001 percent (Re 1000)
+and 0.000 percent (Re 50000) of the peak velocity against the 1 percent limit; the laminar profile is the
+parabola within 0.16 percent of the centreline velocity and the turbulent centreline is 1.17 times the
+mean. With a uniform inlet the same 1 m pipes are still developing at the exit (peak 1.77 times the mean for laminar flow, against the developed 2). `exit_profile_difference` reads the inlet and exit profiles of a solved case.
+
 ## In the app
 
 The Study panel's Pipe flow section does the same without the command line: pick the shape (straight

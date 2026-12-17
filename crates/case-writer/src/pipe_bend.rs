@@ -42,6 +42,13 @@ impl BendSpec {
 
     pub fn problems(&self) -> Vec<String> {
         let mut out = self.straight_equivalent().problems();
+        if self.pipe.developed_inlet {
+            out.push(
+                "The bend template has no developed (mapped) inlet. Turn the developed inlet \
+                 off, or use a straight pipe."
+                    .into(),
+            );
+        }
         if self.pipe.regime() == Regime::Laminar {
             out.push(
                 "The bend template needs turbulent flow (Reynolds number above 4000). Raise the \
@@ -268,6 +275,7 @@ mod tests {
                 diameter_m: d,
                 length_m: 1.0,
                 roughness_m: 0.0,
+                developed_inlet: false,
                 fluid,
                 drive: PipeDrive::FlowRate(u * std::f64::consts::PI * d * d / 4.0),
             },
