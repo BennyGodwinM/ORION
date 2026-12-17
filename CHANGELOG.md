@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-37 (In progress): Case Setup marks its advanced options (A.3). The three custom scheme
+  entries (divergence, gradient, laplacian) on the Numerics step and the function objects beyond
+  forces, probes and residuals (field averaging, surface sampling, field minimum and maximum,
+  surface averages) are hidden until the user turns on "Show advanced options", with the toggle
+  on each step. Schemes that are already custom, a scheme with a problem, and a function object
+  that is already checked stay in view so they cannot be forgotten. options.csv lists 9 more
+  Case Setup rows, 5 of them advanced.
 - UIX-30 (In progress): the 3D view's canvas now follows the theme. The light theme has a light
   canvas (the dark theme keeps its dark one) with its own text, cut-plane, pick-marker, vector
   arrow and contour-line colours, and the mesh surface and failed-check colours are one set that

@@ -1103,30 +1103,33 @@ impl CaseSetupWizard {
         changed |= ui
             .checkbox(&mut self.wizard.function_objects.residuals, RESIDUALS_LABEL)
             .changed();
+        // UIX-37 / A.3: function objects beyond forces, probes and residuals are advanced options,
+        // hidden until the toggle is on. One that is already checked stays in view so it cannot
+        // be forgotten.
         changed |= ui
             .checkbox(
-                &mut self.wizard.function_objects.field_average,
-                FIELD_AVERAGE_LABEL,
+                &mut self.options_view.show_advanced,
+                "Show advanced options (more function objects)",
             )
             .changed();
-        changed |= ui
-            .checkbox(
-                &mut self.wizard.function_objects.surface_sampling,
-                SURFACE_SAMPLING_LABEL,
-            )
-            .changed();
-        changed |= ui
-            .checkbox(
-                &mut self.wizard.function_objects.field_min_max,
-                FIELD_MIN_MAX_LABEL,
-            )
-            .changed();
-        changed |= ui
-            .checkbox(
-                &mut self.wizard.function_objects.surface_averages,
-                SURFACE_AVERAGES_LABEL,
-            )
-            .changed();
+        let f = &self.wizard.function_objects;
+        let any_checked =
+            f.field_average || f.surface_sampling || f.field_min_max || f.surface_averages;
+        if self.options_view.show_advanced || any_checked {
+            let f = &mut self.wizard.function_objects;
+            changed |= ui
+                .checkbox(&mut f.field_average, FIELD_AVERAGE_LABEL)
+                .changed();
+            changed |= ui
+                .checkbox(&mut f.surface_sampling, SURFACE_SAMPLING_LABEL)
+                .changed();
+            changed |= ui
+                .checkbox(&mut f.field_min_max, FIELD_MIN_MAX_LABEL)
+                .changed();
+            changed |= ui
+                .checkbox(&mut f.surface_averages, SURFACE_AVERAGES_LABEL)
+                .changed();
+        }
         if let Some(error) = self
             .visible_error(errors, &ErrorLocation::FunctionObjects, true)
             .map(str::to_string)
@@ -1514,11 +1517,31 @@ impl CaseSetupWizard {
             self.wizard.schemes.apply_preset(preset, family);
             self.commit_requested = true;
         }
+        // UIX-37 / A.3: custom scheme entries are advanced options, hidden until the toggle is
+        // on. They stay in view while the schemes are already custom or one has a problem.
+        ui.checkbox(
+            &mut self.options_view.show_advanced,
+            "Show advanced options (custom schemes)",
+        );
+        let scheme_problem = [
+            FieldId::DivScheme,
+            FieldId::GradScheme,
+            FieldId::LaplacianScheme,
+        ]
+        .iter()
+        .any(|id| {
+            self.visible_error(&errors, &ErrorLocation::Field(*id), true)
+                .is_some()
+        });
+        let show_schemes = self.options_view.show_advanced || current.is_none() || scheme_problem;
         for (id, label) in [
             (FieldId::DivScheme, "Divergence scheme"),
             (FieldId::GradScheme, "Gradient scheme"),
             (FieldId::LaplacianScheme, "Laplacian scheme"),
-        ] {
+        ]
+        .into_iter()
+        .filter(|_| show_schemes)
+        {
             let location = ErrorLocation::Field(id);
             let focus = self.take_focus(&errors, &location);
             let error = self
@@ -2529,6 +2552,47 @@ mod tests {
 
     // ---- PHY-07 / PHY-16 ---------------------------------------------------------------
 
+    /// UIX-37 / A.3: custom scheme entries are advanced options. On a preset they stay hidden
+    /// until "Show advanced options (custom schemes)" is on; once the schemes are custom they
+    /// stay in view so the edit cannot be forgotten.
+    #[test]
+    fn test_uix_37_custom_scheme_entries_are_advanced_options() {
+        let dir = unique_dir("uix37schemes");
+        let mut wizard = CaseSetupWizard::default();
+        wizard.start(
+            SolverFamily::SteadyIncompressibleRans,
+            &mesh(&[("domain", "patch")]),
+        );
+        wizard.wizard.patch_roles[0].role = Some(PatchRole::Freestream);
+        fill_valid_values(&mut wizard);
+        let mut h = Harness::new(wizard, dir);
+        h.click_text("Next");
+        h.click_text("Next");
+        assert_eq!(h.wizard.current_step(), WizardStep::Numerics);
+        let family = SolverFamily::SteadyIncompressibleRans;
+        assert!(h.wizard.wizard.schemes.preset(family).is_some());
+        let shown = text_list(&h.settle());
+        assert!(shown.contains(&"Scheme preset".to_string()));
+        assert!(
+            !shown.contains(&"Divergence scheme".to_string()),
+            "{shown:?}"
+        );
+        let shown = text_list(&h.click_text("Show advanced options (custom schemes)"));
+        assert!(
+            shown.contains(&"Divergence scheme".to_string()),
+            "{shown:?}"
+        );
+        assert!(shown.contains(&"Laplacian scheme".to_string()));
+        // Schemes that are already custom stay in view with the toggle off.
+        h.wizard.options_view.show_advanced = false;
+        h.wizard.wizard.schemes.div_scheme = "Gauss midPoint".to_string();
+        let shown = text_list(&h.settle());
+        assert!(
+            shown.contains(&"Divergence scheme".to_string()),
+            "{shown:?}"
+        );
+    }
+
     /// PHY-07: the Numerics step shows the solver controls prefilled with their declared
     /// defaults; an out-of-range relaxation factor blocks Next with its message under the field
     /// and focus on it; the corrected value is what the wizard holds.
@@ -3414,6 +3478,15 @@ mod tests {
     fn test_phy_21_pick_function_objects_from_the_list_and_solve() {
         let mut h = wing_wizard("phy21", LengthUnit::Millimetre);
         let output = h.settle();
+        let texts = text_list(&output);
+        // UIX-37: the advanced function objects stay hidden until the toggle is on.
+        for label in [FIELD_AVERAGE_LABEL, SURFACE_SAMPLING_LABEL] {
+            assert!(
+                !texts.contains(&label.to_string()),
+                "{label} shown by default"
+            );
+        }
+        let output = h.click_text("Show advanced options (more function objects)");
         let texts = text_list(&output);
         for label in [
             FUNCTION_OBJECTS_HEADING,
