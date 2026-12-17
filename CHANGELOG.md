@@ -30,6 +30,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   airfoil study test below.
 
 ### Added
+- UIX-27 (shortcuts part): every command, including Undo, Redo, and the command palette, has a
+  shortcut the user can change. Settings > General > "Keyboard shortcuts…" (or the palette's
+  "Keyboard Shortcuts…") opens Settings > Shortcuts: a search box, one labelled text field per
+  command, Reset per command and for all, and a warning beside any shortcut two commands share
+  (only the first runs). The bindings are kept in `%APPDATA%\ORION\shortcuts.txt` (one
+  `Command name = Ctrl+Shift+K` line per change; an unusable line is named by number and
+  skipped), read at launch and on opening the screen or pressing Reload from file. The menu
+  accelerators, workflow-tab tooltips, palette rows, and undo messages show the shortcut in
+  force. The searchable all-settings screen and its 20-setting file are not done.
 - MSH-08: Mesh Workspace "Preview the base grid in the view". It shows the base grid the base
   cell size will give (cells along X, Y and Z, total cells, achieved cell size and how far it is
   below the setting, with a suggested size when it misses by more than 1 %), draws the grid
