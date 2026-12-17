@@ -15522,6 +15522,105 @@ fn test_arc_06_stub_backend_by_setting_runs_the_case() {
     );
 }
 
+/// REL-17: of the three choices closing during a solve offers, "Keep running and close" leaves
+/// the solver running and records it in the Run History so the next start reconnects to it; the
+/// close then asks only about unsaved changes.
+#[test]
+fn test_rel_17_keep_running_and_close_leaves_the_solver_running() {
+    let (dir, _, case_dir, mut app, ctx) = s04_app("close-keep-running");
+    let backend = StubBackend::new().with_keeps_running();
+    let alive = backend.running_flag();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    frames_until(&ctx, &mut app, "the solver being recorded", |app| {
+        app.run_monitoring.can_leave_running()
+    });
+
+    assert!(app.close_requested(), "close held during a solve");
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[CLOSE_CONFIRM_KEEP, CLOSE_CONFIRM_STOP_NOW],
+    );
+    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_KEEP);
+    assert!(!app.close_confirm_open);
+    assert!(!app.close_after_stop, "nothing is stopped");
+    // What is left to ask is the project's unsaved changes.
+    if app.has_unsaved_changes() {
+        assert!(app.close_requested());
+        let output = frames_until_visible(&ctx, &mut app, &[UNSAVED_DISCARD]);
+        press_and_release(&ctx, &mut app, &output, UNSAVED_DISCARD);
+    }
+    assert!(!app.close_requested(), "the window may close");
+    assert!(alive.load(Ordering::SeqCst), "the solver keeps running");
+    let record = app.run_monitoring.history.reattachable(&case_dir);
+    assert!(
+        record.is_some_and(|r| r.solver_process.is_some()),
+        "the Run History keeps what reconnects to the solver"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// REL-17: cancelling the "Save changes?" question that follows "Keep running and close"
+/// forgets that choice: the next close asks about the solve again.
+#[test]
+fn test_rel_17_cancelling_the_close_asks_about_the_solve_again() {
+    let (dir, _, _case_dir, mut app, ctx) = s04_app("close-keep-cancel");
+    let backend = StubBackend::new().with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    frames_until(&ctx, &mut app, "the solver being recorded", |app| {
+        app.run_monitoring.can_leave_running()
+    });
+    assert!(app.close_requested());
+    let output = frames_until_visible(&ctx, &mut app, &[CLOSE_CONFIRM_KEEP]);
+    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_KEEP);
+    if app.has_unsaved_changes() {
+        assert!(app.close_requested());
+        frames_until_visible(&ctx, &mut app, &[UNSAVED_DISCARD]);
+        frame(
+            &ctx,
+            &mut app,
+            vec![key(egui::Key::Escape, egui::Modifiers::NONE)],
+        );
+        assert!(!app.close_leave_running, "the choice is forgotten");
+        assert!(app.close_requested());
+        assert!(app.close_confirm_open, "the solve is asked about again");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// REL-17: "Stop now and close" ends the solver at once, with no final write, and the window
+/// closes once it has ended; the case can restart.
+#[test]
+fn test_rel_17_stop_now_and_close_ends_the_solver_without_a_final_write() {
+    let (dir, _, case_dir, mut app, ctx) = s04_app("close-stop-now");
+    let backend = StubBackend::new()
+        .with_keeps_running()
+        .with_write_now_final_time("7");
+    let alive = backend.running_flag();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    frame(&ctx, &mut app, vec![]);
+    assert!(app.run_monitoring.is_running());
+    assert!(app.close_requested());
+    let output = frames_until_visible(&ctx, &mut app, &[CLOSE_CONFIRM_STOP_NOW]);
+    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_STOP_NOW);
+    assert!(app.close_after_stop);
+    frames_until(&ctx, &mut app, "the solver stopping", |app| {
+        !app.run_monitoring.is_running()
+    });
+    assert!(!alive.load(Ordering::SeqCst), "the solver ended");
+    assert!(
+        !case_dir.join("7/U").is_file(),
+        "no final write was asked for"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// BAS-02 / RUN-07: closing the window while a solve runs holds the close and asks first.
 /// Cancel (focused by default, and Escape) keeps the window and the solve; "Stop and close"
 /// stops the solver with a final write and lets the window close once it has stopped.
