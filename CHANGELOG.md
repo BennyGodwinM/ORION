@@ -10,6 +10,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-05 (In progress): a searchable help window. F1, Help > ORION Help (Windows menu) and a new
+  Help button next to the version button open it. Its 19 topics (`crates/app/help_topics.txt`, one
+  or more for each module: Overview, Geometry, Meshing, Case Setup, Run Control, Monitoring,
+  Post-Processing, Study, History, Trust, Reliability, Settings, Headless) are listed on the left
+  with the topic text on the right; typing words lists the topics that match every word, best
+  first (title, then keywords, then text). A test searches 10 sample terms (watertight,
+  snappyHexMesh, checkMesh, atmosphere, moment centre, resume, residual, iso-surface, GCI,
+  autosave): each finds its topic first, well under the 200 ms limit. The window is in every
+  audit (hover, keyboard, contrast, text size, screen reader). Not yet done: the 100 help
+  buttons with four-part option texts (UIX-04), the link to the wiki (UIX-22), and a topic for
+  each module of the specification that has no screen yet.
+- UIX-10 (In progress): a test reads the first word of every button in the 33 screen states and
+  fails if both words of a pair meet (remove/delete, cancel/abort, close/dismiss, open/load,
+  save/store, browse/choose, create/make, apply/confirm, stop/halt, run/execute). It finds none.
+  Menus, icons and tree items are not read yet.
 - UIX-41 (test-language part) and BAS-15 (In progress): the text-size scan now also runs with every
   font 1.4 times larger (stand-in for a language 40 percent longer) in the 1280 x 900 window and at
   the 1024 x 768 minimum, and at 100 percent on 1920 x 1080 and 1024 x 768, over 33 screen states:
