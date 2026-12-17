@@ -17,6 +17,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- UIX-34 (3D view): a right-click in a 3D view picks the object under the pointer (a cell when
+  the view has a mesh, else a face; the pick mode when one is on: point, edge, face, part) and
+  opens a menu headed by what was met. It lists only the valid commands: Zoom to selection, Copy
+  coordinates (to the clipboard), Clear selection, Zoom to fit and Reset view. A click on empty
+  space lists Zoom to fit and Reset view. A right-click only selects: it fills no armed pick
+  input and opens no query panel. With the model tree's nine object types that is 16 object
+  types with a menu; the target is 20, so UIX-34 stays in progress.
 - UIX-37 (first part): `crates/app/options.csv` lists the options the app shows (id, panel,
   section, label, `basic` or `advanced` flag; a row without a flag fails a test). The Mesh
   Workspace settings are now in six collapsible sections (Parallel run, Mesh resolution,
