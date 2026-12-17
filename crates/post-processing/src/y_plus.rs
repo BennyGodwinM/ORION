@@ -21,6 +21,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use crate::compact_mesh::{CompactFaces, Index};
 use crate::field_reader::ResultFields;
 use crate::poly_mesh::{strip_comments, BoundaryPatchDef, PolyMesh};
 use crate::wall_treatment::{block_entries, named_block};
@@ -60,8 +61,8 @@ pub struct WallGeometry {
 }
 
 /// A face's centre and area vector, as `primitiveMeshTools::makeFaceCentresAndAreas`.
-pub fn face_centre_and_area(points: &[V3], face: &[usize]) -> (V3, V3) {
-    let p = |i: usize| points[face[i % face.len()]];
+pub fn face_centre_and_area<I: Index>(points: &[V3], face: &[I]) -> (V3, V3) {
+    let p = |i: usize| points[face[i % face.len()].ix()];
     if face.len() == 3 {
         let c = scale(add(add(p(0), p(1)), p(2)), 1.0 / 3.0);
         return (c, scale(cross(sub(p(1), p(0)), sub(p(2), p(0))), 0.5));
@@ -95,7 +96,7 @@ fn cell_centres(
     cells: &[usize],
     cell_faces: &BTreeMap<usize, Vec<usize>>,
     face_geo: &dyn Fn(usize) -> (V3, V3),
-    owner: &[usize],
+    owner: &[u32],
 ) -> BTreeMap<usize, V3> {
     let mut out = BTreeMap::new();
     for &cell in cells {
@@ -112,7 +113,7 @@ fn cell_centres(
         for (&f, (fc, sf)) in faces.iter().zip(&geo) {
             // Signed by owner/neighbour as OpenFOAM does: a concave (snappyHexMesh) cell has
             // negative pyramids that must count as such.
-            let pyr3 = if owner[f] == cell {
+            let pyr3 = if owner[f] as usize == cell {
                 dot(*sf, sub(*fc, est))
             } else {
                 dot(*sf, sub(est, *fc))
@@ -166,15 +167,16 @@ fn nearest_on_triangle(p: V3, a: V3, b: V3, c: V3) -> V3 {
 
 /// Distance from `p` to a face: the nearest of the triangles fanned from its centre (what
 /// `face::nearestPoint` does for a face of more than three points).
-fn distance_to_face(p: V3, points: &[V3], face: &[usize], centre: V3) -> f64 {
+fn distance_to_face<I: Index>(p: V3, points: &[V3], face: &[I], centre: V3) -> f64 {
+    let at = |i: usize| points[face[i].ix()];
     if face.len() == 3 {
-        let q = nearest_on_triangle(p, points[face[0]], points[face[1]], points[face[2]]);
+        let q = nearest_on_triangle(p, at(0), at(1), at(2));
         return mag(sub(p, q));
     }
     (0..face.len())
         .map(|i| {
-            let a = points[face[i]];
-            let b = points[face[(i + 1) % face.len()]];
+            let a = at(i);
+            let b = at((i + 1) % face.len());
             mag(sub(p, nearest_on_triangle(p, a, b, centre)))
         })
         .fold(f64::INFINITY, f64::min)
@@ -184,33 +186,40 @@ fn distance_to_face(p: V3, points: &[V3], face: &[usize], centre: V3) -> f64 {
 /// The mesh arrays are assumed consistent (`load_poly_mesh` validates them first).
 pub fn wall_geometry(
     points: &[V3],
-    faces: &[Vec<usize>],
-    owner: &[usize],
-    neighbour: &[usize],
+    faces: &CompactFaces,
+    owner: &[u32],
+    neighbour: &[u32],
     boundary: &[BoundaryPatchDef],
 ) -> BTreeMap<String, Vec<WallGeometry>> {
     let walls: Vec<&BoundaryPatchDef> =
         boundary.iter().filter(|p| p.patch_type == "wall").collect();
     let wall_cells: std::collections::BTreeSet<usize> = walls
         .iter()
-        .flat_map(|p| (p.start_face..p.start_face + p.n_faces).map(|f| owner[f]))
+        .flat_map(|p| (p.start_face..p.start_face + p.n_faces).map(|f| owner[f] as usize))
         .collect();
     if wall_cells.is_empty() {
         return BTreeMap::new();
     }
     // The faces of each wall cell, one pass over owner and neighbour.
     let mut cell_faces: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    // A flag a cell, so the pass over every face does one array read, not a tree search.
+    let cell_count = owner.iter().max().map_or(0, |&m| m as usize + 1);
+    let mut is_wall_cell = vec![false; cell_count];
+    for &c in &wall_cells {
+        is_wall_cell[c] = true;
+    }
     for (f, o) in owner.iter().enumerate() {
-        if wall_cells.contains(o) {
-            cell_faces.entry(*o).or_default().push(f);
+        if is_wall_cell[*o as usize] {
+            cell_faces.entry(*o as usize).or_default().push(f);
         }
     }
     for (f, n) in neighbour.iter().enumerate() {
-        if wall_cells.contains(n) {
-            cell_faces.entry(*n).or_default().push(f);
+        if is_wall_cell.get(*n as usize) == Some(&true) {
+            cell_faces.entry(*n as usize).or_default().push(f);
         }
     }
-    let face_geo = |f: usize| face_centre_and_area(points, &faces[f]);
+    let face_of = |f: usize| faces.get(f).expect("a face of the mesh");
+    let face_geo = |f: usize| face_centre_and_area(points, face_of(f));
     let cells: Vec<usize> = wall_cells.into_iter().collect();
     let centres = cell_centres(&cells, &cell_faces, &face_geo, owner);
 
@@ -219,15 +228,15 @@ pub fn wall_geometry(
         let range = patch.start_face..patch.start_face + patch.n_faces;
         let geo: Vec<(V3, V3)> = range.clone().map(face_geo).collect();
         // The patch's point -> faces map (local face indices).
-        let mut point_faces: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        let mut point_faces: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
         for (i, f) in range.clone().enumerate() {
-            for &p in &faces[f] {
+            for &p in face_of(f) {
                 point_faces.entry(p).or_default().push(i);
             }
         }
         let mut entries = Vec::with_capacity(patch.n_faces);
         for (i, f) in range.clone().enumerate() {
-            let cc = centres[&owner[f]];
+            let cc = centres[&(owner[f] as usize)];
             let (fc, sf) = geo[i];
             let area = mag(sf);
             let nf = if area > 0.0 {
@@ -236,7 +245,7 @@ pub fn wall_geometry(
                 [0.0; 3]
             };
             let delta = dot(nf, sub(fc, cc)).abs();
-            let mut near: Vec<usize> = faces[f]
+            let mut near: Vec<usize> = face_of(f)
                 .iter()
                 .flat_map(|p| point_faces[p].iter().copied())
                 .collect();
@@ -244,7 +253,7 @@ pub fn wall_geometry(
             near.dedup();
             let y = near
                 .iter()
-                .map(|&j| distance_to_face(cc, points, &faces[patch.start_face + j], geo[j].0))
+                .map(|&j| distance_to_face(cc, points, face_of(patch.start_face + j), geo[j].0))
                 .fold(f64::INFINITY, f64::min);
             entries.push(WallGeometry { y, delta });
         }
@@ -611,7 +620,7 @@ mod tests {
     use crate::poly_mesh::WallFace;
 
     /// One 1 x 1 x 1 hex on a wall at y = 0 (the bottom face is patch "wall", face 5).
-    fn unit_cube() -> (Vec<V3>, Vec<Vec<usize>>, Vec<usize>, Vec<BoundaryPatchDef>) {
+    fn unit_cube() -> (Vec<V3>, Vec<Vec<usize>>, Vec<u32>, Vec<BoundaryPatchDef>) {
         let points = vec![
             [0.0, 0.0, 0.0],
             [1.0, 0.0, 0.0],
@@ -645,13 +654,19 @@ mod tests {
                 start_face: 5,
             },
         ];
-        (points, faces, vec![0; 6], boundary)
+        (points, faces, vec![0u32; 6], boundary)
     }
 
     #[test]
     fn test_pst_07_wall_geometry_of_a_unit_cube_is_half_a_cell() {
         let (points, faces, owner, boundary) = unit_cube();
-        let geo = wall_geometry(&points, &faces, &owner, &[], &boundary);
+        let geo = wall_geometry(
+            &points,
+            &CompactFaces::from_small(&faces),
+            &owner,
+            &[],
+            &boundary,
+        );
         let g = geo["wall"][0];
         assert!((g.y - 0.5).abs() < 1e-12, "{g:?}");
         assert!((g.delta - 0.5).abs() < 1e-12, "{g:?}");
@@ -665,7 +680,13 @@ mod tests {
         let (mut points, faces, owner, boundary) = unit_cube();
         points[2] = [1.0, 2.0, 0.0];
         points[6] = [1.0, 2.0, 1.0];
-        let geo = wall_geometry(&points, &faces, &owner, &[], &boundary);
+        let geo = wall_geometry(
+            &points,
+            &CompactFaces::from_small(&faces),
+            &owner,
+            &[],
+            &boundary,
+        );
         let g = geo["wall"][0];
         assert!((g.delta - 7.0 / 9.0).abs() < 1e-12, "{g:?}");
         assert!((g.y - 7.0 / 9.0).abs() < 1e-12, "{g:?}");

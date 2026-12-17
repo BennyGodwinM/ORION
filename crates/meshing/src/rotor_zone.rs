@@ -183,13 +183,14 @@ impl RotorZone {
     /// the count the cell zone `topoSet` made is checked against. Cell centres are the mean of
     /// the centres of the cell's faces (`post_processing::poly_mesh::compute_cell_centers`).
     pub fn count_cells_inside(&self, case_dir: &Path) -> Result<usize, String> {
-        let topology = crate::poly_topology::PolyTopology::load(case_dir)?;
-        let centres = post_processing::poly_mesh::compute_cell_centers(
-            &topology.points,
-            &topology.faces,
-            &topology.owner,
-            &topology.neighbour,
-        );
+        use post_processing::foam_files::{read_faces_compact, read_labels_u32, read_points};
+        let dir = case_dir.join("constant").join("polyMesh");
+        let points = read_points(&dir.join("points")).map_err(|e| e.to_string())?;
+        let faces = read_faces_compact(&dir.join("faces")).map_err(|e| e.to_string())?;
+        let owner = read_labels_u32(&dir.join("owner")).map_err(|e| e.to_string())?;
+        let neighbour = read_labels_u32(&dir.join("neighbour")).map_err(|e| e.to_string())?;
+        let centres =
+            post_processing::poly_mesh::compute_cell_centers(&points, &faces, &owner, &neighbour);
         Ok(centres.iter().filter(|c| self.contains(**c)).count())
     }
 }
