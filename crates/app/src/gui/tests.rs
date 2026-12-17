@@ -5299,6 +5299,10 @@ fn test_tor_02_ioz8qju_yplus_through_s02_and_inline_field_error() {
         "{shown} vs {expected}"
     );
     assert!(painted(&output, meshing::yplus::CF_FORMULA_STATEMENT));
+    assert!(painted(
+        &output,
+        meshing::yplus::Y_PLUS_CONVENTION_STATEMENT
+    ));
 
     type_into_field(&ctx, &mut app, yplus_field_id(2), "-1");
     let output = frames_until_visible(&ctx, &mut app, &["Calculate"]);

@@ -154,6 +154,23 @@ fn render_stats(ui: &mut egui::Ui, stats: &QualityStats) {
                 ui.end_row();
             }
         });
+    // MSH-11: the cell-size groups (one per refinement level).
+    ui.label(format!(
+        "Cell size groups: {} (cells of about the same size)",
+        stats.size_groups.len()
+    ));
+    egui::Grid::new("mesh_statistics_size_groups")
+        .striped(true)
+        .show(ui, |ui| {
+            ui.label("Cell size (mm)");
+            ui.label("Cells");
+            ui.end_row();
+            for g in &stats.size_groups {
+                ui.label(number(g.size * 1000.0));
+                ui.label(g.cells.to_string());
+                ui.end_row();
+            }
+        });
     let color = ui.visuals().hyperlink_color;
     for m in &stats.measures {
         let (lo, hi) = m.range;
@@ -208,6 +225,7 @@ mod tests {
         let stats = section.result.clone().unwrap().unwrap();
         assert_eq!(stats.cells, 5);
         assert_eq!(stats.measures.len(), 4);
+        assert_eq!(stats.size_groups.len(), 1);
 
         section.start(Err("constant/polyMesh/owner: could not be read".to_string()));
         let problem = section.result.clone().unwrap().unwrap_err();

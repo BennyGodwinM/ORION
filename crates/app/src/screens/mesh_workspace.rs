@@ -2471,6 +2471,7 @@ impl MeshWorkspace {
             self.calculate_yplus();
         }
         ui.label(yplus::CF_FORMULA_STATEMENT);
+        ui.label(yplus::Y_PLUS_CONVENTION_STATEMENT);
         match &self.yplus_result {
             Some(Ok(value)) => {
                 let value = *value;

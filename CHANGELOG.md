@@ -10,6 +10,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MSH-13 (Passing) on real OpenFOAM v2406: a turbulent flat plate (Re 1e6, kOmegaSST) meshed with
+  the first-layer height from the y-plus calculator for y+ 1 solves to y+ 0.96 at the trailing
+  edge and 1.03 over the plate (from the solver's wall shear stress, `u_tau h / nu`), both
+  within 10 percent (`meshing/tests/real_flat_plate_yplus.rs`, the case is hand-written).
+  FINDING for review: the calculator's thickness is y+ at the OUTER face of the first layer.
+  OpenFOAM's own `yPlus` is read at the cell centre and shows half (0.48 here). The Mesh
+  Workspace now says so next to the calculator (the 7.69e-6 m acceptance value is unchanged).
+- MSH-11 (Passing): Mesh statistics now has "Cell size groups": the cells grouped by size
+  (cube root of the cell volume; a new group starts at 1.4 times the smallest of the group, so
+  each refinement level is its own group), with the cell count and mean size per group.
+  `quality_stats::size_groups`. Real v2406 test (`real_size_groups.rs`): three slab zones at levels
+  1, 2 and 3 over the wing-box domain give exactly three groups (500, 4,400 and 35,200 cells),
+  equal to the `cellLevel` counts, with the edge of each level within 1 percent.
+- MSH-39 (Passing): the Roache/Celik 2008 worked example test (order 1.53, extrapolated value
+  6.1685, GCI 2.2 percent, each within 1 percent) already existed; the row is now marked Passing.
 - MSH-09 / MSH-10 / MSH-12 checked on real OpenFOAM v2406 and OpenFOAM 11 (the existing
   `real_solver_wing_box` suite, run on Linux with a `wsl.exe` shim): wing surface cells at
   level 5 are base/32 within 1 percent, box and sphere zones refine to their own levels,
