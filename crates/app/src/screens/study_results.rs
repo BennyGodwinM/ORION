@@ -401,12 +401,20 @@ impl StudyResultsView {
         let note = match self.comparison(r) {
             Some(Ok((_, rows))) => {
                 let parts = self.uncertainty_parts().ok().flatten();
-                let csv = crate::measured_data::differences_csv_with(
+                let mut csv = match &self.measured {
+                    Some(Ok(t)) => {
+                        let mut head = vec![format!("# Measured data: {}", t.file_name)];
+                        head.extend(t.pedigree.comment_lines());
+                        head.join("\n") + "\n"
+                    }
+                    _ => String::new(),
+                };
+                csv.push_str(&crate::measured_data::differences_csv_with(
                     &rows,
                     &self.x,
                     &self.y,
                     parts.as_ref(),
-                );
+                ));
                 match project_store::atomic_write::atomic_write(path, csv.as_bytes()) {
                     Ok(()) => Ok(format!("Exported {} differences to {name}.", rows.len())),
                     Err(e) => Err(format!(
@@ -598,6 +606,9 @@ impl StudyResultsView {
                         self.y,
                         self.x
                     ));
+                    if let Some(mark) = t.pedigree.mark() {
+                        ui.colored_label(ui.visuals().warn_fg_color, mark);
+                    }
                 }
                 rows
             }
@@ -781,7 +792,10 @@ impl StudyResultsView {
                 _ => None,
             };
             let measured_name = match &self.measured {
-                Some(Ok(t)) => format!("Measured ({})", t.file_name),
+                Some(Ok(t)) => match t.pedigree.mark() {
+                    Some(mark) => format!("Measured ({}) — {mark}", t.file_name),
+                    None => format!("Measured ({})", t.file_name),
+                },
                 _ => String::new(),
             };
             egui_plot::Plot::new("study_results_plot")
@@ -1084,6 +1098,50 @@ mod tests {
         );
         // Cl has no mesh study result and a constant history: no mesh part.
         assert!(u.explanation().contains("time step not estimated"));
+    }
+
+    /// MIL-04: a measured file with the uncertainty removed shows the missing-pedigree mark in
+    /// the exported difference table (and the on-screen note); with full pedigree it shows none.
+    #[test]
+    fn test_mil_04_missing_pedigree_is_marked_in_the_export() {
+        let tmp = crate::study_results::TestDir::new();
+        let dir = tmp.path().join("p.study");
+        let case = dir.join("case-001");
+        std::fs::create_dir_all(case.join("postProcessing/fc/0")).unwrap();
+        std::fs::write(
+            case.join(crate::study_run::CASE_RECORD),
+            r#"{"label":"alpha = 2","parameters":{"alpha":2.0}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            case.join("postProcessing/fc/0/forceCoeffs.dat"),
+            "# Time Cm Cd Cl\n5 0.01 0.02 0.3\n",
+        )
+        .unwrap();
+        let mut view = StudyResultsView::default();
+        view.refresh(&dir, None);
+        while view.state == ResultsState::Loading {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            view.poll();
+        }
+        let header = "# source: tunnel\n# citation: TM-1\n# date: 1998\n# conditions: M 0.2\n\
+                      # distribution: Distribution A\n";
+        let full = format!("{header}# measurement uncertainty: 0.002\nalpha,Cl\n2,0.29\n");
+        let missing = format!("{header}alpha,Cl\n2,0.29\n");
+        for (text, mark) in [(full, false), (missing, true)] {
+            let measured = tmp.path().join("m.csv");
+            std::fs::write(&measured, text).unwrap();
+            view.load_measured(&measured);
+            let out = tmp.path().join("diff.csv");
+            view.export_differences_to(&out);
+            let csv = std::fs::read_to_string(&out).unwrap();
+            assert_eq!(
+                csv.contains("# Missing pedigree: measurement uncertainty"),
+                mark,
+                "{csv}"
+            );
+            assert!(csv.contains("# source: tunnel"), "{csv}");
+        }
     }
 
     /// FAA-03: the uncertainty fields give the parts (blank is 0, all blank is none), and a bad

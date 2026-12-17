@@ -19672,7 +19672,10 @@ fn test_num_12_measured_data_on_the_plot_with_a_difference_table() {
         .unwrap();
     }
     let measured = dir.join("wt.csv");
-    let mut text = String::from("alpha,CL\n");
+    let mut text = String::from(
+        "# source: wind tunnel\n# citation: report 1\n# date: 1998\n# uncertainty: 0.002\n\
+         # conditions: Mach 0.2\n# distribution: Distribution A\nalpha,CL\n",
+    );
     for i in 0..100 {
         let a = -1.0 + 0.1 * i as f64;
         text.push_str(&format!("{a},{}\n", 0.11 * a + 0.02));
@@ -19705,7 +19708,16 @@ fn test_num_12_measured_data_on_the_plot_with_a_difference_table() {
     );
     let _ = frames_until_visible(&ctx, &mut app, &["Exported 100 differences to diff.csv."]);
     let csv = std::fs::read_to_string(&out).unwrap();
-    let lines: Vec<&str> = csv.lines().collect();
+    // MIL-04: the export names the data set and its pedigree in comment lines first.
+    assert!(
+        csv.starts_with("# Measured data: wt.csv\n# source: wind tunnel\n"),
+        "{csv}"
+    );
+    assert!(
+        !csv.contains("Missing pedigree"),
+        "a full pedigree has no mark"
+    );
+    let lines: Vec<&str> = csv.lines().filter(|l| !l.starts_with('#')).collect();
     assert_eq!(lines.len(), 101);
     assert_eq!(
         lines[0],
