@@ -15804,6 +15804,39 @@ fn test_bas_04_mon_03_recent_projects_and_hidden_residuals_survive_a_relaunch() 
     assert!(relaunched.run_monitoring.hidden_residuals.contains("k"));
 }
 
+/// UIX-37: Run & Monitor's run settings are grouped in collapsible sections, and the search box
+/// finds an option by name: only the section that holds it stays.
+#[test]
+fn test_uix_37_run_settings_are_grouped_and_searchable() {
+    let (dir, _name, _case, mut app, ctx) = s04_app("uix37-run-settings");
+    frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    for section in [
+        "Parallel run",
+        "Guards and warnings",
+        "Run limits",
+        "Convergence",
+    ] {
+        assert!(painted(&output, section), "{section} is a section");
+    }
+    assert!(painted(&output, "Core count"));
+    assert!(painted(&output, "Search Run & Monitor options"));
+
+    app.run_monitoring.options_view.query = "courant".into();
+    frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted(&output, "Guards and warnings"));
+    assert!(painted(&output, "Warn above Courant number"));
+    assert!(!painted(&output, "Run limits"), "other sections are hidden");
+    assert!(!painted(&output, "Core count"));
+
+    app.run_monitoring.options_view.query = "no such option".into();
+    frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted_containing(&output, "No option is named like"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// MON-23: a monitoring layout is saved and loaded on Run & Monitor, and the saved layouts are
 /// still there after a restart.
 #[test]

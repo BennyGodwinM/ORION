@@ -19,3 +19,15 @@ mesh.layer_final,Mesh Workspace,Boundary layers,Final layer thickness,basic
 mesh.layer_min,Mesh Workspace,Boundary layers,Minimum thickness,basic
 mesh.feature_angle,Mesh Workspace,Feature edges,Feature edge angle,basic
 case.raw_files,Case Setup,Manual dictionary edits,Generated files (preview and edit),advanced
+run.cores,Run & Monitor,Parallel run,Core count,basic
+run.decomposition,Run & Monitor,Parallel run,Decomposition method,basic
+run.divergence_guard,Run & Monitor,Guards and warnings,Stop if the run diverges,basic
+run.divergence_limit,Run & Monitor,Guards and warnings,Residual limit,basic
+run.courant_warning,Run & Monitor,Guards and warnings,Warn above Courant number,basic
+run.wall_time,Run & Monitor,Run limits,Wall-time limit (minutes),basic
+run.memory_cap,Run & Monitor,Run limits,Memory cap (GB),basic
+run.storage_limit,Run & Monitor,Run limits,Results storage limit (GB),basic
+run.stop_on_quantity,Run & Monitor,Convergence,Stop on monitored quantity,basic
+run.quantity,Run & Monitor,Convergence,Quantity,basic
+run.tolerance,Run & Monitor,Convergence,Tolerance (%),basic
+run.window,Run & Monitor,Convergence,Window (iterations),basic

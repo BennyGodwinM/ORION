@@ -10,6 +10,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-37 (Run & Monitor): the run settings are grouped in four collapsible sections (Parallel
+  run, Guards and warnings, Run limits, Convergence) with a search box that finds an option by
+  name (12 options listed in `options.csv`). Other panels (Geometry, Post-Processing, Settings,
+  Study) are still to be grouped; no Run & Monitor option is advanced yet.
 - MIL-06 (In progress), FAA-01 (Passing), FAA-08 (In progress): the credibility record panel
   exports an evidence package folder (`Export evidence package…`): `case/` (the clean case
   export with mesh and geometry surfaces), `change-history/`, `logs/`, `credibility/` (the record
