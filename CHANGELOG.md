@@ -16,6 +16,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   outside the measured range. The `<coefficient> uncertainty` columns carry the NUM-09 value
   (PR 415). The merged-table export keeps the comparison columns and adds no uncertainty column
   for them.
+- UIX-37 (Run & Monitor, Post-Processing): the run settings are grouped in four collapsible
+  sections (Parallel run, Guards and warnings, Run limits, Convergence), and the Post-Processing
+  view controls in five (Colour, Cut plane, Iso-surface, Volume rendering, Streamlines), each
+  with a search box that finds an option by name (34 options listed in `options.csv`). Geometry,
+  Settings and Study are still to be grouped; no option on these panels is advanced yet.
 - MIL-04 (In progress): a measured-data CSV gives its pedigree in `# source:`, `# citation:`,
   `# date:`, `# measurement uncertainty:`, `# test conditions:` and `# distribution:` comment lines.
   A file missing any of them is marked `Missing pedigree: <items>` in the comparison plot legend,
@@ -52,10 +57,6 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   combined numerical uncertainty (NUM-09: mesh part from the covering study, iteration part from
   the history, each part named). It also goes into the evidence package and its coefficient
   lines are the same as the V&V report's. A run with no compliance link says so.
-- UIX-37 (Run & Monitor): the run settings are grouped in four collapsible sections (Parallel
-  run, Guards and warnings, Run limits, Convergence) with a search box that finds an option by
-  name (12 options listed in `options.csv`). Other panels (Geometry, Post-Processing, Settings,
-  Study) are still to be grouped; no Run & Monitor option is advanced yet.
 - MIL-06 (In progress), FAA-01 (Passing), FAA-08 (In progress): the credibility record panel
   exports an evidence package folder (`Export evidence package…`): `case/` (the clean case
   export with mesh and geometry surfaces), `change-history/`, `logs/`, `credibility/` (the record

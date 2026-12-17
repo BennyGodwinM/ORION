@@ -31,3 +31,25 @@ run.stop_on_quantity,Run & Monitor,Convergence,Stop on monitored quantity,basic
 run.quantity,Run & Monitor,Convergence,Quantity,basic
 run.tolerance,Run & Monitor,Convergence,Tolerance (%),basic
 run.window,Run & Monitor,Convergence,Window (iterations),basic
+post.colour_by,Post-Processing,Colour,Colour by,basic
+post.colour_range,Post-Processing,Colour,Colour range,basic
+post.colour_map,Post-Processing,Colour,Colour map,basic
+post.range_min,Post-Processing,Colour,Range minimum,basic
+post.range_max,Post-Processing,Colour,Range maximum,basic
+post.plane_normal,Post-Processing,Cut plane,Plane normal,basic
+post.plane_origin,Post-Processing,Cut plane,Plane origin and position,basic
+post.show_vectors,Post-Processing,Cut plane,Show vectors,basic
+post.vector_field,Post-Processing,Cut plane,Vector field,basic
+post.show_contours,Post-Processing,Cut plane,Show contours,basic
+post.contour_field,Post-Processing,Cut plane,Contour field,basic
+post.contour_levels,Post-Processing,Cut plane,Contour levels,basic
+post.show_iso,Post-Processing,Iso-surface,Show iso-surface,basic
+post.iso_field,Post-Processing,Iso-surface,Iso-surface field,basic
+post.iso_value,Post-Processing,Iso-surface,Iso value,basic
+post.show_volume,Post-Processing,Volume rendering,Show volume rendering,basic
+post.volume_field,Post-Processing,Volume rendering,Volume field,basic
+post.volume_opacity,Post-Processing,Volume rendering,Volume opacity,basic
+post.volume_detail,Post-Processing,Volume rendering,Volume detail,basic
+post.show_streamlines,Post-Processing,Streamlines,Show streamlines,basic
+post.streamline_field,Post-Processing,Streamlines,Streamline field,basic
+post.seeds,Post-Processing,Streamlines,Seed line and count,basic
