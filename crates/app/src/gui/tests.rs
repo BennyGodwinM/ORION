@@ -15864,6 +15864,65 @@ fn test_run10_queue_cases_from_run_monitoring_and_run_them_in_order() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PHY-31: "Cases at once" on the run queue. A value that is not a whole number from 1 to 64 is
+/// refused next to the field with the fix and nothing starts; with 2, the queue runs all its
+/// cases (at most two together; the queue's own test counts the overlap).
+#[test]
+fn test_phy_31_cases_at_once_field_refuses_a_bad_value_then_runs_the_queue() {
+    let dir = unique_dir("phy31-at-once");
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, "At Once");
+    app.case_setup.solved = true;
+    app.active_tab = 3;
+    let mesh = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../meshing/tests/golden/issue-112/sheared-asc-v2406/constant/polyMesh");
+    let mut folders = Vec::new();
+    for name in ["alpha", "beta", "gamma"] {
+        let case = dir.join(name);
+        std::fs::create_dir_all(case.join("system")).unwrap();
+        std::fs::write(case.join("system/controlDict"), "application simpleFoam;\n").unwrap();
+        std::fs::create_dir_all(case.join("constant/polyMesh")).unwrap();
+        for entry in std::fs::read_dir(&mesh).unwrap().flatten() {
+            if entry.path().is_file() {
+                std::fs::copy(
+                    entry.path(),
+                    case.join("constant/polyMesh").join(entry.file_name()),
+                )
+                .unwrap();
+            }
+        }
+        folders.push(case);
+    }
+    for case in &folders {
+        let name = case.file_name().unwrap().to_string_lossy().into_owned();
+        app.run_queue.queue.add_with_name(case.clone(), name);
+    }
+    app.queue_backend =
+        Arc::new(move |_| Box::new(stub_backend::StubBackend::new().with_exit_code(0)));
+
+    let ctx = egui::Context::default();
+    let start = crate::screens::run_queue::START_LABEL;
+    app.run_queue.cases_at_once = "0".into();
+    let output = frames_until_visible(&ctx, &mut app, &[start, "Cases at once"]);
+    let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, start);
+    let problem = crate::screens::run_queue::CASES_AT_ONCE_PROBLEM;
+    settled_with(&ctx, &mut app, TALL_WINDOW, &[problem]);
+    assert!(app.run_queue.queue.started_order().is_empty());
+    assert_eq!(app.run_queue.problem, None);
+    let _ = output;
+
+    app.run_queue.cases_at_once = "2".into();
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[start]);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, start);
+    assert!(app
+        .run_queue
+        .queue
+        .wait_idle(std::time::Duration::from_secs(30)));
+    assert_eq!(app.run_queue.queue.started_order().len(), 3);
+    assert_eq!(app.run_queue.cases_problem, None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PRJ-08: the Model Tree shows every object of the project — geometry with its patches and
 /// refinement boxes, mesh, setup, each run, results — and every enabled right-click menu entry,
 /// chosen through the real tree widget, does what it says.

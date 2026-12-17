@@ -75,9 +75,10 @@ struct Inner {
     /// In the order shown: every queued entry is in run order (priority, then position).
     entries: Vec<QueueEntry>,
     next_id: u64,
-    /// The running case's stop flag.
-    running_stop: Option<(u64, Arc<AtomicBool>)>,
-    worker_running: bool,
+    /// The stop flag of each running case (PHY-31: several run at once).
+    running_stops: Vec<(u64, Arc<AtomicBool>)>,
+    /// How many worker threads are still taking cases from the queue.
+    workers: usize,
     /// The order cases actually started in (ids), for the record and the tests.
     started: Vec<u64>,
 }
@@ -99,6 +100,13 @@ impl Inner {
     fn position(&self, id: u64) -> Option<usize> {
         self.entries.iter().position(|e| e.id == id)
     }
+}
+
+/// PHY-31: how many cases may run at once within a core limit when each case uses
+/// `cores_per_case` cores: the limit divided by the cores per case, at least 1 (a case wider
+/// than the limit still runs, alone).
+pub fn cases_at_once(core_limit: u32, cores_per_case: u32) -> usize {
+    (core_limit / cores_per_case.max(1)).max(1) as usize
 }
 
 /// How the queue's worker makes a backend for each case.
@@ -217,11 +225,13 @@ impl RunQueue {
                 true
             }
             QueueState::Running => {
-                if let Some((running, stop)) = &inner.running_stop {
-                    if *running == id {
-                        stop.store(true, Ordering::SeqCst);
-                        return true;
-                    }
+                if let Some((_, stop)) = inner
+                    .running_stops
+                    .iter()
+                    .find(|(running, _)| *running == id)
+                {
+                    stop.store(true, Ordering::SeqCst);
+                    return true;
                 }
                 false
             }
@@ -237,9 +247,9 @@ impl RunQueue {
             .retain(|e| matches!(e.state, QueueState::Queued | QueueState::Running));
     }
 
-    /// Whether the worker is running a case (or about to).
+    /// Whether a worker is running a case (or about to).
     pub fn is_running(&self) -> bool {
-        self.inner.lock().unwrap().worker_running
+        self.inner.lock().unwrap().workers > 0
     }
 
     /// Takes the next case to run (marks it Running), or `None` when nothing is queued.
@@ -250,14 +260,13 @@ impl RunQueue {
             .iter()
             .position(|e| e.state == QueueState::Queued)
         else {
-            inner.worker_running = false;
-            inner.running_stop = None;
+            inner.workers = inner.workers.saturating_sub(1);
             return None;
         };
         inner.entries[i].state = QueueState::Running;
         let id = inner.entries[i].id;
         let stop = Arc::new(AtomicBool::new(false));
-        inner.running_stop = Some((id, Arc::clone(&stop)));
+        inner.running_stops.push((id, Arc::clone(&stop)));
         inner.started.push(id);
         Some((id, inner.entries[i].dir.clone(), stop))
     }
@@ -281,11 +290,11 @@ impl RunQueue {
                 QueueState::Finished
             };
         }
-        inner.running_stop = None;
+        inner.running_stops.retain(|(running, _)| *running != id);
     }
 
-    /// Starts running the queue on a worker thread, if it is not already running: the cases run
-    /// one at a time, in order, until none is queued. `on_change` is called (from the worker)
+    /// Starts running the queue on one worker thread, if it is not already running: the cases
+    /// run one at a time, in order, until none is queued (`start_parallel` with one). `on_change` is called (from the worker)
     /// whenever an entry changes state, e.g. to repaint the window. `settings` gives every case
     /// its inputs store (PHY-39), divergence guard (RUN-13), wall-time limit (RUN-11) and cores;
     /// its `cancel` flag is not used (each case has its own Cancel).
@@ -297,37 +306,67 @@ impl RunQueue {
         on_change: Arc<dyn Fn() + Send + Sync>,
         settings: SweepControl,
     ) -> bool {
+        self.start_parallel(
+            installation,
+            make_backend,
+            pre_solve,
+            on_change,
+            settings,
+            1,
+        )
+    }
+
+    /// PHY-31: like `start`, with `max_cases` worker threads, so at most `max_cases` cases run
+    /// at once (at least 1). Each case takes the next queued one when it ends, a failing case
+    /// never stops the others, and the queue is idle again once no worker has a case left.
+    pub fn start_parallel(
+        &self,
+        installation: OpenFoamInstallation,
+        make_backend: MakeBackend,
+        pre_solve: PreSolve,
+        on_change: Arc<dyn Fn() + Send + Sync>,
+        settings: SweepControl,
+        max_cases: usize,
+    ) -> bool {
+        let max_cases = max_cases.max(1);
         {
             let mut inner = self.inner.lock().unwrap();
-            if inner.worker_running {
+            if inner.workers > 0 {
                 return false;
             }
-            inner.worker_running = true;
+            inner.workers = max_cases;
         }
-        let queue = self.clone();
-        std::thread::spawn(move || {
-            while let Some((id, dir, stop)) = queue.take_next() {
+        for _ in 0..max_cases {
+            let queue = self.clone();
+            let installation = installation.clone();
+            let make_backend = Arc::clone(&make_backend);
+            let pre_solve = Arc::clone(&pre_solve);
+            let on_change = Arc::clone(&on_change);
+            let settings = settings.clone();
+            std::thread::spawn(move || {
+                while let Some((id, dir, stop)) = queue.take_next() {
+                    on_change();
+                    let control = SweepControl {
+                        cancel: Arc::clone(&stop),
+                        case_timeout: None,
+                        cores: settings.cores.max(1),
+                        ..settings.clone()
+                    };
+                    let backend = make_backend();
+                    let outcome = crate::sweep::run_one_case(
+                        id as usize,
+                        dir,
+                        &installation,
+                        backend,
+                        &pre_solve,
+                        &control,
+                    );
+                    queue.finish(id, &outcome, stop.load(Ordering::SeqCst));
+                    on_change();
+                }
                 on_change();
-                let control = SweepControl {
-                    cancel: Arc::clone(&stop),
-                    case_timeout: None,
-                    cores: settings.cores.max(1),
-                    ..settings.clone()
-                };
-                let backend = make_backend();
-                let outcome = crate::sweep::run_one_case(
-                    id as usize,
-                    dir,
-                    &installation,
-                    backend,
-                    &pre_solve,
-                    &control,
-                );
-                queue.finish(id, &outcome, stop.load(Ordering::SeqCst));
-                on_change();
-            }
-            on_change();
-        });
+            });
+        }
         true
     }
 
@@ -362,6 +401,21 @@ mod tests {
         let queue = RunQueue::new();
         let ids = (0..n)
             .map(|i| queue.add(PathBuf::from(format!("C:\\cases\\case-{i}"))))
+            .collect();
+        (queue, ids)
+    }
+
+    /// `n` runnable case folders under the temp folder, named case-0 ... (PHY-31 runs them).
+    fn runnable_cases(label: &str, n: usize) -> (RunQueue, Vec<u64>) {
+        let root = std::env::temp_dir().join(format!("orion-queue-{label}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let queue = RunQueue::new();
+        let ids = (0..n)
+            .map(|i| {
+                let dir = root.join(format!("case-{i}"));
+                stub_backend::fixtures::write_runnable_case_files(&dir).unwrap();
+                queue.add(dir)
+            })
             .collect();
         (queue, ids)
     }
@@ -460,5 +514,119 @@ mod tests {
         assert!(queue.cancel(id));
         assert!(queue.wait_idle(std::time::Duration::from_secs(10)));
         assert!(matches!(queue.entries()[0].state, QueueState::Failed(_)));
+    }
+
+    /// PHY-31 pass criterion: with 8 cases and a limit of 2 at once, no more than 2 run at one
+    /// time (and 2 do run together), a case that fails on purpose does not stop the others, and
+    /// every case that did not fail finishes.
+    #[test]
+    fn test_phy_31_eight_cases_two_at_once_one_failing_case_does_not_stop_the_rest() {
+        let (queue, ids) = runnable_cases("phy31", 8);
+        let now = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let most = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let (now_in, most_in) = (Arc::clone(&now), Arc::clone(&most));
+        let pre_solve: PreSolve = Arc::new(move |dir, _, _, _| {
+            let at_once = now_in.fetch_add(1, Ordering::SeqCst) + 1;
+            most_in.fetch_max(at_once, Ordering::SeqCst);
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            now_in.fetch_sub(1, Ordering::SeqCst);
+            if dir.ends_with("case-3") {
+                return Err("meshing failed on purpose".to_string());
+            }
+            Ok(None)
+        });
+        assert!(queue.start_parallel(
+            installation(),
+            Arc::new(|| Box::new(StubBackend::new().with_exit_code(0)) as Box<dyn Backend + Send>),
+            pre_solve,
+            Arc::new(|| {}),
+            SweepControl::default(),
+            2,
+        ));
+        // A second start while the workers run is refused.
+        assert!(!queue.start(
+            installation(),
+            Arc::new(|| Box::new(StubBackend::new().with_exit_code(0)) as Box<dyn Backend + Send>),
+            no_mesh(),
+            Arc::new(|| {}),
+            SweepControl::default(),
+        ));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(30)));
+        assert_eq!(
+            most.load(Ordering::SeqCst),
+            2,
+            "two ran together, never more"
+        );
+        assert_eq!(queue.started_order().len(), 8);
+        let entries = queue.entries();
+        for (i, id) in ids.iter().enumerate() {
+            let state = &entries.iter().find(|e| e.id == *id).unwrap().state;
+            if i == 3 {
+                assert!(matches!(state, QueueState::Failed(_)), "{state:?}");
+            } else {
+                assert!(
+                    matches!(state, QueueState::Finished | QueueState::Converged),
+                    "case {i}: {state:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_phy_31_cases_at_once_is_the_core_limit_over_the_cores_per_case() {
+        assert_eq!(cases_at_once(8, 2), 4);
+        assert_eq!(cases_at_once(7, 2), 3);
+        assert_eq!(cases_at_once(8, 1), 8);
+        assert_eq!(cases_at_once(8, 0), 8);
+        // A case wider than the limit still runs, alone.
+        assert_eq!(cases_at_once(2, 4), 1);
+        assert_eq!(cases_at_once(0, 1), 1);
+    }
+
+    /// Cancelling one running case stops only that case while another keeps running.
+    #[test]
+    fn test_phy_31_cancelling_one_running_case_leaves_the_other_running() {
+        let (queue, ids) = runnable_cases("phy31-cancel", 2);
+        let (a, b) = (ids[0], ids[1]);
+        let release_b = Arc::new(AtomicBool::new(false));
+        let gate = Arc::clone(&release_b);
+        queue.start_parallel(
+            installation(),
+            Arc::new(|| Box::new(StubBackend::new().with_exit_code(0)) as Box<dyn Backend + Send>),
+            Arc::new(move |dir, _, _, stop: &AtomicBool| {
+                let is_b = dir.ends_with("case-1");
+                while !(stop.load(Ordering::SeqCst) || (is_b && gate.load(Ordering::SeqCst))) {
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                Ok(None)
+            }),
+            Arc::new(|| {}),
+            SweepControl::default(),
+            2,
+        );
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !queue
+            .entries()
+            .iter()
+            .all(|e| e.state == QueueState::Running)
+        {
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(queue.cancel(a));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !matches!(
+            queue.entries().iter().find(|e| e.id == a).unwrap().state,
+            QueueState::Failed(_)
+        ) {
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(
+            queue.entries().iter().find(|e| e.id == b).unwrap().state,
+            QueueState::Running
+        );
+        release_b.store(true, Ordering::SeqCst);
+        assert!(queue.wait_idle(std::time::Duration::from_secs(10)));
     }
 }
