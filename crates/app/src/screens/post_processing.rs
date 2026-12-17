@@ -3279,7 +3279,7 @@ impl PostProcessing {
     /// clicked (the caller switches to Run & Monitor).
     pub fn render_empty_state(ui: &mut egui::Ui) -> bool {
         ui.label(EMPTY_TEXT);
-        ui.link(GO_TO_RUN_LINK)
+        crate::widgets::selectable::link(ui, GO_TO_RUN_LINK)
             .on_hover_text("Open Run & Monitor to start the solver (Ctrl+4)")
             .clicked()
     }

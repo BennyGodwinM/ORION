@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-15 (In progress): a scripted Tab walk (`gui/tests/tooltip_audit.rs`) over every screen state
+  checks that Tab reaches each control, each shows a focus mark, and the order runs top to bottom.
+  It found and fixed two gaps: a link (Post-Processing "Go to Run & Monitor") and the Theme file
+  editor showed no focus mark, and the Theme editor trapped Tab (it inserted a tab character). The
+  walk is not yet the full 100-screen pitzDaily run by keyboard alone.
 - MON-21 (In progress): a test reads `U` and `p` (3,000 cells) as fast as it can while a writer
   rewrites them 40 times, truncating and writing 700 bytes at a time. Every read is either an
   error naming an incomplete file or holds every cell's true value (about half of the reads each
