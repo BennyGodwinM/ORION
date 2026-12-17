@@ -17,6 +17,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- FAA-02: the Study results section has a "Validation ranges" part. Record the Mach number,
+  Reynolds number, angle of attack, sideslip and configuration each validation comparison covers
+  (type them, or fill them from the loaded measured data's columns); the ranges are saved in
+  `<project name>.validation.json`. Once a range exists the results table gets a Validation
+  column: a case outside every range of the same configuration reads `extrapolated: Mach number
+  outside` (naming each parameter outside), one inside reads `within the validated range`, and a
+  configuration with no range reads `not validated`. A case's Mach and Reynolds numbers come from
+  its speed or Mach parameter, altitude and reference length.
 - FAA-10: the Study matrix (Explicit list of cases) has an "Envelope load cases" form. Enter the
   design speeds V_A, V_C and V_D (equivalent airspeed, m/s), the positive and negative limit load
   factors, gust points (`C 130 0.8`) and the altitudes; Make load cases fills the list with each
