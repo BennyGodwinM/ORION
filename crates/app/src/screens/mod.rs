@@ -13,6 +13,7 @@ pub mod log_view;
 pub mod mesh_resolution;
 pub mod mesh_statistics;
 pub mod mesh_workspace;
+pub mod monitor_layouts;
 pub mod openfoam_settings;
 pub mod plot_export;
 pub mod plot_series;

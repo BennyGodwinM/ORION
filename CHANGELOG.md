@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MON-23: Run & Monitor has a Monitoring layouts section. Save layout stores the views as they
+  are (residual fields cleared from the plot, initial or final residuals, the probe field, the
+  criterion typed for each plotted value) under a name; Load layout shows them again, for a new
+  run or after a restart. Saving under a used name asks before it replaces the layout. Deleting a
+  layout is not offered yet.
 - MON-20: the live view on Run & Monitoring has a "Low-quality view (at most 25 percent of the
   cells)" checkbox. In low quality the surface and the cut plane use every fourth cell (never
   more than 25 percent; the view says "N of M cells"), and the iso-surface, volume and

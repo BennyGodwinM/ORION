@@ -474,6 +474,10 @@ struct PersistedState {
     /// MON-03: the residual fields cleared from Run & Monitoring's plot.
     #[serde(default)]
     hidden_residuals: Vec<String>,
+    /// MON-23: the saved monitoring layouts.
+    #[serde(default)]
+    monitor_layouts:
+        std::collections::BTreeMap<String, crate::screens::monitor_layouts::MonitorLayout>,
     /// UIX-26: the user's named layouts (View > Layouts…).
     #[serde(default)]
     named_layouts: Vec<layouts::NamedLayout>,
@@ -1468,6 +1472,7 @@ impl OrionApp {
         app.last_fingerprint = app.fingerprint();
         app.recent_projects = persisted.recent_projects.clone();
         app.run_monitoring.hidden_residuals = persisted.hidden_residuals.iter().cloned().collect();
+        app.run_monitoring.saved_layouts = persisted.monitor_layouts.clone();
 
         if let (Some(dir), Some(name)) = (&persisted.last_project_dir, &persisted.last_project_name)
         {
@@ -1545,6 +1550,7 @@ impl OrionApp {
                 .iter()
                 .cloned()
                 .collect(),
+            monitor_layouts: self.run_monitoring.saved_layouts.clone(),
             named_layouts: self.named_layouts.clone(),
             collapsed_tree_groups: self.collapsed_tree_groups.iter().cloned().collect(),
             compact_toolbar: self.compact_toolbar,
