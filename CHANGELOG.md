@@ -16,12 +16,31 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   writes into case files, and the docs. Old projects, settings, case markers and `STOKESFOAM_*`
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
+### Fixed
+- MON-06: a probe added while a run goes on no longer stops the probe plot. Real OpenFOAM v2406
+  widens each probes row from the next step on without rewriting the file's header; the rows
+  were dropped, and now the new probe gets its own line (no value before it). A probe removed
+  mid-run makes the solver's rows narrower with no note of which probe went, so the plot stops
+  updating for the run; the next run's file is read as usual. Real v2406 does re-read
+  controlDict for added probes (checked 9 s into a run; an edit in the first 2 to 3 s is missed).
+
 ### Added
 - FAA-03: the measured-data comparison on Study results takes the numerical, input and measurement
   standard uncertainties (blank is 0) and applies ASME V&V 20: the validation uncertainty is
   their root sum of squares, and each row says whether the comparison error is within it or
   `no: larger than the validation uncertainty`. The differences CSV gets the two columns when
   uncertainties are entered. The numerical part is typed in for now; NUM-09 will supply it.
+- MSH-17 (engine): `meshing::remesh` refines the mesh between two runs from the first run's
+  result. It reads the gradient magnitude of a field (`postProcess`), picks the top fraction of
+  cells with `topoSet` (`fieldToCell`), copies the case and splits those cells with
+  `refineMesh`, and maps the solution with `mapFields -consistent`; `restart_checks` and
+  `initial_over_final` compare the second run's first initial residuals with the first run's
+  last final ones. Real v2406 test (`crates/meshing/tests/real_remesh.rs`): 100 cells to 160,
+  `checkMesh` OK, and the second run settles to 1e-8, but its first residuals (3.7e-1) are
+  about 1e6 times the first run's last final residuals (4e-8), so the "below 10 times"
+  check (MSH-17.1) is not met: the mapped solution is piecewise constant in each split cell and
+  `mapFields` does not map the flux `phi`. MSH-17 stays In progress; there is no screen for it
+  yet.
 - FAA-05: an opt-in test (`crates/case-writer/tests/real_faa05_pitzdaily.rs`) writes a real
   blockMesh'd OpenFOAM v2406 pitzDaily case through ORION's case writer ten times; all ten
   trees are byte-identical (same SHA-256 hashes). Running `simpleFoam` on two of them gives
