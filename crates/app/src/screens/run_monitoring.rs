@@ -1740,6 +1740,13 @@ impl RunMonitoring {
         self.session.as_ref().is_some_and(|s| s.is_stopping())
     }
 
+    /// REL-17: whether the window may close and leave the solver running: the solve is in
+    /// flight, detached, and its process is recorded in the Run History, so the next start of
+    /// the app reconnects to it (`reattach_run`).
+    pub fn can_leave_running(&self) -> bool {
+        self.is_running() && !self.is_stopping() && self.recorded_process
+    }
+
     /// Whether a solver run is in flight.
     pub fn is_running(&self) -> bool {
         self.run_status() == Some(RunStatus::Running)

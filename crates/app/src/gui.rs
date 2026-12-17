@@ -784,6 +784,9 @@ struct OrionApp {
     close_confirm_focus: crate::widgets::modal::ModalFocus,
     /// The user chose "Stop and close": the window closes once the solver has stopped.
     close_after_stop: bool,
+    /// REL-17: the user chose "Keep running and close": the detached solver stays running and
+    /// the window closes without stopping it.
+    close_leave_running: bool,
     /// Closing the window while a study's cases are copied cancels the copy (its folder is
     /// removed) and closes once that has ended.
     close_after_study_cancel: bool,
@@ -1338,6 +1341,7 @@ impl OrionApp {
             close_confirm_needs_focus: false,
             close_confirm_focus: crate::widgets::modal::ModalFocus::default(),
             close_after_stop: false,
+            close_leave_running: false,
             close_after_study_cancel: false,
             saved_fingerprint: None,
             autosaved_fingerprint: None,
@@ -4334,8 +4338,10 @@ const UNSAVED_DISCARD: &str = "Discard";
 /// BAS-01: the Save As progress dialog.
 const SAVE_AS_PROGRESS_TITLE: &str = "Saving a copy of the project";
 /// BAS-02 / RUN-07: the confirmation shown when the window is closed during a solve.
-const CLOSE_CONFIRM_TITLE: &str = "Stop the solve and close?";
+const CLOSE_CONFIRM_TITLE: &str = "A solve is still running";
 const CLOSE_CONFIRM_STOP: &str = "Stop and close";
+const CLOSE_CONFIRM_KEEP: &str = "Keep running and close";
+const CLOSE_CONFIRM_STOP_NOW: &str = "Stop now and close";
 /// Issue #149 review: the strip for edits no history and no marker records.
 const UNRECORDED_TITLE: &str = "Change history is behind the saved project";
 const UNRECORDED_HIDE_LABEL: &str = "Hide for now";
@@ -6634,6 +6640,9 @@ impl OrionApp {
         if self.close_after_stop {
             return self.run_monitoring.is_running();
         }
+        // REL-17: the user chose to leave the solver running; only the project's unsaved
+        // changes are left to ask about.
+        let leave_running = self.close_leave_running && self.run_monitoring.can_leave_running();
         if self.save_as_job.is_some() {
             return true;
         }
@@ -6643,7 +6652,7 @@ impl OrionApp {
             self.close_after_study_cancel = true;
             return true;
         }
-        if !self.run_monitoring.is_running() {
+        if leave_running || !self.run_monitoring.is_running() {
             if self.close_unsaved_resolved || !self.has_unsaved_changes() {
                 return false;
             }
@@ -6668,13 +6677,18 @@ impl OrionApp {
         let mut confirmed = false;
         let mut cancelled = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         crate::widgets::modal::backdrop(ctx, "close_confirm_backdrop");
+        let can_leave = self.run_monitoring.can_leave_running();
+        let (mut keep, mut stop_now) = (false, false);
         crate::widgets::modal::dialog_window(CLOSE_CONFIRM_TITLE).show(ctx, |ui| {
             ui.label(
-                "A solve is still running. Closing ORION stops it: the solver first writes \
-                 the time it has reached, so the case resumes from there. Cancel keeps the \
-                 window open and the solve running.",
+                "Choose what happens to the solver when ORION closes. Keep running: the solver \
+                 carries on, and ORION reconnects to it the next time this project is opened. \
+                 Stop and close: the solver first writes the time it has reached, so the case \
+                 resumes from there. Stop now and close: the solver ends at once with no final \
+                 write, and the case resumes from the last time already written. Cancel keeps \
+                 the window open and the solve running.",
             );
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 let cancel = ui.button("Cancel");
                 if self.close_confirm_needs_focus {
                     cancel.request_focus();
@@ -6683,15 +6697,35 @@ impl OrionApp {
                 if cancel.clicked() {
                     cancelled = true;
                 }
+                order = vec![cancel.id];
+                if can_leave {
+                    let leave = ui.button(CLOSE_CONFIRM_KEEP);
+                    order.push(leave.id);
+                    keep = leave.clicked();
+                }
                 let stop = ui.button(CLOSE_CONFIRM_STOP);
-                order = vec![cancel.id, stop.id];
+                order.push(stop.id);
                 if stop.clicked() {
                     confirmed = true;
                 }
+                let now = ui.button(CLOSE_CONFIRM_STOP_NOW);
+                order.push(now.id);
+                stop_now = now.clicked();
             });
         });
         self.close_confirm_focus.cycle(ctx, &order);
-        if confirmed {
+        if keep {
+            // REL-17: the detached solver stays; the window closes (after the unsaved-changes
+            // question, if any).
+            self.close_confirm_open = false;
+            self.close_leave_running = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        } else if stop_now {
+            self.close_confirm_open = false;
+            self.close_after_stop = true;
+            self.run_monitoring.stop_now();
+            self.active_tab = 3;
+        } else if confirmed {
             self.close_confirm_open = false;
             self.close_after_stop = true;
             self.run_monitoring.stop();
@@ -7028,7 +7062,11 @@ impl OrionApp {
         self.unsaved_confirm_focus.cycle(ctx, &order);
         match choice {
             None => {}
-            Some(UnsavedChoice::Cancel) => self.unsaved_confirm = None,
+            Some(UnsavedChoice::Cancel) => {
+                self.unsaved_confirm = None;
+                // REL-17: cancelling the close forgets the choice to leave the solver running.
+                self.close_leave_running = false;
+            }
             Some(UnsavedChoice::Save) => {
                 self.unsaved_confirm = None;
                 if self.save_project() {
