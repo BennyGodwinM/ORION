@@ -21,6 +21,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   the second run's first Ux residual from 3.7e-1 to 4.3e-2, but MSH-17.1 (first residual below
   10 times the first run's last) is still not met: the ratio is about 1e6, because the coarse
   solution is not a solution on the finer mesh. MSH-17 stays In progress.
+- FAA-07 (In progress): the release notes classify their changes. Each version section has a
+  `### Result-affecting changes` part that names the functions a result-affecting change
+  touches (`docs/release-notes-classification.md`), and `cargo test -p spec-check` fails when a
+  section has none or an entry names no function. The classification of this release is a scan
+  by Claude and still needs a maintainer's review.
 - FAA-06 (Passing): the list of result-affecting problems (`docs/result-affecting-problems.md`,
   shipped as `crates/app/resources/result-affecting-problems.json`; each entry names the
   introduced and fixed versions, the affected functions and a workaround). A run now records
@@ -402,8 +407,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 ### Fixed
 
+### Result-affecting changes
+A result-affecting change can change a computed result without an error message (FAA-07,
+`docs/release-notes-classification.md`). Each entry names the functions it touches.
+- None found in the changes above. Reviewed on 17 December 2026 by a scan of the entries for
+  edits to what the solver is given or to how a coefficient, convergence verdict or study value
+  is computed; a maintainer should confirm this review before the release is published.
+
 ---
 
 ## [0.1.0] — UNDER DEVELOPMENT
 
 Initial development.
+
+### Result-affecting changes
+- None: no release has been published, so there are no earlier results to affect.
