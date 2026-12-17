@@ -2,7 +2,7 @@
 //! The CSV holds every stored point of the plotted series (not the decimated points drawn for a
 //! long run), one row per iteration; the image is the plot's own area cropped from a screenshot.
 
-use crate::screens::plot_series::{ResidualKind, ResidualSeries};
+use crate::screens::plot_series::ResidualSeries;
 use crate::screens::post_processing::{crop_color_image, encode_png, IMAGE_CAPTURE_TIMEOUT};
 use run_control::force_coeffs::ForceCoeffSample;
 use std::path::{Path, PathBuf};
@@ -226,6 +226,7 @@ impl PlotExporter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::screens::plot_series::ResidualKind;
     use run_control::residual::ResidualSample;
 
     fn samples() -> Vec<ResidualSample> {

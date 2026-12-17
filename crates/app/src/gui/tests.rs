@@ -2935,7 +2935,7 @@ fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
             .plot_csv(crate::screens::plot_export::PlotKind::Residuals)
             .1
     );
-    assert!(lines.len() - 1 >= 39, "{}", lines.len());
+    assert!(lines.len() > 39, "{}", lines.len());
     assert!(lines[1].starts_with("1,1e0,1e0,5e-1"), "{}", lines[1]);
 
     // PNG: cropped to the residual plot.
