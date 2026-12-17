@@ -590,6 +590,8 @@ pub struct RunMonitoring {
     /// MON-06: the probe field plotted (`p` or `U`), and the probes output read for it.
     probe_field: ProbeField,
     probe_cache: std::cell::RefCell<Option<ProbeCache>>,
+    /// MON-06: the surface-averaged values section.
+    surface_averages: crate::screens::surface_averages::SurfaceAverages,
     /// REL-11: the current run's solver process is in the Run History.
     recorded_process: bool,
     /// RUN-09: the restart option, the time picked for `Selected`, and whether results written
@@ -682,6 +684,7 @@ impl Default for RunMonitoring {
             probe_error: None,
             probe_field: ProbeField::Pressure,
             probe_cache: Default::default(),
+            surface_averages: Default::default(),
             recorded_process: false,
             restart_choice: RestartChoice::Latest,
             restart_time: String::new(),
@@ -1529,6 +1532,13 @@ impl RunMonitoring {
             .as_ref()
             .map(|c| c.history.clone())
             .unwrap_or_else(|| Err(String::new()))
+    }
+
+    /// MON-06 (tests): the pressure surface-average series as the plot reads them.
+    #[cfg(test)]
+    pub fn surface_series_for_test(&mut self) -> Vec<(String, Vec<[f64; 2]>)> {
+        let case_dir = self.case_dir.clone();
+        self.surface_averages.series(&case_dir)
     }
 
     /// MON-06 (tests): each probe's pressure values as the plot reads them.
@@ -2871,6 +2881,9 @@ impl RunMonitoring {
 
         self.render_log_quantity_plots(ui);
         self.render_probes(ui);
+        let running = self.is_running();
+        let case_dir = self.case_dir.clone();
+        self.surface_averages.render(ui, &case_dir, running);
 
         // RUN-17: the solver log as written in the case folder, with search and filter.
         ui.separator();
