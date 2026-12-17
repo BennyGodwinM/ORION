@@ -2349,7 +2349,18 @@ impl PostProcessing {
     /// MON-18: the colour bar for the colour field: its name and unit, and the range's ends.
     pub fn colour_bar(&self) -> Option<ColourBar> {
         let (min, max) = self.colour_range()?;
-        let unit = self.unit_of(&self.color_field);
+        // The bar's title is short: a field with no `dimensions` entry says "units unknown"
+        // here and gives the whole reason (`unit_of`) in the field list and the summary.
+        let unit = match self
+            .fields
+            .as_ref()
+            .map(|f| f.unit(&self.color_field).to_string())
+        {
+            Some(u) if u == post_processing::field_reader::UNITS_UNKNOWN => {
+                "units unknown".to_string()
+            }
+            _ => self.unit_of(&self.color_field),
+        };
         let unit = if unit.is_empty() {
             "dimensionless".to_string()
         } else {
@@ -3268,7 +3279,9 @@ impl PostProcessing {
     /// clicked (the caller switches to Run & Monitor).
     pub fn render_empty_state(ui: &mut egui::Ui) -> bool {
         ui.label(EMPTY_TEXT);
-        ui.link(GO_TO_RUN_LINK).clicked()
+        crate::widgets::selectable::link(ui, GO_TO_RUN_LINK)
+            .on_hover_text("Open Run & Monitor to start the solver (Ctrl+4)")
+            .clicked()
     }
 
     /// UX Baseline "Screen states" / "Progress feedback": the Loading state — its text and a
@@ -7434,6 +7447,56 @@ mod tests {
         assert_eq!((info.width, info.height), (3, 2));
         assert_eq!(&buf[4 * 3..4 * 3 + 3], &[200, 100, 50]);
         assert_eq!(&buf[..3], &[9, 8, 7]);
+    }
+
+    /// MON-18.1 view audit: every field the view can colour by gets a colour bar whose title
+    /// names the variable and a short unit, including a written field with no `dimensions`
+    /// entry (the long explanation of that belongs in the field list, not in the bar).
+    #[test]
+    fn test_mon_18_every_colourable_field_has_a_bar_with_a_label_and_a_short_unit() {
+        let case_dir = unique_dir("mon18-audit");
+        fixtures::write_grid_case(&case_dir, "simpleFoam", KINEMATIC, linear_p, linear_u);
+        let n = fixtures::NX * fixtures::NY * fixtures::NZ;
+        let values: String = (0..n).map(|i| format!("{}\n", i as f64 * 0.001)).collect();
+        for (name, dims) in [
+            ("nut", "dimensions [0 2 -1 0 0 0 0];\n"),
+            ("alpha", "dimensions [0 0 0 0 0 0 0];\n"),
+            ("noDims", ""),
+        ] {
+            std::fs::write(
+                case_dir.join("1000").join(name),
+                format!(
+                    "{}{dims}internalField nonuniform List<scalar>\n{n}\n(\n{values})\n;\n",
+                    foam_header("volScalarField", name)
+                ),
+            )
+            .unwrap();
+        }
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "case");
+        let names = screen.field_names();
+        assert!(names.len() >= 5, "{names:?}");
+        for name in names {
+            screen.color_field = name.clone();
+            let bar = screen
+                .colour_bar()
+                .unwrap_or_else(|| panic!("no bar for {name}"));
+            let shown = screen.display_name(&name);
+            assert!(bar.title.starts_with(&shown), "{name}: {}", bar.title);
+            let unit = bar
+                .title
+                .strip_prefix(&shown)
+                .and_then(|rest| rest.trim().strip_prefix('('))
+                .and_then(|rest| rest.strip_suffix(')'))
+                .unwrap_or_else(|| panic!("{name}: no unit in {}", bar.title));
+            assert!(
+                !unit.is_empty() && unit.len() <= 24,
+                "{name}: {}",
+                bar.title
+            );
+            assert!(!bar.low.is_empty() && !bar.high.is_empty(), "{name}");
+        }
+        let _ = std::fs::remove_dir_all(&case_dir);
     }
 
     #[test]

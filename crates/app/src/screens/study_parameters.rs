@@ -283,6 +283,7 @@ impl StudyParameters {
             let l = ui.label("Parameter name");
             let r = ui
                 .add(egui::TextEdit::singleline(&mut self.draft.name).desired_width(110.0))
+                .on_hover_text("A name for the new parameter, such as alpha or flap")
                 .labelled_by(l.id);
             if std::mem::take(&mut self.focus_name) {
                 r.request_focus();
@@ -303,11 +304,13 @@ impl StudyParameters {
                     }
                 })
                 .response
+                .on_hover_text("What the parameter is: an angle, a speed, a deflection, …")
                 .labelled_by(l.id);
 
             let l = ui.label("Parameter value");
             let r = ui
                 .add(egui::TextEdit::singleline(&mut self.draft.value).desired_width(70.0))
+                .on_hover_text("The parameter's starting value")
                 .labelled_by(l.id);
             submit |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if !self.draft.kind.unit().is_empty() {
@@ -320,10 +323,15 @@ impl StudyParameters {
                     .add(
                         egui::TextEdit::singleline(&mut self.draft.expression).desired_width(140.0),
                     )
+                    .on_hover_text("Work the value out from other parameters, such as 2 * alpha")
                     .labelled_by(l.id);
                 submit |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             }
-            if ui.button(ADD_LABEL).clicked() {
+            if ui
+                .button(ADD_LABEL)
+                .on_hover_text("Add this parameter to the study (Enter)")
+                .clicked()
+            {
                 submit = true;
             }
         });
@@ -397,6 +405,7 @@ fn render_hinge_row(
                     }
                 })
                 .response
+                .on_hover_text("The surface the control surface hinges on")
                 .labelled_by(l.id)
                 .labelled_by(hinge_label.id);
             let symbol = unit.label();

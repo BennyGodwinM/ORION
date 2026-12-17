@@ -3246,6 +3246,95 @@ fn test_mon_06_surface_averages_are_plotted_from_the_solver_output() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MON-09: a monitoring view of a long run with 20 residual variables, drawn and tessellated at
+/// the pace a live run repaints, takes under 5 percent of one core, and a frame stays inside the
+/// 50 ms UI frame limit.
+#[test]
+fn test_mon_09_monitoring_view_with_20_variables_stays_within_its_frame_budget() {
+    let (dir, _, _, mut app, ctx) = s04_app("s04-mon09-frame");
+    let names: Vec<String> = (0..20).map(|i| format!("var{i}")).collect();
+    let batches: Vec<Vec<String>> = (0..40)
+        .map(|chunk| {
+            (1..=250)
+                .flat_map(|j| {
+                    let i = chunk * 250 + j;
+                    let mut lines = vec![format!("Time = {i}")];
+                    for (k, name) in names.iter().enumerate() {
+                        let residual = 1.0 / (1.0 + (i as f64) * 0.01 * (k as f64 + 1.0));
+                        lines.push(format!(
+                            "smoothSolver:  Solving for {name}, Initial residual = {residual}, \
+                             Final residual = {residual}, No Iterations 2"
+                        ));
+                    }
+                    lines.push(format!("ExecutionTime = {i}.5 s  ClockTime = {i} s"));
+                    lines
+                })
+                .collect()
+        })
+        .collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    for _ in 0..200 {
+        frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+        if app.run_monitoring.samples().len() >= 10_000 {
+            break;
+        }
+    }
+    assert!(
+        app.run_monitoring.samples().len() >= 10_000,
+        "{} samples",
+        app.run_monitoring.samples().len()
+    );
+    assert_eq!(app.run_monitoring.residual_fields().len(), 20);
+    // Warm frames, then time the next ones.
+    for _ in 0..3 {
+        frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    }
+    let frames = 30;
+    let mut tessellating = std::time::Duration::ZERO;
+    let started = std::time::Instant::now();
+    for _ in 0..frames {
+        // The frame's own work plus the tessellation the painter does for it (no GPU here).
+        let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+        let tess_started = std::time::Instant::now();
+        let _ = ctx.tessellate(output.shapes, output.pixels_per_point);
+        tessellating += tess_started.elapsed();
+    }
+    let per_frame = started.elapsed() / frames;
+    eprintln!("MON-09: of which tessellating {:?}", tessellating / frames);
+    eprintln!(
+        "MON-09: {per_frame:?} per frame, 20 variables, {} samples",
+        app.run_monitoring.samples().len()
+    );
+    // The share of one core at the pace a live run repaints (`live_repaint_interval`).
+    let interval = crate::gui::live_repaint_interval(per_frame);
+    let share = per_frame.as_secs_f64() / interval.as_secs_f64();
+    eprintln!(
+        "MON-09: repaints every {interval:?}, {:.1} percent of one core",
+        share * 100.0
+    );
+    // Timings are only meaningful with optimisation (a debug build is ~7x slower), so the
+    // budget is held in release builds, which is how the app ships.
+    if !cfg!(debug_assertions) {
+        assert!(share < 0.05, "{share} of one core");
+        assert!(
+            per_frame.as_millis() < 50,
+            "{per_frame:?} per frame is over the 50 ms UI frame limit"
+        );
+    }
+    assert!(
+        crate::gui::live_repaint_interval(std::time::Duration::from_millis(1))
+            == std::time::Duration::from_millis(100)
+            && crate::gui::live_repaint_interval(std::time::Duration::from_millis(500))
+                == std::time::Duration::from_secs(1)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Item 1: the active run keeps being polled while another tab is showing.
 #[test]
 fn test_active_run_is_polled_while_another_tab_shows() {
@@ -20702,3 +20791,5 @@ fn test_pst_11_compare_with_another_run_in_post_processing() {
     assert!(app.post_processing.compare_lines().is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+// UIX-06 / UIX-32 / BAS-13: scripted hover audit — every control shows a tooltip.
+mod tooltip_audit;

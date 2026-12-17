@@ -254,6 +254,9 @@ impl ValidationPanel {
                             .desired_width(160.0)
                             .hint_text("clean wing"),
                     )
+                    .on_hover_text(
+                        "The configuration these measured ranges belong to, such as clean wing",
+                    )
                     .labelled_by(l.id);
                 if edit.changed() {
                     self.changed = true;
@@ -302,6 +305,9 @@ impl ValidationPanel {
                         .desired_width(w)
                         .hint_text(hint),
                 )
+                .on_hover_text(format!(
+                    "{label}: typed as a range, low then high, such as {hint}"
+                ))
                 .labelled_by(l.id);
             };
             ui.horizontal_wrapped(|ui| {
@@ -327,7 +333,11 @@ impl ValidationPanel {
                 field(ui, "Sideslip", &mut self.form.beta, "0, 0", 60.0);
             });
             ui.horizontal(|ui| {
-                if ui.button(ADD_LABEL).clicked() {
+                if ui
+                    .button(ADD_LABEL)
+                    .on_hover_text("Add this measured range to the study's validation file")
+                    .clicked()
+                {
                     self.add_from_form();
                 }
                 if let Some(table) = measured {

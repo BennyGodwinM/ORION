@@ -160,6 +160,17 @@ fn build_native_menu() -> NativeMenu {
 }
 
 /// Serializes native-menu construction, inspection, and destruction in unit tests.
+/// MON-09: how long a live run waits before the next frame. A run is polled every 100 ms, but
+/// when a frame (paint included) costs more than a thirtieth of that wait the wait grows to 30
+/// times the cost, up to one second, so the window keeps to about 3 percent of one core (the
+/// requirement is under 5) with 20 plotted variables. A click or key still draws at once.
+pub(crate) fn live_repaint_interval(frame_cost: std::time::Duration) -> std::time::Duration {
+    (frame_cost * 30).clamp(
+        std::time::Duration::from_millis(100),
+        std::time::Duration::from_secs(1),
+    )
+}
+
 #[cfg(test)]
 static NATIVE_MENU_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -695,6 +706,9 @@ struct OrionApp {
     reduced_motion: bool,
     /// Issue #146: whether the "first frame drawn" log line has been written.
     first_frame_logged: bool,
+    /// MON-09: the CPU time of the last frame as the window system measured it (paint included);
+    /// a live run repaints less often when frames are dear (`live_repaint_interval`).
+    last_frame_cost: std::time::Duration,
     /// TOR-08-EV9wIAO / TOR-08-9pSr1Ek: the open project's directory/name (the dir doubles as
     /// where the lock file, recovery segments, and `<name>.orion.json` all live), and when
     /// autosave last ran.
@@ -1402,6 +1416,7 @@ impl OrionApp {
             last_fingerprint: 0,
             reduced_motion,
             first_frame_logged: false,
+            last_frame_cost: std::time::Duration::ZERO,
             open_project_dir: None,
             project_lock: None,
             wake_ctx: None,
@@ -3745,6 +3760,7 @@ impl OrionApp {
                     }
                     if ui
                         .button(format!("ORION v{}", env!("CARGO_PKG_VERSION")))
+                        .on_hover_text("Open the About window: version, licences and credits")
                         .clicked()
                     {
                         self.show_about = true;
@@ -4072,7 +4088,9 @@ impl OrionApp {
                                 );
                             });
                     });
-                    let close = ui.button("Close");
+                    let close = ui
+                        .button("Close")
+                        .on_hover_text("Close the About window (Escape)");
                     if first_frame {
                         close.request_focus();
                     }
@@ -4515,6 +4533,9 @@ impl eframe::App for OrionApp {
         self.attach_native_menu_if_needed(ctx, frame);
         self.note_system_theme(frame.info().system_theme);
         let wgpu_render_state = frame.wgpu_render_state().cloned();
+        if let Some(seconds) = frame.info().cpu_usage {
+            self.last_frame_cost = std::time::Duration::from_secs_f32(seconds.max(0.0));
+        }
         self.ui_frame(ctx, wgpu_render_state.as_ref());
         // Issue #146: the first completed frame says so, with the window's state, so a system
         // check can tell a process that is drawing from one that is not.
@@ -4690,7 +4711,12 @@ impl OrionApp {
             }
         }
 
-        if cfg!(debug_assertions) && ui.button("Simulate WSL2 error (debug)").clicked() {
+        if cfg!(debug_assertions)
+            && ui
+                .button("Simulate WSL2 error (debug)")
+                .on_hover_text("Debug builds only: shows the error shown when WSL2 is not found")
+                .clicked()
+        {
             self.simulate_wsl2_error_debug(ui);
         }
 
@@ -4774,7 +4800,11 @@ impl OrionApp {
         egui::Frame::group(ui.style()).show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.strong(crate::cell_query::QUERY_HEADING);
-                if ui.button("Close").clicked() {
+                if ui
+                    .button("Close")
+                    .on_hover_text("Close this cell and point query")
+                    .clicked()
+                {
                     close = true;
                 }
             });
@@ -5080,7 +5110,11 @@ impl OrionApp {
             crate::screens::study_parameters::PANEL,
             crate::screens::study_matrix::HEADING,
         ) {
-            ui.checkbox(&mut study.set.warm_start, WARM_START_LABEL);
+            ui.checkbox(&mut study.set.warm_start, WARM_START_LABEL)
+                .on_hover_text(
+                    "Start each case from the result of the closest finished case: faster, but \
+                     the cases then depend on each other",
+                );
             if study.set.warm_start {
                 ui.weak(WARM_START_NOTE);
             }
@@ -6156,7 +6190,7 @@ impl OrionApp {
         if event == RunMonitoringEvent::Converged {
             self.open_post_processing_after_convergence();
         }
-        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        ctx.request_repaint_after(live_repaint_interval(self.last_frame_cost));
     }
 
     /// TOR-04-TOXhzlQ / TOR-05-QgkX7gX: "Post-Processing (S-05) should open automatically" —
@@ -7032,14 +7066,21 @@ impl OrionApp {
         // the dialog it opens is closed — captured once here, used by the dialog closure below
         // in the same frame.
         let new_project_button = ui
-            .push_id(new_project_open_button_id(), |ui| ui.button("New Project"))
+            .push_id(new_project_open_button_id(), |ui| {
+                ui.button("New Project")
+                    .on_hover_text("Create a new project: a name, a folder and the length units")
+            })
             .inner;
         let new_project_button_id = new_project_button.id;
         if new_project_button.clicked() {
             self.new_project_command();
         }
         // TOR-08-YN7t1Kz: the same action as File > Open Project… (Ctrl+O).
-        if ui.button(OPEN_PROJECT_MENU_TEXT).clicked() {
+        if ui
+            .button(OPEN_PROJECT_MENU_TEXT)
+            .on_hover_text("Open an existing project file (Ctrl+O)")
+            .clicked()
+        {
             self.open_existing_project();
         }
         // BAS-01: the same actions as File > Save (Ctrl+S) and File > Save As… (Ctrl+Shift+S).

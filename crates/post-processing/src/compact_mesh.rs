@@ -454,6 +454,8 @@ pub(crate) fn fast_faces(bytes: &[u8], start: usize) -> Option<CompactFaces> {
     for _ in 0..count {
         pos = skip_ws(bytes, pos);
         let (n, next) = read_uint(bytes, pos)?;
+        // OpenFOAM writes a face of more than 10 points over several lines: `11\n(\n3\n...\n)`.
+        let next = skip_ws(bytes, next);
         if n < 3 || bytes.get(next) != Some(&b'(') {
             return None;
         }
@@ -488,6 +490,19 @@ mod tests {
     /// The header's end, as `parse_header` reports it, for these hand-made files.
     fn start(bytes: &[u8]) -> usize {
         crate::foam_files::parse_header(bytes).unwrap().end
+    }
+
+    /// A face of more than 10 points is written over several lines by OpenFOAM (a polyhedral
+    /// mesh from `polyDualMesh` has them); both the fast and the slow reader take it.
+    #[test]
+    fn test_long_face_written_over_several_lines_is_read() {
+        let text = "3\n(\n3(0 1 2)\n11\n(\n0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n)\n4(1 2 3 4)\n)\n";
+        let b = body(text);
+        let fast = fast_faces(&b, start(&b)).expect("fast read");
+        assert_eq!(fast.to_vecs()[1], (0..=10).collect::<Vec<_>>());
+        assert_eq!(fast.to_vecs().len(), 3);
+        let slow = crate::poly_mesh::parse_faces(text).expect("slow read");
+        assert_eq!(slow, fast.to_vecs());
     }
 
     #[test]

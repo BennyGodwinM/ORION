@@ -17,6 +17,79 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   into a new or empty folder (never the project's own case), and Read flow balance shows the mass flow of
   each patch, the balance error and the pressure drop and loss coefficient between two patches
   (`orion flow-balance`). Status of the three rows is unchanged.
+- UIX-15 (In progress): a scripted Tab walk (`gui/tests/tooltip_audit.rs`) over every screen state
+  checks that Tab reaches each control, each shows a focus mark, and the order runs top to bottom.
+  It found and fixed two gaps: a link (Post-Processing "Go to Run & Monitor") and the Theme file
+  editor showed no focus mark, and the Theme editor trapped Tab (it inserted a tab character). The
+  walk is not yet the full 100-screen pitzDaily run by keyboard alone.
+- MON-21 (In progress): a test reads `U` and `p` (3,000 cells) as fast as it can while a writer
+  rewrites them 40 times, truncating and writing 700 bytes at a time. Every read is either an
+  error naming an incomplete file or holds every cell's true value (about half of the reads each
+  way); none panics, none returns a half-read list, and the writer sees no error. The reader
+  needed no change.
+- MON-21 (In progress): the probes and surface-values readers skip a last row that has no newline
+  yet (`foam_files::complete_lines`). A read that caught a one-value row cut off inside its
+  number (`0.12` of `0.1234`) took it as a complete row and plotted a wrong point until the next
+  read; the force-coefficient and field min/max tails already worked this way. A file whose last
+  row has no newline loses that row (OpenFOAM ends every row with one). Tests for both readers.
+- MON-18 (In progress): an audit test goes through every field the Post-Processing view can colour
+  by (p, U, k, nut, a dimensionless field, a field with no `dimensions` entry) and checks that
+  each has a colour bar whose title names the variable and a short unit and whose two ends carry
+  numbers. It found one fault, now fixed: a field with no `dimensions` entry put the whole
+  sentence about missing units in the bar's title. The bar now says "units unknown" and the long
+  explanation stays in the field list and the field summary.
+- MON-10 (In progress): a test draws a plot of a 5-million-point history for 120 frames from
+  the cached thinned line, laying it out and tessellating it as the painter does: 6.2 ms a frame
+  of CPU in a debug build (no GPU here, so the 60 frames per second check itself is still to do
+  on the reference machine). In a release build the test holds it under 16.7 ms.
+- MON-09 (In progress): the surface-averages plot no longer copies and thins its whole history
+  on every frame. The output is read, finite-filtered and thinned once per read (at most once a
+  second during a run) and drawn from that; 120 frames over 50,000 rows read the output once, at
+  0.7 ms a frame. A live run now repaints at a pace set by what a frame costs
+  (`live_repaint_interval`: 100 ms, or 30 times the last frame's measured CPU time up to one
+  second), so the window stays near 3 percent of one core. Measured headless (release, 4 shared
+  cores, no GPU) on the Run & Monitoring screen with 20 residual variables and 10,000
+  iterations: 1.4 ms to build a frame, 6.4 ms with egui's tessellation (5 ms of it the plot
+  lines), so a flat 100 ms repaint would have been 6.4 percent; at the new pace it is 3.3 percent
+  (191 ms). A real 1-hour run with a profiler on the reference machine is still to be done.
+- MSH-15 (Passing) on real OpenFOAM v2406: the Sod shock tube (400 cells, `rhoCentralFoam`, 0.007 s) run
+  with the `dynamicMeshDict` that `meshing::adaptive` writes (driver field `p` refined between
+  1.5e4 and 2.5e4 Pa, the middle of the shock's rise, two levels, limit 100,000 cells). The mesh
+  grows from 400 to 10,396 cells and never passes the limit, and the shock's 10 to 90 percent
+  density rise is 0.05 m against 0.20 m on the fixed mesh (75 percent thinner, criterion 50
+  percent). `meshing/tests/real_shock_refinement.rs`. Finding: a gradient driver cannot be made
+  with function objects in `controlDict` (`grad(p)` then `mag`): `dynamicRefineFvMesh` looks the
+  field up at the first time step, before the function objects have run, and OpenFOAM stops
+  with "failed lookup of magGradP". The driver field must already exist in the solver, such as
+  `p`, `T` or `rho`, so a value range of it marks the shock.
+- UIX-06 and BAS-13 (In progress): a scripted hover test (`gui/tests/tooltip_audit.rs`) lists every
+  control egui drew, moves the pointer onto each, waits past the tooltip delay and fails the build
+  for any that shows no tooltip (or that the pointer cannot reach on a main screen). It covers the
+  six tabs (advanced options off and on), a project with geometry imported and Case Setup started
+  (each step), a run in progress, a converged run with its result, and the nine dialogs: more than 500
+  controls. It found over 100 controls with no tooltip; each now has one that says what the
+  control does. Not covered yet: states that need a real solver or mesh result (mesh check
+  table, field views), disabled controls, and the compact toolbar (UIX-32 keeps its own test).
+  The workflow tabs now show their name and shortcut in the normal mode too, not only compact.
+- UIX-24 (In progress): the contrast scan now also paints the populated screens in both themes:
+  geometry imported, Case Setup started (each step), a run under way and a converged run with its
+  result. No pair is under 4.5:1. Icons and control borders (3:1) are still not scanned.
+- MSH-01 (Passing) on real OpenFOAM v2406: one body, a circular cylinder (radius 0.5 m, span
+  0.25 m) in a round domain of radius 5 m, is meshed five ways, and each passes plain
+  `checkMesh` ("Mesh OK") and ORION's quality gate: structured multi-block (the O-grid through
+  blockMesh, 1,920 hexahedra), hex-dominant (the cylinder STL through ORION's case writer and mesh
+  runner, snappyHexMesh with snapping and layers: 3,016 hexahedra and 688 polyhedra),
+  tetrahedral (Gmsh, 14,912 tets), prismatic (Gmsh, 7,052 prisms) and polyhedral (that tet mesh
+  through `polyDualMesh`, 4,889 polyhedra). Each cylinder wall area is within 4 percent of the
+  analytic value (`meshing/tests/real_five_mesh_types.rs`, needs a Python with `gmsh`;
+  the script is `tests/fixtures/msh01_gmsh.py`). Findings: `checkMesh -allGeometry` always flags
+  concave cells on the snappyHexMesh and polyDualMesh meshes (advisory in ORION since issue
+  81); a Gmsh tet mesh needs Netgen optimisation and a prism mesh needs 2 layers or `checkMesh`
+  reports small cell determinants.
+- Fix: a polyhedral mesh could not be read by ORION. OpenFOAM writes a face of more than 10
+  points over several lines (`11` / `(` / one label a line / `)`), and the ascii `faces` reader
+  stopped at the first `)`. Mesh statistics, the viewport and post-processing now read such meshes
+  (`post-processing` `poly_mesh::parse_faces` and `compact_mesh::fast_faces`).
 - ADV-37 (Passing, command line only): `orion bend-case ...` writes a 90 degree pipe bend (O-grid `blockMesh`,
   `case_writer::pipe_bend`); on real OpenFOAM v2406 water at Re 100000, r/D 1.5, gives a bend loss
   coefficient 0.237 (with the bend's friction) against the handbook 0.225 (Rennels), 0.245 (Miller) and

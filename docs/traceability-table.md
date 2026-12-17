@@ -83,7 +83,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | BAS-10 | P0  | 1   | U    | 30 invalid-input cases                     | In progress |
 | BAS-11 | P1  | 1   | I    | Log rotation at 100 MB                     | Passing     |
 | BAS-12 | P1  | 1   | S    | Settings restart test                      | Passing     |
-| BAS-13 | P1  | 9   | A    | Tooltip lint in CI                         | Not started |
+| BAS-13 | P1  | 9   | A    | Tooltip lint in CI                         | In progress |
 | BAS-14 | P1  | 1   | S    | Layout restart test                        | Passing     |
 | BAS-15 | P0  | 1   | S    | 1080p at 100 percent and 4K at 200 percent | In progress |
 | BAS-16 | P0  | 1   | S    | Clean machine with no OpenFOAM             | In progress |
@@ -155,7 +155,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
-| MSH-01 | P0  | 5   | S    | Same body in five mesh types             | Not started |
+| MSH-01 | P0  | 5   | S    | Same body in five mesh types             | Passing     |
 | MSH-02 | P0  | 2   | S    | O-grid around a cylinder                 | Passing |
 | MSH-03 | P0  | 2   | S    | motorBike                                | In progress |
 | MSH-04 | P1  | 5   | S    | Tetrahedral mesh converted to polyhedral | Passing |
@@ -174,7 +174,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-12 | P0  | 5   | S    | Distance shells on airfoil  | Passing     |
 | MSH-13 | P0  | 2   | V    | Flat plate y-plus           | Passing     |
 | MSH-14 | P0  | 2   | G    | motorBike layer log         | Passing     |
-| MSH-15 | P1  | 5   | V    | Bow-shock case              | Not started |
+| MSH-15 | P1  | 5   | V    | Bow-shock case              | Passing     |
 | MSH-16 | P1  | 5   | S    | 1,000-step cell-limit test  | Passing     |
 | MSH-17 | P2  | 5   | S    | Remesh from previous result | In progress |
 | MSH-18 | P0  | 2   | U    | 5 reference geometries      | In progress |
@@ -372,7 +372,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-03 | P0  | 4   | S    | UI control audit per family                                                 | Not started |
 | UIX-04 | P0  | 9   | A    | 100 marked hard options                                                     | Not started |
 | UIX-05 | P0  | 9   | S    | 10 sample search terms                                                      | Not started |
-| UIX-06 | P0  | 9   | S    | Scripted tooltip test                                                       | Not started |
+| UIX-06 | P0  | 9   | S    | Scripted tooltip test                                                       | In progress |
 | UIX-07 | P1  | 9   | S    | First-start tour                                                            | Not started |
 | UIX-08 | P1  | 9   | S    | Usability test, 5 new users                                                 | Not started |
 | UIX-09 | P0  | 5   | S    | Zone display size check                                                     | In progress |
@@ -381,7 +381,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | In progress |
 | UIX-13 | P1  | 9   | S    | 20 sample command words                                                     | Passing |
 | UIX-14 | P2  | 9   | A    | Technical writer review                                                     | Not started |
-| UIX-15 | P1  | 9   | S    | Keyboard-only pitzDaily run and 100-screen focus audit                      | Not started |
+| UIX-15 | P1  | 9   | S    | Keyboard-only pitzDaily run and 100-screen focus audit                      | In progress |
 | UIX-16 | P1  | 9   | S    | 20 main screens at 200 percent text scaling                                 | Not started |
 | UIX-17 | P2  | 9   | A    | Accessibility scan of 20 main screens                                       | Not started |
 | UIX-18 | P1  | 9   | A    | Grey-scale screenshots of workflow bar, mesh report, residual plot          | Not started |

@@ -139,11 +139,16 @@ impl ThemeScreen {
                         .add(
                             egui::TextEdit::multiline(&mut self.text)
                                 .id(Self::text_id())
+                                // Tab leaves the editor (egui's default inserts a tab
+                                // character and traps the keyboard focus): a theme file
+                                // needs none.
+                                .lock_focus(false)
                                 .font(egui::TextStyle::Monospace)
                                 .desired_rows(12)
                                 .desired_width(f32::INFINITY),
                         )
                         .labelled_by(label.id);
+                    crate::widgets::selectable::focus_ring(ui, &edit);
                     order.push(edit.id);
                     if std::mem::take(&mut self.focus_text) {
                         edit.request_focus();

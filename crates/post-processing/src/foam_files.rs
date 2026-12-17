@@ -1373,6 +1373,17 @@ fn compact_faces_from_parts(
     })
 }
 
+/// MON-21: `text` up to and including its last newline. A solver appends to a log-like file
+/// (probes, surface values) a row at a time, and a read can catch the last row cut off inside
+/// a number (`0.12` of `0.1234`), which would plot as a wrong value. OpenFOAM ends every row
+/// with a newline, so the text after the last one is a row still being written.
+pub fn complete_lines(text: &str) -> &str {
+    match text.rfind('\n') {
+        Some(end) => &text[..=end],
+        None => "",
+    }
+}
+
 #[cfg(test)]
 mod field_text_tests {
     use super::*;

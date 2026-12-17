@@ -192,23 +192,40 @@ impl RunQueuePanel {
                                 {
                                     self.queue.move_entry(entry.id, false);
                                 }
-                                if ui.button("Cancel").clicked() {
+                                if ui
+                                    .button("Cancel")
+                                    .on_hover_text("Take this case out of the queue")
+                                    .clicked()
+                                {
                                     self.queue.cancel(entry.id);
                                 }
                             }
                             QueueState::Running if self.confirm_stop == Some(entry.id) => {
                                 ui.label("Stop this running case?");
-                                let keep = ui.button("Keep running");
+                                let keep = ui
+                                    .button("Keep running")
+                                    .on_hover_text("Leave this case running");
                                 keep.request_focus();
                                 if keep.clicked() {
                                     self.confirm_stop = None;
                                 }
-                                if ui.button("Stop it").clicked() {
+                                if ui
+                                    .button("Stop it")
+                                    .on_hover_text(
+                                        "Stop this case now; its results so far are kept",
+                                    )
+                                    .clicked()
+                                {
                                     self.queue.cancel(entry.id);
                                     self.confirm_stop = None;
                                 }
                             }
-                            QueueState::Running if ui.button("Cancel").clicked() => {
+                            QueueState::Running
+                                if ui
+                                    .button("Cancel")
+                                    .on_hover_text("Stop this running case (asks first)")
+                                    .clicked() =>
+                            {
                                 self.confirm_stop = Some(entry.id);
                             }
                             _ => {}
@@ -218,7 +235,11 @@ impl RunQueuePanel {
                 }
             });
         ui.horizontal(|ui| {
-            if ui.button(ADD_CASE_LABEL).clicked() {
+            if ui
+                .button(ADD_CASE_LABEL)
+                .on_hover_text("Choose a case folder and add it to the run queue")
+                .clicked()
+            {
                 action.add_case = true;
             }
             let has_queued = entries.iter().any(|e| e.state == QueueState::Queued);
@@ -227,7 +248,8 @@ impl RunQueuePanel {
                 ui,
                 has_queued && !running,
                 egui::Button::new(START_LABEL),
-            );
+            )
+            .on_hover_text("Run the queued cases, as many at once as set below");
             if start.clicked() {
                 match parse_cases_at_once(&self.cases_at_once) {
                     Some(n) => {
@@ -249,6 +271,7 @@ impl RunQueuePanel {
                 has_done,
                 egui::Button::new("Clear finished"),
             )
+            .on_hover_text("Remove the finished and cancelled cases from the list")
             .clicked()
             {
                 self.queue.clear_finished();
@@ -258,6 +281,9 @@ impl RunQueuePanel {
             let label = ui.label(CASES_AT_ONCE_LABEL);
             let field = ui
                 .add(egui::TextEdit::singleline(&mut self.cases_at_once).desired_width(40.0))
+                .on_hover_text(
+                    "How many queued cases run at the same time: a whole number, 1 to 64",
+                )
                 .labelled_by(label.id);
             if std::mem::take(&mut self.cases_focus) {
                 field.request_focus();
@@ -288,13 +314,15 @@ impl RunQueuePanel {
         ui.horizontal(|ui| {
             let label = ui.label(REFINE_PERCENT_LABEL);
             ui.add(egui::TextEdit::singleline(&mut self.refine_percent).desired_width(40.0))
+                .on_hover_text("The share of cells to split, as a percent above 0 and at most 100")
                 .labelled_by(label.id);
             let idle = self.refine_job.is_none();
             let button = crate::widgets::skippable::add_enabled_skippable(
                 ui,
                 idle,
                 egui::Button::new(REFINE_LABEL),
-            );
+            )
+            .on_hover_text("Split the cells where the velocity changes most and map the result onto the finer mesh");
             if button.clicked() {
                 match parse_refine_percent(&self.refine_percent) {
                     Some(fraction) => {
@@ -307,7 +335,11 @@ impl RunQueuePanel {
             if self.refine_job.is_some() {
                 ui.spinner();
                 ui.label("Refining the mesh from the latest result…");
-                if ui.button("Cancel refinement").clicked() {
+                if ui
+                    .button("Cancel refinement")
+                    .on_hover_text("Stop refining; the current mesh stays as it is")
+                    .clicked()
+                {
                     self.cancel_refine();
                 }
             }
