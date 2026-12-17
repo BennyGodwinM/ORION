@@ -940,3 +940,192 @@ fn test_issue_101_real_stop_waits_for_the_solver_to_end_on_both_versions() {
     }
     eprintln!("{report}");
 }
+
+/// The numbers of a field file's `internalField` list (scalars, or the components of vectors),
+/// in order; a `uniform` value gives its own numbers.
+fn internal_field_numbers(file: &std::path::Path) -> Vec<f64> {
+    let text = std::fs::read_to_string(file).unwrap();
+    let start = text
+        .find("internalField")
+        .unwrap_or_else(|| panic!("{} has no internalField", file.display()));
+    let rest = &text[start + "internalField".len()..];
+    let end = rest.find("boundaryField").unwrap_or(rest.len());
+    let body = &rest[..end];
+    body.split(|c: char| c.is_whitespace() || c == '(' || c == ')' || c == ';')
+        .filter_map(|word| word.parse::<f64>().ok())
+        .collect()
+}
+
+/// The largest difference between two same-length lists of numbers, relative to the largest
+/// magnitude in the first list (a cell where the field crosses zero must not count a tiny
+/// absolute difference as a large relative one).
+fn max_difference_relative_to_peak(a: &[f64], b: &[f64]) -> f64 {
+    assert_eq!(a.len(), b.len(), "the lists differ in length");
+    let peak = a.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+    assert!(peak > 0.0, "an all-zero field says nothing");
+    a.iter()
+        .zip(b)
+        .map(|(x, y)| (x - y).abs() / peak)
+        .fold(0.0, f64::max)
+}
+
+/// Removes the `functions { … }` block (the tutorial's streamlines) from `system/controlDict`,
+/// so every iteration costs only the solve.
+fn remove_functions(case: &std::path::Path) {
+    let path = case.join("system/controlDict");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let mut out = String::new();
+    let mut skipping = false;
+    for line in text.split_inclusive('\n') {
+        if !skipping && line.trim() == "functions" {
+            skipping = true;
+        }
+        if skipping {
+            if line.trim() == "}" {
+                skipping = false;
+            }
+            continue;
+        }
+        out.push_str(line);
+    }
+    std::fs::write(&path, out).unwrap();
+}
+
+/// REL-15 on OpenFOAM v2406 and OpenFOAM 11: each version's steady pitzDaily is stopped with
+/// the app's own Stop (final write) at about iteration 30 and resumed from the latest time for
+/// 100 more iterations. A second case that is never stopped is solved straight to the same end
+/// time. The resumed run
+/// - continues the iteration numbers (no gap, none repeated) in its residual samples, and
+/// - ends with the same fields as the run that was not stopped: p and U within 0.1 percent
+///   of their peak in every cell, the turbulence fields within 1 percent.
+#[test]
+#[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
+fn test_rel_15_real_stopped_and_resumed_run_matches_an_uninterrupted_run_on_both_versions() {
+    for (installation, tutorial) in [
+        (
+            OpenFoamInstallation::new(
+                "Ubuntu",
+                "/usr/lib/openfoam/openfoam2406",
+                OpenFoamVersion::V2406,
+            ),
+            "/usr/lib/openfoam/openfoam2406/tutorials/incompressible/simpleFoam/pitzDaily",
+        ),
+        (
+            OpenFoamInstallation::new("Ubuntu", "/opt/openfoam11", OpenFoamVersion::V11),
+            "/opt/openfoam11/tutorials/incompressibleFluid/pitzDailySteady",
+        ),
+    ] {
+        let label = installation.version.label();
+        let make_case = |name: &str, end_time: &str| {
+            let (dir, case) = prepared_60_case(&installation, tutorial, &format!("{name}-{label}"));
+            remove_functions(&case);
+            let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+            let control = run_control::sweep::set_top_level_entry(&control, "endTime", end_time)
+                .expect("endTime set");
+            std::fs::write(case.join("system/controlDict"), control).unwrap();
+            (dir, case)
+        };
+        let start = |case: &std::path::Path| {
+            RunSession::start(
+                &installation,
+                case,
+                Box::new(Wsl2Bridge::for_installation(&installation)),
+                1,
+            )
+            .expect("the solver starts")
+        };
+
+        // Stopped with a final write at about iteration 30. OpenFOAM notices the edited
+        // controlDict a few seconds later, so the end time is far enough away not to be reached.
+        let (dir, case) = make_case("rel15-stop", "100000");
+        let started = Instant::now();
+        let mut first = start(&case);
+        poll_until_samples(&mut first, label, 30);
+        // OpenFOAM does not notice a controlDict edit in its first seconds (an edit 2 to 3 s
+        // after the start was still ignored after 120 s): the session writes the request again.
+        first.stop_with_final_write().expect("the stop is sent");
+        poll_until_done(&mut first, label, Duration::from_secs(300));
+        assert_eq!(first.status, RunStatus::Stopped, "{label}");
+        assert_eq!(first.stop_note, None, "{label}: a clean stop");
+        assert!(
+            started.elapsed() < Duration::from_secs(60),
+            "{label}: the final write took {:?}",
+            started.elapsed()
+        );
+        let latest = time_dirs(&case).pop().expect("a time written");
+        let stopped_at = latest.parse::<f64>().unwrap() as u32;
+        assert!(stopped_at >= 30, "{label}: stopped at {latest}");
+        let end_time = (stopped_at + 100).to_string();
+
+        // The run that is never stopped, to the same end time.
+        let (reference_dir, reference) = make_case("rel15-ref", &end_time);
+        let mut straight = start(&reference);
+        poll_until_done(&mut straight, label, Duration::from_secs(1200));
+        assert_ne!(straight.status, RunStatus::Failed, "{label}");
+        assert_eq!(
+            straight.samples().last().map(|s| s.iteration),
+            Some(stopped_at + 100),
+            "{label}: runs to its end time"
+        );
+
+        // Resume the stopped case from its latest time (what the Resume button does).
+        let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+        let control = run_control::sweep::set_top_level_entry(&control, "endTime", &end_time)
+            .expect("endTime set");
+        std::fs::write(case.join("system/controlDict"), control).unwrap();
+        let plan = run_control::restart::apply_restart(
+            &case,
+            &run_control::restart::RestartPoint::Latest,
+            false,
+        )
+        .expect("restart from the latest time");
+        assert_eq!(plan.start_time, latest, "{label}");
+        let mut second = start(&case);
+        poll_until_done(&mut second, label, Duration::from_secs(1200));
+        assert_ne!(second.status, RunStatus::Failed, "{label}");
+        let numbers: Vec<u32> = second.samples().iter().map(|s| s.iteration).collect();
+        assert_eq!(
+            numbers.first().copied(),
+            Some(stopped_at + 1),
+            "{label}: continues from time {latest}"
+        );
+        assert_eq!(
+            numbers.last().copied(),
+            Some(stopped_at + 100),
+            "{label}: the resumed run reaches the end time"
+        );
+        assert!(
+            numbers.windows(2).all(|w| w[1] == w[0] + 1),
+            "{label}: no gap and none repeated in {numbers:?}"
+        );
+
+        // The same fields.
+        let mut report = String::new();
+        for field in ["p", "U", "k", "epsilon", "omega", "nut"] {
+            let a = reference.join(&end_time).join(field);
+            let b = case.join(&end_time).join(field);
+            if !a.is_file() {
+                continue;
+            }
+            assert!(b.is_file(), "{label}: the resumed run wrote {field}");
+            let diff = max_difference_relative_to_peak(
+                &internal_field_numbers(&a),
+                &internal_field_numbers(&b),
+            );
+            report.push_str(&format!(" {field}: {diff:.2e}"));
+            // p and U are the solution; the turbulence fields are written with the tutorial's
+            // six significant digits and are stiff near the wall, so they get a looser bound.
+            let limit = if matches!(field, "p" | "U") {
+                1e-3
+            } else {
+                1e-2
+            };
+            assert!(diff < limit, "{label}: {field} differs by {diff:.3e}");
+        }
+        eprintln!(
+            "{label}: stopped at {stopped_at}, resumed to {end_time}; max difference relative to each field's peak{report}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&reference_dir);
+    }
+}

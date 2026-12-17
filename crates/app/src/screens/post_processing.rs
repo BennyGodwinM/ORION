@@ -6645,6 +6645,60 @@ mod tests {
         let _ = std::fs::remove_dir_all(&case_dir);
     }
 
+    /// MON-19: the live view offers iso-surfaces and streamlines; an iso-surface of a set
+    /// pressure value touches only cells whose point values cross that value.
+    #[test]
+    fn test_mon_19_live_view_iso_surface_touches_only_cells_that_cross_the_value() {
+        let case_dir = live_case("mon19-iso", "500");
+        let mut view = LiveFieldView::default();
+        let t0 = Instant::now();
+        live_frame(&mut view, &case_dir, t0);
+        live_frame(&mut view, &case_dir, t0 + Duration::from_secs(1));
+        assert_eq!(view.shown_time(), Some("500"));
+        let screen = &mut view.screen;
+        screen.show_iso_surface = true;
+        screen.show_streamlines = true;
+        screen.iso_field = "p".to_string();
+        // The reference case's p is affine in x, from 100.25 to 101.35.
+        screen.iso_level_text = "100.8".to_string();
+        screen.refresh_view();
+        let line = screen.view.iso_line.clone().expect("an iso line");
+        assert!(line.starts_with("Iso-surface: p = 100.8"), "{line}");
+        assert!(
+            screen.view.streamlines_line.is_some(),
+            "streamlines are offered too"
+        );
+        let iso = match &screen.iso {
+            Some(Ok(iso)) => iso.clone(),
+            other => panic!("{other:?}"),
+        };
+        assert!(!iso.triangles.is_empty());
+        // Every cell the surface touches has point values on both sides of the value.
+        let mesh = ExportMesh::load(&case_dir).unwrap();
+        let cells = screen.cell_magnitudes("p").unwrap();
+        let points = cell_to_point(&mesh, &cells);
+        let mut cell_points: std::collections::BTreeMap<usize, Vec<usize>> = Default::default();
+        for (f, face) in mesh.faces.iter().enumerate() {
+            for cell in [Some(mesh.owner[f]), mesh.neighbour.get(f).copied()]
+                .into_iter()
+                .flatten()
+            {
+                cell_points.entry(cell).or_default().extend(face);
+            }
+        }
+        for t in &iso.triangles {
+            let values: Vec<f64> = cell_points[&t.cell].iter().map(|&p| points[p]).collect();
+            let lo = values.iter().copied().fold(f64::INFINITY, f64::min);
+            let hi = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            assert!(
+                lo <= 100.8 && 100.8 <= hi,
+                "cell {} spans {lo}..{hi}",
+                t.cell
+            );
+        }
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
     /// MON-13 / risk register: a truncated field file in the newest time leaves the previous
     /// time up with a quiet note; once the file is complete the time loads.
     #[test]
