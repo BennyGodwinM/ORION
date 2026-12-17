@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-33 (In progress): the droplet tracking files also set up dust, sand and spray particles
+  (`release_velocity_m_s` for particles that start at rest). On real OpenFOAM v2406 a particle
+  released at rest into a uniform flow gave a relaxation time within 2.1 percent of the Stokes time
+  (opt-in test `real_adv_33_particle_relaxation`). Particles stick at walls, no gravity settling
+  or turbulent dispersion, no GUI entry (`docs/droplet-tracking.md`).
 - ADV-32 (In progress) and FAA-11 (In progress): `orion droplet-case <case> --conditions <json>` writes
   the OpenFOAM droplet tracking files (`case_writer::icing`) from the icing condition (envelope,
   liquid water content, median volume diameter, temperature, exposure time) and a release window,

@@ -274,6 +274,11 @@ pub struct DropletCase {
     /// Air viscosity in Pa s. `None` takes Sutherland's law at the condition's temperature.
     pub air_viscosity_pa_s: Option<f64>,
     pub window: ReleaseWindow,
+    /// The velocity the parcels start with, m/s. `None` starts them at the free-stream velocity
+    /// (droplets that have been carried upstream long enough); a particle that enters a flow at
+    /// rest (ADV-33) sets it.
+    #[serde(default)]
+    pub release_velocity_m_s: Option<[f64; 3]>,
     /// Gravity, m/s2, in the case's axes (zero leaves the droplets unaffected by weight).
     pub gravity_m_s2: [f64; 3],
     /// Time step of the tracking, s, and the end time (the droplets must have left the domain).
@@ -357,11 +362,11 @@ fn header(class: &str, object: &str) -> String {
 /// `constant/kinematicCloudProperties` of the case.
 pub fn kinematic_cloud_properties(case: &DropletCase) -> String {
     let d = norm_dir(case.flow_direction);
-    let u = [
+    let u = case.release_velocity_m_s.unwrap_or([
         d[0] * case.speed_m_s,
         d[1] * case.speed_m_s,
         d[2] * case.speed_m_s,
-    ];
+    ]);
     format!(
         "{}// ORION: droplet cloud for ice accretion preparation (ADV-32).\n\
          // {}\n// {}\n// {}\n// {}\n// {}\n\
@@ -522,6 +527,7 @@ mod tests {
                 v_count: 1,
                 depth_m: 0.2,
             },
+            release_velocity_m_s: None,
             gravity_m_s2: [0.0; 3],
             delta_t_s: 1e-4,
             end_time_s: 0.1,
@@ -624,6 +630,13 @@ mod tests {
         let found = c.problems().join("\n");
         assert!(found.contains("less water"), "{found}");
         assert!(found.contains("Raise the exposure time"));
+    }
+
+    #[test]
+    fn test_adv_33_a_release_velocity_replaces_the_free_stream_velocity() {
+        let mut c = case();
+        c.release_velocity_m_s = Some([0.0; 3]);
+        assert!(kinematic_cloud_properties(&c).contains("U0              (0 0 0);"));
     }
 
     #[test]

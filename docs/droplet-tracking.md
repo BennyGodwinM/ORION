@@ -60,3 +60,15 @@ numbers 0.7, 2 and 5 it gave 0.284, 0.584 and 0.784 against 0.279 (numerical, ar
 Reynolds number of that case is 0.05, so the drag is Stokes drag as in the published curves. Real
 icing droplets (Reynolds number 10 to 100, nonlinear drag) have no published reference in this
 test, and compressibility and the viscous boundary layer are not part of it.
+
+## Particles that start at rest (ADV-33)
+
+The same files track dust, sand or spray drops: give the particle density in `droplet_density_kg_m3`
+(sand about 2650), the diameter in `median_volume_diameter_um`, and `release_velocity_m_s` for
+particles that enter the flow at rest (`null` starts them at the free-stream velocity, which is what
+carried droplets have). `crates/case-writer/tests/real_adv_33_particle_relaxation.rs` (opt-in, real
+OpenFOAM v2406) releases a particle at rest into a uniform flow and fits its relaxation time from
+its velocity at 0.5, 1, 2 and 3 times the Stokes time `rho d^2 / (18 mu)`: 0.979, 0.983, 0.987 and
+0.990 of it, errors of 2.1 to 1.0 percent against the 5 percent limit. The particle Reynolds number
+there is at most 0.05 (scaled particle), so the drag is Stokes drag. Not covered: gravity settling
+of sand, wall rebound (the walls stick), two-way coupling, and the dispersion by turbulence.

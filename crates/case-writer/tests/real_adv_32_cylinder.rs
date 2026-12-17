@@ -103,6 +103,7 @@ fn efficiency_at(make_case: &str, stokes: f64) -> (f64, f64, f64) {
             v_count: 1,
             depth_m: 0.2,
         },
+        release_velocity_m_s: None,
         gravity_m_s2: [0.0; 3],
         delta_t_s: 0.01,
         end_time_s: 60.0,
