@@ -576,3 +576,129 @@ fn test_uix_15_tab_reaches_every_control_and_each_shows_focus() {
         problems.len()
     );
 }
+
+/// UIX-16: every font size of the style, multiplied (text scaling of 100 to 200 percent).
+fn scale_text(ctx: &egui::Context, factor: f32) {
+    ctx.style_mut(|s| {
+        for font in s.text_styles.values_mut() {
+            font.size *= factor;
+        }
+    });
+}
+
+/// The screens visited and the problems found with every font size multiplied by `factor` on
+/// the 1920 x 1080 default window.
+fn scan_scaled(factor: f32) -> (usize, Vec<String>) {
+    WINDOW_SIZE.with(|s| s.set(egui::vec2(1920.0, 1080.0)));
+    let mut problems = Vec::new();
+    let mut screens = 0;
+    let mut scaled = false;
+    walk_screens(&mut |name, _dialog, ctx, app, clock| {
+        if !scaled {
+            crate::theme::apply_style(ctx);
+            scale_text(ctx, factor);
+            scaled = true;
+        }
+        screens += 1;
+        let mut out = frame_at(ctx, app, vec![], *clock);
+        for _ in 0..3 {
+            *clock += 0.1;
+            out = frame_at(ctx, app, vec![], *clock);
+        }
+        for (kind, text) in clipped_texts(&out) {
+            if kind != Clip::Vertical {
+                problems.push(format!("{name}: {kind:?} {text:?}"));
+            }
+        }
+        for line in overlapping_texts(&out) {
+            problems.push(format!("{name}: overlap {line}"));
+        }
+    });
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    problems.sort();
+    problems.dedup();
+    (screens, problems)
+}
+
+/// UIX-16 / Layout floor: at 200 percent text on the 1920 x 1080 default window, no text of any
+/// screen state (main screens with advanced options on and off, populated Geometry and Case
+/// Setup, every dialog, a running and a converged run) is cut at a side or shortened with an
+/// ellipsis, and no two texts of one panel overlap. Rows that need to scroll are not a defect.
+#[test]
+fn test_uix_16_text_at_200_percent_is_not_clipped_or_overlapping() {
+    let (screens, problems) = scan_scaled(2.0);
+    assert!(screens >= 30, "only {screens} screens were scanned");
+    assert!(
+        problems.is_empty(),
+        "{} problems: {problems:#?}",
+        problems.len()
+    );
+}
+
+/// The scan itself works: at 600 percent the same screens do lose text.
+#[test]
+fn test_uix_16_scan_finds_text_that_does_not_fit() {
+    let (_, problems) = scan_scaled(6.0);
+    assert!(
+        problems.len() >= 5,
+        "a 600 percent scan found only {problems:?}"
+    );
+}
+
+/// Pairs of different texts painted in the same clip area whose boxes overlap by more than a
+/// few pixels each way.
+fn overlapping_texts(output: &egui::FullOutput) -> Vec<String> {
+    let mut by_clip: Vec<(egui::Rect, Vec<(egui::Rect, String)>)> = Vec::new();
+    fn walk(
+        shape: &egui::Shape,
+        clip: egui::Rect,
+        out: &mut Vec<(egui::Rect, Vec<(egui::Rect, String)>)>,
+    ) {
+        match shape {
+            egui::Shape::Text(t) => {
+                let text = t.galley.text().to_string();
+                // The sense words egui's debug overlay paints over each widget are not screen text.
+                // (Turned text, such as a plot's y axis title, has no box of this shape.)
+                if text.trim().is_empty()
+                    || t.angle != 0.0
+                    || ["click", "drag", "click+drag"].contains(&text.as_str())
+                {
+                    return;
+                }
+                // The box of the glyphs of each row: the galley's own box of a label in a
+                // wrapping layout starts at the left edge of the row, not at the text.
+                for row in &t.galley.rows {
+                    let (Some(first), Some(last)) = (row.glyphs.first(), row.glyphs.last()) else {
+                        continue;
+                    };
+                    let rect = egui::Rect::from_min_max(
+                        egui::pos2(first.pos.x, row.rect.min.y),
+                        egui::pos2(last.pos.x + last.size.x, row.rect.max.y),
+                    )
+                    .translate(t.pos.to_vec2());
+                    match out.iter_mut().find(|(c, _)| *c == clip) {
+                        Some((_, v)) => v.push((rect, text.clone())),
+                        None => out.push((clip, vec![(rect, text.clone())])),
+                    }
+                }
+            }
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, clip, out)),
+            _ => {}
+        }
+    }
+    for clipped in &output.shapes {
+        walk(&clipped.shape, clipped.clip_rect, &mut by_clip);
+    }
+    let mut found = Vec::new();
+    for (_, texts) in &by_clip {
+        for (i, (a, ta)) in texts.iter().enumerate() {
+            for (b, tb) in &texts[i + 1..] {
+                let both = a.intersect(*b);
+                if both.width() > 3.0 && both.height() > 3.0 && ta != tb {
+                    found.push(format!("{ta:?} {a:?} / {tb:?} {b:?}"));
+                }
+            }
+        }
+    }
+    found
+}
