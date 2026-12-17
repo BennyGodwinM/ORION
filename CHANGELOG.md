@@ -17,6 +17,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- PST-14: File > Export Report… now offers PDF first (a name ending in .pdf writes a PDF; .txt
+  still writes the text report). The report gains four sections read from the case files and
+  the run's record: Setup (solver, time controls, turbulence model), Mesh statistics (cells,
+  points, faces), Convergence history (status, final iteration, final residuals and the initial
+  residuals at up to nine iterations of the solver log) and History state of the run (the
+  change-history entry and input SHA-256 the run started from, or a plain statement that it was
+  not recorded). The PDF is written by ORION itself (A4, fixed-pitch text, no library) and read
+  back with pdftotext. Charts and figures are not in the report yet.
 - PST-12: Post-Processing has "Export animation (PNG sequence)…": pick a folder and every stored
   time is shown in turn and captured from the 3D view as `frame_00001.png`, `frame_00002.png`,
   … in time order, with a `frames.csv` naming each frame's time. A progress bar with Cancel
