@@ -35,6 +35,8 @@ pub const ADD_CRITERION_LABEL: &str = "Add criterion";
 pub const ADD_ASSUMPTION_LABEL: &str = "Add assumption";
 pub const COMPLIANCE_HEADING: &str = "Compliance claim (FAA-01)";
 pub const VV_EXPORT_LABEL: &str = "Export V&V report…";
+pub const FAA_EXPORT_LABEL: &str = "Export validation and analysis report…";
+pub const EVIDENCE_EXPORT_LABEL: &str = "Export evidence package…";
 pub const AUTHOR_LABEL: &str = "Author (for the V&V report)";
 pub const ATTACHED_TOAST: &str = "Credibility record attached to the report.";
 const TOAST_SECONDS: f64 = 4.0;
@@ -82,6 +84,13 @@ pub struct CredibilityPanel {
     pub vv_export_request: bool,
     /// MIL-01: what the last export did, or why it failed.
     pub vv_note: Option<Result<String, String>>,
+    /// MIL-06: "Export evidence package…" was pressed; the app asks for the folder.
+    pub evidence_export_request: bool,
+    /// FAA-04: "Export validation and analysis report…" was pressed.
+    pub faa_export_request: bool,
+    /// NUM-09: the selected run's coefficients with their numerical uncertainty, read on
+    /// rebuild (mesh part from the covering study, iteration part from the history).
+    pub analysis: Vec<String>,
 }
 
 /// MIL-02: the "Add criterion" form's fields and its last errors (each next to its field).
@@ -201,7 +210,16 @@ impl CredibilityPanel {
         // the item says why none does.
         let study = studies.mesh_study_for_run(base_case, &run.id);
         // MIL-02: the run's own case folder (older histories have none: the base case).
-        self.measured = measured_coefficients(run.case_dir.as_deref().unwrap_or(base_case));
+        let case_dir = run.case_dir.as_deref().unwrap_or(base_case);
+        self.measured = measured_coefficients(case_dir);
+        self.analysis = crate::vv_inputs::analysis_lines(
+            case_dir,
+            self.measured.as_ref(),
+            match study {
+                numerical_trust::study::MeshStudy::Covers(s) => Some(s),
+                _ => None,
+            },
+        );
         match build_record(run, study, &self.bases()) {
             Ok(record) => {
                 self.record = Some(
@@ -331,9 +349,127 @@ impl CredibilityPanel {
             record,
             &self.store,
             self.measured.as_ref(),
+            &self.analysis,
             now,
         );
         Some(numerical_trust::vv_report::render(&inputs))
+    }
+
+    /// FAA-04: the validation and analysis report of the selected run, made from the same data
+    /// as the V&V report.
+    pub fn faa_report_text(&self, base_case: &Path, now: &str) -> Option<String> {
+        let record = self.record.as_ref()?;
+        let run = self
+            .selected_run
+            .as_deref()
+            .and_then(|id| self.runs.records.iter().find(|r| r.id == id))?;
+        let case_dir = run.case_dir.as_deref().unwrap_or(base_case);
+        let vv = crate::vv_inputs::gather(
+            run,
+            case_dir,
+            record,
+            &self.store,
+            self.measured.as_ref(),
+            &self.analysis,
+            now,
+        );
+        let bases = self.store.bases_for(&run.id);
+        let basis = bases
+            .validation
+            .as_deref()
+            .and_then(numerical_trust::reference_library::find)
+            .map(numerical_trust::credibility::reference_text);
+        let ranges = {
+            let file = self
+                .project_dir
+                .join(format!("{}.validation.json", self.project_name));
+            std::fs::read(file)
+                .ok()
+                .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+                .map(|v| vec![format!("Validation ranges of the study: {v}")])
+                .unwrap_or_default()
+        };
+        let inputs = crate::vv_inputs::faa_inputs(&vv, basis, ranges, &self.analysis);
+        Some(numerical_trust::faa_report::render(&inputs))
+    }
+
+    /// FAA-04: writes the validation and analysis report to `path`, noting what happened.
+    pub fn export_faa_report_to(&mut self, path: &Path, base_case: &Path, now: &str) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned()) // path-ok: a file name
+            .unwrap_or_default();
+        self.vv_note = Some(match self.faa_report_text(base_case, now) {
+            None => Err(
+                "There is no credibility record to report. Run the solver, then open the \
+                         credibility record."
+                    .to_string(),
+            ),
+            Some(text) => match project_store::atomic_write::atomic_write(path, text.as_bytes()) {
+                Ok(()) => Ok(format!(
+                    "Exported the validation and analysis report to {name}."
+                )),
+                Err(e) => Err(format!(
+                    "Could not write {name} ({e}). Choose a folder you can write to, then \
+                     export again."
+                )),
+            },
+        });
+    }
+
+    /// MIL-06: writes the selected run's evidence package into the new folder `dest`.
+    pub fn export_evidence_to(
+        &mut self,
+        dest: &Path,
+        base_case: &Path,
+        marking: &project_store::marking::HandlingMarking,
+        now: &str,
+    ) {
+        let folder = dest
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned()) // path-ok: the folder name only
+            .unwrap_or_default();
+        let (Some(record), Some(run), Some(vv_report)) = (
+            self.record.as_ref(),
+            self.selected_run
+                .as_deref()
+                .and_then(|id| self.runs.records.iter().find(|r| r.id == id)),
+            self.vv_report_text(base_case, now),
+        ) else {
+            self.vv_note = Some(Err(
+                "There is no credibility record to package. Run the solver, then open the \
+                 credibility record."
+                    .to_string(),
+            ));
+            return;
+        };
+        let compliance = self
+            .store
+            .compliance
+            .get(&run.id)
+            .map(|l| l.lines())
+            .unwrap_or_default();
+        let lines = record.report_lines();
+        let faa_report = self.faa_report_text(base_case, now).unwrap_or_default();
+        let inputs = crate::evidence_package::PackageInputs {
+            project_dir: &self.project_dir,
+            project_name: &self.project_name,
+            case_dir: run.case_dir.as_deref().unwrap_or(base_case),
+            run_id: &run.id,
+            run_log: run.log_path.as_deref(),
+            credibility_lines: &lines,
+            vv_report: &vv_report,
+            faa_report: &faa_report,
+            compliance: &compliance,
+            now,
+            marking,
+        };
+        self.vv_note = Some(
+            match crate::evidence_package::export_package(&inputs, dest) {
+                Ok(report) => Ok(report.summary(&folder)),
+                Err(e) => Err(e.to_string()),
+            },
+        );
     }
 
     /// MIL-01: writes the V&V report to `path`, noting what happened.
@@ -902,6 +1038,12 @@ impl CredibilityPanel {
             if ui.button(VV_EXPORT_LABEL).clicked() {
                 self.vv_export_request = true;
             }
+            if ui.button(FAA_EXPORT_LABEL).clicked() {
+                self.faa_export_request = true;
+            }
+            if ui.button(EVIDENCE_EXPORT_LABEL).clicked() {
+                self.evidence_export_request = true;
+            }
         });
         match &self.vv_note {
             Some(Ok(t)) => {
@@ -1192,6 +1334,128 @@ pub(crate) mod tests {
             .vv_report_text(&base, "2026-12-17T08:00:00Z")
             .unwrap()
             .contains("Compliance claim"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// MIL-06 and FAA-01: the evidence package of the converged run holds the credibility record
+    /// and V&V report with the compliance claim (the third output of FAA-01), the case, the
+    /// change history and a manifest whose hashes all match; importing it writes the case.
+    #[test]
+    fn test_mil_06_evidence_package_carries_the_claim_and_imports() {
+        let root = unique_dir("cred-mil06");
+        let base = root.join("case");
+        let studies = project_with_converged_run(&root, &base);
+        for (rel, text) in [
+            ("system/controlDict", "application simpleFoam;\n"),
+            ("constant/polyMesh/owner", "note \"nCells:2\";\n"),
+            ("0/U", "internalField uniform (1 0 0);\n"),
+            ("log.simpleFoam", "Exec : simpleFoam\n"),
+        ] {
+            let p = base.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+        std::fs::write(root.join("proj.history.jsonl"), "{\"kind\":\"edit\"}\n").unwrap();
+        let mut panel = CredibilityPanel::default();
+        panel.open(&root, "proj", &studies, &base);
+        panel.visible = true;
+        panel.compliance_form = numerical_trust::compliance::ComplianceLink {
+            section: "14 CFR 25.301(b)".into(),
+            means: String::new(),
+            plan_item: "CP-4.2 Wing loads".into(),
+            statement: "Limit lift within 2 percent.".into(),
+        };
+        assert!(panel.save_compliance());
+        let pkg = root.join("pkg");
+        panel.export_evidence_to(
+            &pkg,
+            &base,
+            &project_store::marking::HandlingMarking::default(),
+            "2026-12-17T09:00:00Z",
+        );
+        assert!(matches!(panel.vv_note, Some(Ok(_))), "{:?}", panel.vv_note);
+        let record =
+            std::fs::read_to_string(pkg.join("credibility/credibility-record.txt")).unwrap();
+        assert!(
+            record.contains("- Regulation: 14 CFR 25.301(b)"),
+            "{record}"
+        );
+        assert!(
+            record.contains("- Plan item: CP-4.2 Wing loads"),
+            "{record}"
+        );
+        assert!(pkg
+            .join("credibility/validation-and-analysis-report.md")
+            .is_file());
+        let vv = std::fs::read_to_string(pkg.join("credibility/vv-report.md")).unwrap();
+        assert!(
+            vv.contains("- Statement: Limit lift within 2 percent."),
+            "{vv}"
+        );
+        let manifest = std::fs::read_to_string(pkg.join("manifest.json")).unwrap();
+        assert!(manifest.contains("14 CFR 25.301(b)"), "{manifest}");
+        let out = root.join("again");
+        let report = crate::evidence_package::import_package(&pkg, &out).unwrap();
+        assert_eq!(report.run_id, "run-1");
+        assert!(out.join("system/controlDict").is_file());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// FAA-04 and NUM-09: for a study with a compliance link the report has the four parts
+    /// filled — the model, the validation (a missing validation comparison is stated), the limits
+    /// and the coefficients with their combined numerical uncertainty (mesh part from the study,
+    /// iteration part from the history).
+    #[test]
+    fn test_faa_04_report_has_four_parts_with_numerical_uncertainty() {
+        let root = unique_dir("cred-faa04");
+        let base = root.join("case");
+        let studies = project_with_converged_run(&root, &base);
+        let out = base.join("postProcessing/forceCoeffs1/0");
+        std::fs::create_dir_all(&out).unwrap();
+        let mut text = String::from("# Time Cm Cd Cl Cl(f) Cl(r)\n");
+        for i in 1..=300 {
+            text.push_str(&format!(
+                "{i} -0.021 {:.6} 0.452 0.2 0.25\n",
+                0.0312 + 1e-7 * i as f64
+            ));
+        }
+        std::fs::write(out.join("forceCoeffs.dat"), text).unwrap();
+        let mut panel = CredibilityPanel::default();
+        panel.open(&root, "proj", &studies, &base);
+        panel.visible = true;
+        panel.compliance_form = numerical_trust::compliance::ComplianceLink {
+            section: "14 CFR 25.301(b)".into(),
+            means: String::new(),
+            plan_item: "CP-4.2".into(),
+            statement: "Limit lift.".into(),
+        };
+        assert!(panel.save_compliance());
+        let report = panel
+            .faa_report_text(&base, "2026-12-17T10:00:00Z")
+            .unwrap();
+        for part in numerical_trust::faa_report::PARTS {
+            assert!(report.contains(part), "{part}\n{report}");
+        }
+        assert!(
+            report.contains("- Regulation: 14 CFR 25.301(b)"),
+            "{report}"
+        );
+        // No validation basis was chosen: stated, not left out.
+        assert!(
+            report.contains(numerical_trust::faa_report::NO_VALIDATION),
+            "{report}"
+        );
+        // The CD line carries the combined uncertainty with both parts named.
+        let cd = report.lines().find(|l| l.contains("CD 0.03")).unwrap();
+        assert!(cd.contains("u_num = sqrt("), "{cd}");
+        assert!(cd.contains("mesh ") && cd.contains("iteration "), "{cd}");
+        // The V&V report carries the same coefficient lines.
+        let vv = panel.vv_report_text(&base, "2026-12-17T10:00:00Z").unwrap();
+        assert!(vv.contains(cd.trim_start_matches("- ")), "{vv}");
+        let path = root.join("faa.md");
+        panel.export_faa_report_to(&path, &base, "2026-12-17T10:00:00Z");
+        assert!(matches!(panel.vv_note, Some(Ok(_))), "{:?}", panel.vv_note);
+        assert_eq!(std::fs::read_to_string(path).unwrap(), report);
         let _ = std::fs::remove_dir_all(&root);
     }
 

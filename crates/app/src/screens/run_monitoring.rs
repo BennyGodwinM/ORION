@@ -580,6 +580,8 @@ pub struct RunMonitoring {
     residual_series: std::cell::RefCell<crate::screens::plot_series::ResidualSeries>,
     /// MON-12: the plot export buttons' request, plot areas and result.
     pub plot_export: crate::screens::plot_export::PlotExporter,
+    /// UIX-37: the run settings' search text (the panel has no advanced options).
+    pub options_view: crate::option_panel::PanelView,
     /// MON-23: the saved monitoring layouts (kept in the app state file) and the Save form.
     pub saved_layouts:
         std::collections::BTreeMap<String, crate::screens::monitor_layouts::MonitorLayout>,
@@ -682,6 +684,7 @@ impl Default for RunMonitoring {
             case_targets: Default::default(),
             residual_series: Default::default(),
             plot_export: Default::default(),
+            options_view: Default::default(),
             saved_layouts: Default::default(),
             layout_panel: Default::default(),
             residual_kind: Default::default(),
@@ -2568,8 +2571,31 @@ impl RunMonitoring {
     /// programmatically, and Apply's validation error is shown next to its field, which takes
     /// focus.
     pub fn render_run_settings(&mut self, ui: &mut egui::Ui) -> RunSettingsAction {
+        // UIX-37: the settings are grouped in collapsible sections, with a search box; each
+        // option is listed in options.csv.
+        const PANEL: &str = "Run & Monitor";
         let mut action = RunSettingsAction::default();
+        let mut view = std::mem::take(&mut self.options_view);
         ui.label("Run settings");
+        view.header(ui, PANEL);
+        view.section(ui, PANEL, "Parallel run", |ui| {
+            self.render_parallel_run(ui);
+        });
+        view.section(ui, PANEL, "Guards and warnings", |ui| {
+            self.render_guards_and_warnings(ui);
+        });
+        view.section(ui, PANEL, "Run limits", |ui| {
+            self.render_run_limits(ui);
+        });
+        view.section(ui, PANEL, "Convergence", |ui| {
+            self.render_convergence_settings(ui, &mut action);
+        });
+        self.options_view = view;
+        action
+    }
+
+    /// RUN-05 / TOR-04-RGQuJRC: the core count and the decomposition method.
+    fn render_parallel_run(&mut self, ui: &mut egui::Ui) {
         self.cores.ui(ui, "Core count", run_core_count_field_id());
         // RUN-05: the decomposition method, used whenever the run has more than one core.
         let before = self.decomposition;
@@ -2594,7 +2620,10 @@ impl RunMonitoring {
         if self.decomposition != before {
             self.save_decomposition();
         }
+    }
 
+    /// RUN-13 / MON-22: the divergence guard and the Courant warning.
+    fn render_guards_and_warnings(&mut self, ui: &mut egui::Ui) {
         // RUN-13: the divergence guard, on one line.
         ui.horizontal(|ui| {
             ui.checkbox(&mut self.divergence_guard_enabled, DIVERGENCE_GUARD_LABEL)
@@ -2636,6 +2665,10 @@ impl RunMonitoring {
                 ui.colored_label(ui.visuals().error_fg_color, error);
             }
         });
+    }
+
+    /// RUN-11 / REL-16: the wall-time limit, the memory cap, and the results storage limit.
+    fn render_run_limits(&mut self, ui: &mut egui::Ui) {
         // RUN-11: the wall-time limit (empty: none).
         ui.horizontal(|ui| {
             let label = ui.label(WALL_TIME_LABEL);
@@ -2680,6 +2713,10 @@ impl RunMonitoring {
             }
         });
         self.render_storage_limit(ui);
+    }
+
+    /// TOR-04-vLvHbD1: stop on a monitored quantity.
+    fn render_convergence_settings(&mut self, ui: &mut egui::Ui, action: &mut RunSettingsAction) {
         ui.checkbox(&mut self.convergence_enabled, "Stop on monitored quantity");
         if self.convergence_enabled {
             let focus = self.focus_convergence_field.take();
@@ -2738,7 +2775,6 @@ impl RunMonitoring {
                 action.apply_convergence_clicked = true;
             }
         }
-        action
     }
 
     /// TOR-04-alxx3vv / TOR-04-J9U9MFT / TOR-04-TOXhzlQ / TOR-04-PAzJ5Rl / TOR-04-vLvHbD1: the

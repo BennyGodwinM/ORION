@@ -843,6 +843,61 @@ fn test_prj07_export_case_refuses_a_folder_that_is_not_empty() {
     let _ = std::fs::remove_dir_all(case.parent().unwrap());
 }
 
+/// MIL-06: `orion import-evidence <PACKAGE> <DEST>` checks every hash and writes the case
+/// (exit 0); a package with a changed file is refused (exit 1, the file named), nothing written.
+#[test]
+fn test_mil_06_import_evidence_checks_hashes_then_writes_the_case() {
+    let case = export_fixture_case("evidence");
+    let root = case.parent().unwrap();
+    let marking = project_store::marking::HandlingMarking::default();
+    let lines = vec!["Credibility record - run run-1".to_string()];
+    let pkg = root.join("pkg");
+    app::evidence_package::export_package(
+        &app::evidence_package::PackageInputs {
+            project_dir: root,
+            project_name: "wing",
+            case_dir: &case,
+            run_id: "run-1",
+            run_log: None,
+            credibility_lines: &lines,
+            vv_report: "# Verification and Validation Report\n",
+            faa_report: "# Validation and Analysis Report\n",
+            compliance: &[],
+            now: "2026-12-17T09:00:00Z",
+            marking: &marking,
+        },
+        &pkg,
+    )
+    .unwrap();
+    let dest = root.join("again");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("import-evidence")
+        .arg(&pkg)
+        .arg(&dest)
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains(
+            "Imported the evidence package of run run-1",
+        ));
+    assert!(dest.join("Allrun").is_file());
+    assert!(dest.join("constant/polyMesh/faces").is_file());
+
+    std::fs::write(pkg.join("case/0/U"), "internalField uniform (9 0 0);\n").unwrap();
+    let blocked = root.join("blocked");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("import-evidence")
+        .arg(&pkg)
+        .arg(&blocked)
+        .assert()
+        .code(1)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("case/0/U (changed)"));
+    assert!(!blocked.exists());
+    let _ = std::fs::remove_dir_all(root);
+}
+
 /// A finished case at angle of attack `alpha` (degrees) whose forceCoeffs object is in wind
 /// axes and whose last 60 samples hold `cl` and `cd`.
 fn polar_case(dir: &Path, alpha: f64, cl: f64, cd: f64) {
