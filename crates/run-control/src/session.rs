@@ -260,6 +260,11 @@ pub struct RunSession {
     /// TOR-04-vLvHbD1: how long the solver gets to finish its final write after `stopAt
     /// writeNow;` before it is stopped instead (`FINAL_WRITE_TIMEOUT` by default).
     pub final_write_timeout: std::time::Duration,
+    /// How long after the last request the final write is asked for again while the solver has
+    /// not acted on it (`FINAL_WRITE_REWRITE_INTERVAL` by default).
+    pub final_write_rewrite_interval: std::time::Duration,
+    /// When the request was last written again (`None`: not yet).
+    final_write_rewritten_at: Option<std::time::Instant>,
     /// TOR-04-vLvHbD1: set when the converged run could not stop with its own final write (the
     /// request could not be written, or the solver did not finish in time) — what happened
     /// instead and what it means for resuming.
@@ -342,6 +347,13 @@ pub fn ensure_resumable(case_dir: &Path) -> Result<(), String> {
 /// for (`stopAt writeNow;`) before it is stopped instead. The solver acts on the request at its
 /// next time step, so this covers one slow iteration plus writing every field.
 pub const FINAL_WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// How long after a final-write request the request is written again if the solver has not
+/// acted on it. OpenFOAM does not notice a `controlDict` edit made in the first seconds after it
+/// started (measured on v2406: an edit 2 to 3 s in was still ignored after 120 s), but notices
+/// the next write within a second; so a Stop in a run's first seconds would otherwise wait for
+/// `FINAL_WRITE_TIMEOUT`.
+pub const FINAL_WRITE_REWRITE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(8);
 
 /// Issue #101 / RUN-07: how long a process asked to stop at once (SIGTERM: `cancel`, or a final
 /// write that timed out) gets to end by itself — `mpirun` ending its ranks — before it is
@@ -1347,6 +1359,8 @@ impl RunSession {
             converged_criterion_name: None,
             residual_targets: ResidualTargets::for_case(case_dir),
             final_write_timeout: FINAL_WRITE_TIMEOUT,
+            final_write_rewrite_interval: FINAL_WRITE_REWRITE_INTERVAL,
+            final_write_rewritten_at: None,
             stop_timeout: STOP_TIMEOUT,
             force_stop_grace: FORCE_STOP_GRACE,
             stop_note: None,
@@ -1507,7 +1521,10 @@ impl RunSession {
                 let _ = self.begin_stopping(AfterStop::FinalWriteTimedOut);
                 return RunEvent::Progress;
             }
-            None => return RunEvent::NoChange,
+            None => {
+                self.renew_final_write_request(requested_at);
+                return RunEvent::NoChange;
+            }
         };
         if exited {
             if let Some(last) = self.accumulator.finish() {
@@ -1515,6 +1532,21 @@ impl RunSession {
             }
         }
         self.after_final_write()
+    }
+
+    /// The solver has not acted on the final write it was asked for: writes `stopAt writeNow;`
+    /// again once `final_write_rewrite_interval` has passed since the last request, so a solver
+    /// that missed the first edit (see `FINAL_WRITE_REWRITE_INTERVAL`) sees a new one.
+    fn renew_final_write_request(&mut self, requested_at: std::time::Instant) {
+        let last = self.final_write_rewritten_at.unwrap_or(requested_at);
+        if last.elapsed() < self.final_write_rewrite_interval {
+            return;
+        }
+        self.final_write_rewritten_at = Some(std::time::Instant::now());
+        match set_stop_at(&self.case_dir, Some("writeNow")) {
+            Ok(_) => tracing::debug!("the final write was asked for again"),
+            Err(e) => tracing::warn!("the final write could not be asked for again: {e}"),
+        }
     }
 
     /// TOR-04-vLvHbD1: once the solver has ended after its final write (or after being stopped
@@ -5005,6 +5037,41 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         assert!(control.contains("stopAt          endTime;\n"));
         assert!(control.contains("startFrom       latestTime;\n"));
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A solver that has not acted on the final write it was asked for sees the request written
+    /// again (the file is rewritten, its modification time moves) every
+    /// `final_write_rewrite_interval`, and `stopAt` still ends up restored.
+    #[test]
+    fn test_final_write_request_is_written_again_while_the_solver_has_not_acted() {
+        let dir = converging_case("rewrite-request");
+        let backend = StubBackend::new().with_keeps_running();
+        let mut session =
+            RunSession::start(&v2406(), &dir, Box::new(backend), 1).expect("should start");
+        session.convergence_criterion = Some(cd_criterion());
+        session.final_write_rewrite_interval = std::time::Duration::from_millis(30);
+        assert_eq!(session.poll(), RunEvent::Progress);
+        let control = dir.join("system/controlDict");
+        let modified = |p: &std::path::Path| std::fs::metadata(p).unwrap().modified().unwrap();
+        let first = modified(&control);
+        assert!(std::fs::read_to_string(&control)
+            .unwrap()
+            .contains("stopAt          writeNow;"));
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        session.poll();
+        assert!(
+            modified(&control) > first,
+            "the request was written again after the interval"
+        );
+        assert!(std::fs::read_to_string(&control)
+            .unwrap()
+            .contains("stopAt          writeNow;"));
+        // One request is not written twice in a row: nothing changes before the next interval.
+        session.final_write_rewrite_interval = std::time::Duration::from_secs(3600);
+        let second = modified(&control);
+        session.poll();
+        assert_eq!(modified(&control), second);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

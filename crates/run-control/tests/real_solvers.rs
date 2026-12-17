@@ -1041,16 +1041,17 @@ fn test_rel_15_real_stopped_and_resumed_run_matches_an_uninterrupted_run_on_both
         let started = Instant::now();
         let mut first = start(&case);
         poll_until_samples(&mut first, label, 30);
-        // OpenFOAM does not notice an edited controlDict in its first seconds (a stop asked for
-        // 2 to 3 s after the start was still ignored after 120 s), so the stop waits for 10 s.
-        while started.elapsed() < Duration::from_secs(10) {
-            first.poll();
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        // OpenFOAM does not notice a controlDict edit in its first seconds (an edit 2 to 3 s
+        // after the start was still ignored after 120 s): the session writes the request again.
         first.stop_with_final_write().expect("the stop is sent");
         poll_until_done(&mut first, label, Duration::from_secs(300));
         assert_eq!(first.status, RunStatus::Stopped, "{label}");
         assert_eq!(first.stop_note, None, "{label}: a clean stop");
+        assert!(
+            started.elapsed() < Duration::from_secs(60),
+            "{label}: the final write took {:?}",
+            started.elapsed()
+        );
         let latest = time_dirs(&case).pop().expect("a time written");
         let stopped_at = latest.parse::<f64>().unwrap() as u32;
         assert!(stopped_at >= 30, "{label}: stopped at {latest}");
