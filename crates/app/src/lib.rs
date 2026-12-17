@@ -19,6 +19,7 @@ pub mod save_as;
 pub mod screens;
 pub mod setup_file;
 pub mod single_instance;
+pub mod stability_derivatives;
 pub mod state_file;
 pub mod state_history;
 pub mod study_merge;

@@ -3012,6 +3012,89 @@ fn test_mon_04_residual_plot_switches_between_initial_and_final() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MON-07: the monitoring view plots the continuity errors and the bounded fields' minimum and
+/// maximum read from the log (empty text before there are any), shows the mesh's cell count, and
+/// exports each plot's points to CSV exactly as the log prints them.
+#[test]
+fn test_mon_07_continuity_and_field_range_plots_follow_the_log() {
+    use crate::screens::plot_export::PlotKind;
+    use crate::screens::run_monitoring::{
+        CELL_COUNT_LABEL, CONTINUITY_EMPTY_TEXT, FIELD_RANGE_EMPTY_TEXT,
+    };
+    let (dir, _, _, mut app, ctx) = s04_app("s04-mon07");
+    let batches: Vec<Vec<String>> = (1..=10)
+        .map(|i| {
+            let mut lines = iteration_lines(i, 0.1, 0.2);
+            lines.insert(
+                1,
+                format!(
+                    "time step continuity errors : sum local = {}e-3, global = -{i}e-5, cumulative = {i}e-4",
+                    i + 1
+                ),
+            );
+            if i >= 8 {
+                lines.insert(
+                    2,
+                    format!("bounding k, min: -{i}e-6 max: 2.5 average: 0.1"),
+                );
+            }
+            lines
+        })
+        .collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let mut output = frames_until_visible(&ctx, &mut app, &["Continuity errors"]);
+    assert!(
+        painted(&output, CONTINUITY_EMPTY_TEXT) || !app.run_monitoring.log_quantities().is_empty()
+    );
+    for _ in 0..40 {
+        if app
+            .run_monitoring
+            .log_quantities()
+            .get("min k")
+            .map_or(0, Vec::len)
+            >= 3
+        {
+            break;
+        }
+        output = frame(&ctx, &mut app, vec![]);
+    }
+    let q = app.run_monitoring.log_quantities();
+    assert_eq!(
+        q["Continuity global"].len(),
+        q["Continuity sum local"].len()
+    );
+    assert!(q["Continuity global"].len() >= 8);
+    assert_eq!(q["Continuity global"][2], [3.0, -3e-5]);
+    assert_eq!(q["Continuity sum local"][0], [1.0, 2e-3]);
+    assert_eq!(q["min k"][0], [8.0, -8e-6]);
+    assert_eq!(q["max k"][0], [8.0, 2.5]);
+    // The plots' text: no empty-state text once there are points; the cell count is shown.
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(!painted(&output, CONTINUITY_EMPTY_TEXT));
+    assert!(!painted(&output, FIELD_RANGE_EMPTY_TEXT));
+    assert!(text_list(&output)
+        .iter()
+        .any(|t| t.starts_with(&format!("{CELL_COUNT_LABEL}: "))));
+    // CSV: one row per time, exact values.
+    let (csv, rows) = app.run_monitoring.plot_csv(PlotKind::Continuity);
+    assert!(rows >= 8);
+    assert_eq!(
+        csv.lines().next(),
+        Some("time,Continuity cumulative,Continuity global,Continuity sum local")
+    );
+    assert_eq!(csv.lines().nth(1), Some("1,1e-4,-1e-5,2e-3"));
+    let (csv, rows) = app.run_monitoring.plot_csv(PlotKind::FieldRange);
+    assert!(rows >= 3);
+    assert_eq!(csv.lines().next(), Some("time,max k,min k"));
+    assert_eq!(csv.lines().nth(1), Some("8,2.5e0,-8e-6"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Item 1: the active run keeps being polled while another tab is showing.
 #[test]
 fn test_active_run_is_polled_while_another_tab_shows() {

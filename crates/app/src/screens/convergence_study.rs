@@ -8,7 +8,7 @@ use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::modal::{self, ModalFocus};
 use numerical_trust::study::{
     planned_case_dirs, prepare_study_cancellable, run_study, CaseStatus, ConvergenceStudy,
-    OutputQuantity, QuantityResult, RefinementRatio, StudyStore,
+    MeshLink, OutputQuantity, QuantityResult, RefinementRatio, StudyStore,
 };
 use numerical_trust::verdict::validate_tolerance;
 use std::path::{Path, PathBuf};
@@ -129,6 +129,10 @@ pub struct ConvergenceStudyPanel {
     pub form: Option<StudyForm>,
     /// The study shown in the card — the latest one for this case.
     pub current: Option<ConvergenceStudy>,
+    /// MSH-44: whether each mesh of `current` on disk is still the one that made its result —
+    /// checked when the project opens and when a study ends, never per frame (it reads the
+    /// mesh files).
+    pub mesh_links: Vec<MeshLink>,
     running: Option<RunningStudy>,
     /// `true` from "Start study" until the background thread reports the three case copies
     /// are ready — copying a large mesh can take a while, so it never runs on the UI thread.
@@ -162,6 +166,7 @@ impl Default for ConvergenceStudyPanel {
             start_error: None,
             form: None,
             current: None,
+            mesh_links: Vec::new(),
             running: None,
             preparing: false,
             save_error: None,
@@ -193,6 +198,7 @@ impl ConvergenceStudyPanel {
                     .cloned();
                 self.store = store;
                 self.load_error = None;
+                self.refresh_mesh_links();
             }
             Err(_) => {
                 self.load_error = Some(ErrorBanner::new(
@@ -202,6 +208,37 @@ impl ConvergenceStudyPanel {
                 ));
             }
         }
+    }
+
+    /// MSH-44: re-reads the version of every mesh of the shown study.
+    pub fn refresh_mesh_links(&mut self) {
+        self.mesh_links = self
+            .current
+            .as_ref()
+            .filter(|s| !s.is_running())
+            .map(|s| s.mesh_links())
+            .unwrap_or_default();
+    }
+
+    /// MSH-44: the text shown above a reopened study's meshes when some of them are gone or
+    /// were changed since the run, naming each and the next action; `None` when all match.
+    pub fn mesh_warning(&self) -> Option<String> {
+        let study = self.current.as_ref()?;
+        let bad: Vec<String> = study
+            .cases
+            .iter()
+            .zip(&self.mesh_links)
+            .filter(|(_, link)| matches!(link, MeshLink::Missing | MeshLink::Changed))
+            .map(|(case, link)| format!("{} ({})", case.name, link.label().to_lowercase()))
+            .collect();
+        if bad.is_empty() {
+            return None;
+        }
+        Some(format!(
+            "The results no longer match their meshes: {}. Start a new convergence study to \
+             remake the meshes and results together.",
+            bad.join(", ")
+        ))
     }
 
     pub fn store(&self) -> &StudyStore {
@@ -412,6 +449,7 @@ impl ConvergenceStudyPanel {
         if finished {
             self.running = None;
             self.preparing = false;
+            self.refresh_mesh_links();
             if let Some(study) = self.current.clone() {
                 self.store.upsert(study);
                 self.save_store("finished");
@@ -566,7 +604,7 @@ impl ConvergenceStudyPanel {
                     ui.label(text);
                 });
                 if let Some(study) = &self.current {
-                    Self::render_case_table(ui, study);
+                    Self::render_case_table(ui, study, &[]);
                 }
                 let cancel = ui.button("Cancel study");
                 // The study button disabled itself when it was pressed: focus goes to Cancel, the
@@ -612,7 +650,10 @@ impl ConvergenceStudyPanel {
                             ui.label(text.color(ui.visuals().error_fg_color));
                         }
                     }
-                    Self::render_case_table(ui, study);
+                    if let Some(warning) = self.mesh_warning() {
+                        ui.colored_label(ui.visuals().error_fg_color, warning);
+                    }
+                    Self::render_case_table(ui, study, &self.mesh_links);
                     // MSH-40: each quantity against cell size, with the extrapolated value
                     // at zero cell size and the GCI error bars.
                     for result in &study.results {
@@ -732,25 +773,36 @@ impl ConvergenceStudyPanel {
             });
     }
 
-    fn render_case_table(ui: &mut egui::Ui, study: &ConvergenceStudy) {
+    fn render_case_table(ui: &mut egui::Ui, study: &ConvergenceStudy, links: &[MeshLink]) {
         egui::Grid::new("convergence_study_cases")
             .striped(true)
             .show(ui, |ui| {
                 ui.label("Mesh");
                 ui.label("Cells");
                 ui.label("Status");
+                ui.label("Mesh version");
+                ui.label("Mesh on disk");
                 ui.end_row();
-                for case in &study.cases {
-                    ui.label(&case.name);
+                for (i, case) in study.cases.iter().enumerate() {
                     ui.label(
                         case.cell_count
                             .map(|n| n.to_string())
                             .unwrap_or_else(|| "—".to_string()),
                     );
                     ui.label(case.status.label());
+                    ui.label(Self::mesh_version_text(case));
+                    ui.label(links.get(i).map(|l| l.label()).unwrap_or("—"));
                     ui.end_row();
                 }
             });
+    }
+
+    /// MSH-44: the first 12 digits of the mesh version a case's result is linked to.
+    pub fn mesh_version_text(case: &numerical_trust::study::StudyCase) -> String {
+        case.mesh_version
+            .as_deref()
+            .map(|v| v.chars().take(12).collect())
+            .unwrap_or_else(|| "—".to_string())
     }
 
     /// The S-06 `Form`: every field labelled, each error shown next to its field, focus on
@@ -1245,6 +1297,74 @@ pub(crate) mod tests {
         // And it renders without the Empty/Loading text.
         let ctx = egui::Context::default();
         frame(&ctx, vec![], |ui| panel.render(ui));
+    }
+
+    /// MSH-44: Given a project saved with a completed study, When it is reopened, Then the
+    /// study shows with all three meshes (each with its mesh version and "Matches"), and all
+    /// its results; And when a mesh is gone a named warning says which and what to do.
+    #[test]
+    fn test_msh_44_reopened_project_shows_the_study_with_every_mesh_and_result() {
+        let root = unique_dir("msh44");
+        let mut study = completed_2_to_1_study(&root, &[OutputQuantity::Cd, OutputQuantity::Cl]);
+        for (i, case) in study.cases.iter_mut().enumerate() {
+            let mesh = case.dir.join("constant").join("polyMesh");
+            std::fs::create_dir_all(&mesh).unwrap();
+            std::fs::write(mesh.join("owner"), format!("mesh {i}")).unwrap();
+            case.mesh_version = Some(numerical_trust::study::mesh_version(&case.dir).unwrap());
+        }
+        let mut store = StudyStore::default();
+        store.upsert(study.clone());
+        store.save(&root, "proj").unwrap();
+
+        let mut panel = ConvergenceStudyPanel::default();
+        panel.open(&root, "proj", &root);
+        assert_eq!(panel.state(), StudyPanelState::Populated);
+        assert_eq!(panel.current.as_ref().unwrap(), &study);
+        assert_eq!(panel.populated_lines().len(), 2);
+        assert_eq!(panel.mesh_links, vec![MeshLink::Matches; 3]);
+        assert_eq!(panel.mesh_warning(), None);
+        assert_eq!(panel.current.as_ref().unwrap().missing_items(), 0);
+        let ctx = egui::Context::default();
+        let mut texts = Vec::new();
+        for _ in 0..2 {
+            ctx.begin_frame(egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1024.0, 1400.0),
+                )),
+                ..Default::default()
+            });
+            egui::CentralPanel::default().show(&ctx, |ui| panel.render(ui));
+            let output = ctx.end_frame();
+            texts = output
+                .shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                    _ => None,
+                })
+                .collect();
+        }
+        for case in &study.cases {
+            assert!(texts.contains(&case.name), "{texts:?}");
+            assert!(
+                texts.contains(&ConvergenceStudyPanel::mesh_version_text(case)),
+                "{texts:?}"
+            );
+        }
+        assert_eq!(texts.iter().filter(|t| *t == "Matches").count(), 3);
+
+        // A mesh folder deleted since: the reopened study says which mesh and the next action.
+        std::fs::remove_dir_all(study.cases[1].dir.join("constant")).unwrap();
+        panel.open(&root, "proj", &root);
+        let warning = panel.mesh_warning().expect("a warning");
+        assert!(warning.contains("mesh-1 (missing)"), "{warning}");
+        assert!(
+            warning.contains("Start a new convergence study"),
+            "{warning}"
+        );
+        assert_eq!(panel.current.as_ref().unwrap().missing_items(), 1);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// MSH-40: a completed study shows each quantity's plot against cell size, with the

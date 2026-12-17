@@ -223,7 +223,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-41 | P0  | 5   | U    | Skewed test mesh and motorBike mesh  | In progress |
 | MSH-42 | P1  | 6   | P    | Synthetic noisy signal, 1,000 trials | Passing |
 | MSH-43 | P0  | 6   | U    | Tolerance flip test                  | Passing     |
-| MSH-44 | P1  | 6   | S    | Project reopen with study            | In progress |
+| MSH-44 | P1  | 6   | S    | Project reopen with study            | Passing     |
 
 ## 4. Physics and Run Requirements (PHY, RUN)
 
@@ -550,7 +550,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-05 | P1  | 6   | U    | Steady RANS run with a symmetry plane              | Passing     |
 | MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | Not started |
 | MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | In progress |
-| MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Not started |
+| MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Passing     |
 | MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Passing     |
 | MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | In progress |
 | MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | Passing     |
