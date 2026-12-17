@@ -7,6 +7,7 @@ pub mod assumptions;
 pub mod compliance;
 pub mod credibility;
 pub mod criteria;
+pub mod faa_report;
 pub mod gci;
 pub mod plot;
 pub mod reference_library;

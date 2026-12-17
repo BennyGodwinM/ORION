@@ -7317,6 +7317,142 @@ fn test_pst_12_animation_can_be_cancelled_and_needs_two_times() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-12: a parameter-study animation shows each study case in turn: one frame per case in case
+/// order, a frames.csv naming the case and its settings (a quoted label with a comma), a case
+/// without results skipped and named, and the project's case shown again afterwards.
+#[test]
+fn test_pst_12_study_animation_writes_one_frame_per_case() {
+    use crate::screens::post_processing::{CaseStep, ANIMATION_EXPORT_LABEL};
+    let (dir, case_dir, mut app, ctx) = s05_app("pst12-study");
+    write_reference_case(&case_dir);
+    let steps: Vec<CaseStep> = [
+        ("case-001", "alpha = 0, flap = 0", true),
+        ("case-002", "alpha = 4, flap = 0", false),
+        ("case-003", "alpha = 8, flap = 0", true),
+    ]
+    .iter()
+    .map(|(name, label, solved)| {
+        let case = dir.join("study").join(name);
+        if *solved {
+            write_reference_case(&case);
+        } else {
+            std::fs::create_dir_all(&case).unwrap();
+        }
+        CaseStep {
+            dir: case,
+            name: name.to_string(),
+            label: label.to_string(),
+        }
+    })
+    .collect();
+    open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL]);
+    let out = dir.join("study-frames");
+    app.post_processing.begin_study_animation(
+        &ctx,
+        out.clone(),
+        steps.clone(),
+        std::time::Instant::now(),
+    );
+    assert!(app.post_processing.study_animation_running());
+    let shot = std::sync::Arc::new(egui::ColorImage::new(
+        [TALL_WINDOW.x as usize, TALL_WINDOW.y as usize],
+        egui::Color32::from_rgb(10, 20, 30),
+    ));
+    for _ in 0..900 {
+        frame_at(
+            &ctx,
+            &mut app,
+            TALL_WINDOW,
+            vec![egui::Event::Screenshot {
+                viewport_id: egui::ViewportId::ROOT,
+                image: shot.clone(),
+            }],
+        );
+        if app.post_processing.animation.is_none() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert!(
+        app.post_processing.animation.is_none(),
+        "never ended: {:?}, state {:?}, case {:?}, job {}",
+        app.post_processing.animation,
+        app.post_processing.state,
+        app.post_processing.case_dir,
+        app.post_processing.loading_time().is_some()
+    );
+    let mut names: Vec<String> = std::fs::read_dir(&out)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".png"))
+        .collect();
+    names.sort();
+    assert_eq!(names, ["frame_00001.png", "frame_00002.png"]);
+    let csv = std::fs::read_to_string(out.join("frames.csv")).unwrap();
+    assert_eq!(
+        csv,
+        "frame,case,settings,file\n\
+         1,case-001,\"alpha = 0, flap = 0\",frame_00001.png\n\
+         2,case-003,\"alpha = 8, flap = 0\",frame_00002.png\n"
+    );
+    let note = match &app.post_processing.data_export_note {
+        Some(Ok(t)) => t.clone(),
+        other => panic!("unexpected note {other:?}"),
+    };
+    assert!(note.contains("2 frames"), "{note}");
+    assert!(note.contains("case-002"), "{note}");
+    assert!(note.contains("Fixed colour range"), "{note}");
+    // The screen decides again which case it shows: the project's.
+    for _ in 0..30 {
+        frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+        app.post_processing.wait_for_load();
+    }
+    assert_eq!(app.post_processing.case_dir, case_dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PST-12: the study animation's cases are the study folder's `case-NNN` folders that have
+/// results, in case order.
+#[test]
+fn test_pst_12_study_animation_steps_are_the_cases_with_results() {
+    let (dir, _case_dir, app, _ctx) = s05_app("pst12-steps");
+    let (project_dir, name) = app.project_dir_and_name();
+    let study = crate::study_run::study_dir(&project_dir, &name);
+    write_reference_case(&study.join("case-001"));
+    std::fs::create_dir_all(study.join("case-002")).unwrap();
+    write_reference_case(&study.join("case-003"));
+    let steps = app.study_animation_steps();
+    let names: Vec<&str> = steps.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["case-001", "case-003"]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PST-12: Export study animation… with no study cases says what to do next.
+#[test]
+fn test_pst_12_study_animation_without_cases_says_so() {
+    use crate::screens::post_processing::{
+        ANIMATION_EXPORT_LABEL, STUDY_ANIMATION_EXPORT_LABEL, STUDY_ANIMATION_NEEDS_CASES,
+    };
+    let (dir, case_dir, mut app, ctx) = s05_app("pst12-study-none");
+    write_reference_case(&case_dir);
+    let output = open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL]);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        STUDY_ANIMATION_EXPORT_LABEL,
+    );
+    frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(app.post_processing.animation.is_none());
+    assert!(matches!(
+        app.post_processing.data_export_note,
+        Some(Err(ref t)) if t == STUDY_ANIMATION_NEEDS_CASES
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Progress feedback / Responsiveness budget: after the background load, redrawing S-05 —
 /// with the Force Breakdown open and a derived field read at a picked point — reads no file
 /// and recomputes nothing: the case folder is deleted and 30 more frames still show identical
@@ -19572,7 +19708,10 @@ fn test_num_12_measured_data_on_the_plot_with_a_difference_table() {
         .unwrap();
     }
     let measured = dir.join("wt.csv");
-    let mut text = String::from("alpha,CL\n");
+    let mut text = String::from(
+        "# source: wind tunnel\n# citation: report 1\n# date: 1998\n# uncertainty: 0.002\n\
+         # conditions: Mach 0.2\n# distribution: Distribution A\nalpha,CL\n",
+    );
     for i in 0..100 {
         let a = -1.0 + 0.1 * i as f64;
         text.push_str(&format!("{a},{}\n", 0.11 * a + 0.02));
@@ -19605,7 +19744,16 @@ fn test_num_12_measured_data_on_the_plot_with_a_difference_table() {
     );
     let _ = frames_until_visible(&ctx, &mut app, &["Exported 100 differences to diff.csv."]);
     let csv = std::fs::read_to_string(&out).unwrap();
-    let lines: Vec<&str> = csv.lines().collect();
+    // MIL-04: the export names the data set and its pedigree in comment lines first.
+    assert!(
+        csv.starts_with("# Measured data: wt.csv\n# source: wind tunnel\n"),
+        "{csv}"
+    );
+    assert!(
+        !csv.contains("Missing pedigree"),
+        "a full pedigree has no mark"
+    );
+    let lines: Vec<&str> = csv.lines().filter(|l| !l.starts_with('#')).collect();
     assert_eq!(lines.len(), 101);
     assert_eq!(
         lines[0],
