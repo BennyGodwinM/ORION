@@ -431,9 +431,170 @@ pub fn read_field_file(path: &Path) -> Result<(FieldData, Option<[f64; 7]>), Pos
     })
 }
 
+/// PST-16: an ASCII field file larger than this is read in chunks, never held whole in memory.
+const STREAM_ABOVE_BYTES: u64 = 32 * 1024 * 1024;
+const STREAM_CHUNK_BYTES: usize = 4 * 1024 * 1024;
+
+/// PST-16: a large ASCII `nonuniform List<scalar|vector>` field read in `chunk`-byte pieces, so
+/// the memory used is the values and one chunk, not the whole file text. `None` whenever the
+/// file is not a plain complete typed block list it is sure of (binary, a comment inside, wrong
+/// count, cut off): the whole-file reader then takes it and gives the answer or the error.
+fn stream_ascii_field(path: &Path, chunk: usize) -> Option<(FieldData, Option<[f64; 7]>)> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).ok()?;
+    // The header, the dimensions and the list's opening are all in the first 64 KB.
+    let mut head = vec![0u8; 65_536];
+    let mut filled = 0;
+    while filled < head.len() {
+        let n = file.read(&mut head[filled..]).ok()?;
+        if n == 0 {
+            break;
+        }
+        filled += n;
+    }
+    head.truncate(filled);
+    let header = foam_files::parse_header(&head).ok()?;
+    if !matches!(header.format, Format::Ascii) {
+        return None;
+    }
+    // Cut at a character boundary: only the part before the list matters.
+    let text = std::str::from_utf8(&head[..head.iter().rposition(|b| b.is_ascii())? + 1]).ok()?;
+    let key = text.find("internalField")?;
+    let line_start = text[..key].rfind('\n').map_or(0, |i| i + 1);
+    if text[line_start..key].contains("//") {
+        return None;
+    }
+    let dimensions = parse_dimensions(&text[..key]);
+    let mut rest = text[key + "internalField".len()..].trim_start();
+    rest = rest.strip_prefix("nonuniform")?.trim_start();
+    let (vector, after_type) = match rest.strip_prefix("List<scalar>") {
+        Some(r) => (false, r),
+        None => (true, rest.strip_prefix("List<vector>")?),
+    };
+    let after_type = after_type.trim_start();
+    let digits = after_type.bytes().take_while(u8::is_ascii_digit).count();
+    let count: usize = after_type[..digits].parse().ok()?;
+    let after_count = &after_type[digits..];
+    if digits == 0 || !after_count.starts_with(|c: char| c.is_ascii_whitespace()) {
+        return None;
+    }
+    let body = after_count.trim_start().strip_prefix('(')?;
+    // Where the list's first value starts in the file.
+    let body_start = text.len() - body.len();
+
+    let mut scalars: Vec<f64> = Vec::new();
+    let mut vectors: Vec<[f64; 3]> = Vec::new();
+    if vector {
+        vectors.reserve_exact(count.min(1 << 28));
+    } else {
+        scalars.reserve_exact(count.min(1 << 28));
+    }
+    // The tokenizer carries a partly read token across chunks.
+    let mut pending: Vec<u8> = head[body_start..].to_vec();
+    let mut depth = 0usize;
+    let mut comp = 0usize;
+    let mut current = [0.0f64; 3];
+    let mut finished = false;
+    let mut buf = vec![0u8; chunk.max(1)];
+    let mut eof = false;
+    while !finished {
+        // Tokens of `pending` that end before its last byte (or all of it at the end of file).
+        let mut at = 0;
+        let n = pending.len();
+        while at < n {
+            let b = pending[at];
+            if b.is_ascii_whitespace() {
+                at += 1;
+                continue;
+            }
+            if b == b'/' {
+                return None;
+            }
+            if b == b'(' {
+                if !vector || depth != 0 {
+                    return None;
+                }
+                depth = 1;
+                comp = 0;
+                at += 1;
+                continue;
+            }
+            if b == b')' {
+                if vector && depth == 1 {
+                    if comp != 3 {
+                        return None;
+                    }
+                    vectors.push(current);
+                    depth = 0;
+                    at += 1;
+                    continue;
+                }
+                if depth != 0 {
+                    return None;
+                }
+                finished = true;
+                break;
+            }
+            // A number: it must end inside `pending`, or the file must have ended.
+            let start = at;
+            while at < n
+                && !pending[at].is_ascii_whitespace()
+                && pending[at] != b')'
+                && pending[at] != b'('
+            {
+                if pending[at] == b'/' {
+                    return None;
+                }
+                at += 1;
+            }
+            if at == n && !eof {
+                at = start; // maybe cut by the chunk end: read more first
+                break;
+            }
+            let value: f64 = std::str::from_utf8(&pending[start..at])
+                .ok()?
+                .parse()
+                .ok()?;
+            if vector {
+                if depth != 1 || comp >= 3 {
+                    return None;
+                }
+                current[comp] = value;
+                comp += 1;
+            } else {
+                scalars.push(value);
+            }
+        }
+        pending.drain(..at);
+        if finished {
+            break;
+        }
+        if eof {
+            return None; // the list never closed: cut off
+        }
+        let read = file.read(&mut buf).ok()?;
+        if read == 0 {
+            eof = true;
+        } else {
+            pending.extend_from_slice(&buf[..read]);
+        }
+    }
+    let data = if vector {
+        (vectors.len() == count).then_some(FieldData::Vectors(vectors))?
+    } else {
+        (scalars.len() == count).then_some(FieldData::Scalars(scalars))?
+    };
+    Some((data, dimensions))
+}
+
 fn read_field_file_inner(
     path: &Path,
 ) -> Result<(FieldData, Option<[f64; 7]>), PostProcessingError> {
+    if std::fs::metadata(path).is_ok_and(|m| m.len() > STREAM_ABOVE_BYTES) {
+        if let Some(read) = stream_ascii_field(path, STREAM_CHUNK_BYTES) {
+            return Ok(read);
+        }
+    }
     let bytes = foam_files::read_bytes(path)?;
     let header = foam_files::parse_header(&bytes).map_err(|p| p.for_file(path))?;
     match header.format {
@@ -856,6 +1017,69 @@ internalField   nonuniform List<vector>
             parse_field_file(&short_vector),
             Err(PostProcessingError::Incomplete)
         ));
+    }
+
+    /// PST-16: the chunked reader of a large field gives the same values as the whole-file
+    /// reader however the file falls into chunks (a token cut by a chunk end included), and
+    /// leaves a binary, commented, mis-counted or cut-off file to the whole-file reader.
+    #[test]
+    fn test_pst_16_streamed_fields_equal_the_whole_file_reader() {
+        let dir = unique_dir("pst16-stream");
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |name: &str, text: &str| {
+            let path = dir.join(name);
+            std::fs::write(&path, text).unwrap();
+            path
+        };
+        let head = |class: &str| {
+            format!("FoamFile\n{{\n    format ascii;\n    class {class};\n}}\ndimensions [0 2 -2 0 0 0 0];\n\n")
+        };
+        let tail = "\n;\n\nboundaryField\n{\n    walls { type zeroGradient; }\n}\n";
+        let scalars = format!(
+            "{}internalField   nonuniform List<scalar>\n12\n(\n{}\n){tail}",
+            head("volScalarField"),
+            (0..12)
+                .map(|i| format!("{}.25e-{}", i + 1, i % 3))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        let vectors = format!(
+            "{}internalField   nonuniform List<vector>\n11\n(\n{}\n){tail}",
+            head("volVectorField"),
+            (0..11)
+                .map(|i| format!("({i} -0.5e-2 {}.125)", i * 3))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        for (name, text) in [("p", &scalars), ("U", &vectors)] {
+            let path = write(name, text);
+            let want = parse_field_file(text).unwrap();
+            for chunk in [1, 2, 3, 7, 16, 4096] {
+                let (got, dims) = stream_ascii_field(&path, chunk)
+                    .unwrap_or_else(|| panic!("{name} chunk {chunk} fell back"));
+                assert_eq!(got, want, "{name} chunk {chunk}");
+                assert_eq!(dims, Some([0.0, 2.0, -2.0, 0.0, 0.0, 0.0, 0.0]));
+            }
+        }
+        let bad = [
+            ("commented", scalars.replace("\n6.25", " // six\n6.25")),
+            ("count", scalars.replace("\n12\n", "\n13\n")),
+            ("cut", scalars.split("\n)").next().unwrap().to_string()),
+            ("word", scalars.replace("\n6.25e-2", "\nsix")),
+            (
+                "short vector",
+                vectors.replace("(3 -0.5e-2 9.125)", "(3 -0.5e-2)"),
+            ),
+            ("binary", scalars.replace("format ascii", "format binary")),
+        ];
+        for (name, text) in bad {
+            let path = write(name, &text);
+            assert!(
+                stream_ascii_field(&path, 5).is_none(),
+                "{name} was streamed"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A field list shorter than the mesh's cell count, or a `U` written as scalars, is
