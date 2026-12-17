@@ -1,0 +1,21 @@
+id,panel,section,label,flag
+mesh.parallel_cores,Mesh Workspace,Parallel run,Parallel core count,basic
+mesh.base_cell_size,Mesh Workspace,Mesh resolution,Base cell size,basic
+mesh.surface_levels,Mesh Workspace,Mesh resolution,Surface refinement levels,basic
+mesh.blade_preset,Mesh Workspace,Mesh resolution,Apply blade preset,basic
+mesh.near_surface,Mesh Workspace,Mesh resolution,Near-surface cells,basic
+mesh.shells,Mesh Workspace,Mesh resolution,Refinement shells,basic
+mesh.zones,Mesh Workspace,Mesh resolution,Refinement zones,basic
+mesh.castellated,Mesh Workspace,snappyHexMesh stages,Castellated mesh,basic
+mesh.snap,Mesh Workspace,snappyHexMesh stages,Snap to surface,basic
+mesh.add_layers,Mesh Workspace,snappyHexMesh stages,Add boundary layers,basic
+mesh.polyhedral,Mesh Workspace,snappyHexMesh stages,Polyhedral mesh,basic
+mesh.rotor_zone,Mesh Workspace,Rotor zone,Rotor zone (MRF),basic
+mesh.rotor_fields,Mesh Workspace,Rotor zone,Rotor origin and axis,basic
+mesh.rotor_rate,Mesh Workspace,Rotor zone,Rotation rate,basic
+mesh.layer_count,Mesh Workspace,Boundary layers,Layers per wall patch,basic
+mesh.layer_expansion,Mesh Workspace,Boundary layers,Expansion ratio,basic
+mesh.layer_final,Mesh Workspace,Boundary layers,Final layer thickness,basic
+mesh.layer_min,Mesh Workspace,Boundary layers,Minimum thickness,basic
+mesh.feature_angle,Mesh Workspace,Feature edges,Feature edge angle,basic
+case.raw_files,Case Setup,Manual dictionary edits,Generated files (preview and edit),advanced

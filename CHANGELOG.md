@@ -17,6 +17,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- UIX-37 (first part): `crates/app/options.csv` lists the options the app shows (id, panel,
+  section, label, `basic` or `advanced` flag; a row without a flag fails a test). The Mesh
+  Workspace settings are now in six collapsible sections (Parallel run, Mesh resolution,
+  snappyHexMesh stages, Rotor zone, Boundary layers, Feature edges) under a search box that finds
+  an option by name, shows only the sections that hold a match and says what it found. Case
+  Setup's manual dictionary editor (an advanced option) is hidden until "Show advanced options
+  (manual dictionary edits)" is on; it stays in view when edits are already saved. The other
+  panels are not yet in the list.
 - MIL-08 (GUI): the Study results section has a "Stability and control derivatives" part. Choose
   the swept parameter (alpha, beta or a control), the parameters that hold each case's alpha and
   beta, the reference alpha0 and beta0, and the body, stability or wind axes; press Compute
