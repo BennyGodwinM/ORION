@@ -97,10 +97,18 @@ accepts it (checked on a real OpenFOAM v2406 pitzDaily run, `--surface wing` aga
 the moment distribution, and it doubles the half-span integral to compare with
 `integrated_normal_force_n`, so a half-span model's export draws a "does not match" note.
 
+## Checked on a real wing (MIL-11)
+
+A finite NACA 0012 wing (chord 1 m, half-span 2 m, 5 degrees incidence, symmetry plane at the
+root, 111k cells, Re 1e6, simpleFoam kEpsilon with wall functions, OpenFOAM v2406) with a
+`forces` object on the `wing` patch: 20 spanwise strips along y sum to 39.2081 N of lift and
+5.3587 N of drag, which differ from the `forces` output (pressure plus viscous) by 1.1e-5 % and
+5.0e-6 % (limit 0.5 %). Without a `wallShearStress` field the pressure-only lift (39.2439 N)
+differs from the total lift by 0.09 %. Opt-in test:
+`ORION_REAL_WING_CASE=<case> cargo test -p post-processing --test real_surface_loads -- --ignored`.
+
 ## Not covered yet
 
-- A real wing: the sectional export has been checked on pitzDaily (2D, cut along x) only, not on
-  a 3D lifting wing (MIL-11's reference wing).
 - Strips are cut by face centre, not by clipping faces at strip edges.
 - `mach`, `cs`, `cm_roll`, `cm_yaw`.
 - Forces and coefficients are read at their latest rows; they match in time when both objects
