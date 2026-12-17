@@ -898,6 +898,39 @@ fn test_mil_06_import_evidence_checks_hashes_then_writes_the_case() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+/// MIL-14: `orion version-description FILES --out FILE` writes the six items; the listed hash is
+/// the delivered file's SHA-256 (exit 0); an unreadable file is exit 1 with the next action.
+#[test]
+fn test_mil_14_version_description_lists_the_delivered_hash() {
+    let dir = std::env::temp_dir().join(format!("orion-svd-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("orion-setup.msi");
+    std::fs::write(&file, b"abc").unwrap();
+    let out = dir.join("svd.md");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("version-description")
+        .arg(&file)
+        .arg("--out")
+        .arg(&out)
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("with 1 delivered files"));
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert!(text.contains("| orion-setup.msi | ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad |"), "{text}");
+    assert!(text.contains("## 5. Build environment"));
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("version-description")
+        .arg(dir.join("missing.msi"))
+        .arg("--out")
+        .arg(dir.join("x.md"))
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("Check the file names"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A finished case at angle of attack `alpha` (degrees) whose forceCoeffs object is in wind
 /// axes and whose last 60 samples hold `cl` and `cd`.
 fn polar_case(dir: &Path, alpha: f64, cl: f64, cd: f64) {
