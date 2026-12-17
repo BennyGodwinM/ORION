@@ -30,6 +30,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   airfoil study test below.
 
 ### Added
+- MSH-08: Mesh Workspace "Preview the base grid in the view". It shows the base grid the base
+  cell size will give (cells along X, Y and Z, total cells, achieved cell size and how far it is
+  below the setting, with a suggested size when it misses by more than 1 %), draws the grid
+  lines on the three faces of the domain at its lowest corner (every k-th line for a fine
+  grid), and lists each surface's cell size at its finest level. `meshing::preview` does the
+  work from the domain and base size alone, so a 10-million-cell base grid previews in
+  milliseconds (unit test: 215 x 215 x 215 = 9,938,375 cells, cell size within 1 %). MSH-08
+  stays In progress until it is timed on a real 10 M-cell case on Windows.
 - MSH-37, MSH-38: real OpenFOAM v2406 test of a convergence study
   (`crates/numerical-trust/tests/real_study_airfoil.rs`): a laminar NACA 0012 O-grid, ratio
   √2, three meshes made by the real `blockMesh` and solved by the real `simpleFoam` through
