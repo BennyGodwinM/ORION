@@ -17985,6 +17985,31 @@ fn test_uix_27_the_file_and_the_screen_hold_the_same_values() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// UIX-02 / UIX-18: the workflow bar says, in words, how each step stands: a new project shows
+/// all five not started, and the line follows the project (here: a solved setup is complete).
+#[test]
+fn test_uix_02_workflow_bar_shows_each_step_state_in_words() {
+    let (dir, file) = temp_state_file("uix02-bar");
+    let mut app = launch_with(&file);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    let out = frame(&ctx, &mut app, vec![]);
+    assert!(
+        painted(
+            &out,
+            "Workflow steps  ·  Geometry: not started  ·  Mesh: not started  ·  Case Setup: \
+             not started  ·  Run & Monitor: not started  ·  Post-Processing: not started"
+        ),
+        "{:?}",
+        text_list(&out)
+    );
+    app.case_setup.solved = true;
+    let out = frame(&ctx, &mut app, vec![]);
+    assert!(painted_containing(&out, "Case Setup: complete"));
+    force_stop_launch(app);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// UIX-28: the palette lists 50 commands, and the newer ones do their work: the theme commands
 /// change Settings > General and the settings file's values (and so the colours on the next
 /// frame), the toggles flip, the tab commands move along the workflow bar, and each command that

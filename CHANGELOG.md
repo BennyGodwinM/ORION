@@ -17,6 +17,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   probes output is held as one shared read instead of being copied for every frame. A test thins a
   5-million-point history once and then serves 120 frames from the cache. No frame rate was
   measured (no GPU here), and the surface averages (a point per write) are still rebuilt per frame.
+- UIX-13 (Passing): a test types 20 sample words a user would use ("open", "report", "repair",
+  "zoom fit", "dark", "import" and so on) into the command search and checks that the right
+  command is in the first 3 results each time. The search itself (Ctrl+Shift+P) was UIX-28.
+- UIX-02 and UIX-18 (In progress): the workflow bar has a second line that says, in words, how
+  each of the five steps stands: Geometry, Mesh, Case Setup, Run & Monitor and Post-Processing
+  are each "not started", "in progress", "complete" or "has errors" (never colour alone).
+  Geometry has errors when the imported surface has open edges; Mesh when its last stage failed;
+  Run when the solver failed (a stopped run stays in progress). `app::workflow_state` holds the
+  rule with a 10-condition test, and a window test checks the line. History & Trust has no
+  state. The tab names are the app's own, not the spec's Setup, Run and Results.
 - UIX-24 (In progress): an automated contrast scan. It paints the six workflow tabs (advanced
   options off and on) and nine dialogs (OpenFOAM settings, General settings, Shortcuts, All
   settings, Theme, the command palette, About, Layouts, New project) in each theme, reads every

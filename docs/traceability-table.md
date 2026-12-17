@@ -368,7 +368,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                                                              | Status      |
 |--------|-----|-----|------|-----------------------------------------------------------------------------|-------------|
 | UIX-01 | P0  | 9   | A    | Toolbar and tree icon audit                                                 | Not started |
-| UIX-02 | P0  | 9   | S    | 10 scripted project conditions                                              | Not started |
+| UIX-02 | P0  | 9   | S    | 10 scripted project conditions                                              | In progress |
 | UIX-03 | P0  | 4   | S    | UI control audit per family                                                 | Not started |
 | UIX-04 | P0  | 9   | A    | 100 marked hard options                                                     | Not started |
 | UIX-05 | P0  | 9   | S    | 10 sample search terms                                                      | Not started |
@@ -379,7 +379,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-10 | P1  | 9   | A    | Terminology audit                                                           | Not started |
 | UIX-11 | P0  | 3   | S    | History panel rollback                                                      | Passing     |
 | UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | In progress |
-| UIX-13 | P1  | 9   | S    | 20 sample command words                                                     | Not started |
+| UIX-13 | P1  | 9   | S    | 20 sample command words                                                     | Passing |
 | UIX-14 | P2  | 9   | A    | Technical writer review                                                     | Not started |
 | UIX-15 | P1  | 9   | S    | Keyboard-only pitzDaily run and 100-screen focus audit                      | Not started |
 | UIX-16 | P1  | 9   | S    | 20 main screens at 200 percent text scaling                                 | Not started |

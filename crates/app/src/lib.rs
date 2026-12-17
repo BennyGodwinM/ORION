@@ -44,6 +44,7 @@ pub mod widgets;
 pub mod window_close;
 pub mod window_min_size;
 pub mod window_placement;
+pub mod workflow_state;
 
 /// MIL-03: this build's identifier (the source commit, or `ORION_BUILD_ID` from the release
 /// pipeline; "unknown" when neither was available at build time).
