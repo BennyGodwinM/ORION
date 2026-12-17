@@ -1370,6 +1370,24 @@ impl PostProcessing {
     /// Rebuilds `view` from the current inputs. Called by every mutator that changes what the
     /// Populated state shows (load, colour field, cut plane, pick, field selection) — never
     /// from a plain redraw.
+    /// UIX-27: the colour map, the colour range mode and the contour level count the settings
+    /// ask for. The view is redrawn when a case is shown.
+    pub fn apply_view_settings(
+        &mut self,
+        map: theme::ColourMap,
+        mode: ColourRangeMode,
+        contour_levels: &str,
+    ) {
+        let changed = map != self.colour_map || mode != self.range_mode;
+        self.colour_map = map;
+        self.range_mode = mode;
+        self.contour_levels_text = contour_levels.to_string();
+        if changed && self.fields.is_some() {
+            self.mesh_dirty = true;
+            self.refresh_view();
+        }
+    }
+
     pub(crate) fn refresh_view(&mut self) {
         self.recompute_iso();
         self.recompute_volume();
