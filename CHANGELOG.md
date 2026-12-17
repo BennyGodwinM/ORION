@@ -17,6 +17,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MSH-25: the Mesh Workspace guidance asks for the chord and gives the leading-edge surface cell
+  size for icing and particle-tracking preparation (0.1 % of the chord), changing with the chord.
 - MSH-19 / MSH-23 / MSH-24: the Mesh Workspace's meshing guidance starts with the solver family
   chosen in Case Setup's Physics questions: each of the seven families (incompressible,
   compressible, hypersonic, multiphase, heat transfer, combustion, particles) gives its own

@@ -189,7 +189,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-22 | P0  | 4   | U    | Integral length scale input     | Passing     |
 | MSH-23 | P1  | 4   | U    | Dam break                       | Passing     |
 | MSH-24 | P1  | 4   | U    | Fluid and solid interface sizes | Passing     |
-| MSH-25 | P2  | 8b  | U    | Leading-edge size by chord      | Not started |
+| MSH-25 | P2  | 8b  | U    | Leading-edge size by chord      | Passing     |
 
 ### 3.5 Rotary Meshes (MSH-26 to MSH-30)
 
