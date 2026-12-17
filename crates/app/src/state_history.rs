@@ -206,6 +206,26 @@ fn sections(state: &ProjectState) -> Vec<(String, Section)> {
             None => "off".to_string(),
         },
     ));
+    // MSH-16: the adaptive refinement controls.
+    out.push(scalar(
+        "Adaptive refinement",
+        match &s.adaptive {
+            Some(a) => format!(
+                "field {} from {} to {}, every {} step(s), at most {} cells, {} buffer layer(s), \
+                 {} level(s), unrefine {}",
+                a.field,
+                a.lower,
+                a.upper,
+                a.refine_interval,
+                a.max_cells,
+                a.buffer_layers,
+                a.max_levels,
+                a.unrefine_below
+                    .map_or("off".to_string(), |l| format!("below {l}")),
+            ),
+            None => "off".to_string(),
+        },
+    ));
     // MSH-28 / MSH-29: each rotating AMI zone is its own named entry.
     for (i, a) in s.ami_zones.iter().enumerate() {
         let z = &a.zone;

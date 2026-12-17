@@ -346,6 +346,9 @@ pub struct MeshWorkspace {
     /// MSH-28 / MSH-29: the rotating AMI zones as typed, and the problem with them, if any.
     pub ami_fields: super::ami_fields::AmiFields,
     pub ami_error: Option<super::ami_fields::AmiProblem>,
+    /// MSH-16: the adaptive refinement fields as typed, and the problem with one, if any.
+    pub adaptive_fields: super::adaptive_fields::AdaptiveFields,
+    pub adaptive_error: Option<(usize, String)>,
     /// UX Baseline "Forms": the invalid field (index into `YPLUS_FIELDS`) and its message.
     pub yplus_error: Option<(usize, String)>,
     /// The field that takes focus next frame after a rejected Calculate.
@@ -424,6 +427,8 @@ impl Default for MeshWorkspace {
             rotor_focus: None,
             ami_fields: Default::default(),
             ami_error: None,
+            adaptive_fields: Default::default(),
+            adaptive_error: None,
             yplus_result: None,
             yplus_error: None,
             yplus_focus: None,
@@ -501,6 +506,11 @@ impl MeshWorkspace {
         settings.feature_angle_deg = self.mesh_settings.feature_angle_deg;
         settings.stages = self.mesh_settings.stages;
         settings.polyhedral = self.mesh_settings.polyhedral;
+        // MSH-16: an adaptive refinement field with a bad value is refused next to the field.
+        settings.adaptive = match self.adaptive_for_run() {
+            Ok(adaptive) => adaptive,
+            Err(()) => return false,
+        };
         // MSH-28: an AMI zone with a bad field is refused next to the field.
         settings.ami_zones = match self.ami_for_run() {
             Ok(zones) => zones,
@@ -1666,6 +1676,9 @@ impl MeshWorkspace {
         view.section(ui, PANEL, "Rotating zones (AMI)", |ui| {
             self.render_ami_zones(ui);
         });
+        view.section(ui, PANEL, "Adaptive refinement", |ui| {
+            self.render_adaptive(ui);
+        });
         view.section(ui, PANEL, "Boundary layers", |ui| {
             if self.mesh_settings.stages.add_layers {
                 self.render_boundary_layers(ui);
@@ -1690,6 +1703,7 @@ impl MeshWorkspace {
                 settings.stages = self.mesh_settings.stages;
                 settings.polyhedral = self.mesh_settings.polyhedral;
                 settings.ami_zones = self.ami_for_save();
+                settings.adaptive = self.adaptive_for_save();
                 settings.rotor_zone = self.rotor_for_save();
                 settings
             })
@@ -1709,6 +1723,11 @@ impl MeshWorkspace {
         self.rotor_error = None;
         self.ami_fields = super::ami_fields::AmiFields::from_zones(&settings.ami_zones);
         self.ami_error = None;
+        self.adaptive_fields = super::adaptive_fields::AdaptiveFields::from_settings(
+            settings.adaptive.as_ref().unwrap_or(&Default::default()),
+            settings.adaptive.is_some(),
+        );
+        self.adaptive_error = None;
     }
 
     /// TOR-02-u3UOhXx: the boundary-layer settings written for every wall patch — visible,
@@ -1745,6 +1764,7 @@ impl MeshWorkspace {
         self.render_stage_switches(ui);
         self.render_rotor_zone(ui);
         self.render_ami_zones(ui);
+        self.render_adaptive(ui);
     }
 
     /// The stage switches and the polyhedral switch (without the rotor zone).
@@ -1886,6 +1906,96 @@ impl MeshWorkspace {
                 self.rotor_focus = Some(index);
                 self.rotor_error = Some((index, message));
                 Err(())
+            }
+        }
+    }
+
+    /// The flux pairs adaptive refinement keeps (not typed in the panel).
+    fn adaptive_fluxes(&self) -> Vec<(String, String)> {
+        self.mesh_settings
+            .adaptive
+            .as_ref()
+            .map(|a| a.fluxes.clone())
+            .unwrap_or_else(|| meshing::adaptive::AdaptiveRefinement::default().fluxes)
+    }
+
+    /// MSH-16: the adaptive settings a mesh run uses, or `Err` with the problem shown beside its
+    /// field.
+    fn adaptive_for_run(&mut self) -> Result<Option<meshing::adaptive::AdaptiveRefinement>, ()> {
+        match self.adaptive_fields.parse(&self.adaptive_fluxes()) {
+            Ok(adaptive) => {
+                self.adaptive_error = None;
+                Ok(adaptive)
+            }
+            Err(problem) => {
+                self.adaptive_error = Some(problem);
+                Err(())
+            }
+        }
+    }
+
+    /// MSH-16: what a project save records: the fields as they stand if they parse, otherwise
+    /// the last good settings.
+    fn adaptive_for_save(&self) -> Option<meshing::adaptive::AdaptiveRefinement> {
+        match self.adaptive_fields.parse(&self.adaptive_fluxes()) {
+            Ok(adaptive) => adaptive,
+            Err(_) => self.mesh_settings.adaptive.clone(),
+        }
+    }
+
+    /// MSH-16: the adaptive refinement section: switch, fields (each labelled, with its problem
+    /// as text beside it) and the unrefine option.
+    pub fn render_adaptive(&mut self, ui: &mut egui::Ui) {
+        use super::adaptive_fields::{
+            ADAPTIVE_HEADING, ADAPTIVE_SWITCH_LABEL, FIELD_LABELS, UNREFINE_LABEL,
+        };
+        ui.separator();
+        ui.label(egui::RichText::new(ADAPTIVE_HEADING).strong());
+        let mut changed = ui
+            .checkbox(&mut self.adaptive_fields.enabled, ADAPTIVE_SWITCH_LABEL)
+            .changed();
+        if self.adaptive_fields.enabled {
+            for (i, caption) in FIELD_LABELS.iter().enumerate() {
+                if i == 7 && !self.adaptive_fields.unrefine {
+                    changed |= ui
+                        .checkbox(&mut self.adaptive_fields.unrefine, UNREFINE_LABEL)
+                        .changed();
+                    continue;
+                }
+                if i == 7 {
+                    changed |= ui
+                        .checkbox(&mut self.adaptive_fields.unrefine, UNREFINE_LABEL)
+                        .changed();
+                }
+                ui.horizontal(|ui| {
+                    let label = ui.label(*caption);
+                    changed |= ui
+                        .add(
+                            egui::TextEdit::singleline(&mut self.adaptive_fields.text[i])
+                                .desired_width(90.0),
+                        )
+                        .labelled_by(label.id)
+                        .changed();
+                    if let Some((bad, message)) = &self.adaptive_error {
+                        if *bad == i {
+                            ui.colored_label(ui.visuals().error_fg_color, message);
+                        }
+                    }
+                });
+            }
+            ui.weak(
+                "OpenFOAM can split every cell in one step, so ORION writes maxCells as one \
+                 eighth of the maximum cell count: the mesh then never has more cells than \
+                 the maximum. Not used together with rotating AMI zones.",
+            );
+        }
+        if changed {
+            match self.adaptive_fields.parse(&self.adaptive_fluxes()) {
+                Ok(adaptive) => {
+                    self.adaptive_error = None;
+                    self.mesh_settings.adaptive = adaptive;
+                }
+                Err(problem) => self.adaptive_error = Some(problem),
             }
         }
     }
@@ -3132,6 +3242,61 @@ pub(crate) mod tests {
         );
         // A bad field leaves the last good zones in what a save records.
         assert_eq!(screen.ami_for_save(), zones);
+    }
+
+    /// MSH-16: the adaptive refinement fields give the settings a save records and a restore puts
+    /// back; the section shows its fields once switched on; a bad field is named beside it and
+    /// refuses a run.
+    #[test]
+    fn test_msh_16_adaptive_fields_save_restore_render_and_refuse_a_bad_field() {
+        let mut screen = MeshWorkspace::default();
+        assert_eq!(screen.adaptive_for_run(), Ok(None));
+        assert_eq!(screen.adaptive_for_save(), None);
+
+        screen.adaptive_fields.enabled = true;
+        screen.adaptive_fields.text[4] = "50000".into();
+        screen.adaptive_fields.unrefine = true;
+        screen.adaptive_fields.text[7] = "0.01".into();
+        let settings = screen.adaptive_for_run().unwrap().unwrap();
+        assert_eq!(settings.max_cells, 50_000);
+        assert_eq!(settings.unrefine_below, Some(0.01));
+        assert_eq!(screen.adaptive_for_save(), Some(settings.clone()));
+
+        let mut reopened = MeshWorkspace::default();
+        reopened.restore_settings(&meshing::case_writer::MeshSettings {
+            adaptive: Some(settings.clone()),
+            ..Default::default()
+        });
+        assert!(reopened.adaptive_fields.enabled);
+        assert_eq!(reopened.adaptive_for_save(), Some(settings.clone()));
+
+        let ctx = egui::Context::default();
+        let mut texts = Vec::new();
+        let output = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| screen.render_adaptive(ui));
+        });
+        for clipped in &output.shapes {
+            if let egui::Shape::Text(t) = &clipped.shape {
+                texts.push(t.galley.text().to_string());
+            }
+        }
+        for want in [
+            "Adaptive refinement",
+            "Maximum cell count",
+            "Buffer layers",
+            "Unrefine below",
+        ] {
+            assert!(texts.iter().any(|t| t == want), "{want}: {texts:?}");
+        }
+
+        screen.mesh_settings.adaptive = Some(settings.clone());
+        screen.adaptive_fields.text[4] = "many".into();
+        assert_eq!(screen.adaptive_for_run(), Err(()));
+        let (index, message) = screen.adaptive_error.clone().unwrap();
+        assert_eq!(index, 4);
+        assert!(message.contains("maximum cell count"), "{message}");
+        // A bad field leaves the last good settings in what a save records.
+        assert_eq!(screen.adaptive_for_save(), Some(settings));
     }
 
     /// MSH-25: the leading-edge cell size in the panel follows the typed chord.

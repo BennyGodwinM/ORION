@@ -220,6 +220,10 @@ fn populated_project_state() -> ProjectState {
     });
     // MSH-28 / MSH-29: a rotating AMI zone (the `rotor_zone` above is the steady MRF one; the
     // two never run together, which only the case writer checks).
+    settings.adaptive = Some(meshing::adaptive::AdaptiveRefinement {
+        unrefine_below: Some(0.01),
+        ..Default::default()
+    });
     settings.ami_zones = vec![meshing::ami::AmiZone {
         zone: meshing::rotor_zone::RotorZone {
             name: "rotor2".to_string(),

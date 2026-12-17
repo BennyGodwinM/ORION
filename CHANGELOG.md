@@ -17,6 +17,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MSH-16: an "Adaptive refinement" section in the Mesh Workspace sets `dynamicRefineFvMesh`
+  for the solver run: the refinement field and its lower and upper level, the refine interval,
+  the maximum cell count, the buffer layers, the most refinement levels and an unrefine option
+  (with its level). Found on real OpenFOAM v2406: OpenFOAM only stops refining once the mesh
+  already has `maxCells` cells, and one step can split every cell into 8 (a limit of 3000 on a
+  100-cell mesh reached 6400 cells), so ORION writes `maxCells` as one eighth of the maximum cell
+  count you set. In a 1000-step run that refines everywhere the mesh then never went above the
+  limit (opt-in `real_adaptive` tests), and with the unrefine option on and nothing to refine,
+  6400 cells fell to 100. Cannot be used together with rotating AMI zones (both write
+  `constant/dynamicMeshDict`). Saved in the project and recorded in the change history.
 - MSH-28 / MSH-29: rotating zones with a sliding (AMI) interface for true transient rotor-stator
   runs. The Mesh Workspace has a "Rotating zones (AMI)" section: add up to 8 cylinders, each
   with its own origin, axis, radius, extent, rotation rate (rpm or rad/s, negative turns the
