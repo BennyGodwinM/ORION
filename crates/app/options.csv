@@ -86,3 +86,12 @@ study.droplet_flow,Study,Droplet tracking,Droplet flow speed and pressure,basic
 study.droplet_window,Study,Droplet tracking,Droplet release window,basic
 study.droplet_tracking,Study,Droplet tracking,Droplet time step and release velocity,advanced
 study.droplet_write,Study,Droplet tracking,Write droplet files,basic
+case.scheme_preset,Case Setup,Numerics,Scheme preset,basic
+case.custom_schemes,Case Setup,Numerics,Custom scheme entries,advanced
+case.fo_forces,Case Setup,Function objects,Forces and force coefficients,basic
+case.fo_probes,Case Setup,Function objects,Probes,basic
+case.fo_residuals,Case Setup,Function objects,Residuals,basic
+case.fo_field_average,Case Setup,Function objects,Field averaging,advanced
+case.fo_surface_sampling,Case Setup,Function objects,Surface sampling,advanced
+case.fo_field_min_max,Case Setup,Function objects,Field minimum and maximum,advanced
+case.fo_surface_averages,Case Setup,Function objects,Surface averages,advanced
