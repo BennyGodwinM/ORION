@@ -224,7 +224,7 @@ mod tests {
         );
         let mesh = PolyMesh {
             cell_centers: centers,
-            cell_neighbours: neighbours,
+            cell_neighbours: crate::compact_mesh::CellAdjacency::from_lists(&neighbours),
             ..Default::default()
         };
         (mesh, fields)

@@ -1,6 +1,7 @@
 pub mod axis_systems;
 pub mod case_loader;
 pub mod clip;
+pub mod compact_mesh;
 pub mod contours;
 pub mod cut_plane;
 pub mod derived_fields;
