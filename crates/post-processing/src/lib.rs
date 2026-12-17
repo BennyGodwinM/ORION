@@ -17,6 +17,7 @@ pub mod report;
 pub mod run_compare;
 pub mod slice;
 pub mod spectrum;
+pub mod streamlines;
 pub mod surface_loads;
 pub mod surface_pressure;
 pub mod vector_glyphs;
