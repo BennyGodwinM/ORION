@@ -551,7 +551,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | Not started |
 | MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | In progress |
 | MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Not started |
-| MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Not started |
+| MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Passing     |
 | MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | Not started |
 | MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | Passing     |
 | MIL-12 | P1  | 6   | U    | Exported study table                               | Not started |

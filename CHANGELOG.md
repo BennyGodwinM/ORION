@@ -17,6 +17,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MIL-09: the Force Breakdown reports forces and moments in body, stability or wind axes (an
+  Axis system choice with the angle of attack and sideslip); the table names the axis system, the
+  reference area and length and the moment point. A known vector at alpha 10 and beta 5 degrees
+  matches a hand calculation to 1e-9.
 - MSH-26 / MSH-27: the Mesh Workspace's stage settings have a "Rotating zone (MRF)" section: name,
   origin, axis, radius and extent in the project unit, the rotation rate in rpm or rad/s, and the
   patches that do not rotate. A bad field is named in text beside it and takes focus when Mesh is

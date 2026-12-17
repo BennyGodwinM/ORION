@@ -15,6 +15,7 @@ use crate::viewport::MeshViewport;
 use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::skippable::add_enabled_skippable;
 use geometry::mesh::TriangleMesh;
+use post_processing::axis_systems::AxisSystem;
 use post_processing::case_loader::{self, CaseLoadError, LoadedCase};
 use post_processing::clip::{self, Clip};
 use post_processing::contours::{
@@ -389,6 +390,13 @@ pub struct ForceFrameInputs {
     pub error: Option<String>,
     /// The applied choice: moments about this centre, with these axes.
     pub chosen: Option<([f64; 3], ForceAxes)>,
+    /// MIL-09: the axis system the forces and moments are written in, with the angle of attack
+    /// and sideslip (degrees, as typed) the stability and wind axes need.
+    pub system: AxisSystem,
+    pub alpha: String,
+    pub beta: String,
+    /// The applied axis system and its angles.
+    pub chosen_system: Option<(AxisSystem, f64, f64)>,
 }
 
 impl ForceFrameInputs {
@@ -406,6 +414,28 @@ impl ForceFrameInputs {
         self.lift = text(axes.lift);
         self.error = None;
         self.chosen = None;
+        self.system = AxisSystem::Body;
+        self.alpha = "0".into();
+        self.beta = "0".into();
+        self.chosen_system = None;
+    }
+
+    /// MIL-09: the typed axis system with its angles (0 for the body axes, which ignore
+    /// them), or the problem with its fix.
+    pub fn parsed_system(&self) -> Result<(AxisSystem, f64, f64), String> {
+        if !self.system.uses_angles() {
+            return Ok((self.system, 0.0, 0.0));
+        }
+        let alpha = parse_finite(&self.alpha, "angle of attack alpha")?;
+        let beta = parse_finite(&self.beta, "sideslip beta")?;
+        for (value, name) in [(alpha, "angle of attack alpha"), (beta, "sideslip beta")] {
+            if value.abs() > 180.0 {
+                return Err(format!(
+                    "The {name} is {value} degrees. Enter an angle between -180 and 180 degrees."
+                ));
+            }
+        }
+        Ok((self.system, alpha, beta))
     }
 
     /// The typed centre and axes, or the first problem with its fix.
@@ -430,6 +460,9 @@ impl ForceFrameInputs {
 pub const FORCE_FRAME_CENTRE_LABEL: &str = "Moment centre (x, y, z) m";
 pub const FORCE_FRAME_DRAG_LABEL: &str = "Drag direction (x, y, z)";
 pub const FORCE_FRAME_LIFT_LABEL: &str = "Lift direction (x, y, z)";
+pub const FORCE_FRAME_SYSTEM_LABEL: &str = "Axis system";
+pub const FORCE_FRAME_ALPHA_LABEL: &str = "Angle of attack alpha (deg)";
+pub const FORCE_FRAME_BETA_LABEL: &str = "Sideslip beta (deg)";
 pub const FORCE_FRAME_APPLY_LABEL: &str = "Apply centre and axes";
 pub const FORCE_FRAME_RESET_LABEL: &str = "Use Case Setup values";
 
@@ -4782,13 +4815,16 @@ impl PostProcessing {
                 Some(ForceBreakdownState::Ready(breakdown)) => {
                     let (a, r) = Self::render_force_frame(ui, frame);
                     (apply, reset) = (a, r);
-                    match frame.chosen {
-                        Some((centre, axes)) => {
-                            let shown = breakdown.in_frame(centre, Some(axes));
-                            Self::render_force_table(ui, &shown, Some(breakdown.moment_centre));
-                        }
-                        None => Self::render_force_table(ui, breakdown, None),
-                    }
+                    let (framed, case_centre) = match frame.chosen {
+                        Some((centre, axes)) => (
+                            breakdown.in_frame(centre, Some(axes)),
+                            Some(breakdown.moment_centre),
+                        ),
+                        None => (breakdown.clone(), None),
+                    };
+                    let system = frame.chosen_system.unwrap_or((AxisSystem::Body, 0.0, 0.0));
+                    let shown = framed.in_axis_system(system.0, system.1, system.2);
+                    Self::render_force_table(ui, &shown, &framed, case_centre, system);
                 }
             });
         if apply {
@@ -4805,12 +4841,13 @@ impl PostProcessing {
     /// PST-08: applies the typed moment centre and axes to the Force Breakdown, or shows the
     /// first problem next to the inputs (the shown values stay as they were).
     pub fn apply_force_frame(&mut self) {
-        match self.force_frame.parsed() {
-            Ok(choice) => {
+        match (self.force_frame.parsed(), self.force_frame.parsed_system()) {
+            (Ok(choice), Ok(system)) => {
                 self.force_frame.chosen = Some(choice);
+                self.force_frame.chosen_system = Some(system);
                 self.force_frame.error = None;
             }
-            Err(e) => self.force_frame.error = Some(e),
+            (Err(e), _) | (_, Err(e)) => self.force_frame.error = Some(e),
         }
     }
 
@@ -4834,6 +4871,36 @@ impl PostProcessing {
                 ui.end_row();
             }
         });
+        egui::Grid::new("force_frame_system").show(ui, |ui| {
+            let l = ui.label(FORCE_FRAME_SYSTEM_LABEL);
+            egui::ComboBox::from_id_source("force_frame_system_choice")
+                .selected_text(frame.system.label())
+                .show_ui(ui, |ui| {
+                    for system in AxisSystem::ALL {
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut frame.system,
+                            system,
+                            system.label(),
+                        );
+                    }
+                })
+                .response
+                .labelled_by(l.id);
+            ui.end_row();
+            if frame.system.uses_angles() {
+                for (label, value) in [
+                    (FORCE_FRAME_ALPHA_LABEL, &mut frame.alpha),
+                    (FORCE_FRAME_BETA_LABEL, &mut frame.beta),
+                ] {
+                    let l = ui.label(label);
+                    ui.add(egui::TextEdit::singleline(value).desired_width(70.0))
+                        .labelled_by(l.id)
+                        .on_hover_text(label);
+                    ui.end_row();
+                }
+            }
+        });
         let mut clicked = (false, false);
         ui.horizontal(|ui| {
             clicked.0 = ui.button(FORCE_FRAME_APPLY_LABEL).clicked();
@@ -4846,15 +4913,20 @@ impl PostProcessing {
     }
 
     /// `case_centre` is the Case Setup centre when the user chose another one (PST-08).
+    /// `breakdown` is what the first table shows (in the chosen axis system, MIL-09);
+    /// `framed` is the same before the axis system was applied, which the case-axes table needs.
     fn render_force_table(
         ui: &mut egui::Ui,
         breakdown: &ForceBreakdown,
+        framed: &ForceBreakdown,
         case_centre: Option<[f64; 3]>,
+        system: (AxisSystem, f64, f64),
     ) {
         ui.label(match case_centre {
             Some(case) => chosen_centre_caption(breakdown.moment_centre, case),
             None => moment_centre_caption(breakdown.moment_centre),
         });
+        ui.label(axis_system_caption(system, breakdown.references));
         ui.label(breakdown.units.note());
         let force_quantity = format!("Force ({})", breakdown.units.force_unit());
         let moment_quantity = format!("Moment ({})", breakdown.units.moment_unit());
@@ -4890,7 +4962,7 @@ impl PostProcessing {
                         }
                     });
             });
-        Self::render_axis_table(ui, breakdown);
+        Self::render_axis_table(ui, framed);
     }
 
     /// TOR-05-iCIHWPF: "Along the case axes" — each patch and the Total with its Drag (F·d̂),
@@ -4954,6 +5026,36 @@ pub fn moment_centre_caption(centre: [f64; 3]) -> String {
         "Moments about the moment centre set in Case Setup ({cx}, {cy}, {cz}) m (CofR of the \
          forces function objects in system/controlDict)."
     )
+}
+
+/// MIL-09: the line stating the axis system the forces and moments are written in, and the
+/// reference area and length of the coefficients (the moment point is named by the line above).
+pub fn axis_system_caption(
+    (system, alpha, beta): (AxisSystem, f64, f64),
+    references: Option<post_processing::forces_reader::ForceReferences>,
+) -> String {
+    let axes = match system {
+        AxisSystem::Body => "Forces and moments in body axes (the case's own x, y, z).".to_string(),
+        AxisSystem::Stability => format!(
+            "Forces and moments in stability axes: the case's x, y, z turned about y by the \
+             angle of attack alpha = {} deg.",
+            format_significant(alpha)
+        ),
+        AxisSystem::Wind => format!(
+            "Forces and moments in wind axes: x along the freestream for alpha = {} deg and \
+             sideslip beta = {} deg (body axes turned about y by alpha, then about z by beta).",
+            format_significant(alpha),
+            format_significant(beta)
+        ),
+    };
+    match references {
+        Some(r) => format!(
+            "{axes} Reference area {} m\u{b2}, reference length {} m.",
+            format_significant(r.area_m2),
+            format_significant(r.length_m)
+        ),
+        None => format!("{axes} The case sets no reference area or length (forceCoeffs1)."),
+    }
 }
 
 /// PST-08: the caption when the user chose the centre, naming the Case Setup one too.

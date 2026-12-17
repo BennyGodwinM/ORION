@@ -5674,6 +5674,72 @@ fn test_pst_08_choose_moment_centre_and_axes_in_force_breakdown() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MIL-09 — Given the converged "wing"/"fuselage" run, When the user picks Wind axes with alpha 10
+/// and beta 5 degrees and clicks "Apply centre and axes", Then the table names the axis system,
+/// the reference area and length, and shows the Total force turned into wind axes (hand
+/// calculation of x_w = x_s cos b + y_s sin b with x_s = x cos a + z sin a); an angle out of range
+/// is refused with its fix next to the inputs.
+#[test]
+fn test_mil_09_choose_axis_system_in_force_breakdown() {
+    use crate::screens::post_processing::{
+        axis_system_caption, format_significant, FORCE_FRAME_APPLY_LABEL,
+    };
+    use post_processing::axis_systems::AxisSystem;
+    use post_processing::forces_reader::ForceBreakdownState;
+    let (dir, _case_dir, mut app, ctx) =
+        s05_force_case("mil09", ForcesLayout::Nested, ForcesLayout::Flat);
+    let output = open_force_breakdown(&ctx, &mut app, &[FORCE_FRAME_APPLY_LABEL]);
+    let Some(ForceBreakdownState::Ready(case)) = app.post_processing.forces.clone() else {
+        panic!("force breakdown not ready");
+    };
+    let body = axis_system_caption((AxisSystem::Body, 0.0, 0.0), case.references);
+    assert!(painted(&output, &body), "body axes are named by default");
+
+    let frame = &mut app.post_processing.force_frame;
+    frame.system = AxisSystem::Wind;
+    frame.alpha = "10".into();
+    frame.beta = "5".into();
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[FORCE_FRAME_APPLY_LABEL]);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        FORCE_FRAME_APPLY_LABEL,
+    );
+    let caption = axis_system_caption((AxisSystem::Wind, 10.0, 5.0), case.references);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[caption.as_str()]);
+    assert!(caption.contains("wind axes") && caption.contains("alpha = 10 deg"));
+    let total = case.rows.last().unwrap();
+    let f = total.force.total();
+    let (a, b) = (10f64.to_radians(), 5f64.to_radians());
+    let x_s = f[0] * a.cos() + f[2] * a.sin();
+    let x_w = x_s * b.cos() + f[1] * b.sin();
+    assert!(
+        painted(&output, &format_significant(x_w)),
+        "wind x force {x_w} not painted"
+    );
+
+    app.post_processing.force_frame.alpha = "200".into();
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        FORCE_FRAME_APPLY_LABEL,
+    );
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[FORCE_FRAME_APPLY_LABEL]);
+    let error = app
+        .post_processing
+        .force_frame
+        .error
+        .clone()
+        .expect("refused");
+    assert!(error.contains("between -180 and 180"), "{error}");
+    assert!(painted(&output, &error));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Issue #175: waits on a real solve by its progress, not by the clock. A loaded machine solves
 /// slowly, never wrongly, so no total time is bounded: the watch fails only when the run has shown
 /// no sign of life — no new solver iteration (residual sample) and no change of stage — for

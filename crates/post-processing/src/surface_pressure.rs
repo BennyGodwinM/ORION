@@ -159,6 +159,7 @@ mod tests {
             moment_centre: [0.0; 3],
             units: ForceUnits::ScaledByRhoInf(1.2),
             axes: None,
+            references: None,
         };
         let rows = compare(&ours, &breakdown);
         assert_eq!(rows.len(), 1);
