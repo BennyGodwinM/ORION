@@ -113,3 +113,11 @@ One bend geometry (r/D 1.5) and one Reynolds number were checked; the handbooks 
 themselves by 9 percent, and the straight pipe the loss is measured against is a uniform inlet that is
 not fully developed at 20 D, which is the same in both cases. Not done: other radii, compressible
 flow, and the GUI.
+
+## In the app
+
+The Study panel's Pipe flow section does the same without the command line: pick the shape (straight
+pipe or 90 degree bend), the fluid and the flow, read the prediction, write the case into a new or empty
+folder, run `blockMesh` and `simpleFoam` there, then press Read flow balance on the solved folder. A bend
+needs a flow rate and turbulent flow. The folder must be new, empty or an earlier pipe case (it has
+`pipe-template.json`); the project's own case is refused.

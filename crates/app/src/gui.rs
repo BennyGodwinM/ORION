@@ -822,6 +822,8 @@ struct OrionApp {
     study_results: crate::screens::study_results::StudyResultsView,
     /// ADV-32 / FAA-11: the Droplet tracking section under the Study results.
     droplets: crate::screens::droplet_tracking::DropletForm,
+    /// ADV-36 / ADV-37 / ADV-38: the Pipe flow section under the Droplet tracking section.
+    pipe_flow: crate::screens::pipe_flow::PipeForm,
     /// Set when the switch confirmation is cancelled: the restored banner's action takes focus.
     refocus_project_banner: bool,
     /// Issue #57: the last Undo/Redo refusal put in `project_banner`, so the next successful
@@ -1455,6 +1457,7 @@ impl OrionApp {
             study_run: None,
             study_results: Default::default(),
             droplets: Default::default(),
+            pipe_flow: Default::default(),
             switch_confirm_banner: None,
             refocus_project_banner: false,
             undo_refusal: None,
@@ -5162,6 +5165,21 @@ impl OrionApp {
         if std::mem::take(&mut self.droplets.choose_request) {
             if let Some(dir) = (self.map_source_dialog)() {
                 self.droplets.target = dir.to_string_lossy().into_owned(); // path-ok: the target folder field holds the path the user picked, not a message
+            }
+        }
+        // ADV-36 / ADV-37 / ADV-38: Pipe flow writes a pipe or bend case and reads its flow balance.
+        ui.add_space(8.0);
+        if self.pipe_flow.render(ui, &self.mesh.case_dir, &options) {
+            tracing::info!("pipe case written");
+        }
+        if let Some(solved) = self.pipe_flow.choose_request.take() {
+            if let Some(dir) = (self.map_source_dialog)() {
+                let text = dir.to_string_lossy().into_owned(); // path-ok: the folder field holds the path the user picked, not a message
+                if solved {
+                    self.pipe_flow.balance_target = text;
+                } else {
+                    self.pipe_flow.target = text;
+                }
             }
         }
     }

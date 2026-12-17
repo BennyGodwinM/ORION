@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-36 / ADV-37 / ADV-38: the Study panel has a Pipe flow section (`crates/app/src/screens/pipe_flow.rs`):
+  straight pipe or 90 degree bend, water, air, own or power-law fluid, diameter, length or bend radius,
+  roughness, and a flow rate or pressure drop. It shows the Reynolds number, regime, Moody friction factor
+  and mesh before anything is written, writes the same case `orion pipe-case` / `orion bend-case` write
+  into a new or empty folder (never the project's own case), and Read flow balance shows the mass flow of
+  each patch, the balance error and the pressure drop and loss coefficient between two patches
+  (`orion flow-balance`). Status of the three rows is unchanged.
 - ADV-37 (Passing, command line only): `orion bend-case ...` writes a 90 degree pipe bend (O-grid `blockMesh`,
   `case_writer::pipe_bend`); on real OpenFOAM v2406 water at Re 100000, r/D 1.5, gives a bend loss
   coefficient 0.237 (with the bend's friction) against the handbook 0.225 (Rennels), 0.245 (Miller) and
