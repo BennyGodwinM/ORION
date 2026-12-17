@@ -30,7 +30,7 @@ const PITCH: [&str; 2] = ["CmPitch", "Cm"];
 const YAW: &str = "CmYaw";
 
 /// Where the sweep and the reference angles come from.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DerivativeRequest {
     /// The swept parameter (`alpha`, `beta`, or a control surface's name).
     pub sweep: String,

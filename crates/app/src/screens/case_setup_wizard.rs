@@ -187,6 +187,7 @@ pub const PROBES_LABEL: &str = "Probes (p and U at points, every iteration)";
 pub const RESIDUALS_LABEL: &str = "Residuals (written every iteration)";
 pub const FIELD_AVERAGE_LABEL: &str = "Field averaging (mean U and p)";
 pub const SURFACE_SAMPLING_LABEL: &str = "Surface sampling (p and U on Wall patches, VTK)";
+pub const FIELD_MIN_MAX_LABEL: &str = "Field minimum and maximum (plotted while running)";
 
 /// A direction as the Review step and the pitch read-out show it: `(1, 0, 0)` — components at
 /// full precision, with a negative zero shown as `0`.
@@ -1113,6 +1114,12 @@ impl CaseSetupWizard {
                 SURFACE_SAMPLING_LABEL,
             )
             .changed();
+        changed |= ui
+            .checkbox(
+                &mut self.wizard.function_objects.field_min_max,
+                FIELD_MIN_MAX_LABEL,
+            )
+            .changed();
         if let Some(error) = self
             .visible_error(errors, &ErrorLocation::FunctionObjects, true)
             .map(str::to_string)
@@ -1145,6 +1152,9 @@ impl CaseSetupWizard {
         }
         if f.surface_sampling {
             picked.push("surface sampling".to_string());
+        }
+        if f.field_min_max {
+            picked.push("field minimum and maximum".to_string());
         }
         if picked.is_empty() {
             "Function objects: none".to_string()
@@ -3401,6 +3411,7 @@ mod tests {
             RESIDUALS_LABEL,
             FIELD_AVERAGE_LABEL,
             SURFACE_SAMPLING_LABEL,
+            FIELD_MIN_MAX_LABEL,
         ] {
             assert!(texts.contains(&label.to_string()), "{label}: {texts:?}");
         }
@@ -3425,13 +3436,14 @@ mod tests {
         h.click_text(RESIDUALS_LABEL);
         h.click_text(FIELD_AVERAGE_LABEL);
         h.click_text(SURFACE_SAMPLING_LABEL);
+        h.click_text(FIELD_MIN_MAX_LABEL);
         h.click_text("Next");
         let output = h.click_text("Next");
         assert_eq!(h.wizard.current_step(), WizardStep::Review);
         assert!(
             text_list(&output).contains(
                 &"Function objects: probes (2 points), residuals, field averaging, surface \
-                  sampling"
+                  sampling, field minimum and maximum"
                     .to_string()
             ),
             "{:?}",
@@ -3448,6 +3460,7 @@ mod tests {
             "type            fieldAverage;",
             "type            surfaces;",
             "patches (wing);",
+            "type            fieldMinMax;",
         ] {
             assert!(control.contains(line), "{line} missing: {control}");
         }

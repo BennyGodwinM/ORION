@@ -3137,8 +3137,10 @@ pub const NO_RUN_WARNINGS_TEXT: &str = "No warnings.";
 /// MON-07: the text shown in place of an empty plot, and the cell count's label.
 pub const CONTINUITY_EMPTY_TEXT: &str =
     "No continuity errors yet. The solver prints them every step once it is running.";
-pub const FIELD_RANGE_EMPTY_TEXT: &str = "No field minimum or maximum yet. The solver prints them \
-     only for a field it had to bound (such as k or epsilon).";
+pub const FIELD_RANGE_EMPTY_TEXT: &str =
+    "No field minimum or maximum yet. Check \"Field minimum and maximum\" in Case \
+     Setup's function objects to plot every field; otherwise the solver prints them only for a \
+     field it had to bound (such as k or epsilon).";
 pub const CELL_COUNT_LABEL: &str = "Mesh cells";
 
 /// MON-22: what is wrong with a typed Courant warning limit; `None` when valid.
