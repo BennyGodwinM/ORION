@@ -184,6 +184,23 @@ impl MeasuredTable {
             .position(|c| c.eq_ignore_ascii_case(name.trim()))
     }
 
+    /// MIL-12 / NUM-12: the comparison error `CFD - measured` of the coefficient `coefficient`
+    /// at parameter value `x_value`, when the file has columns named after both `x_param` and
+    /// the coefficient and `x_value` lies in the measured range (the measured value is
+    /// interpolated, never extrapolated). `None` otherwise.
+    pub fn comparison_error(
+        &self,
+        x_param: &str,
+        coefficient: &str,
+        x_value: f64,
+        cfd: f64,
+    ) -> Option<f64> {
+        let (xi, yi) = (self.column(x_param)?, self.column(coefficient)?);
+        let mut points: Vec<[f64; 2]> = self.rows.iter().map(|r| [r[xi], r[yi]]).collect();
+        points.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        interpolate(&points, x_value).map(|m| cfd - m)
+    }
+
     /// The measured `(x, y)` points for the plotted parameter `x` and coefficient `y`, in the
     /// file's order. The error says which column is missing and how to fix it.
     pub fn points(&self, x: &str, y: &str) -> Result<Vec<[f64; 2]>, String> {
