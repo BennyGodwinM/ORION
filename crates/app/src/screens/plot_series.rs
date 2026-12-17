@@ -516,6 +516,42 @@ mod tests {
         assert_eq!(empty.thinned(), 1);
     }
 
+    /// MON-10.1: the CPU side of a frame (build the plot from the cached thinned line, lay it
+    /// out and tessellate it, as the painter does) of a 5-million-point history. No GPU is
+    /// involved here, so this is not the 60 frames per second check itself; it shows the
+    /// share of a 16.7 ms frame that ORION's own work takes.
+    #[test]
+    fn test_mon_10_frame_of_a_5_million_point_history_is_cheap() {
+        let points: Vec<[f64; 2]> = (0..5_000_000)
+            .map(|i| [i as f64, ((i % 1000) as f64 * 0.37).sin()])
+            .collect();
+        let mut cache = DecimationCache::default();
+        let ctx = egui::Context::default();
+        let mut frame = || {
+            let output = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let line = cache.line("Cd", 0, series_mark(&points), || points.clone());
+                    egui_plot::Plot::new("mon10_frame").show(ui, |plot_ui| {
+                        plot_ui.line(egui_plot::Line::new(egui_plot::PlotPoints::from(line)));
+                    });
+                });
+            });
+            let _ = ctx.tessellate(output.shapes, output.pixels_per_point);
+        };
+        frame(); // thins the history
+        frame();
+        let started = std::time::Instant::now();
+        for _ in 0..120 {
+            frame();
+        }
+        let per_frame = started.elapsed() / 120;
+        eprintln!("MON-10.1: {per_frame:?} per frame (CPU) over a 5,000,000-point history");
+        assert_eq!(cache.thinned(), 1);
+        if !cfg!(debug_assertions) {
+            assert!(per_frame.as_secs_f64() < 0.0167, "{per_frame:?}");
+        }
+    }
+
     #[test]
     fn test_mon_02_log_axis_labels_whole_decades_only() {
         assert_eq!(log_tick_label(-3.0), "1e-3");
