@@ -17,6 +17,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MSH-42: statistical convergence of a transient or LES run's coefficients: the running mean,
+  the standard error and the effective sample size from the autocorrelation (Geyer's initial
+  positive sequence). Time averages and spectrum on Run & Monitoring now also show each
+  coefficient's standard error, its 95 % interval (two standard errors) and the number of
+  independent samples. A synthetic AR(1) signal's true mean is inside the 95 % interval in at
+  least 950 of 1,000 trials; one standard error alone holds about two trials in three.
 - PHY-11 / PHY-12: Help Me Choose under the Physics questions: five questions (flow speed,
   geometry, steady or unsteady, what to learn, compute available) give a recommended physics
   type, time treatment and turbulence approach with a reason for each; Accept fills the Physics

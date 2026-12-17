@@ -221,7 +221,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-39 | P0  | 6   | V    | Roache grid convergence data set     | In progress |
 | MSH-40 | P0  | 6   | U    | Roache grid convergence data set     | Passing     |
 | MSH-41 | P0  | 5   | U    | Skewed test mesh and motorBike mesh  | In progress |
-| MSH-42 | P1  | 6   | P    | Synthetic noisy signal, 1,000 trials | Not started |
+| MSH-42 | P1  | 6   | P    | Synthetic noisy signal, 1,000 trials | Passing |
 | MSH-43 | P0  | 6   | U    | Tolerance flip test                  | Passing     |
 | MSH-44 | P1  | 6   | S    | Project reopen with study            | In progress |
 
