@@ -185,3 +185,75 @@ fn real_adv_37_pipe_balances_mass_and_gives_the_pressure_drop() {
         std::fs::remove_dir_all(&dir).ok();
     }
 }
+
+/// ADV-37 on the real solver: the loss of a 90 degree bend (r/D = 1.5, water, Re 100000) is the
+/// total pressure drop of the bend case less that of the straight pipe of the same centre-line
+/// length, over the dynamic head of the bulk velocity, plus the friction of the bend's own length;
+/// it must be within 10 percent of the Rennels, Miller and Ito handbook coefficients.
+#[test]
+#[ignore = "needs OpenFOAM v2406"]
+fn real_adv_37_90_degree_bend_loss_coefficient() {
+    use case_writer::pipe_bend::{write_bend_case, BendSpec};
+    use post_processing::flow_balance::{flow_balance, pressure_loss};
+    let d = 0.05;
+    let fluid = Fluid::water_20c();
+    let u = 1e5 * fluid.viscosity_pa_s / (fluid.density_kg_m3 * d);
+    let bend = BendSpec {
+        pipe: PipeSpec {
+            diameter_m: d,
+            length_m: 1.0,
+            roughness_m: 0.0,
+            fluid: fluid.clone(),
+            drive: PipeDrive::FlowRate(u * std::f64::consts::PI * d * d / 4.0),
+        },
+        bend_radius_m: 1.5 * d,
+        inlet_length_m: 1.0,
+        outlet_length_m: 1.0,
+    };
+    let root = std::env::temp_dir().join(format!("orion-adv37-bend-{}", std::process::id()));
+    std::fs::remove_dir_all(&root).ok();
+    let density = fluid.density_kg_m3;
+    let solve = |dir: &Path| {
+        if !dir.join("constant/polyMesh/points").is_file() {
+            run(dir, "blockMesh");
+        }
+        let log = run(dir, "simpleFoam");
+        let balance = flow_balance(dir, density).expect("flow balance");
+        let loss = pressure_loss(dir, &balance, "inlet", "outlet", density, true).expect("loss");
+        (balance, loss, log.contains("SIMPLE solution converged"))
+    };
+    let bend_dir = root.join("bend");
+    write_bend_case(&bend_dir, &bend).expect("bend case");
+    run(&bend_dir, "blockMesh");
+    let check = run(&bend_dir, "checkMesh");
+    assert!(
+        check.contains("Mesh OK"),
+        "{}",
+        &check[check.len().saturating_sub(1500)..]
+    );
+    let (balance, bend_loss, bend_converged) = solve(&bend_dir);
+    let straight_dir = root.join("straight");
+    write_pipe_case(&straight_dir, &bend.straight_equivalent()).expect("straight case");
+    let (_, straight_loss, straight_converged) = solve(&straight_dir);
+    let dynamic = 0.5 * density * u * u;
+    let k = (bend_loss.total_drop_pa - straight_loss.total_drop_pa) / dynamic;
+    // Handbook bend losses include the friction of the bend's own length, so it is added back
+    // (Moody friction factor, as the handbooks do). Values for a 90 degree bend, r/D 1.5, Re
+    // 100000, smooth, from python-fluids 1.x `bend_rounded`: Rennels, Miller, Ito.
+    let f = bend.pipe.friction_factor();
+    let k_with_friction = k + f * bend.arc_length_m() / d;
+    let handbook = [("Rennels", 0.2253), ("Miller", 0.2449), ("Ito", 0.2270)];
+    println!(
+        "ADV-37 bend: balance {:.5} percent, converged {bend_converged}/{straight_converged}, total drop bend {:.2} Pa, straight {:.2} Pa, bend loss beyond straight pipe {k:.3}, with the bend's friction {k_with_friction:.3}; handbook {handbook:?}",
+        balance.imbalance_percent, bend_loss.total_drop_pa, straight_loss.total_drop_pa,
+    );
+    assert!(balance.imbalance_percent < 0.1);
+    for (name, value) in handbook {
+        let error = (k_with_friction - value).abs() / value * 100.0;
+        assert!(
+            error < 10.0,
+            "{name}: {value}, bend {k_with_friction:.3}, error {error:.1} percent"
+        );
+    }
+    std::fs::remove_dir_all(&root).ok();
+}

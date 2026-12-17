@@ -10,6 +10,7 @@ pub mod initial_conditions;
 pub mod linear_solvers;
 pub mod physics;
 pub mod pipe;
+pub mod pipe_bend;
 pub mod preflight;
 pub mod units;
 pub mod wizard_state;
