@@ -295,6 +295,9 @@ pub struct MeshWorkspace {
     pub rotor_fields: super::rotor_fields::RotorFields,
     pub rotor_error: Option<(usize, String)>,
     pub rotor_focus: Option<usize>,
+    /// MSH-28 / MSH-29: the rotating AMI zones as typed, and the problem with them, if any.
+    pub ami_fields: super::ami_fields::AmiFields,
+    pub ami_error: Option<super::ami_fields::AmiProblem>,
     /// UX Baseline "Forms": the invalid field (index into `YPLUS_FIELDS`) and its message.
     pub yplus_error: Option<(usize, String)>,
     /// The field that takes focus next frame after a rejected Calculate.
@@ -368,6 +371,8 @@ impl Default for MeshWorkspace {
             rotor_fields: Default::default(),
             rotor_error: None,
             rotor_focus: None,
+            ami_fields: Default::default(),
+            ami_error: None,
             yplus_result: None,
             yplus_error: None,
             yplus_focus: None,
@@ -445,6 +450,11 @@ impl MeshWorkspace {
         settings.feature_angle_deg = self.mesh_settings.feature_angle_deg;
         settings.stages = self.mesh_settings.stages;
         settings.polyhedral = self.mesh_settings.polyhedral;
+        // MSH-28: an AMI zone with a bad field is refused next to the field.
+        settings.ami_zones = match self.ami_for_run() {
+            Ok(zones) => zones,
+            Err(()) => return false,
+        };
         // MSH-26: a rotating zone with a bad field is refused next to the field.
         settings.rotor_zone = match self.rotor_for_run() {
             Ok(zone) => zone,
@@ -572,6 +582,7 @@ impl MeshWorkspace {
         let run_installation = installation.clone();
         let polyhedral = self.mesh_settings.polyhedral;
         let topo_set = self.mesh_settings.rotor_zone.is_some();
+        let create_baffles = !self.mesh_settings.ami_zones.is_empty();
 
         let (tx, rx) = mpsc::channel();
         self.mesh_thread = Some(std::thread::spawn(move || {
@@ -584,6 +595,7 @@ impl MeshWorkspace {
                 MeshRunOptions {
                     polyhedral,
                     topo_set,
+                    create_baffles,
                 },
                 &cancelled,
                 &kill_now,
@@ -1488,6 +1500,7 @@ impl MeshWorkspace {
                 settings.feature_angle_deg = self.mesh_settings.feature_angle_deg;
                 settings.stages = self.mesh_settings.stages;
                 settings.polyhedral = self.mesh_settings.polyhedral;
+                settings.ami_zones = self.ami_for_save();
                 settings.rotor_zone = self.rotor_for_save();
                 settings
             })
@@ -1505,6 +1518,8 @@ impl MeshWorkspace {
             .map(super::rotor_fields::RotorFields::from_zone)
             .unwrap_or_default();
         self.rotor_error = None;
+        self.ami_fields = super::ami_fields::AmiFields::from_zones(&settings.ami_zones);
+        self.ami_error = None;
     }
 
     /// TOR-02-u3UOhXx: the boundary-layer settings written for every wall patch — visible,
@@ -1563,6 +1578,7 @@ impl MeshWorkspace {
             ui.weak(POLYHEDRAL_NOTE);
         }
         self.render_rotor_zone(ui);
+        self.render_ami_zones(ui);
     }
 
     pub fn render_layer_settings(&mut self, ui: &mut egui::Ui) {
@@ -1673,6 +1689,141 @@ impl MeshWorkspace {
                 Err(())
             }
         }
+    }
+
+    /// MSH-28: the AMI zones a mesh run uses, or `Err` with the problem shown beside its field.
+    fn ami_for_run(&mut self) -> Result<Vec<meshing::ami::AmiZone>, ()> {
+        match self.ami_fields.parse() {
+            Ok(zones) => {
+                self.ami_error = None;
+                Ok(zones)
+            }
+            Err(problem) => {
+                self.ami_error = Some(problem);
+                Err(())
+            }
+        }
+    }
+
+    /// MSH-28: the zones a project save records: the fields as they stand if they parse,
+    /// otherwise the last good ones.
+    fn ami_for_save(&self) -> Vec<meshing::ami::AmiZone> {
+        self.ami_fields
+            .parse()
+            .unwrap_or_else(|_| self.mesh_settings.ami_zones.clone())
+    }
+
+    /// MSH-28 / MSH-29: the rotating AMI zones section: a block of labelled fields per zone with
+    /// its problem as text beside the field, and the buttons that add and remove zones.
+    pub fn render_ami_zones(&mut self, ui: &mut egui::Ui) {
+        use super::ami_fields::{AmiRow, AMI_ADD_LABEL, AMI_HEADING, LEVEL_LABEL, MAX_ZONES};
+        use super::rotor_fields::{RateUnit, FIELD_LABELS};
+        ui.separator();
+        ui.label(egui::RichText::new(AMI_HEADING).strong());
+        let unit = self.length_unit.map_or("", |u| u.label()).to_string();
+        let mut changed = false;
+        let mut remove = None;
+        for r in 0..self.ami_fields.rows.len() {
+            ui.push_id(("ami_zone", r), |ui| {
+                ui.label(egui::RichText::new(format!("Zone {}", r + 1)).strong());
+                for (i, caption) in FIELD_LABELS.iter().enumerate() {
+                    let caption = match i {
+                        1..=3 | 7 | 8 if !unit.is_empty() => format!("{caption} ({unit})"),
+                        9 => format!(
+                            "{caption} ({})",
+                            self.ami_fields.rows[r].fields.unit.label()
+                        ),
+                        _ => caption.to_string(),
+                    };
+                    ui.horizontal(|ui| {
+                        let label = ui.label(caption);
+                        changed |= ui
+                            .add(
+                                egui::TextEdit::singleline(
+                                    &mut self.ami_fields.rows[r].fields.text[i],
+                                )
+                                .desired_width(90.0),
+                            )
+                            .labelled_by(label.id)
+                            .changed();
+                        if i == 9 {
+                            egui::ComboBox::from_id_source(("ami_rate_unit", r))
+                                .selected_text(self.ami_fields.rows[r].fields.unit.label())
+                                .show_ui(ui, |ui| {
+                                    for u in [RateUnit::Rpm, RateUnit::RadPerSecond] {
+                                        changed |= crate::widgets::selectable::selectable_value(
+                                            ui,
+                                            &mut self.ami_fields.rows[r].fields.unit,
+                                            u,
+                                            u.label(),
+                                        )
+                                        .changed();
+                                    }
+                                });
+                        }
+                        if let Some(p) = &self.ami_error {
+                            if p.place == Some((r, i)) {
+                                ui.colored_label(ui.visuals().error_fg_color, &p.message);
+                            }
+                        }
+                    });
+                }
+                ui.horizontal(|ui| {
+                    let label = ui.label(LEVEL_LABEL);
+                    changed |= ui
+                        .add(
+                            egui::TextEdit::singleline(&mut self.ami_fields.rows[r].level)
+                                .desired_width(40.0),
+                        )
+                        .labelled_by(label.id)
+                        .changed();
+                    if let Some(p) = &self.ami_error {
+                        if p.place == Some((r, FIELD_LABELS.len())) {
+                            ui.colored_label(ui.visuals().error_fg_color, &p.message);
+                        }
+                    }
+                });
+                if ui.button(format!("Remove zone {}", r + 1)).clicked() {
+                    remove = Some(r);
+                }
+            });
+        }
+        if let Some(r) = remove {
+            self.ami_fields.rows.remove(r);
+            changed = true;
+        }
+        if let Some(p) = &self.ami_error {
+            if p.place.is_none() {
+                ui.colored_label(ui.visuals().error_fg_color, &p.message);
+            }
+        }
+        let room = self.ami_fields.rows.len() < MAX_ZONES;
+        if crate::widgets::skippable::add_enabled_skippable(
+            ui,
+            room,
+            egui::Button::new(AMI_ADD_LABEL),
+        )
+        .clicked()
+        {
+            let n = self.ami_fields.rows.len() + 1;
+            self.ami_fields.rows.push(AmiRow::new(n));
+            changed = true;
+        }
+        if changed {
+            match self.ami_fields.parse() {
+                Ok(zones) => {
+                    self.ami_error = None;
+                    self.mesh_settings.ami_zones = zones;
+                }
+                Err(problem) => self.ami_error = Some(problem),
+            }
+        }
+        ui.weak(
+            "Each zone is a cylinder about its own axis, meshed with a smooth sliding (AMI) \
+             interface and turned at its own rate by constant/dynamicMeshDict, so a rotor and a \
+             stator, or two zones turning in opposite directions, run transient. Use either \
+             these or the steady MRF zone above.",
+        );
     }
 
     /// MSH-26: the zone a project save records: the fields as they stand if they parse,
@@ -2696,6 +2847,66 @@ pub(crate) mod tests {
             .unwrap()
             .1
             .contains("zone radius"));
+    }
+
+    /// MSH-28 / MSH-29: the AMI zones' fields give the zones a save records and a restore puts
+    /// back; the section shows each zone's fields; a bad field is named next to it and refuses
+    /// a run.
+    #[test]
+    fn test_msh_28_ami_zone_fields_save_restore_render_and_refuse_a_bad_field() {
+        use super::super::ami_fields::AmiRow;
+        let mut screen = MeshWorkspace::default();
+        assert_eq!(screen.ami_for_run(), Ok(Vec::new()));
+        assert!(screen.settings_for_save().ami_zones.is_empty());
+
+        let row = |name: &str, x: &str, rate: &str| {
+            let mut row = AmiRow::new(1);
+            row.fields.text[0] = name.into();
+            row.fields.text[1] = x.into();
+            row.fields.text[7] = "0.4".into();
+            row.fields.text[8] = "1".into();
+            row.fields.text[9] = rate.into();
+            row
+        };
+        screen.ami_fields.rows = vec![row("left", "-0.6", "150"), row("right", "0.6", "-150")];
+        let zones = screen.ami_for_run().unwrap();
+        assert_eq!(zones.len(), 2);
+        assert_eq!(screen.ami_for_save(), zones);
+
+        let mut reopened = MeshWorkspace::default();
+        reopened.restore_settings(&meshing::case_writer::MeshSettings {
+            ami_zones: zones.clone(),
+            ..Default::default()
+        });
+        assert_eq!(reopened.ami_fields.parse().unwrap(), zones);
+
+        // The section shows the fields of both zones.
+        let ctx = egui::Context::default();
+        let mut texts = Vec::new();
+        let output = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| screen.render_ami_zones(ui));
+        });
+        for clipped in &output.shapes {
+            if let egui::Shape::Text(t) = &clipped.shape {
+                texts.push(t.galley.text().to_string());
+            }
+        }
+        for want in ["Rotating zones (AMI)", "Zone 1", "Zone 2", "Remove zone 2"] {
+            assert!(texts.iter().any(|t| t == want), "{want}: {texts:?}");
+        }
+
+        screen.mesh_settings.ami_zones = zones.clone();
+        screen.ami_fields.rows[1].fields.text[7] = "wide".into();
+        assert_eq!(screen.ami_for_run(), Err(()));
+        let problem = screen.ami_error.clone().unwrap();
+        assert_eq!(problem.place, Some((1, 7)));
+        assert!(
+            problem.message.contains("zone radius"),
+            "{}",
+            problem.message
+        );
+        // A bad field leaves the last good zones in what a save records.
+        assert_eq!(screen.ami_for_save(), zones);
     }
 
     /// MSH-25: the leading-edge cell size in the panel follows the typed chord.
