@@ -7,7 +7,7 @@
 //!
 //! Error messages name the problem and the next action and never carry a full file path.
 
-use crate::field_reader::{FieldData, FieldValue, ResultFields};
+use crate::field_reader::{FieldValue, ResultFields};
 use crate::foam_files;
 use crate::poly_mesh::PolyMesh;
 use std::collections::BTreeSet;
@@ -145,11 +145,10 @@ fn columns(fields: &ResultFields, cell_count: usize) -> Result<Vec<(String, Colu
                 "Field {name} cannot be exported: {why}. Reload the results, then export again."
             )
         };
-        if let FieldData::NonUniform(values) = data {
-            if values.len() != cell_count {
+        if let Some(count) = data.count() {
+            if count != cell_count {
                 return Err(mismatch(&format!(
-                    "it holds {} values but the mesh has {cell_count} cells",
-                    values.len()
+                    "it holds {count} values but the mesh has {cell_count} cells"
                 )));
             }
         }
@@ -473,6 +472,7 @@ pub fn export_cell_values_with_progress(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::field_reader::FieldData;
     use std::collections::BTreeMap;
 
     fn id(i: usize, j: usize, k: usize) -> usize {
@@ -532,19 +532,11 @@ mod tests {
         let mut map = BTreeMap::new();
         map.insert(
             "p".to_string(),
-            FieldData::NonUniform(
-                (0..n)
-                    .map(|i| FieldValue::Scalar(i as f64 * 10.0))
-                    .collect(),
-            ),
+            FieldData::Scalars((0..n).map(|i| i as f64 * 10.0).collect()),
         );
         map.insert(
             "U".to_string(),
-            FieldData::NonUniform(
-                (0..n)
-                    .map(|i| FieldValue::Vector([i as f64, 0.5, -1.0]))
-                    .collect(),
-            ),
+            FieldData::Vectors((0..n).map(|i| [i as f64, 0.5, -1.0]).collect()),
         );
         map.insert(
             "T".to_string(),

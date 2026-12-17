@@ -39,7 +39,10 @@ impl RunComparison {
         let mut units = BTreeMap::new();
         for d in &self.fields {
             let name = format!("{}_diff", d.name);
-            fields.insert(name.clone(), FieldData::NonUniform(d.values.clone()));
+            fields.insert(
+                name.clone(),
+                FieldData::from_values(d.values.iter().copied()),
+            );
             units.insert(name, d.unit.clone());
         }
         ResultFields {
@@ -164,14 +167,8 @@ mod tests {
 
     fn fields(p: Vec<f64>, u: Vec<[f64; 3]>, extra: bool) -> ResultFields {
         let mut f = BTreeMap::new();
-        f.insert(
-            "p".to_string(),
-            FieldData::NonUniform(p.into_iter().map(FieldValue::Scalar).collect()),
-        );
-        f.insert(
-            "U".to_string(),
-            FieldData::NonUniform(u.into_iter().map(FieldValue::Vector).collect()),
-        );
+        f.insert("p".to_string(), FieldData::Scalars(p));
+        f.insert("U".to_string(), FieldData::Vectors(u));
         if extra {
             f.insert("k".to_string(), FieldData::Uniform(FieldValue::Scalar(1.0)));
         }

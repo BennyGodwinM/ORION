@@ -14,17 +14,59 @@ pub enum FieldValue {
     Vector([f64; 3]),
 }
 
+/// A field's `internalField`. A per-cell list is kept as one typed vector (8 bytes per scalar,
+/// 24 per vector) rather than a list of tagged values (32 bytes each), so a field of many
+/// millions of cells (PST-16) takes a quarter to three quarters of the memory.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FieldData {
     Uniform(FieldValue),
-    NonUniform(Vec<FieldValue>),
+    /// One scalar per cell.
+    Scalars(Vec<f64>),
+    /// One vector per cell.
+    Vectors(Vec<[f64; 3]>),
 }
 
 impl FieldData {
     pub fn value_at(&self, cell_index: usize) -> Option<FieldValue> {
         match self {
             FieldData::Uniform(v) => Some(*v),
-            FieldData::NonUniform(values) => values.get(cell_index).copied(),
+            FieldData::Scalars(values) => values.get(cell_index).map(|v| FieldValue::Scalar(*v)),
+            FieldData::Vectors(values) => values.get(cell_index).map(|v| FieldValue::Vector(*v)),
+        }
+    }
+
+    /// The number of per-cell values; `None` for a uniform field (it has one value for any
+    /// number of cells).
+    pub fn count(&self) -> Option<usize> {
+        match self {
+            FieldData::Uniform(_) => None,
+            FieldData::Scalars(values) => Some(values.len()),
+            FieldData::Vectors(values) => Some(values.len()),
+        }
+    }
+
+    /// A per-cell field from tagged values, scalar or vector by the first one; a value of the
+    /// other kind is left out (callers build lists of one kind).
+    pub fn from_values(values: impl IntoIterator<Item = FieldValue>) -> FieldData {
+        let mut values = values.into_iter().peekable();
+        if matches!(values.peek(), Some(FieldValue::Vector(_))) {
+            FieldData::Vectors(
+                values
+                    .filter_map(|v| match v {
+                        FieldValue::Vector(v) => Some(v),
+                        FieldValue::Scalar(_) => None,
+                    })
+                    .collect(),
+            )
+        } else {
+            FieldData::Scalars(
+                values
+                    .filter_map(|v| match v {
+                        FieldValue::Scalar(v) => Some(v),
+                        FieldValue::Vector(_) => None,
+                    })
+                    .collect(),
+            )
         }
     }
 }
@@ -48,6 +90,9 @@ fn parse_value(text: &str) -> Result<FieldValue, PostProcessingError> {
 }
 
 pub fn parse_field_file(text: &str) -> Result<FieldData, PostProcessingError> {
+    if let Some(parsed) = parse_nonuniform_fast(text) {
+        return parsed;
+    }
     let cleaned = strip_comments(text);
     let idx = cleaned
         .find("internalField")
@@ -72,9 +117,111 @@ pub fn parse_field_file(text: &str) -> Result<FieldData, PostProcessingError> {
         if values.len() != count {
             return Err(PostProcessingError::Incomplete);
         }
-        return Ok(FieldData::NonUniform(values));
+        let vectors = values
+            .iter()
+            .filter(|v| matches!(v, FieldValue::Vector(_)))
+            .count();
+        if vectors != 0 && vectors != values.len() {
+            return Err(PostProcessingError::Incomplete);
+        }
+        return Ok(FieldData::from_values(values));
     }
     Err(PostProcessingError::Incomplete)
+}
+
+/// PST-16: the `internalField nonuniform List<scalar|vector> N ( ... )` entry read straight from
+/// `text` — no copy of the file, no list of lines — so a field of millions of cells takes only
+/// its own values' memory (and a fraction of the time). `None` whenever the text is not a plain
+/// complete typed list this reader is sure of (a comment inside it, a missing list type, a
+/// one-line list of 10 or fewer values, a wrong count, a cut-off or unreadable list): the
+/// general reader then takes it and gives the answer or the error.
+fn parse_nonuniform_fast(text: &str) -> Option<Result<FieldData, PostProcessingError>> {
+    let key = text.find("internalField")?;
+    let line_start = text[..key].rfind('\n').map_or(0, |i| i + 1);
+    if text[line_start..key].contains("//") {
+        return None;
+    }
+    let mut rest = text[key + "internalField".len()..].trim_start();
+    rest = rest.strip_prefix("nonuniform")?.trim_start();
+    let (vector, after_type) = if let Some(r) = rest.strip_prefix("List<scalar>") {
+        (false, r)
+    } else {
+        (true, rest.strip_prefix("List<vector>")?)
+    };
+    let after_type = after_type.trim_start();
+    let digits = after_type.bytes().take_while(u8::is_ascii_digit).count();
+    let count: usize = after_type[..digits].parse().ok()?;
+    let body = after_type[digits..].trim_start().strip_prefix('(')?;
+    // A one-line list (`4(1 2 3 4)`) is the general reader's.
+    if digits == 0 || !after_type[digits..].starts_with(|c: char| c.is_ascii_whitespace()) {
+        return None;
+    }
+    let bytes = body.as_bytes();
+    let mut at = 0;
+    let n = bytes.len();
+    let skip_blank = |at: &mut usize| {
+        while *at < n && bytes[*at].is_ascii_whitespace() {
+            *at += 1;
+        }
+    };
+    // The token ending at the next blank or bracket.
+    let token = |at: &mut usize| -> Option<f64> {
+        let start = *at;
+        while *at < n && !bytes[*at].is_ascii_whitespace() && bytes[*at] != b')' {
+            if bytes[*at] == b'/' || bytes[*at] == b'(' {
+                return None;
+            }
+            *at += 1;
+        }
+        body[start..*at].parse().ok()
+    };
+    if vector {
+        let mut values: Vec<[f64; 3]> = Vec::with_capacity(count.min(1 << 28));
+        loop {
+            skip_blank(&mut at);
+            if at >= n {
+                return None;
+            }
+            if bytes[at] == b')' {
+                break;
+            }
+            if bytes[at] != b'(' {
+                return None;
+            }
+            at += 1;
+            let mut v = [0.0; 3];
+            for c in &mut v {
+                skip_blank(&mut at);
+                *c = token(&mut at)?;
+            }
+            skip_blank(&mut at);
+            if at >= n || bytes[at] != b')' {
+                return None;
+            }
+            at += 1;
+            values.push(v);
+        }
+        if values.len() != count {
+            return None;
+        }
+        Some(Ok(FieldData::Vectors(values)))
+    } else {
+        let mut values: Vec<f64> = Vec::with_capacity(count.min(1 << 28));
+        loop {
+            skip_blank(&mut at);
+            if at >= n {
+                return None;
+            }
+            if bytes[at] == b')' {
+                break;
+            }
+            values.push(token(&mut at)?);
+        }
+        if values.len() != count {
+            return None;
+        }
+        Some(Ok(FieldData::Scalars(values)))
+    }
 }
 
 /// TOR-05-jOrfkkV: "the final time directory" is whichever numerically-named subdirectory
@@ -129,10 +276,8 @@ impl ResultFields {
             .fields
             .iter()
             .filter(|(name, _)| !is_known_field(name))
-            .filter_map(|(name, data)| match data {
-                FieldData::NonUniform(values) if values.len() != cell_count => {
-                    Some((name.clone(), values.len()))
-                }
+            .filter_map(|(name, data)| match data.count() {
+                Some(count) if count != cell_count => Some((name.clone(), count)),
                 _ => None,
             })
             .collect();
@@ -149,25 +294,21 @@ impl ResultFields {
     /// Every field's per-cell scalar values, `None` if the field is absent, not scalar, or has
     /// fewer than `cell_count` values.
     pub fn scalar_values(&self, name: &str, cell_count: usize) -> Option<Vec<f64>> {
-        let data = self.fields.get(name)?;
-        (0..cell_count)
-            .map(|i| match data.value_at(i)? {
-                FieldValue::Scalar(v) => Some(v),
-                FieldValue::Vector(_) => None,
-            })
-            .collect()
+        match self.fields.get(name)? {
+            FieldData::Uniform(FieldValue::Scalar(v)) => Some(vec![*v; cell_count]),
+            FieldData::Scalars(values) => values.get(..cell_count).map(<[f64]>::to_vec),
+            _ => None,
+        }
     }
 
     /// Every field's per-cell vector values, `None` if the field is absent, not a vector, or has
     /// fewer than `cell_count` values.
     pub fn vector_values(&self, name: &str, cell_count: usize) -> Option<Vec<[f64; 3]>> {
-        let data = self.fields.get(name)?;
-        (0..cell_count)
-            .map(|i| match data.value_at(i)? {
-                FieldValue::Vector(v) => Some(v),
-                FieldValue::Scalar(_) => None,
-            })
-            .collect()
+        match self.fields.get(name)? {
+            FieldData::Uniform(FieldValue::Vector(v)) => Some(vec![*v; cell_count]),
+            FieldData::Vectors(values) => values.get(..cell_count).map(<[[f64; 3]]>::to_vec),
+            _ => None,
+        }
     }
 
     /// The unit label `name` was read with.
@@ -194,14 +335,11 @@ impl ResultFields {
             )
         };
         for (name, data) in &self.fields {
-            if let FieldData::NonUniform(values) = data {
-                if values.len() != cell_count {
+            if let Some(count) = data.count() {
+                if count != cell_count {
                     return Err(mismatch(
                         name,
-                        format!(
-                            "it holds {} values but the mesh has {cell_count} cells",
-                            values.len()
-                        ),
+                        format!("it holds {count} values but the mesh has {cell_count} cells"),
                     ));
                 }
             }
@@ -301,7 +439,11 @@ fn read_field_file_inner(
     match header.format {
         Format::Ascii => {
             let text = foam_files::text_of(&bytes).map_err(|p| p.for_file(path))?;
-            Ok((parse_field_file(text)?, parse_dimensions(text)))
+            // `dimensions` comes before `internalField`: reading only that part keeps a huge
+            // field's text from being copied for it (PST-16).
+            let head = &text[..text.find("internalField").unwrap_or(text.len())];
+            let dimensions = parse_dimensions(head).or_else(|| parse_dimensions(text));
+            Ok((parse_field_file(text)?, dimensions))
         }
         Format::Binary {
             scalar_bytes,
@@ -361,21 +503,23 @@ fn parse_binary_field(
         .list(components * scalar_bytes)
         .map_err(|p| p.for_file(path))?;
     let value = |chunk: &[u8]| foam_files::decode_scalar(chunk, big_endian);
-    let values = data
-        .chunks_exact(components * scalar_bytes)
-        .map(|entry| {
-            if components == 1 {
-                FieldValue::Scalar(value(entry))
-            } else {
-                FieldValue::Vector([
-                    value(&entry[..scalar_bytes]),
-                    value(&entry[scalar_bytes..2 * scalar_bytes]),
-                    value(&entry[2 * scalar_bytes..]),
-                ])
-            }
-        })
-        .collect();
-    Ok((FieldData::NonUniform(values), dimensions))
+    let entries = data.chunks_exact(components * scalar_bytes);
+    let values = if components == 1 {
+        FieldData::Scalars(entries.map(value).collect())
+    } else {
+        FieldData::Vectors(
+            entries
+                .map(|entry| {
+                    [
+                        value(&entry[..scalar_bytes]),
+                        value(&entry[scalar_bytes..2 * scalar_bytes]),
+                        value(&entry[2 * scalar_bytes..]),
+                    ]
+                })
+                .collect(),
+        )
+    };
+    Ok((values, dimensions))
 }
 
 fn is_known_field(name: &str) -> bool {
@@ -645,16 +789,73 @@ internalField   nonuniform List<vector>
     fn test_single_line_nonuniform_fields_parse() {
         let text = "FoamFile\n{\n    class volScalarField;\n}\ndimensions [0 2 -2 0 0 0 0];\n\ninternalField   nonuniform List<scalar> 4(1 2.5 -3e-2 4);\n\nboundaryField\n{\n    outlet\n    {\n        type calculated;\n        value nonuniform List<scalar>\n12\n(\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n)\n;\n    }\n}\n";
         match parse_field_file(text).expect("one-line field") {
-            FieldData::NonUniform(values) => assert_eq!(values.len(), 4),
+            FieldData::Scalars(values) => assert_eq!(values.len(), 4),
             other => panic!("expected 4 values, got {other:?}"),
         }
         let vectors = "internalField nonuniform List<vector> 2((1 0 0) (0 1 0));\n";
         match parse_field_file(vectors).expect("one-line vector field") {
-            FieldData::NonUniform(values) => {
-                assert_eq!(values[1], FieldValue::Vector([0.0, 1.0, 0.0]))
-            }
+            FieldData::Vectors(values) => assert_eq!(values[1], [0.0, 1.0, 0.0]),
             other => panic!("expected 2 vectors, got {other:?}"),
         }
+    }
+
+    /// PST-16: a long block list takes the direct reader; it gives the same values as the
+    /// general one (here a field with a comment inside, which only the general one reads) and
+    /// the same errors for a wrong count, a truncated list or a value that is not a number.
+    #[test]
+    fn test_pst_16_block_lists_read_directly_with_the_same_results_and_errors() {
+        let head = "FoamFile\n{\n    class volScalarField;\n}\ndimensions [0 2 -2 0 0 0 0];\n\n";
+        let tail = "\n;\n\nboundaryField\n{\n    walls { type zeroGradient; }\n}\n";
+        let scalars = format!(
+            "{head}internalField   nonuniform List<scalar>\n12\n(\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n-1.5e-3\n){tail}"
+        );
+        let want: Vec<f64> = (1..=11).map(f64::from).chain([-1.5e-3]).collect();
+        assert_eq!(
+            parse_field_file(&scalars).unwrap(),
+            FieldData::Scalars(want.clone())
+        );
+        // The same list with a comment in it is read by the general reader, to the same values.
+        let commented = scalars.replace("\n6\n", "\n6 // six\n");
+        assert_eq!(
+            parse_field_file(&commented).unwrap(),
+            FieldData::Scalars(want)
+        );
+        let vectors = format!(
+            "{head}internalField   nonuniform List<vector>\n11\n(\n{}\n){tail}",
+            (0..11)
+                .map(|i| format!("({i} 0.5 -1e-2)"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        match parse_field_file(&vectors).unwrap() {
+            FieldData::Vectors(v) => {
+                assert_eq!(v.len(), 11);
+                assert_eq!(v[7], [7.0, 0.5, -1e-2]);
+            }
+            other => panic!("expected vectors, got {other:?}"),
+        }
+        // A count that is not the list's length, a list cut off before its ")" and a word where
+        // a number should be are all `Incomplete`.
+        let wrong_count = scalars.replace("\n12\n", "\n13\n");
+        assert!(matches!(
+            parse_field_file(&wrong_count),
+            Err(PostProcessingError::Incomplete)
+        ));
+        let cut = scalars.split("\n)").next().unwrap().to_string();
+        assert!(matches!(
+            parse_field_file(&cut),
+            Err(PostProcessingError::Incomplete)
+        ));
+        let word = scalars.replace("\n6\n", "\nsix\n");
+        assert!(matches!(
+            parse_field_file(&word),
+            Err(PostProcessingError::Incomplete)
+        ));
+        let short_vector = vectors.replace("(3 0.5 -1e-2)", "(3 0.5)");
+        assert!(matches!(
+            parse_field_file(&short_vector),
+            Err(PostProcessingError::Incomplete)
+        ));
     }
 
     /// A field list shorter than the mesh's cell count, or a `U` written as scalars, is
@@ -761,7 +962,7 @@ internalField   nonuniform List<vector>
         .unwrap();
         assert_eq!(
             data,
-            FieldData::NonUniform(vec![
+            FieldData::from_values(vec![
                 FieldValue::Scalar(-142.3),
                 FieldValue::Scalar(10.0),
                 FieldValue::Scalar(5.5)
@@ -786,7 +987,7 @@ internalField   nonuniform List<vector>
         .unwrap();
         assert_eq!(
             data,
-            FieldData::NonUniform(vec![
+            FieldData::from_values(vec![
                 FieldValue::Vector([1.0, 2.0, 3.0]),
                 FieldValue::Vector([-4.0, 0.5, 6.0])
             ])
@@ -809,7 +1010,7 @@ internalField   nonuniform List<vector>
         .unwrap();
         assert_eq!(
             data,
-            FieldData::NonUniform(vec![FieldValue::Scalar(0.25), FieldValue::Scalar(-8.0)])
+            FieldData::from_values(vec![FieldValue::Scalar(0.25), FieldValue::Scalar(-8.0)])
         );
 
         let (data, _) = read(
