@@ -25,6 +25,8 @@ pub const CLOSE_LABEL: &str = "Close";
 /// Switches to Settings > OpenFOAM (S-07).
 pub const OPENFOAM_PAGE_LABEL: &str = "OpenFOAM settings…";
 /// Switches from Settings > OpenFOAM (S-07) to this page.
+/// Opens Settings > Shortcuts (UIX-27).
+pub const SHORTCUTS_PAGE_LABEL: &str = "Keyboard shortcuts…";
 pub const GENERAL_PAGE_LABEL: &str = "General settings…";
 
 /// The autosave interval's allowed range, in seconds: REL-01 promises a crash loses at most the
@@ -133,6 +135,8 @@ pub struct GeneralAction {
     /// "OpenFOAM settings…" was pressed: the shell closes this screen and opens S-07, handing it
     /// `invoker`.
     pub open_openfoam: bool,
+    /// "Keyboard shortcuts…" was pressed: the shell opens Settings > Shortcuts (UIX-27).
+    pub open_shortcuts: bool,
     /// The control that opened the pages, passed on to S-07 so closing it returns focus there
     /// (UX Baseline "Keyboard & focus").
     pub invoker: Option<egui::Id>,
@@ -229,6 +233,7 @@ impl GeneralSettingsScreen {
             return action;
         }
         let mut order: Vec<egui::Id> = Vec::new();
+        let mut shortcuts = false;
         let (mut save, mut close, mut openfoam) = (
             false,
             ctx.input(|i| i.key_pressed(egui::Key::Escape)),
@@ -305,7 +310,8 @@ impl GeneralSettingsScreen {
                 let s = ui.button(SAVE_LABEL);
                 let c = ui.button(CLOSE_LABEL);
                 let o = ui.button(OPENFOAM_PAGE_LABEL);
-                order.extend([s.id, c.id, o.id]);
+                let k = ui.button(SHORTCUTS_PAGE_LABEL);
+                order.extend([s.id, c.id, o.id, k.id]);
                 if self.needs_initial_focus {
                     // The safe control first: closing changes nothing.
                     if c.has_focus() {
@@ -317,13 +323,18 @@ impl GeneralSettingsScreen {
                 save |= s.clicked();
                 close |= c.clicked();
                 openfoam |= o.clicked();
+                shortcuts |= k.clicked();
             });
         });
         self.modal_focus.cycle(ctx, &order);
         if save && self.save() {
             action.saved = true;
         }
-        if openfoam {
+        if shortcuts {
+            action.open_shortcuts = true;
+            action.invoker = self.return_focus.take();
+            self.open = false;
+        } else if openfoam {
             // Hands the invoker over to Settings > OpenFOAM, which gives it focus when closed.
             action.open_openfoam = true;
             action.invoker = self.return_focus.take();

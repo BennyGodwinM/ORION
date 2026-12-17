@@ -390,6 +390,21 @@ fn lock_native_menu() -> Option<super::NativeMenuLock> {
     super::lock_native_menus()
 }
 
+/// Whether the default keymap fires `id` for this frame's input (UIX-27).
+fn default_shortcut_fires(input: &egui::InputState, id: crate::command_palette::CommandId) -> bool {
+    crate::keymap::Keymap::default()
+        .pressed(input)
+        .contains(&crate::keymap::Bound::Command(id))
+}
+
+fn open_project_shortcut_pressed(input: &egui::InputState) -> bool {
+    default_shortcut_fires(input, crate::command_palette::CommandId::OpenProject)
+}
+
+fn export_report_shortcut_pressed(input: &egui::InputState) -> bool {
+    default_shortcut_fires(input, crate::command_palette::CommandId::ExportReport)
+}
+
 /// A fresh launch with nothing persisted.
 fn test_app() -> OrionApp {
     relaunch(PersistedState::default())
@@ -2744,6 +2759,10 @@ fn press_and_release(
     frame(ctx, app, vec![egui::Event::PointerMoved(pos)]);
     frame(ctx, app, vec![pointer(pos, true)]);
     frame(ctx, app, vec![pointer(pos, false)])
+}
+
+fn painted_containing(output: &egui::FullOutput, part: &str) -> bool {
+    text_list(output).iter().any(|t| t.contains(part))
 }
 
 fn painted(output: &egui::FullOutput, text: &str) -> bool {
@@ -17072,6 +17091,134 @@ fn test_uix_32_workflow_tab_shortcuts() {
         );
         assert_eq!(app.active_tab, i, "{}", WORKFLOW_SHORTCUTS[i]);
     }
+}
+
+/// UIX-27: a command rebound in Settings > Shortcuts works at once, the old shortcut stops
+/// working, `shortcuts.txt` holds the new binding, and a relaunch reads it back.
+#[test]
+fn test_uix_27_a_rebound_command_works_and_survives_a_restart() {
+    use crate::keymap::Shortcut;
+    let (dir, file) = temp_state_file("uix27-rebind");
+    let mut app = launch_with(&file);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    app.active_tab = 1;
+    // Settings > Shortcuts, typed in like a user would.
+    app.open_shortcuts_screen(None);
+    assert!(app.shortcuts.open && app.any_modal_open());
+    app.shortcuts.type_into("Go to Geometry", "Ctrl+Alt+G");
+    frame(&ctx, &mut app, vec![]);
+    let saved = app.shortcuts.save().expect("a usable shortcut");
+    app.apply_keymap(saved);
+    app.shortcuts.open = false;
+    let text = std::fs::read_to_string(
+        dir.join("app-data")
+            .join(crate::keymap::SHORTCUTS_FILE_NAME),
+    )
+    .unwrap();
+    assert!(text.contains("Go to Geometry = Ctrl+Alt+G"), "{text}");
+    // The old shortcut no longer jumps; the new one does.
+    let alt_ctrl = egui::Modifiers::COMMAND | egui::Modifiers::ALT;
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Num1, egui::Modifiers::COMMAND)],
+    );
+    assert_eq!(app.active_tab, 1);
+    frame(&ctx, &mut app, vec![key(egui::Key::G, alt_ctrl)]);
+    assert_eq!(app.active_tab, 0);
+    force_stop_launch(app);
+
+    let mut app = launch_with(&file);
+    app.active_tab = 1;
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![key(egui::Key::G, alt_ctrl)]);
+    assert_eq!(
+        app.active_tab, 0,
+        "the rebound shortcut works after a restart"
+    );
+    assert_eq!(
+        app.keymap.get("Go to Geometry"),
+        Shortcut::parse("Ctrl+Alt+G").ok()
+    );
+    force_stop_launch(app);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// UIX-27: a change made in `shortcuts.txt` shows in the screen (and works), and a line that
+/// cannot be used is named by number next to the screen's other fields.
+#[test]
+fn test_uix_27_the_file_and_the_screen_hold_the_same_values() {
+    let (dir, file) = temp_state_file("uix27-file");
+    std::fs::create_dir_all(dir.join("app-data")).unwrap();
+    std::fs::write(
+        dir.join("app-data")
+            .join(crate::keymap::SHORTCUTS_FILE_NAME),
+        "# mine\nGenerate Mesh = Ctrl+Alt+M\nStop Solver = Q\n",
+    )
+    .unwrap();
+    let mut app = launch_with(&file);
+    assert_eq!(
+        app.keymap.display_of(crate::keymap::Bound::Command(
+            crate::command_palette::CommandId::Mesh
+        )),
+        Some("Ctrl+Alt+M".to_string())
+    );
+    app.open_shortcuts_screen(None);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    let out = frame(&ctx, &mut app, vec![]);
+    assert!(painted(&out, "Settings > Shortcuts"));
+    assert!(painted_containing(&out, "Line 3:"), "the bad line is named");
+    assert_eq!(app.shortcuts.read_all().unwrap(), app.keymap);
+    // The user edits the file while the screen is open, then reloads.
+    std::fs::write(
+        dir.join("app-data")
+            .join(crate::keymap::SHORTCUTS_FILE_NAME),
+        "Generate Mesh = Ctrl+Alt+N\n",
+    )
+    .unwrap();
+    app.reload_keymap();
+    app.shortcuts
+        .show_keymap(&app.keymap, app.keymap_problems.clone());
+    assert_eq!(app.shortcuts.read_all().unwrap(), app.keymap);
+    assert_eq!(
+        app.keymap
+            .get("Generate Mesh")
+            .map(|s| s.to_string())
+            .as_deref(),
+        Some("Ctrl+Alt+N")
+    );
+    force_stop_launch(app);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// UIX-27: Settings > Shortcuts warns in text beside a shortcut two commands share, and a
+/// refused field gets focus with the problem and the fix beside it.
+#[test]
+fn test_uix_27_conflicts_and_bad_shortcuts_show_text_beside_the_field() {
+    let mut app = test_app();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    app.open_shortcuts_screen(None);
+    app.shortcuts.set_search("export case");
+    app.shortcuts.type_into("Export Case…", "Ctrl+S");
+    frame(&ctx, &mut app, vec![]);
+    let out = frame(&ctx, &mut app, vec![]);
+    assert!(painted_containing(
+        &out,
+        "Ctrl+S is also used by Save Project"
+    ));
+    app.shortcuts.type_into("Export Case…", "S");
+    app.shortcuts.type_into("Settings…", "F9");
+    assert!(app.shortcuts.save().is_none());
+    frame(&ctx, &mut app, vec![]);
+    let out = frame(&ctx, &mut app, vec![]);
+    assert!(painted_containing(&out, "would fire while you type"));
+    assert_eq!(
+        ctx.memory(|m| m.focused()),
+        Some(crate::screens::shortcuts_settings::ShortcutsScreen::field_id("Export Case…"))
+    );
 }
 
 /// UIX-28: Ctrl+Shift+P opens the command palette; typing a command's name and pressing Enter

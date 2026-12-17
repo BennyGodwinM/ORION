@@ -17,6 +17,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- UIX-27 (shortcuts part): every command, including Undo, Redo, and the command palette, has a
+  shortcut the user can change. Settings > General > "Keyboard shortcuts…" (or the palette's
+  "Keyboard Shortcuts…") opens Settings > Shortcuts: a search box, one labelled text field per
+  command, Reset per command and for all, and a warning beside any shortcut two commands share
+  (only the first runs). The bindings are kept in `%APPDATA%\ORION\shortcuts.txt` (one
+  `Command name = Ctrl+Shift+K` line per change; an unusable line is named by number and
+  skipped), read at launch and on opening the screen or pressing Reload from file. The menu
+  accelerators, workflow-tab tooltips, palette rows, and undo messages show the shortcut in
+  force. The searchable all-settings screen and its 20-setting file are not done.
 - UIX-41 (non-ASCII part): a test saves a project whose folder and name hold 10 non-ASCII
   characters (accents, Greek, Cyrillic, Han), runs it to convergence, and reopens it with its run
   history. The text-in-resource-files and 40 %-longer-language parts are not done.

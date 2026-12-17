@@ -24,6 +24,7 @@ pub mod rotor_fields;
 pub mod run_monitoring;
 pub mod run_queue;
 pub mod setup_guide;
+pub mod shortcuts_settings;
 pub mod study_derivatives;
 pub mod study_envelope;
 pub mod study_matrix;
