@@ -10,6 +10,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MIL-01 (In progress), FAA-01 (In progress): the credibility record panel exports a V&V report
+  (`numerical_trust::vv_report`, Markdown in the MIL-STD-3022 V&V Report layout). It has a
+  section for each item DoDI 5000.61 Section 3.1 lists (dates and authors, application and
+  model versions, intended use, acceptability criteria, activities, data sources with dates,
+  results, limitations/risks/assumptions); an item with no data reads `Not provided.` and none
+  is left out. A new author field and a compliance claim form (14 CFR section, means, plan item,
+  statement; `<project>.credibility.json`) link a run to its claim; the claim shows in the
+  credibility record and the V&V report, and nowhere for a run with no link. The evidence
+  package (MIL-06) is the third output and is not built yet; no real pitzDaily export was run.
 - PST-14: the PDF report now carries charts after its text, drawn as vector graphics (axes,
   ticks, legend; series differ by colour and dash so a black-and-white print still reads):
   the run's initial residuals by iteration (logarithmic) and each probe's pressure. A chart
