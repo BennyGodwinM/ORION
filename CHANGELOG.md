@@ -17,6 +17,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- UIX-41 (non-ASCII part): a test saves a project whose folder and name hold 10 non-ASCII
+  characters (accents, Greek, Cyrillic, Han), runs it to convergence, and reopens it with its run
+  history. The text-in-resource-files and 40 %-longer-language parts are not done.
 - UIX-28: Ctrl+Shift+P opens a command palette. Typing part of a command's name lists the
   matching commands, best match first (name, workflow group, shortcut); Up/Down and Enter, or a
   click, runs one; Escape closes it and returns focus. A command that cannot run now (Stop with
