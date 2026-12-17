@@ -217,6 +217,8 @@ pub struct RunSession {
     accumulator: ResidualAccumulator,
     /// MON-22: the problems found in the log as it streams in.
     warnings: crate::run_warnings::WarningTracker,
+    /// MON-07: continuity errors and bounded-field minima and maxima from the log.
+    quantities: crate::log_quantities::QuantityTracker,
     samples: Vec<ResidualSample>,
     force_coeff_samples: Vec<ForceCoeffSample>,
     force_coeffs_tail: ForceCoeffsTail,
@@ -1327,6 +1329,7 @@ impl RunSession {
             archive_note: None,
             accumulator: ResidualAccumulator::default(),
             warnings: crate::run_warnings::WarningTracker::default(),
+            quantities: crate::log_quantities::QuantityTracker::default(),
             samples: Vec::new(),
             force_coeff_samples: Vec::new(),
             force_coeffs_tail: ForceCoeffsTail::default(),
@@ -2450,9 +2453,16 @@ impl RunSession {
 
     fn observe_warnings(&mut self, lines: &[String], finished: &[ResidualSample]) {
         self.warnings.feed_lines(lines);
+        self.quantities.feed_lines(lines);
         for sample in finished {
             self.warnings.observe_sample(sample);
         }
+    }
+
+    /// MON-07: the continuity errors and the bounded fields' minima and maxima read from the log
+    /// so far, by name, each as `[time, value]` points.
+    pub fn log_quantities(&self) -> &std::collections::BTreeMap<String, Vec<[f64; 2]>> {
+        self.quantities.series()
     }
 
     /// MON-22: the problems found in this run so far (residual growth, a high Courant number,
