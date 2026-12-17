@@ -2087,7 +2087,7 @@ fn test_adv_32_droplet_case_writes_the_cloud_files_and_the_condition_record() {
             "droplet_density_kg_m3": 1000.0, "air_viscosity_pa_s": null,
             "window": {{"origin": [-1, 0, 0], "u_extent": [0, 0.1, 0], "u_count": 10,
             "v_extent": [0, 0, 0], "v_count": 1, "depth_m": 0.2}},
-            "gravity_m_s2": [0, 0, 0], "delta_t_s": 0.0001, "end_time_s": 0.1}}"#
+            "release_velocity_m_s": null, "gravity_m_s2": [0, 0, 0], "delta_t_s": 0.0001, "end_time_s": 0.1}}"#
         )
     };
     std::fs::write(&conditions, json(0.5)).unwrap();
