@@ -18,6 +18,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   `orion import-evidence <package> <dest>` checks every hash and writes the case, ready for
   `./Allrun`; a changed, missing or unlisted file stops the import and is named. The second-
   machine rerun of MIL-06 and a ParaView reading for FAA-08 are not done yet.
+- MON-23: Run & Monitor has a Monitoring layouts section. Save layout stores the views as they
+  are (residual fields cleared from the plot, initial or final residuals, the probe field, the
+  criterion typed for each plotted value) under a name; Load layout shows them again, for a new
+  run or after a restart. Saving under a used name asks before it replaces the layout. Deleting a
+  layout is not offered yet.
 - MIL-01 (In progress), FAA-01 (In progress): the credibility record panel exports a V&V report
   (`numerical_trust::vv_report`, Markdown in the MIL-STD-3022 V&V Report layout). It has a
   section for each item DoDI 5000.61 Section 3.1 lists (dates and authors, application and

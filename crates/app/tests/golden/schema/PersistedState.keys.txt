@@ -12,6 +12,14 @@ hidden_residuals[]: string
 last_project_dir: string
 last_project_name: string
 layout: string
+monitor_layouts: object
+monitor_layouts.Mine: object
+monitor_layouts.Mine.hidden_residuals: array
+monitor_layouts.Mine.hidden_residuals[]: string
+monitor_layouts.Mine.probe_field: string
+monitor_layouts.Mine.residual_kind: string
+monitor_layouts.Mine.value_criteria: object
+monitor_layouts.Mine.value_criteria.Cl: string
 named_layouts: array
 named_layouts[]: object
 named_layouts[].layout: string
