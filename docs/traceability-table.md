@@ -339,7 +339,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MON-19 | P1  | 7   | U    | Iso-surface of set pressure            | Not started |
 | MON-20 | P1  | 7   | R    | 10-million-cell low-quality mode       | Not started |
 | MON-21 | P0  | 2   | F    | 10,000-write read stress test          | In progress |
-| MON-22 | P1  | 7   | F    | 3 injected problems                    | Not started |
+| MON-22 | P1  | 7   | F    | 3 injected problems                    | In progress |
 | MON-23 | P2  | 7   | S    | Saved layout reload                    | In progress |
 
 ### 5.2 Post-Processing (PST)
@@ -446,8 +446,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-29 | P1  | 4   | V    | Heated plate                           | Not started |
 | ADV-30 | P1  | 8b  | V    | Porous zone                            | Not started |
 | ADV-31 | P2  | 8b  | V    | Pulsating sphere                       | Not started |
-| ADV-32 | P1  | 8b  | V    | Cylinder collection efficiency         | In progress |
-| ADV-33 | P1  | 8b  | V    | Particle in uniform flow               | In progress |
+| ADV-32 | P1  | 8b  | V    | Cylinder collection efficiency         | Passing |
+| ADV-33 | P1  | 8b  | V    | Particle in uniform flow               | Passing |
 | ADV-34 | P2  | 8b  | V    | Reference flame                        | Not started |
 | ADV-35 | P1  | 4   | V    | Scalar in a pipe                       | Not started |
 | ADV-36 | P0  | 8a  | V    | Pipe flow at stated Reynolds number    | Not started |

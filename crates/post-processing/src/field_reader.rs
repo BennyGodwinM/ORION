@@ -595,6 +595,11 @@ fn read_field_file_inner(
             return Ok(read);
         }
     }
+    // PST-16: a large binary file's list is decoded straight from the file in pieces; its raw
+    // bytes are never held whole. Anything the first 64 KB do not settle goes the whole-file way.
+    if let Some(read) = stream_binary_field(path) {
+        return read;
+    }
     let bytes = foam_files::read_bytes(path)?;
     let header = foam_files::parse_header(&bytes).map_err(|p| p.for_file(path))?;
     match header.format {
@@ -614,13 +619,25 @@ fn read_field_file_inner(
     }
 }
 
-fn parse_binary_field(
+/// A field file's values and its `dimensions`, or why it cannot be read.
+type FieldRead = Result<(FieldData, Option<[f64; 7]>), PostProcessingError>;
+
+/// What a binary field file's text before its list says.
+enum BinaryFieldStart {
+    Uniform(FieldValue, Option<[f64; 7]>),
+    /// A `nonuniform List<scalar|vector>`: components per entry, where its count starts.
+    List {
+        components: usize,
+        pos: usize,
+        dimensions: Option<[f64; 7]>,
+    },
+}
+
+fn binary_field_start(
     path: &Path,
     bytes: &[u8],
     start: usize,
-    scalar_bytes: usize,
-    big_endian: bool,
-) -> Result<(FieldData, Option<[f64; 7]>), PostProcessingError> {
+) -> Result<BinaryFieldStart, PostProcessingError> {
     const KEY: &[u8] = b"internalField";
     let idx = foam_files::find(&bytes[start..], KEY)
         .map(|i| start + i)
@@ -635,7 +652,7 @@ fn parse_binary_field(
     if let Some(after) = rest.strip_prefix(b"uniform") {
         let end = foam_files::find(after, b";").ok_or(PostProcessingError::Incomplete)?;
         let value = parse_value(&String::from_utf8_lossy(&after[..end]))?;
-        return Ok((FieldData::Uniform(value), dimensions));
+        return Ok(BinaryFieldStart::Uniform(value, dimensions));
     }
     if !rest.starts_with(b"nonuniform") {
         return Err(PostProcessingError::Incomplete);
@@ -660,6 +677,88 @@ fn parse_binary_field(
             .into());
         }
     };
+    Ok(BinaryFieldStart::List {
+        components,
+        pos: cursor.pos,
+        dimensions,
+    })
+}
+
+/// PST-16: a binary field file larger than its first 64 KB whose header and list type are in
+/// those 64 KB, decoded from the file in pieces. `None` when the whole-file reader should take
+/// it (a small file, ascii, a uniform field, or a start the head does not settle).
+fn stream_binary_field(path: &Path) -> Option<FieldRead> {
+    let (head, len) = foam_files::read_head(path).ok()?;
+    if len <= head.len() as u64 {
+        return None;
+    }
+    let header = foam_files::parse_header(&head).ok()?;
+    let Format::Binary {
+        scalar_bytes,
+        big_endian,
+        ..
+    } = header.format
+    else {
+        return None;
+    };
+    let (components, pos, dimensions) = match binary_field_start(path, &head, header.end).ok()? {
+        BinaryFieldStart::List {
+            components,
+            pos,
+            dimensions,
+        } => (components, pos, dimensions),
+        BinaryFieldStart::Uniform(..) => return None,
+    };
+    let read = || -> Result<FieldData, foam_files::FileProblem> {
+        let entry = components * scalar_bytes;
+        let mut stream = foam_files::ListStream::open(path, pos)?;
+        let count = stream.list_start(entry)?;
+        let value = |chunk: &[u8]| foam_files::decode_scalar(chunk, big_endian);
+        if components == 1 {
+            let mut values = Vec::with_capacity(count);
+            stream.entries(count, entry, |e| {
+                values.push(value(e));
+                Ok(())
+            })?;
+            Ok(FieldData::Scalars(values))
+        } else {
+            let mut values = Vec::with_capacity(count);
+            stream.entries(count, entry, |e| {
+                values.push([
+                    value(&e[..scalar_bytes]),
+                    value(&e[scalar_bytes..2 * scalar_bytes]),
+                    value(&e[2 * scalar_bytes..]),
+                ]);
+                Ok(())
+            })?;
+            Ok(FieldData::Vectors(values))
+        }
+    };
+    Some(
+        read()
+            .map(|data| (data, dimensions))
+            .map_err(|p| p.for_file(path).into()),
+    )
+}
+
+fn parse_binary_field(
+    path: &Path,
+    bytes: &[u8],
+    start: usize,
+    scalar_bytes: usize,
+    big_endian: bool,
+) -> Result<(FieldData, Option<[f64; 7]>), PostProcessingError> {
+    let (components, pos, dimensions) = match binary_field_start(path, bytes, start)? {
+        BinaryFieldStart::Uniform(value, dimensions) => {
+            return Ok((FieldData::Uniform(value), dimensions));
+        }
+        BinaryFieldStart::List {
+            components,
+            pos,
+            dimensions,
+        } => (components, pos, dimensions),
+    };
+    let mut cursor = Cursor { bytes, pos };
     let data = cursor
         .list(components * scalar_bytes)
         .map_err(|p| p.for_file(path))?;
@@ -1173,6 +1272,75 @@ internalField   nonuniform List<vector>
         out.extend(internal);
         out.extend(b"\n\nboundaryField\n{\n    walls\n    {\n        type fixedValue;\n    }\n}\n");
         out
+    }
+
+    /// PST-16: a binary field file larger than the header window is decoded from the file in
+    /// pieces and reads exactly as it would whole: scalars and vectors, 32-bit big-endian, with
+    /// its dimensions, and a cut-off list is `Incomplete`.
+    #[test]
+    fn test_pst_16_large_binary_fields_stream_to_the_same_values() {
+        let dir = unique_dir("binary-fields-large");
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |name: &str, bytes: &[u8]| {
+            let path = dir.join(name);
+            std::fs::write(&path, bytes).unwrap();
+            path
+        };
+        let n = 12_000usize;
+        let mut vectors = format!("nonuniform List<vector> \n{n}\n(").into_bytes();
+        for i in 0..n {
+            for c in 0..3 {
+                vectors.extend(((i * 3 + c) as f64 * 0.25).to_le_bytes());
+            }
+        }
+        vectors.extend(b")\n;");
+        let bytes = binary_field("volVectorField", None, &vectors, "[0 1 -1 0 0 0 0]");
+        assert!(bytes.len() > foam_files::HEAD_BYTES);
+        let path = write("U", &bytes);
+        assert!(
+            stream_binary_field(&path).is_some(),
+            "takes the streamed path"
+        );
+        let (data, dims) = read_field_file(&path).unwrap();
+        assert_eq!(dims, Some([0.0, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0]));
+        let FieldData::Vectors(values) = data else {
+            panic!("not vectors");
+        };
+        assert_eq!(values.len(), n);
+        assert_eq!(
+            values[n - 1],
+            [
+                (n * 3 - 3) as f64 * 0.25,
+                (n * 3 - 2) as f64 * 0.25,
+                (n * 3 - 1) as f64 * 0.25
+            ]
+        );
+
+        // 32-bit big-endian scalars.
+        let n = 30_000usize;
+        let mut scalars = format!("nonuniform List<scalar> \n{n}\n(").into_bytes();
+        for i in 0..n {
+            scalars.extend((i as f32 * 0.5).to_be_bytes());
+        }
+        scalars.extend(b")\n;");
+        let bytes = binary_field(
+            "volScalarField",
+            Some("MSB;label=32;scalar=32"),
+            &scalars,
+            "[0 2 -2 0 0 0 0]",
+        );
+        let (data, _) = read_field_file(&write("p", &bytes)).unwrap();
+        let FieldData::Scalars(values) = data else {
+            panic!("not scalars");
+        };
+        assert_eq!((values.len(), values[n - 1]), (n, (n - 1) as f64 * 0.5));
+
+        // Cut off inside the list.
+        let mut cut = binary_field("volScalarField", None, &scalars, "[0 2 -2 0 0 0 0]");
+        let at = cut.len() - 40_000;
+        cut.truncate(at);
+        assert!(read_field_file(&write("p-cut", &cut)).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Issue #153: binary `nonuniform` scalar and vector lists (OpenFOAM 11's header has no

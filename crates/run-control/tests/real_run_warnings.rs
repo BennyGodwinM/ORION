@@ -116,3 +116,99 @@ fn real_healthy_log_raises_no_residual_growth_warning() {
     }
     assert!(growth.is_empty(), "{} growth warnings", growth.len());
 }
+
+/// A real run that diverged (`ORION_REAL_DIVERGING_LOG`, e.g. the icoFoam cavity at deltaT 1 with
+/// the lid at 0.02 m/s, whose Courant number reaches 1e38 before the floating point exception):
+/// both the Courant warning and the residual-growth warning are raised at a step before the
+/// first one whose Courant maximum the log shows above 100. (The time step must make `Time =` an
+/// integer: a fractional time is not an iteration, so a transient log with deltaT 0.2 gives the
+/// residual tracker only the whole-number steps and the growth rule too few samples.)
+#[test]
+#[ignore = "needs a real diverging solver log (ORION_REAL_DIVERGING_LOG)"]
+fn real_diverging_log_raises_both_warnings_before_the_blowup() {
+    let text = std::fs::read_to_string(
+        std::env::var("ORION_REAL_DIVERGING_LOG").expect("set ORION_REAL_DIVERGING_LOG"),
+    )
+    .expect("the log is readable");
+    // Independent: the time at which the log's Courant maximum first exceeds 100.
+    let mut time = f64::NAN;
+    let mut blowup_time = None;
+    for line in text.lines() {
+        if let Some(t) = line.strip_prefix("Time = ") {
+            time = t.trim().parse().unwrap_or(f64::NAN);
+        } else if let Some(rest) = line.trim().strip_prefix("Courant Number mean: ") {
+            let max = rest
+                .split("max: ")
+                .nth(1)
+                .and_then(|m| m.trim().parse::<f64>().ok());
+            if max.is_some_and(|m| m > 100.0) && blowup_time.is_none() {
+                blowup_time = Some(time);
+            }
+        }
+    }
+    let blowup_time = blowup_time.expect("the log never shows a Courant number above 100");
+    let tracker = tracker_over(&text, 1.0);
+    for w in tracker.warnings() {
+        println!("{}: {} (time {})", w.kind.label(), w.message, w.time);
+    }
+    let courant_time = tracker
+        .warnings()
+        .iter()
+        .find(|w| w.kind == WarningKind::HighCourant)
+        .and_then(|w| w.time.parse::<f64>().ok())
+        .expect("no Courant warning on a run that diverged");
+    assert!(
+        courant_time < blowup_time,
+        "warned at {courant_time}, not before the blow-up at {blowup_time}"
+    );
+    let growth_iteration = tracker
+        .warnings()
+        .iter()
+        .filter(|w| w.kind == WarningKind::ResidualGrowth)
+        .filter_map(|w| {
+            w.message
+                .split("at iteration ")
+                .nth(1)?
+                .split('.')
+                .next()?
+                .parse::<f64>()
+                .ok()
+        })
+        .fold(f64::INFINITY, f64::min);
+    assert!(
+        growth_iteration < blowup_time,
+        "no residual-growth warning before the blow-up at {blowup_time} (first at {growth_iteration})"
+    );
+}
+
+/// MON-02, opt-in: a real transient log whose times are fractions (`ORION_REAL_TRANSIENT_LOG`,
+/// e.g. icoFoam cavity at its default deltaT 0.005) gives one residual sample per `Time = `
+/// block, numbered 1, 2, 3 …, with the Initial residual the log prints for the first solve.
+#[test]
+#[ignore = "needs a real transient solver log (ORION_REAL_TRANSIENT_LOG)"]
+fn real_transient_log_gives_one_residual_sample_per_time_step() {
+    let text = std::fs::read_to_string(
+        std::env::var("ORION_REAL_TRANSIENT_LOG").expect("set ORION_REAL_TRANSIENT_LOG"),
+    )
+    .expect("the log is readable");
+    let steps = text.lines().filter(|l| l.starts_with("Time = ")).count();
+    assert!(steps > 10, "the log has {steps} time steps");
+    let lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let mut acc = ResidualAccumulator::default();
+    let mut samples = acc.feed(&lines);
+    samples.extend(acc.finish());
+    assert_eq!(samples.len(), steps);
+    for (i, sample) in samples.iter().enumerate() {
+        assert_eq!(sample.iteration as usize, i + 1);
+    }
+    // Independent: the first `Solving for p` line after the last `Time =` is that step's value.
+    let last_block = text.rsplit("\nTime = ").next().unwrap();
+    let first_p: f64 = last_block
+        .lines()
+        .find(|l| l.contains("Solving for p,"))
+        .and_then(|l| l.split("Initial residual = ").nth(1))
+        .and_then(|r| r.split(',').next())
+        .and_then(|v| v.trim().parse().ok())
+        .expect("the last step solves p");
+    assert_eq!(samples.last().unwrap().fields["p"], first_p);
+}

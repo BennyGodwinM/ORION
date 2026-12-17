@@ -16,6 +16,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   clears 3:1 on both canvases. Plots already use the theme's panel colours, and the colour bar's
   text and outline use the theme's ink. Tests check the canvas colour on each theme switch and
   the legend text contrast. Still open: the help wiki (does not exist yet) and the 20-screen scan.
+- ADV-32 and ADV-33 (both Passing): the Study panel has a Droplet tracking section (`crates/app/src/screens/droplet_tracking.rs`).
+  The user sets the icing envelope, liquid water content, median volume diameter, temperature and
+  exposure time, the free-stream speed, direction and pressure, the release window, and the droplet
+  density and release velocity (dust, sand and spray particles). Write droplet files writes the
+  same cloud files and `icing-condition.json` as `orion droplet-case`, into a copy of the solved
+  case the user chooses (the project's own case and a folder without a mesh are refused). The
+  section shows the 5 FAA-11 condition fields and the analytical-ice mark before anything is
+  written. FAA-11 stays In progress: no ice shape is grown or exported yet.
 - UIX-12 (In progress): a status bar along the bottom of the window with four items: the solver
   state (not started, running with its iteration, converged, finished, failed, stopped), the mesh
   size (cells counted from the `checkMesh` report, or not generated / last attempt failed), the
@@ -39,14 +47,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   (`release_velocity_m_s` for particles that start at rest). On real OpenFOAM v2406 a particle
   released at rest into a uniform flow gave a relaxation time within 2.1 percent of the Stokes time
   (opt-in test `real_adv_33_particle_relaxation`). Particles stick at walls, no gravity settling
-  or turbulent dispersion, no GUI entry (`docs/droplet-tracking.md`).
+  or turbulent dispersion (`docs/droplet-tracking.md`).
 - ADV-32 (In progress) and FAA-11 (In progress): `orion droplet-case <case> --conditions <json>` writes
   the OpenFOAM droplet tracking files (`case_writer::icing`) from the icing condition (envelope,
   liquid water content, median volume diameter, temperature, exposure time) and a release window,
   refuses parcels lighter than one droplet, and records the 5 condition fields with the
   analytical-ice-shape mark. On real OpenFOAM v2406 a cylinder in inviscid flow gave collection
   efficiencies within 1.7 to 4.3 percent of the published values at Stokes numbers 0.7, 2 and 5
-  (opt-in test `real_adv_32_cylinder`). No GUI entry yet, no ice shape is grown or exported, and
+  (opt-in test `real_adv_32_cylinder`). No ice shape is grown or exported, and
   real-water droplet Reynolds numbers (nonlinear drag) have no published reference here
   (`docs/droplet-tracking.md`).
 - UIX-38 (In progress): `cargo run -p spec-check -- install-size <folder>` is the size script. It
