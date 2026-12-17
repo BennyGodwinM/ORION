@@ -109,6 +109,7 @@ fn test_restores_size_position_clamped() {
         unrecorded_history: Vec::new(),
         recent_projects: RecentProjects::default(),
         hidden_residuals: Vec::new(),
+        monitor_layouts: Default::default(),
         named_layouts: Vec::new(),
         collapsed_tree_groups: Vec::new(),
         compact_toolbar: false,
@@ -3197,6 +3198,51 @@ fn test_mon_06_probes_are_added_removed_and_plotted_during_a_run() {
     assert_eq!(values[0], vec![5.0, 4.0, 3.0, 2.0, 1.0]);
     assert_eq!(&values[1][..3], &[6.0, 5.0, 4.0]);
     assert!(values[1][3].is_nan() && values[1][4].is_nan());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// MON-06: the Surface averages section says there are none, then plots the p and U area
+/// averages a solver wrote (the layout OpenFOAM v2406 writes for pitzDaily's outlet).
+#[test]
+fn test_mon_06_surface_averages_are_plotted_from_the_solver_output() {
+    use crate::screens::surface_averages::{SURFACE_AVERAGES_HEADING, SURFACE_AVERAGES_NONE_TEXT};
+    let (dir, _, case, mut app, ctx) = s04_app("s04-mon06-surface");
+    let batches: Vec<Vec<String>> = (1..=40).map(|i| iteration_lines(i, 0.1, 0.2)).collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    for _ in 0..5 {
+        frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    }
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted(&output, SURFACE_AVERAGES_HEADING));
+    assert!(painted(&output, SURFACE_AVERAGES_NONE_TEXT));
+
+    let post = case.join("postProcessing/surfaceAverage_outlet/0");
+    std::fs::create_dir_all(&post).unwrap();
+    std::fs::write(
+        post.join("surfaceFieldValue.dat"),
+        "# Region type : patch outlet\n# Faces       : 57\n# Time        \tareaAverage(p)\t\
+         areaAverage(U)\n1 \t0.0\t(3 4 0)\n2 \t1.5\t(6 8 0)\n",
+    )
+    .unwrap();
+    let mut shown = false;
+    for _ in 0..30 {
+        let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+        if !painted(&output, SURFACE_AVERAGES_NONE_TEXT) {
+            shown = true;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert!(shown, "the surface output replaces the empty text");
+    let series = app.run_monitoring.surface_series_for_test();
+    assert_eq!(series.len(), 1, "{series:?}");
+    assert!(series[0].0.contains("surfaceAverage_outlet"), "{series:?}");
+    assert_eq!(series[0].1, vec![[1.0, 0.0], [2.0, 1.5]]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -14978,6 +15024,18 @@ pub(crate) fn populated_persisted_state_json() -> serde_json::Value {
             recent
         },
         hidden_residuals: vec!["k".to_string()],
+        monitor_layouts: std::collections::BTreeMap::from([(
+            "Mine".to_string(),
+            crate::screens::monitor_layouts::MonitorLayout {
+                hidden_residuals: vec!["Ux".to_string()],
+                residual_kind: "final".to_string(),
+                probe_field: "U".to_string(),
+                value_criteria: std::collections::BTreeMap::from([(
+                    "Cl".to_string(),
+                    "0.001".to_string(),
+                )]),
+            },
+        )]),
         named_layouts: vec![layouts::NamedLayout {
             name: "Mine".to_string(),
             layout: serde_json::json!("an opaque egui_dock value"),
@@ -15746,6 +15804,61 @@ fn test_bas_04_mon_03_recent_projects_and_hidden_residuals_survive_a_relaunch() 
     assert!(relaunched.run_monitoring.hidden_residuals.contains("k"));
 }
 
+/// MON-23: a monitoring layout is saved and loaded on Run & Monitor, and the saved layouts are
+/// still there after a restart.
+#[test]
+fn test_mon_23_layouts_are_saved_on_the_screen_and_survive_a_restart() {
+    let (dir, _name, _case, mut app, ctx) = s04_app("mon23-layouts");
+    let batches: Vec<Vec<String>> = (1..=40).map(|i| iteration_lines(i, 0.1, 0.2)).collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let tall_click =
+        |ctx: &egui::Context, app: &mut OrionApp, out: &egui::FullOutput, label: &str| {
+            let pos = rect_of(out, label).center();
+            frame_at(ctx, app, TALL_WINDOW, vec![egui::Event::PointerMoved(pos)]);
+            frame_at(ctx, app, TALL_WINDOW, vec![pointer(pos, true)]);
+            frame_at(ctx, app, TALL_WINDOW, vec![pointer(pos, false)]);
+        };
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    for _ in 0..5 {
+        frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    }
+    app.run_monitoring.hidden_residuals.insert("Ux".to_string());
+    app.run_monitoring.layout_panel.name_text = "Without Ux".to_string();
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted(&output, "Monitoring layouts"));
+    tall_click(&ctx, &mut app, &output, "Save layout");
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(
+        painted_containing(&output, "Layout 'Without Ux' saved."),
+        "saved"
+    );
+    assert!(app.run_monitoring.saved_layouts.contains_key("Without Ux"));
+    // The views change; Load layout brings them back.
+    app.run_monitoring.hidden_residuals.clear();
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    tall_click(&ctx, &mut app, &output, "Load layout Without Ux");
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted_containing(&output, "Layout 'Without Ux' loaded."));
+    assert!(app.run_monitoring.hidden_residuals.contains("Ux"));
+    // Saving under the same name asks before it replaces.
+    tall_click(&ctx, &mut app, &output, "Save layout");
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted_containing(&output, "already saved"), "asks first");
+    // And the layouts survive a restart.
+    let json = serde_json::to_string(&app.persisted_state()).unwrap();
+    drop(app);
+    let relaunched = relaunch(serde_json::from_str(&json).unwrap());
+    assert!(relaunched
+        .run_monitoring
+        .saved_layouts
+        .contains_key("Without Ux"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PRJ-07: File > Export Case… writes a clean copy of the project's case into the folder the
 /// user picks (its default name is the project's), and the outcome is shown above every tab.
 #[test]
@@ -16083,6 +16196,7 @@ fn test_uix_34_study_queue_and_probe_objects_have_working_menus() {
         parameter_names: vec![],
         coefficient_names: vec![],
         current_case_setup: None,
+        uncertainties: Default::default(),
     });
     // Two queued cases.
     let id = app.run_queue.queue.add(case_dir.clone());

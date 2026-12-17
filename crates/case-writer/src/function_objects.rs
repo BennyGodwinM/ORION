@@ -36,6 +36,10 @@ pub const SURFACES_ENTRY: &str = "surfaces";
 /// MON-07: the minimum and maximum of each solved field (`run_control::field_min_max` reads it).
 pub const FIELD_MIN_MAX_ENTRY: &str = "fieldMinMax1";
 
+/// MON-06: one `surfaceFieldValue` entry per Inlet/Outlet patch, `surfaceAverage_<patch>`
+/// (the output folder `postProcessing/surfaceAverage_<patch>`).
+pub const SURFACE_AVERAGE_PREFIX: &str = "surfaceAverage_";
+
 const ALL_ENTRIES: [&str; 5] = [
     PROBES_ENTRY,
     RESIDUALS_ENTRY,
@@ -76,6 +80,9 @@ pub struct FunctionObjectsConfig {
     /// MON-07: the fields whose minimum and maximum are written every iteration; `None` = not
     /// selected.
     pub min_max_fields: Option<Vec<String>>,
+    /// MON-06: the patches whose area-averaged p and U are written every iteration; `None` =
+    /// not selected.
+    pub surface_average_patches: Option<Vec<String>>,
 }
 
 fn vector_text(v: [f64; 3]) -> String {
@@ -174,6 +181,24 @@ pub fn field_min_max_text(fields: &[String]) -> String {
     entry_text(FIELD_MIN_MAX_ENTRY, &lines)
 }
 
+/// MON-06: the `surfaceFieldValue` entry for `patch`: the area average of p and U on it, every
+/// iteration (`postProcessing/surfaceAverage_<patch>/<start>/surfaceFieldValue.dat`).
+pub fn surface_average_text(patch: &str) -> String {
+    let lines = vec![
+        "type            surfaceFieldValue;".to_string(),
+        "libs            (\"libfieldFunctionObjects.so\");".to_string(),
+        "writeFields     no;".to_string(),
+        "log             no;".to_string(),
+        "regionType      patch;".to_string(),
+        format!("name            {patch};"),
+        "operation       areaAverage;".to_string(),
+        "fields          (p U);".to_string(),
+        "writeControl    timeStep;".to_string(),
+        "writeInterval   1;".to_string(),
+    ];
+    entry_text(&format!("{SURFACE_AVERAGE_PREFIX}{patch}"), &lines)
+}
+
 fn is_ours(text: &str, name: &str) -> bool {
     crate::functions_block::functions_entry_body(text, name)
         .is_some_and(|body| body.lines().any(is_owner_line))
@@ -187,6 +212,12 @@ pub fn apply_function_objects(text: &str, config: &FunctionObjectsConfig) -> Str
     for name in ALL_ENTRIES {
         if is_ours(&text, name) {
             text = crate::functions_block::remove_functions_entry(&text, name);
+        }
+    }
+    // MON-06: the surface-average entries written earlier (one per patch, so by prefix).
+    for name in crate::functions_block::functions_entry_names(&text) {
+        if name.starts_with(SURFACE_AVERAGE_PREFIX) && is_ours(&text, &name) {
+            text = crate::functions_block::remove_functions_entry(&text, &name);
         }
     }
     let present = crate::functions_block::functions_entry_names(&text);
@@ -215,6 +246,13 @@ pub fn apply_function_objects(text: &str, config: &FunctionObjectsConfig) -> Str
     }
     if let Some(fields) = &config.min_max_fields {
         text = add(text, FIELD_MIN_MAX_ENTRY, field_min_max_text(fields));
+    }
+    for patch in config.surface_average_patches.iter().flatten() {
+        text = add(
+            text,
+            &format!("{SURFACE_AVERAGE_PREFIX}{patch}"),
+            surface_average_text(patch),
+        );
     }
     text
 }
@@ -360,6 +398,7 @@ mod tests {
             field_average: true,
             surface_patches: Some(vec!["wing".into(), "flap".into()]),
             min_max_fields: Some(vec!["p".into(), "U".into(), "k".into()]),
+            surface_average_patches: Some(vec!["inlet".into(), "outlet".into()]),
         }
     }
 
@@ -478,5 +517,43 @@ mod tests {
         assert!(body(&edited, PROBES_ENTRY).contains("fields (T);"));
         let emptied = with_probe_points(&users, &[]);
         assert_eq!(probe_points_in(&emptied).unwrap(), Vec::<[f64; 3]>::new());
+    }
+
+    /// MON-06: one surfaceFieldValue entry per patch, rewritten (not duplicated) on the next
+    /// write and removed when deselected; the user's own entry of the same name is kept.
+    #[test]
+    fn surface_averages_are_one_entry_per_patch_and_follow_the_selection() {
+        let config = FunctionObjectsConfig {
+            surface_average_patches: Some(vec!["inlet".into(), "outlet".into()]),
+            ..Default::default()
+        };
+        let once = apply_function_objects(CONTROL, &config);
+        for patch in ["inlet", "outlet"] {
+            let body = crate::functions_block::functions_entry_body(
+                &once,
+                &format!("surfaceAverage_{patch}"),
+            )
+            .unwrap_or_else(|| panic!("{patch} missing:\n{once}"));
+            for line in [
+                "type            surfaceFieldValue;",
+                "regionType      patch;",
+                &format!("name            {patch};"),
+                "operation       areaAverage;",
+                "fields          (p U);",
+            ] {
+                assert!(body.contains(line), "{line}:\n{body}");
+            }
+        }
+        assert_eq!(apply_function_objects(&once, &config), once, "stable");
+        // One patch fewer drops that patch's entry only.
+        let fewer = FunctionObjectsConfig {
+            surface_average_patches: Some(vec!["outlet".into()]),
+            ..Default::default()
+        };
+        let text = apply_function_objects(&once, &fewer);
+        assert!(!text.contains("surfaceAverage_inlet") && text.contains("surfaceAverage_outlet"));
+        // Deselected: none left.
+        let none = apply_function_objects(&text, &FunctionObjectsConfig::default());
+        assert!(!none.contains("surfaceAverage_"), "{none}");
     }
 }

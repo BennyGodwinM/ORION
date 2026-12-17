@@ -474,6 +474,10 @@ struct PersistedState {
     /// MON-03: the residual fields cleared from Run & Monitoring's plot.
     #[serde(default)]
     hidden_residuals: Vec<String>,
+    /// MON-23: the saved monitoring layouts.
+    #[serde(default)]
+    monitor_layouts:
+        std::collections::BTreeMap<String, crate::screens::monitor_layouts::MonitorLayout>,
     /// UIX-26: the user's named layouts (View > Layouts…).
     #[serde(default)]
     named_layouts: Vec<layouts::NamedLayout>,
@@ -901,6 +905,8 @@ struct OrionApp {
     study_csv_dialog: ReportPathPicker,
     /// INT-13: the native Open dialog for another study's results table.
     study_csv_open_dialog: ReportPathPicker,
+    /// MIL-01: the native Save dialog for the V&V report (Markdown); tests return a path.
+    vv_report_dialog: ReportPathPicker,
     /// PST-05: the native Save dialog for a Plot Over Line CSV.
     line_csv_dialog: ReportPathPicker,
     vtk_save_dialog: ReportPathPicker,
@@ -1087,6 +1093,15 @@ fn setup_file_dialog(default_name: &str, save: bool) -> Option<PathBuf> {
     } else {
         dialog.set_title("Import case setup").pick_file()
     }
+}
+
+/// MIL-01: the native Save dialog for the V&V report, filtered to Markdown.
+fn save_vv_report_dialog(default_name: &str) -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .set_title("Export V&V report")
+        .set_file_name(default_name)
+        .add_filter("Markdown", &["md"])
+        .save_file()
 }
 
 /// INT-13: the native Open dialog for another study's exported results table.
@@ -1426,6 +1441,7 @@ impl OrionApp {
             report_save_dialog: Box::new(save_report_dialog),
             study_csv_dialog: Box::new(save_cases_csv_dialog),
             study_csv_open_dialog: Box::new(open_study_csv_dialog),
+            vv_report_dialog: Box::new(save_vv_report_dialog),
             line_csv_dialog: Box::new(save_line_csv_dialog),
             vtk_save_dialog: Box::new(save_vtk_dialog),
             image_save_dialog: Box::new(save_image_dialog),
@@ -1468,6 +1484,7 @@ impl OrionApp {
         app.last_fingerprint = app.fingerprint();
         app.recent_projects = persisted.recent_projects.clone();
         app.run_monitoring.hidden_residuals = persisted.hidden_residuals.iter().cloned().collect();
+        app.run_monitoring.saved_layouts = persisted.monitor_layouts.clone();
 
         if let (Some(dir), Some(name)) = (&persisted.last_project_dir, &persisted.last_project_name)
         {
@@ -1545,6 +1562,7 @@ impl OrionApp {
                 .iter()
                 .cloned()
                 .collect(),
+            monitor_layouts: self.run_monitoring.saved_layouts.clone(),
             named_layouts: self.named_layouts.clone(),
             collapsed_tree_groups: self.collapsed_tree_groups.iter().cloned().collect(),
             compact_toolbar: self.compact_toolbar,
@@ -5969,6 +5987,17 @@ impl OrionApp {
         // Report Preview and the exported report.
         if let Some(lines) = self.history_trust.credibility.attach_request.take() {
             self.post_processing.attached_credibility = Some(lines);
+        }
+        // MIL-01: "Export V&V report…" asks where to save, then writes the report.
+        if std::mem::take(&mut self.history_trust.credibility.vv_export_request) {
+            if let Some(path) = (self.vv_report_dialog)("vv-report.md") {
+                let base = self.mesh.case_dir.clone();
+                self.history_trust.credibility.export_vv_report_to(
+                    &path,
+                    &base,
+                    &change_history::now_rfc3339(),
+                );
+            }
         }
     }
 

@@ -92,6 +92,9 @@ pub struct CredibilityRecord {
     /// MIL-02: the intended use and each acceptability criterion's pass or fail, as report
     /// lines (`Acceptability::report_lines`); `None` leaves them out.
     pub acceptability: Option<Vec<String>>,
+    /// FAA-01: the compliance claim lines (`ComplianceLink::lines`), when the run is linked to
+    /// one; `None` and an empty list both show no claim.
+    pub compliance: Option<Vec<String>>,
 }
 
 impl CredibilityRecord {
@@ -130,6 +133,9 @@ impl CredibilityRecord {
         }
         if let Some(entries) = &self.assumptions {
             lines.extend(crate::assumptions::report_lines(entries));
+        }
+        if let Some(compliance) = &self.compliance {
+            lines.extend(compliance.iter().cloned());
         }
         lines
     }
@@ -172,6 +178,13 @@ pub struct CredibilityStore {
         skip_serializing_if = "crate::criteria::Acceptability::is_empty"
     )]
     pub acceptability: crate::criteria::Acceptability,
+    /// MIL-01: who the V&V report names as the author of its activities (no accounts exist, so
+    /// the user types it; empty reads as not provided).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub author: String,
+    /// FAA-01: each run's compliance claim, by run id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub compliance: BTreeMap<String, crate::compliance::ComplianceLink>,
 }
 
 impl CredibilityStore {
@@ -291,6 +304,7 @@ pub fn build_record(
         out_of_date_mesh: None,
         assumptions: None,
         acceptability: None,
+        compliance: None,
     })
 }
 
