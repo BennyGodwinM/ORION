@@ -2,7 +2,6 @@
 //! reader interface reads (role, name, state of each control). The scan walks every screen state
 //! of the hover audit and lists each interactive node that has no name.
 
-use super::*;
 use egui::accesskit::{NodeId, Role};
 
 /// The roles of the controls a person operates.

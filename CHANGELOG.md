@@ -10,6 +10,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-41 (test-language part) and BAS-15 (In progress): the text-size scan now also runs with every
+  font 1.4 times larger (stand-in for a language 40 percent longer) in the 1280 x 900 window and at
+  the 1024 x 768 minimum, and at 100 percent on 1920 x 1080 and 1024 x 768, over 33 screen states:
+  0 text cut at a side, elided or overlapped. It found one fault at 1.4 times on the Mesh
+  Workspace, now fixed: the "Derived from the geometry" note and the blade-preset explanation ran
+  past the edge of their row; the first now wraps, the second sits under its button. Not yet
+  checked: a real second language file (the source scan for strings outside resource files is
+  still to do) and a 4K screen at 200 percent on Windows.
 - UIX-17 (In progress): a scan (`gui/tests/accessibility_scan.rs`) turns AccessKit on, walks the
   same 30+ screen states as the hover audit and reads the tree egui builds for the Windows screen
   reader interface: 943 controls (buttons, checkboxes, radio buttons, combo boxes, text fields,

@@ -1186,7 +1186,7 @@ impl ResolutionPanel {
         ui.label(egui::RichText::new("Mesh resolution").strong());
 
         // TOR-02-92ZLqEt / TOR-02-uCWaKpo: base cell size and the achieved size per axis.
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if Self::text_field(
                 ui,
                 &format!("Base cell size ({unit})"),
@@ -1224,16 +1224,15 @@ impl ResolutionPanel {
             ui.weak("Import a geometry on the Geometry Workspace (S-01) to set surface levels.");
         }
         if !self.rows.is_empty() {
-            ui.horizontal(|ui| {
-                if ui
-                    .button(BLADE_PRESET_LABEL)
-                    .on_hover_text("Set finer surface levels on the surfaces that look like blades")
-                    .clicked()
-                {
-                    self.apply_blade_preset();
-                }
-                ui.weak("Rotor blades and their tips (surfaces named blade, rotor, propeller, fan, impeller or turbine; \"tip\" gets finer levels).");
-            });
+            // The explanation sits under the button, so it wraps at any text size (UIX-16).
+            if ui
+                .button(BLADE_PRESET_LABEL)
+                .on_hover_text("Set finer surface levels on the surfaces that look like blades")
+                .clicked()
+            {
+                self.apply_blade_preset();
+            }
+            ui.weak("Rotor blades and their tips (surfaces named blade, rotor, propeller, fan, impeller or turbine; \"tip\" gets finer levels).");
             if let Some(note) = &self.preset_note {
                 ui.label(note);
             }
@@ -1241,7 +1240,7 @@ impl ResolutionPanel {
         for i in 0..self.rows.len() {
             let name = display_patch(&self.rows[i].patch).to_string();
             let mut edited = false;
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(&name);
                 edited |= Self::text_field(
                     ui,
