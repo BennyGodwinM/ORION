@@ -979,6 +979,9 @@ pub struct PostProcessing {
     /// PST-14: the report's setup, mesh, convergence and history-state sections, set by the
     /// app just before an export.
     pub report_sections: String,
+    /// PST-14: the PDF report's charts (residual history, probe pressure), set with
+    /// `report_sections`.
+    pub report_charts: Vec<post_processing::pdf_chart::Chart>,
     /// PST-12: "Export animation…" was clicked; the app asks for a folder, then calls
     /// `begin_animation`.
     pub animation_request: bool,
@@ -1106,6 +1109,7 @@ impl Default for PostProcessing {
             animation_request: false,
             animation: None,
             report_sections: String::new(),
+            report_charts: Vec::new(),
             data_export_note: None,
             line_note: None,
             resolved_axes: [false; 3],
@@ -2825,7 +2829,10 @@ impl PostProcessing {
             let written = if pdf {
                 // PST-14: the report as a PDF.
                 let title = format!("ORION report: {}", self.case_name);
-                std::fs::write(path, post_processing::pdf::text_pdf(&title, &text))
+                std::fs::write(
+                    path,
+                    post_processing::pdf::report_pdf(&title, &text, &self.report_charts),
+                )
             } else {
                 report::write_report(path, &text)
             };

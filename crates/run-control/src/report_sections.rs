@@ -87,6 +87,51 @@ pub fn mesh_lines(case_dir: &Path) -> Vec<String> {
     lines
 }
 
+/// The solver log of the run: the file its record names, else `log.<solver>` in the case.
+fn run_log_text(case_dir: &Path, record: &RunRecord) -> Option<String> {
+    let program = record
+        .summary
+        .solver
+        .as_deref()
+        .and_then(|s| s.split_whitespace().next())
+        .unwrap_or("");
+    record
+        .log_path
+        .as_ref()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .or_else(|| std::fs::read_to_string(case_dir.join(format!("log.{program}"))).ok())
+}
+
+fn log_samples(text: &str) -> Vec<crate::residual::ResidualSample> {
+    let all: Vec<String> = text.lines().map(str::to_string).collect();
+    let mut accumulator = crate::residual::ResidualAccumulator::default();
+    let mut samples = accumulator.feed(&all);
+    samples.extend(accumulator.finish());
+    samples
+}
+
+/// PST-14: the run's initial residuals by iteration, one `(field, [iteration, residual])` series
+/// per field, from the solver log; empty when the run or its log is not available.
+pub fn residual_series(
+    case_dir: &Path,
+    record: Option<&RunRecord>,
+) -> Vec<(String, Vec<[f64; 2]>)> {
+    let Some(text) = record.and_then(|r| run_log_text(case_dir, r)) else {
+        return Vec::new();
+    };
+    let mut series: Vec<(String, Vec<[f64; 2]>)> = Vec::new();
+    for sample in log_samples(&text) {
+        for (field, value) in &sample.fields {
+            let point = [sample.iteration as f64, *value];
+            match series.iter_mut().find(|(name, _)| name == field) {
+                Some((_, points)) => points.push(point),
+                None => series.push((field.clone(), vec![point])),
+            }
+        }
+    }
+    series
+}
+
 /// The convergence history: the run's recorded end, its final residuals, and up to
 /// `SAMPLES` iterations of the solver log's initial residuals with the last one.
 pub fn convergence_lines(case_dir: &Path, record: Option<&RunRecord>) -> Vec<String> {
@@ -102,22 +147,10 @@ pub fn convergence_lines(case_dir: &Path, record: Option<&RunRecord>) -> Vec<Str
     if !summary.final_residuals.is_empty() {
         lines.push(format!("  final residuals: {}", summary.residuals_text()));
     }
-    let program = summary
-        .solver
-        .as_deref()
-        .and_then(|s| s.split_whitespace().next())
-        .unwrap_or("");
-    let log = record
-        .log_path
-        .as_ref()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .or_else(|| std::fs::read_to_string(case_dir.join(format!("log.{program}"))).ok());
+    let log = run_log_text(case_dir, record);
     match log {
         Some(text) => {
-            let all: Vec<String> = text.lines().map(str::to_string).collect();
-            let mut accumulator = crate::residual::ResidualAccumulator::default();
-            let mut samples = accumulator.feed(&all);
-            samples.extend(accumulator.finish());
+            let samples = log_samples(&text);
             if samples.is_empty() {
                 lines.push("  The solver log has no iterations.".to_string());
             } else {
@@ -255,6 +288,19 @@ mod tests {
                 history_entry: Some(7),
             }),
         }
+    }
+
+    /// PST-14: the chart data is one series per field with every logged iteration.
+    #[test]
+    fn residual_series_hold_every_logged_iteration_per_field() {
+        let dir = case("series");
+        let series = residual_series(&dir, Some(&record(&dir, false)));
+        let names: Vec<&str> = series.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(names, ["Ux", "p"]);
+        assert_eq!(series[0].1.len(), 20);
+        assert_eq!(series[0].1[0], [1.0, 0.02]);
+        assert_eq!(series[1].1[19], [20.0, 0.5]);
+        assert!(residual_series(&dir, None).is_empty());
     }
 
     /// PST-14: setup, mesh and convergence values equal what is in the files; the history

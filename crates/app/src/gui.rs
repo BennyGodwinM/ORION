@@ -6211,6 +6211,8 @@ impl OrionApp {
             };
             self.post_processing.report_sections =
                 run_control::report_sections::sections_text(&case_dir, record, changes);
+            self.post_processing.report_charts =
+                crate::report_charts::report_charts(&case_dir, record);
             // The outcome (success line or failure banner) is kept on the screen itself.
             let _ = self.post_processing.export_report_to(&path);
         }
