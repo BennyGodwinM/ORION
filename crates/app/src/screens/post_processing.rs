@@ -43,6 +43,11 @@ use std::time::{Duration, Instant};
 
 mod live;
 pub use live::{LiveFieldView, LIVE_POLL_INTERVAL};
+mod animation;
+pub use animation::{
+    frame_file_name, Animation, ANIMATION_CANCEL_LABEL, ANIMATION_EXPORT_LABEL,
+    ANIMATION_NEEDS_TIMES,
+};
 mod volume;
 pub use volume::{
     VolumeDetail, VolumeState, SHOW_VOLUME_LABEL, VOLUME_DETAIL_LABEL, VOLUME_FIELD_LABEL,
@@ -971,6 +976,11 @@ pub struct PostProcessing {
     pub image_export_request: bool,
     /// PST-13: where the PNG goes, and when its screenshot was requested.
     pub pending_image: Option<(PathBuf, Instant)>,
+    /// PST-12: "Export animation…" was clicked; the app asks for a folder, then calls
+    /// `begin_animation`.
+    pub animation_request: bool,
+    /// PST-12: the animation being made, if any.
+    pub animation: Option<Animation>,
     /// PST-13: the outcome of the last VTK or cell-values export, shown beside the buttons.
     pub data_export_note: Option<Result<String, String>>,
     pub line_note: Option<Result<String, String>>,
@@ -1090,6 +1100,8 @@ impl Default for PostProcessing {
             cell_csv_export_request: false,
             image_export_request: false,
             pending_image: None,
+            animation_request: false,
+            animation: None,
             data_export_note: None,
             line_note: None,
             resolved_axes: [false; 3],
@@ -3932,11 +3944,21 @@ impl PostProcessing {
             if ui.button(IMAGE_EXPORT_LABEL).clicked() {
                 self.image_export_request = true;
             }
+            if add_enabled_skippable(
+                ui,
+                self.animation.is_none(),
+                egui::Button::new(ANIMATION_EXPORT_LABEL),
+            )
+            .clicked()
+            {
+                self.animation_request = true;
+            }
             if ui.button(RELOAD_LABEL).clicked() {
                 action.reload = true;
             }
         });
         self.render_export_progress(ui);
+        self.render_animation_progress(ui, Instant::now());
         self.render_compare(ui);
         ui.label(self.run_line());
         if let Some(time) = &self.unchecked_time {
@@ -4426,39 +4448,40 @@ impl PostProcessing {
         }
     }
 
+    /// PST-13 / PST-12: `screenshot` cropped to the 3D viewport, as PNG bytes.
+    fn viewport_png(&self, screenshot: &egui::ColorImage, scale: f32) -> Result<Vec<u8>, String> {
+        let Some(r) = self.viewport_rect else {
+            return Err(IMAGE_CAPTURE_FAILED.to_string());
+        };
+        let crop = crop_color_image(
+            screenshot,
+            [
+                r.min.x * scale,
+                r.min.y * scale,
+                r.max.x * scale,
+                r.max.y * scale,
+            ],
+        );
+        if crop.size[0] == 0 || crop.size[1] == 0 {
+            return Err(IMAGE_CAPTURE_FAILED.to_string());
+        }
+        encode_png(&crop)
+    }
+
     /// PST-13: crops `screenshot` to the 3D viewport and writes it to `path` as a PNG.
     pub fn export_image_to(&mut self, path: &Path, screenshot: &egui::ColorImage, scale: f32) {
         let name = Self::export_name(path);
-        self.data_export_note = Some(match self.viewport_rect {
-            None => Err(IMAGE_CAPTURE_FAILED.to_string()),
-            Some(r) => {
-                let crop = crop_color_image(
-                    screenshot,
-                    [
-                        r.min.x * scale,
-                        r.min.y * scale,
-                        r.max.x * scale,
-                        r.max.y * scale,
-                    ],
-                );
-                if crop.size[0] == 0 || crop.size[1] == 0 {
-                    Err(IMAGE_CAPTURE_FAILED.to_string())
-                } else {
-                    encode_png(&crop)
-                        .and_then(|bytes| {
-                            project_store::atomic_write::atomic_write(path, &bytes)
-                                .map_err(|e| e.kind().to_string())
-                        })
-                        .map(|()| format!("Exported the 3D view to {name}."))
-                        .map_err(|e| {
-                            format!(
-                                "Could not write {name} ({e}). Choose a folder you can write \
-                                 to, then export again."
-                            )
-                        })
-                }
-            }
-        });
+        self.data_export_note = Some(self.viewport_png(screenshot, scale).and_then(|bytes| {
+            project_store::atomic_write::atomic_write(path, &bytes)
+                .map_err(|e| {
+                    format!(
+                        "Could not write {name} ({}). Choose a folder you can write to, then \
+                         export again.",
+                        e.kind()
+                    )
+                })
+                .map(|()| format!("Exported the 3D view to {name}."))
+        }));
         self.log_export("image", &self.data_export_note);
     }
 

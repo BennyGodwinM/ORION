@@ -900,6 +900,8 @@ struct OrionApp {
     cell_csv_dialog: ReportPathPicker,
     /// PST-11: the native folder picker for the run to compare with.
     compare_dialog: ReportPathPicker,
+    /// PST-12: asks for the folder an animation's frames go to.
+    animation_dialog: ReportPathPicker,
     /// INT-06: the native Save / Open dialogs for a case setup text file.
     setup_file_save_dialog: ReportPathPicker,
     setup_file_open_dialog: ReportPathPicker,
@@ -1411,6 +1413,11 @@ impl OrionApp {
             compare_dialog: Box::new(|_| {
                 rfd::FileDialog::new()
                     .set_title("Compare with another run (case folder)")
+                    .pick_folder()
+            }),
+            animation_dialog: Box::new(|_| {
+                rfd::FileDialog::new()
+                    .set_title("Animation frames (choose or create a folder)")
                     .pick_folder()
             }),
             setup_file_save_dialog: Box::new(|name| setup_file_dialog(name, true)),
@@ -6042,6 +6049,13 @@ impl OrionApp {
                     }
                 }
                 self.post_processing.poll_image_export(ui.ctx(), now);
+                // PST-12: Export animation… asks for the folder the frames go to.
+                if std::mem::take(&mut self.post_processing.animation_request) {
+                    if let Some(folder) = (self.animation_dialog)("") {
+                        self.post_processing.begin_animation(ui.ctx(), folder, now);
+                    }
+                }
+                self.post_processing.tick_animation(ui.ctx(), now);
                 self.post_processing.poll_export(ui.ctx());
                 if std::mem::take(&mut self.post_processing.compare_browse_request) {
                     if let Some(folder) = (self.compare_dialog)("") {

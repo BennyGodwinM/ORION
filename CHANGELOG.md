@@ -25,6 +25,22 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   outside` (naming each parameter outside), one inside reads `within the validated range`, and a
   configuration with no range reads `not validated`. A case's Mach and Reynolds numbers come from
   its speed or Mach parameter, altitude and reference length.
+- MSH-16: an "Adaptive refinement" section in the Mesh Workspace sets `dynamicRefineFvMesh`
+  for the solver run: the refinement field and its lower and upper level, the refine interval,
+  the maximum cell count, the buffer layers, the most refinement levels and an unrefine option
+  (with its level). Found on real OpenFOAM v2406: OpenFOAM only stops refining once the mesh
+  already has `maxCells` cells, and one step can split every cell into 8 (a limit of 3000 on a
+  100-cell mesh reached 6400 cells), so ORION writes `maxCells` as one eighth of the maximum cell
+  count you set. In a 1000-step run that refines everywhere the mesh then never went above the
+  limit (opt-in `real_adaptive` tests), and with the unrefine option on and nothing to refine,
+  6400 cells fell to 100. Cannot be used together with rotating AMI zones (both write
+  `constant/dynamicMeshDict`). Saved in the project and recorded in the change history.
+- PST-12: Post-Processing has "Export animation (PNG sequence)…": pick a folder and every stored
+  time is shown in turn and captured from the 3D view as `frame_00001.png`, `frame_00002.png`,
+  … in time order, with a `frames.csv` naming each frame's time. A progress bar with Cancel
+  shows while it runs (the frames already written stay), and the time shown before is shown
+  again afterwards. A case with fewer than two stored times is refused in text. Animations of
+  parameter studies and video files are not done yet.
 - PHY-42: a test kills a process that is appending to a project's change history (12 rounds, 5 to
   161 entries written, no clean-up runs) and loads the log: every entry the process finished is
   there in order, the file is one JSON object per line of valid text, and no line is cut short.
