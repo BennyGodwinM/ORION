@@ -29,6 +29,7 @@ pub mod single_instance;
 pub mod stability_derivatives;
 pub mod state_file;
 pub mod state_history;
+pub mod status_bar;
 pub mod study_merge;
 pub mod study_results;
 pub mod study_run;

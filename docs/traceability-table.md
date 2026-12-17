@@ -378,7 +378,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-09 | P0  | 5   | S    | Zone display size check                                                     | In progress |
 | UIX-10 | P1  | 9   | A    | Terminology audit                                                           | Not started |
 | UIX-11 | P0  | 3   | S    | History panel rollback                                                      | Passing     |
-| UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | Not started |
+| UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | In progress |
 | UIX-13 | P1  | 9   | S    | 20 sample command words                                                     | Not started |
 | UIX-14 | P2  | 9   | A    | Technical writer review                                                     | Not started |
 | UIX-15 | P1  | 9   | S    | Keyboard-only pitzDaily run and 100-screen focus audit                      | Not started |
