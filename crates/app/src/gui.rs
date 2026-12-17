@@ -4899,6 +4899,7 @@ impl OrionApp {
         let (project_dir, name) = self.project_dir_and_name();
         let study_dir = crate::study_run::study_dir(&project_dir, &name);
         self.study_results.base_case = Some(self.mesh.case_dir.clone());
+        self.study_results.project = Some((project_dir.clone(), name.clone()));
         // FAA-02: the validation ranges are saved beside the project file.
         self.study_results.validation_path =
             Some(project_dir.join(format!("{name}.validation.json")));

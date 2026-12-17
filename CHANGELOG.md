@@ -24,6 +24,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   airfoil study test below.
 
 ### Added
+- NUM-09 (Passing), MIL-12: `numerical_trust::uncertainty` combines a coefficient's mesh part
+  (the fine-mesh GCI of the latest completed mesh study times the value), iteration part (the
+  NUM-02 history estimate) and time-step part as a root sum of squares, names every part that was
+  not estimated and never counts it as 0. The Study results table export now carries that value
+  in each `<coefficient> uncertainty` column (`unquantified` only when no part exists), and a
+  "Numerical uncertainty (NUM-09)" section shows how each case's value was combined. The
+  time-step part waits for the NUM-06 time-step study. The unit test gives the hand calculation
+  (0.003, 0.004, 0.012 give 0.013) within 1 percent.
 - MSH-37, MSH-38: real OpenFOAM v2406 test of a convergence study
   (`crates/numerical-trust/tests/real_study_airfoil.rs`): a laminar NACA 0012 O-grid, ratio
   √2, three meshes made by the real `blockMesh` and solved by the real `simpleFoam` through
