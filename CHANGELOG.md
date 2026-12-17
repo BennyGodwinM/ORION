@@ -17,6 +17,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- FAA-10: the Study matrix (Explicit list of cases) has an "Envelope load cases" form. Enter the
+  design speeds V_A, V_C and V_D (equivalent airspeed, m/s), the positive and negative limit load
+  factors, gust points (`C 130 0.8`) and the altitudes; Make load cases fills the list with each
+  corner point of the manoeuvre (A, D, E, F) and gust envelopes at each altitude, setting the Mach
+  number and altitude parameters from the standard atmosphere. Each case carries its envelope
+  point label (`A at 0 m, n = 2.5`) in the matrix, the study case record and the cases CSV
+  (`point` column). With a wing loading and lift-curve slope, each case also sets the angle of
+  attack its load factor needs. Same-flow cases at different load factors stay separate cases.
 - MIL-08 (GUI): the Study results section has a "Stability and control derivatives" part. Choose
   the swept parameter (alpha, beta or a control), the parameters that hold each case's alpha and
   beta, the reference alpha0 and beta0, and the body, stability or wind axes; press Compute
