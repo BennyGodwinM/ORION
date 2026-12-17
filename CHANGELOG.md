@@ -10,6 +10,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-13 (Passing): a test types 20 sample words a user would use ("open", "report", "repair",
+  "zoom fit", "dark", "import" and so on) into the command search and checks that the right
+  command is in the first 3 results each time. The search itself (Ctrl+Shift+P) was UIX-28.
 - UIX-02 and UIX-18 (In progress): the workflow bar has a second line that says, in words, how
   each of the five steps stands: Geometry, Mesh, Case Setup, Run & Monitor and Post-Processing
   are each "not started", "in progress", "complete" or "has errors" (never colour alone).
