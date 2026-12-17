@@ -31,6 +31,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   outside the measured range. The `<coefficient> uncertainty` columns carry the NUM-09 value
   (PR 415). The merged-table export keeps the comparison columns and adds no uncertainty column
   for them.
+- UIX-27 (settings part): Settings > All settings (opened from Settings > General, "All settings…",
+  or the command palette) lists 20 settings with a search box, one text field each, the values
+  each accepts, and Save / Reset / Reset all / Reload from file. The same values are in
+  `settings.txt` beside the app state (`Theme = Dark`, one line per setting, written on the first
+  start and on every change). A change made in the screen is written to the file and used at
+  once; a change made in the file shows in the screen when it is opened or reloaded; a line that
+  cannot be used is named by number and ignored. The settings: theme, default unit, autosave
+  interval, notification sound, compact toolbar (shared with Settings > General, which stays in
+  step), and the values Run & Monitor and Post-Processing start with (divergence guard and limit,
+  Courant warning, wall-time limit, memory cap, storage limit, stop on a monitored quantity with
+  its quantity, tolerance and window, initial or final residuals, probe field, colour map and
+  range, contour levels). The shortcut part of UIX-27 was already done (`shortcuts.txt`).
 - UIX-37 (Run & Monitor, Post-Processing, Geometry): the run settings are grouped in four
   collapsible sections (Parallel run, Guards and warnings, Run limits, Convergence), the
   Post-Processing view controls in five (Colour, Cut plane, Iso-surface, Volume rendering,
