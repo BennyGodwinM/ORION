@@ -3757,6 +3757,7 @@ impl OrionApp {
                     }
                     if ui
                         .button(format!("ORION v{}", env!("CARGO_PKG_VERSION")))
+                        .on_hover_text("Open the About window: version, licences and credits")
                         .clicked()
                     {
                         self.show_about = true;
@@ -4084,7 +4085,9 @@ impl OrionApp {
                                 );
                             });
                     });
-                    let close = ui.button("Close");
+                    let close = ui
+                        .button("Close")
+                        .on_hover_text("Close the About window (Escape)");
                     if first_frame {
                         close.request_focus();
                     }
@@ -4705,7 +4708,12 @@ impl OrionApp {
             }
         }
 
-        if cfg!(debug_assertions) && ui.button("Simulate WSL2 error (debug)").clicked() {
+        if cfg!(debug_assertions)
+            && ui
+                .button("Simulate WSL2 error (debug)")
+                .on_hover_text("Debug builds only: shows the error shown when WSL2 is not found")
+                .clicked()
+        {
             self.simulate_wsl2_error_debug(ui);
         }
 
@@ -4789,7 +4797,11 @@ impl OrionApp {
         egui::Frame::group(ui.style()).show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.strong(crate::cell_query::QUERY_HEADING);
-                if ui.button("Close").clicked() {
+                if ui
+                    .button("Close")
+                    .on_hover_text("Close this cell and point query")
+                    .clicked()
+                {
                     close = true;
                 }
             });
@@ -5095,7 +5107,11 @@ impl OrionApp {
             crate::screens::study_parameters::PANEL,
             crate::screens::study_matrix::HEADING,
         ) {
-            ui.checkbox(&mut study.set.warm_start, WARM_START_LABEL);
+            ui.checkbox(&mut study.set.warm_start, WARM_START_LABEL)
+                .on_hover_text(
+                    "Start each case from the result of the closest finished case: faster, but \
+                     the cases then depend on each other",
+                );
             if study.set.warm_start {
                 ui.weak(WARM_START_NOTE);
             }
@@ -7032,14 +7048,21 @@ impl OrionApp {
         // the dialog it opens is closed — captured once here, used by the dialog closure below
         // in the same frame.
         let new_project_button = ui
-            .push_id(new_project_open_button_id(), |ui| ui.button("New Project"))
+            .push_id(new_project_open_button_id(), |ui| {
+                ui.button("New Project")
+                    .on_hover_text("Create a new project: a name, a folder and the length units")
+            })
             .inner;
         let new_project_button_id = new_project_button.id;
         if new_project_button.clicked() {
             self.new_project_command();
         }
         // TOR-08-YN7t1Kz: the same action as File > Open Project… (Ctrl+O).
-        if ui.button(OPEN_PROJECT_MENU_TEXT).clicked() {
+        if ui
+            .button(OPEN_PROJECT_MENU_TEXT)
+            .on_hover_text("Open an existing project file (Ctrl+O)")
+            .clicked()
+        {
             self.open_existing_project();
         }
         // BAS-01: the same actions as File > Save (Ctrl+S) and File > Save As… (Ctrl+Shift+S).

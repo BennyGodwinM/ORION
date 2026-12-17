@@ -168,6 +168,24 @@ impl TransformPanel {
                     .id(field_id(field))
                     .desired_width(60.0),
             )
+            .on_hover_text(match field {
+                TransformField::Vector(i) => format!(
+                    "{} component of the {}",
+                    ["X", "Y", "Z"][i],
+                    match self.kind {
+                        TransformKind::Scale => "scale factor (1 = unchanged)",
+                        _ => "move",
+                    }
+                ),
+                TransformField::Pivot(i) => format!(
+                    "{} coordinate of the point the transform is about",
+                    ["X", "Y", "Z"][i]
+                ),
+                TransformField::Single => match self.kind {
+                    TransformKind::Rotate => "How far to rotate, in degrees".to_string(),
+                    _ => "Where the mirror plane cuts its axis".to_string(),
+                },
+            })
             .labelled_by(label.id);
         if self.focus_error && self.error.as_ref().is_some_and(|(f, _)| *f == field) {
             response.request_focus();
@@ -219,6 +237,7 @@ impl TransformPanel {
         ui.horizontal(|ui| {
             for kind in TransformKind::ALL {
                 if crate::widgets::selectable::selectable_label(ui, self.kind == kind, kind.label())
+                    .on_hover_text(format!("{} the geometry by typed numbers", kind.label()))
                     .clicked()
                     && self.kind != kind
                 {
@@ -239,6 +258,7 @@ impl TransformPanel {
                         self.axis == axis,
                         axis.label(),
                     )
+                    .on_hover_text(format!("Use the {} axis", axis.label()))
                     .clicked()
                     {
                         self.axis = axis;

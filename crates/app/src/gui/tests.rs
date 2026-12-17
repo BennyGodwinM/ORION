@@ -5384,6 +5384,10 @@ fn test_tor_02_ioz8qju_yplus_through_s02_and_inline_field_error() {
         "{shown} vs {expected}"
     );
     assert!(painted(&output, meshing::yplus::CF_FORMULA_STATEMENT));
+    assert!(painted(
+        &output,
+        meshing::yplus::Y_PLUS_CONVENTION_STATEMENT
+    ));
 
     type_into_field(&ctx, &mut app, yplus_field_id(2), "-1");
     let output = frames_until_visible(&ctx, &mut app, &["Calculate"]);
@@ -20783,3 +20787,5 @@ fn test_pst_11_compare_with_another_run_in_post_processing() {
     assert!(app.post_processing.compare_lines().is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+// UIX-06 / UIX-32 / BAS-13: scripted hover audit — every control shows a tooltip.
+mod tooltip_audit;

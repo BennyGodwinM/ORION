@@ -426,6 +426,92 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         conditions: std::path::PathBuf,
     },
+    /// ADV-36: write the pipe flow template, an axisymmetric `simpleFoam` case of a straight pipe
+    /// (`docs/pipe-flow.md`), into CASE from the diameter, the length, the flow rate or the
+    /// pressure drop, and the fluid, and print the Reynolds number, the Moody chart friction
+    /// factor and the pressure drop it predicts. Exit 0 when the files were written, 1 when an
+    /// input is invalid (stderr names each problem and the fix; nothing is written), 2 for an
+    /// invalid invocation.
+    PipeCase {
+        /// The case folder to write into.
+        case: std::path::PathBuf,
+        /// Pipe inner diameter, m.
+        #[arg(long, value_name = "M")]
+        diameter: f64,
+        /// Pipe length, m.
+        #[arg(long, value_name = "M")]
+        length: f64,
+        /// Volume flow rate, m3/s (give this or --pressure-drop).
+        #[arg(long, value_name = "M3_S", conflicts_with = "pressure_drop")]
+        flow_rate: Option<f64>,
+        /// Pressure drop over the length, Pa (give this or --flow-rate).
+        #[arg(long, value_name = "PA")]
+        pressure_drop: Option<f64>,
+        /// Fluid of the library: `water` (20 degC) or `air` (15 degC, sea level).
+        #[arg(long, value_name = "NAME", conflicts_with_all = ["density", "viscosity"])]
+        fluid: Option<String>,
+        /// Fluid density, kg/m3 (with --viscosity, for a fluid not in the library).
+        #[arg(long, value_name = "KG_M3", requires = "viscosity")]
+        density: Option<f64>,
+        /// Fluid dynamic viscosity, Pa s.
+        #[arg(long, value_name = "PA_S", requires = "density")]
+        viscosity: Option<f64>,
+        /// Equivalent sand roughness of the wall, m (default 0, smooth).
+        #[arg(long, value_name = "M", default_value_t = 0.0)]
+        roughness: f64,
+        /// ADV-38: a power-law fluid's consistency K, Pa s^n (with --power-law-index and
+        /// --density; laminar flow only).
+        #[arg(long, value_name = "PA_SN", requires_all = ["power_law_index", "density"], conflicts_with_all = ["fluid", "viscosity"])]
+        power_law_consistency: Option<f64>,
+        /// The power-law flow behaviour index n.
+        #[arg(long, value_name = "N", requires = "power_law_consistency")]
+        power_law_index: Option<f64>,
+    },
+    /// ADV-37: write a 90 degree pipe bend with straight pipes before and after it (an O-grid
+    /// `blockMesh` case, `docs/pipe-flow.md`) into CASE, for turbulent water or air flow; prints
+    /// the Reynolds number and the straight pipe's Moody friction factor. Exit 0 when the files
+    /// were written, 1 when an input is invalid (stderr names each problem and the fix), 2 for an
+    /// invalid invocation.
+    BendCase {
+        /// The case folder to write into.
+        case: std::path::PathBuf,
+        /// Pipe inner diameter, m.
+        #[arg(long, value_name = "M")]
+        diameter: f64,
+        /// Centre-line radius of the bend, m (at least the diameter).
+        #[arg(long, value_name = "M")]
+        bend_radius: f64,
+        /// Length of the straight pipe before the bend, m.
+        #[arg(long, value_name = "M")]
+        inlet_length: f64,
+        /// Length of the straight pipe after the bend, m.
+        #[arg(long, value_name = "M")]
+        outlet_length: f64,
+        /// Volume flow rate, m3/s.
+        #[arg(long, value_name = "M3_S")]
+        flow_rate: f64,
+        /// Fluid of the library: `water` (default) or `air`.
+        #[arg(long, value_name = "NAME")]
+        fluid: Option<String>,
+    },
+    /// ADV-37: read a solved case and print the mass flow of each inlet and outlet patch, the
+    /// mass flow balance error and, with `--from` and `--to`, the static and total pressure drop
+    /// and the loss coefficient between two patches (needs the `surfaceAverage_<patch>` outputs of
+    /// the run). Exit 0 when printed, 1 when the case cannot give them (stderr names the problem
+    /// and the next action), 2 for an invalid invocation.
+    FlowBalance {
+        /// The solved case folder.
+        case: std::path::PathBuf,
+        /// Fluid density, kg/m3 (for the incompressible solvers' kinematic flux and pressure).
+        #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
+        density: f64,
+        /// The patch the flow enters through, for the pressure drop.
+        #[arg(long, requires = "to")]
+        from: Option<String>,
+        /// The patch the flow leaves through.
+        #[arg(long, requires = "from")]
+        to: Option<String>,
+    },
     /// MIL-08: compute the static stability and control derivatives of a finished study (a
     /// sweep over angle of attack, sideslip or a control deflection) and write them with their
     /// axis systems, sign convention and reference values. Exit 0 when OUT was written, 1 when
@@ -811,6 +897,165 @@ pub fn droplet_case(case: &std::path::Path, conditions: &std::path::Path) -> i32
                 droplets.window.positions().len(),
                 droplets.released_mass_kg()
             );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-37: `orion bend-case` — see `Command::BendCase`.
+pub fn bend_case(
+    case: &std::path::Path,
+    diameter: f64,
+    bend_radius: f64,
+    inlet_length: f64,
+    outlet_length: f64,
+    flow_rate: f64,
+    fluid: Option<&str>,
+) -> i32 {
+    use case_writer::pipe::{Fluid, PipeDrive, PipeSpec};
+    let fluid = match fluid {
+        Some("water") | None => Fluid::water_20c(),
+        Some("air") => Fluid::air_isa(),
+        Some(other) => {
+            eprintln!("Error: the fluid '{other}' is not in the library. Use water or air.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let spec = case_writer::pipe_bend::BendSpec {
+        pipe: PipeSpec {
+            diameter_m: diameter,
+            length_m: inlet_length + outlet_length,
+            roughness_m: 0.0,
+            fluid,
+            drive: PipeDrive::FlowRate(flow_rate),
+        },
+        bend_radius_m: bend_radius,
+        inlet_length_m: inlet_length,
+        outlet_length_m: outlet_length,
+    };
+    match case_writer::pipe_bend::write_bend_case(case, &spec) {
+        Ok(s) => {
+            println!(
+                "bend-case: Re {:.0}, mean velocity {:.4} m/s, Moody friction factor {:.5}; run blockMesh and simpleFoam, then orion flow-balance",
+                s.reynolds, s.mean_velocity_m_s, s.friction_factor
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-37: `orion flow-balance` — see `Command::FlowBalance`.
+pub fn flow_balance(
+    case: &std::path::Path,
+    density: f64,
+    from: Option<&str>,
+    to: Option<&str>,
+) -> i32 {
+    use post_processing::flow_balance::{flow_balance, pressure_loss};
+    if !density.is_finite() || density <= 0.0 {
+        eprintln!("Error: --density must be above 0 kg/m3.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let balance = match flow_balance(case, density) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    print!("{}", balance.report());
+    if let (Some(from), Some(to)) = (from, to) {
+        match pressure_loss(case, &balance, from, to, density, true) {
+            Ok(l) => println!(
+                "Pressure drop {} to {}: static {:.6e} Pa, total {:.6e} Pa; bulk velocity {:.6e} m/s; loss coefficient {:.6}",
+                l.from, l.to, l.static_drop_pa, l.total_drop_pa, l.reference_velocity_m_s, l.loss_coefficient
+            ),
+            Err(e) => {
+                eprintln!("Error: {e}");
+                return EXIT_OPERATIONAL_FAILURE;
+            }
+        }
+    }
+    EXIT_SUCCESS
+}
+
+/// ADV-36: `orion pipe-case` — see `Command::PipeCase`.
+#[allow(clippy::too_many_arguments)]
+pub fn pipe_case(
+    case: &std::path::Path,
+    diameter: f64,
+    length: f64,
+    flow_rate: Option<f64>,
+    pressure_drop: Option<f64>,
+    fluid: Option<&str>,
+    density: Option<f64>,
+    viscosity: Option<f64>,
+    roughness: f64,
+    power_law: Option<(f64, f64)>,
+) -> i32 {
+    use case_writer::pipe::{Fluid, PipeDrive, PipeSpec};
+    let fluid = match (fluid, density, viscosity) {
+        (_, Some(density_kg_m3), None) if power_law.is_some() => {
+            let (k, n) = power_law.unwrap_or_default();
+            Fluid::power_law("User power-law fluid", density_kg_m3, k, n)
+        }
+        (_, Some(density_kg_m3), Some(viscosity_pa_s)) => Fluid {
+            name: "User fluid".into(),
+            density_kg_m3,
+            viscosity_pa_s,
+            power_law: None,
+        },
+        (Some("water") | None, _, _) => Fluid::water_20c(),
+        (Some("air"), _, _) => Fluid::air_isa(),
+        (Some(other), _, _) => {
+            eprintln!(
+                "Error: the fluid '{other}' is not in the library. Use water or air, or give --density and --viscosity."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let drive = match (flow_rate, pressure_drop) {
+        (Some(q), _) => PipeDrive::FlowRate(q),
+        (None, Some(dp)) => PipeDrive::PressureDrop(dp),
+        (None, None) => {
+            eprintln!("Error: give --flow-rate or --pressure-drop.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let spec = PipeSpec {
+        diameter_m: diameter,
+        length_m: length,
+        roughness_m: roughness,
+        fluid,
+        drive,
+    };
+    match case_writer::pipe::write_pipe_case(case, &spec) {
+        Ok(s) => {
+            println!(
+                "pipe-case: Re {:.0} ({}), mean velocity {:.4} m/s, Moody friction factor {:.5}, pressure drop {:.4} Pa; mesh {} x {} cells",
+                s.reynolds,
+                s.regime.label(),
+                s.mean_velocity_m_s,
+                s.friction_factor,
+                s.pressure_drop_pa,
+                s.mesh.axial_cells,
+                s.mesh.radial_cells
+            );
+            for w in &s.warnings {
+                eprintln!("Warning: {w}");
+            }
             EXIT_SUCCESS
         }
         Err(problems) => {
@@ -2166,6 +2411,115 @@ pub fn parse() -> Cli {
 
 #[cfg(test)]
 mod tests {
+    /// ADV-37: `orion bend-case` writes the bend dictionary for turbulent water and refuses a
+    /// laminar flow (exit 1) and an unknown fluid (exit 2).
+    #[test]
+    fn test_adv_37_bend_case_command_writes_the_case_and_refuses_bad_input() {
+        let dir = std::env::temp_dir().join(format!("orion-bend-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let q = 2.0 * std::f64::consts::PI * 0.05 * 0.05 / 4.0;
+        assert_eq!(
+            bend_case(&dir, 0.05, 0.075, 0.5, 0.5, q, Some("water")),
+            EXIT_SUCCESS
+        );
+        let dict = std::fs::read_to_string(dir.join("system/blockMeshDict")).unwrap();
+        assert_eq!(dict.matches("hex (").count(), 15);
+        let bad = std::env::temp_dir().join(format!("orion-bend-cli-bad-{}", std::process::id()));
+        assert_eq!(
+            bend_case(&bad, 0.05, 0.075, 0.5, 0.5, 1e-6, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            bend_case(&bad, 0.05, 0.075, 0.5, 0.5, q, Some("oil")),
+            EXIT_INVALID_INVOCATION
+        );
+        assert!(!bad.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// ADV-37: `orion flow-balance` on a folder with no result exits 1 and a bad density exits 2.
+    #[test]
+    fn test_adv_37_flow_balance_command_names_the_problem() {
+        let dir = std::env::temp_dir().join(format!("orion-flow-cli-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(
+            flow_balance(&dir, 1000.0, None, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(flow_balance(&dir, 0.0, None, None), EXIT_INVALID_INVOCATION);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// ADV-36: `orion pipe-case` writes the wedge case for water at Reynolds number 1000 and
+    /// refuses a pipe with no diameter (exit 1) and an unknown fluid (exit 2), writing nothing.
+    #[test]
+    fn test_adv_36_pipe_case_command_writes_the_case_and_refuses_bad_input() {
+        let dir = std::env::temp_dir().join(format!("orion-pipe-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // Re 1000 for water in a 50 mm pipe: U = Re mu / (rho D), Q = U A.
+        let q = 1000.0 * 1.002e-3 / (998.2 * 0.05) * std::f64::consts::PI * 0.05 * 0.05 / 4.0;
+        let ok = pipe_case(
+            &dir,
+            0.05,
+            5.0,
+            Some(q),
+            None,
+            Some("water"),
+            None,
+            None,
+            0.0,
+            None,
+        );
+        assert_eq!(ok, EXIT_SUCCESS);
+        // A power-law fluid (ADV-38) at a laminar flow rate.
+        let pl = std::env::temp_dir().join(format!("orion-pipe-cli-pl-{}", std::process::id()));
+        let q_pl = 0.15 * std::f64::consts::PI * 0.05 * 0.05 / 4.0;
+        let code = pipe_case(
+            &pl,
+            0.05,
+            3.0,
+            Some(q_pl),
+            None,
+            None,
+            Some(1000.0),
+            None,
+            0.0,
+            Some((0.5, 0.6)),
+        );
+        assert_eq!(code, EXIT_SUCCESS);
+        let transport = std::fs::read_to_string(pl.join("constant/transportProperties")).unwrap();
+        assert!(transport.contains("powerLaw"));
+        let _ = std::fs::remove_dir_all(&pl);
+        assert!(dir.join("system/blockMeshDict").is_file());
+        assert!(dir.join("0/U").is_file());
+        let bad = std::env::temp_dir().join(format!("orion-pipe-cli-bad-{}", std::process::id()));
+        assert_eq!(
+            pipe_case(&bad, 0.0, 5.0, Some(q), None, None, None, None, 0.0, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            pipe_case(
+                &bad,
+                0.05,
+                5.0,
+                Some(q),
+                None,
+                Some("oil"),
+                None,
+                None,
+                0.0,
+                None
+            ),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            pipe_case(&bad, 0.05, 5.0, None, None, None, None, None, 0.0, None),
+            EXIT_INVALID_INVOCATION
+        );
+        assert!(!bad.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
     use clap::Parser;
 

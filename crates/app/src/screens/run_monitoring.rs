@@ -1258,12 +1258,14 @@ impl RunMonitoring {
                 &mut self.restart_choice,
                 RestartChoice::Latest,
                 "Latest time",
-            );
+            )
+            .on_hover_text("Carry on from the last time the solver wrote");
             ui.radio_value(
                 &mut self.restart_choice,
                 RestartChoice::Selected,
                 "Selected time",
-            );
+            )
+            .on_hover_text("Carry on from a written time you choose");
             if self.restart_choice == RestartChoice::Selected {
                 egui::ComboBox::from_label("Restart time")
                     .selected_text(if self.restart_time.is_empty() {
@@ -1280,14 +1282,18 @@ impl RunMonitoring {
                                 time,
                             );
                         }
-                    });
+                    })
+                    .response
+                    .on_hover_text("The written time the run restarts from");
             }
-            ui.radio_value(&mut self.restart_choice, RestartChoice::Start, "Start");
+            ui.radio_value(&mut self.restart_choice, RestartChoice::Start, "Start")
+                .on_hover_text("Begin again from the initial fields");
         });
         ui.checkbox(
             &mut self.clear_later_results,
             "Clear results written after the restart time",
-        );
+        )
+        .on_hover_text("Delete the times written after the restart time so the run does not mix old and new results");
     }
 
     /// MON-03: every field the solver has reported a residual for, sorted.
@@ -1445,10 +1451,18 @@ impl RunMonitoring {
             PlotKind::FieldRange => (EXPORT_FIELD_RANGE_CSV_LABEL, EXPORT_FIELD_RANGE_IMAGE_LABEL),
         };
         ui.horizontal(|ui| {
-            if ui.button(csv_label).clicked() {
+            if ui
+                .button(csv_label)
+                .on_hover_text("Save the plotted values as a CSV file")
+                .clicked()
+            {
                 self.plot_export.request = Some((kind, PlotFormat::Csv));
             }
-            if ui.button(image_label).clicked() {
+            if ui
+                .button(image_label)
+                .on_hover_text("Save the plot as a PNG picture")
+                .clicked()
+            {
                 self.plot_export.request = Some((kind, PlotFormat::Image));
             }
         });
@@ -2615,6 +2629,7 @@ impl RunMonitoring {
     pub fn render_empty_state(ui: &mut egui::Ui, enabled: bool) -> egui::Response {
         ui.label(EMPTY_STATE_TEXT);
         add_enabled_skippable(ui, enabled, egui::Button::new(RUN_BUTTON))
+            .on_hover_text("Start the solver on the case set up in Case Setup (F5)")
     }
 
     /// UX Baseline "Progress feedback": the progress indicator is shown at once; Cancel (which
@@ -2731,6 +2746,10 @@ impl RunMonitoring {
                         egui::TextEdit::singleline(&mut self.divergence_limit_text)
                             .desired_width(60.0),
                     )
+                    .on_hover_text(
+                        "The residual above which the run counts as diverged and is stopped: a \
+                         number above 0",
+                    )
                     .labelled_by(label.id);
                 if response.changed() {
                     self.divergence_limit_error =
@@ -2810,7 +2829,11 @@ impl RunMonitoring {
 
     /// TOR-04-vLvHbD1: stop on a monitored quantity.
     fn render_convergence_settings(&mut self, ui: &mut egui::Ui, action: &mut RunSettingsAction) {
-        ui.checkbox(&mut self.convergence_enabled, "Stop on monitored quantity");
+        ui.checkbox(&mut self.convergence_enabled, "Stop on monitored quantity")
+            .on_hover_text(
+                "Stop the run when a force or moment coefficient stops changing, within the \
+                 tolerance set here",
+            );
         if self.convergence_enabled {
             let focus = self.focus_convergence_field.take();
             let error = self.convergence_error.clone();
@@ -2833,6 +2856,7 @@ impl RunMonitoring {
                         }
                     })
                     .response
+                    .on_hover_text("The coefficient whose change decides when the run stops")
                     .labelled_by(label.id);
                 ui.end_row();
                 for (field, text, caption) in [
@@ -2851,6 +2875,9 @@ impl RunMonitoring {
                     ui.horizontal(|ui| {
                         let response = ui
                             .add(egui::TextEdit::singleline(text).id(convergence_field_id(field)))
+                            .on_hover_text(format!(
+                                "{caption}: a number; a problem with it shows beside the field"
+                            ))
                             .labelled_by(label.id);
                         if focus == Some(field) {
                             response.request_focus();
@@ -2864,7 +2891,11 @@ impl RunMonitoring {
                     ui.end_row();
                 }
             });
-            if ui.button("Apply").clicked() {
+            if ui
+                .button("Apply")
+                .on_hover_text("Use these stopping criteria for the run")
+                .clicked()
+            {
                 action.apply_convergence_clicked = true;
             }
         }
@@ -2888,14 +2919,19 @@ impl RunMonitoring {
             Some(RunStatus::Running) => {
                 // Issue #101: Stop is not offered again while the solver is already stopping.
                 let stop =
-                    add_enabled_skippable(ui, !self.is_stopping(), egui::Button::new(STOP_BUTTON));
+                    add_enabled_skippable(ui, !self.is_stopping(), egui::Button::new(STOP_BUTTON))
+                        .on_hover_text(
+                            "Stop the solver after it writes its final results (Shift+F5)",
+                        );
                 if stop.clicked() {
                     action.stop_clicked = true;
                 }
                 // Issue #101 review / RUN-07: Stop waits for the solver's final write; it can be
                 // cut short with an immediate stop.
                 if self.can_kill_now() {
-                    let kill_now = ui.button(KILL_NOW_BUTTON);
+                    let kill_now = ui
+                        .button(KILL_NOW_BUTTON)
+                        .on_hover_text("Stop the solver at once, without a final write");
                     // #169 review (#177 rule): Stop disables itself once pressed; a keyboard
                     // user's focus moves on to Stop now instead of being lost.
                     crate::widgets::skippable::hand_focus_to(&stop, &kill_now);
@@ -2907,6 +2943,7 @@ impl RunMonitoring {
             Some(RunStatus::Stopped) => {
                 self.render_restart_options(ui);
                 if add_enabled_skippable(ui, !unconfirmed, egui::Button::new(RESUME_BUTTON))
+                    .on_hover_text("Carry on the stopped run from the time chosen above")
                     .clicked()
                     && self.request_restart()
                 {
@@ -2915,7 +2952,9 @@ impl RunMonitoring {
             }
             _ => {
                 self.render_restart_options(ui);
-                if add_enabled_skippable(ui, !unconfirmed, egui::Button::new(RUN_BUTTON)).clicked()
+                if add_enabled_skippable(ui, !unconfirmed, egui::Button::new(RUN_BUTTON))
+                    .on_hover_text("Start the solver again on this case (F5)")
+                    .clicked()
                     && self.request_restart()
                 {
                     action.run_clicked = true;
@@ -2962,7 +3001,11 @@ impl RunMonitoring {
                 ui.label("Show residuals:");
                 for field in &fields {
                     let mut shown = !self.hidden_residuals.contains(field);
-                    if ui.checkbox(&mut shown, field).changed() {
+                    if ui
+                        .checkbox(&mut shown, field)
+                        .on_hover_text(format!("Show or hide the {field} residual line"))
+                        .changed()
+                    {
                         if shown {
                             self.hidden_residuals.remove(field);
                         } else {
@@ -2983,13 +3026,16 @@ impl RunMonitoring {
                 for k in crate::screens::plot_series::ResidualKind::ALL {
                     crate::widgets::selectable::selectable_value(ui, &mut kind, k, k.label());
                 }
-            });
+            })
+            .response
+            .on_hover_text("Plot the residual before each solve (initial) or after it (final)");
         self.residual_kind = kind;
         let series = self.residual_series.borrow();
         // MON-11: drag pans, Ctrl+scroll zooms, double-click or this button resets.
         let reset_residuals = ui
             .push_id("reset_residual_view", |ui| {
                 ui.button(crate::screens::plot_series::RESET_VIEW_LABEL)
+                    .on_hover_text("Fit the plot to all the values again (or double-click it)")
             })
             .inner
             .clicked();
@@ -3057,6 +3103,7 @@ impl RunMonitoring {
         let reset_coeffs = ui
             .push_id("reset_force_coeffs_view", |ui| {
                 ui.button(crate::screens::plot_series::RESET_VIEW_LABEL)
+                    .on_hover_text("Fit the plot to all the values again (or double-click it)")
             })
             .inner
             .clicked();

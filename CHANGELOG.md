@@ -20,6 +20,73 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   iterations: 1.4 ms to build a frame, 6.4 ms with egui's tessellation (5 ms of it the plot
   lines), so a flat 100 ms repaint would have been 6.4 percent; at the new pace it is 3.3 percent
   (191 ms). A real 1-hour run with a profiler on the reference machine is still to be done.
+- UIX-06 and BAS-13 (In progress): a scripted hover test (`gui/tests/tooltip_audit.rs`) lists every
+  control egui drew, moves the pointer onto each, waits past the tooltip delay and fails the build
+  for any that shows no tooltip (or that the pointer cannot reach on a main screen). It covers the
+  six tabs (advanced options off and on), a project with geometry imported and Case Setup started
+  (each step), a run in progress, a converged run with its result, and the nine dialogs: more than 500
+  controls. It found over 100 controls with no tooltip; each now has one that says what the
+  control does. Not covered yet: states that need a real solver or mesh result (mesh check
+  table, field views), disabled controls, and the compact toolbar (UIX-32 keeps its own test).
+  The workflow tabs now show their name and shortcut in the normal mode too, not only compact.
+- UIX-24 (In progress): the contrast scan now also paints the populated screens in both themes:
+  geometry imported, Case Setup started (each step), a run under way and a converged run with its
+  result. No pair is under 4.5:1. Icons and control borders (3:1) are still not scanned.
+- MSH-01 (Passing) on real OpenFOAM v2406: one body, a circular cylinder (radius 0.5 m, span
+  0.25 m) in a round domain of radius 5 m, is meshed five ways, and each passes plain
+  `checkMesh` ("Mesh OK") and ORION's quality gate: structured multi-block (the O-grid through
+  blockMesh, 1,920 hexahedra), hex-dominant (the cylinder STL through ORION's case writer and mesh
+  runner, snappyHexMesh with snapping and layers: 3,016 hexahedra and 688 polyhedra),
+  tetrahedral (Gmsh, 14,912 tets), prismatic (Gmsh, 7,052 prisms) and polyhedral (that tet mesh
+  through `polyDualMesh`, 4,889 polyhedra). Each cylinder wall area is within 4 percent of the
+  analytic value (`meshing/tests/real_five_mesh_types.rs`, needs a Python with `gmsh`;
+  the script is `tests/fixtures/msh01_gmsh.py`). Findings: `checkMesh -allGeometry` always flags
+  concave cells on the snappyHexMesh and polyDualMesh meshes (advisory in ORION since issue
+  81); a Gmsh tet mesh needs Netgen optimisation and a prism mesh needs 2 layers or `checkMesh`
+  reports small cell determinants.
+- Fix: a polyhedral mesh could not be read by ORION. OpenFOAM writes a face of more than 10
+  points over several lines (`11` / `(` / one label a line / `)`), and the ascii `faces` reader
+  stopped at the first `)`. Mesh statistics, the viewport and post-processing now read such meshes
+  (`post-processing` `poly_mesh::parse_faces` and `compact_mesh::fast_faces`).
+- ADV-37 (Passing, command line only): `orion bend-case ...` writes a 90 degree pipe bend (O-grid `blockMesh`,
+  `case_writer::pipe_bend`); on real OpenFOAM v2406 water at Re 100000, r/D 1.5, gives a bend loss
+  coefficient 0.237 (with the bend's friction) against the handbook 0.225 (Rennels), 0.245 (Miller) and
+  0.227 (Ito), within 5.1 percent (opt-in test `real_adv_37_90_degree_bend_loss_coefficient`). Also
+  `orion flow-balance <case> --density D [--from P --to Q]`
+  (`post_processing::flow_balance`) prints the mass flow of each inlet and outlet patch, the mass flow
+  balance error, and the static and total pressure drop and loss coefficient between two patches. The
+  pipe template now also writes the `surfaceAverage_inlet/outlet` function objects it reads. On real
+  OpenFOAM v2406 the balance error of the pipe cases is 0.000 percent and the laminar pipe's static
+  pressure drop is within 0.15 percent of `f L / D` plus the 1.28 dynamic heads of the entrance
+  (opt-in test `real_adv_37_pipe_balances_mass_and_gives_the_pressure_drop`). (`docs/pipe-flow.md`).
+- MSH-13 (Passing) on real OpenFOAM v2406: a turbulent flat plate (Re 1e6, kOmegaSST) meshed with
+  the first-layer height from the y-plus calculator for y+ 1 solves to y+ 0.96 at the trailing
+  edge and 1.03 over the plate (from the solver's wall shear stress, `u_tau h / nu`), both
+  within 10 percent (`meshing/tests/real_flat_plate_yplus.rs`, the case is hand-written).
+  FINDING for review: the calculator's thickness is y+ at the OUTER face of the first layer.
+  OpenFOAM's own `yPlus` is read at the cell centre and shows half (0.48 here). The Mesh
+  Workspace now says so next to the calculator (the 7.69e-6 m acceptance value is unchanged).
+- MSH-11 (Passing): Mesh statistics now has "Cell size groups": the cells grouped by size
+  (cube root of the cell volume; a new group starts at 1.4 times the smallest of the group, so
+  each refinement level is its own group), with the cell count and mean size per group.
+  `quality_stats::size_groups`. Real v2406 test (`real_size_groups.rs`): three slab zones at levels
+  1, 2 and 3 over the wing-box domain give exactly three groups (500, 4,400 and 35,200 cells),
+  equal to the `cellLevel` counts, with the edge of each level within 1 percent.
+- MSH-39 (Passing): the Roache/Celik 2008 worked example test (order 1.53, extrapolated value
+  6.1685, GCI 2.2 percent, each within 1 percent) already existed; the row is now marked Passing.
+- ADV-38 (Passing, command line only): a power-law (shear-thinning or shear-thickening) fluid in the
+  pipe template: `orion pipe-case ... --density D --power-law-consistency K --power-law-index N`
+  (laminar flow only; the command refuses a generalised Reynolds number of 2300 or more). On real
+  OpenFOAM v2406 the developed velocity profile of n = 0.6 and n = 1.4 pipes is within 0.18 and 0.16
+  percent of the analytic profile (opt-in test `real_adv_38_power_law_pipe_profile_is_within_2_percent_of_the_analytic_result`;
+  `docs/pipe-flow.md`). The fluid library is water, air and user-defined fluids.
+- ADV-36 (In progress): the pipe flow template. `orion pipe-case <case> --diameter --length
+  (--flow-rate | --pressure-drop) [--fluid water|air]` (`case_writer::pipe`) gives the Reynolds
+  number, the Moody chart friction factor (laminar `64 / Re`, turbulent Colebrook-White) and the
+  pressure drop, and writes an axisymmetric `simpleFoam` case (laminar, or k-epsilon with wall
+  functions). On real OpenFOAM v2406 water in a 50 mm pipe gave a friction factor within 0.14
+  percent at Re 1000 and 3.2 and 2.3 percent below the chart at Re 50000 and 500000 (opt-in test
+  `real_adv_36_pipe`; `docs/pipe-flow.md`). No GUI panel yet.
 - MON-10 and MON-09 (In progress): the monitoring plots no longer read a whole history on each
   frame. Force coefficients, the continuity and bounding quantities and each probe's line are
   thinned once (`plot_series::DecimationCache`, keyed by the series' length, first and last

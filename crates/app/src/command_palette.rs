@@ -382,6 +382,10 @@ impl PaletteState {
                             .desired_width(320.0)
                             .hint_text("Type a command name"),
                     )
+                    .on_hover_text(
+                        "Type part of a command's name to filter the list; Up and Down choose, \
+                         Enter runs it, Escape closes",
+                    )
                     .labelled_by(label.id);
                 if self.needs_focus {
                     edit.request_focus();
@@ -404,7 +408,11 @@ impl PaletteState {
                         text.push_str("  ·  not available now");
                     }
                     let response =
-                        crate::widgets::selectable::selectable_label(ui, i == self.selected, text);
+                        crate::widgets::selectable::selectable_label(ui, i == self.selected, text)
+                            .on_hover_text(match reason {
+                                Some(why) => format!("{}: not available now. {why}", cmd.name),
+                                None => format!("Run {} (Enter)", cmd.name),
+                            });
                     if response.clicked() {
                         self.selected = i;
                         chosen = Some(cmd.id);
