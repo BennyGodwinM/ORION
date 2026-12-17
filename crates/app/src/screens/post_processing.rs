@@ -30,6 +30,7 @@ use post_processing::nonphysical;
 use post_processing::poly_mesh::PolyMesh;
 use post_processing::report::{self, ReportContent};
 use post_processing::slice::{self, slice_point_values, Slice};
+use post_processing::streamlines::{seed_line, Streamline, StreamlineField, StreamlineOptions};
 use post_processing::vector_glyphs::{vector_glyphs, Glyph, DEFAULT_MAX_GLYPHS};
 use post_processing::vtk_export::{self, ExportError, ExportMesh, ExportProgress};
 use run_control::history::{RunHistory, RunStatusRecord};
@@ -162,6 +163,15 @@ pub const DEFAULT_CONTOUR_LEVELS: usize = 10;
 pub const SHOW_ISO_SURFACE_LABEL: &str = "Show iso-surface";
 pub const ISO_FIELD_LABEL: &str = "Iso-surface field";
 pub const ISO_VALUE_LABEL: &str = "Iso value";
+/// PST-03: streamlines of a vector field from a line of seeds.
+pub const SHOW_STREAMLINES_LABEL: &str = "Show streamlines";
+pub const STREAMLINE_FIELD_LABEL: &str = "Streamline field";
+pub const SEED_START_LABEL: &str = "Seed start (x y z)";
+pub const SEED_END_LABEL: &str = "Seed end (x y z)";
+pub const SEED_COUNT_LABEL: &str = "Seed count";
+/// The most seeds, and the default.
+pub const MAX_SEED_COUNT: usize = 200;
+pub const DEFAULT_SEED_COUNT: usize = 10;
 pub const PLANE_POSITION_LABEL: &str = "Position (m)";
 pub const PLANE_ORIGIN_LABEL: &str = "Origin (x, y, z) m";
 pub const PLANE_NORMAL_VECTOR_LABEL: &str = "Normal vector (nx, ny, nz)";
@@ -174,6 +184,77 @@ pub fn contour_levels_field_id() -> egui::Id {
 /// PST-03: the id of the "Iso value" field.
 pub fn iso_level_field_id() -> egui::Id {
     egui::Id::new("post-processing-iso-level")
+}
+
+/// PST-03: the ids of the streamline seed fields.
+pub fn seed_start_field_id() -> egui::Id {
+    egui::Id::new("post-processing-seed-start")
+}
+
+pub fn seed_end_field_id() -> egui::Id {
+    egui::Id::new("post-processing-seed-end")
+}
+
+pub fn seed_count_field_id() -> egui::Id {
+    egui::Id::new("post-processing-seed-count")
+}
+
+/// PST-03: the streamlines of the shown field and what to say about them.
+#[derive(Clone, Debug)]
+pub struct StreamlineSet {
+    pub(crate) lines: Vec<Streamline>,
+    seeds: usize,
+    inside: usize,
+    length: f64,
+    speed: (f64, f64),
+    /// The tube radius: 0.15 of the mean cell length.
+    radius: f64,
+}
+
+/// PST-03: the typed seed line (`None` start or end: the default) and count.
+pub type SeedInput = (Option<[f64; 3]>, Option<[f64; 3]>, usize);
+
+fn parse_seed_point(text: &str, what: &str) -> Result<Option<[f64; 3]>, String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(None);
+    }
+    let parts: Vec<f64> = text
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|t| !t.is_empty())
+        .filter_map(|t| t.parse::<f64>().ok().filter(|v| v.is_finite()))
+        .collect();
+    let words = text
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|t| !t.is_empty())
+        .count();
+    if parts.len() == 3 && words == 3 {
+        Ok(Some([parts[0], parts[1], parts[2]]))
+    } else {
+        Err(format!(
+            "{what} must be three numbers (x y z). Enter values such as 0 0.5 0, or clear the \
+             field to use the default seed line."
+        ))
+    }
+}
+
+/// PST-03: a unit tube cross-section frame step; returns a unit vector perpendicular to `t`
+/// closest to `prev`.
+fn transport(prev: [f64; 3], t: [f64; 3]) -> [f64; 3] {
+    let d = prev[0] * t[0] + prev[1] * t[1] + prev[2] * t[2];
+    let mut n = [prev[0] - d * t[0], prev[1] - d * t[1], prev[2] - d * t[2]];
+    let mut len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    if len < 1e-9 {
+        let axis = if t[0].abs() < 0.9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
+        let d = axis[0] * t[0] + axis[1] * t[1] + axis[2] * t[2];
+        n = [axis[0] - d * t[0], axis[1] - d * t[1], axis[2] - d * t[2]];
+        len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-300);
+    }
+    [n[0] / len, n[1] / len, n[2] / len]
 }
 
 /// MON-15: the id of the position field (axis normals) and of the three normal-vector fields.
@@ -726,6 +807,8 @@ struct ViewCache {
     contours_line: Option<String>,
     /// PST-03: the iso-surface's line, `None` when it is off or its value is not a number.
     iso_line: Option<String>,
+    /// PST-03: the streamlines' line, `None` when they are off or the input is invalid.
+    streamlines_line: Option<String>,
 }
 
 pub struct PostProcessing {
@@ -790,6 +873,17 @@ pub struct PostProcessing {
     iso_key: Option<(String, Option<u64>, String, usize)>,
     /// PST-03: the field's (min, max) over the mesh points, shown as a hint by the value field.
     iso_range: Option<(f64, f64)>,
+    /// PST-03: draw streamlines of a vector field.
+    pub show_streamlines: bool,
+    /// PST-03: the streamline field (empty: `U` if present, else the first vector field).
+    pub streamline_field: String,
+    /// PST-03: the typed seed line ends ("x y z"; empty: the default) and seed count.
+    pub seed_start_text: String,
+    pub seed_end_text: String,
+    pub seed_count_text: String,
+    /// PST-03: the streamlines for `streamline_key`, or why there are none.
+    pub(crate) streamlines: Option<Result<StreamlineSet, String>>,
+    streamline_key: Option<(String, String, String, String, String, usize)>,
     pub picked_point: Option<[f64; 3]>,
     /// Why the last click picked nothing (e.g. it missed the cut plane).
     pub pick_message: Option<String>,
@@ -925,6 +1019,13 @@ impl Default for PostProcessing {
             iso: None,
             iso_key: None,
             iso_range: None,
+            show_streamlines: false,
+            streamline_field: String::new(),
+            seed_start_text: String::new(),
+            seed_end_text: String::new(),
+            seed_count_text: DEFAULT_SEED_COUNT.to_string(),
+            streamlines: None,
+            streamline_key: None,
             picked_point: None,
             pick_message: None,
             selected_field: DerivedField::TotalPressure,
@@ -1173,6 +1274,7 @@ impl PostProcessing {
         self.plane_inputs = PlaneInputs::default();
         self.slice_mesh = None;
         self.iso_key = None;
+        self.streamline_key = None;
         self.slice = None;
         self.clip = None;
         self.picked_point = None;
@@ -1188,6 +1290,7 @@ impl PostProcessing {
     /// from a plain redraw.
     pub(crate) fn refresh_view(&mut self) {
         self.recompute_iso();
+        self.recompute_streamlines();
         let (glyphs, vectors_line) = self.vector_view();
         let (contour_segments, contours_line) = self.contour_view();
         self.view = ViewCache {
@@ -1212,6 +1315,7 @@ impl PostProcessing {
             contour_segments,
             contours_line,
             iso_line: self.iso_line(),
+            streamlines_line: self.streamlines_line(),
         };
         self.view_refreshes += 1;
     }
@@ -1626,6 +1730,7 @@ impl PostProcessing {
                     self.slice_mesh = None;
                 }
                 self.iso_key = None;
+                self.streamline_key = None;
                 self.recompute_slice();
                 self.mesh_dirty = true;
                 self.error = None;
@@ -1876,7 +1981,17 @@ impl PostProcessing {
             Some(Ok(iso)) if !iso.triangles.is_empty() => Some(iso),
             _ => None,
         };
-        for face in mesh.boundary_faces.iter().filter(|_| iso.is_none()) {
+        // PST-03: streamlines run inside the mesh, so a closed boundary surface would hide them;
+        // with any streamline shown, the boundary faces are left out too.
+        let streamlines_shown = matches!(
+            &self.streamlines,
+            Some(Ok(set)) if set.lines.iter().any(|l| l.points.len() >= 2)
+        );
+        for face in mesh
+            .boundary_faces
+            .iter()
+            .filter(|_| iso.is_none() && !streamlines_shown)
+        {
             if let Some(plane) = clip {
                 let n = face.vertices.len().max(1) as f64;
                 let mut centre = [0.0; 3];
@@ -1948,6 +2063,55 @@ impl PostProcessing {
                 );
                 triangles.push([base, base + 1, base + 2]);
                 colors.push(self.colour_map.sample(t));
+            }
+        }
+        // PST-03: each streamline as a thin three-sided tube coloured by speed.
+        if let Some(Ok(set)) = &self.streamlines {
+            let (lo, hi) = set.speed;
+            for line in set.lines.iter().filter(|l| l.points.len() >= 2) {
+                let base = vertices.len() as u32;
+                let n = line.points.len();
+                let mut frame = [0.0, 0.0, 1.0];
+                for (i, p) in line.points.iter().enumerate() {
+                    let (a, b) = (
+                        line.points[i.saturating_sub(1)],
+                        line.points[(i + 1).min(n - 1)],
+                    );
+                    let mut t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+                    let len = (t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt().max(1e-300);
+                    t = t.map(|c| c / len);
+                    frame = transport(frame, t);
+                    let side = [
+                        t[1] * frame[2] - t[2] * frame[1],
+                        t[2] * frame[0] - t[0] * frame[2],
+                        t[0] * frame[1] - t[1] * frame[0],
+                    ];
+                    for angle in [0.0_f64, 2.094_395_102_393_195_5, 4.188_790_204_786_391] {
+                        let (s, c) = angle.sin_cos();
+                        vertices.push([
+                            (p[0] + set.radius * (c * frame[0] + s * side[0])) as f32,
+                            (p[1] + set.radius * (c * frame[1] + s * side[1])) as f32,
+                            (p[2] + set.radius * (c * frame[2] + s * side[2])) as f32,
+                        ]);
+                    }
+                }
+                for i in 0..n - 1 {
+                    let speed = 0.5 * (line.speeds[i] + line.speeds[i + 1]);
+                    let t = if hi > lo {
+                        ((speed - lo) / (hi - lo)) as f32
+                    } else {
+                        0.5
+                    };
+                    let color = self.colour_map.sample(t);
+                    let (r0, r1) = (base + 3 * i as u32, base + 3 * (i as u32 + 1));
+                    for k in 0..3u32 {
+                        let k2 = (k + 1) % 3;
+                        triangles.push([r0 + k, r0 + k2, r1 + k]);
+                        colors.push(color);
+                        triangles.push([r0 + k2, r1 + k2, r1 + k]);
+                        colors.push(color);
+                    }
+                }
             }
         }
         Some((
@@ -3193,6 +3357,277 @@ impl PostProcessing {
         }
     }
 
+    /// PST-03: the streamline field: the chosen vector field, else `U`, else the first.
+    pub fn effective_streamline_field(&self) -> Option<String> {
+        let names = self.vector_field_names();
+        names
+            .iter()
+            .find(|n| **n == self.streamline_field)
+            .or_else(|| names.iter().find(|n| *n == "U"))
+            .or_else(|| names.first())
+            .cloned()
+    }
+
+    /// PST-03: the typed seed line and count, or the first problem and how to fix it.
+    pub fn seed_input(&self) -> Result<SeedInput, String> {
+        let start = parse_seed_point(&self.seed_start_text, "Seed start")?;
+        let end = parse_seed_point(&self.seed_end_text, "Seed end")?;
+        let count = self
+            .seed_count_text
+            .trim()
+            .parse::<usize>()
+            .ok()
+            .filter(|n| (1..=MAX_SEED_COUNT).contains(n))
+            .ok_or_else(|| {
+                format!(
+                    "Seed count must be a whole number from 1 to {MAX_SEED_COUNT}. Enter a \
+                     value such as {DEFAULT_SEED_COUNT}."
+                )
+            })?;
+        Ok((start, end, count))
+    }
+
+    /// PST-03: the default seed line: 1 % inside the mesh's bounding box, across z at the
+    /// middle of y, 5 % of the x extent in from the minimum-x face (the inflow side of a
+    /// typical external-aerodynamics case). A thin z extent (a 2D case, under a tenth of the y
+    /// extent) goes across y at the middle of z instead.
+    fn default_seed_line(&self) -> Option<([f64; 3], [f64; 3])> {
+        let (lo, hi) = self.mesh_bounds()?;
+        let d = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+        let x = lo[0] + 0.05 * d[0];
+        Some(if d[2] <= 0.1 * d[1] {
+            (
+                [x, lo[1] + 0.01 * d[1], lo[2] + 0.5 * d[2]],
+                [x, hi[1] - 0.01 * d[1], lo[2] + 0.5 * d[2]],
+            )
+        } else {
+            (
+                [x, lo[1] + 0.5 * d[1], lo[2] + 0.01 * d[2]],
+                [x, lo[1] + 0.5 * d[1], hi[2] - 0.01 * d[2]],
+            )
+        })
+    }
+
+    /// PST-03: (re)computes the streamlines when their field, seeds, time or mesh changed.
+    fn recompute_streamlines(&mut self) {
+        if !self.show_streamlines {
+            if self.streamlines.is_some() || self.streamline_key.is_some() {
+                self.streamlines = None;
+                self.streamline_key = None;
+                self.mesh_dirty = true;
+            }
+            return;
+        }
+        let (Some(name), Ok(_)) = (self.effective_streamline_field(), self.seed_input()) else {
+            let had = self.streamlines.take().is_some();
+            self.mesh_dirty |= had;
+            self.streamline_key = None;
+            if self.effective_streamline_field().is_none() {
+                self.streamlines = Some(Err(
+                    "Streamlines: no vector field is available at this time. Reload the \
+                     results, or choose another time."
+                        .to_string(),
+                ));
+            }
+            return;
+        };
+        let key = (
+            name.clone(),
+            self.seed_start_text.trim().to_string(),
+            self.seed_end_text.trim().to_string(),
+            self.seed_count_text.trim().to_string(),
+            self.time_name.clone(),
+            self.cell_count(),
+        );
+        if self.streamline_key.as_ref() == Some(&key) {
+            return;
+        }
+        self.streamline_key = Some(key);
+        self.mesh_dirty = true;
+        self.streamlines = Some(self.make_streamlines(&name));
+    }
+
+    fn make_streamlines(&mut self, name: &str) -> Result<StreamlineSet, String> {
+        let (start, end, count) = self.seed_input()?;
+        let shown = self.display_name(name);
+        let vectors = self
+            .fields
+            .as_ref()
+            .and_then(|f| f.vector_values(name, self.cell_count()))
+            .ok_or_else(|| {
+                format!("Streamlines: {shown} is not available at this time. Choose another field.")
+            })?;
+        if self.slice_mesh.is_none() {
+            let mesh = ExportMesh::load(&self.case_dir).map_err(|e| {
+                format!(
+                    "The streamlines could not be made: {e} Reload the results, then tick \
+                     Show streamlines again."
+                )
+            })?;
+            self.slice_mesh = Some(mesh);
+        }
+        let (default_start, default_end) = self.default_seed_line().ok_or_else(|| {
+            "Streamlines: the mesh has no extent. Reload the results.".to_string()
+        })?;
+        let seeds = seed_line(
+            start.unwrap_or(default_start),
+            end.unwrap_or(default_end),
+            count,
+        );
+        let mesh = self.slice_mesh.as_ref().ok_or_else(String::new)?;
+        let field = StreamlineField::new(mesh, &vectors)?;
+        let lines: Vec<Streamline> = seeds
+            .iter()
+            .map(|&s| field.line_from(s, &StreamlineOptions::default()))
+            .collect();
+        let inside = lines.iter().filter(|l| !l.points.is_empty()).count();
+        if inside == 0 {
+            return Err(format!(
+                "Streamlines: none of the {} seeds is inside the mesh. Move the seed start and \
+                 end into the mesh, or clear them to use the default seed line.",
+                seeds.len()
+            ));
+        }
+        let length = lines.iter().map(Streamline::length).sum();
+        let speeds = lines.iter().flat_map(|l| l.speeds.iter().copied());
+        let speed = speeds.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
+            (lo.min(v), hi.max(v))
+        });
+        Ok(StreamlineSet {
+            lines,
+            seeds: seeds.len(),
+            inside,
+            length,
+            speed,
+            radius: 0.15 * field.mean_cell_length(),
+        })
+    }
+
+    /// PST-03: "Streamlines: N of M seeds inside the mesh, total length L m, speed a to b m/s",
+    /// or why there are none.
+    fn streamlines_line(&self) -> Option<String> {
+        match self.streamlines.as_ref()? {
+            Err(e) => Some(e.clone()),
+            Ok(set) => {
+                let name = self.effective_streamline_field()?;
+                Some(format!(
+                    "Streamlines: {} of {} seeds inside the mesh, total length {} m, speed {} to {}",
+                    set.inside,
+                    set.seeds,
+                    format_number(set.length),
+                    format_number(set.speed.0),
+                    with_unit(format_number(set.speed.1), &self.unit_of(&name)),
+                ))
+            }
+        }
+    }
+
+    /// PST-03: the "Show streamlines" checkbox, "Streamline field" selector, and the seed line
+    /// fields, each with its own label and an inline message when its text is not valid.
+    pub fn render_streamline_inputs(&mut self, ui: &mut egui::Ui) {
+        let mut changed = ui
+            .checkbox(&mut self.show_streamlines, SHOW_STREAMLINES_LABEL)
+            .changed();
+        if self.show_streamlines {
+            let names = self.vector_field_names();
+            let current = self.effective_streamline_field().unwrap_or_default();
+            let mut chosen = current.clone();
+            egui::ComboBox::from_label(STREAMLINE_FIELD_LABEL)
+                .selected_text(self.display_name(&current))
+                .show_ui(ui, |ui| {
+                    for name in &names {
+                        let shown = self.display_name(name);
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut chosen,
+                            name.clone(),
+                            shown,
+                        );
+                    }
+                });
+            if chosen != current {
+                self.streamline_field = chosen;
+                changed = true;
+            }
+            let defaults = self.default_seed_line();
+            let hint = |p: Option<[f64; 3]>| {
+                p.map(|p| p.map(format_number).join(" "))
+                    .unwrap_or_default()
+            };
+            let rows = [
+                (
+                    SEED_START_LABEL,
+                    seed_start_field_id(),
+                    hint(defaults.map(|d| d.0)),
+                    "Seed start",
+                ),
+                (
+                    SEED_END_LABEL,
+                    seed_end_field_id(),
+                    hint(defaults.map(|d| d.1)),
+                    "Seed end",
+                ),
+            ];
+            for (i, (label, id, hint, what)) in rows.into_iter().enumerate() {
+                ui.horizontal(|ui| {
+                    let l = ui.label(label);
+                    let text = if i == 0 {
+                        &mut self.seed_start_text
+                    } else {
+                        &mut self.seed_end_text
+                    };
+                    let edit = ui.add(
+                        egui::TextEdit::singleline(text)
+                            .id(id)
+                            .hint_text(hint)
+                            .desired_width(180.0),
+                    );
+                    changed |= edit.changed();
+                    edit.labelled_by(l.id);
+                    if let Err(e) = parse_seed_point(
+                        if i == 0 {
+                            &self.seed_start_text
+                        } else {
+                            &self.seed_end_text
+                        },
+                        what,
+                    ) {
+                        ui.colored_label(ui.visuals().error_fg_color, e);
+                    }
+                });
+            }
+            ui.horizontal(|ui| {
+                let l = ui.label(SEED_COUNT_LABEL);
+                let edit = ui.add(
+                    egui::TextEdit::singleline(&mut self.seed_count_text)
+                        .id(seed_count_field_id())
+                        .desired_width(50.0),
+                );
+                changed |= edit.changed();
+                edit.labelled_by(l.id);
+                let bad = self
+                    .seed_count_text
+                    .trim()
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|n| (1..=MAX_SEED_COUNT).contains(n))
+                    .is_none();
+                if bad {
+                    ui.colored_label(
+                        ui.visuals().error_fg_color,
+                        format!(
+                            "Seed count must be a whole number from 1 to {MAX_SEED_COUNT}. \
+                             Enter a value such as {DEFAULT_SEED_COUNT}."
+                        ),
+                    );
+                }
+            });
+        }
+        if changed {
+            self.refresh_view();
+        }
+    }
+
     /// PST-03: draws the contour segments, over a dark halo.
     fn draw_contour_lines(
         &self,
@@ -3384,6 +3819,10 @@ impl PostProcessing {
         }
         self.render_iso_inputs(ui);
         if let Some(line) = &self.view.iso_line {
+            ui.label(line);
+        }
+        self.render_streamline_inputs(ui);
+        if let Some(line) = &self.view.streamlines_line {
             ui.label(line);
         }
         if let Some(line) = &self.view.slice_line {

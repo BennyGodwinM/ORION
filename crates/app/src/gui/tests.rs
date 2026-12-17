@@ -6318,6 +6318,109 @@ fn test_pst_03_iso_surface_replaces_the_boundary_faces_and_reports_its_area() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-03: ticking Show streamlines adds speed-coloured tubes to the boundary surface and says
+/// how many seeds are inside; a seed text that is not three numbers, or a count out of range,
+/// is named next to its field.
+#[test]
+fn test_pst_03_streamlines_add_tubes_and_report_the_seeds() {
+    use crate::screens::post_processing::{
+        seed_count_field_id, seed_start_field_id, SEED_COUNT_LABEL, SEED_START_LABEL,
+        SHOW_STREAMLINES_LABEL,
+    };
+    let (dir, case_dir, mut app, ctx) = s05_app("pst03-streamlines-gui");
+    write_reference_case(&case_dir);
+    let output = open_s05(&ctx, &mut app, &[SHOW_STREAMLINES_LABEL]);
+    assert!(!text_list(&output)
+        .iter()
+        .any(|t| t.starts_with("Streamlines:")));
+    let boundary_triangles = app
+        .post_processing
+        .boundary_surface()
+        .expect("surface")
+        .0
+        .triangles
+        .len();
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, SHOW_STREAMLINES_LABEL);
+    let output = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &["Streamline field", SEED_START_LABEL, SEED_COUNT_LABEL],
+    );
+    assert!(app.post_processing.show_streamlines);
+    let line = text_list(&output)
+        .into_iter()
+        .find(|t| t.starts_with("Streamlines:"))
+        .unwrap_or_default();
+    assert!(
+        line.starts_with("Streamlines: 10 of 10 seeds inside the mesh, total length ")
+            && line.contains(" m, speed "),
+        "{line:?}"
+    );
+    let (surface, colours) = app.post_processing.boundary_surface().expect("surface");
+    assert_eq!(surface.triangles.len(), colours.len());
+    // Only the tubes: the boundary faces would hide them. Each segment is 3 sides x 2 triangles.
+    let segments: usize = match &app.post_processing.streamlines {
+        Some(Ok(set)) => set
+            .lines
+            .iter()
+            .map(|l| l.points.len().saturating_sub(1))
+            .sum(),
+        _ => 0,
+    };
+    assert!(segments > 0);
+    assert_ne!(surface.triangles.len(), boundary_triangles);
+    assert_eq!(surface.triangles.len(), segments * 6);
+
+    type_into_field(&ctx, &mut app, seed_start_field_id(), "1 2");
+    let output = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &["Seed start must be three numbers (x y z). Enter values such as 0 0.5 0, or clear the field to use the default seed line."],
+    );
+    assert!(!text_list(&output)
+        .iter()
+        .any(|t| t.starts_with("Streamlines:")));
+    assert_eq!(
+        app.post_processing
+            .boundary_surface()
+            .unwrap()
+            .0
+            .triangles
+            .len(),
+        boundary_triangles
+    );
+
+    type_into_field(&ctx, &mut app, seed_start_field_id(), "");
+    type_into_field(&ctx, &mut app, seed_count_field_id(), "500");
+    settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &["Seed count must be a whole number from 1 to 200. Enter a value such as 10."],
+    );
+
+    type_into_field(&ctx, &mut app, seed_count_field_id(), "10");
+    type_into_field(&ctx, &mut app, seed_start_field_id(), "900 900 900");
+    type_into_field(
+        &ctx,
+        &mut app,
+        crate::screens::post_processing::seed_end_field_id(),
+        "901 900 900",
+    );
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[SEED_START_LABEL]);
+    let line = text_list(&output)
+        .into_iter()
+        .find(|t| t.starts_with("Streamlines:"))
+        .unwrap_or_default();
+    assert!(
+        line.starts_with("Streamlines: none of the 10 seeds is inside the mesh."),
+        "{line:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PST-02: the Populated state shows the time slider row; clicking Step back loads the earlier
 /// time directory and the row then names it.
 #[test]
