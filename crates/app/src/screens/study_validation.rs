@@ -234,118 +234,124 @@ impl ValidationPanel {
         ui: &mut Ui,
         r: &StudyResults,
         measured: Option<&crate::measured_data::MeasuredTable>,
+        view: &crate::option_panel::PanelView,
     ) {
         let error = ui.visuals().error_fg_color;
-        egui::CollapsingHeader::new(HEADING)
+        let header = egui::CollapsingHeader::new(HEADING)
             .id_source("study_validation_section")
-            .default_open(false)
-            .show(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    let l = ui.label("Study configuration");
-                    let edit = ui
-                        .add(
-                            egui::TextEdit::singleline(&mut self.file.configuration)
-                                .desired_width(160.0)
-                                .hint_text("clean wing"),
-                        )
-                        .labelled_by(l.id);
-                    if edit.changed() {
-                        self.changed = true;
-                    }
-                });
-                if self.file.ranges.is_empty() {
-                    ui.label(EMPTY_TEXT);
-                } else {
-                    let (extrapolated, checked) = self.extrapolated_count(r);
-                    ui.strong(format!(
-                        "{extrapolated} of {} extrapolated",
-                        crate::screens::study_matrix::cases_text(checked)
-                    ));
-                }
-                let mut remove = None;
-                for (i, range) in self.file.ranges.iter().enumerate() {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(format!(
-                            "{} ({}): {}",
-                            range.name,
-                            if range.configuration.trim().is_empty() {
-                                "no configuration"
-                            } else {
-                                range.configuration.as_str()
-                            },
-                            range.describe()
-                        ));
-                        if ui
-                            .button("Remove")
-                            .on_hover_text(format!("Remove the range {}", range.name))
-                            .clicked()
-                        {
-                            remove = Some(i);
-                        }
-                    });
-                }
-                if let Some(i) = remove {
-                    self.file.ranges.remove(i);
-                    self.changed = true;
-                }
-                ui.separator();
-                let field = |ui: &mut Ui, label: &str, text: &mut String, hint: &str, w: f32| {
-                    let l = ui.label(label);
-                    ui.add(
-                        egui::TextEdit::singleline(text)
-                            .desired_width(w)
-                            .hint_text(hint),
+            .default_open(false);
+        let Some(header) =
+            view.collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
+        else {
+            return;
+        };
+        header.show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                let l = ui.label("Study configuration");
+                let edit = ui
+                    .add(
+                        egui::TextEdit::singleline(&mut self.file.configuration)
+                            .desired_width(160.0)
+                            .hint_text("clean wing"),
                     )
                     .labelled_by(l.id);
-                };
-                ui.horizontal_wrapped(|ui| {
-                    field(ui, "Range name", &mut self.form.name, "tunnel run 3", 140.0);
-                    field(
-                        ui,
-                        "Range configuration",
-                        &mut self.form.configuration,
-                        "clean wing",
-                        120.0,
-                    );
-                });
-                ui.horizontal_wrapped(|ui| {
-                    field(ui, "Mach number", &mut self.form.mach, "0.2, 0.6", 80.0);
-                    field(
-                        ui,
-                        "Reynolds number",
-                        &mut self.form.reynolds,
-                        "2e6, 6e6",
-                        90.0,
-                    );
-                    field(ui, "Angle of attack", &mut self.form.alpha, "-4, 12", 70.0);
-                    field(ui, "Sideslip", &mut self.form.beta, "0, 0", 60.0);
-                });
-                ui.horizontal(|ui| {
-                    if ui.button(ADD_LABEL).clicked() {
-                        self.add_from_form();
-                    }
-                    if let Some(table) = measured {
-                        if ui
-                            .button(FILL_LABEL)
-                            .on_hover_text(
-                                "Take the conditions from the loaded measured data's columns",
-                            )
-                            .clicked()
-                        {
-                            self.fill_from_measured(table);
-                        }
-                    }
-                });
-                match &self.note {
-                    Some(Ok(s)) => {
-                        ui.label(s.as_str());
-                    }
-                    Some(Err(e)) => {
-                        ui.colored_label(error, e.as_str());
-                    }
-                    None => {}
+                if edit.changed() {
+                    self.changed = true;
                 }
             });
+            if self.file.ranges.is_empty() {
+                ui.label(EMPTY_TEXT);
+            } else {
+                let (extrapolated, checked) = self.extrapolated_count(r);
+                ui.strong(format!(
+                    "{extrapolated} of {} extrapolated",
+                    crate::screens::study_matrix::cases_text(checked)
+                ));
+            }
+            let mut remove = None;
+            for (i, range) in self.file.ranges.iter().enumerate() {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(format!(
+                        "{} ({}): {}",
+                        range.name,
+                        if range.configuration.trim().is_empty() {
+                            "no configuration"
+                        } else {
+                            range.configuration.as_str()
+                        },
+                        range.describe()
+                    ));
+                    if ui
+                        .button("Remove")
+                        .on_hover_text(format!("Remove the range {}", range.name))
+                        .clicked()
+                    {
+                        remove = Some(i);
+                    }
+                });
+            }
+            if let Some(i) = remove {
+                self.file.ranges.remove(i);
+                self.changed = true;
+            }
+            ui.separator();
+            let field = |ui: &mut Ui, label: &str, text: &mut String, hint: &str, w: f32| {
+                let l = ui.label(label);
+                ui.add(
+                    egui::TextEdit::singleline(text)
+                        .desired_width(w)
+                        .hint_text(hint),
+                )
+                .labelled_by(l.id);
+            };
+            ui.horizontal_wrapped(|ui| {
+                field(ui, "Range name", &mut self.form.name, "tunnel run 3", 140.0);
+                field(
+                    ui,
+                    "Range configuration",
+                    &mut self.form.configuration,
+                    "clean wing",
+                    120.0,
+                );
+            });
+            ui.horizontal_wrapped(|ui| {
+                field(ui, "Mach number", &mut self.form.mach, "0.2, 0.6", 80.0);
+                field(
+                    ui,
+                    "Reynolds number",
+                    &mut self.form.reynolds,
+                    "2e6, 6e6",
+                    90.0,
+                );
+                field(ui, "Angle of attack", &mut self.form.alpha, "-4, 12", 70.0);
+                field(ui, "Sideslip", &mut self.form.beta, "0, 0", 60.0);
+            });
+            ui.horizontal(|ui| {
+                if ui.button(ADD_LABEL).clicked() {
+                    self.add_from_form();
+                }
+                if let Some(table) = measured {
+                    if ui
+                        .button(FILL_LABEL)
+                        .on_hover_text(
+                            "Take the conditions from the loaded measured data's columns",
+                        )
+                        .clicked()
+                    {
+                        self.fill_from_measured(table);
+                    }
+                }
+            });
+            match &self.note {
+                Some(Ok(s)) => {
+                    ui.label(s.as_str());
+                }
+                Some(Err(e)) => {
+                    ui.colored_label(error, e.as_str());
+                }
+                None => {}
+            }
+        });
     }
 }
 
@@ -458,7 +464,8 @@ mod tests {
         let mut panel = ValidationPanel::default();
         let draw = |panel: &mut ValidationPanel| {
             let _ = ctx.run(egui::RawInput::default(), |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| panel.render(ui, &r, None));
+                egui::CentralPanel::default()
+                    .show(ctx, |ui| panel.render(ui, &r, None, &Default::default()));
             });
         };
         draw(&mut panel);

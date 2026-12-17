@@ -164,6 +164,25 @@ impl PanelView {
         changed
     }
 
+    /// A panel that already draws its own collapsing sections: `header` back when the section has
+    /// an option to show (open while searching), `None` when the search or the advanced toggle
+    /// hides all of it.
+    pub fn collapsing(
+        &self,
+        panel: &str,
+        section: &str,
+        header: egui::CollapsingHeader,
+    ) -> Option<egui::CollapsingHeader> {
+        if !self.section_shown(panel, section) {
+            return None;
+        }
+        Some(if self.searching() {
+            header.open(Some(true))
+        } else {
+            header
+        })
+    }
+
     /// One collapsible section of `panel`. Nothing is drawn when the section has no option to
     /// show (a search that matches none of its options). While searching, a shown section is
     /// open. Returns whether it was drawn.

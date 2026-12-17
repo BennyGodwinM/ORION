@@ -10,6 +10,8 @@ use study::{check_one, Parameter, ParameterKind, ParameterSet};
 
 /// The section's heading.
 pub const HEADING: &str = "Parameters";
+/// UIX-37: the panel name the Study sections are listed under in options.csv.
+pub const PANEL: &str = "Study";
 /// What the table shows while there are none.
 pub const EMPTY_TEXT: &str = "No parameters yet. Add one below to vary it in a study.";
 /// The Add row's button.
@@ -52,6 +54,9 @@ pub struct StudyParameters {
     pub length_unit: Option<case_writer::units::LengthUnit>,
     /// PHY-28: the study matrix section under this one.
     pub matrix: crate::screens::study_matrix::StudyMatrixEditor,
+    /// UIX-37: the Study panel's search box and advanced toggle (the master copy; the screen
+    /// hands copies to the matrix and results sections each frame).
+    pub options_view: crate::option_panel::PanelView,
 }
 
 impl StudyParameters {
@@ -144,10 +149,12 @@ impl StudyParameters {
     }
 
     pub fn render(&mut self, ui: &mut Ui) {
-        egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
+        let header = egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
             .id_source("study_parameters_section")
-            .default_open(true)
-            .show(ui, |ui| self.render_body(ui));
+            .default_open(true);
+        if let Some(header) = self.options_view.collapsing(PANEL, HEADING, header) {
+            header.show(ui, |ui| self.render_body(ui));
+        }
     }
 
     fn render_body(&mut self, ui: &mut Ui) {
@@ -164,12 +171,14 @@ impl StudyParameters {
         let evaluated = self.set.evaluate().ok();
         let mut remove: Option<String> = None;
         let mut edit: Option<(usize, Parameter)> = None;
+        // UIX-37: the Expression column (user-written expressions) is an advanced option.
+        let advanced = self.options_view.show_advanced;
         egui::ScrollArea::horizontal()
             .id_source("study_parameters_table")
             .show(ui, |ui| {
                 egui::Grid::new("study_parameters_grid")
                     .striped(true)
-                    .num_columns(8)
+                    .num_columns(if advanced { 8 } else { 7 })
                     .show(ui, |ui| {
                         for h in [
                             "Name",
@@ -181,6 +190,9 @@ impl StudyParameters {
                             "Expression",
                             "",
                         ] {
+                            if h == "Expression" && !advanced {
+                                continue;
+                            }
                             ui.strong(h);
                         }
                         ui.end_row();
@@ -214,23 +226,25 @@ impl StudyParameters {
                             ui.add(DragValue::new(&mut e.max).speed(step).max_decimals(6))
                                 .labelled_by(name_label.id)
                                 .on_hover_text(format!("Highest value of {}", p.name));
-                            let id = egui::Id::new(("study_parameter_expression", &p.name));
-                            let mut text = ui
-                                .data_mut(|d| d.get_temp::<String>(id))
-                                .unwrap_or_else(|| p.expression.clone().unwrap_or_default());
-                            let r = ui
-                                .add(egui::TextEdit::singleline(&mut text).desired_width(140.0))
-                                .labelled_by(name_label.id)
-                                .on_hover_text(format!("Expression of {}", p.name));
-                            if r.changed() {
-                                ui.data_mut(|d| d.insert_temp(id, text.clone()));
-                            }
-                            if r.lost_focus() {
-                                ui.data_mut(|d| d.remove_temp::<String>(id));
-                                let t = text.trim();
-                                e.expression = (!t.is_empty()).then(|| t.to_string());
-                            } else if !r.has_focus() && !r.changed() {
-                                ui.data_mut(|d| d.remove_temp::<String>(id));
+                            if advanced {
+                                let id = egui::Id::new(("study_parameter_expression", &p.name));
+                                let mut text = ui
+                                    .data_mut(|d| d.get_temp::<String>(id))
+                                    .unwrap_or_else(|| p.expression.clone().unwrap_or_default());
+                                let r = ui
+                                    .add(egui::TextEdit::singleline(&mut text).desired_width(140.0))
+                                    .labelled_by(name_label.id)
+                                    .on_hover_text(format!("Expression of {}", p.name));
+                                if r.changed() {
+                                    ui.data_mut(|d| d.insert_temp(id, text.clone()));
+                                }
+                                if r.lost_focus() {
+                                    ui.data_mut(|d| d.remove_temp::<String>(id));
+                                    let t = text.trim();
+                                    e.expression = (!t.is_empty()).then(|| t.to_string());
+                                } else if !r.has_focus() && !r.changed() {
+                                    ui.data_mut(|d| d.remove_temp::<String>(id));
+                                }
                             }
                             if ui
                                 .button("Remove")
@@ -300,12 +314,15 @@ impl StudyParameters {
                 ui.label(self.draft.kind.unit());
             }
 
-            let l = ui.label("Parameter expression (optional)");
-            let r = ui
-                .add(egui::TextEdit::singleline(&mut self.draft.expression).desired_width(140.0))
-                .labelled_by(l.id);
-            submit |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-
+            if self.options_view.show_advanced {
+                let l = ui.label("Parameter expression (optional)");
+                let r = ui
+                    .add(
+                        egui::TextEdit::singleline(&mut self.draft.expression).desired_width(140.0),
+                    )
+                    .labelled_by(l.id);
+                submit |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            }
             if ui.button(ADD_LABEL).clicked() {
                 submit = true;
             }

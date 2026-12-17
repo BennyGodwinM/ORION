@@ -4921,6 +4921,13 @@ impl OrionApp {
             .map(|p| p.name.clone())
             .collect();
         self.case_setup.study.length_unit = self.geometry.length_units().map(Into::into);
+        // UIX-37: the Study panel's search box and advanced toggle sit above its sections; the
+        // sections read the same view.
+        let mut options_view = std::mem::take(&mut self.case_setup.study.options_view);
+        options_view.header(ui, crate::screens::study_parameters::PANEL);
+        self.case_setup.study.matrix.options = options_view.clone();
+        self.study_results.options = options_view.clone();
+        self.case_setup.study.options_view = options_view;
         self.case_setup.study.render(ui);
         ui.add_space(8.0);
         let study = &mut self.case_setup.study;
@@ -4938,9 +4945,14 @@ impl OrionApp {
             )
         });
         // PHY-33: the warm-start option applies to the cases Run study makes next.
-        ui.checkbox(&mut study.set.warm_start, WARM_START_LABEL);
-        if study.set.warm_start {
-            ui.weak(WARM_START_NOTE);
+        if study.matrix.options.section_shown(
+            crate::screens::study_parameters::PANEL,
+            crate::screens::study_matrix::HEADING,
+        ) {
+            ui.checkbox(&mut study.set.warm_start, WARM_START_LABEL);
+            if study.set.warm_start {
+                ui.weak(WARM_START_NOTE);
+            }
         }
         study.matrix.render(ui, &study.set);
         if self.study_run.is_some() {

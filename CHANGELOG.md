@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-37 (Study panel): a search box and a "Show advanced options" toggle above the Study
+  sections; each section (Parameters, Study matrix, Study results, Stability and control
+  derivatives, Envelope load cases, Validation ranges) is hidden when a search matches none of
+  its options. The parameter expression field (a user-written expression, A.3) is advanced: the
+  Add row and the table show it only while the toggle is on. 20 Study rows in `options.csv`.
 - MIL-15 (In progress): `docs/standard-user-install.md` lists where ORION writes (project folders,
   `%APPDATA%\ORION`, `%TEMP%`), and `cargo test -p app --test standard_user` fails when shipped
   source names a location or call that needs administrator rights, asks the system for a base
