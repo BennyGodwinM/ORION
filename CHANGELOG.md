@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MIL-13 (Passing): hazard log of the result-integrity hazards (`docs/hazard-log.md`, 14 hazards,
+  each with severity, likelihood, MIL-STD-882E software criticality index and mitigating
+  requirements). `cargo test -p spec-check` checks every row against the specification and the
+  traceability table. The ratings are preliminary project judgement, not reviewed by a system
+  safety engineer.
 - FAA-09 (In progress): tool qualification kit. `cargo run -p spec-check -- qualification-kit
   --results <cargo test output> --out <file.md>` writes, for force and moment integration, the
   convergence report, the mesh convergence study and the validation comparison, the operational
