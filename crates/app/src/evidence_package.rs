@@ -58,6 +58,8 @@ pub struct PackageInputs<'a> {
     pub run_log: Option<&'a Path>,
     pub credibility_lines: &'a [String],
     pub vv_report: &'a str,
+    /// FAA-04: the validation and analysis report.
+    pub faa_report: &'a str,
     pub compliance: &'a [String],
     pub now: &'a str,
     pub marking: &'a HandlingMarking,
@@ -202,6 +204,11 @@ pub fn export_package(
     write_text(dest, "credibility/vv-report.md", inputs.vv_report)?;
     write_text(
         dest,
+        "credibility/validation-and-analysis-report.md",
+        inputs.faa_report,
+    )?;
+    write_text(
+        dest,
         README,
         &inputs.marking.mark_text(
             "ORION evidence package. Read manifest.json for the SHA-256 of every file.\n\
@@ -220,7 +227,8 @@ pub fn export_package(
              - case/Allrun: a POSIX shell script.\n\
              - logs/*: plain-text solver logs.\n\
              - change-history/*.history.jsonl: JSON Lines, one change per line.\n\
-             - credibility/credibility-record.txt: plain text. credibility/vv-report.md: Markdown.\n",
+             - credibility/credibility-record.txt: plain text. credibility/vv-report.md and \
+             credibility/validation-and-analysis-report.md: Markdown.\n",
             "",
         ),
     )?;
@@ -409,6 +417,7 @@ mod tests {
             run_log: None,
             credibility_lines: lines,
             vv_report: "# Verification and Validation Report\n",
+            faa_report: "# Validation and Analysis Report\n",
             compliance: lines,
             now: "2026-12-17T09:00:00Z",
             marking,

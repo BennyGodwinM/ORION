@@ -6002,6 +6002,17 @@ impl OrionApp {
                 );
             }
         }
+        // FAA-04: "Export validation and analysis report…" asks where to save.
+        if std::mem::take(&mut self.history_trust.credibility.faa_export_request) {
+            if let Some(path) = (self.vv_report_dialog)("validation-and-analysis-report.md") {
+                let base = self.mesh.case_dir.clone();
+                self.history_trust.credibility.export_faa_report_to(
+                    &path,
+                    &base,
+                    &change_history::now_rfc3339(),
+                );
+            }
+        }
         // MIL-01: "Export V&V report…" asks where to save, then writes the report.
         if std::mem::take(&mut self.history_trust.credibility.vv_export_request) {
             if let Some(path) = (self.vv_report_dialog)("vv-report.md") {

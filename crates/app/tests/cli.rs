@@ -861,6 +861,7 @@ fn test_mil_06_import_evidence_checks_hashes_then_writes_the_case() {
             run_log: None,
             credibility_lines: &lines,
             vv_report: "# Verification and Validation Report\n",
+            faa_report: "# Validation and Analysis Report\n",
             compliance: &[],
             now: "2026-12-17T09:00:00Z",
             marking: &marking,

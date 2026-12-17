@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- FAA-04 (Passing): `Export validation and analysis report…` on the credibility record writes a
+  Markdown report (`numerical_trust::faa_report`) with the four parts of AC 20-146A: the model,
+  the validation tests against the acceptance criteria (a run that cites no validation
+  reference says so), the limits of the model, and the settled CL, CD and Cm with their
+  combined numerical uncertainty (NUM-09: mesh part from the covering study, iteration part from
+  the history, each part named). It also goes into the evidence package and its coefficient
+  lines are the same as the V&V report's. A run with no compliance link says so.
 - UIX-37 (Run & Monitor): the run settings are grouped in four collapsible sections (Parallel
   run, Guards and warnings, Run limits, Convergence) with a search box that finds an option by
   name (12 options listed in `options.csv`). Other panels (Geometry, Post-Processing, Settings,
