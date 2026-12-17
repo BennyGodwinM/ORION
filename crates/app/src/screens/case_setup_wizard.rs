@@ -11,7 +11,7 @@
 //! recorded as a change-history entry (field, old value, new value, timestamp), never once per
 //! keystroke. `gui.rs` drains them into the project's `.history.jsonl` each frame.
 
-use case_writer::atmosphere::{flow_condition, FlowCondition, SpeedInput};
+use case_writer::atmosphere::{flow_condition_in, AtmosphereModel, FlowCondition, SpeedInput};
 use case_writer::initial_conditions::InitialCondition;
 use case_writer::units::{LengthUnit, Quantity, UnitSystem};
 use case_writer::wizard_state::{
@@ -278,6 +278,8 @@ const SOLVER_CONTROL_FIELDS: [(FieldId, &str); 7] = [
 /// system. Not saved: "Use these values" copies the result into the saved fields.
 #[derive(Default)]
 pub struct FlowCalculator {
+    /// MIL-10: the atmosphere model (the standard atmosphere until another is chosen).
+    pub model: AtmosphereModel,
     pub altitude_text: String,
     /// `None` reads as Mach number.
     pub speed_input: Option<SpeedInput>,
@@ -1160,7 +1162,7 @@ impl CaseSetupWizard {
     fn render_flow_calculator(&mut self, ui: &mut egui::Ui) {
         let units = self.wizard.unit_system;
         let length = units.unit(Quantity::Length);
-        let header = egui::CollapsingHeader::new("Flow condition calculator (standard atmosphere)")
+        let header = egui::CollapsingHeader::new("Flow condition calculator")
             .id_source("case_setup_flow_calculator");
         header.show(ui, |ui| {
             if self.flow_calculator.reference_length_text.is_empty() {
@@ -1170,6 +1172,24 @@ impl CaseSetupWizard {
                 }
             }
             let calc = &mut self.flow_calculator;
+            let model_label = ui.label("Atmosphere model");
+            egui::ComboBox::from_id_source("flow_calculator_model")
+                .selected_text(calc.model.label())
+                .show_ui(ui, |ui| {
+                    for model in AtmosphereModel::ALL {
+                        if crate::widgets::selectable::selectable_label(
+                            ui,
+                            calc.model == model,
+                            model.label(),
+                        )
+                        .clicked()
+                        {
+                            calc.model = model;
+                        }
+                    }
+                })
+                .response
+                .labelled_by(model_label.id);
             text_field(
                 ui,
                 &format!("Altitude ({length})"),
@@ -1233,6 +1253,7 @@ impl CaseSetupWizard {
                         format!("{} {}", six_significant(units.from_si(q, v)), units.unit(q))
                     };
                     for line in [
+                        format!("Atmosphere model: {}", a.model.name()),
                         format!("Temperature: {} K", six_significant(a.temperature_k)),
                         format!("Pressure: {}", show(Quantity::Pressure, a.pressure_pa)),
                         format!("Density: {}", show(Quantity::Density, a.density_kg_m3)),
@@ -1296,7 +1317,7 @@ impl CaseSetupWizard {
             } else {
                 units.to_si(Quantity::Length, number(length_text, "Reference length")?)
             };
-            flow_condition(altitude_m, input, value, length_m)
+            flow_condition_in(calc.model, altitude_m, input, value, length_m)
         })())
     }
 
@@ -2774,7 +2795,7 @@ mod tests {
         h.click_text("Freestream");
         h.click_text("Next");
         assert_eq!(h.wizard.current_step(), WizardStep::BoundaryConditions);
-        let output = h.click_text("Flow condition calculator (standard atmosphere)");
+        let output = h.click_text("Flow condition calculator");
         assert!(text_list(&output)
             .contains(&"Enter an altitude and a speed to see the flow condition.".to_string()));
         assert_eq!(h.wizard.flow_calculator.reference_length_text, "0.2");
@@ -2782,6 +2803,10 @@ mod tests {
         h.type_into(egui::Id::new("flow_calculator_value"), "0.2");
         let output = h.settle();
         let shown = text_list(&output);
+        assert!(
+            shown.contains(&"Atmosphere model: 1976 US Standard Atmosphere".to_string()),
+            "{shown:?}"
+        );
         assert!(
             shown.contains(&"Temperature: 223.252 K".to_string()),
             "{shown:?}"
@@ -2797,6 +2822,33 @@ mod tests {
         assert!((nu - 3.5251e-5).abs() / 3.5251e-5 < 0.002, "{nu}");
         let rho: f64 = h.wizard.wizard.freestream_density_text.parse().unwrap();
         assert!((rho - 0.41351).abs() < 0.0005, "{rho}");
+    }
+
+    /// MIL-10: the calculator names its atmosphere model, and the hot atmosphere at 5 000 m shows
+    /// the MIL-HDBK-310 table temperature (4 km 17 degC and 6 km 6 degC: 284.65 K) within 0.5 K.
+    #[test]
+    fn test_mil_10_flow_calculator_names_the_model_and_offers_the_hot_atmosphere() {
+        let mut w = CaseSetupWizard::default();
+        w.flow_calculator.altitude_text = "5000".into();
+        w.flow_calculator.value_text = "0.5".into();
+        let standard = w.flow_calculator_result().unwrap().unwrap().atmosphere;
+        assert_eq!(standard.model, AtmosphereModel::Standard);
+        assert!(standard
+            .model
+            .name()
+            .contains("1976 US Standard Atmosphere"));
+        w.flow_calculator.model = AtmosphereModel::Hot;
+        let hot = w.flow_calculator_result().unwrap().unwrap().atmosphere;
+        assert_eq!(hot.model, AtmosphereModel::Hot);
+        assert!(hot.model.name().contains("MIL-HDBK-310 hot"));
+        assert!((hot.temperature_k - 284.65).abs() < 0.5, "{hot:?}");
+        assert!(hot.temperature_k > standard.temperature_k + 20.0);
+        w.flow_calculator.altitude_text = "90000".into();
+        let e = w.flow_calculator_result().unwrap().unwrap_err();
+        assert!(
+            e.contains("80000 m") && e.contains("Enter an altitude"),
+            "{e}"
+        );
     }
 
     /// PHY-15: an out-of-range altitude shows the range and the fix next to the calculator.
