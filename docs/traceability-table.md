@@ -339,7 +339,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MON-19 | P1  | 7   | U    | Iso-surface of set pressure            | Not started |
 | MON-20 | P1  | 7   | R    | 10-million-cell low-quality mode       | Not started |
 | MON-21 | P0  | 2   | F    | 10,000-write read stress test          | In progress |
-| MON-22 | P1  | 7   | F    | 3 injected problems                    | Not started |
+| MON-22 | P1  | 7   | F    | 3 injected problems                    | In progress |
 | MON-23 | P2  | 7   | S    | Saved layout reload                    | In progress |
 
 ### 5.2 Post-Processing (PST)
