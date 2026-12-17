@@ -148,6 +148,8 @@ fn test_issue_118_e6505f1_project_loads_with_every_field_intact() {
     assert!(m.mesh_settings.surface_levels.is_empty());
     // MSH-04: a project saved before the polyhedral switch existed loads with it off.
     assert!(!m.mesh_settings.polyhedral);
+    // MSH-26: and with no rotating zone.
+    assert!(m.mesh_settings.rotor_zone.is_none());
     assert_eq!(m.material_point, [0.25, 0.5, 0.0]);
     assert_eq!(m.num_cores, Some(3));
     assert_eq!(m.disk_stamp, None);

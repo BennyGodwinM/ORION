@@ -17,6 +17,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MSH-26 / MSH-27: the Mesh Workspace's stage settings have a "Rotating zone (MRF)" section: name,
+  origin, axis, radius and extent in the project unit, the rotation rate in rpm or rad/s, and the
+  patches that do not rotate. A bad field is named in text beside it and takes focus when Mesh is
+  clicked. Mesh writes `topoSetDict` and `constant/MRFProperties` (in metres) and runs `topoSet`
+  to make the cell zone; the zone is saved with the project and shown in the change history.
 - MSH-26 / MSH-27 (engine, no screen yet): `meshing::rotor_zone` makes a rotating cell zone from
   an axis, origin, radius and extent (`topoSetDict` with `cylinderToCell` and `setToCellZone`)
   and writes the `constant/MRFProperties` entry with the same origin and axis and omega from rpm
