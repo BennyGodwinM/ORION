@@ -170,6 +170,107 @@ pub fn les_guidance(l11: f64, unit: &str) -> Option<Vec<String>> {
     ])
 }
 
+use case_writer::physics::PhysicsType;
+
+/// MSH-19: the mesh guidance lines for a solver family. Each family gives its own set (a
+/// different first line at the least), shown in the Mesh Workspace's guidance panel.
+pub fn solver_family_guidance(physics: PhysicsType) -> Vec<String> {
+    let lines: &[&str] = match physics {
+        PhysicsType::Incompressible => &[
+            "Incompressible flow: valid below about Mach 0.3, so there are no shocks to resolve; \
+             put the cells into the boundary layers and the wake (see the RANS and LES guidance).",
+            "Keep the cell size changing smoothly (neighbouring cells within a factor of 1.3 in \
+             size) so the pressure solution stays smooth.",
+        ],
+        PhysicsType::Compressible => &[
+            "Compressible flow: refine where shocks and expansion fans are expected, and align \
+             cell faces with a shock so it spreads over as few cells as possible.",
+            "Keep the cell size changing smoothly across a shock (neighbouring cells within a \
+             factor of 1.3 in size) and avoid skewed cells there: they smear it.",
+        ],
+        PhysicsType::Hypersonic => &[
+            "Hypersonic flow: build the mesh around the bow shock, with cells aligned to it, and \
+             refine across it; a shock the mesh does not follow is smeared across several cells.",
+            "Wall heating needs a thin first cell: aim for a wall-cell Reynolds number \
+             (U Δy / ν) of about 1 to 10.",
+            "Extend the domain far enough that the shock stays inside it at every angle of attack.",
+        ],
+        PhysicsType::Multiphase => &[
+            "Multiphase (free surface): refine a band around the interface, with at least \
+             10 cells across the band, and keep the cells in it isotropic.",
+            "Courant limit: keep the Courant number at or below 1, and at or below 0.5 at the \
+             interface, so the interface stays sharp (set maxCo and maxAlphaCo in controlDict).",
+        ],
+        PhysicsType::HeatTransfer => &[
+            "Heat transfer and conjugate flow: match the cell sizes of the fluid and the solid at \
+             their interface (within a factor of 2).",
+            "Grade the solid region away from the interface: it needs fewer cells where the \
+             temperature changes slowly (a growth ratio below 1.3 per layer).",
+        ],
+        PhysicsType::Combustion => &[
+            "Combustion: resolve the flame front with at least 5 cells across its thickness, and \
+             refine where the reaction zone sits.",
+            "Keep the cells small and isotropic where fuel and oxidiser mix: the mixing sets the \
+             burning rate.",
+        ],
+        PhysicsType::Particles => &[
+            "Particles (Lagrangian): make the cells at least 3 to 5 times the particle diameter, \
+             so a particle is a point inside a cell.",
+            "Refine near walls and injectors where particles are tracked, but keep enough \
+             particles per cell for the cell's average to be steady.",
+        ],
+    };
+    lines.iter().map(|l| l.to_string()).collect()
+}
+
+/// MSH-23: the fewest cells across the interface band the guidance recommends.
+pub const INTERFACE_BAND_MIN_CELLS: f64 = 10.0;
+
+/// MSH-23: the largest cell size that puts `INTERFACE_BAND_MIN_CELLS` across a band of
+/// thickness `band` (any unit; the answer is in the same unit). `None` for a band that is
+/// not a positive number.
+pub fn interface_cell_size(band: f64) -> Option<f64> {
+    (band.is_finite() && band > 0.0).then(|| band / INTERFACE_BAND_MIN_CELLS)
+}
+
+/// MSH-23: the interface refinement lines for a band `band` thick in `unit`.
+pub fn interface_band_guidance(band: f64, unit: &str) -> Option<Vec<String>> {
+    let cell = interface_cell_size(band)?;
+    Some(vec![
+        format!(
+            "Cell size at most {cell:.4} {unit} in the interface band: that puts at least {} \
+             cells across a band {band:.4} {unit} thick.",
+            INTERFACE_BAND_MIN_CELLS
+        ),
+        "Courant limit: at most 1, and at most 0.5 at the interface.".to_string(),
+    ])
+}
+
+/// MSH-24: the largest ratio of fluid to solid cell size (either way round) at their interface.
+pub const MAX_INTERFACE_SIZE_RATIO: f64 = 2.0;
+
+/// MSH-24: the fluid and solid cell sizes at an interface against the limit: their ratio (the
+/// larger over the smaller, so at least 1) and the warning when it is over the limit.
+pub fn interface_size_check(fluid: f64, solid: f64) -> Option<(f64, Option<String>)> {
+    if !(fluid.is_finite() && solid.is_finite() && fluid > 0.0 && solid > 0.0) {
+        return None;
+    }
+    let ratio = fluid.max(solid) / fluid.min(solid);
+    let warning = (ratio > MAX_INTERFACE_SIZE_RATIO).then(|| {
+        let (bigger, smaller) = if fluid > solid {
+            ("fluid", "solid")
+        } else {
+            ("solid", "fluid")
+        };
+        format!(
+            "The {bigger} cells at the interface are {ratio:.2} times the size of the {smaller} \
+             cells: more than {MAX_INTERFACE_SIZE_RATIO}. Make the {bigger} cells smaller or the \
+             {smaller} cells larger so they are within a factor of {MAX_INTERFACE_SIZE_RATIO}."
+        )
+    });
+    Some((ratio, warning))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -209,5 +310,54 @@ mod tests {
         let lines = les_guidance(0.1, "m").unwrap().join(" ");
         assert!(lines.contains("80 %"), "{lines}");
         assert!(lines.contains("isotropic"), "{lines}");
+    }
+
+    /// MSH-19: every solver family gives its own guidance.
+    #[test]
+    fn test_msh_19_each_solver_family_gives_a_different_set_of_recommendations() {
+        let sets: Vec<Vec<String>> = PhysicsType::ALL
+            .iter()
+            .map(|p| solver_family_guidance(*p))
+            .collect();
+        assert_eq!(sets.len(), 7);
+        for (i, a) in sets.iter().enumerate() {
+            assert!(!a.is_empty());
+            for b in &sets[i + 1..] {
+                assert_ne!(a, b);
+                assert_ne!(a[0], b[0]);
+            }
+        }
+    }
+
+    /// MSH-23: a dam-break interface band 0.05 m thick gets a cell size with at least 10 cells
+    /// across it, and the Courant limit.
+    #[test]
+    fn test_msh_23_interface_band_gets_at_least_10_cells_and_a_courant_limit() {
+        let cell = interface_cell_size(0.05).unwrap();
+        assert!(0.05 / cell >= 10.0 - 1e-12);
+        let lines = interface_band_guidance(0.05, "m").unwrap().join(" ");
+        assert!(lines.contains("at least 10 cells"), "{lines}");
+        assert!(lines.contains("Courant"), "{lines}");
+        assert!(interface_band_guidance(0.0, "m").is_none());
+        assert!(interface_band_guidance(f64::NAN, "m").is_none());
+    }
+
+    /// MSH-24: fluid and solid cells within a factor of 2 pass; beyond it a warning names which
+    /// side to change; the ratio is the same either way round.
+    #[test]
+    fn test_msh_24_interface_cell_sizes_within_a_factor_of_2_or_a_warning() {
+        let (ratio, warning) = interface_size_check(1.0, 2.0).unwrap();
+        assert_eq!(ratio, 2.0);
+        assert!(warning.is_none());
+        let (ratio, warning) = interface_size_check(3.0, 1.0).unwrap();
+        assert_eq!(ratio, 3.0);
+        let w = warning.unwrap();
+        assert!(
+            w.contains("fluid cells at the interface are 3.00 times"),
+            "{w}"
+        );
+        let (_, warning) = interface_size_check(1.0, 3.0).unwrap();
+        assert!(warning.unwrap().contains("solid cells at the interface"));
+        assert!(interface_size_check(0.0, 1.0).is_none());
     }
 }

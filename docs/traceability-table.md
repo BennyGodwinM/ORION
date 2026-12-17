@@ -183,12 +183,12 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                  | Status      |
 |--------|-----|-----|------|---------------------------------|-------------|
-| MSH-19 | P0  | 4   | U    | One test per solver family      | Not started |
+| MSH-19 | P0  | 4   | U    | One test per solver family      | Passing     |
 | MSH-20 | P0  | 4   | V    | Mach 6 blunt body               | Not started |
 | MSH-21 | P0  | 4   | U    | Wall treatment switch           | Passing     |
 | MSH-22 | P0  | 4   | U    | Integral length scale input     | Passing     |
-| MSH-23 | P1  | 4   | U    | Dam break                       | Not started |
-| MSH-24 | P1  | 4   | U    | Fluid and solid interface sizes | Not started |
+| MSH-23 | P1  | 4   | U    | Dam break                       | Passing     |
+| MSH-24 | P1  | 4   | U    | Fluid and solid interface sizes | Passing     |
 | MSH-25 | P2  | 8b  | U    | Leading-edge size by chord      | Not started |
 
 ### 3.5 Rotary Meshes (MSH-26 to MSH-30)

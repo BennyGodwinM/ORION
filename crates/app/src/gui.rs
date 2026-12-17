@@ -4757,6 +4757,9 @@ impl OrionApp {
             }
         };
         self.mesh.set_wall_treatment(treatment);
+        // MSH-19: and the physics type chosen there.
+        self.mesh
+            .set_physics(self.case_setup.wizard.physics.map(|p| p.physics));
         self.mesh.render_guidance(ui);
         self.mesh.render_yplus_calculator(ui);
     }
