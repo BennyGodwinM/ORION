@@ -16,6 +16,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   writes into case files, and the docs. Old projects, settings, case markers and `STOKESFOAM_*`
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
+### Fixed
+- MON-06: a probe added while a run goes on no longer stops the probe plot. Real OpenFOAM v2406
+  widens each probes row from the next step on without rewriting the file's header; the rows
+  were dropped, and now the new probe gets its own line (no value before it). A probe removed
+  mid-run makes the solver's rows narrower with no note of which probe went, so the plot stops
+  updating for the run; the next run's file is read as usual. Real v2406 does re-read
+  controlDict for added probes (checked 9 s into a run; an edit in the first 2 to 3 s is missed).
+
 ### Added
 - MSH-17 (engine): `meshing::remesh` refines the mesh between two runs from the first run's
   result. It reads the gradient magnitude of a field (`postProcess`), picks the top fraction of
