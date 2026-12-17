@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MIL-14 (In progress): `orion version-description <files…> --out <file>` writes the software
+  version description of a build as Markdown: version, build identifier (`ORION_BUILD_ID` at
+  build time, else named as not stamped), the delivered files, this version's release notes,
+  the known problems, the build environment and the SHA-256 of each delivered file. No
+  installer exists yet, so no release package holds it; the release process has to call it.
 - MIL-12 (Passing): with measured data loaded (NUM-12), the Study results table export has a
   `<coefficient> comparison error` column for each coefficient the measured file has a column
   for: the case's value minus the measured value interpolated at the case's parameter, empty
@@ -78,8 +83,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MON-23: Run & Monitor has a Monitoring layouts section. Save layout stores the views as they
   are (residual fields cleared from the plot, initial or final residuals, the probe field, the
   criterion typed for each plotted value) under a name; Load layout shows them again, for a new
-  run or after a restart. Saving under a used name asks before it replaces the layout. Deleting a
-  layout is not offered yet.
+  run or after a restart. Saving under a used name asks before it replaces the layout. Delete
+  layout asks first ("Delete the layout 'X'?"); Keep layout is focused and Escape keeps it.
 - MIL-01 (In progress), FAA-01 (In progress): the credibility record panel exports a V&V report
   (`numerical_trust::vv_report`, Markdown in the MIL-STD-3022 V&V Report layout). It has a
   section for each item DoDI 5000.61 Section 3.1 lists (dates and authors, application and

@@ -16099,6 +16099,59 @@ fn test_mon_23_layouts_are_saved_on_the_screen_and_survive_a_restart() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MON-23: Delete layout asks first; Escape keeps the layout, and the Delete layout button
+/// removes it.
+#[test]
+fn test_mon_23_delete_layout_asks_first_and_escape_keeps_it() {
+    let (dir, _name, _case, mut app, ctx) = s04_app("mon23-delete");
+    app.run_monitoring.saved_layouts.insert(
+        "Pressure".to_string(),
+        crate::screens::monitor_layouts::MonitorLayout::default(),
+    );
+    let tall_click =
+        |ctx: &egui::Context, app: &mut OrionApp, out: &egui::FullOutput, label: &str| {
+            let pos = rect_of(out, label).center();
+            frame_at(ctx, app, TALL_WINDOW, vec![egui::Event::PointerMoved(pos)]);
+            frame_at(ctx, app, TALL_WINDOW, vec![pointer(pos, true)]);
+            frame_at(ctx, app, TALL_WINDOW, vec![pointer(pos, false)]);
+        };
+    let batches: Vec<Vec<String>> = (1..=40).map(|i| iteration_lines(i, 0.1, 0.2)).collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    for _ in 0..5 {
+        frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    }
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    tall_click(&ctx, &mut app, &output, "Delete layout Pressure");
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted_containing(&output, "Delete the layout 'Pressure'?"));
+    assert!(app.run_monitoring.saved_layouts.contains_key("Pressure"));
+    // Escape is the safe answer.
+    let esc = egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: Some(egui::Key::Escape),
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    frame_at(&ctx, &mut app, TALL_WINDOW, vec![esc]);
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted_containing(&output, "Layout 'Pressure' was kept."));
+    assert!(app.run_monitoring.saved_layouts.contains_key("Pressure"));
+    // Asking again and confirming removes it.
+    tall_click(&ctx, &mut app, &output, "Delete layout Pressure");
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    tall_click(&ctx, &mut app, &output, "Delete layout");
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(app.run_monitoring.saved_layouts.is_empty());
+    assert!(painted_containing(&output, "Layout 'Pressure' deleted."));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PRJ-07: File > Export Case… writes a clean copy of the project's case into the folder the
 /// user picks (its default name is the project's), and the outcome is shown above every tab.
 #[test]
