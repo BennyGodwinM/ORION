@@ -17,6 +17,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- PST-12: Post-Processing has "Export animation (PNG sequence)…": pick a folder and every stored
+  time is shown in turn and captured from the 3D view as `frame_00001.png`, `frame_00002.png`,
+  … in time order, with a `frames.csv` naming each frame's time. A progress bar with Cancel
+  shows while it runs (the frames already written stay), and the time shown before is shown
+  again afterwards. A case with fewer than two stored times is refused in text. Animations of
+  parameter studies and video files are not done yet.
 - MON-06: Run & Monitoring has a Probes section: the probe points of the case (with a Remove
   button each), a field to add a point (x y z in metres, a bad point is explained in text), and
   a plot of p or the U magnitude at every probe against iteration, read from the solver's probes
