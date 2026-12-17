@@ -95,6 +95,42 @@ pub fn yplus_field_id(i: usize) -> egui::Id {
 /// The Override dialog's window title — also its `egui::Window` id source.
 pub const OVERRIDE_DIALOG_TITLE: &str = "Override mesh-quality gate?";
 
+/// REL-08: the full meshing sequence with a checkpoint in the case folder for as long as it
+/// runs, updated with each stage the run reaches (the caller removes it when the run is over).
+fn run_checkpointed_mesh(
+    backend: &mut (dyn Backend + Send),
+    installation: &OpenFoamInstallation,
+    case_dir: &std::path::Path,
+    checkpoint: &meshing::checkpoint::MeshCheckpoint,
+    cancelled: &AtomicBool,
+    kill_now: &AtomicBool,
+    current_stage: &Mutex<Option<meshing::runner::MeshStage>>,
+) -> MeshRunOutcome {
+    if let Err(e) = checkpoint.write(case_dir) {
+        tracing::warn!("the meshing checkpoint could not be written: {e}");
+    }
+    run_mesh_sequence_with_options(
+        backend,
+        installation,
+        case_dir,
+        checkpoint.num_cores.unwrap_or(1),
+        MeshRunOptions {
+            polyhedral: checkpoint.polyhedral,
+            topo_set: checkpoint.topo_set,
+        },
+        cancelled,
+        kill_now,
+        &|stage| {
+            if let Ok(mut current) = current_stage.lock() {
+                *current = Some(stage);
+            }
+            if let Err(e) = checkpoint.at_stage(stage.program()).write(case_dir) {
+                tracing::warn!("the meshing checkpoint could not be updated: {e}");
+            }
+        },
+    )
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ScreenState {
     Loading,
@@ -117,6 +153,10 @@ pub struct HighlightLayer {
 /// MSH-33: the colour map switch and the cell-set choice.
 /// RUN-02: checks the existing mesh alone.
 pub const CHECK_ONLY_LABEL: &str = "Check mesh only";
+/// REL-08: the notice after a meshing run was cut off, and its two controls.
+pub const INTERRUPTED_HEADING: &str = "Meshing was interrupted";
+pub const RERUN_INTERRUPTED_LABEL: &str = "Re-run with the same dictionaries";
+pub const DISMISS_INTERRUPTED_LABEL: &str = "Dismiss";
 /// MSH-05: the control that imports a Gmsh or Fluent mesh file.
 pub const IMPORT_MESH_LABEL: &str = "Import mesh\u{2026}";
 pub const COLOUR_BY_CHECK_LABEL: &str = "Colour failed cells by check";
@@ -242,6 +282,11 @@ pub struct MeshWorkspace {
     /// The basis of the run in flight (`gui.rs` takes it when the run starts); it becomes
     /// `built_from` only if that run succeeds, and then clears `out_of_date`.
     pub pending_basis: Option<crate::mesh_currency::MeshBasis>,
+    /// REL-08: the checkpoint a meshing run left in the case folder when the application was cut
+    /// off (`None`: nothing was cut off, or the notice was dismissed), and the case folder it
+    /// was looked for in last.
+    pub interrupted: Option<meshing::checkpoint::MeshCheckpoint>,
+    interrupted_checked_for: Option<PathBuf>,
     /// Issue #98: the state an OpenFOAM-installation refusal replaced — restored as soon as a
     /// usable installation is chosen (`clear_refusal`), so Mesh/Re-mesh is offered again.
     refused_from: Option<ScreenState>,
@@ -345,6 +390,8 @@ impl Default for MeshWorkspace {
             built_from: None,
             out_of_date: None,
             pending_basis: None,
+            interrupted: None,
+            interrupted_checked_for: None,
             refused_from: None,
             focus_after_refusal: false,
             case_dir: crate::project::unsaved_case_dir(),
@@ -572,26 +619,26 @@ impl MeshWorkspace {
         let run_installation = installation.clone();
         let polyhedral = self.mesh_settings.polyhedral;
         let topo_set = self.mesh_settings.rotor_zone.is_some();
+        self.interrupted = None;
+        self.interrupted_checked_for = Some(self.case_dir.clone());
+        let checkpoint = meshing::checkpoint::MeshCheckpoint {
+            num_cores: Some(num_cores),
+            polyhedral,
+            topo_set,
+            stage: None,
+        };
 
         let (tx, rx) = mpsc::channel();
         self.mesh_thread = Some(std::thread::spawn(move || {
             let mut backend = make_backend();
-            let mut outcome = run_mesh_sequence_with_options(
+            let mut outcome = run_checkpointed_mesh(
                 &mut *backend,
                 &run_installation,
                 &case_dir,
-                num_cores,
-                MeshRunOptions {
-                    polyhedral,
-                    topo_set,
-                },
+                &checkpoint,
                 &cancelled,
                 &kill_now,
-                &|stage| {
-                    if let Ok(mut current) = current_stage.lock() {
-                        *current = Some(stage);
-                    }
-                },
+                &current_stage,
             );
             // TOR-02-EioUsOx: every patch named on S-01 must end up with faces in the mesh.
             if outcome.stage_failed.is_none() && !outcome.cancelled && !outcome.checks.is_empty() {
@@ -601,9 +648,111 @@ impl MeshWorkspace {
                     outcome.checks.push(check);
                 }
             }
+            // REL-08: the run ended (whatever the outcome), so nothing was cut off.
+            meshing::checkpoint::MeshCheckpoint::clear(&case_dir);
             let _ = tx.send(outcome);
         }));
 
+        self.pending_mesh = Some(rx);
+        self.mesh_started_at = Some(Instant::now());
+        self.state = ScreenState::Loading;
+        true
+    }
+
+    /// REL-08: looks (once per case folder, and never while a run is in flight) for the
+    /// checkpoint a cut-off meshing run left, so the notice offering Re-run can be shown.
+    fn refresh_interrupted(&mut self) {
+        if self.pending_mesh.is_some() || self.mesh_stopping {
+            return;
+        }
+        if self.interrupted_checked_for.as_deref() == Some(self.case_dir.as_path()) {
+            return;
+        }
+        self.interrupted_checked_for = Some(self.case_dir.clone());
+        self.interrupted = meshing::checkpoint::MeshCheckpoint::read(&self.case_dir);
+        if let Some(found) = &self.interrupted {
+            tracing::warn!(
+                "a meshing run was cut off (stage {})",
+                found.stage.as_deref().unwrap_or("unknown")
+            );
+        }
+    }
+
+    /// REL-08: the user dismisses the notice: the checkpoint goes and nothing is re-run.
+    pub fn dismiss_interrupted(&mut self) {
+        meshing::checkpoint::MeshCheckpoint::clear(&self.case_dir);
+        self.interrupted = None;
+    }
+
+    /// REL-08: Re-run after a cut-off run — the same meshing sequence on the dictionaries the
+    /// case folder still holds (nothing is rewritten), with the cores and options the cut-off
+    /// run used (this screen's own core count when the checkpoint did not keep one). The same
+    /// Loading state, Cancel and Mesh Check table as any mesh run. Refused (returns `false`)
+    /// while a mesher is still stopping or a run is in flight, or with nothing cut off.
+    pub fn begin_rerun(
+        &mut self,
+        installation: &OpenFoamInstallation,
+        make_backend: impl FnOnce() -> Box<dyn Backend + Send> + Send + 'static,
+    ) -> bool {
+        if self.mesh_stopping || self.pending_mesh.is_some() {
+            return false;
+        }
+        let Some(found) = self.interrupted.take() else {
+            return false;
+        };
+        let Some(num_cores) = found.num_cores.or(self.cores.value) else {
+            self.interrupted = Some(found);
+            self.error = Some(ErrorBanner::new(
+                "Cannot re-run meshing: the project has no core count.",
+                "Enter a core count from 1 to 256 in \"Parallel core count\", then click \
+                 \"Re-run with the same dictionaries\".",
+                "OK",
+            ));
+            self.state = ScreenState::Error;
+            return false;
+        };
+        tracing::info!("meshing: re-running the cut-off run on the case's own dictionaries");
+        self.override_recorded = false;
+        self.highlighted_check = None;
+        self.highlight = None;
+        self.highlight_problem = None;
+        self.highlight_layers.clear();
+        self.selected_set = None;
+        self.available_sets = None;
+        self.topology = None;
+        self.suggested_fix = None;
+        self.suggested_fix_problem = None;
+        self.log_problem = None;
+        self.error = None;
+        self.mesh_cancelled = Arc::new(AtomicBool::new(false));
+        self.current_stage = Arc::new(Mutex::new(None));
+        self.mesh_kill_now = Arc::new(AtomicBool::new(false));
+        let cancelled = Arc::clone(&self.mesh_cancelled);
+        let kill_now = Arc::clone(&self.mesh_kill_now);
+        let current_stage = Arc::clone(&self.current_stage);
+        let case_dir = self.case_dir.clone();
+        self.installation = Some(installation.clone());
+        let run_installation = installation.clone();
+        let checkpoint = meshing::checkpoint::MeshCheckpoint {
+            num_cores: Some(num_cores),
+            stage: None,
+            ..found
+        };
+        let (tx, rx) = mpsc::channel();
+        self.mesh_thread = Some(std::thread::spawn(move || {
+            let mut backend = make_backend();
+            let outcome = run_checkpointed_mesh(
+                &mut *backend,
+                &run_installation,
+                &case_dir,
+                &checkpoint,
+                &cancelled,
+                &kill_now,
+                &current_stage,
+            );
+            meshing::checkpoint::MeshCheckpoint::clear(&case_dir);
+            let _ = tx.send(outcome);
+        }));
         self.pending_mesh = Some(rx);
         self.mesh_started_at = Some(Instant::now());
         self.state = ScreenState::Loading;
@@ -2500,6 +2649,8 @@ pub struct ScreenAction {
     /// MSH-05: "Import mesh…" was clicked: open a native `.msh` dialog and pass the file to
     /// `begin_import`.
     pub import_mesh: bool,
+    /// REL-08: "Re-run with the same dictionaries" was clicked after a cut-off run.
+    pub rerun_interrupted: bool,
     /// "View log" was clicked: open `view_log()`'s file.
     pub view_log: bool,
     /// TOR-02-MJCfHfs: "Browse…" was clicked for this closed-surface zone: open a native STL
@@ -2512,6 +2663,10 @@ impl MeshWorkspace {
     /// drawn above this in the Populated state). `now` drives the Loading state's Cancel gate.
     pub fn render_screen(&mut self, ui: &mut egui::Ui, now: Instant) -> ScreenAction {
         let mut action = ScreenAction::default();
+        self.refresh_interrupted();
+        if self.state != ScreenState::Loading {
+            action.rerun_interrupted = self.render_interrupted_notice(ui);
+        }
         match self.state {
             ScreenState::Empty => {
                 let mesh_button = Self::render_empty_state(ui);
@@ -2586,6 +2741,35 @@ impl MeshWorkspace {
             }
         }
         action
+    }
+
+    /// REL-08: the notice after a cut-off run — what was cut off, with Re-run (the case's own
+    /// dictionaries are used again) and Dismiss. Returns whether Re-run was clicked.
+    fn render_interrupted_notice(&mut self, ui: &mut egui::Ui) -> bool {
+        let Some(found) = self.interrupted.clone() else {
+            return false;
+        };
+        let mut rerun = false;
+        let mut dismiss = false;
+        egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.label(egui::RichText::new(INTERRUPTED_HEADING).strong());
+            let stage = found
+                .stage
+                .as_deref()
+                .map_or(String::new(), |s| format!(" It had reached {s}."));
+            ui.label(format!(
+                "A meshing run was cut off when ORION closed.{stage} The case's mesh \
+                 dictionaries were kept. Re-run meshing with them, or dismiss this notice."
+            ));
+            ui.horizontal(|ui| {
+                rerun = ui.button(RERUN_INTERRUPTED_LABEL).clicked();
+                dismiss = ui.button(DISMISS_INTERRUPTED_LABEL).clicked();
+            });
+        });
+        if dismiss {
+            self.dismiss_interrupted();
+        }
+        rerun
     }
 
     /// TOR-02-8ZWRzWX: "View log" — writes the log sliced at the failing stage and returns the
@@ -3753,6 +3937,148 @@ pub(crate) mod tests {
         );
         assert!(!ws.case_setup_unlocked());
         let _ = std::fs::remove_dir_all(&ws.case_dir);
+    }
+
+    // ---- REL-08 -------------------------------------------------------------------------
+
+    /// REL-08 — a meshing run keeps a checkpoint in the case folder while it runs (naming the
+    /// stage it reached) and removes it when it ends, whatever the outcome.
+    #[test]
+    fn test_rel_08_a_run_keeps_a_checkpoint_only_while_it_runs() {
+        let mut ws = workspace();
+        let dir = ws.case_dir.clone();
+        let checkpoint = || meshing::checkpoint::MeshCheckpoint::read(&dir);
+        // A run that does not end by itself: the checkpoint names the stage it is at.
+        let backend = StubBackend::new().with_keeps_running();
+        ws.begin_mesh(
+            &test_mesh(),
+            &unit_domain(),
+            &[],
+            &named_patches(),
+            &test_install(),
+            None,
+            move || Box::new(backend),
+        );
+        let deadline = Instant::now() + std::time::Duration::from_secs(30);
+        loop {
+            if checkpoint().is_some_and(|c| c.stage.as_deref() == Some("blockMesh")) {
+                break;
+            }
+            assert!(Instant::now() < deadline, "no checkpoint at blockMesh");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(checkpoint().unwrap().num_cores.is_some());
+        // Cancelled by the user: the run ended, so nothing was cut off.
+        ws.cancel_mesh();
+        wait_for_run(&mut ws);
+        assert_eq!(checkpoint(), None, "a cancelled run leaves none");
+        // A finished run leaves none either.
+        ws.begin_mesh(
+            &test_mesh(),
+            &unit_domain(),
+            &[],
+            &named_patches(),
+            &test_install(),
+            None,
+            || Box::new(failing_checkmesh_backend()),
+        );
+        wait_for_run(&mut ws);
+        assert_eq!(checkpoint(), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// REL-08 — a checkpoint left by a run that was cut off shows the notice with "Re-run with
+    /// the same dictionaries" and "Dismiss"; Re-run runs the meshing sequence again on the
+    /// case's own dictionaries (none are rewritten), with the cores the run used, and removes the
+    /// checkpoint; Dismiss removes it without running anything.
+    #[test]
+    fn test_rel_08_a_cut_off_run_offers_rerun_with_the_same_dictionaries() {
+        let ctx = egui::Context::default();
+        let mut ws = workspace();
+        let dir = ws.case_dir.clone();
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        std::fs::write(dir.join("system/blockMeshDict"), "kept as written\n").unwrap();
+        meshing::checkpoint::MeshCheckpoint {
+            num_cores: Some(3),
+            polyhedral: false,
+            topo_set: false,
+            stage: Some("snappyHexMesh".to_string()),
+        }
+        .write(&dir)
+        .unwrap();
+
+        let now = Instant::now();
+        let (output, action) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
+        assert!(!action.rerun_interrupted);
+        let shown = text_list(&output);
+        assert!(shown.iter().any(|t| t == INTERRUPTED_HEADING), "{shown:?}");
+        assert!(
+            shown
+                .iter()
+                .any(|t| t.contains("It had reached snappyHexMesh")),
+            "{shown:?}"
+        );
+        let (_, action) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
+        assert!(!action.rerun_interrupted);
+        let (output, _) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
+        let (_, action) = click_text(&ctx, &mut ws, &output, RERUN_INTERRUPTED_LABEL, now, &dir);
+        assert!(action.rerun_interrupted);
+
+        let backend = StubBackend::new()
+            .with_program_output("checkMesh", fixtures::lines(fixtures::CHECKMESH_PASS));
+        let observed = backend.observations();
+        assert!(ws.begin_rerun(&test_install(), move || Box::new(backend)));
+        assert_eq!(ws.state, ScreenState::Loading);
+        assert!(ws.interrupted.is_none());
+        wait_for_run(&mut ws);
+        let launched: Vec<String> = observed
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|o| o.launched.clone())
+            .collect();
+        assert!(launched.iter().any(|p| p == "blockMesh"), "{launched:?}");
+        assert!(launched.iter().any(|p| p == "checkMesh"), "{launched:?}");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("system/blockMeshDict")).unwrap(),
+            "kept as written\n",
+            "the dictionaries are used as they are"
+        );
+        assert_eq!(meshing::checkpoint::MeshCheckpoint::read(&dir), None);
+        // Nothing cut off now: no notice, and no Re-run.
+        assert!(!ws.begin_rerun(&test_install(), || Box::new(StubBackend::new())));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// REL-08 — Dismiss removes the checkpoint and the notice and runs nothing.
+    #[test]
+    fn test_rel_08_dismissing_the_notice_removes_the_checkpoint() {
+        let ctx = egui::Context::default();
+        let mut ws = workspace();
+        let dir = ws.case_dir.clone();
+        std::fs::create_dir_all(&dir).unwrap();
+        meshing::checkpoint::MeshCheckpoint {
+            num_cores: None,
+            polyhedral: false,
+            topo_set: false,
+            stage: None,
+        }
+        .write(&dir)
+        .unwrap();
+        let now = Instant::now();
+        screen_frame(&ctx, &mut ws, vec![], now, &dir);
+        screen_frame(&ctx, &mut ws, vec![], now, &dir);
+        let (output, _) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
+        assert!(text_list(&output).iter().any(|t| t == INTERRUPTED_HEADING));
+        let (output, action) =
+            click_text(&ctx, &mut ws, &output, DISMISS_INTERRUPTED_LABEL, now, &dir);
+        assert!(!action.rerun_interrupted);
+        assert_eq!(meshing::checkpoint::MeshCheckpoint::read(&dir), None);
+        assert!(ws.interrupted.is_none());
+        let (output2, _) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
+        assert!(!text_list(&output2).iter().any(|t| t == INTERRUPTED_HEADING));
+        let _ = output;
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     // ---- TOR-02-Yo3vqyT -----------------------------------------------------------------

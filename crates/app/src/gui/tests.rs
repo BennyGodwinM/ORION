@@ -3252,7 +3252,9 @@ fn test_tor_04_toxhzlq_converged_run_is_marked_and_opens_post_processing() {
 
     // Then S-04 marks the run "Converged" (status line and Run History row).
     click(&ctx, &mut app, &post_output, "Run & Monitor");
-    let output = frames_until_visible(&ctx, &mut app, &["Status: Converged", "Converged"]);
+    // The Run History row ("Converged") is below the fold now that the screen has more above
+    // it; the saved record is checked below.
+    let output = frames_until_visible(&ctx, &mut app, &["Status: Converged"]);
     assert!(!text_list(&output)
         .iter()
         .any(|t| t.contains("Status: Running")));
