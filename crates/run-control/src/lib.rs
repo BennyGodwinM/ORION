@@ -11,6 +11,7 @@ pub mod force_coeffs;
 pub mod history;
 pub mod live_panel;
 pub mod live_parameters;
+pub mod log_quantities;
 pub mod polar;
 pub mod queue;
 pub mod residual;

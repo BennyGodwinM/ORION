@@ -13,6 +13,10 @@ pub const EXPORT_RESIDUALS_CSV_LABEL: &str = "Export residuals (CSV)…";
 pub const EXPORT_RESIDUALS_IMAGE_LABEL: &str = "Export residual plot (PNG)…";
 pub const EXPORT_COEFFS_CSV_LABEL: &str = "Export force coefficients (CSV)…";
 pub const EXPORT_COEFFS_IMAGE_LABEL: &str = "Export force coefficient plot (PNG)…";
+pub const EXPORT_CONTINUITY_CSV_LABEL: &str = "Export continuity errors (CSV)…";
+pub const EXPORT_CONTINUITY_IMAGE_LABEL: &str = "Export continuity error plot (PNG)…";
+pub const EXPORT_FIELD_RANGE_CSV_LABEL: &str = "Export field minimum and maximum (CSV)…";
+pub const EXPORT_FIELD_RANGE_IMAGE_LABEL: &str = "Export field minimum and maximum plot (PNG)…";
 
 const CAPTURE_FAILED: &str = "Could not capture the plot. Try again, or use Windows' Snipping \
      Tool (Win+Shift+S).";
@@ -21,6 +25,10 @@ const CAPTURE_FAILED: &str = "Could not capture the plot. Try again, or use Wind
 pub enum PlotKind {
     Residuals,
     ForceCoefficients,
+    /// MON-07: the continuity errors.
+    Continuity,
+    /// MON-07: the bounded fields' minimum and maximum.
+    FieldRange,
 }
 
 impl PlotKind {
@@ -28,6 +36,8 @@ impl PlotKind {
         match self {
             PlotKind::Residuals => 0,
             PlotKind::ForceCoefficients => 1,
+            PlotKind::Continuity => 2,
+            PlotKind::FieldRange => 3,
         }
     }
 
@@ -36,6 +46,8 @@ impl PlotKind {
         match self {
             PlotKind::Residuals => "residuals",
             PlotKind::ForceCoefficients => "force-coefficients",
+            PlotKind::Continuity => "continuity-errors",
+            PlotKind::FieldRange => "field-min-max",
         }
     }
 }
@@ -49,10 +61,14 @@ pub enum PlotFormat {
 /// The CSV of the residual `fields` (every stored point): `iteration,<field>,...`, one row per
 /// iteration any of them has; a cell is empty where a field has no value that iteration.
 /// Returns the text and its row count (without the header).
-pub fn residuals_csv(series: &ResidualSeries, fields: &[String]) -> (String, usize) {
+pub fn residuals_csv(
+    series: &ResidualSeries,
+    fields: &[String],
+    kind: crate::screens::plot_series::ResidualKind,
+) -> (String, usize) {
     let mut iterations: Vec<u64> = fields
         .iter()
-        .flat_map(|f| series.full(f).iter().map(|p| p[0] as u64))
+        .flat_map(|f| series.full_kind(kind, f).iter().map(|p| p[0] as u64))
         .collect();
     iterations.sort_unstable();
     iterations.dedup();
@@ -61,7 +77,7 @@ pub fn residuals_csv(series: &ResidualSeries, fields: &[String]) -> (String, usi
         text.push_str(&iteration.to_string());
         for field in fields {
             text.push(',');
-            let points = series.full(field);
+            let points = series.full_kind(kind, field);
             // Series are in iteration order, so a binary search finds the point.
             if let Ok(at) = points.binary_search_by(|p| (p[0] as u64).cmp(&iteration)) {
                 text.push_str(&format!("{:e}", points[at][1]));
@@ -70,6 +86,35 @@ pub fn residuals_csv(series: &ResidualSeries, fields: &[String]) -> (String, usi
         text.push('\n');
     }
     (text, iterations.len())
+}
+
+/// MON-07: the CSV of log quantities `names` (`time,<name>,...`): one row per time any of them
+/// has a value at, an empty cell where one has none. Returns the text and the row count.
+pub fn quantities_csv(
+    series: &std::collections::BTreeMap<String, Vec<[f64; 2]>>,
+    names: &[String],
+) -> (String, usize) {
+    let mut rows: std::collections::BTreeMap<u64, (f64, Vec<Option<f64>>)> = Default::default();
+    for (column, name) in names.iter().enumerate() {
+        for point in series.get(name).map_or(&[][..], Vec::as_slice) {
+            let row = rows
+                .entry(point[0].to_bits())
+                .or_insert_with(|| (point[0], vec![None; names.len()]));
+            row.1[column] = Some(point[1]);
+        }
+    }
+    let mut text = format!("time,{}\n", names.join(","));
+    for (time, values) in rows.values() {
+        text.push_str(&format!("{time}"));
+        for value in values {
+            text.push(',');
+            if let Some(v) = value {
+                text.push_str(&format!("{v:e}"));
+            }
+        }
+        text.push('\n');
+    }
+    (text, rows.len())
 }
 
 /// The CSV of the force coefficients: `iteration,Cl,Cd,Cm` and one row per sample.
@@ -89,7 +134,7 @@ pub fn force_coeffs_csv(samples: &[ForceCoeffSample]) -> (String, usize) {
 pub struct PlotExporter {
     /// Set by a button; taken by the window, which asks where to save.
     pub request: Option<(PlotKind, PlotFormat)>,
-    rects: [Option<egui::Rect>; 2],
+    rects: [Option<egui::Rect>; 4],
     pending: Option<(PathBuf, PlotKind, Instant)>,
     /// The last export's result, shown under the plots.
     pub note: Option<Result<String, String>>,
@@ -222,6 +267,7 @@ impl PlotExporter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::screens::plot_series::ResidualKind;
     use run_control::residual::ResidualSample;
 
     fn samples() -> Vec<ResidualSample> {
@@ -236,6 +282,7 @@ mod tests {
                 ResidualSample {
                     iteration: i,
                     fields,
+                    ..Default::default()
                 }
             })
             .collect()
@@ -245,7 +292,11 @@ mod tests {
     fn residual_csv_has_one_row_per_iteration_with_every_stored_point() {
         let mut series = ResidualSeries::default();
         series.sync(&samples());
-        let (text, rows) = residuals_csv(&series, &["p".to_string(), "k".to_string()]);
+        let (text, rows) = residuals_csv(
+            &series,
+            &["p".to_string(), "k".to_string()],
+            ResidualKind::Initial,
+        );
         assert_eq!(rows, 5);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 6);
@@ -264,14 +315,26 @@ mod tests {
             .map(|i| ResidualSample {
                 iteration: i,
                 fields: [("p".to_string(), 1.0 / f64::from(i))].into(),
+                ..Default::default()
             })
             .collect();
         let mut series = ResidualSeries::default();
         series.sync(&many);
         assert!(series.plotted("p").len() < 5000, "the plot is decimated");
-        let (text, rows) = residuals_csv(&series, &["p".to_string()]);
+        let (text, rows) = residuals_csv(&series, &["p".to_string()], ResidualKind::Initial);
         assert_eq!(rows, 5000);
         assert_eq!(text.lines().count(), 5001);
+    }
+
+    #[test]
+    fn quantities_csv_joins_series_on_time_with_exact_values() {
+        let mut series = std::collections::BTreeMap::new();
+        series.insert("min k".to_string(), vec![[3.0, -1e-5], [4.0, -2.5e-5]]);
+        series.insert("max k".to_string(), vec![[4.0, 2.0]]);
+        let names = ["min k".to_string(), "max k".to_string()];
+        let (text, rows) = quantities_csv(&series, &names);
+        assert_eq!(rows, 2);
+        assert_eq!(text, "time,min k,max k\n3,-1e-5,\n4,-2.5e-5,2e0\n");
     }
 
     #[test]

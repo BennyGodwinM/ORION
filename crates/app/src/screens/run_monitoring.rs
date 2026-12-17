@@ -7,7 +7,8 @@
 
 use crate::screens::plot_export::{
     PlotFormat, PlotKind, EXPORT_COEFFS_CSV_LABEL, EXPORT_COEFFS_IMAGE_LABEL,
-    EXPORT_RESIDUALS_CSV_LABEL, EXPORT_RESIDUALS_IMAGE_LABEL,
+    EXPORT_CONTINUITY_CSV_LABEL, EXPORT_CONTINUITY_IMAGE_LABEL, EXPORT_FIELD_RANGE_CSV_LABEL,
+    EXPORT_FIELD_RANGE_IMAGE_LABEL, EXPORT_RESIDUALS_CSV_LABEL, EXPORT_RESIDUALS_IMAGE_LABEL,
 };
 use crate::widgets::core_count::CoreCountField;
 use crate::widgets::error_banner::ErrorBanner;
@@ -579,6 +580,10 @@ pub struct RunMonitoring {
     residual_series: std::cell::RefCell<crate::screens::plot_series::ResidualSeries>,
     /// MON-12: the plot export buttons' request, plot areas and result.
     pub plot_export: crate::screens::plot_export::PlotExporter,
+    /// MON-04: whether the residual plot shows initial or final residuals.
+    pub residual_kind: crate::screens::plot_series::ResidualKind,
+    /// MON-07: the mesh's cell count, read once per run (a redraw reads no file).
+    cell_count_cache: std::cell::RefCell<Option<(PathBuf, Option<u64>)>>,
     /// REL-11: the current run's solver process is in the Run History.
     recorded_process: bool,
     /// RUN-09: the restart option, the time picked for `Selected`, and whether results written
@@ -665,6 +670,8 @@ impl Default for RunMonitoring {
             case_targets: Default::default(),
             residual_series: Default::default(),
             plot_export: Default::default(),
+            residual_kind: Default::default(),
+            cell_count_cache: Default::default(),
             recorded_process: false,
             restart_choice: RestartChoice::Latest,
             restart_time: String::new(),
@@ -891,6 +898,7 @@ impl RunMonitoring {
                 session.convergence_criterion = self.convergence_criterion;
                 session.divergence_guard = self.divergence_guard();
                 session.set_courant_warning_limit(self.courant_warning_limit());
+                self.cell_count_cache.replace(None);
                 session.wall_time_limit = self.wall_time_limit();
                 session.memory_limit = self.memory_limit_bytes();
                 if let Some(line) = &restart_line {
@@ -1400,6 +1408,8 @@ impl RunMonitoring {
         let (csv_label, image_label) = match kind {
             PlotKind::Residuals => (EXPORT_RESIDUALS_CSV_LABEL, EXPORT_RESIDUALS_IMAGE_LABEL),
             PlotKind::ForceCoefficients => (EXPORT_COEFFS_CSV_LABEL, EXPORT_COEFFS_IMAGE_LABEL),
+            PlotKind::Continuity => (EXPORT_CONTINUITY_CSV_LABEL, EXPORT_CONTINUITY_IMAGE_LABEL),
+            PlotKind::FieldRange => (EXPORT_FIELD_RANGE_CSV_LABEL, EXPORT_FIELD_RANGE_IMAGE_LABEL),
         };
         ui.horizontal(|ui| {
             if ui.button(csv_label).clicked() {
@@ -1411,15 +1421,105 @@ impl RunMonitoring {
         });
     }
 
+    /// MON-07: the continuity-error plot, the bounded fields' minimum and maximum plot and the
+    /// mesh's cell count, each with its export buttons.
+    fn render_log_quantity_plots(&mut self, ui: &mut egui::Ui) {
+        let quantities = self.log_quantities();
+        for (kind, heading, empty, axis) in [
+            (
+                PlotKind::Continuity,
+                "Continuity errors",
+                CONTINUITY_EMPTY_TEXT,
+                "Time step continuity error",
+            ),
+            (
+                PlotKind::FieldRange,
+                "Field minimum and maximum",
+                FIELD_RANGE_EMPTY_TEXT,
+                "Field value",
+            ),
+        ] {
+            ui.label(heading);
+            let names: Vec<&String> = quantities
+                .keys()
+                .filter(|n| {
+                    run_control::log_quantities::QuantityTracker::is_continuity(n)
+                        == (kind == PlotKind::Continuity)
+                })
+                .collect();
+            if names.is_empty() {
+                ui.label(empty);
+            }
+            let response = egui_plot::Plot::new(format!("log_quantity_plot_{}", kind.name()))
+                .height(160.0)
+                .y_axis_label(axis)
+                .x_axis_label("Iteration")
+                .show(ui, |plot_ui| {
+                    for name in &names {
+                        let points = crate::screens::plot_series::decimate(
+                            &quantities[*name],
+                            crate::screens::plot_series::MAX_PLOTTED_POINTS,
+                        );
+                        plot_ui.line(
+                            egui_plot::Line::new(egui_plot::PlotPoints::from(points))
+                                .name(name.as_str()),
+                        );
+                    }
+                });
+            self.plot_export.record_rect(kind, response.response.rect);
+            self.render_plot_export_buttons(ui, kind);
+        }
+        // MON-07: the mesh's cell count.
+        let cells = {
+            let mut cache = self.cell_count_cache.borrow_mut();
+            match cache.as_ref() {
+                Some((dir, n)) if *dir == self.case_dir => *n,
+                _ => {
+                    let n = run_control::history::read_mesh_cell_count(&self.case_dir);
+                    *cache = Some((self.case_dir.clone(), n));
+                    n
+                }
+            }
+        };
+        ui.label(match cells {
+            Some(n) => format!("{CELL_COUNT_LABEL}: {n}"),
+            None => format!("{CELL_COUNT_LABEL}: not known (the mesh has no cell count yet)"),
+        });
+    }
+
+    /// MON-07: the log quantities so far (continuity errors, bounded fields' minima/maxima).
+    pub fn log_quantities(&self) -> std::collections::BTreeMap<String, Vec<[f64; 2]>> {
+        self.session
+            .as_ref()
+            .map(|s| s.log_quantities().clone())
+            .unwrap_or_default()
+    }
+
     /// MON-12: the CSV text of `kind`'s plot (every stored point) and its row count.
     pub fn plot_csv(&self, kind: PlotKind) -> (String, usize) {
         match kind {
             PlotKind::Residuals => {
                 let fields = self.plotted_residual_fields();
-                crate::screens::plot_export::residuals_csv(&self.residual_series.borrow(), &fields)
+                crate::screens::plot_export::residuals_csv(
+                    &self.residual_series.borrow(),
+                    &fields,
+                    self.residual_kind,
+                )
             }
             PlotKind::ForceCoefficients => {
                 crate::screens::plot_export::force_coeffs_csv(self.force_coeff_samples())
+            }
+            PlotKind::Continuity | PlotKind::FieldRange => {
+                let series = self.log_quantities();
+                let names: Vec<String> = series
+                    .keys()
+                    .filter(|n| {
+                        run_control::log_quantities::QuantityTracker::is_continuity(n)
+                            == (kind == PlotKind::Continuity)
+                    })
+                    .cloned()
+                    .collect();
+                crate::screens::plot_export::quantities_csv(&series, &names)
             }
         }
     }
@@ -2440,6 +2540,16 @@ impl RunMonitoring {
         // MON-08: each plotted value's state against the criterion set for it.
         self.render_value_states(ui);
         let plotted = self.plotted_residual_fields();
+        // MON-04: the switch between the initial and the final residual.
+        let mut kind = self.residual_kind;
+        egui::ComboBox::from_label(crate::screens::plot_series::RESIDUAL_KIND_LABEL)
+            .selected_text(kind.label())
+            .show_ui(ui, |ui| {
+                for k in crate::screens::plot_series::ResidualKind::ALL {
+                    crate::widgets::selectable::selectable_value(ui, &mut kind, k, k.label());
+                }
+            });
+        self.residual_kind = kind;
         let series = self.residual_series.borrow();
         // MON-11: drag pans, Ctrl+scroll zooms, double-click or this button resets.
         let reset_residuals = ui
@@ -2455,7 +2565,7 @@ impl RunMonitoring {
         }
         let residual_response = residual_plot
             .height(220.0)
-            .y_axis_label("Residual (log scale)")
+            .y_axis_label(format!("{} (log scale)", kind.label()))
             .x_axis_label("Iteration")
             .y_grid_spacer(|input| {
                 crate::screens::plot_series::log_decade_marks(input.bounds.0, input.bounds.1)
@@ -2465,9 +2575,21 @@ impl RunMonitoring {
             })
             .label_formatter(|name, point| {
                 // MON-11: on a line, the stored residual at that iteration, exactly.
-                match crate::screens::plot_series::nearest_sample(series.full(name), point.x) {
+                match crate::screens::plot_series::nearest_sample(
+                    series.full_kind(kind, name),
+                    point.x,
+                ) {
                     Some(sample) if !name.is_empty() => {
-                        crate::screens::plot_series::exact_cursor_label(name, "Residual", sample)
+                        crate::screens::plot_series::exact_cursor_label(
+                            name,
+                            match kind {
+                                crate::screens::plot_series::ResidualKind::Initial => "Residual",
+                                crate::screens::plot_series::ResidualKind::Final => {
+                                    "Final residual"
+                                }
+                            },
+                            sample,
+                        )
                     }
                     _ => crate::screens::plot_series::residual_cursor_label(name, point.x, point.y),
                 }
@@ -2475,7 +2597,7 @@ impl RunMonitoring {
             .show(ui, |plot_ui| {
                 for field in &plotted {
                     let points = egui_plot::PlotPoints::from(
-                        crate::screens::plot_series::to_log10(series.plotted(field)),
+                        crate::screens::plot_series::to_log10(series.plotted_kind(kind, field)),
                     );
                     plot_ui.line(egui_plot::Line::new(points).name(field));
                 }
@@ -2557,6 +2679,8 @@ impl RunMonitoring {
                 Err(text) => ui.colored_label(ui.visuals().error_fg_color, text),
             };
         }
+
+        self.render_log_quantity_plots(ui);
 
         // RUN-17: the solver log as written in the case folder, with search and filter.
         ui.separator();
@@ -2816,6 +2940,7 @@ impl RunMonitoring {
                 session.convergence_criterion = self.convergence_criterion;
                 session.divergence_guard = self.divergence_guard();
                 session.set_courant_warning_limit(self.courant_warning_limit());
+                self.cell_count_cache.replace(None);
                 session.wall_time_limit = self.wall_time_limit();
                 session.memory_limit = self.memory_limit_bytes();
                 self.current_run_id = Some(record.id.clone());
@@ -3009,6 +3134,12 @@ pub const DIVERGENCE_LIMIT_LABEL: &str = "Residual limit";
 pub const COURANT_WARNING_LABEL: &str = "Warn above Courant number";
 pub const RUN_WARNINGS_HEADING: &str = "Run warnings";
 pub const NO_RUN_WARNINGS_TEXT: &str = "No warnings.";
+/// MON-07: the text shown in place of an empty plot, and the cell count's label.
+pub const CONTINUITY_EMPTY_TEXT: &str =
+    "No continuity errors yet. The solver prints them every step once it is running.";
+pub const FIELD_RANGE_EMPTY_TEXT: &str = "No field minimum or maximum yet. The solver prints them \
+     only for a field it had to bound (such as k or epsilon).";
+pub const CELL_COUNT_LABEL: &str = "Mesh cells";
 
 /// MON-22: what is wrong with a typed Courant warning limit; `None` when valid.
 pub fn courant_warning_problem(text: &str) -> Option<String> {
@@ -4891,6 +5022,7 @@ mod value_state_tests {
                 ResidualSample {
                     iteration: i,
                     fields: [("p".to_string(), p), ("Ux".to_string(), ux)].into(),
+                    ..Default::default()
                 }
             })
             .collect()

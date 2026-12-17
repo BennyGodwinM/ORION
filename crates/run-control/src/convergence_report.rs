@@ -288,6 +288,7 @@ mod tests {
             .into_iter()
             .map(|(k, v)| (k.to_string(), v))
             .collect(),
+            ..Default::default()
         }
     }
 

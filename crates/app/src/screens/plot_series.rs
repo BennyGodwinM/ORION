@@ -127,6 +127,28 @@ pub fn exact_cursor_label(name: &str, quantity: &str, sample: [f64; 2]) -> Strin
 /// MON-11: the label of each plot's button that returns it to showing all of its data.
 pub const RESET_VIEW_LABEL: &str = "Reset view";
 
+/// MON-04: which residual the plot shows: the one before a field's solve or the one after it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ResidualKind {
+    #[default]
+    Initial,
+    Final,
+}
+
+impl ResidualKind {
+    pub const ALL: [ResidualKind; 2] = [ResidualKind::Initial, ResidualKind::Final];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ResidualKind::Initial => "Initial residual",
+            ResidualKind::Final => "Final residual",
+        }
+    }
+}
+
+/// MON-04: the label of the switch between the initial and the final residual.
+pub const RESIDUAL_KIND_LABEL: &str = "Residual shown";
+
 /// One run's residual series, appended to as samples arrive.
 #[derive(Clone, Debug, Default)]
 pub struct ResidualSeries {
@@ -138,6 +160,9 @@ pub struct ResidualSeries {
     full: BTreeMap<String, Vec<[f64; 2]>>,
     /// Every field's decimated series, as last drawn.
     plotted: BTreeMap<String, Vec<[f64; 2]>>,
+    /// MON-04: the same two for the Final residuals.
+    full_final: BTreeMap<String, Vec<[f64; 2]>>,
+    plotted_final: BTreeMap<String, Vec<[f64; 2]>>,
     /// Whether `plotted` is behind `full`.
     stale: bool,
 }
@@ -158,12 +183,23 @@ impl ResidualSeries {
                     .or_default()
                     .push([sample.iteration as f64, *residual]);
             }
+            for (field, residual) in &sample.final_fields {
+                self.full_final
+                    .entry(field.clone())
+                    .or_default()
+                    .push([sample.iteration as f64, *residual]);
+            }
             self.stale = true;
         }
         self.seen = samples.len();
         if self.stale {
             self.plotted = self
                 .full
+                .iter()
+                .map(|(field, points)| (field.clone(), decimate(points, MAX_PLOTTED_POINTS)))
+                .collect();
+            self.plotted_final = self
+                .full_final
                 .iter()
                 .map(|(field, points)| (field.clone(), decimate(points, MAX_PLOTTED_POINTS)))
                 .collect();
@@ -181,6 +217,26 @@ impl ResidualSeries {
         self.plotted.get(field).map(Vec::as_slice).unwrap_or(&[])
     }
 
+    /// The decimated points drawn for `field` of the chosen residual `kind`.
+    pub fn plotted_kind(&self, kind: ResidualKind, field: &str) -> &[[f64; 2]] {
+        match kind {
+            ResidualKind::Initial => self.plotted(field),
+            ResidualKind::Final => self
+                .plotted_final
+                .get(field)
+                .map(Vec::as_slice)
+                .unwrap_or(&[]),
+        }
+    }
+
+    /// Every point kept for `field` of the chosen residual `kind` (not decimated).
+    pub fn full_kind(&self, kind: ResidualKind, field: &str) -> &[[f64; 2]] {
+        match kind {
+            ResidualKind::Initial => self.full(field),
+            ResidualKind::Final => self.full_final.get(field).map(Vec::as_slice).unwrap_or(&[]),
+        }
+    }
+
     /// Every point kept for `field` (not decimated).
     pub fn full(&self, field: &str) -> &[[f64; 2]] {
         self.full.get(field).map(Vec::as_slice).unwrap_or(&[])
@@ -192,9 +248,16 @@ impl ResidualSeries {
             .full
             .values()
             .chain(self.plotted.values())
+            .chain(self.full_final.values())
+            .chain(self.plotted_final.values())
             .map(|v| v.capacity() * std::mem::size_of::<[f64; 2]>())
             .sum();
-        points + (self.full.len() + self.plotted.len()) * 64
+        points
+            + (self.full.len()
+                + self.plotted.len()
+                + self.full_final.len()
+                + self.plotted_final.len())
+                * 64
     }
 }
 
@@ -209,7 +272,25 @@ mod tests {
             fields: (0..fields)
                 .map(|f| (format!("f{f}"), 1.0 / (iteration as f64 + f as f64 + 1.0)))
                 .collect(),
+            ..Default::default()
         }
+    }
+
+    #[test]
+    fn mon_04_initial_and_final_residuals_are_kept_separately() {
+        let samples: Vec<ResidualSample> = (1..=3)
+            .map(|i| ResidualSample {
+                iteration: i,
+                fields: [("p".to_string(), 0.5 / f64::from(i))].into(),
+                final_fields: [("p".to_string(), 1e-3 / f64::from(i))].into(),
+            })
+            .collect();
+        let mut series = ResidualSeries::default();
+        series.sync(&samples);
+        assert_eq!(series.full_kind(ResidualKind::Initial, "p")[1], [2.0, 0.25]);
+        assert_eq!(series.full_kind(ResidualKind::Final, "p")[1], [2.0, 5e-4]);
+        assert_eq!(series.plotted_kind(ResidualKind::Final, "p").len(), 3);
+        assert!(series.full_kind(ResidualKind::Final, "Ux").is_empty());
     }
 
     #[test]

@@ -1827,6 +1827,50 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// MSH-30: the blade preset's levels show in the generated snappyHexMeshDict, one `level`
+    /// per blade surface.
+    #[test]
+    fn test_msh_30_dictionary_shows_the_preset_level_of_each_blade_surface() {
+        let dir =
+            std::env::temp_dir().join(format!("orion-case-writer-blade-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (mesh, _) = wing_fuselage();
+        let mut patches = PatchSet::default();
+        patches.name_patch(&[0, 1], "blade1");
+        patches.name_patch(&[2, 3], "blade1_tip");
+        let mut settings = settings_for(&mesh, &patches);
+        for l in &mut settings.surface_levels {
+            if let Some((min, max)) = crate::blade_preset::levels_for(&l.patch) {
+                l.min = min;
+                l.max = max;
+            }
+        }
+        write_case(
+            &dir,
+            &mesh,
+            LengthUnit::Metre,
+            &DomainBox {
+                upstream_chords: 10.0,
+                downstream_chords: 20.0,
+            },
+            &[],
+            &patches,
+            [-5.0, 0.5, 0.0],
+            &settings,
+        )
+        .expect("write_case");
+        let dict = std::fs::read_to_string(dir.join("system/snappyHexMeshDict")).unwrap();
+        assert!(
+            dict.contains("blade1\n                {\n                    level (4 5);"),
+            "{dict}"
+        );
+        assert!(
+            dict.contains("blade1_tip\n                {\n                    level (5 6);"),
+            "{dict}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// MSH-26 / MSH-27: a rotor zone in the settings writes `system/topoSetDict` and
     /// `constant/MRFProperties`, with the lengths converted from the project's unit (millimetres
     /// here) to metres.
