@@ -28,6 +28,49 @@ pub fn report_charts(case_dir: &Path, record: Option<&RunRecord>) -> Vec<Chart> 
     if let Some(chart) = probe_chart(case_dir) {
         charts.push(chart);
     }
+    charts.extend(surface_average_charts(case_dir));
+    charts
+}
+
+/// The most surface-value charts one report carries (a case with many patches and fields would
+/// otherwise run to dozens of pages).
+const MAX_SURFACE_CHARTS: usize = 8;
+
+/// MON-06: each surface-value column (an area average of a field over a patch) against time, one
+/// chart per column: the fields differ in unit and size, so they do not share an axis.
+fn surface_average_charts(case_dir: &Path) -> Vec<Chart> {
+    let mut charts = Vec::new();
+    for set in post_processing::surface_values::surface_value_sets(case_dir) {
+        let Ok(history) = post_processing::surface_values::read_surface_values(&set) else {
+            continue;
+        };
+        for column in &history.columns {
+            let points: Vec<[f64; 2]> = history
+                .times
+                .iter()
+                .zip(column.signal())
+                .filter(|(t, v)| t.is_finite() && v.is_finite())
+                .map(|(t, v)| [*t, v])
+                .collect();
+            if points.is_empty() {
+                continue;
+            }
+            let label = column.label();
+            charts.push(Chart {
+                title: format!("{} of {label} over {}", column.operation, history.region),
+                x_label: "Time or iteration".into(),
+                y_label: label.clone(),
+                log_y: false,
+                series: vec![ChartSeries {
+                    name: format!("{} ({})", label, history.name),
+                    points,
+                }],
+            });
+            if charts.len() == MAX_SURFACE_CHARTS {
+                return charts;
+            }
+        }
+    }
     charts
 }
 
@@ -138,6 +181,27 @@ mod tests {
         );
         // The probe outside the mesh (huge value) is not drawn.
         assert_eq!(charts[0].series[1].points.len(), 2);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn surface_value_output_makes_a_chart_per_column() {
+        let dir = std::env::temp_dir().join(format!("orion_rc_surface_{}", std::process::id()));
+        let set = dir.join("postProcessing/surfaceAverage_outlet/0");
+        std::fs::create_dir_all(&set).unwrap();
+        std::fs::write(
+            set.join(post_processing::surface_values::FILE_NAME),
+            "# Region type : patch outlet\n# Time\tareaAverage(p)\tareaAverage(U)\n\
+             1\t0.5\t(3 4 0)\n2\t0.75\t(6 8 0)\n",
+        )
+        .unwrap();
+        let charts = report_charts(&dir, None);
+        assert_eq!(charts.len(), 2);
+        assert_eq!(charts[0].title, "areaAverage of p over patch outlet");
+        assert_eq!(charts[0].series[0].points, vec![[1.0, 0.5], [2.0, 0.75]]);
+        // A vector is drawn as its magnitude.
+        assert_eq!(charts[1].y_label, "|U|");
+        assert_eq!(charts[1].series[0].points, vec![[1.0, 5.0], [2.0, 10.0]]);
         std::fs::remove_dir_all(&dir).ok();
     }
 
