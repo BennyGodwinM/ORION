@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MON-10 and MON-09 (In progress): the monitoring plots no longer read a whole history on each
+  frame. Force coefficients, the continuity and bounding quantities and each probe's line are
+  thinned once (`plot_series::DecimationCache`, keyed by the series' length, first and last
+  points and the file read) and drawn from the cached 2,000 points until the series changes; the
+  probes output is held as one shared read instead of being copied for every frame. A test thins a
+  5-million-point history once and then serves 120 frames from the cache. No frame rate was
+  measured (no GPU here), and the surface averages (a point per write) are still rebuilt per frame.
 - UIX-24 (In progress): an automated contrast scan. It paints the six workflow tabs (advanced
   options off and on) and nine dialogs (OpenFOAM settings, General settings, Shortcuts, All
   settings, Theme, the command palette, About, Layouts, New project) in each theme, reads every
