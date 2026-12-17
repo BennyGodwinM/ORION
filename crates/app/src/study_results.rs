@@ -64,9 +64,67 @@ pub struct StudyResults {
     pub coefficient_names: Vec<String>,
     /// PHY-34: the digest of the case Case Setup has written now (`None`: unknown, no case).
     pub current_case_setup: Option<String>,
+    /// NUM-09 / MIL-12: each case's numerical uncertainty per coefficient, keyed by case folder
+    /// and coefficient name. A coefficient with no entry (or no estimated part) reads
+    /// `unquantified`.
+    pub uncertainties:
+        BTreeMap<(String, String), numerical_trust::uncertainty::NumericalUncertainty>,
+}
+
+/// The history of the coefficient `name` in a case's force-coefficient samples; `None` for a
+/// column the samples do not carry.
+fn history_of(
+    samples: &[run_control::force_coeffs::ForceCoeffSample],
+    name: &str,
+) -> Option<Vec<f64>> {
+    let pick: fn(&run_control::force_coeffs::ForceCoeffSample) -> f64 = match name {
+        "Cd" => |s| s.cd,
+        "Cl" => |s| s.cl,
+        "Cm" | "CmPitch" => |s| s.cm,
+        _ => return None,
+    };
+    Some(samples.iter().map(pick).collect())
 }
 
 impl StudyResults {
+    /// NUM-09: adds the mesh part of each coefficient's numerical uncertainty from a completed
+    /// mesh convergence study (the fine-mesh GCI of the same-named quantity, scaled by the
+    /// case's value), then the combined value follows from `uncertainty_text`.
+    pub fn apply_mesh_study(&mut self, study: &numerical_trust::study::ConvergenceStudy) {
+        for case in &self.cases {
+            let Ok(c) = &case.outcome else { continue };
+            for (name, _, value) in &c.values {
+                let label = match name.as_str() {
+                    "Cd" | "Cl" | "Cm" => name.as_str(),
+                    "CmPitch" => "Cm",
+                    _ => continue,
+                };
+                let Some(r) = study.results.iter().find(|r| r.quantity.label() == label) else {
+                    continue;
+                };
+                let entry = self
+                    .uncertainties
+                    .entry((case.folder.clone(), name.clone()))
+                    .or_insert_with(|| numerical_trust::uncertainty::NumericalUncertainty {
+                        value: *value,
+                        ..Default::default()
+                    });
+                *entry = entry.with_mesh_gci(r.gci.gci_fine21);
+            }
+        }
+    }
+
+    /// The text of the uncertainty cell: the combined numerical uncertainty, or `unquantified`.
+    pub fn uncertainty_text(&self, folder: &str, coefficient: &str) -> String {
+        self.uncertainties
+            .get(&(folder.to_string(), coefficient.to_string()))
+            .and_then(|u| u.combined())
+            .map_or_else(
+                || UNQUANTIFIED.to_string(),
+                numerical_trust::uncertainty::number,
+            )
+    }
+
     /// How many cases have coefficients.
     pub fn with_results(&self) -> usize {
         self.cases.iter().filter(|c| c.outcome.is_ok()).count()
@@ -222,6 +280,24 @@ pub fn read_study(study_dir: &Path) -> Result<StudyResults, String> {
                     results.coefficient_names.push(n.clone());
                 }
             }
+            // NUM-09: the iterative part of each coefficient's uncertainty, from the case's own
+            // force-coefficient history.
+            let samples = run_control::force_coeffs::find_force_coeffs_file(&dir)
+                .and_then(|f| run_control::force_coeffs::read_force_coeffs_samples(&f));
+            if let Some(samples) = samples {
+                for (n, _, v) in &c.values {
+                    if let Some(h) = history_of(&samples, n) {
+                        let u = numerical_trust::uncertainty::NumericalUncertainty {
+                            value: *v,
+                            ..Default::default()
+                        }
+                        .with_history(&h);
+                        if u.iteration.is_some() {
+                            results.uncertainties.insert((folder.clone(), n.clone()), u);
+                        }
+                    }
+                }
+            }
         }
         results.cases.push(CaseResult {
             folder,
@@ -312,8 +388,9 @@ pub const UNQUANTIFIED: &str = "unquantified";
 /// The results table as CSV: `case,settings,<parameters>,time,<coefficients>,<coefficient
 /// uncertainties>,status`. The coefficient and time columns are the solver's own text; a case
 /// without results has empty coefficient cells and its reason in `status`. MIL-12: every
-/// coefficient has an `<name> uncertainty` column, which reads `unquantified` until a numerical
-/// uncertainty (NUM-09) exists for it.
+/// coefficient has an `<name> uncertainty` column, which reads `unquantified` the combined numerical
+/// uncertainty (NUM-09: mesh, iteration, time step) of the case's value, or `unquantified`
+/// when no part was estimated.
 pub fn results_csv(results: &StudyResults) -> String {
     let mut header = vec!["case".to_string(), "settings".to_string()];
     header.extend(results.parameter_names.iter().cloned());
@@ -351,7 +428,7 @@ pub fn results_csv(results: &StudyResults) -> String {
                 // A coefficient the case's file lacks has no value to quantify.
                 row.extend(results.coefficient_names.iter().map(|n| {
                     if c.text(n).is_some() {
-                        UNQUANTIFIED.to_string()
+                        results.uncertainty_text(&case.folder, n)
                     } else {
                         String::new()
                     }
@@ -462,6 +539,7 @@ impl Drop for TestDir {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     /// PST-15: a 24-case study sorted by lift is in lift order (ties in case order), reversed
     /// for descending; a case without results goes last both ways; parameters sort by value
@@ -669,5 +747,87 @@ mod tests {
         assert_eq!(row[0], "1");
         assert!(last_row("1 2 3\n").is_none());
         assert!(last_row("# Time Cd\n").is_none());
+    }
+
+    /// NUM-09 / MIL-12: a case's coefficient columns get the combined numerical uncertainty —
+    /// the iterative part from its own history, and the mesh part from a completed mesh study —
+    /// and a coefficient with no estimate still reads `unquantified`.
+    #[test]
+    fn test_num_09_study_table_carries_combined_uncertainty() {
+        let tmp = TestDir::new();
+        let study = tmp.path().join("wing.study");
+        // 300 rows: Cd drifts by 1e-4 per row; Cl is constant.
+        let mut text = String::from(ESI_HEADER);
+        for t in 1..=300u32 {
+            text.push_str(&esi_row(
+                t,
+                &format!("{:.6}", 0.4 + 1e-4 * t as f64),
+                "0.5",
+                "0",
+            ));
+        }
+        write_case(&study, 1, &[("alpha", 2.0)], Some(text));
+        write_case(
+            &study,
+            2,
+            &[("alpha", 4.0)],
+            Some(format!("{ESI_HEADER}{}", esi_row(1, "0.4", "0.5", "0"))),
+        );
+        let mut results = read_study(&study).unwrap();
+        let cd = |r: &StudyResults, f: &str| r.uncertainty_text(f, "Cd");
+        let drift = cd(&results, "case-001");
+        assert_ne!(drift, UNQUANTIFIED, "{drift}");
+        assert!(drift.parse::<f64>().unwrap() > 0.0);
+        // The one-row case has no history to estimate from.
+        assert_eq!(cd(&results, "case-002"), UNQUANTIFIED);
+
+        // A mesh study with a known GCI adds the mesh part: u = sqrt(u_mesh^2 + u_iter^2).
+        let gci = numerical_trust::gci::compute_gci(
+            &numerical_trust::gci::GciInput {
+                cell_counts: [800_000, 100_000, 12_500],
+                values: [0.4300, 0.4350, 0.4500],
+                dimension: 3,
+            },
+            numerical_trust::gci::SAFETY_FACTOR_THREE_GRID,
+        )
+        .unwrap();
+        let mut ms = numerical_trust::study::ConvergenceStudy::new(
+            1,
+            Path::new("case"),
+            [PathBuf::new(), PathBuf::new(), PathBuf::new()],
+            numerical_trust::study::RefinementRatio::Two,
+            vec![numerical_trust::study::OutputQuantity::Cd],
+            5.0,
+        );
+        ms.results.push(numerical_trust::study::QuantityResult {
+            quantity: numerical_trust::study::OutputQuantity::Cd,
+            gci,
+            verdict: numerical_trust::verdict::Verdict {
+                pass: true,
+                gci_percent: gci.gci_fine21 * 100.0,
+                tolerance_percent: 5.0,
+            },
+            asymptotic: numerical_trust::verdict::AsymptoticCheck {
+                pass: true,
+                ratio: gci.asymptotic_ratio,
+                band: 0.1,
+            },
+        });
+        results.apply_mesh_study(&ms);
+        let u = results.uncertainties[&("case-002".to_string(), "Cd".to_string())];
+        let expected = 0.4 * gci.gci_fine21;
+        assert!((u.mesh.unwrap() - expected).abs() < 1e-12);
+        let csv = results_csv(&results);
+        let shown: f64 = results.uncertainty_text("case-002", "Cd").parse().unwrap();
+        assert!(
+            (shown - expected).abs() / expected < 0.01,
+            "{shown} vs {expected}"
+        );
+        assert!(
+            csv.contains(&results.uncertainty_text("case-002", "Cd")),
+            "{csv}"
+        );
+        // Cl has no mesh study result: still unquantified for the one-row case.
+        assert_eq!(results.uncertainty_text("case-002", "Cl"), UNQUANTIFIED);
     }
 }
