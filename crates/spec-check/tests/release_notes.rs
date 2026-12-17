@@ -23,11 +23,15 @@ fn sections(text: &str) -> Vec<(String, String)> {
 pub fn problems(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for (title, body) in sections(text) {
-        let Some(at) = body.find(HEADING) else {
+        // The heading is a line of its own (prose may quote it).
+        let Some(at) = ["\n", ""]
+            .iter()
+            .find_map(|lead| body.find(&format!("{lead}{HEADING}\n")))
+        else {
             found.push(format!("{title}: no '{HEADING}' section"));
             continue;
         };
-        let part = &body[at + HEADING.len()..];
+        let part = &body[at..][body[at..].find(HEADING).unwrap() + HEADING.len()..];
         let part = part.split("\n### ").next().unwrap_or(part);
         let part = part.split("\n---").next().unwrap_or(part);
         // Entries are the `- ` lines with their continuation lines.
