@@ -413,6 +413,19 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
     },
+    /// ADV-32 / FAA-11: write the droplet tracking files (cloud properties, release positions,
+    /// carrier air, the icing condition record) into CASE, a copy of a solved flow case, from a
+    /// JSON file that holds the icing condition and the release window
+    /// (`docs/droplet-tracking.md`). Exit 0 when the files were written, 1 when the file cannot be
+    /// read or holds an invalid case (stderr names each problem and the fix; nothing is written),
+    /// 2 for an invalid invocation.
+    DropletCase {
+        /// The case folder to write into.
+        case: std::path::PathBuf,
+        /// The JSON file with the droplet case.
+        #[arg(long, value_name = "FILE")]
+        conditions: std::path::PathBuf,
+    },
     /// MIL-08: compute the static stability and control derivatives of a finished study (a
     /// sweep over angle of attack, sideslip or a control deflection) and write them with their
     /// axis systems, sign convention and reference values. Exit 0 when OUT was written, 1 when
@@ -764,6 +777,49 @@ pub fn merge_studies(
     }
     println!("{}", crate::study_merge::outcome_text(&merged, &name));
     EXIT_SUCCESS
+}
+
+/// ADV-32 / FAA-11: `orion droplet-case` — see `Command::DropletCase`.
+pub fn droplet_case(case: &std::path::Path, conditions: &std::path::Path) -> i32 {
+    let name = conditions
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let text = match std::fs::read_to_string(conditions) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!(
+                "Error: could not read {name} ({}). Check the path of the --conditions file.",
+                e.kind()
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let droplets: case_writer::icing::DropletCase = match serde_json::from_str(&text) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!(
+                "Error: {name} is not a droplet case ({e}). See docs/droplet-tracking.md for the fields."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    match case_writer::icing::write_cloud_files(case, &droplets) {
+        Ok(()) => {
+            println!(
+                "droplet-case: wrote the droplet files ({} parcels, {:.3e} kg)",
+                droplets.window.positions().len(),
+                droplets.released_mass_kg()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
 }
 
 /// MIL-08: `orion study-derivatives` — see `Command::StudyDerivatives`.

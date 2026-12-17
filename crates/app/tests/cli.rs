@@ -2069,3 +2069,62 @@ fn test_msh_06_airfoil_grid_writes_block_mesh_dict() {
         .stderr(predicate::str::contains("between 0 and 0.4"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// ADV-32 / FAA-11: `orion droplet-case` writes the cloud files and the 5-field condition record
+/// into the case from a JSON file; an invalid case is refused with exit 1 naming the field and the
+/// fix, and writes nothing.
+#[test]
+fn test_adv_32_droplet_case_writes_the_cloud_files_and_the_condition_record() {
+    let dir = unique_temp_dir("droplet-case");
+    std::fs::create_dir_all(&dir).unwrap();
+    let case = dir.join("case");
+    let conditions = dir.join("droplets.json");
+    let json = |lwc: f64| {
+        format!(
+            r#"{{"condition": {{"envelope": "AppendixCContinuousMaximum", "liquid_water_content_g_m3": {lwc},
+            "median_volume_diameter_um": 20.0, "temperature_c": -10.0, "exposure_s": 60.0}},
+            "speed_m_s": 50.0, "flow_direction": [1, 0, 0], "pressure_pa": 101325.0,
+            "droplet_density_kg_m3": 1000.0, "air_viscosity_pa_s": null,
+            "window": {{"origin": [-1, 0, 0], "u_extent": [0, 0.1, 0], "u_count": 10,
+            "v_extent": [0, 0, 0], "v_count": 1, "depth_m": 0.2}},
+            "gravity_m_s2": [0, 0, 0], "delta_t_s": 0.0001, "end_time_s": 0.1}}"#
+        )
+    };
+    std::fs::write(&conditions, json(0.5)).unwrap();
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("droplet-case")
+        .arg(&case)
+        .arg("--conditions")
+        .arg(&conditions)
+        .assert()
+        .code(0)
+        .stdout("droplet-case: wrote the droplet files (10 parcels, 3.000e-2 kg)\n");
+    let record = std::fs::read_to_string(case.join("icing-condition.json")).unwrap();
+    for key in [
+        "14 CFR Part 25 Appendix C, continuous maximum",
+        "\"liquid_water_content_g_m3\": 0.5",
+        "\"median_volume_diameter_um\": 20",
+        "\"temperature_c\": -10",
+        "\"exposure_s\": 60",
+        "Analytical ice shape",
+    ] {
+        assert!(record.contains(key), "{key} in {record}");
+    }
+    assert!(case.join("constant/kinematicCloudProperties").is_file());
+
+    let bad = dir.join("bad-case");
+    std::fs::write(&conditions, json(-1.0)).unwrap();
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("droplet-case")
+        .arg(&bad)
+        .arg("--conditions")
+        .arg(&conditions)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains(
+            "Error: Liquid water content must be a number above 0 g/m3. Enter a value.",
+        ));
+    assert!(!bad.exists(), "nothing is written for an invalid case");
+}
