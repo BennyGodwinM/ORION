@@ -12,6 +12,7 @@ pub mod mesh_resolution;
 pub mod mesh_statistics;
 pub mod mesh_workspace;
 pub mod openfoam_settings;
+pub mod plot_export;
 pub mod plot_series;
 pub mod post_processing;
 pub mod project_tree;
