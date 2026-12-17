@@ -149,7 +149,7 @@ fn append(
     // The series each value group of a row belongs to (the identity until a probe is removed).
     let mut active: Vec<usize> = (0..history.probes.len()).collect();
     let mut locations = Vec::new();
-    for line in text.lines() {
+    for line in crate::foam_files::complete_lines(text).lines() {
         let line = line.trim();
         if line.is_empty() {
             continue;
@@ -410,5 +410,16 @@ mod tests {
         let added = h.signal(1, None).unwrap();
         assert!(added[0].is_nan());
         assert_eq!(added[1], 9.0);
+    }
+
+    /// MON-21: a one-probe row cut off inside its value is a row still being written; it must
+    /// not plot as a smaller number.
+    #[test]
+    fn a_row_cut_off_inside_its_value_is_not_read_as_a_smaller_number() {
+        let head = "# Probe 0 (0 0 0)\n# Time\n1 0.5\n2 0.25\n";
+        let cut = parse_probes("p", &format!("{head}3 0.12")).unwrap();
+        assert_eq!(cut.times, vec![1.0, 2.0]);
+        let whole = parse_probes("p", &format!("{head}3 0.1234\n")).unwrap();
+        assert_eq!(whole.probes[0].values.len(), 3);
     }
 }

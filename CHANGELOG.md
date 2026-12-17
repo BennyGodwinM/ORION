@@ -15,6 +15,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   It found and fixed two gaps: a link (Post-Processing "Go to Run & Monitor") and the Theme file
   editor showed no focus mark, and the Theme editor trapped Tab (it inserted a tab character). The
   walk is not yet the full 100-screen pitzDaily run by keyboard alone.
+- MON-21 (In progress): a test reads `U` and `p` (3,000 cells) as fast as it can while a writer
+  rewrites them 40 times, truncating and writing 700 bytes at a time. Every read is either an
+  error naming an incomplete file or holds every cell's true value (about half of the reads each
+  way); none panics, none returns a half-read list, and the writer sees no error. The reader
+  needed no change.
+- MON-21 (In progress): the probes and surface-values readers skip a last row that has no newline
+  yet (`foam_files::complete_lines`). A read that caught a one-value row cut off inside its
+  number (`0.12` of `0.1234`) took it as a complete row and plotted a wrong point until the next
+  read; the force-coefficient and field min/max tails already worked this way. A file whose last
+  row has no newline loses that row (OpenFOAM ends every row with one). Tests for both readers.
 - MON-18 (In progress): an audit test goes through every field the Post-Processing view can colour
   by (p, U, k, nut, a dimensionless field, a field with no `dimensions` entry) and checks that
   each has a colour bar whose title names the variable and a short unit and whose two ends carry
