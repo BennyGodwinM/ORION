@@ -10,5 +10,6 @@ pub mod gci;
 pub mod plot;
 pub mod reference_library;
 pub mod study;
+pub mod uncertainty;
 pub mod validation_range;
 pub mod verdict;
