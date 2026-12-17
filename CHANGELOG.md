@@ -17,6 +17,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- PHY-33: a warm-start switch for studies (Study matrix section). With it on, each case that
+  shares the study's mesh maps the solution of the nearest completed case (nearest in the
+  parameters, each scaled by its range; ties to the lower case) with `mapFields` before it runs,
+  and starts cold, saying why in its `study_case.json`, when none has completed or the mesh is not
+  shared. On real OpenFOAM v2406 (pitzDaily at inlet speeds 10 to 14 m/s, tutorial tolerances)
+  the five cases took 1426 iterations cold and 319 warm.
 - MSH-26 / MSH-27: the Mesh Workspace's stage settings have a "Rotating zone (MRF)" section: name,
   origin, axis, radius and extent in the project unit, the rotation rate in rpm or rad/s, and the
   patches that do not rotate. A bad field is named in text beside it and takes focus when Mesh is

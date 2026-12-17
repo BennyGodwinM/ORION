@@ -4370,6 +4370,12 @@ enum BannerAction {
 }
 
 /// REL-10: the button that opens a damaged project's newest backup.
+/// PHY-33: the study's warm-start switch.
+pub const WARM_START_LABEL: &str = "Warm start: begin each case from the nearest completed case";
+const WARM_START_NOTE: &str = "Each case maps the solution of the study case nearest to it in the \
+     parameters (mapFields) instead of starting from the inflow values. Needs the cases to share \
+     one mesh; a case with none completed yet starts cold.";
+
 pub const OPEN_BACKUP_LABEL: &str = "Open the newest backup";
 
 /// The project a refused switch was going to (issue #149).
@@ -4830,6 +4836,11 @@ impl OrionApp {
                 ),
             )
         });
+        // PHY-33: the warm-start option applies to the cases Run study makes next.
+        ui.checkbox(&mut study.set.warm_start, WARM_START_LABEL);
+        if study.set.warm_start {
+            ui.weak(WARM_START_NOTE);
+        }
         study.matrix.render(ui, &study.set);
         if self.study_run.is_some() {
             ui.ctx()
@@ -5628,6 +5639,11 @@ impl OrionApp {
             // Queued cases run one at a time, so one case meshes with all the default cores.
             let pre_solve: run_control::sweep::PreSolve =
                 std::sync::Arc::new(|case_dir, installation, backend, stop| {
+                    // PHY-33: a study case that asks for a warm start maps from the nearest
+                    // completed case first.
+                    if let Some(note) = run_control::warm_start::prepare(case_dir)? {
+                        tracing::info!("{note}");
+                    }
                     crate::cli::headless_mesh(case_dir, installation, backend, 1, stop)
                 });
             // PHY-39 / RUN-13 / RUN-11: queued runs record their inputs in this project's store

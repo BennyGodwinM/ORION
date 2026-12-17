@@ -268,6 +268,10 @@ pub fn name_problem(name: &str) -> Option<String> {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ParameterSet {
     pub parameters: Vec<Parameter>,
+    /// PHY-33: start each study case from the nearest completed case (`mapFields`) instead of
+    /// from the uniform inflow. Off by default, which is also what an older project loads as.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub warm_start: bool,
 }
 
 impl ParameterSet {

@@ -21,7 +21,7 @@ pub fn is_incomplete(dir: &Path) -> bool {
 }
 
 /// The file each case folder keeps its values in.
-pub const CASE_RECORD: &str = "study_case.json";
+pub const CASE_RECORD: &str = run_control::warm_start::STUDY_CASE_RECORD;
 
 /// PHY-34: the key of a case record that holds the Case Setup digest the case was made from.
 pub const CASE_SETUP_KEY: &str = "case_setup_sha256";
@@ -241,16 +241,21 @@ pub fn plan(
         .iter()
         .map(|c| {
             let folder = c.folder_name();
+            let mut record = serde_json::json!({
+                "case": c.number,
+                "folder": folder,
+                "label": c.label(),
+                "parameters": c.values,
+            });
+            // PHY-33: the case asks to start from the nearest completed case.
+            if set.warm_start {
+                record[run_control::warm_start::WARM_START_KEY] = serde_json::Value::Bool(true);
+            }
             Ok(PlannedCase {
                 dir: study_dir.join(&folder),
                 combination: combination(set, c)?,
                 deflections: deflections(set, c),
-                record: serde_json::json!({
-                    "case": c.number,
-                    "folder": folder,
-                    "label": c.label(),
-                    "parameters": c.values,
-                }),
+                record,
                 folder,
                 label: c.label(),
             })
@@ -538,6 +543,25 @@ mod tests {
             out.push_str(&format!("    vertex {} {} {}\n", p[0], p[1], p[2]));
         }
         out.push_str("  endloop\nendfacet\n");
+    }
+
+    /// PHY-33: a study with the warm-start switch on writes it into every case's record, and one
+    /// without leaves it out.
+    #[test]
+    fn test_phy_33_warm_start_switch_is_written_into_each_case_record() {
+        let mut set = ParameterSet::default();
+        set.add(Parameter::new("alpha", study::ParameterKind::Alpha, 0.0))
+            .unwrap();
+        let matrix = StudyMatrix::FullFactorial {
+            factors: vec![Factor::new("alpha", &[0.0, 4.0])],
+        };
+        let cases = matrix.cases(&set).unwrap();
+        let dir = std::path::Path::new("s.study");
+        let off = plan(dir, &set, &cases).unwrap();
+        assert!(off[0].record.get("warm_start").is_none());
+        set.warm_start = true;
+        let on = plan(dir, &set, &cases).unwrap();
+        assert!(on.iter().all(|p| p.record["warm_start"] == true));
     }
 
     /// PHY-34: the Case Setup digest changes when a setup file changes or the mesh is
