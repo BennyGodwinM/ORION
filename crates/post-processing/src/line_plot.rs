@@ -187,7 +187,7 @@ pub fn samples_csv(samples: &[LineSample], variable: &LineVariable) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::field_reader::{FieldData, FieldValue};
+    use crate::field_reader::FieldData;
 
     /// A 6 x 4 x 3 grid of unit cells with an affine scalar field and an affine vector field.
     fn grid() -> (PolyMesh, ResultFields) {
@@ -216,11 +216,11 @@ mod tests {
         let mut fields = ResultFields::default();
         fields.fields.insert(
             "p".into(),
-            FieldData::NonUniform(centers.iter().map(|c| FieldValue::Scalar(p(*c))).collect()),
+            FieldData::Scalars(centers.iter().map(|c| p(*c)).collect()),
         );
         fields.fields.insert(
             "U".into(),
-            FieldData::NonUniform(centers.iter().map(|c| FieldValue::Vector(u(*c))).collect()),
+            FieldData::Vectors(centers.iter().map(|c| u(*c)).collect()),
         );
         let mesh = PolyMesh {
             cell_centers: centers,

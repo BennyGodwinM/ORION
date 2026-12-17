@@ -14,17 +14,59 @@ pub enum FieldValue {
     Vector([f64; 3]),
 }
 
+/// A field's `internalField`. A per-cell list is kept as one typed vector (8 bytes per scalar,
+/// 24 per vector) rather than a list of tagged values (32 bytes each), so a field of many
+/// millions of cells (PST-16) takes a quarter to three quarters of the memory.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FieldData {
     Uniform(FieldValue),
-    NonUniform(Vec<FieldValue>),
+    /// One scalar per cell.
+    Scalars(Vec<f64>),
+    /// One vector per cell.
+    Vectors(Vec<[f64; 3]>),
 }
 
 impl FieldData {
     pub fn value_at(&self, cell_index: usize) -> Option<FieldValue> {
         match self {
             FieldData::Uniform(v) => Some(*v),
-            FieldData::NonUniform(values) => values.get(cell_index).copied(),
+            FieldData::Scalars(values) => values.get(cell_index).map(|v| FieldValue::Scalar(*v)),
+            FieldData::Vectors(values) => values.get(cell_index).map(|v| FieldValue::Vector(*v)),
+        }
+    }
+
+    /// The number of per-cell values; `None` for a uniform field (it has one value for any
+    /// number of cells).
+    pub fn count(&self) -> Option<usize> {
+        match self {
+            FieldData::Uniform(_) => None,
+            FieldData::Scalars(values) => Some(values.len()),
+            FieldData::Vectors(values) => Some(values.len()),
+        }
+    }
+
+    /// A per-cell field from tagged values, scalar or vector by the first one; a value of the
+    /// other kind is left out (callers build lists of one kind).
+    pub fn from_values(values: impl IntoIterator<Item = FieldValue>) -> FieldData {
+        let mut values = values.into_iter().peekable();
+        if matches!(values.peek(), Some(FieldValue::Vector(_))) {
+            FieldData::Vectors(
+                values
+                    .filter_map(|v| match v {
+                        FieldValue::Vector(v) => Some(v),
+                        FieldValue::Scalar(_) => None,
+                    })
+                    .collect(),
+            )
+        } else {
+            FieldData::Scalars(
+                values
+                    .filter_map(|v| match v {
+                        FieldValue::Scalar(v) => Some(v),
+                        FieldValue::Vector(_) => None,
+                    })
+                    .collect(),
+            )
         }
     }
 }
@@ -48,6 +90,9 @@ fn parse_value(text: &str) -> Result<FieldValue, PostProcessingError> {
 }
 
 pub fn parse_field_file(text: &str) -> Result<FieldData, PostProcessingError> {
+    if let Some(parsed) = parse_nonuniform_fast(text) {
+        return parsed;
+    }
     let cleaned = strip_comments(text);
     let idx = cleaned
         .find("internalField")
@@ -72,9 +117,111 @@ pub fn parse_field_file(text: &str) -> Result<FieldData, PostProcessingError> {
         if values.len() != count {
             return Err(PostProcessingError::Incomplete);
         }
-        return Ok(FieldData::NonUniform(values));
+        let vectors = values
+            .iter()
+            .filter(|v| matches!(v, FieldValue::Vector(_)))
+            .count();
+        if vectors != 0 && vectors != values.len() {
+            return Err(PostProcessingError::Incomplete);
+        }
+        return Ok(FieldData::from_values(values));
     }
     Err(PostProcessingError::Incomplete)
+}
+
+/// PST-16: the `internalField nonuniform List<scalar|vector> N ( ... )` entry read straight from
+/// `text` — no copy of the file, no list of lines — so a field of millions of cells takes only
+/// its own values' memory (and a fraction of the time). `None` whenever the text is not a plain
+/// complete typed list this reader is sure of (a comment inside it, a missing list type, a
+/// one-line list of 10 or fewer values, a wrong count, a cut-off or unreadable list): the
+/// general reader then takes it and gives the answer or the error.
+fn parse_nonuniform_fast(text: &str) -> Option<Result<FieldData, PostProcessingError>> {
+    let key = text.find("internalField")?;
+    let line_start = text[..key].rfind('\n').map_or(0, |i| i + 1);
+    if text[line_start..key].contains("//") {
+        return None;
+    }
+    let mut rest = text[key + "internalField".len()..].trim_start();
+    rest = rest.strip_prefix("nonuniform")?.trim_start();
+    let (vector, after_type) = if let Some(r) = rest.strip_prefix("List<scalar>") {
+        (false, r)
+    } else {
+        (true, rest.strip_prefix("List<vector>")?)
+    };
+    let after_type = after_type.trim_start();
+    let digits = after_type.bytes().take_while(u8::is_ascii_digit).count();
+    let count: usize = after_type[..digits].parse().ok()?;
+    let body = after_type[digits..].trim_start().strip_prefix('(')?;
+    // A one-line list (`4(1 2 3 4)`) is the general reader's.
+    if digits == 0 || !after_type[digits..].starts_with(|c: char| c.is_ascii_whitespace()) {
+        return None;
+    }
+    let bytes = body.as_bytes();
+    let mut at = 0;
+    let n = bytes.len();
+    let skip_blank = |at: &mut usize| {
+        while *at < n && bytes[*at].is_ascii_whitespace() {
+            *at += 1;
+        }
+    };
+    // The token ending at the next blank or bracket.
+    let token = |at: &mut usize| -> Option<f64> {
+        let start = *at;
+        while *at < n && !bytes[*at].is_ascii_whitespace() && bytes[*at] != b')' {
+            if bytes[*at] == b'/' || bytes[*at] == b'(' {
+                return None;
+            }
+            *at += 1;
+        }
+        body[start..*at].parse().ok()
+    };
+    if vector {
+        let mut values: Vec<[f64; 3]> = Vec::with_capacity(count.min(1 << 28));
+        loop {
+            skip_blank(&mut at);
+            if at >= n {
+                return None;
+            }
+            if bytes[at] == b')' {
+                break;
+            }
+            if bytes[at] != b'(' {
+                return None;
+            }
+            at += 1;
+            let mut v = [0.0; 3];
+            for c in &mut v {
+                skip_blank(&mut at);
+                *c = token(&mut at)?;
+            }
+            skip_blank(&mut at);
+            if at >= n || bytes[at] != b')' {
+                return None;
+            }
+            at += 1;
+            values.push(v);
+        }
+        if values.len() != count {
+            return None;
+        }
+        Some(Ok(FieldData::Vectors(values)))
+    } else {
+        let mut values: Vec<f64> = Vec::with_capacity(count.min(1 << 28));
+        loop {
+            skip_blank(&mut at);
+            if at >= n {
+                return None;
+            }
+            if bytes[at] == b')' {
+                break;
+            }
+            values.push(token(&mut at)?);
+        }
+        if values.len() != count {
+            return None;
+        }
+        Some(Ok(FieldData::Scalars(values)))
+    }
 }
 
 /// TOR-05-jOrfkkV: "the final time directory" is whichever numerically-named subdirectory
@@ -129,10 +276,8 @@ impl ResultFields {
             .fields
             .iter()
             .filter(|(name, _)| !is_known_field(name))
-            .filter_map(|(name, data)| match data {
-                FieldData::NonUniform(values) if values.len() != cell_count => {
-                    Some((name.clone(), values.len()))
-                }
+            .filter_map(|(name, data)| match data.count() {
+                Some(count) if count != cell_count => Some((name.clone(), count)),
                 _ => None,
             })
             .collect();
@@ -149,25 +294,21 @@ impl ResultFields {
     /// Every field's per-cell scalar values, `None` if the field is absent, not scalar, or has
     /// fewer than `cell_count` values.
     pub fn scalar_values(&self, name: &str, cell_count: usize) -> Option<Vec<f64>> {
-        let data = self.fields.get(name)?;
-        (0..cell_count)
-            .map(|i| match data.value_at(i)? {
-                FieldValue::Scalar(v) => Some(v),
-                FieldValue::Vector(_) => None,
-            })
-            .collect()
+        match self.fields.get(name)? {
+            FieldData::Uniform(FieldValue::Scalar(v)) => Some(vec![*v; cell_count]),
+            FieldData::Scalars(values) => values.get(..cell_count).map(<[f64]>::to_vec),
+            _ => None,
+        }
     }
 
     /// Every field's per-cell vector values, `None` if the field is absent, not a vector, or has
     /// fewer than `cell_count` values.
     pub fn vector_values(&self, name: &str, cell_count: usize) -> Option<Vec<[f64; 3]>> {
-        let data = self.fields.get(name)?;
-        (0..cell_count)
-            .map(|i| match data.value_at(i)? {
-                FieldValue::Vector(v) => Some(v),
-                FieldValue::Scalar(_) => None,
-            })
-            .collect()
+        match self.fields.get(name)? {
+            FieldData::Uniform(FieldValue::Vector(v)) => Some(vec![*v; cell_count]),
+            FieldData::Vectors(values) => values.get(..cell_count).map(<[[f64; 3]]>::to_vec),
+            _ => None,
+        }
     }
 
     /// The unit label `name` was read with.
@@ -194,14 +335,11 @@ impl ResultFields {
             )
         };
         for (name, data) in &self.fields {
-            if let FieldData::NonUniform(values) = data {
-                if values.len() != cell_count {
+            if let Some(count) = data.count() {
+                if count != cell_count {
                     return Err(mismatch(
                         name,
-                        format!(
-                            "it holds {} values but the mesh has {cell_count} cells",
-                            values.len()
-                        ),
+                        format!("it holds {count} values but the mesh has {cell_count} cells"),
                     ));
                 }
             }
@@ -293,15 +431,180 @@ pub fn read_field_file(path: &Path) -> Result<(FieldData, Option<[f64; 7]>), Pos
     })
 }
 
+/// PST-16: an ASCII field file larger than this is read in chunks, never held whole in memory.
+const STREAM_ABOVE_BYTES: u64 = 32 * 1024 * 1024;
+const STREAM_CHUNK_BYTES: usize = 4 * 1024 * 1024;
+
+/// PST-16: a large ASCII `nonuniform List<scalar|vector>` field read in `chunk`-byte pieces, so
+/// the memory used is the values and one chunk, not the whole file text. `None` whenever the
+/// file is not a plain complete typed block list it is sure of (binary, a comment inside, wrong
+/// count, cut off): the whole-file reader then takes it and gives the answer or the error.
+fn stream_ascii_field(path: &Path, chunk: usize) -> Option<(FieldData, Option<[f64; 7]>)> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).ok()?;
+    // The header, the dimensions and the list's opening are all in the first 64 KB.
+    let mut head = vec![0u8; 65_536];
+    let mut filled = 0;
+    while filled < head.len() {
+        let n = file.read(&mut head[filled..]).ok()?;
+        if n == 0 {
+            break;
+        }
+        filled += n;
+    }
+    head.truncate(filled);
+    let header = foam_files::parse_header(&head).ok()?;
+    if !matches!(header.format, Format::Ascii) {
+        return None;
+    }
+    // Cut at a character boundary: only the part before the list matters.
+    let text = std::str::from_utf8(&head[..head.iter().rposition(|b| b.is_ascii())? + 1]).ok()?;
+    let key = text.find("internalField")?;
+    let line_start = text[..key].rfind('\n').map_or(0, |i| i + 1);
+    if text[line_start..key].contains("//") {
+        return None;
+    }
+    let dimensions = parse_dimensions(&text[..key]);
+    let mut rest = text[key + "internalField".len()..].trim_start();
+    rest = rest.strip_prefix("nonuniform")?.trim_start();
+    let (vector, after_type) = match rest.strip_prefix("List<scalar>") {
+        Some(r) => (false, r),
+        None => (true, rest.strip_prefix("List<vector>")?),
+    };
+    let after_type = after_type.trim_start();
+    let digits = after_type.bytes().take_while(u8::is_ascii_digit).count();
+    let count: usize = after_type[..digits].parse().ok()?;
+    let after_count = &after_type[digits..];
+    if digits == 0 || !after_count.starts_with(|c: char| c.is_ascii_whitespace()) {
+        return None;
+    }
+    let body = after_count.trim_start().strip_prefix('(')?;
+    // Where the list's first value starts in the file.
+    let body_start = text.len() - body.len();
+
+    let mut scalars: Vec<f64> = Vec::new();
+    let mut vectors: Vec<[f64; 3]> = Vec::new();
+    if vector {
+        vectors.reserve_exact(count.min(1 << 28));
+    } else {
+        scalars.reserve_exact(count.min(1 << 28));
+    }
+    // The tokenizer carries a partly read token across chunks.
+    let mut pending: Vec<u8> = head[body_start..].to_vec();
+    let mut depth = 0usize;
+    let mut comp = 0usize;
+    let mut current = [0.0f64; 3];
+    let mut finished = false;
+    let mut buf = vec![0u8; chunk.max(1)];
+    let mut eof = false;
+    while !finished {
+        // Tokens of `pending` that end before its last byte (or all of it at the end of file).
+        let mut at = 0;
+        let n = pending.len();
+        while at < n {
+            let b = pending[at];
+            if b.is_ascii_whitespace() {
+                at += 1;
+                continue;
+            }
+            if b == b'/' {
+                return None;
+            }
+            if b == b'(' {
+                if !vector || depth != 0 {
+                    return None;
+                }
+                depth = 1;
+                comp = 0;
+                at += 1;
+                continue;
+            }
+            if b == b')' {
+                if vector && depth == 1 {
+                    if comp != 3 {
+                        return None;
+                    }
+                    vectors.push(current);
+                    depth = 0;
+                    at += 1;
+                    continue;
+                }
+                if depth != 0 {
+                    return None;
+                }
+                finished = true;
+                break;
+            }
+            // A number: it must end inside `pending`, or the file must have ended.
+            let start = at;
+            while at < n
+                && !pending[at].is_ascii_whitespace()
+                && pending[at] != b')'
+                && pending[at] != b'('
+            {
+                if pending[at] == b'/' {
+                    return None;
+                }
+                at += 1;
+            }
+            if at == n && !eof {
+                at = start; // maybe cut by the chunk end: read more first
+                break;
+            }
+            let value: f64 = std::str::from_utf8(&pending[start..at])
+                .ok()?
+                .parse()
+                .ok()?;
+            if vector {
+                if depth != 1 || comp >= 3 {
+                    return None;
+                }
+                current[comp] = value;
+                comp += 1;
+            } else {
+                scalars.push(value);
+            }
+        }
+        pending.drain(..at);
+        if finished {
+            break;
+        }
+        if eof {
+            return None; // the list never closed: cut off
+        }
+        let read = file.read(&mut buf).ok()?;
+        if read == 0 {
+            eof = true;
+        } else {
+            pending.extend_from_slice(&buf[..read]);
+        }
+    }
+    let data = if vector {
+        (vectors.len() == count).then_some(FieldData::Vectors(vectors))?
+    } else {
+        (scalars.len() == count).then_some(FieldData::Scalars(scalars))?
+    };
+    Some((data, dimensions))
+}
+
 fn read_field_file_inner(
     path: &Path,
 ) -> Result<(FieldData, Option<[f64; 7]>), PostProcessingError> {
+    if std::fs::metadata(path).is_ok_and(|m| m.len() > STREAM_ABOVE_BYTES) {
+        if let Some(read) = stream_ascii_field(path, STREAM_CHUNK_BYTES) {
+            return Ok(read);
+        }
+    }
     let bytes = foam_files::read_bytes(path)?;
     let header = foam_files::parse_header(&bytes).map_err(|p| p.for_file(path))?;
     match header.format {
         Format::Ascii => {
             let text = foam_files::text_of(&bytes).map_err(|p| p.for_file(path))?;
-            Ok((parse_field_file(text)?, parse_dimensions(text)))
+            // `dimensions` comes before `internalField`: reading only that part keeps a huge
+            // field's text from being copied for it (PST-16).
+            let head = &text[..text.find("internalField").unwrap_or(text.len())];
+            let dimensions = parse_dimensions(head).or_else(|| parse_dimensions(text));
+            Ok((parse_field_file(text)?, dimensions))
         }
         Format::Binary {
             scalar_bytes,
@@ -361,21 +664,23 @@ fn parse_binary_field(
         .list(components * scalar_bytes)
         .map_err(|p| p.for_file(path))?;
     let value = |chunk: &[u8]| foam_files::decode_scalar(chunk, big_endian);
-    let values = data
-        .chunks_exact(components * scalar_bytes)
-        .map(|entry| {
-            if components == 1 {
-                FieldValue::Scalar(value(entry))
-            } else {
-                FieldValue::Vector([
-                    value(&entry[..scalar_bytes]),
-                    value(&entry[scalar_bytes..2 * scalar_bytes]),
-                    value(&entry[2 * scalar_bytes..]),
-                ])
-            }
-        })
-        .collect();
-    Ok((FieldData::NonUniform(values), dimensions))
+    let entries = data.chunks_exact(components * scalar_bytes);
+    let values = if components == 1 {
+        FieldData::Scalars(entries.map(value).collect())
+    } else {
+        FieldData::Vectors(
+            entries
+                .map(|entry| {
+                    [
+                        value(&entry[..scalar_bytes]),
+                        value(&entry[scalar_bytes..2 * scalar_bytes]),
+                        value(&entry[2 * scalar_bytes..]),
+                    ]
+                })
+                .collect(),
+        )
+    };
+    Ok((values, dimensions))
 }
 
 fn is_known_field(name: &str) -> bool {
@@ -645,16 +950,136 @@ internalField   nonuniform List<vector>
     fn test_single_line_nonuniform_fields_parse() {
         let text = "FoamFile\n{\n    class volScalarField;\n}\ndimensions [0 2 -2 0 0 0 0];\n\ninternalField   nonuniform List<scalar> 4(1 2.5 -3e-2 4);\n\nboundaryField\n{\n    outlet\n    {\n        type calculated;\n        value nonuniform List<scalar>\n12\n(\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n)\n;\n    }\n}\n";
         match parse_field_file(text).expect("one-line field") {
-            FieldData::NonUniform(values) => assert_eq!(values.len(), 4),
+            FieldData::Scalars(values) => assert_eq!(values.len(), 4),
             other => panic!("expected 4 values, got {other:?}"),
         }
         let vectors = "internalField nonuniform List<vector> 2((1 0 0) (0 1 0));\n";
         match parse_field_file(vectors).expect("one-line vector field") {
-            FieldData::NonUniform(values) => {
-                assert_eq!(values[1], FieldValue::Vector([0.0, 1.0, 0.0]))
-            }
+            FieldData::Vectors(values) => assert_eq!(values[1], [0.0, 1.0, 0.0]),
             other => panic!("expected 2 vectors, got {other:?}"),
         }
+    }
+
+    /// PST-16: a long block list takes the direct reader; it gives the same values as the
+    /// general one (here a field with a comment inside, which only the general one reads) and
+    /// the same errors for a wrong count, a truncated list or a value that is not a number.
+    #[test]
+    fn test_pst_16_block_lists_read_directly_with_the_same_results_and_errors() {
+        let head = "FoamFile\n{\n    class volScalarField;\n}\ndimensions [0 2 -2 0 0 0 0];\n\n";
+        let tail = "\n;\n\nboundaryField\n{\n    walls { type zeroGradient; }\n}\n";
+        let scalars = format!(
+            "{head}internalField   nonuniform List<scalar>\n12\n(\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n-1.5e-3\n){tail}"
+        );
+        let want: Vec<f64> = (1..=11).map(f64::from).chain([-1.5e-3]).collect();
+        assert_eq!(
+            parse_field_file(&scalars).unwrap(),
+            FieldData::Scalars(want.clone())
+        );
+        // The same list with a comment in it is read by the general reader, to the same values.
+        let commented = scalars.replace("\n6\n", "\n6 // six\n");
+        assert_eq!(
+            parse_field_file(&commented).unwrap(),
+            FieldData::Scalars(want)
+        );
+        let vectors = format!(
+            "{head}internalField   nonuniform List<vector>\n11\n(\n{}\n){tail}",
+            (0..11)
+                .map(|i| format!("({i} 0.5 -1e-2)"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        match parse_field_file(&vectors).unwrap() {
+            FieldData::Vectors(v) => {
+                assert_eq!(v.len(), 11);
+                assert_eq!(v[7], [7.0, 0.5, -1e-2]);
+            }
+            other => panic!("expected vectors, got {other:?}"),
+        }
+        // A count that is not the list's length, a list cut off before its ")" and a word where
+        // a number should be are all `Incomplete`.
+        let wrong_count = scalars.replace("\n12\n", "\n13\n");
+        assert!(matches!(
+            parse_field_file(&wrong_count),
+            Err(PostProcessingError::Incomplete)
+        ));
+        let cut = scalars.split("\n)").next().unwrap().to_string();
+        assert!(matches!(
+            parse_field_file(&cut),
+            Err(PostProcessingError::Incomplete)
+        ));
+        let word = scalars.replace("\n6\n", "\nsix\n");
+        assert!(matches!(
+            parse_field_file(&word),
+            Err(PostProcessingError::Incomplete)
+        ));
+        let short_vector = vectors.replace("(3 0.5 -1e-2)", "(3 0.5)");
+        assert!(matches!(
+            parse_field_file(&short_vector),
+            Err(PostProcessingError::Incomplete)
+        ));
+    }
+
+    /// PST-16: the chunked reader of a large field gives the same values as the whole-file
+    /// reader however the file falls into chunks (a token cut by a chunk end included), and
+    /// leaves a binary, commented, mis-counted or cut-off file to the whole-file reader.
+    #[test]
+    fn test_pst_16_streamed_fields_equal_the_whole_file_reader() {
+        let dir = unique_dir("pst16-stream");
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |name: &str, text: &str| {
+            let path = dir.join(name);
+            std::fs::write(&path, text).unwrap();
+            path
+        };
+        let head = |class: &str| {
+            format!("FoamFile\n{{\n    format ascii;\n    class {class};\n}}\ndimensions [0 2 -2 0 0 0 0];\n\n")
+        };
+        let tail = "\n;\n\nboundaryField\n{\n    walls { type zeroGradient; }\n}\n";
+        let scalars = format!(
+            "{}internalField   nonuniform List<scalar>\n12\n(\n{}\n){tail}",
+            head("volScalarField"),
+            (0..12)
+                .map(|i| format!("{}.25e-{}", i + 1, i % 3))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        let vectors = format!(
+            "{}internalField   nonuniform List<vector>\n11\n(\n{}\n){tail}",
+            head("volVectorField"),
+            (0..11)
+                .map(|i| format!("({i} -0.5e-2 {}.125)", i * 3))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        for (name, text) in [("p", &scalars), ("U", &vectors)] {
+            let path = write(name, text);
+            let want = parse_field_file(text).unwrap();
+            for chunk in [1, 2, 3, 7, 16, 4096] {
+                let (got, dims) = stream_ascii_field(&path, chunk)
+                    .unwrap_or_else(|| panic!("{name} chunk {chunk} fell back"));
+                assert_eq!(got, want, "{name} chunk {chunk}");
+                assert_eq!(dims, Some([0.0, 2.0, -2.0, 0.0, 0.0, 0.0, 0.0]));
+            }
+        }
+        let bad = [
+            ("commented", scalars.replace("\n6.25", " // six\n6.25")),
+            ("count", scalars.replace("\n12\n", "\n13\n")),
+            ("cut", scalars.split("\n)").next().unwrap().to_string()),
+            ("word", scalars.replace("\n6.25e-2", "\nsix")),
+            (
+                "short vector",
+                vectors.replace("(3 -0.5e-2 9.125)", "(3 -0.5e-2)"),
+            ),
+            ("binary", scalars.replace("format ascii", "format binary")),
+        ];
+        for (name, text) in bad {
+            let path = write(name, &text);
+            assert!(
+                stream_ascii_field(&path, 5).is_none(),
+                "{name} was streamed"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A field list shorter than the mesh's cell count, or a `U` written as scalars, is
@@ -761,7 +1186,7 @@ internalField   nonuniform List<vector>
         .unwrap();
         assert_eq!(
             data,
-            FieldData::NonUniform(vec![
+            FieldData::from_values(vec![
                 FieldValue::Scalar(-142.3),
                 FieldValue::Scalar(10.0),
                 FieldValue::Scalar(5.5)
@@ -786,7 +1211,7 @@ internalField   nonuniform List<vector>
         .unwrap();
         assert_eq!(
             data,
-            FieldData::NonUniform(vec![
+            FieldData::from_values(vec![
                 FieldValue::Vector([1.0, 2.0, 3.0]),
                 FieldValue::Vector([-4.0, 0.5, 6.0])
             ])
@@ -809,7 +1234,7 @@ internalField   nonuniform List<vector>
         .unwrap();
         assert_eq!(
             data,
-            FieldData::NonUniform(vec![FieldValue::Scalar(0.25), FieldValue::Scalar(-8.0)])
+            FieldData::from_values(vec![FieldValue::Scalar(0.25), FieldValue::Scalar(-8.0)])
         );
 
         let (data, _) = read(
