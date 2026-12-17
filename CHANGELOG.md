@@ -10,6 +10,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-25 (In progress): a theme is a text file. Settings > Theme (also Settings > General >
+  "Theme file…" and the command palette) shows every colour as a `token = #RRGGBB` line, applies
+  the text with no restart, imports and exports a theme file, and puts the built-in colours
+  back. 121 named tokens: `dark.*` and `light.*` (50 each: the palette, every widget state's fill,
+  border and text, selection, links, window and panel colours), `failed_metric.1`-`6` and the
+  stops of the five colour maps. A file with a problem is not used: each problem is listed with
+  its line and the fix (a typo names the nearest token). The theme in force is kept in
+  `theme.txt` beside `settings.txt`; a damaged file at start falls back to the built-in colours
+  and shows its problems on the screen. Not done: the Windows timing and screenshot checks,
+  and a way to edit a colour with a picker.
 - MIL-13: the hazard log has a 15th hazard (HAZ-15) for a wrong water catch in droplet tracking, mitigated by
   ADV-32 and ADV-33.
 - ADV-33 (In progress): the droplet tracking files also set up dust, sand and spray particles

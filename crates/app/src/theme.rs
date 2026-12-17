@@ -4,7 +4,7 @@
 /// One named color, stored as (r, g, b) in 0-255.
 pub type Rgb = (u8, u8, u8);
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tokens {
     pub paper: Rgb,
     pub fill: Rgb,
@@ -177,11 +177,9 @@ impl Mode {
         }
     }
 
+    /// The tokens in use: the built-in ones, or the active theme file's (UIX-25).
     pub fn tokens(self) -> Tokens {
-        match self {
-            Mode::Dark => DARK,
-            Mode::Light => LIGHT,
-        }
+        crate::theme_file::tokens(self)
     }
 }
 
@@ -281,14 +279,15 @@ impl ColourMap {
 
     /// The map at `t` in [0, 1] (clamped; NaN reads as 0), linear between stops, as 0-1 floats.
     pub fn sample(self, t: f32) -> [f32; 3] {
-        let stops = self.stops();
-        let t = if t.is_nan() { 0.0 } else { t.clamp(0.0, 1.0) };
-        let scaled = t * (stops.len() - 1) as f32;
-        let i = (scaled.floor() as usize).min(stops.len() - 2);
-        let f = scaled - i as f32;
-        let (a, b) = (stops[i], stops[i + 1]);
-        let lerp = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * f) / 255.0;
-        [lerp(a.0, b.0), lerp(a.1, b.1), lerp(a.2, b.2)]
+        crate::theme_file::with_stops(self, |stops| {
+            let t = if t.is_nan() { 0.0 } else { t.clamp(0.0, 1.0) };
+            let scaled = t * (stops.len() - 1) as f32;
+            let i = (scaled.floor() as usize).min(stops.len() - 2);
+            let f = scaled - i as f32;
+            let (a, b) = (stops[i], stops[i + 1]);
+            let lerp = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * f) / 255.0;
+            [lerp(a.0, b.0), lerp(a.1, b.1), lerp(a.2, b.2)]
+        })
     }
 }
 
@@ -314,9 +313,9 @@ pub fn gutter_focus_color(tokens: &Tokens) -> egui::Color32 {
 /// the `Mode`).
 pub fn tokens_for(visuals: &egui::Visuals) -> Tokens {
     if visuals.dark_mode {
-        DARK
+        Mode::Dark.tokens()
     } else {
-        LIGHT
+        Mode::Light.tokens()
     }
 }
 
