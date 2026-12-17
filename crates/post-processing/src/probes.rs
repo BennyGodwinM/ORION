@@ -52,7 +52,7 @@ fn parse_location(text: &str) -> Option<[f64; 3]> {
 }
 
 /// Splits a data row into the time and its value groups (a number, or the numbers in `( )`).
-fn parse_row(line: &str) -> Option<(f64, Vec<Vec<f64>>)> {
+pub(crate) fn parse_row(line: &str) -> Option<(f64, Vec<Vec<f64>>)> {
     let spaced = line.replace('(', " ( ").replace(')', " ) ");
     let mut tokens = spaced.split_whitespace();
     let time: f64 = tokens.next()?.parse().ok()?;
@@ -247,7 +247,7 @@ pub fn probe_sets(case_dir: &Path, field: &str) -> Vec<PathBuf> {
 }
 
 /// `set/<start time>/field` for each start-time folder, in time order.
-fn start_files(set: &Path, field: &str) -> Vec<PathBuf> {
+pub(crate) fn start_files(set: &Path, field: &str) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(set) else {
         return Vec::new();
     };

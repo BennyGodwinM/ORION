@@ -188,6 +188,7 @@ pub const RESIDUALS_LABEL: &str = "Residuals (written every iteration)";
 pub const FIELD_AVERAGE_LABEL: &str = "Field averaging (mean U and p)";
 pub const SURFACE_SAMPLING_LABEL: &str = "Surface sampling (p and U on Wall patches, VTK)";
 pub const FIELD_MIN_MAX_LABEL: &str = "Field minimum and maximum (plotted while running)";
+pub const SURFACE_AVERAGES_LABEL: &str = "Surface averages (p and U on Inlet and Outlet patches)";
 
 /// A direction as the Review step and the pitch read-out show it: `(1, 0, 0)` — components at
 /// full precision, with a negative zero shown as `0`.
@@ -1120,6 +1121,12 @@ impl CaseSetupWizard {
                 FIELD_MIN_MAX_LABEL,
             )
             .changed();
+        changed |= ui
+            .checkbox(
+                &mut self.wizard.function_objects.surface_averages,
+                SURFACE_AVERAGES_LABEL,
+            )
+            .changed();
         if let Some(error) = self
             .visible_error(errors, &ErrorLocation::FunctionObjects, true)
             .map(str::to_string)
@@ -1155,6 +1162,9 @@ impl CaseSetupWizard {
         }
         if f.field_min_max {
             picked.push("field minimum and maximum".to_string());
+        }
+        if f.surface_averages {
+            picked.push("surface averages".to_string());
         }
         if picked.is_empty() {
             "Function objects: none".to_string()
@@ -3412,6 +3422,7 @@ mod tests {
             FIELD_AVERAGE_LABEL,
             SURFACE_SAMPLING_LABEL,
             FIELD_MIN_MAX_LABEL,
+            SURFACE_AVERAGES_LABEL,
         ] {
             assert!(texts.contains(&label.to_string()), "{label}: {texts:?}");
         }

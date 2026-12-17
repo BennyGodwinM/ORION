@@ -672,16 +672,19 @@ pub struct FunctionObjectChoices {
     pub surface_sampling: bool,
     /// MON-07: the minimum and maximum of p, U and the turbulence fields, every iteration.
     pub field_min_max: bool,
+    /// MON-06: the area-averaged p and U on each Inlet and Outlet patch, every iteration.
+    pub surface_averages: bool,
 }
 
 /// PHY-21: the change-history names of the function-object choices, with how each is read
 /// and set.
-pub const FUNCTION_OBJECT_FIELDS: [&str; 5] = [
+pub const FUNCTION_OBJECT_FIELDS: [&str; 6] = [
     "Function object: probes",
     "Function object: residuals",
     "Function object: field averaging",
     "Function object: surface sampling",
     "Function object: field minimum and maximum",
+    "Function object: surface averages",
 ];
 
 impl FunctionObjectChoices {
@@ -691,7 +694,8 @@ impl FunctionObjectChoices {
             1 => &mut self.residuals,
             2 => &mut self.field_average,
             3 => &mut self.surface_sampling,
-            _ => &mut self.field_min_max,
+            4 => &mut self.field_min_max,
+            _ => &mut self.surface_averages,
         }
     }
 
@@ -701,7 +705,8 @@ impl FunctionObjectChoices {
             1 => self.residuals,
             2 => self.field_average,
             3 => self.surface_sampling,
-            _ => self.field_min_max,
+            4 => self.field_min_max,
+            _ => self.surface_averages,
         }
     }
 }
@@ -1454,6 +1459,29 @@ impl WizardState {
         } else {
             None
         };
+        let surface_average_patches = if choices.surface_averages {
+            let flow: Vec<String> = self
+                .patch_roles
+                .iter()
+                .filter(|p| {
+                    p.constraint_type().is_none()
+                        && matches!(p.role, Some(PatchRole::Inlet | PatchRole::Outlet))
+                })
+                .map(|p| p.patch_name.clone())
+                .collect();
+            if flow.is_empty() {
+                errors.push(FieldError {
+                    location: ErrorLocation::FunctionObjects,
+                    message: "Surface averages need an Inlet or Outlet patch to average on. Give \
+                              a patch the Inlet or Outlet role on the Patch Roles step, or clear \
+                              Surface averages."
+                        .to_string(),
+                });
+            }
+            Some(flow)
+        } else {
+            None
+        };
         if !errors.is_empty() {
             return Err(errors);
         }
@@ -1463,6 +1491,7 @@ impl WizardState {
             field_average: choices.field_average,
             surface_patches,
             min_max_fields,
+            surface_average_patches,
         })
     }
 
