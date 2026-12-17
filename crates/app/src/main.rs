@@ -44,6 +44,20 @@ fn main() {
             logging::init();
             std::process::exit(cli::droplet_case(&case, &conditions));
         }
+        Some(Command::FlowBalance {
+            case,
+            density,
+            from,
+            to,
+        }) => {
+            logging::init();
+            std::process::exit(cli::flow_balance(
+                &case,
+                density,
+                from.as_deref(),
+                to.as_deref(),
+            ));
+        }
         Some(Command::PipeCase {
             case,
             diameter,

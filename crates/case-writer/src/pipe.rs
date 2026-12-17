@@ -495,11 +495,25 @@ fn write_files(dir: &Path, spec: &PipeSpec, summary: &PipeSummary) -> Result<(),
         let text = block_mesh_dict(spec);
         text[text.find("scale").unwrap_or(0)..].to_string()
     })?;
+    // ADV-37: the area-averaged pressure at the inlet and the outlet, for the pressure drop and
+    // loss coefficient (`post_processing::flow_balance`).
+    let control = format!(
+        "{}{}",
+        header("dictionary", "controlDict"),
+        "application     simpleFoam;\nstartFrom       startTime;\nstartTime       0;\nstopAt          endTime;\nendTime         6000;\ndeltaT          1;\nwriteControl    timeStep;\nwriteInterval   6000;\npurgeWrite      0;\nwriteFormat     ascii;\nwritePrecision  10;\nwriteCompression off;\ntimeFormat      general;\ntimePrecision   6;\nrunTimeModifiable true;\n"
+    );
+    let control = crate::function_objects::apply_function_objects(
+        &control,
+        &crate::function_objects::FunctionObjectsConfig {
+            surface_average_patches: Some(vec!["inlet".to_string(), "outlet".to_string()]),
+            ..Default::default()
+        },
+    );
     foam_file(
         dir,
         "system/controlDict",
         "dictionary",
-        "application     simpleFoam;\nstartFrom       startTime;\nstartTime       0;\nstopAt          endTime;\nendTime         6000;\ndeltaT          1;\nwriteControl    timeStep;\nwriteInterval   6000;\npurgeWrite      0;\nwriteFormat     ascii;\nwritePrecision  10;\nwriteCompression off;\ntimeFormat      general;\ntimePrecision   6;\nrunTimeModifiable true;\n",
+        &control[header("dictionary", "controlDict").len()..],
     )?;
     foam_file(
         dir,

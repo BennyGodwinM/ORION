@@ -64,3 +64,26 @@ profile 3 cells before the outlet with the analytic one:
 The fluid library is water and air plus user-defined fluids (Newtonian or power law); no
 Herschel-Bulkley, Carreau or Cross model, no turbulent non-Newtonian flow, and the GUI has no
 panel for the template yet.
+
+## Mass flow balance, pressure drop and loss coefficient (ADV-37)
+
+`orion flow-balance <case> --density <kg/m3> [--from inlet --to outlet]` reads a solved case: the
+volume flux of each open patch is the sum of `phi` over its faces at the latest written time, the
+mass flow is that times the density, and the balance error is `|in - out| / max(in, out)` in
+percent. With `--from` and `--to` it also prints the static and total pressure drop between two
+patches and the loss coefficient `K = (P0_from - P0_to) / (rho V^2 / 2)`, where `V` is the bulk
+velocity `Q / A` at `--from` (the dynamic head of both patches uses their bulk velocity, which is a
+profile-free estimate: a developed laminar outlet has twice that kinetic energy). The pressures are
+the area averages of `p` of the `surfaceAverage_<patch>` function objects, which the pipe case
+writes for its inlet and outlet (`post_processing::flow_balance`). A wedge case reports the 5
+degree sector it solves, not the whole pipe.
+
+`real_adv_37_pipe_balances_mass_and_gives_the_pressure_drop` (opt-in, OpenFOAM v2406, 60 s):
+
+| case | mass balance error | result |
+| --- | --- | --- |
+| laminar, Re 1000, 140 diameters | 0.000 percent | static drop 2.063 Pa against `f L / D + 1.28` dynamic heads = 2.060 Pa (0.15 percent; 1.28 is the entrance loss of a uniform inlet, Shah and London 1978) |
+| turbulent, Re 50000 | 0.000 percent | static drop 833 Pa, K 1.66 |
+
+Not done: the 90 degree bend of the requirement (no bend mesh is written yet, so the 10 percent
+check against a handbook loss coefficient has not been made), compressible flow, and the GUI.
