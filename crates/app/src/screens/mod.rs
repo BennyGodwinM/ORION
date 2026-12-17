@@ -35,3 +35,4 @@ pub mod study_parameters;
 pub mod study_results;
 pub mod study_validation;
 pub mod surface_averages;
+pub mod theme_settings;

@@ -12988,6 +12988,175 @@ fn test_tor_01_6l9iss9_the_theme_applies_without_a_restart_and_survives_a_restar
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Frames until the Theme dialog stops moving (a centred window resizes over its first frames).
+fn settled_theme_dialog(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
+    let mut last = frame(ctx, app, vec![]);
+    for _ in 0..30 {
+        let next = frame(ctx, app, vec![]);
+        let same = rect_of(&next, "Apply") == rect_of(&last, "Apply");
+        last = next;
+        if same {
+            break;
+        }
+    }
+    last
+}
+
+/// UIX-25 — Given Settings > Theme, When a theme text that changes a token is applied, Then the
+/// colours change in under 1 s with no restart and `theme.txt` keeps it for the next start; a text
+/// with a problem changes nothing and lists the problem with its line; Import and Export use the
+/// same text; "Use built-in colours" puts the colours and the file back.
+#[test]
+fn test_uix_25_theme_screen_applies_refuses_imports_exports_and_resets() {
+    let (dir, file) = temp_state_file("uix25-theme");
+    WINDOW_SIZE.with(|s| s.set(TALL_WINDOW));
+    let mut app = launch_with(&file);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    let builtin_fill = ctx.style().visuals.panel_fill;
+    app.open_theme_screen(None);
+    frames_until_visible(&ctx, &mut app, &["Settings > Theme", "Apply"]);
+    let output = settled_theme_dialog(&ctx, &mut app);
+    for label in [
+        "Theme file text",
+        "Import theme…",
+        "Export theme…",
+        "Use built-in colours",
+        "Close",
+    ] {
+        assert!(painted(&output, label), "{label} is painted");
+    }
+
+    // A problem: nothing changes, the line is named, nothing is written.
+    app.theme_screen.text = "# note\ndark.fill #102030\n".to_string();
+    click(&ctx, &mut app, &output, "Apply");
+    frame(&ctx, &mut app, vec![]);
+    let output = frame(&ctx, &mut app, vec![]);
+    assert!(painted_containing(&output, "Line 2:"));
+    assert!(painted_containing(&output, "Nothing was applied"));
+    assert_eq!(ctx.style().visuals.panel_fill, builtin_fill);
+    let theme_path = dir
+        .join("app-data")
+        .join(crate::theme_file::THEME_FILE_NAME);
+    assert!(!theme_path.exists());
+
+    // Applied: the colours change at once and the file keeps the theme.
+    app.theme_screen.text = "dark.fill = #102030\nfailed_metric.1 = #010203\n".to_string();
+    let started = std::time::Instant::now();
+    click(&ctx, &mut app, &output, "Apply");
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(
+        ctx.style().visuals.panel_fill,
+        egui::Color32::from_rgb(0x10, 0x20, 0x30)
+    );
+    assert!(started.elapsed() < Duration::from_secs(1));
+    assert_eq!(crate::theme_file::failed_metric_colour(0), (1, 2, 3));
+    let saved = std::fs::read_to_string(&theme_path).unwrap();
+    assert!(saved.contains("dark.fill = #102030"));
+    assert!(
+        saved.lines().filter(|l| l.contains('=')).count() >= 100,
+        "every token"
+    );
+
+    // Export writes the theme in force; Import of it reads it back with no difference.
+    let exported = dir.join("exported-theme.txt");
+    let target = exported.clone();
+    app.theme_export_dialog = Box::new(move |_| Some(target.clone()));
+    let output = settled_theme_dialog(&ctx, &mut app);
+    let output = click(&ctx, &mut app, &output, "Export theme…");
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(std::fs::read_to_string(&exported).unwrap(), saved);
+    let source = exported.clone();
+    app.theme_import_dialog = Box::new(move |_| Some(source.clone()));
+    click(&ctx, &mut app, &output, "Import theme…");
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(
+        ctx.style().visuals.panel_fill,
+        egui::Color32::from_rgb(0x10, 0x20, 0x30)
+    );
+    force_stop_launch(app);
+
+    // A relaunch starts with the saved theme.
+    let mut app = launch_with(&file);
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(
+        ctx.style().visuals.panel_fill,
+        egui::Color32::from_rgb(0x10, 0x20, 0x30),
+        "the saved theme is drawn after a relaunch"
+    );
+    app.open_theme_screen(None);
+    let output = settled_theme_dialog(&ctx, &mut app);
+    click(&ctx, &mut app, &output, "Use built-in colours");
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(ctx.style().visuals.panel_fill, builtin_fill);
+    assert!(!theme_path.exists());
+    crate::theme_file::activate(None);
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    force_stop_launch(app);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// UIX-25 — A theme file with a problem at start is not used: the built-in colours are drawn and
+/// Settings > Theme lists the problem with its line.
+#[test]
+fn test_uix_25_a_damaged_theme_file_at_start_falls_back_and_names_the_line() {
+    let (dir, file) = temp_state_file("uix25-damaged");
+    std::fs::create_dir_all(dir.join("app-data")).unwrap();
+    std::fs::write(
+        dir.join("app-data")
+            .join(crate::theme_file::THEME_FILE_NAME),
+        "dark.fill = #102030\nnot a line\n",
+    )
+    .unwrap();
+    let mut app = launch_with(&file);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(
+        ctx.style().visuals.panel_fill,
+        crate::theme::color32(crate::theme::DARK.fill)
+    );
+    app.open_theme_screen(None);
+    let output = frames_until_visible(&ctx, &mut app, &["Settings > Theme"]);
+    assert!(painted_containing(&output, "Line 2:"));
+    assert!(painted_containing(&output, "built-in colours are in force"));
+    crate::theme_file::activate(None);
+    force_stop_launch(app);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// UIX-12 — The status bar is painted at the bottom of the window with the solver state, the
+/// mesh size, the unit system and the autosave state, and each item follows the app's state.
+#[test]
+fn test_uix_12_status_bar_is_painted_and_follows_the_state() {
+    let (dir, mut app, ctx) = parameters_app("uix12-status");
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    frame(&ctx, &mut app, vec![]);
+    let output = frame(&ctx, &mut app, vec![]);
+    assert!(painted(&output, "Solver: not started"));
+    assert!(painted(&output, "Mesh: not generated"));
+    assert!(painted_containing(&output, "Units: SI"));
+    assert!(painted_containing(&output, "Autosave: "));
+    // The bar sits below everything else.
+    let bar = rect_of(&output, "Solver: not started");
+    assert!(bar.bottom() > SCREEN.y - 40.0, "{bar:?}");
+
+    app.mesh.last_outcome = Some(meshing::runner::MeshRunOutcome {
+        log_text: "    cells:          12225\n".to_string(),
+        ..Default::default()
+    });
+    app.case_setup.wizard.unit_system = case_writer::units::UnitSystem::Imperial;
+    app.with_undo_snapshot(|app| {
+        add_parameter(app, "alpha", study::ParameterKind::Alpha, "0", "");
+    });
+    frame(&ctx, &mut app, vec![]);
+    let output = frame(&ctx, &mut app, vec![]);
+    assert!(painted(&output, "Mesh: 12,225 cells"));
+    assert!(painted_containing(&output, "Units: Imperial"));
+    assert!(painted_containing(&output, "Autosave: unsaved changes"));
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Whether the visuals on the context are the app's own colours for `mode`.
 fn visuals_are(ctx: &egui::Context, mode: Mode) -> bool {
     ctx.style().visuals.panel_fill == crate::theme::color32(mode.tokens().fill)

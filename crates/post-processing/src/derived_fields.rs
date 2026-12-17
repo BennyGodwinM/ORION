@@ -20,14 +20,17 @@
 //! axis the mesh *does* resolve, or an out-of-range index, is a `GradientError` — never a
 //! guessed zero.
 //!
-//! **Computed once per load:** `compute_derived_fields` evaluates every derived field for every
-//! cell and wall face in O(cells + links), on the background case loader's thread
-//! (`case_loader::load_case`), so the screen only ever displays stored values (UX Baseline
-//! "Responsiveness budget": UI frame time under 50 ms).
+//! **Computed off the UI thread:** `compute_derived_fields` evaluates the wall fields once per
+//! load on the background case loader's thread (`case_loader::load_case`); each cell field
+//! (`CellField`) is computed by `compute_cell_field` on a background thread the first time the
+//! user selects it (PST-16: 8 bytes a cell each, so none is held until asked for). The screen
+//! only ever displays stored values (UX Baseline "Responsiveness budget": UI frame time under
+//! 50 ms).
 
-use crate::field_reader::ResultFields;
+use crate::field_reader::{FieldData, FieldValue, ResultFields};
 use crate::poly_mesh::{PolyMesh, WallFace};
 use crate::PostProcessingError;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The unit label `field_reader::unit_label` gives kinematic pressure (`[0 2 -2 0 0 0 0]`).
 pub const KINEMATIC_PRESSURE_UNIT: &str = "m²/s²";
@@ -240,23 +243,31 @@ pub struct WallFaceSample {
     pub y_plus: f64,
 }
 
-/// TOR-05-qfryvEN: every derived field, evaluated once per load. Each is either its values or
-/// a message naming why it is unavailable and what to do — never a silent default.
+/// TOR-05-qfryvEN: the wall-based derived fields, evaluated once per load. Each is either its
+/// values or a message naming why it is unavailable and what to do — never a silent default.
+/// The four cell fields (`CellField`) are not here: they take 8 bytes a cell each, so they are
+/// computed when first selected (PST-16) by `compute_cell_field`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DerivedFields {
-    /// PST-06: local Mach number per cell, `|U| / sqrt(gamma R T)` (see `mach_numbers`).
-    pub mach: Result<Vec<f64>, String>,
-    /// Kinematic total pressure per cell, m²/s².
-    pub total_pressure: Result<Vec<f64>, String>,
-    /// Vorticity magnitude per cell, 1/s.
-    pub vorticity: Result<Vec<f64>, String>,
-    /// Q-criterion per cell, 1/s².
-    pub q_criterion: Result<Vec<f64>, String>,
     /// Wall shear stress and y+ per wall face, every wall patch in name order.
     pub wall: Result<Vec<WallFaceSample>, String>,
     /// PST-07: how `wall`'s y+ was found. The case loader replaces the estimate with
     /// OpenFOAM's own formula (`y_plus::case_y_plus`) wherever the case allows.
     pub y_plus_method: YPlusMethod,
+}
+
+/// PST-16: a per-cell derived field the field selector lists; one is computed (on a background
+/// thread, `compute_cell_field`) only when the user selects it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CellField {
+    /// PST-06: local Mach number per cell, `|U| / sqrt(gamma R T)` (see `mach_numbers`).
+    Mach,
+    /// Kinematic total pressure per cell, m²/s².
+    TotalPressure,
+    /// Vorticity magnitude per cell, 1/s.
+    Vorticity,
+    /// Q-criterion per cell, 1/s².
+    QCriterion,
 }
 
 /// PST-07: where the y+ shown came from.
@@ -275,134 +286,177 @@ pub const NU_UNAVAILABLE: &str = "unavailable: no valid kinematic viscosity (nu 
      <value>;` to constant/transportProperties (OpenFOAM v2406) or \
      constant/physicalProperties (OpenFOAM 11), then click Reload Results.";
 
-/// TOR-05-qfryvEN: computes every derived field from the loaded mesh and raw fields in one
-/// pass each — O(cells + neighbour links) for the cell fields, O(wall faces) for the wall
-/// fields. Runs on the case loader's background thread.
+const NO_U_CELL_VALUES: &str = "unavailable: the final time directory has no per-cell vector \
+     field U. Re-run the solver to completion, then click Reload Results.";
+
+/// The cell-based field `name` when it is stored for at least `n` cells (or uniform).
+fn per_cell<'a>(fields: &'a ResultFields, name: &str, n: usize) -> Option<&'a FieldData> {
+    let data = fields.fields.get(name)?;
+    data.count().is_none_or(|c| c >= n).then_some(data)
+}
+
+/// The velocity at `cell`, `None` when `U` is not a vector field covering it.
+fn velocity_at(fields: &ResultFields, cell: usize) -> Option<[f64; 3]> {
+    match fields.fields.get("U")?.value_at(cell)? {
+        FieldValue::Vector(v) => Some(v),
+        FieldValue::Scalar(_) => None,
+    }
+}
+
+/// Whether `U` is a vector field with a value for each of `n` cells.
+fn has_cell_velocity(fields: &ResultFields, n: usize) -> bool {
+    matches!(
+        per_cell(fields, "U", n),
+        Some(FieldData::Uniform(FieldValue::Vector(_))) | Some(FieldData::Vectors(_))
+    )
+}
+
+/// TOR-05-qfryvEN: computes the wall shear stress and y+ of every wall face from the loaded
+/// mesh and raw fields, O(wall faces). Runs on the case loader's background thread. The cell
+/// fields are computed later, one at a time (`compute_cell_field`, PST-16).
 pub fn compute_derived_fields(
     poly_mesh: &PolyMesh,
     fields: &ResultFields,
     nu: Option<f64>,
-    gas: Option<Result<IdealGas, String>>,
 ) -> DerivedFields {
     let n = poly_mesh.cell_centers.len();
-    let u = fields.vector_values("U", n).ok_or_else(|| {
-        "unavailable: the final time directory has no per-cell vector field U. Re-run the \
-         solver to completion, then click Reload Results."
-            .to_string()
-    });
-    let total_pressure = u.clone().and_then(|u| {
-        let unit = fields.unit("p");
-        if unit != KINEMATIC_PRESSURE_UNIT {
-            return Err(format!(
-                "unavailable: p is in {unit}, not kinematic pressure ({KINEMATIC_PRESSURE_UNIT}); \
-                 total pressure p + ½|U|² is defined here for incompressible (kinematic) \
-                 solvers only, and this case has no density field to convert it. Open a case \
-                 solved with an incompressible solver such as simpleFoam."
-            ));
+    let wall = if !has_cell_velocity(fields, n) {
+        Err(NO_U_CELL_VALUES.to_string())
+    } else {
+        nu.ok_or_else(|| NU_UNAVAILABLE.to_string()).and_then(|nu| {
+            let mut samples = Vec::new();
+            for (patch, faces) in &poly_mesh.wall_faces {
+                for (index_in_patch, wf) in faces.iter().enumerate() {
+                    let u_cell = velocity_at(fields, wf.owner_cell).ok_or_else(|| {
+                        format!(
+                            "unavailable: wall face {index_in_patch} of patch '{patch}' names \
+                                 owner cell {}, which is not in the mesh. Re-mesh the case on the \
+                                 Mesh tab, then click Reload Results.",
+                            wf.owner_cell
+                        )
+                    })?;
+                    let sample = wall_shear_and_y_plus(u_cell, wf, nu).map_err(|e| {
+                        format!(
+                            "unavailable at wall face {index_in_patch} of patch '{patch}': \
+                                 {e}. Re-mesh the case on the Mesh tab, then click Reload Results."
+                        )
+                    })?;
+                    samples.push(WallFaceSample {
+                        patch: patch.clone(),
+                        index_in_patch,
+                        centre: wf.centre,
+                        tau_w: sample.tau_w,
+                        y_plus: sample.y_plus,
+                    });
+                }
+            }
+            Ok(samples)
+        })
+    };
+    DerivedFields {
+        wall,
+        y_plus_method: YPlusMethod::Estimate(
+            "y+ is the laminar estimate from the wall-adjacent velocity".into(),
+        ),
+    }
+}
+
+/// How often (in cells) the per-cell loops look at the cancel flag.
+const CANCEL_CHECK_CELLS: usize = 1 << 16;
+
+/// The `Err` of `compute_cell_field` when `cancel` was set: the caller drops it, shows nothing.
+pub const CELL_FIELD_CANCELLED: &str = "cancelled";
+
+/// PST-16: one per-cell derived field, from the loaded mesh and raw fields. Called when the
+/// user first selects the field, on a background thread; the values are 8 bytes a cell and are
+/// kept for the case's loaded time. Vorticity and Q are formed in one pass over the cells split
+/// over the cores, so the 72-byte velocity gradients are never held for the whole mesh.
+pub fn compute_cell_field(
+    poly_mesh: &PolyMesh,
+    fields: &ResultFields,
+    gas: Option<Result<IdealGas, String>>,
+    field: CellField,
+    cancel: &AtomicBool,
+) -> Result<Vec<f64>, String> {
+    let n = poly_mesh.cell_centers.len();
+    let u = || {
+        fields
+            .vector_values("U", n)
+            .ok_or_else(|| NO_U_CELL_VALUES.to_string())
+    };
+    match field {
+        CellField::Mach => mach_numbers(&u()?, fields, n, gas),
+        CellField::TotalPressure => {
+            let unit = fields.unit("p");
+            if unit != KINEMATIC_PRESSURE_UNIT {
+                return Err(format!(
+                    "unavailable: p is in {unit}, not kinematic pressure \
+                     ({KINEMATIC_PRESSURE_UNIT}); total pressure p + ½|U|² is defined here for \
+                     incompressible (kinematic) solvers only, and this case has no density \
+                     field to convert it. Open a case solved with an incompressible solver such \
+                     as simpleFoam."
+                ));
+            }
+            let u = u()?;
+            let p = fields.scalar_values("p", n).ok_or_else(|| {
+                "unavailable: the final time directory has no per-cell scalar field p. Re-run \
+                 the solver to completion, then click Reload Results."
+                    .to_string()
+            })?;
+            Ok(p.iter()
+                .zip(&u)
+                .map(|(p, u)| total_pressure(*p, *u))
+                .collect())
         }
-        let p = fields.scalar_values("p", n).ok_or_else(|| {
-            "unavailable: the final time directory has no per-cell scalar field p. Re-run the \
-             solver to completion, then click Reload Results."
-                .to_string()
-        })?;
-        Ok(p.iter()
-            .zip(&u)
-            .map(|(p, u)| total_pressure(*p, *u))
-            .collect())
-    });
-    let resolved = resolved_axes(poly_mesh);
-    // One pass over the cells: each velocity gradient gives its vorticity and its Q at once,
-    // so the gradients (72 bytes a cell) are never held for the whole mesh (PST-16). The cells
-    // are split over the cores; the first failing cell in cell order is the one reported.
-    let (vorticity, q_criterion) = match &u {
-        Err(e) => (Err(e.clone()), Err(e.clone())),
-        Ok(u) => {
+        CellField::Vorticity | CellField::QCriterion => {
+            let u = u()?;
+            let resolved = resolved_axes(poly_mesh);
+            let want_q = field == CellField::QCriterion;
             let parts = std::thread::available_parallelism().map_or(1, usize::from);
             let chunk = n.div_ceil(parts).max(1);
             let results: Vec<_> = std::thread::scope(|scope| {
+                let u = &u;
                 let handles: Vec<_> = (0..n)
                     .step_by(chunk)
                     .map(|start| {
                         scope.spawn(move || {
                             let end = (start + chunk).min(n);
-                            let mut vorticity = Vec::with_capacity(end - start);
-                            let mut q = Vec::with_capacity(end - start);
+                            let mut values = Vec::with_capacity(end - start);
                             for cell in start..end {
+                                if cell % CANCEL_CHECK_CELLS == 0 && cancel.load(Ordering::Relaxed)
+                                {
+                                    return Ok(None);
+                                }
                                 let j = velocity_jacobian(cell, poly_mesh, resolved, u)?;
-                                vorticity.push(vorticity_magnitude(j));
-                                q.push(q_criterion(j));
+                                values.push(if want_q {
+                                    q_criterion(j)
+                                } else {
+                                    vorticity_magnitude(j)
+                                });
                             }
-                            Ok::<_, GradientError>((vorticity, q))
+                            Ok::<_, GradientError>(Some(values))
                         })
                     })
                     .collect();
                 handles.into_iter().map(|h| h.join()).collect()
             });
-            let mut vorticity = Vec::with_capacity(n);
-            let mut q = Vec::with_capacity(n);
-            let mut failed = None;
+            let mut values = Vec::with_capacity(n);
             for part in results {
                 match part.unwrap_or_else(|p| std::panic::resume_unwind(p)) {
-                    Ok((v, qs)) => {
-                        vorticity.extend(v);
-                        q.extend(qs);
-                    }
+                    Ok(Some(v)) => values.extend(v),
+                    Ok(None) => return Err(CELL_FIELD_CANCELLED.to_string()),
                     Err(e) => {
-                        failed = Some(format!(
+                        // The first failing cell in cell order is the one reported.
+                        return Err(format!(
                             "unavailable: the velocity gradient could not be formed ({e}). \
                              Re-mesh the case on the Mesh tab, re-run it, then click Reload \
                              Results."
                         ));
-                        break;
                     }
                 }
             }
-            match failed {
-                Some(message) => (Err(message.clone()), Err(message)),
-                None => (Ok(vorticity), Ok(q)),
-            }
+            Ok(values)
         }
-    };
-    let mach = u.clone().and_then(|u| mach_numbers(&u, fields, n, gas));
-    let wall = u.and_then(|u| {
-        let nu = nu.ok_or_else(|| NU_UNAVAILABLE.to_string())?;
-        let mut samples = Vec::new();
-        for (patch, faces) in &poly_mesh.wall_faces {
-            for (index_in_patch, wf) in faces.iter().enumerate() {
-                let u_cell = *u.get(wf.owner_cell).ok_or_else(|| {
-                    format!(
-                        "unavailable: wall face {index_in_patch} of patch '{patch}' names owner \
-                         cell {}, which is not in the mesh. Re-mesh the case on the Mesh tab, \
-                         then click Reload Results.",
-                        wf.owner_cell
-                    )
-                })?;
-                let sample = wall_shear_and_y_plus(u_cell, wf, nu).map_err(|e| {
-                    format!(
-                        "unavailable at wall face {index_in_patch} of patch '{patch}': {e}. \
-                         Re-mesh the case on the Mesh tab, then click Reload Results."
-                    )
-                })?;
-                samples.push(WallFaceSample {
-                    patch: patch.clone(),
-                    index_in_patch,
-                    centre: wf.centre,
-                    tau_w: sample.tau_w,
-                    y_plus: sample.y_plus,
-                });
-            }
-        }
-        Ok(samples)
-    });
-    DerivedFields {
-        mach,
-        total_pressure,
-        vorticity,
-        q_criterion,
-        wall,
-        y_plus_method: YPlusMethod::Estimate(
-            "y+ is the laminar estimate from the wall-adjacent velocity".into(),
-        ),
     }
 }
 

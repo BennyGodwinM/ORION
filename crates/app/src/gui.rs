@@ -896,6 +896,12 @@ struct OrionApp {
     settings_problems: Vec<crate::app_settings::LineProblem>,
     /// Settings > All settings (UIX-27).
     all_settings: crate::screens::all_settings::AllSettingsScreen,
+    /// UIX-25: Settings > Theme, the theme file (`theme.txt` beside `settings.txt`).
+    theme_screen: crate::screens::theme_settings::ThemeScreen,
+    theme_path: Option<PathBuf>,
+    theme_problems: Vec<crate::theme_file::Problem>,
+    theme_import_dialog: ReportPathPicker,
+    theme_export_dialog: ReportPathPicker,
     /// TOR-02-beIdTso / TOR-04-RGQuJRC: the project core count both screens last agreed on.
     project_cores: crate::widgets::core_count::CoreCountField,
     /// Opens a run's solver log in the OS text viewer (Notepad); tests record the path instead.
@@ -1095,6 +1101,17 @@ fn save_cases_csv_dialog(default_name: &str) -> Option<PathBuf> {
 }
 
 /// INT-06: the native Save (or Open) dialog for a case setup text file, filtered to TOML.
+fn theme_file_dialog(default_name: &str, save: bool) -> Option<PathBuf> {
+    let dialog = rfd::FileDialog::new()
+        .add_filter("ORION theme file (text)", &["txt", "theme"])
+        .set_file_name(default_name);
+    if save {
+        dialog.set_title("Export theme").save_file()
+    } else {
+        dialog.set_title("Import theme").pick_file()
+    }
+}
+
 fn setup_file_dialog(default_name: &str, save: bool) -> Option<PathBuf> {
     let dialog = rfd::FileDialog::new()
         .add_filter("ORION case setup (TOML)", &["toml"])
@@ -1253,8 +1270,7 @@ impl OrionApp {
         state_file: Option<StateFile>,
     ) -> Self {
         let mode = Mode::follow_system();
-        cc.egui_ctx
-            .set_visuals(theme::egui_visuals(mode.tokens(), mode));
+        cc.egui_ctx.set_visuals(crate::theme_file::visuals(mode));
         theme::apply_style(&cc.egui_ctx);
 
         Self::from_state_file(
@@ -1287,6 +1303,12 @@ impl OrionApp {
             .and_then(|f| f.path().parent())
             .map(|dir| dir.join(crate::app_settings::SETTINGS_FILE_NAME));
         app.load_settings_file();
+        app.theme_path = app
+            .settings_path
+            .as_ref()
+            .and_then(|p| p.parent())
+            .map(|dir| dir.join(crate::theme_file::THEME_FILE_NAME));
+        app.load_theme_file();
         app.state_saver = file.and_then(|f| match StateSaver::new(f) {
             Ok(saver) => Some(saver),
             Err(err) => {
@@ -1476,6 +1498,11 @@ impl OrionApp {
             settings_path: None,
             settings_problems: Vec::new(),
             all_settings: Default::default(),
+            theme_screen: Default::default(),
+            theme_path: None,
+            theme_problems: Vec::new(),
+            theme_import_dialog: Box::new(|name| theme_file_dialog(name, false)),
+            theme_export_dialog: Box::new(|name| theme_file_dialog(name, true)),
             // The system theme as of startup is the `mode` this is built with (`new` reads
             // Windows); eframe's reports replace it (`note_system_theme`).
             system_seen: mode,
@@ -1812,6 +1839,27 @@ impl OrionApp {
         self.open_project_name.is_some()
             && self.pending_recovery.is_none()
             && self.saved_fingerprint != Some(self.last_fingerprint)
+    }
+
+    /// UIX-12: what the status bar says now.
+    fn status_items(&self) -> crate::status_bar::StatusItems {
+        use crate::status_bar as sb;
+        let length_unit = self.geometry.length_units().map(|u| u.to_string());
+        sb::StatusItems {
+            solver: sb::solver_text(
+                self.run_monitoring.run_status(),
+                self.run_monitoring.latest_iteration(),
+            ),
+            mesh: sb::mesh_text(self.mesh.last_outcome.as_ref()),
+            units: sb::units_text(self.case_setup.wizard.unit_system, length_unit.as_deref()),
+            autosave: sb::autosave_text(
+                self.open_project_name.is_some(),
+                self.pending_recovery.is_some(),
+                self.has_unsaved_changes(),
+                self.autosaved_fingerprint == Some(self.last_fingerprint),
+                self.general.saved.autosave_interval().as_secs(),
+            ),
+        }
     }
 
     /// BAS-02: the state on screen is what the project file now holds.
@@ -3419,7 +3467,7 @@ impl OrionApp {
     fn apply_theme(&mut self, ctx: &egui::Context) {
         let wanted = self.general.saved.theme.mode(self.system_seen);
         if self.applied_mode != Some(wanted) || !visuals_are_ours(ctx, wanted) {
-            ctx.set_visuals(theme::egui_visuals(wanted.tokens(), wanted));
+            ctx.set_visuals(crate::theme_file::visuals(wanted));
             self.mode = wanted;
             self.applied_mode = Some(wanted);
         }
@@ -3571,6 +3619,18 @@ impl OrionApp {
                 });
             });
         }
+        // UIX-12: the status bar: solver state, mesh size, unit system and autosave state.
+        let status = self.status_items();
+        egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for (i, text) in status.all().iter().enumerate() {
+                    if i > 0 {
+                        ui.separator();
+                    }
+                    ui.label(*text);
+                }
+            });
+        });
         egui::TopBottomPanel::top("workflow_bar").show(ctx, |ui| {
             // TOR-01-4yTl4vG: `horizontal_wrapped` lets the workflow tabs and version button
             // drop to a second line at the 1024px minimum width instead of clipping.
@@ -3996,6 +4056,11 @@ impl OrionApp {
         if general_action.open_all_settings {
             self.open_all_settings_screen(general_action.invoker);
         }
+        if general_action.open_theme {
+            self.open_theme_screen(general_action.invoker);
+        }
+        let theme_action = self.theme_screen.render(ctx);
+        self.handle_theme_action(theme_action, ctx);
         self.sync_general_into_settings();
         let all_settings_action = self.all_settings.render(ctx);
         if let Some(values) = all_settings_action.saved {
@@ -4200,8 +4265,8 @@ fn mode_from_theme(theme: eframe::Theme) -> Mode {
 /// colour is ours, or it is not).
 fn visuals_are_ours(ctx: &egui::Context, mode: Mode) -> bool {
     let visuals = ctx.style().visuals.clone();
-    visuals.panel_fill == theme::color32(mode.tokens().fill)
-        && visuals.error_fg_color == theme::color32(mode.tokens().error)
+    let ours = crate::theme_file::visuals(mode);
+    visuals.panel_fill == ours.panel_fill && visuals.error_fg_color == ours.error_fg_color
 }
 
 /// Issue #123: egui lets a press within `interact_radius` (5 points) of a small click-and-drag
@@ -4355,6 +4420,7 @@ impl eframe::App for OrionApp {
         self.general.filter_modal_input(raw_input);
         self.shortcuts.filter_modal_input(raw_input);
         self.all_settings.filter_modal_input(raw_input);
+        self.theme_screen.filter_modal_input(raw_input);
         self.setup_guide.filter_modal_input(raw_input);
     }
 
@@ -8024,6 +8090,178 @@ impl OrionApp {
             .apply_view_settings(map, mode, v.get(s::CONTOUR_LEVELS));
     }
 
+    /// UIX-25: reads `theme.txt` (missing: the built-in colours stay) and uses it. A file with a
+    /// problem is not used; its problems are kept for Settings > Theme and logged by line.
+    fn load_theme_file(&mut self) {
+        self.theme_problems.clear();
+        let Some(path) = self.theme_path.clone() else {
+            return;
+        };
+        match std::fs::read(&path) {
+            Ok(bytes) => match crate::theme_file::parse(&bytes) {
+                Ok(file) => crate::theme_file::activate(Some(file)),
+                Err(problems) => {
+                    for p in &problems {
+                        tracing::warn!("theme.txt: {p} The built-in colours are used.");
+                    }
+                    self.theme_problems = problems;
+                    crate::theme_file::activate(None);
+                }
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                crate::theme_file::activate(None);
+            }
+            Err(e) => {
+                tracing::warn!("theme.txt could not be read ({e}); using the built-in colours")
+            }
+        }
+        // The colours are set again on the next frame.
+        self.applied_mode = None;
+    }
+
+    /// UIX-25: the theme text the screen opens on: the file's tokens in force.
+    fn theme_text(&self) -> String {
+        crate::theme_file::active_file()
+            .unwrap_or_default()
+            .to_text()
+    }
+
+    /// UIX-25: opens Settings > Theme on the theme in force.
+    fn open_theme_screen(&mut self, invoker: Option<egui::Id>) {
+        let text = self.theme_text();
+        self.theme_screen.open_screen(text, invoker);
+        if !self.theme_problems.is_empty() {
+            let problems = self.theme_problems.clone();
+            self.theme_screen.refuse(problems);
+            self.theme_screen.notice = Some(
+                "theme.txt could not be used, so the built-in colours are in force.".to_string(),
+            );
+        }
+    }
+
+    /// UIX-25: uses `file` now: the colours change on the next frame with no restart, and
+    /// `theme.txt` keeps the theme for the next start (none for the built-in colours).
+    fn use_theme(&mut self, file: Option<crate::theme_file::ThemeFile>, ctx: &egui::Context) {
+        crate::theme_file::activate(file.clone());
+        self.theme_problems.clear();
+        ctx.set_visuals(crate::theme_file::visuals(self.mode));
+        self.applied_mode = Some(self.mode);
+        ctx.request_repaint();
+        let Some(path) = self.theme_path.clone() else {
+            return;
+        };
+        let result = match &file {
+            Some(f) => {
+                if let Some(dir) = path.parent() {
+                    let _ = std::fs::create_dir_all(dir);
+                }
+                project_store::atomic_write::atomic_write(&path, f.to_text().as_bytes())
+                    .map_err(|e| e.to_string())
+            }
+            None => match std::fs::remove_file(&path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+                _ => Ok(()),
+            },
+        };
+        if let Err(e) = result {
+            tracing::warn!("theme.txt could not be written ({e})");
+            self.theme_screen.notice = Some(
+                "The theme applies now, but theme.txt could not be written, so it will be lost \
+                 when ORION closes. Check that the ORION app-data folder is writable, then Apply \
+                 again."
+                    .to_string(),
+            );
+        }
+    }
+
+    fn handle_theme_action(
+        &mut self,
+        action: crate::screens::theme_settings::ThemeAction,
+        ctx: &egui::Context,
+    ) {
+        if let Some(text) = action.apply {
+            match crate::theme_file::parse(text.as_bytes()) {
+                Ok(file) => {
+                    self.use_theme(Some(file), ctx);
+                    if self.theme_screen.notice.is_none() {
+                        self.theme_screen.notice = Some("Theme applied.".to_string());
+                    }
+                }
+                Err(problems) => self.theme_screen.refuse(problems),
+            }
+        }
+        if action.import {
+            if let Some(path) = (self.theme_import_dialog)("orion-theme.txt") {
+                self.import_theme(&path, ctx);
+            }
+        }
+        if action.export {
+            if let Some(path) = (self.theme_export_dialog)("orion-theme.txt") {
+                self.export_theme(&path);
+            }
+        }
+        if action.reset {
+            self.use_theme(None, ctx);
+            let text = self.theme_text();
+            self.theme_screen
+                .show(text, "The built-in colours are in force.");
+        }
+    }
+
+    /// UIX-25: imports the theme file at `path` and uses it. A file with a problem changes
+    /// nothing; its problems (with line numbers) show on the screen.
+    fn import_theme(&mut self, path: &Path, ctx: &egui::Context) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "the file".into());
+        let bytes = match std::fs::read(path) {
+            Ok(b) => b,
+            Err(e) => {
+                self.theme_screen.notice = Some(format!(
+                    "Could not read '{name}' ({}). Check that the file exists and that you may \
+                     read it, then import it again.",
+                    e.kind()
+                ));
+                return;
+            }
+        };
+        match crate::theme_file::parse(&bytes) {
+            Ok(file) => {
+                self.use_theme(Some(file), ctx);
+                let text = self.theme_text();
+                self.theme_screen
+                    .show(text, &format!("Imported the theme in '{name}'."));
+            }
+            Err(problems) => {
+                self.theme_screen.refuse(problems);
+                self.theme_screen.notice =
+                    Some(format!("'{name}' was not imported: nothing was changed."));
+            }
+        }
+    }
+
+    /// UIX-25: writes the theme in force (every token) to `path`.
+    fn export_theme(&mut self, path: &Path) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "the file".into());
+        let text = self.theme_text();
+        self.theme_screen.notice = Some(
+            match project_store::atomic_write::atomic_write(path, text.as_bytes()) {
+                Ok(()) => format!("Exported the theme to '{name}'."),
+                Err(e) => {
+                    tracing::warn!("the theme could not be exported ({e})");
+                    format!(
+                        "Could not write '{name}'. Choose a folder you may write to, then \
+                         export again."
+                    )
+                }
+            },
+        );
+    }
+
     /// UIX-27: opens Settings > All settings on what `settings.txt` holds now.
     fn open_all_settings_screen(&mut self, invoker: Option<egui::Id>) {
         if self.settings_path.is_some() {
@@ -8047,6 +8285,7 @@ impl OrionApp {
             C::Redo => self.do_redo(),
             C::Shortcuts => self.open_shortcuts_screen(None),
             C::AllSettings => self.open_all_settings_screen(None),
+            C::Theme => self.open_theme_screen(None),
             C::ExportCase => self.export_case_command(),
             C::ExportReport => self.export_report_command(),
             C::Settings => self.openfoam.open_screen(None),

@@ -109,6 +109,17 @@ impl CompactFaces {
     /// Faces from the offsets and labels of OpenFOAM's `faceCompactList`. `None` when they do
     /// not describe a list of faces (offsets that do not start at 0, run backwards, or end
     /// elsewhere than at the label count).
+    pub fn from_offsets_and_labels(offsets: Vec<u32>, labels: Vec<u32>) -> Option<Self> {
+        if offsets.first() != Some(&0)
+            || offsets.last().map(|o| *o as usize) != Some(labels.len())
+            || offsets.windows(2).any(|w| w[0] > w[1])
+        {
+            return None;
+        }
+        Some(Self { offsets, labels })
+    }
+
+    /// As `from_compact_parts`, with the offsets already 32-bit (no copy of them).
     pub fn from_compact_parts(offsets: &[usize], labels: Vec<u32>) -> Option<Self> {
         if offsets.first() != Some(&0)
             || offsets.last() != Some(&labels.len())
