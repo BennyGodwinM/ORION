@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- FAA-04 (Passing): `Export validation and analysis report…` on the credibility record writes a
+  Markdown report (`numerical_trust::faa_report`) with the four parts of AC 20-146A: the model,
+  the validation tests against the acceptance criteria (a run that cites no validation
+  reference says so), the limits of the model, and the settled CL, CD and Cm with their
+  combined numerical uncertainty (NUM-09: mesh part from the covering study, iteration part from
+  the history, each part named). It also goes into the evidence package and its coefficient
+  lines are the same as the V&V report's. A run with no compliance link says so.
 - MIL-06 (In progress), FAA-01 (Passing), FAA-08 (In progress): the credibility record panel
   exports an evidence package folder (`Export evidence package…`): `case/` (the clean case
   export with mesh and geometry surfaces), `change-history/`, `logs/`, `credibility/` (the record
