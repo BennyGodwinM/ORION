@@ -14,6 +14,22 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   run, Guards and warnings, Run limits, Convergence) with a search box that finds an option by
   name (12 options listed in `options.csv`). Other panels (Geometry, Post-Processing, Settings,
   Study) are still to be grouped; no Run & Monitor option is advanced yet.
+- MIL-06 (In progress), FAA-01 (Passing), FAA-08 (In progress): the credibility record panel
+  exports an evidence package folder (`Export evidence package…`): `case/` (the clean case
+  export with mesh and geometry surfaces), `change-history/`, `logs/`, `credibility/` (the record
+  with the compliance claim, and the V&V report), `README.txt` describing each file and its open
+  format, and `manifest.json` with the SHA-256 and size of every file and the case-input hash.
+  `orion import-evidence <package> <dest>` checks every hash and writes the case, ready for
+  `./Allrun`; a changed, missing or unlisted file stops the import and is named. The second-
+  machine rerun of MIL-06 and a ParaView reading for FAA-08 are not done yet.
+- PHY-29 / PHY-30 / PHY-32 checked on the real solver (OpenFOAM v2406). Two opt-in tests drive
+  the GUI's own study functions: `real_study_phy29` meshes a box wing with a hinged flap at
+  0, 5, 10, 15 and 20 degrees with snappyHexMesh (settings identical byte for byte, each case
+  folder records its angle, the flap's lowest point falls 0.026 to 0.097 m as the hinge
+  geometry says); `real_study_phy32` runs a 24-case study (4 Mach x 2 altitudes x 3 sideslip
+  angles, one shared mesh, two cases at once through the run queue) and checks the results
+  table, the CSV export and 144 plotted points against each case's own `coefficient.dat`
+  text. PHY-29 and PHY-32 are now Passing.
 - MON-23: Run & Monitor has a Monitoring layouts section. Save layout stores the views as they
   are (residual fields cleared from the plot, initial or final residuals, the probe field, the
   criterion typed for each plotted value) under a name; Load layout shows them again, for a new

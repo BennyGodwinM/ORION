@@ -1,7 +1,9 @@
 //! PST-14: the charts the PDF report carries after its text: the run's initial residuals by
-//! iteration (logarithmic) and, when the case has probe output, each probe's pressure.
+//! iteration (logarithmic), the force coefficients when the case has them and, when the case
+//! has probe output, each probe's pressure.
 
 use post_processing::pdf_chart::{Chart, ChartSeries};
+use run_control::force_coeffs::ForceCoeffSample;
 use run_control::history::RunRecord;
 use std::path::Path;
 
@@ -22,8 +24,52 @@ pub fn report_charts(case_dir: &Path, record: Option<&RunRecord>) -> Vec<Chart> 
                 .collect(),
         });
     }
+    charts.extend(force_coefficient_charts(case_dir));
     if let Some(chart) = probe_chart(case_dir) {
         charts.push(chart);
+    }
+    charts
+}
+
+/// The case's force coefficients against iteration (or time): lift and moment on one chart, drag
+/// on its own (its value is usually a tenth or less of the lift, which would flatten it).
+fn force_coefficient_charts(case_dir: &Path) -> Vec<Chart> {
+    let Some(samples) = run_control::force_coeffs::find_force_coeffs_file(case_dir)
+        .and_then(|file| run_control::force_coeffs::read_force_coeffs_samples(&file))
+    else {
+        return Vec::new();
+    };
+    force_charts_from(&samples)
+}
+
+/// The chart(s) for `samples`; empty when there are none.
+pub fn force_charts_from(samples: &[ForceCoeffSample]) -> Vec<Chart> {
+    let series = |name: &str, value: fn(&ForceCoeffSample) -> f64| ChartSeries {
+        name: name.into(),
+        points: samples
+            .iter()
+            .map(|s| [s.time, value(s)])
+            .filter(|p| p[0].is_finite() && p[1].is_finite())
+            .collect(),
+    };
+    let chart = |title: &str, y_label: &str, series: Vec<ChartSeries>| Chart {
+        title: title.into(),
+        x_label: "Time or iteration".into(),
+        y_label: y_label.into(),
+        log_y: false,
+        series,
+    };
+    let lift = series("Cl", |s| s.cl);
+    let moment = series("Cm", |s| s.cm);
+    let drag = series("Cd", |s| s.cd);
+    let mut charts = Vec::new();
+    if !lift.points.is_empty() {
+        charts.push(chart(
+            "Lift and moment coefficients",
+            "Coefficient",
+            vec![lift, moment],
+        ));
+        charts.push(chart("Drag coefficient", "Cd", vec![drag]));
     }
     charts
 }
@@ -95,6 +141,49 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    #[test]
+    fn force_samples_make_a_lift_and_a_drag_chart() {
+        let samples = [
+            ForceCoeffSample {
+                iteration: 1,
+                time: 1.0,
+                cl: 0.5,
+                cd: 0.05,
+                cm: -0.1,
+            },
+            ForceCoeffSample {
+                iteration: 2,
+                time: 2.0,
+                cl: 0.6,
+                cd: f64::NAN,
+                cm: -0.2,
+            },
+        ];
+        let charts = force_charts_from(&samples);
+        assert_eq!(charts.len(), 2);
+        assert_eq!(charts[0].series.len(), 2);
+        assert_eq!(charts[0].series[0].points, vec![[1.0, 0.5], [2.0, 0.6]]);
+        // The NaN drag row is not drawn.
+        assert_eq!(charts[1].series[0].points, vec![[1.0, 0.05]]);
+        assert!(force_charts_from(&[]).is_empty());
+    }
+
+    #[test]
+    fn a_case_with_a_force_coefficient_file_gets_the_charts() {
+        let dir = std::env::temp_dir().join(format!("orion_rc_force_{}", std::process::id()));
+        let set = dir.join("postProcessing/forceCoeffs1/0");
+        std::fs::create_dir_all(&set).unwrap();
+        std::fs::write(
+            set.join("forceCoeffs.dat"),
+            "# Time Cm Cd Cl Cl(f) Cl(r)\n1 0.1 0.02 0.5 0.25 0.25\n2 0.1 0.03 0.6 0.3 0.3\n",
+        )
+        .unwrap();
+        let charts = report_charts(&dir, None);
+        assert_eq!(charts.len(), 2);
+        assert_eq!(charts[1].series[0].points, vec![[1.0, 0.02], [2.0, 0.03]]);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     /// Opt-in (`ORION_REAL_CASE=<case with log.simpleFoam>`): the charts of a real pitzDaily run
     /// as a PDF at `/tmp/real-report-charts.pdf`, to be looked at.
     #[test]
@@ -121,7 +210,7 @@ mod tests {
             inputs: None,
         };
         let charts = report_charts(&case, Some(&record));
-        assert_eq!(charts.len(), 2, "residual and probe charts");
+        assert!(charts.len() >= 2, "residual and probe charts");
         assert!(charts[0].series.len() >= 4, "Ux, Uy, p, k, epsilon");
         let pdf = post_processing::pdf::report_pdf("ORION report: real", "Real run\n", &charts);
         std::fs::write("/tmp/real-report-charts.pdf", pdf).unwrap();

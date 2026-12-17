@@ -4,6 +4,7 @@ pub mod case_snapshots;
 pub mod cell_query;
 pub mod cli;
 pub mod command_palette;
+pub mod evidence_package;
 pub mod gui;
 pub mod history_actions;
 pub mod history_requests;

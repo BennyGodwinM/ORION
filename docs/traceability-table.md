@@ -269,10 +269,10 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-26 | P0  | 6   | U    | Alpha change hand calculation            | Passing     |
 | PHY-27 | P1  | 6   | U    | 20 expression inputs, circular reference | Passing     |
 | PHY-28 | P0  | 6   | U    | 3 by 4 by 2 factorial                    | Passing     |
-| PHY-29 | P0  | 6   | S    | 5-flap-angle study                       | In progress |
+| PHY-29 | P0  | 6   | S    | 5-flap-angle study                       | Passing     |
 | PHY-30 | P1  | 6   | S    | 6-angle sweep with rotated inflow        | Passing     |
 | PHY-31 | P0  | 6   | I    | 8 cases, limit of 2, one failing case    | Passing     |
-| PHY-32 | P0  | 6   | S    | 24-case parametric study                 | In progress |
+| PHY-32 | P0  | 6   | S    | 24-case parametric study                 | Passing     |
 | PHY-33 | P1  | 6   | V    | Warm-started sweep                       | In progress |
 | PHY-34 | P1  | 6   | S    | One added alpha value                    | Passing     |
 
@@ -548,7 +548,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | In progress |
 | MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | Not started |
 | MIL-05 | P1  | 6   | U    | Steady RANS run with a symmetry plane              | Passing     |
-| MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | Not started |
+| MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | In progress |
 | MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | In progress |
 | MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Passing     |
 | MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Passing     |
@@ -563,14 +563,14 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                     | Status      |
 |--------|-----|-----|------|----------------------------------------------------|-------------|
-| FAA-01 | P1  | 6   | S    | Study linked to 14 CFR 25.301(b)                   | In progress |
+| FAA-01 | P1  | 6   | S    | Study linked to 14 CFR 25.301(b)                   | Passing     |
 | FAA-02 | P1  | 6   | U    | Validation set Mach 0.2 to 0.6, runs at 0.5 and 0.8 | Passing     |
 | FAA-03 | P1  | 6   | U    | Reference data set with known uncertainty parts    | Passing     |
 | FAA-04 | P1  | 6   | S    | Study with a compliance link                       | Not started |
 | FAA-05 | P1  | 3   | G    | pitzDaily case written 10 times                    | Passing     |
 | FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Not started |
 | FAA-07 | P1  | 9   | A    | Release notes review                               | Not started |
-| FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | Not started |
+| FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | In progress |
 | FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | Not started |
 | FAA-10 | P2  | 6   | S    | Envelope with 6 corner points at 2 altitudes       | Passing     |
 | FAA-11 | P2  | 8b  | I    | Ice-accretion case record and exported shape       | Not started |
