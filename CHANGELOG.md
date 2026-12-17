@@ -10,6 +10,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- PHY-29 / PHY-30 / PHY-32 checked on the real solver (OpenFOAM v2406). Two opt-in tests drive
+  the GUI's own study functions: `real_study_phy29` meshes a box wing with a hinged flap at
+  0, 5, 10, 15 and 20 degrees with snappyHexMesh (settings identical byte for byte, each case
+  folder records its angle, the flap's lowest point falls 0.026 to 0.097 m as the hinge
+  geometry says); `real_study_phy32` runs a 24-case study (4 Mach x 2 altitudes x 3 sideslip
+  angles, one shared mesh, two cases at once through the run queue) and checks the results
+  table, the CSV export and 144 plotted points against each case's own `coefficient.dat`
+  text. PHY-29 and PHY-32 are now Passing.
 - MON-23: Run & Monitor has a Monitoring layouts section. Save layout stores the views as they
   are (residual fields cleared from the plot, initial or final residuals, the probe field, the
   criterion typed for each plotted value) under a name; Load layout shows them again, for a new
