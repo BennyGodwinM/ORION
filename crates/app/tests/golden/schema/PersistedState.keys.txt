@@ -5,6 +5,7 @@ compact_toolbar: bool
 general: object
 general.autosave_seconds: integer
 general.default_unit: string
+general.notification_sound: bool
 general.theme: string
 hidden_residuals: array
 hidden_residuals[]: string

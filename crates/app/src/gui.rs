@@ -10,6 +10,7 @@
 
 use crate::project_state::{run_history_file_name, ProjectState, Screens, ScreensMut};
 use crate::recent_projects::{RecentAction, RecentProjects};
+use crate::run_notification::RunNotice;
 use crate::screens::case_setup_wizard::CaseSetupWizard;
 use crate::screens::general_settings::{GeneralSettings, GeneralSettingsScreen};
 use crate::screens::geometry_workspace::{
@@ -599,6 +600,7 @@ impl OrionApp {
                 "running with the test execution backend: no OpenFOAM process is started"
             );
             self.solver_backend = Box::new(|_| Box::new(stub_solver_backend()));
+            self.notifier = std::sync::Arc::new(crate::run_notification::NullNotifier);
             self.mesh_backend = Box::new(|_| {
                 Box::new(
                     stub_backend::StubBackend::new()
@@ -861,6 +863,8 @@ struct OrionApp {
     /// Makes the backend each solver run is driven through — the real WSL2 bridge; tests
     /// substitute the stub backend here and drive the very same screen code.
     solver_backend: SolverBackendFactory,
+    /// RUN-16: raises the notification a run's end calls for (tests substitute a recorder).
+    notifier: std::sync::Arc<dyn crate::run_notification::RunNotifier>,
     /// TOR-02-beIdTso: makes the backend each mesh run is driven through — the real WSL2
     /// bridge; tests substitute the stub backend here and drive the very same screen code.
     mesh_backend: SolverBackendFactory,
@@ -1380,6 +1384,7 @@ impl OrionApp {
             solver_backend: Box::new(|installation| {
                 Box::new(wsl2_bridge::Wsl2Bridge::for_installation(installation))
             }),
+            notifier: crate::run_notification::default_notifier(),
             mesh_backend: Box::new(|installation| {
                 Box::new(wsl2_bridge::Wsl2Bridge::for_installation(installation))
             }),
@@ -5654,7 +5659,20 @@ impl OrionApp {
         if !self.run_monitoring.is_running() {
             return;
         }
-        if self.run_monitoring.poll() == RunMonitoringEvent::Converged {
+        let event = self.run_monitoring.poll();
+        // RUN-16: one notification for each way a run can end.
+        let notice = match event {
+            RunMonitoringEvent::Converged => Some(RunNotice::Converged),
+            RunMonitoringEvent::Finished => Some(RunNotice::Finished),
+            RunMonitoringEvent::Failed => Some(RunNotice::Failed),
+            RunMonitoringEvent::None => None,
+        };
+        if let Some(notice) = notice {
+            let (_, project) = self.project_dir_and_name();
+            self.notifier
+                .notify(notice, &project, self.general.saved.notification_sound);
+        }
+        if event == RunMonitoringEvent::Converged {
             self.open_post_processing_after_convergence();
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
