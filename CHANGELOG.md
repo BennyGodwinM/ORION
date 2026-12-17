@@ -17,6 +17,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- FAA-05: an opt-in test (`crates/case-writer/tests/real_faa05_pitzdaily.rs`) writes a real
+  blockMesh'd OpenFOAM v2406 pitzDaily case through ORION's case writer ten times; all ten
+  trees are byte-identical (same SHA-256 hashes). Running `simpleFoam` on two of them gives
+  byte-identical force coefficients (Cd 3.471357000501e-02 at iteration 1000) and fields. Not yet
+  run on OpenFOAM 11 or on Windows/WSL2.
 - PST-14: File > Export Report… now offers PDF first (a name ending in .pdf writes a PDF; .txt
   still writes the text report). The report gains four sections read from the case files and
   the run's record: Setup (solver, time controls, turbulence model), Mesh statistics (cells,
