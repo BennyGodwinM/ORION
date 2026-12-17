@@ -126,6 +126,19 @@ pub enum Command {
         /// The new folder to write the clean copy to.
         dest: std::path::PathBuf,
     },
+    /// MIL-06: read an evidence package (a folder exported from the credibility record), check
+    /// the SHA-256 of every file against its manifest, and write its case to DEST, ready to run
+    /// again with ./Allrun.
+    ///
+    /// DEST must not exist yet or be an empty folder. Nothing is written when a hash does not
+    /// match (stderr names each file). stdout gets the one-line outcome; exit code 0 on success,
+    /// 1 when the package is damaged or DEST cannot be written, 2 for an invalid invocation.
+    ImportEvidence {
+        /// The evidence package folder.
+        package: std::path::PathBuf,
+        /// The new folder to write the case to.
+        dest: std::path::PathBuf,
+    },
     /// ORN-C-005: export the CFD drag polar of a set of finished cases (one per angle of attack)
     /// for AVIDES — `polar.csv`, `polar.json` (schema `orion-polar` 1.0) and `aero_cfd.toml`,
     /// the `[aero_cfd]` table AVIDES sizes with. Format: docs/contracts/polar-format.md.
@@ -634,6 +647,26 @@ pub fn export_case(case: &std::path::Path, dest: &std::path::Path) -> i32 {
         }
         Err(e) => {
             tracing::error!("export-case: {e}");
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// MIL-06: `orion import-evidence <PACKAGE> <DEST>`. Returns the exit code.
+pub fn import_evidence(package: &std::path::Path, dest: &std::path::Path) -> i32 {
+    match crate::evidence_package::import_package(package, dest) {
+        Ok(report) => {
+            let name = dest
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned()) // path-ok: the folder name only
+                .unwrap_or_default();
+            tracing::info!("import-evidence: {} files verified", report.files_verified);
+            println!("{}", report.summary(&name));
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            tracing::error!("import-evidence: {e}");
             eprintln!("Error: {e}");
             EXIT_OPERATIONAL_FAILURE
         }

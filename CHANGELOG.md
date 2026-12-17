@@ -10,6 +10,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MIL-06 (In progress), FAA-01 (Passing), FAA-08 (In progress): the credibility record panel
+  exports an evidence package folder (`Export evidence package…`): `case/` (the clean case
+  export with mesh and geometry surfaces), `change-history/`, `logs/`, `credibility/` (the record
+  with the compliance claim, and the V&V report), `README.txt` describing each file and its open
+  format, and `manifest.json` with the SHA-256 and size of every file and the case-input hash.
+  `orion import-evidence <package> <dest>` checks every hash and writes the case, ready for
+  `./Allrun`; a changed, missing or unlisted file stops the import and is named. The second-
+  machine rerun of MIL-06 and a ParaView reading for FAA-08 are not done yet.
 - PHY-29 / PHY-30 / PHY-32 checked on the real solver (OpenFOAM v2406). Two opt-in tests drive
   the GUI's own study functions: `real_study_phy29` meshes a box wing with a hinged flap at
   0, 5, 10, 15 and 20 degrees with snappyHexMesh (settings identical byte for byte, each case
