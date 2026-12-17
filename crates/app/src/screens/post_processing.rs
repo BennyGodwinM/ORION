@@ -55,6 +55,10 @@ pub use volume::{
 };
 
 /// TOR-05-QgkX7gX: the Empty state's text and its link to Run & Monitoring (S-04).
+/// MON-20: low quality keeps one cell in this many (25 percent).
+pub const LOW_QUALITY_STRIDE: usize = 4;
+/// MON-20: the live view's low-quality checkbox.
+pub const LOW_QUALITY_LABEL: &str = "Low-quality view (at most 25 percent of the cells)";
 pub const EMPTY_TEXT: &str = "No converged run to inspect yet.";
 pub const GO_TO_RUN_LINK: &str = "Go to Run & Monitor";
 pub const LOADING_TEXT: &str = "Loading fields…";
@@ -1000,6 +1004,9 @@ pub struct PostProcessing {
     pub view_refreshes: usize,
     /// The viewport needs the (re)coloured mesh surface (`take_mesh_update`).
     mesh_dirty: bool,
+    /// MON-20: low-quality view: the surface and cut plane use at most a quarter of the cells,
+    /// and the iso-surface, volume and streamline views are off.
+    pub low_quality: bool,
     /// Where the viewport was drawn on the last frame.
     pub viewport_rect: Option<egui::Rect>,
     /// TOR-05-7Bqk6Wh: the last export's outcome — a success line, or a failure banner.
@@ -1117,6 +1124,7 @@ impl Default for PostProcessing {
             view: ViewCache::default(),
             view_refreshes: 0,
             mesh_dirty: false,
+            low_quality: false,
             viewport_rect: None,
             report_status: None,
             report_banner: None,
@@ -1899,6 +1907,49 @@ impl PostProcessing {
         }
     }
 
+    /// MON-20: whether the view draws cell `cell`: always at full quality; in low quality every
+    /// fourth cell (so at most 25 percent), except a case of fewer than four cells.
+    fn view_keeps_cell(&self, cell: usize) -> bool {
+        !self.low_quality
+            || self.cell_count() < LOW_QUALITY_STRIDE
+            || cell % LOW_QUALITY_STRIDE == LOW_QUALITY_STRIDE - 1
+    }
+
+    /// MON-20: how many cells the view uses of how many the case has.
+    pub fn view_cells(&self) -> (usize, usize) {
+        let total = self.cell_count();
+        if !self.low_quality || total < LOW_QUALITY_STRIDE {
+            (total, total)
+        } else {
+            (total / LOW_QUALITY_STRIDE, total)
+        }
+    }
+
+    /// MON-20: switches low-quality view on or off and rebuilds what is drawn.
+    pub fn set_low_quality(&mut self, on: bool) {
+        if self.low_quality != on {
+            self.low_quality = on;
+            self.mesh_dirty = true;
+            self.refresh_view();
+        }
+    }
+
+    /// MON-20: the line that says what low quality is using (shown only while it is on).
+    pub fn low_quality_line(&self) -> Option<String> {
+        self.low_quality.then(|| {
+            let (used, total) = self.view_cells();
+            let percent = if total == 0 {
+                0.0
+            } else {
+                100.0 * used as f64 / total as f64
+            };
+            format!(
+                "Low quality: the view uses {used} of {total} cells ({percent:.0} percent). \
+                 Iso-surfaces, the volume view and streamlines are off."
+            )
+        })
+    }
+
     pub fn cell_count(&self) -> usize {
         self.poly_mesh
             .as_ref()
@@ -2058,6 +2109,7 @@ impl PostProcessing {
             .boundary_faces
             .iter()
             .filter(|_| iso.is_none() && !streamlines_shown && !self.volume_shown())
+            .filter(|face| self.view_keeps_cell(face.owner_cell))
         {
             if let Some(plane) = clip {
                 let n = face.vertices.len().max(1) as f64;
@@ -2091,7 +2143,11 @@ impl PostProcessing {
         let mut vertices: Vec<[f32; 3]> = vertices;
         // MON-15: the slice's polygons, fanned into triangles, coloured by their cell's value.
         if let Some(Ok(slice)) = &self.slice {
-            for polygon in &slice.polygons {
+            for polygon in slice
+                .polygons
+                .iter()
+                .filter(|p| self.view_keeps_cell(p.cell))
+            {
                 let value = *values.get(polygon.cell)?;
                 let t = if span > 0.0 {
                     ((value - min) / span) as f32
@@ -3292,7 +3348,7 @@ impl PostProcessing {
 
     /// PST-03: (re)computes the iso-surface when its field, level, time or mesh changed.
     fn recompute_iso(&mut self) {
-        if !self.show_iso_surface {
+        if !self.show_iso_surface || self.low_quality {
             if self.iso.is_some() || self.iso_key.is_some() {
                 self.iso = None;
                 self.iso_key = None;
@@ -3492,7 +3548,7 @@ impl PostProcessing {
 
     /// PST-03: (re)computes the streamlines when their field, seeds, time or mesh changed.
     fn recompute_streamlines(&mut self) {
-        if !self.show_streamlines {
+        if !self.show_streamlines || self.low_quality {
             if self.streamlines.is_some() || self.streamline_key.is_some() {
                 self.streamlines = None;
                 self.streamline_key = None;
@@ -6693,6 +6749,63 @@ mod tests {
 
     /// MON-19: the live view offers iso-surfaces and streamlines; an iso-surface of a set
     /// pressure value touches only cells whose point values cross that value.
+    /// MON-20: low quality draws at most a quarter of the cells (exactly the count the line
+    /// states), turns the heavy views off, and full quality comes back unchanged.
+    #[test]
+    fn test_mon_20_low_quality_uses_at_most_a_quarter_of_the_cells() {
+        let case_dir = live_case("mon20-low", "500");
+        let mut view = LiveFieldView::default();
+        let t0 = Instant::now();
+        live_frame(&mut view, &case_dir, t0);
+        live_frame(&mut view, &case_dir, t0 + Duration::from_secs(1));
+        let screen = &mut view.screen;
+        screen.show_iso_surface = true;
+        screen.iso_field = "p".to_string();
+        screen.iso_level_text = "100.8".to_string();
+        screen.refresh_view();
+        assert!(
+            screen.iso.is_some(),
+            "the iso-surface is on at full quality"
+        );
+        let total = screen.cell_count();
+        assert!(total >= 8, "the fixture has {total} cells");
+        assert_eq!(screen.view_cells(), (total, total));
+        assert!(screen.low_quality_line().is_none());
+        screen.set_low_quality(false);
+        let (full_mesh, _) = {
+            screen.mesh_dirty = true;
+            screen.take_mesh_update().expect("a mesh")
+        };
+
+        screen.set_low_quality(true);
+        assert!(screen.iso.is_none(), "iso-surfaces are off in low quality");
+        let (used, of) = screen.view_cells();
+        assert_eq!(of, total);
+        assert!(used * 4 <= total && used > 0, "{used} of {total}");
+        let kept = (0..total).filter(|c| screen.view_keeps_cell(*c)).count();
+        assert_eq!(kept, used, "the cells drawn are the cells counted");
+        let line = screen.low_quality_line().expect("the low-quality line");
+        assert!(line.contains(&format!("{used} of {total} cells")), "{line}");
+        let (low_mesh, colors) = screen.take_mesh_update().expect("the mesh is rebuilt");
+        assert!(low_mesh.triangles.len() < full_mesh.triangles.len());
+        assert_eq!(colors.len(), low_mesh.triangles.len());
+        // Only boundary faces of kept cells are drawn.
+        let mesh = screen.poly_mesh.as_ref().unwrap();
+        let expected: usize = mesh
+            .boundary_faces
+            .iter()
+            .filter(|f| f.owner_cell % LOW_QUALITY_STRIDE == LOW_QUALITY_STRIDE - 1)
+            .map(|f| f.vertices.len() - 2)
+            .sum();
+        assert_eq!(low_mesh.triangles.len(), expected);
+
+        screen.set_low_quality(false);
+        let (again, _) = screen.take_mesh_update().expect("rebuilt at full quality");
+        assert_eq!(again.triangles.len(), full_mesh.triangles.len());
+        assert!(screen.iso.is_some(), "the iso-surface returns");
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
     #[test]
     fn test_mon_19_live_view_iso_surface_touches_only_cells_that_cross_the_value() {
         let case_dir = live_case("mon19-iso", "500");
