@@ -1046,6 +1046,14 @@ impl RunMonitoring {
             .and_then(|s| s.converged_criterion_name.clone())
     }
 
+    /// UIX-12: the iteration of the newest residual sample of the current (or last) run.
+    pub fn latest_iteration(&self) -> Option<u64> {
+        self.session
+            .as_ref()
+            .and_then(|s| s.samples().last())
+            .map(|s| u64::from(s.iteration))
+    }
+
     /// The current (or last) run's status, if a run has started this session.
     pub fn run_status(&self) -> Option<RunStatus> {
         self.session.as_ref().map(|s| s.status)

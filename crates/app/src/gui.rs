@@ -1838,6 +1838,27 @@ impl OrionApp {
             && self.saved_fingerprint != Some(self.last_fingerprint)
     }
 
+    /// UIX-12: what the status bar says now.
+    fn status_items(&self) -> crate::status_bar::StatusItems {
+        use crate::status_bar as sb;
+        let length_unit = self.geometry.length_units().map(|u| u.to_string());
+        sb::StatusItems {
+            solver: sb::solver_text(
+                self.run_monitoring.run_status(),
+                self.run_monitoring.latest_iteration(),
+            ),
+            mesh: sb::mesh_text(self.mesh.last_outcome.as_ref()),
+            units: sb::units_text(self.case_setup.wizard.unit_system, length_unit.as_deref()),
+            autosave: sb::autosave_text(
+                self.open_project_name.is_some(),
+                self.pending_recovery.is_some(),
+                self.has_unsaved_changes(),
+                self.autosaved_fingerprint == Some(self.last_fingerprint),
+                self.general.saved.autosave_interval().as_secs(),
+            ),
+        }
+    }
+
     /// BAS-02: the state on screen is what the project file now holds.
     /// The edit detection (`with_undo_snapshot`) catches up with the same state at the end of
     /// the frame, so a save made inside a screen's frame needs nothing more.
@@ -3595,6 +3616,18 @@ impl OrionApp {
                 });
             });
         }
+        // UIX-12: the status bar: solver state, mesh size, unit system and autosave state.
+        let status = self.status_items();
+        egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for (i, text) in status.all().iter().enumerate() {
+                    if i > 0 {
+                        ui.separator();
+                    }
+                    ui.label(*text);
+                }
+            });
+        });
         egui::TopBottomPanel::top("workflow_bar").show(ctx, |ui| {
             // TOR-01-4yTl4vG: `horizontal_wrapped` lets the workflow tabs and version button
             // drop to a second line at the 1024px minimum width instead of clipping.

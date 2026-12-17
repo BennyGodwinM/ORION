@@ -13124,6 +13124,39 @@ fn test_uix_25_a_damaged_theme_file_at_start_falls_back_and_names_the_line() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// UIX-12 — The status bar is painted at the bottom of the window with the solver state, the
+/// mesh size, the unit system and the autosave state, and each item follows the app's state.
+#[test]
+fn test_uix_12_status_bar_is_painted_and_follows_the_state() {
+    let (dir, mut app, ctx) = parameters_app("uix12-status");
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    frame(&ctx, &mut app, vec![]);
+    let output = frame(&ctx, &mut app, vec![]);
+    assert!(painted(&output, "Solver: not started"));
+    assert!(painted(&output, "Mesh: not generated"));
+    assert!(painted_containing(&output, "Units: SI"));
+    assert!(painted_containing(&output, "Autosave: "));
+    // The bar sits below everything else.
+    let bar = rect_of(&output, "Solver: not started");
+    assert!(bar.bottom() > SCREEN.y - 40.0, "{bar:?}");
+
+    app.mesh.last_outcome = Some(meshing::runner::MeshRunOutcome {
+        log_text: "    cells:          12225\n".to_string(),
+        ..Default::default()
+    });
+    app.case_setup.wizard.unit_system = case_writer::units::UnitSystem::Imperial;
+    app.with_undo_snapshot(|app| {
+        add_parameter(app, "alpha", study::ParameterKind::Alpha, "0", "");
+    });
+    frame(&ctx, &mut app, vec![]);
+    let output = frame(&ctx, &mut app, vec![]);
+    assert!(painted(&output, "Mesh: 12,225 cells"));
+    assert!(painted_containing(&output, "Units: Imperial"));
+    assert!(painted_containing(&output, "Autosave: unsaved changes"));
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Whether the visuals on the context are the app's own colours for `mode`.
 fn visuals_are(ctx: &egui::Context, mode: Mode) -> bool {
     ctx.style().visuals.panel_fill == crate::theme::color32(mode.tokens().fill)

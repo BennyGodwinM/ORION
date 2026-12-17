@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-12 (In progress): a status bar along the bottom of the window with four items: the solver
+  state (not started, running with its iteration, converged, finished, failed, stopped), the mesh
+  size (cells counted from the `checkMesh` report, or not generated / last attempt failed), the
+  unit system (SI or Imperial, with the geometry's length unit) and the autosave state (no
+  project, nothing to save, unsaved changes with the copy interval, recovery copy current,
+  paused for the Recover Project? question). `app::status_bar` builds the texts from state;
+  a test checks 10 scripted states. Not looked at on Windows yet.
 - UIX-25 (In progress): a theme is a text file. Settings > Theme (also Settings > General >
   "Theme file…" and the command palette) shows every colour as a `token = #RRGGBB` line, applies
   the text with no restart, imports and exports a theme file, and puts the built-in colours
