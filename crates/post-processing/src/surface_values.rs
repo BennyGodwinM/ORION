@@ -67,7 +67,7 @@ fn column_names(token: &str) -> Option<(String, String)> {
 
 fn append(history: &mut SurfaceHistory, text: &str) -> Result<(), String> {
     let name = history.name.clone();
-    for line in text.lines() {
+    for line in crate::foam_files::complete_lines(text).lines() {
         let line = line.trim();
         if line.is_empty() {
             continue;
@@ -236,5 +236,16 @@ mod tests {
         assert_eq!(h.columns[0].signal(), vec![5.0, 6.0, 7.0, 8.0]);
         assert_eq!(h.name, "surfaceAverage_outlet");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// MON-21: a one-value row cut off inside its number (`0.12` of `0.1234`) is a row still
+    /// being written, not a point at 0.12.
+    #[test]
+    fn a_row_cut_off_inside_its_value_is_not_read_as_a_smaller_number() {
+        let text = "# Time \tareaAverage(p)\n1 \t0.5\n2 \t0.25\n3 \t0.12";
+        let h = parse_surface_values("s", text).unwrap();
+        assert_eq!(h.times, vec![1.0, 2.0]);
+        let whole = parse_surface_values("s", &format!("{text}34\n")).unwrap();
+        assert_eq!(whole.columns[0].signal(), vec![0.5, 0.25, 0.1234]);
     }
 }
