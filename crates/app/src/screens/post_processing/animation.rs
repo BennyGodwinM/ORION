@@ -3,23 +3,42 @@
 //! is written as `frame_0001.png`, `frame_0002.png`, … in the chosen folder, in time order, with
 //! a `frames.csv` that says which time each frame shows. The run can be cancelled; the time
 //! that was shown before is shown again afterwards.
+//!
+//! PST-12 also asks for an animation of a parameter study: `begin_study_animation` shows the
+//! study's cases in turn (each case's final time, the colour field and view as they are set),
+//! one frame per case in case order, with a `frames.csv` that says which case and settings each
+//! frame shows. A case that cannot be shown is skipped and named in the note.
 
 use super::*;
 
 /// PST-12: the controls and messages.
 pub const ANIMATION_EXPORT_LABEL: &str = "Export animation (PNG sequence)…";
 pub const ANIMATION_CANCEL_LABEL: &str = "Cancel animation";
+pub const STUDY_ANIMATION_EXPORT_LABEL: &str = "Export study animation (PNG sequence)…";
+pub const STUDY_ANIMATION_NEEDS_CASES: &str = "A study animation needs at least two study cases with results. Run the study (Case Setup > Parameter study), then export again.";
 pub const ANIMATION_NEEDS_TIMES: &str = "An animation needs at least two stored times. Run the case until it has written more than one time, then export again.";
 
 /// Frames that must be drawn after a time arrives before its picture is taken (the new field is
 /// uploaded to the view on the frame after it loads).
 const SETTLE_FRAMES: u32 = 2;
 
+/// One case of a parameter study to show in a study animation.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CaseStep {
+    /// The case folder.
+    pub dir: PathBuf,
+    /// The folder's name (`case-001`).
+    pub name: String,
+    /// The settings label (`alpha = 4, flap = 20`).
+    pub label: String,
+}
+
 /// An animation in progress.
 #[derive(Debug)]
 pub struct Animation {
     folder: PathBuf,
-    /// The times to show, in order, and the frame being made.
+    /// What each step shows, in order (a time, or a study case's folder name), and the step
+    /// being made.
     times: Vec<String>,
     frame: usize,
     /// The time shown before the animation, shown again at the end.
@@ -27,6 +46,19 @@ pub struct Animation {
     phase: Phase,
     /// The rows of `frames.csv` so far.
     index: String,
+    /// A study animation: the cases (one per step) and what came of them.
+    study: Option<StudyRun>,
+}
+
+#[derive(Debug)]
+struct StudyRun {
+    steps: Vec<CaseStep>,
+    /// Frames written so far (a skipped case makes none).
+    written: usize,
+    /// The cases that could not be shown.
+    skipped: Vec<String>,
+    /// The colour range was not fixed, so each case is coloured over its own range.
+    own_ranges: bool,
 }
 
 #[derive(Debug)]
@@ -50,6 +82,15 @@ impl Animation {
 
     pub fn fraction(&self) -> f32 {
         self.frame as f32 / self.times.len().max(1) as f32
+    }
+}
+
+/// A CSV field: quoted when it holds a comma, quote or line break.
+fn csv_field(text: &str) -> String {
+    if text.contains([',', '"', '\n']) {
+        format!("\"{}\"", text.replace('"', "\"\""))
+    } else {
+        text.to_string()
     }
 }
 
@@ -87,9 +128,72 @@ impl PostProcessing {
             original,
             phase: Phase::Showing { settled: 0 },
             index: "frame,time,file\n".to_string(),
+            study: None,
         });
         self.select_time(0, now);
         ctx.request_repaint();
+    }
+
+    /// PST-12: starts an animation of a parameter study into `folder`: one frame per case in
+    /// `steps`. Refused (in the note) with fewer than two cases or while another export runs.
+    pub fn begin_study_animation(
+        &mut self,
+        ctx: &egui::Context,
+        folder: PathBuf,
+        steps: Vec<CaseStep>,
+        now: Instant,
+    ) {
+        if self.animation.is_some() || self.pending_image.is_some() {
+            return;
+        }
+        if steps.len() < 2 {
+            self.data_export_note = Some(Err(STUDY_ANIMATION_NEEDS_CASES.to_string()));
+            return;
+        }
+        if let Err(e) = std::fs::create_dir_all(&folder) {
+            self.data_export_note = Some(Err(format!(
+                "Could not create the animation folder ({}). Choose a folder you can write to, \
+                 then export again.",
+                e.kind()
+            )));
+            return;
+        }
+        self.playing = false;
+        let own_ranges = self.range_mode != ColourRangeMode::Fixed;
+        let first = steps[0].clone();
+        self.animation = Some(Animation {
+            folder,
+            times: steps.iter().map(|s| s.name.clone()).collect(),
+            frame: 0,
+            original: String::new(),
+            phase: Phase::Showing { settled: 0 },
+            index: "frame,case,settings,file\n".to_string(),
+            study: Some(StudyRun {
+                steps,
+                written: 0,
+                skipped: Vec::new(),
+                own_ranges,
+            }),
+        });
+        self.open(&first.dir, &first.name, RunSignal::NoRecord, now);
+        ctx.request_repaint();
+    }
+
+    /// True while a study animation owns the case shown (the screen must not switch back to the
+    /// project's case under it).
+    pub fn study_animation_running(&self) -> bool {
+        self.animation.as_ref().is_some_and(|a| a.study.is_some())
+    }
+
+    /// Shows the animation's step `animation.frame`.
+    fn show_step(&mut self, animation: &Animation, now: Instant) {
+        match &animation.study {
+            Some(study) => {
+                let step = &study.steps[animation.frame];
+                self.open(&step.dir, &step.name, RunSignal::NoRecord, now);
+            }
+            None => self.select_time(animation.frame, now),
+        }
     }
 
     /// PST-12: stops the animation; the frames already written stay.
@@ -107,9 +211,34 @@ impl PostProcessing {
     fn finish_animation(&mut self, animation: Animation, now: Instant) {
         let index = animation.folder.join("frames.csv");
         let _ = project_store::atomic_write::atomic_write(&index, animation.index.as_bytes());
-        if let Some(at) = self.times.iter().position(|t| *t == animation.original) {
+        if animation.study.is_some() {
+            // Let the screen decide again which case it shows (the project's).
+            self.cancel_job();
+            self.decided_for = None;
+        } else if let Some(at) = self.times.iter().position(|t| *t == animation.original) {
             self.select_time(at, now);
         }
+    }
+
+    /// The note after a study animation: frames written, cases skipped, colour range caveat.
+    fn study_note(animation: &Animation, folder: &str) -> String {
+        let Some(study) = &animation.study else {
+            return String::new();
+        };
+        let mut note = format!("Exported {} frames to {folder}.", study.written);
+        if !study.skipped.is_empty() {
+            note.push_str(&format!(
+                " Skipped (no readable results): {}. Check those cases, then export again.",
+                study.skipped.join(", ")
+            ));
+        }
+        if study.own_ranges {
+            note.push_str(
+                " Each frame is coloured over its own range; set a Fixed colour range to make \
+                 the frames comparable.",
+            );
+        }
+        note
     }
 
     fn fail_animation(&mut self, animation: Animation, now: Instant, why: String) {
@@ -130,7 +259,8 @@ impl PostProcessing {
         let Some(mut animation) = self.animation.take() else {
             return;
         };
-        if self.state != ScreenState::Populated {
+        let loading_case = animation.study.is_some() && self.job.is_some();
+        if self.state != ScreenState::Populated && !loading_case && animation.study.is_none() {
             return self.fail_animation(
                 animation,
                 now,
@@ -140,7 +270,20 @@ impl PostProcessing {
         let wanted = animation.times[animation.frame].clone();
         match animation.phase {
             Phase::Showing { settled } => {
-                if self.job.is_none() && self.time_name != wanted {
+                if let Some(study) = &mut animation.study {
+                    if self.job.is_some() {
+                        ctx.request_repaint();
+                        self.animation = Some(animation);
+                        return;
+                    }
+                    if self.state != ScreenState::Populated
+                        || self.case_dir != study.steps[animation.frame].dir
+                    {
+                        // This case could not be shown: leave it out and go on.
+                        study.skipped.push(wanted);
+                        return self.next_step(ctx, animation, now);
+                    }
+                } else if self.job.is_none() && self.time_name != wanted {
                     // The step did not load (an unreadable time keeps the old one shown).
                     let why = format!("time {wanted} could not be loaded.");
                     return self.fail_animation(animation, now, why);
@@ -167,7 +310,11 @@ impl PostProcessing {
                 match shot {
                     Some(image) => {
                         let scale = ctx.pixels_per_point();
-                        let number = animation.frame + 1;
+                        let number = animation
+                            .study
+                            .as_ref()
+                            .map_or(animation.frame, |s| s.written)
+                            + 1;
                         let name = frame_file_name(number);
                         let written = self.viewport_png(&image, scale).and_then(|bytes| {
                             project_store::atomic_write::atomic_write(
@@ -185,26 +332,20 @@ impl PostProcessing {
                         if let Err(why) = written {
                             return self.fail_animation(animation, now, why);
                         }
-                        animation
-                            .index
-                            .push_str(&format!("{number},{wanted},{name}\n"));
-                        animation.frame += 1;
-                        if animation.frame >= animation.times.len() {
-                            let count = animation.frame;
-                            let folder = animation.folder.clone();
-                            self.finish_animation(animation, now);
-                            let folder_name = Self::export_name(&folder);
-                            self.data_export_note =
-                                Some(Ok(format!("Exported {count} frames to {folder_name}.")));
-                            self.log_export("animation", &self.data_export_note);
-                            return;
+                        match &mut animation.study {
+                            Some(study) => {
+                                study.written += 1;
+                                let label = &study.steps[animation.frame].label;
+                                animation.index.push_str(&format!(
+                                    "{number},{wanted},{},{name}\n",
+                                    csv_field(label)
+                                ));
+                            }
+                            None => animation
+                                .index
+                                .push_str(&format!("{number},{wanted},{name}\n")),
                         }
-                        let next = animation.frame;
-                        animation.phase = Phase::Showing { settled: 0 };
-                        self.animation = Some(animation);
-                        self.select_time(next, now);
-                        ctx.request_repaint();
-                        return;
+                        return self.next_step(ctx, animation, now);
                     }
                     None if now.duration_since(asked) >= IMAGE_CAPTURE_TIMEOUT => {
                         return self.fail_animation(
@@ -218,6 +359,38 @@ impl PostProcessing {
             }
         }
         self.animation = Some(animation);
+    }
+
+    /// Moves to the next step of `animation`, or finishes it with its note.
+    fn next_step(&mut self, ctx: &egui::Context, mut animation: Animation, now: Instant) {
+        animation.frame += 1;
+        if animation.frame >= animation.times.len() {
+            let count = animation
+                .study
+                .as_ref()
+                .map_or(animation.frame, |s| s.written);
+            let folder_name = Self::export_name(&animation.folder);
+            let note =
+                if animation.study.is_some() {
+                    if count == 0 {
+                        Err("The study animation made no frames: none of the cases could be shown. \
+                         Run the study, then export again."
+                        .to_string())
+                    } else {
+                        Ok(Self::study_note(&animation, &folder_name))
+                    }
+                } else {
+                    Ok(format!("Exported {count} frames to {folder_name}."))
+                };
+            self.finish_animation(animation, now);
+            self.data_export_note = Some(note);
+            self.log_export("animation", &self.data_export_note);
+            return;
+        }
+        animation.phase = Phase::Showing { settled: 0 };
+        self.show_step(&animation, now);
+        self.animation = Some(animation);
+        ctx.request_repaint();
     }
 
     /// PST-12: the progress bar and Cancel while an animation runs.

@@ -21,6 +21,32 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   the second run's first Ux residual from 3.7e-1 to 4.3e-2, but MSH-17.1 (first residual below
   10 times the first run's last) is still not met: the ratio is about 1e6, because the coarse
   solution is not a solution on the finer mesh. MSH-17 stays In progress.
+- FAA-06 (Passing): the list of result-affecting problems (`docs/result-affecting-problems.md`,
+  shipped as `crates/app/resources/result-affecting-problems.json`; each entry names the
+  introduced and fixed versions, the affected functions and a workaround). A run now records
+  the ORION version that ended it (`summary.orion_version` in `<project>.runs.json`); opening a
+  project whose runs were made by an affected version shows a banner naming each problem.
+  Runs made before the version was recorded are not judged. The shipped list is empty: no
+  result-affecting problem is known.
+- FAA-04 (Passing): `Export validation and analysis report…` on the credibility record writes a
+  Markdown report (`numerical_trust::faa_report`) with the four parts of AC 20-146A: the model,
+  the validation tests against the acceptance criteria (a run that cites no validation
+  reference says so), the limits of the model, and the settled CL, CD and Cm with their
+  combined numerical uncertainty (NUM-09: mesh part from the covering study, iteration part from
+  the history, each part named). It also goes into the evidence package and its coefficient
+  lines are the same as the V&V report's. A run with no compliance link says so.
+- UIX-37 (Run & Monitor): the run settings are grouped in four collapsible sections (Parallel
+  run, Guards and warnings, Run limits, Convergence) with a search box that finds an option by
+  name (12 options listed in `options.csv`). Other panels (Geometry, Post-Processing, Settings,
+  Study) are still to be grouped; no Run & Monitor option is advanced yet.
+- MIL-06 (In progress), FAA-01 (Passing), FAA-08 (In progress): the credibility record panel
+  exports an evidence package folder (`Export evidence package…`): `case/` (the clean case
+  export with mesh and geometry surfaces), `change-history/`, `logs/`, `credibility/` (the record
+  with the compliance claim, and the V&V report), `README.txt` describing each file and its open
+  format, and `manifest.json` with the SHA-256 and size of every file and the case-input hash.
+  `orion import-evidence <package> <dest>` checks every hash and writes the case, ready for
+  `./Allrun`; a changed, missing or unlisted file stops the import and is named. The second-
+  machine rerun of MIL-06 and a ParaView reading for FAA-08 are not done yet.
 - PHY-29 / PHY-30 / PHY-32 checked on the real solver (OpenFOAM v2406). Two opt-in tests drive
   the GUI's own study functions: `real_study_phy29` meshes a box wing with a hinged flap at
   0, 5, 10, 15 and 20 degrees with snappyHexMesh (settings identical byte for byte, each case

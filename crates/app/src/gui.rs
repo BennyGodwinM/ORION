@@ -1095,6 +1095,31 @@ fn setup_file_dialog(default_name: &str, save: bool) -> Option<PathBuf> {
     }
 }
 
+/// FAA-06: the warning for a project whose runs were made by an ORION version with a
+/// result-affecting problem; `None` when none is affected, or no run history exists.
+pub(crate) fn known_problem_banner(dir: &Path, name: &str) -> Option<ErrorBanner> {
+    let problems = match crate::known_problems::bundled() {
+        Ok(p) => p,
+        Err(e) => {
+            tracing::error!("{e}");
+            return Some(ErrorBanner::new(
+                e,
+                "Reinstall ORION, then open the project again.",
+                "Dismiss",
+            ));
+        }
+    };
+    let warnings = crate::known_problems::project_warnings(dir, name, &problems);
+    (!warnings.is_empty()).then(|| {
+        ErrorBanner::new(
+            warnings.join(" "),
+            "Repeat the affected runs with a version that has the fix, or apply the workaround, \
+             before relying on these results.",
+            "Dismiss",
+        )
+    })
+}
+
 /// MIL-01: the native Save dialog for the V&V report, filtered to Markdown.
 fn save_vv_report_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
@@ -3058,6 +3083,10 @@ impl OrionApp {
         };
         self.snapshot_stats = None;
         self.clear_pending_state_snapshots();
+        // FAA-06: results from a version with a result-affecting problem are named on open.
+        if self.project_banner.is_none() {
+            self.project_banner = known_problem_banner(&dir, &name);
+        }
         self.open_project_dir = Some(dir);
         self.open_project_name = Some(name);
         // BAS-02: nothing of the new project is known to be saved until its caller says so.
@@ -6014,6 +6043,31 @@ impl OrionApp {
         if let Some(lines) = self.history_trust.credibility.attach_request.take() {
             self.post_processing.attached_credibility = Some(lines);
         }
+        // MIL-06: "Export evidence package…" asks for a new folder, then writes the package.
+        if std::mem::take(&mut self.history_trust.credibility.evidence_export_request) {
+            let (_, name) = self.project_dir_and_name();
+            if let Some(dest) = (self.case_export_dialog)(&format!("{name}-evidence")) {
+                let base = self.mesh.case_dir.clone();
+                let marking = self.marking.saved.clone();
+                self.history_trust.credibility.export_evidence_to(
+                    &dest,
+                    &base,
+                    &marking,
+                    &change_history::now_rfc3339(),
+                );
+            }
+        }
+        // FAA-04: "Export validation and analysis report…" asks where to save.
+        if std::mem::take(&mut self.history_trust.credibility.faa_export_request) {
+            if let Some(path) = (self.vv_report_dialog)("validation-and-analysis-report.md") {
+                let base = self.mesh.case_dir.clone();
+                self.history_trust.credibility.export_faa_report_to(
+                    &path,
+                    &base,
+                    &change_history::now_rfc3339(),
+                );
+            }
+        }
         // MIL-01: "Export V&V report…" asks where to save, then writes the report.
         if std::mem::take(&mut self.history_trust.credibility.vv_export_request) {
             if let Some(path) = (self.vv_report_dialog)("vv-report.md") {
@@ -6179,6 +6233,11 @@ impl OrionApp {
         self.sync_out_of_date_flags();
         crate::widgets::out_of_date_notice::show(ui, self.mesh.out_of_date.as_ref());
 
+        // PST-12: a study animation moves on past a case that did not load (its Populated
+        // frames are ticked below, after the view is drawn).
+        if self.post_processing.state != PostProcessingScreenState::Populated {
+            self.post_processing.tick_animation(ui.ctx(), now);
+        }
         match self.post_processing.state {
             PostProcessingScreenState::Empty => {
                 if PostProcessing::render_empty_state(ui) {
@@ -6250,6 +6309,19 @@ impl OrionApp {
                 if std::mem::take(&mut self.post_processing.animation_request) {
                     if let Some(folder) = (self.animation_dialog)("") {
                         self.post_processing.begin_animation(ui.ctx(), folder, now);
+                    }
+                }
+                // PST-12: Export study animation… shows each study case in turn.
+                if std::mem::take(&mut self.post_processing.study_animation_request) {
+                    let steps = self.study_animation_steps();
+                    if steps.len() < 2 {
+                        self.post_processing.data_export_note = Some(Err(
+                            crate::screens::post_processing::STUDY_ANIMATION_NEEDS_CASES
+                                .to_string(),
+                        ));
+                    } else if let Some(folder) = (self.animation_dialog)("") {
+                        self.post_processing
+                            .begin_study_animation(ui.ctx(), folder, steps, now);
                     }
                 }
                 self.post_processing.tick_animation(ui.ctx(), now);
@@ -6690,6 +6762,27 @@ impl OrionApp {
     /// The directory and name the project's own files (change history, run history) are
     /// written under — the open project's folder/name once one is open, or a temp fallback
     /// otherwise (so a headless run with no project still has somewhere to write).
+    /// PST-12: the study's cases that have results, in case order, for a study animation. Reads
+    /// the study folder now (the user just clicked), so it does not depend on the Case Setup
+    /// results table having been opened.
+    fn study_animation_steps(&self) -> Vec<crate::screens::post_processing::CaseStep> {
+        let (project_dir, name) = self.project_dir_and_name();
+        let study_dir = crate::study_run::study_dir(&project_dir, &name);
+        let Ok(results) = crate::study_results::read_study(&study_dir) else {
+            return Vec::new();
+        };
+        results
+            .cases
+            .iter()
+            .map(|c| crate::screens::post_processing::CaseStep {
+                dir: study_dir.join(&c.folder),
+                name: c.folder.clone(),
+                label: c.label.clone(),
+            })
+            .filter(|step| post_processing::case_loader::has_results_on_disk(&step.dir))
+            .collect()
+    }
+
     fn project_dir_and_name(&self) -> (std::path::PathBuf, String) {
         if let (Some(dir), Some(name)) = (&self.open_project_dir, &self.open_project_name) {
             return (dir.clone(), name.clone());

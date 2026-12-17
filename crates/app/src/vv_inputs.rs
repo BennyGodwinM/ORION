@@ -25,6 +25,7 @@ pub fn gather(
     record: &CredibilityRecord,
     store: &CredibilityStore,
     measured: Option<&Measured>,
+    analysis: &[String],
     now: &str,
 ) -> VvInputs {
     let author = {
@@ -134,6 +135,7 @@ pub fn gather(
             m.cl, m.cd, m.cm
         ));
     }
+    results.extend(analysis.iter().cloned());
 
     let mut limitations = Vec::new();
     let mut assumptions = Vec::new();
@@ -177,5 +179,84 @@ pub fn gather(
             .get(&run.id)
             .map(|l| l.lines())
             .unwrap_or_default(),
+    }
+}
+
+/// NUM-09 / FAA-04: the settled force coefficients of the run with their numerical uncertainty:
+/// the mesh part from the mesh study that covers the run (when there is one) and the iteration
+/// part from the coefficient history, combined as `numerical_trust::uncertainty` does.
+pub fn analysis_lines(
+    case_dir: &Path,
+    measured: Option<&Measured>,
+    study: Option<&numerical_trust::study::ConvergenceStudy>,
+) -> Vec<String> {
+    use numerical_trust::uncertainty::{number, NumericalUncertainty};
+    let Some(m) = measured else {
+        return vec![
+            "No force coefficients were written by this run, so there is no result to give an \
+             uncertainty for."
+                .to_string(),
+        ];
+    };
+    let samples = run_control::force_coeffs::find_force_coeffs_file(case_dir)
+        .and_then(|f| run_control::force_coeffs::read_force_coeffs_samples(&f))
+        .unwrap_or_default();
+    type Pick = fn(&run_control::force_coeffs::ForceCoeffSample) -> f64;
+    let rows: [(&str, &str, f64, Pick); 3] = [
+        ("CL", "Cl", m.cl, |s| s.cl),
+        ("CD", "Cd", m.cd, |s| s.cd),
+        ("Cm", "Cm", m.cm, |s| s.cm),
+    ];
+    rows.iter()
+        .map(|(name, label, value, pick)| {
+            let history: Vec<f64> = samples.iter().map(pick).collect();
+            let mut u = NumericalUncertainty {
+                value: *value,
+                ..Default::default()
+            };
+            if let Some(r) =
+                study.and_then(|s| s.results.iter().find(|r| r.quantity.label() == *label))
+            {
+                u = u.with_mesh_gci(r.gci.gci_fine21);
+            }
+            let u = u.with_history(&history);
+            match u.combined() {
+                Some(c) => format!(
+                    "{name} {}: numerical uncertainty {} ({})",
+                    number(*value),
+                    number(c),
+                    u.explanation()
+                ),
+                None => format!(
+                    "{name} {}: numerical uncertainty unquantified ({})",
+                    number(*value),
+                    u.explanation()
+                ),
+            }
+        })
+        .collect()
+}
+
+/// FAA-04: the inputs of the validation and analysis report, made from the same gathered data as
+/// the V&V report (`gather`) so the two never disagree.
+pub fn faa_inputs(
+    vv: &VvInputs,
+    validation_basis: Option<String>,
+    validation_ranges: Vec<String>,
+    analysis: &[String],
+) -> numerical_trust::faa_report::FaaInputs {
+    let mut limits = vv.limitations.clone();
+    limits.extend(vv.assumptions.iter().map(|a| format!("Assumption: {a}")));
+    limits.extend(vv.risks.iter().map(|r| format!("Risk: {r}")));
+    numerical_trust::faa_report::FaaInputs {
+        subject: vv.subject.clone(),
+        generated_on: vv.generated_on.clone(),
+        compliance: vv.compliance.clone(),
+        model: vv.versions.clone(),
+        validation_basis,
+        criteria: vv.criteria.clone(),
+        validation_ranges,
+        limits,
+        analysis: analysis.to_vec(),
     }
 }
