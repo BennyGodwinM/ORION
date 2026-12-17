@@ -128,6 +128,18 @@ fn append(history: &mut ProbeHistory, text: &str) -> Result<(), String> {
             // A row cut off by a solver still writing it: keep what was read.
             continue;
         };
+        // MON-06: a probe added while the solver runs widens the rows from the next step on
+        // (the file's header is not rewritten). It gets a series of its own, with no value
+        // (NaN) for the times before it existed and an unknown location.
+        if groups.len() > history.probes.len() && !history.probes.is_empty() {
+            let earlier = history.times.len();
+            for group in &groups[history.probes.len()..] {
+                history.probes.push(ProbeSeries {
+                    location: [f64::NAN; 3],
+                    values: vec![vec![f64::NAN; group.len()]; earlier],
+                });
+            }
+        }
         if groups.len() != history.probes.len() {
             continue;
         }
@@ -260,5 +272,22 @@ mod tests {
             .unwrap_err()
             .contains("Turn on probes"));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// MON-06: a probe added mid-run widens the rows (the header keeps its probe lines): the
+    /// new probe has no value before it and every probe keeps plotting; real OpenFOAM v2406
+    /// does exactly this.
+    #[test]
+    fn a_probe_added_mid_run_gets_its_own_series_with_no_earlier_values() {
+        let text =
+            "# Probe 0 (1 0 0)\n# Probe 1 (2 0 0)\n# Time 0 1\n1 5 6\n2 4 5\n3 3 4 9\n4 2 3 8\n";
+        let h = parse_probes("p", text).unwrap();
+        assert_eq!(h.times, vec![1.0, 2.0, 3.0, 4.0]);
+        assert_eq!(h.probes.len(), 3);
+        assert_eq!(h.signal(0, None).unwrap(), vec![5.0, 4.0, 3.0, 2.0]);
+        let added = h.signal(2, None).unwrap();
+        assert!(added[0].is_nan() && added[1].is_nan());
+        assert_eq!(&added[2..], &[9.0, 8.0]);
+        assert!(h.probes[2].location[0].is_nan());
     }
 }
