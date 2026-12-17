@@ -10,6 +10,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-07 (In progress): a five-card guided tour (`tour.rs`) shows on the first start (a launch
+  that keeps a state file, where `tour_done` is saved): welcome, the six steps, start a project,
+  the command palette, and saving and help. Next and Back move between cards, "Skip tour" or
+  Escape ends it at once (a test times it under one second), and Done ends it on the last card.
+  After it ends it does not show again; a relaunch from the saved state does not show it. The
+  state file gains `tour_done` (older files read as "not shown", so an upgrade shows it once).
+  The tour card is in every audit (hover, keyboard, contrast, text size, screen reader). Not yet
+  checked: a real first start on Windows.
 - FAA-11 (Passing): the analytical rime ice shape. The droplet case can record the droplets that stick
   on chosen wall patches (`ice_patches`, OpenFOAM `particlePostProcessing`); after the solver has run,
   `orion ice-shape <case> --patch P [--ice-density D] --out DIR` (and Export ice shape in the Study

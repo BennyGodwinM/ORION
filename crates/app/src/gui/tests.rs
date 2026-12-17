@@ -113,6 +113,7 @@ fn test_restores_size_position_clamped() {
         named_layouts: Vec::new(),
         collapsed_tree_groups: Vec::new(),
         compact_toolbar: false,
+        tour_done: false,
     };
     let json = serde_json::to_string(&original).expect("serialize");
     let restored: PersistedState = serde_json::from_str(&json).expect("deserialize");
@@ -134,6 +135,8 @@ fn temp_state_file(label: &str) -> (PathBuf, StateFile) {
 /// A launch exactly as `new(cc)` does it, reading and saving `file`.
 fn launch_with(file: &StateFile) -> OrionApp {
     let mut app = OrionApp::from_state_file(Some(file.clone()), Mode::Dark, false, None);
+    // The first-start tour has its own tests; the launches of the other tests do not see it.
+    app.tour = crate::tour::Tour::default();
     settle_detection(&mut app);
     app
 }
@@ -15475,6 +15478,7 @@ pub(crate) fn populated_persisted_state_json() -> serde_json::Value {
         }],
         collapsed_tree_groups: vec!["project/Mesh".to_string()],
         compact_toolbar: true,
+        tour_done: true,
     };
     serde_json::to_value(&state).unwrap()
 }
