@@ -199,7 +199,7 @@ fn walk(root: &Path, dir: &Path, report: &mut Report) -> Result<(), String> {
                 })?
                 .len();
             let relative = path.strip_prefix(root).unwrap_or(&path);
-            report.add(&relative.to_string_lossy(), size);
+            report.add(&relative.to_string_lossy(), size); // path-ok: sorted into a group, never shown
         }
     }
     Ok(())

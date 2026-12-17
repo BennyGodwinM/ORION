@@ -135,7 +135,7 @@ pub fn scan_tree(root: &Path) -> Vec<TestCase> {
             } else if name.ends_with(".rs") {
                 if let Ok(text) = std::fs::read_to_string(&path) {
                     let rel = path.strip_prefix(root).unwrap_or(&path);
-                    let rel = rel.to_string_lossy().replace('\\', "/");
+                    let rel = rel.to_string_lossy().replace('\\', "/"); // path-ok: matched against requirement ids, never shown
                     out.extend(scan_source(&text, &rel));
                 }
             }

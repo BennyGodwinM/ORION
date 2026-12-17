@@ -1,0 +1,204 @@
+//! Settings > Theme (UIX-25): the theme as a text file. The screen shows the theme text (every
+//! token as `name = #RRGGBB`), applies it without a restart, imports a theme file, exports the
+//! theme in force and puts the built-in colours back. A file with a problem is not applied: each
+//! problem is listed with its line number and the fix, and focus moves to the text.
+//!
+//! A modal dialog like Settings > All settings: focus moves into it, Tab stays inside it, Escape
+//! closes it.
+
+use crate::theme_file::Problem;
+use crate::widgets::modal::{self, ModalFocus};
+
+pub const THEME_TITLE: &str = "Settings > Theme";
+pub const TEXT_LABEL: &str = "Theme file text";
+pub const APPLY_LABEL: &str = "Apply";
+pub const IMPORT_LABEL: &str = "Import theme…";
+pub const EXPORT_LABEL: &str = "Export theme…";
+pub const RESET_LABEL: &str = "Use built-in colours";
+pub const CLOSE_LABEL: &str = "Close";
+pub const TOKENS_HEADING: &str = "Token names";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ThemeAction {
+    /// Apply was pressed: the text to read and use.
+    pub apply: Option<String>,
+    pub import: bool,
+    pub export: bool,
+    pub reset: bool,
+}
+
+#[derive(Default)]
+pub struct ThemeScreen {
+    pub open: bool,
+    /// The text in the editor (what is typed, valid or not).
+    pub text: String,
+    /// Why the last Apply or import was refused, by line.
+    pub problems: Vec<Problem>,
+    /// What the last action did, shown under the title.
+    pub notice: Option<String>,
+    focus_text: bool,
+    needs_initial_focus: bool,
+    modal_focus: ModalFocus,
+    return_focus: Option<egui::Id>,
+}
+
+impl ThemeScreen {
+    pub fn text_id() -> egui::Id {
+        egui::Id::new("theme_file_text")
+    }
+
+    /// Opens the screen on `text`; `invoker` gets focus back when it closes.
+    pub fn open_screen(&mut self, text: String, invoker: Option<egui::Id>) {
+        self.open = true;
+        self.text = text;
+        self.problems.clear();
+        self.notice = None;
+        self.focus_text = false;
+        self.needs_initial_focus = true;
+        self.return_focus = invoker;
+    }
+
+    /// Shows what was refused and moves focus to the text.
+    pub fn refuse(&mut self, problems: Vec<Problem>) {
+        self.problems = problems;
+        self.notice = None;
+        self.focus_text = true;
+        self.needs_initial_focus = false;
+    }
+
+    /// Shows `text` as the theme (after an apply, an import or a reset).
+    pub fn show(&mut self, text: String, notice: &str) {
+        self.text = text;
+        self.problems.clear();
+        self.notice = Some(notice.to_string());
+    }
+
+    pub fn filter_modal_input(&mut self, raw_input: &mut egui::RawInput) {
+        if self.open {
+            self.modal_focus.filter_input(raw_input);
+        }
+    }
+
+    pub fn render(&mut self, ctx: &egui::Context) -> ThemeAction {
+        let mut action = ThemeAction::default();
+        if !self.open {
+            return action;
+        }
+        let mut order: Vec<egui::Id> = Vec::new();
+        let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        let (mut apply, mut import, mut export, mut reset) = (false, false, false, false);
+        modal::backdrop(ctx, "theme_backdrop");
+        modal::dialog_window(THEME_TITLE).show(ctx, |ui| {
+            ui.set_max_width(640.0);
+            ui.heading(THEME_TITLE);
+            if let Some(notice) = &self.notice {
+                ui.label(notice);
+            }
+            ui.add(
+                egui::Label::new(
+                    "One 'token = #RRGGBB' line per colour; a line starting with # is a comment; \
+                     a token left out keeps its built-in colour. Apply changes the colours \
+                     now, with no restart.",
+                )
+                .wrap(),
+            );
+            if !self.problems.is_empty() {
+                ui.colored_label(
+                    ui.visuals().error_fg_color,
+                    format!(
+                        "{} problem(s). Nothing was applied. Fix the lines below, then press \
+                         Apply again.",
+                        self.problems.len()
+                    ),
+                );
+                egui::ScrollArea::vertical()
+                    .id_source("theme_problems")
+                    .max_height(100.0)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        for p in &self.problems {
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(p.to_string())
+                                        .color(ui.visuals().error_fg_color),
+                                )
+                                .wrap(),
+                            );
+                        }
+                    });
+            }
+            let label = ui.label(TEXT_LABEL);
+            // A fixed height, so the dialog does not change size as the text does.
+            egui::ScrollArea::vertical()
+                .id_source("theme_text_scroll")
+                .min_scrolled_height(260.0)
+                .max_height(260.0)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let edit = ui
+                        .add(
+                            egui::TextEdit::multiline(&mut self.text)
+                                .id(Self::text_id())
+                                .font(egui::TextStyle::Monospace)
+                                .desired_rows(12)
+                                .desired_width(f32::INFINITY),
+                        )
+                        .labelled_by(label.id);
+                    order.push(edit.id);
+                    if std::mem::take(&mut self.focus_text) {
+                        edit.request_focus();
+                    }
+                });
+            egui::CollapsingHeader::new(TOKENS_HEADING)
+                .id_source("theme_token_names")
+                .default_open(false)
+                .show(ui, |ui| {
+                    ui.label(format!(
+                        "{} tokens. dark.* and light.* are the colours of each theme; \
+                         failed_metric.1 to .6 colour the failed mesh checks; map.<name>.<n> are \
+                         the stops of a colour map.",
+                        crate::theme_file::token_names().len()
+                    ));
+                    for name in crate::theme_file::token_names() {
+                        ui.monospace(name);
+                    }
+                });
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                let a = ui.button(APPLY_LABEL);
+                let i = ui.button(IMPORT_LABEL);
+                let e = ui.button(EXPORT_LABEL);
+                let r = ui.button(RESET_LABEL);
+                let c = ui.button(CLOSE_LABEL);
+                order.extend([a.id, i.id, e.id, r.id, c.id]);
+                if self.needs_initial_focus {
+                    // The safe control first: closing changes nothing.
+                    if c.has_focus() {
+                        self.needs_initial_focus = false;
+                    } else {
+                        c.request_focus();
+                    }
+                }
+                apply |= a.clicked();
+                import |= i.clicked();
+                export |= e.clicked();
+                reset |= r.clicked();
+                close |= c.clicked();
+            });
+        });
+        self.modal_focus.cycle(ctx, &order);
+        if apply {
+            action.apply = Some(self.text.clone());
+        }
+        action.import = import;
+        action.export = export;
+        action.reset = reset;
+        if close {
+            self.open = false;
+            if let Some(id) = self.return_focus.take() {
+                ctx.memory_mut(|m| m.request_focus(id));
+            }
+        }
+        action
+    }
+}
