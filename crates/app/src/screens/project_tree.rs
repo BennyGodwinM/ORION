@@ -22,6 +22,14 @@ pub enum TreeCommand {
     OpenRunLog(usize),
     /// File > Export Report….
     ExportReport,
+    /// UIX-34: write the study's results table as CSV (Case Setup, Study).
+    ExportStudy,
+    /// UIX-34: put this study case's folder (by name) in the run queue.
+    QueueStudyCase(String),
+    /// UIX-34: cancel this queued case (by queue id) before it starts.
+    CancelQueued(u64),
+    /// UIX-34: remove this probe (by index) from the running case's controlDict.
+    RemoveProbe(usize),
 }
 
 /// One menu entry: its text, its command, and whether it can be used now.

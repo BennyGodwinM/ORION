@@ -3,14 +3,45 @@
 
 use run_control::queue::{Priority, QueueState, RunQueue};
 
-#[derive(Default)]
+/// PHY-31: the most cases the queue may run at once.
+pub const MAX_CASES_AT_ONCE: usize = 64;
+pub const CASES_AT_ONCE_LABEL: &str = "Cases at once";
+pub const CASES_AT_ONCE_PROBLEM: &str = "Cases at once must be a whole number from 1 to 64. \
+     Enter 1 to run one case at a time.";
+
+/// PHY-31: `text` as a number of cases at once, or `None` when it is not a whole number from 1
+/// to [`MAX_CASES_AT_ONCE`].
+pub fn parse_cases_at_once(text: &str) -> Option<usize> {
+    text.trim()
+        .parse::<usize>()
+        .ok()
+        .filter(|n| (1..=MAX_CASES_AT_ONCE).contains(n))
+}
+
 pub struct RunQueuePanel {
     pub queue: RunQueue,
+    /// PHY-31: the "Cases at once" field as typed, and why it was refused, if it was.
+    pub cases_at_once: String,
+    pub cases_problem: Option<String>,
+    cases_focus: bool,
     /// Why the queue could not start (problem and next action), shown under the buttons.
     pub problem: Option<String>,
     /// The running case whose Cancel was pressed: "Stop it?" is asked first (stopping a running
     /// case is not undoable). "Keep running" is the default and Escape chooses it.
     pub confirm_stop: Option<u64>,
+}
+
+impl Default for RunQueuePanel {
+    fn default() -> Self {
+        Self {
+            queue: RunQueue::default(),
+            cases_at_once: "1".into(),
+            cases_problem: None,
+            cases_focus: false,
+            problem: None,
+            confirm_stop: None,
+        }
+    }
 }
 
 /// What the panel asked `gui.rs` to do this frame.
@@ -20,6 +51,8 @@ pub struct QueueAction {
     pub add_case: bool,
     /// "Run queue": start running the queued cases.
     pub start: bool,
+    /// PHY-31: how many cases the queue may run at once (the field's value when `start`).
+    pub cases_at_once: usize,
 }
 
 pub const ADD_CASE_LABEL: &str = "Add case folder…";
@@ -142,7 +175,17 @@ impl RunQueuePanel {
                 egui::Button::new(START_LABEL),
             );
             if start.clicked() {
-                action.start = true;
+                match parse_cases_at_once(&self.cases_at_once) {
+                    Some(n) => {
+                        self.cases_problem = None;
+                        action.start = true;
+                        action.cases_at_once = n;
+                    }
+                    None => {
+                        self.cases_problem = Some(CASES_AT_ONCE_PROBLEM.to_string());
+                        self.cases_focus = true;
+                    }
+                }
             }
             let has_done = entries
                 .iter()
@@ -157,10 +200,33 @@ impl RunQueuePanel {
                 self.queue.clear_finished();
             }
         });
+        ui.horizontal(|ui| {
+            let label = ui.label(CASES_AT_ONCE_LABEL);
+            let field = ui
+                .add(egui::TextEdit::singleline(&mut self.cases_at_once).desired_width(40.0))
+                .labelled_by(label.id);
+            if std::mem::take(&mut self.cases_focus) {
+                field.request_focus();
+            }
+            if let Some(problem) = &self.cases_problem {
+                ui.colored_label(ui.visuals().error_fg_color, problem);
+            }
+        });
+        ui.weak(
+            "Each case runs on one core, so this is also the number of cores the queue uses. \
+             Cases wait for a free slot; a case that fails does not stop the others.",
+        );
         if running {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("The queue is running its cases one at a time.");
+                let at_once = parse_cases_at_once(&self.cases_at_once).unwrap_or(1);
+                if at_once == 1 {
+                    ui.label("The queue is running its cases one at a time.");
+                } else {
+                    ui.label(format!(
+                        "The queue is running up to {at_once} cases at a time."
+                    ));
+                }
             });
         }
         if let Some(problem) = &self.problem {
