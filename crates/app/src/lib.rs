@@ -9,6 +9,7 @@ pub mod gui;
 pub mod history_actions;
 pub mod history_requests;
 pub mod keymap;
+pub mod known_problems;
 pub mod logging;
 pub mod measured_data;
 pub mod mesh_currency;

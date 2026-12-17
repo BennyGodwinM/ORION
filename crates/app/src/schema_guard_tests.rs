@@ -299,6 +299,7 @@ fn populated_run_history() -> run_control::history::RunHistory {
             mesh_cells: Some(12225),
             duration_s: Some(95),
             final_residuals: [("Ux".to_string(), 1e-5)].into_iter().collect(),
+            orion_version: None,
         },
     });
     history
