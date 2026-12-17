@@ -456,7 +456,7 @@ mod tests {
         let ctx = egui::Context::default();
         let r = results(&[0.5]);
         let mut panel = ValidationPanel::default();
-        let mut draw = |panel: &mut ValidationPanel| {
+        let draw = |panel: &mut ValidationPanel| {
             let _ = ctx.run(egui::RawInput::default(), |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| panel.render(ui, &r, None));
             });

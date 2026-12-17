@@ -195,7 +195,7 @@ pub fn assess(ranges: &[ValidationRange], conditions: &Conditions) -> Verdict {
         }
         if nearest
             .as_ref()
-            .map_or(true, |(_, o)| outside.len() < o.len())
+            .is_none_or(|(_, o)| outside.len() < o.len())
         {
             nearest = Some((range, outside));
         }
@@ -368,7 +368,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            assess(&[range.clone()], &conditions),
+            assess(std::slice::from_ref(&range), &conditions),
             Verdict::Extrapolated {
                 range: "run 3".into(),
                 outside: vec![Condition::Mach, Condition::Alpha]
