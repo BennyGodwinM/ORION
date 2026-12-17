@@ -401,6 +401,8 @@ pub struct GeometryWorkspace {
     pub transforms: Vec<geometry::transform::GeometryTransform>,
     /// GEO-05: the "Transform geometry" panel's typed values.
     pub transform_panel: crate::screens::geometry_transform::TransformPanel,
+    /// UIX-37: the option sections' search box and advanced toggle.
+    pub options_view: crate::option_panel::PanelView,
     /// UIX-36: the Geometry screen's 3D view, where every pick mode works.
     pub view: crate::viewport::MeshViewport,
     /// The GPU render state the view draws with (set by `gui.rs` each frame; `None` in tests).
@@ -480,6 +482,7 @@ impl Default for GeometryWorkspace {
             shared_mesh_cache: std::cell::RefCell::new(None),
             transforms: Vec::new(),
             transform_panel: Default::default(),
+            options_view: Default::default(),
             view: crate::viewport::MeshViewport::new(),
             render_state: None,
             pick_armed: None,
@@ -1781,6 +1784,11 @@ impl GeometryWorkspace {
     /// form — called by `gui.rs` and by this crate's tests, so a test exercising this function
     /// is exercising the real rendering path. Replaces this epic's predecessor's demo stub.
     pub fn render_populated_state(&mut self, ui: &mut egui::Ui) {
+        // UIX-37: the tools are grouped in collapsible sections with a search box; each option is
+        // listed in options.csv.
+        const PANEL: &str = "Geometry";
+        let mut view = std::mem::take(&mut self.options_view);
+        view.header(ui, PANEL);
         let mut lines = self.geometry_tree_lines().into_iter();
         if let Some(summary) = lines.next() {
             ui.label(summary);
@@ -1861,17 +1869,19 @@ impl GeometryWorkspace {
         }
 
         ui.separator();
-        self.render_wrap_panel(ui);
+        view.section(ui, PANEL, "Wrap surface", |ui| self.render_wrap_panel(ui));
 
         ui.separator();
-        if self.pending_repair.is_none() && self.pending_wrap.is_none() {
-            if let Some(transform) = self.transform_panel.ui(ui) {
-                self.apply_transform(transform);
+        view.section(ui, PANEL, "Transform", |ui| {
+            if self.pending_repair.is_none() && self.pending_wrap.is_none() {
+                if let Some(transform) = self.transform_panel.ui(ui) {
+                    self.apply_transform(transform);
+                }
+                for (i, t) in self.transforms.iter().enumerate() {
+                    ui.label(format!("{}. {}", i + 1, t.label()));
+                }
             }
-            for (i, t) in self.transforms.iter().enumerate() {
-                ui.label(format!("{}. {}", i + 1, t.label()));
-            }
-        }
+        });
 
         ui.separator();
         self.render_3d_view(ui);
@@ -1885,48 +1895,50 @@ impl GeometryWorkspace {
         ));
 
         ui.separator();
-        ui.label("Patches");
-        let triangle_count = self
-            .imported_mesh
-            .as_ref()
-            .map(|m| m.triangles.len())
-            .unwrap_or(0);
-        let row_height = ui.spacing().interact_size.y;
-        egui::ScrollArea::vertical()
-            .max_height(140.0)
-            .id_source("geometry_face_list")
-            .show_rows(ui, row_height, triangle_count, |ui, rows| {
-                for face in rows.map(|r| r as u32) {
-                    let selected = self.selected_faces.contains(&face);
-                    let response = crate::widgets::selectable::selectable_label(
-                        ui,
-                        selected,
-                        format!("face {face}"),
-                    );
-                    if response.clicked() {
-                        let add = ui.input(|i| i.modifiers.command);
-                        self.select_face(face, add);
+        view.section(ui, PANEL, "Patches", |ui| {
+            ui.label("Patches");
+            let triangle_count = self
+                .imported_mesh
+                .as_ref()
+                .map(|m| m.triangles.len())
+                .unwrap_or(0);
+            let row_height = ui.spacing().interact_size.y;
+            egui::ScrollArea::vertical()
+                .max_height(140.0)
+                .id_source("geometry_face_list")
+                .show_rows(ui, row_height, triangle_count, |ui, rows| {
+                    for face in rows.map(|r| r as u32) {
+                        let selected = self.selected_faces.contains(&face);
+                        let response = crate::widgets::selectable::selectable_label(
+                            ui,
+                            selected,
+                            format!("face {face}"),
+                        );
+                        if response.clicked() {
+                            let add = ui.input(|i| i.modifiers.command);
+                            self.select_face(face, add);
+                        }
+                        response.context_menu(|ui| {
+                            if !self.selected_faces.contains(&face) {
+                                self.select_face(face, false);
+                            }
+                            if ui.button("Name as patch…").clicked() {
+                                self.patch_naming_dialog_open = true;
+                                ui.close_menu();
+                            }
+                        });
                     }
-                    response.context_menu(|ui| {
-                        if !self.selected_faces.contains(&face) {
-                            self.select_face(face, false);
-                        }
-                        if ui.button("Name as patch…").clicked() {
-                            self.patch_naming_dialog_open = true;
-                            ui.close_menu();
-                        }
-                    });
-                }
-            });
-        if crate::widgets::skippable::add_enabled_skippable(
-            ui,
-            !self.selected_faces.is_empty(),
-            egui::Button::new("Name selection as patch…"),
-        )
-        .clicked()
-        {
-            self.patch_naming_dialog_open = true;
-        }
+                });
+            if crate::widgets::skippable::add_enabled_skippable(
+                ui,
+                !self.selected_faces.is_empty(),
+                egui::Button::new("Name selection as patch…"),
+            )
+            .clicked()
+            {
+                self.patch_naming_dialog_open = true;
+            }
+        });
 
         if self.patch_naming_dialog_open {
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -1953,101 +1965,109 @@ impl GeometryWorkspace {
                 });
         }
 
-        // GEO-08: each named patch has a type (wall, inlet, outlet or symmetry), written into
-        // snappyHexMeshDict and used as its starting role in Case Setup.
-        for (index, patch) in self.patches.patches.iter_mut().enumerate() {
+        view.section(ui, PANEL, "Patch types", |ui| {
+            // GEO-08: each named patch has a type (wall, inlet, outlet or symmetry), written into
+            // snappyHexMeshDict and used as its starting role in Case Setup.
+            for (index, patch) in self.patches.patches.iter_mut().enumerate() {
+                ui.horizontal(|ui| {
+                    let label = ui.label(format!(
+                        "{} — {} face(s)",
+                        patch.name,
+                        patch.face_indices.len()
+                    ));
+                    egui::ComboBox::from_id_source(("geometry_patch_kind", index))
+                        .selected_text(patch.kind.label())
+                        .show_ui(ui, |ui| {
+                            for kind in geometry::patch::PatchKind::ALL {
+                                crate::widgets::selectable::selectable_value(
+                                    ui,
+                                    &mut patch.kind,
+                                    kind,
+                                    kind.label(),
+                                );
+                            }
+                        })
+                        .response
+                        .on_hover_text("Patch type")
+                        .labelled_by(label.id);
+                });
+            }
+        });
+
+        ui.separator();
+        view.section(ui, PANEL, "Domain & Refinement", |ui| {
+            ui.label("Domain & Refinement");
+            // Issue #83 review: a chord value that is not greater than 0 shows its problem and fix
+            // next to the field (and write_case refuses to mesh with it).
+            let error = ui.visuals().error_fg_color;
             ui.horizontal(|ui| {
-                let label = ui.label(format!(
-                    "{} — {} face(s)",
-                    patch.name,
-                    patch.face_indices.len()
-                ));
-                egui::ComboBox::from_id_source(("geometry_patch_kind", index))
-                    .selected_text(patch.kind.label())
-                    .show_ui(ui, |ui| {
-                        for kind in geometry::patch::PatchKind::ALL {
-                            crate::widgets::selectable::selectable_value(
-                                ui,
-                                &mut patch.kind,
-                                kind,
-                                kind.label(),
-                            );
-                        }
-                    })
-                    .response
-                    .on_hover_text("Patch type")
+                let label = ui.label("Upstream (chords)");
+                let response = ui
+                    .add(egui::DragValue::new(&mut self.domain.upstream_chords))
                     .labelled_by(label.id);
+                if self.focus_request == Some(S01Field::Upstream) && self.can_take_focus(ui) {
+                    response.request_focus();
+                    self.focus_request = None;
+                }
             });
-        }
+            if let Some(problem) = self.domain.upstream_problem() {
+                ui.colored_label(error, problem);
+            }
+            ui.horizontal(|ui| {
+                let label = ui.label("Downstream (chords)");
+                let response = ui
+                    .add(egui::DragValue::new(&mut self.domain.downstream_chords))
+                    .labelled_by(label.id);
+                if self.focus_request == Some(S01Field::Downstream) && self.can_take_focus(ui) {
+                    response.request_focus();
+                    self.focus_request = None;
+                }
+            });
+            if let Some(problem) = self.domain.downstream_problem() {
+                ui.colored_label(error, problem);
+            }
+            match (self.domain_dimensions(), self.length_units()) {
+                (Some((upstream, downstream)), Some(units)) => {
+                    ui.label(format!(
+                        "Domain: {upstream:.2} {units} upstream · {downstream:.2} {units} downstream"
+                    ))
+                    .on_hover_text(
+                        "STL files carry no unit of their own — these numbers are the file's raw \
+                         coordinates, assumed to already be in the project's unit. If the file was \
+                         authored in a different unit, these lengths are wrong by that scale \
+                         factor.",
+                    );
+                }
+                (Some(_), None) => {
+                    ui.label("Create a project to set the length unit for the domain.");
+                }
+                _ => {}
+            }
+            if ui.button("Add Refinement Box").clicked() {
+                self.add_refinement_box();
+            }
+            if let Some(problem) = &self.add_box_problem {
+                ui.colored_label(error, problem);
+            }
+            ui.label(Self::refinement_box_sizing_note(&self.domain));
+            self.render_refinement_boxes(ui);
+
+        });
 
         ui.separator();
-        ui.label("Domain & Refinement");
-        // Issue #83 review: a chord value that is not greater than 0 shows its problem and fix
-        // next to the field (and write_case refuses to mesh with it).
-        let error = ui.visuals().error_fg_color;
-        ui.horizontal(|ui| {
-            let label = ui.label("Upstream (chords)");
-            let response = ui
-                .add(egui::DragValue::new(&mut self.domain.upstream_chords))
-                .labelled_by(label.id);
-            if self.focus_request == Some(S01Field::Upstream) && self.can_take_focus(ui) {
-                response.request_focus();
-                self.focus_request = None;
-            }
+        view.section(ui, PANEL, "Material point", |ui| {
+            ui.label("Material point (checked before meshing)");
+            ui.horizontal(|ui| {
+                ui.label("X");
+                ui.add(egui::DragValue::new(&mut self.material_point[0]).speed(0.1));
+                ui.label("Y");
+                ui.add(egui::DragValue::new(&mut self.material_point[1]).speed(0.1));
+                ui.label("Z");
+                ui.add(egui::DragValue::new(&mut self.material_point[2]).speed(0.1));
+                self.pick_button(ui, crate::picking::PickTarget::MaterialPoint);
+            });
         });
-        if let Some(problem) = self.domain.upstream_problem() {
-            ui.colored_label(error, problem);
-        }
-        ui.horizontal(|ui| {
-            let label = ui.label("Downstream (chords)");
-            let response = ui
-                .add(egui::DragValue::new(&mut self.domain.downstream_chords))
-                .labelled_by(label.id);
-            if self.focus_request == Some(S01Field::Downstream) && self.can_take_focus(ui) {
-                response.request_focus();
-                self.focus_request = None;
-            }
-        });
-        if let Some(problem) = self.domain.downstream_problem() {
-            ui.colored_label(error, problem);
-        }
-        match (self.domain_dimensions(), self.length_units()) {
-            (Some((upstream, downstream)), Some(units)) => {
-                ui.label(format!(
-                    "Domain: {upstream:.2} {units} upstream · {downstream:.2} {units} downstream"
-                ))
-                .on_hover_text(
-                    "STL files carry no unit of their own — these numbers are the file's raw \
-                     coordinates, assumed to already be in the project's unit. If the file was \
-                     authored in a different unit, these lengths are wrong by that scale \
-                     factor.",
-                );
-            }
-            (Some(_), None) => {
-                ui.label("Create a project to set the length unit for the domain.");
-            }
-            _ => {}
-        }
-        if ui.button("Add Refinement Box").clicked() {
-            self.add_refinement_box();
-        }
-        if let Some(problem) = &self.add_box_problem {
-            ui.colored_label(error, problem);
-        }
-        ui.label(Self::refinement_box_sizing_note(&self.domain));
-        self.render_refinement_boxes(ui);
-
-        ui.separator();
-        ui.label("Material point (checked before meshing)");
-        ui.horizontal(|ui| {
-            ui.label("X");
-            ui.add(egui::DragValue::new(&mut self.material_point[0]).speed(0.1));
-            ui.label("Y");
-            ui.add(egui::DragValue::new(&mut self.material_point[1]).speed(0.1));
-            ui.label("Z");
-            ui.add(egui::DragValue::new(&mut self.material_point[2]).speed(0.1));
-            self.pick_button(ui, crate::picking::PickTarget::MaterialPoint);
-        });
+        self.options_view = view;
     }
 
     /// UIX-36: a "Pick" button for `target`; a click arms it (or disarms it when armed).

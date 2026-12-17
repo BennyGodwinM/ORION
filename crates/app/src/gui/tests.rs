@@ -9767,6 +9767,41 @@ fn test_issue_83_s01_invalid_box_and_domain_values_are_named_not_clamped() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// UIX-37: the Geometry tools are grouped in collapsible sections, and the search box keeps
+/// only the section that holds the option.
+#[test]
+fn test_uix_37_geometry_tools_are_grouped_and_searchable() {
+    let dir = unique_dir("uix37-geometry");
+    let mut app = test_app();
+    project_in(&mut app, &dir, "Sections", crate::project::Units::Meters);
+    let stl = dir.join("cube.stl");
+    std::fs::write(&stl, closed_cube_stl()).unwrap();
+    app.geometry.import_from_path(&stl);
+    app.active_tab = 0;
+    WINDOW_SIZE.with(|s| s.set(TALL_WINDOW));
+    let ctx = egui::Context::default();
+    let output = frames_until_visible(&ctx, &mut app, &["Search Geometry options"]);
+    for section in [
+        "Wrap surface",
+        "Transform",
+        "Patches",
+        "Domain & Refinement",
+        "Material point",
+    ] {
+        assert!(painted(&output, section), "{section} is a section");
+    }
+    app.geometry.options_view.query = "upstream".into();
+    frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted(&output, "Upstream (chords)"));
+    assert!(
+        !painted(&output, "Wrap surface"),
+        "other sections are hidden"
+    );
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Presses Ctrl+Z (`shift`: Ctrl+Shift+Z) as one real keyboard frame.
 fn press_undo_keys(ctx: &egui::Context, app: &mut OrionApp, shift: bool) {
     let modifiers = if shift {

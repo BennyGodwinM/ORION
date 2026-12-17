@@ -53,3 +53,11 @@ post.volume_detail,Post-Processing,Volume rendering,Volume detail,basic
 post.show_streamlines,Post-Processing,Streamlines,Show streamlines,basic
 post.streamline_field,Post-Processing,Streamlines,Streamline field,basic
 post.seeds,Post-Processing,Streamlines,Seed line and count,basic
+geo.wrap_resolution,Geometry,Wrap surface,Wrap resolution,basic
+geo.transform,Geometry,Transform,Transform geometry,basic
+geo.patch_faces,Geometry,Patches,Name selection as patch,basic
+geo.patch_kind,Geometry,Patch types,Patch type,basic
+geo.upstream,Geometry,Domain & Refinement,Upstream (chords),basic
+geo.downstream,Geometry,Domain & Refinement,Downstream (chords),basic
+geo.refinement_box,Geometry,Domain & Refinement,Refinement boxes,basic
+geo.material_point,Geometry,Material point,Material point,basic

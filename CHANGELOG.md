@@ -10,6 +10,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MIL-13 (Passing): hazard log of the result-integrity hazards (`docs/hazard-log.md`, 14 hazards,
+  each with severity, likelihood, MIL-STD-882E software criticality index and mitigating
+  requirements). `cargo test -p spec-check` checks every row against the specification and the
+  traceability table. The ratings are preliminary project judgement, not reviewed by a system
+  safety engineer.
+- FAA-09 (In progress): tool qualification kit. `cargo run -p spec-check -- qualification-kit
+  --results <cargo test output> --out <file.md>` writes, for force and moment integration, the
+  convergence report, the mesh convergence study and the validation comparison, the operational
+  requirements, the test cases found in `crates/` and the result of each (`docs/tool-qualification.md`).
+  No release process runs it yet, so it stays In progress.
 - MIL-14 (In progress): `orion version-description <files…> --out <file>` writes the software
   version description of a build as Markdown: version, build identifier (`ORION_BUILD_ID` at
   build time, else named as not stamped), the delivered files, this version's release notes,
@@ -21,11 +31,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   outside the measured range. The `<coefficient> uncertainty` columns carry the NUM-09 value
   (PR 415). The merged-table export keeps the comparison columns and adds no uncertainty column
   for them.
-- UIX-37 (Run & Monitor, Post-Processing): the run settings are grouped in four collapsible
-  sections (Parallel run, Guards and warnings, Run limits, Convergence), and the Post-Processing
-  view controls in five (Colour, Cut plane, Iso-surface, Volume rendering, Streamlines), each
-  with a search box that finds an option by name (34 options listed in `options.csv`). Geometry,
-  Settings and Study are still to be grouped; no option on these panels is advanced yet.
+- UIX-37 (Run & Monitor, Post-Processing, Geometry): the run settings are grouped in four
+  collapsible sections (Parallel run, Guards and warnings, Run limits, Convergence), the
+  Post-Processing view controls in five (Colour, Cut plane, Iso-surface, Volume rendering,
+  Streamlines) and the Geometry tools in six (Wrap surface, Transform, Patches, Patch types,
+  Domain & Refinement, Material point), each with a search box that finds an option by name (42
+  options listed in `options.csv`). Study is still to be grouped; the Settings screens hold fewer
+  than 12 options each and stay as they are. No option on these panels is advanced yet.
 - MIL-04 (In progress): a measured-data CSV gives its pedigree in `# source:`, `# citation:`,
   `# date:`, `# measurement uncertainty:`, `# test conditions:` and `# distribution:` comment lines.
   A file missing any of them is marked `Missing pedigree: <items>` in the comparison plot legend,
