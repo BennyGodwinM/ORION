@@ -17,6 +17,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MON-06: Run & Monitoring has a Probes section: the probe points of the case (with a Remove
+  button each), a field to add a point (x y z in metres, a bad point is explained in text), and
+  a plot of p or the U magnitude at every probe against iteration, read from the solver's probes
+  output while it runs. An add or remove is written to `system/controlDict` with
+  `runTimeModifiable` on and recorded in the change history. The probes entry written this way
+  ran in a real OpenFOAM v2406 pitzDaily run, but the real solver did not re-read controlDict
+  mid-run in the cloud test container (not even a changed endTime), so a probe added during a
+  run is unverified against a real solver on WSL2. Surface-averaged values are not plotted yet.
 - FAA-10: the Study matrix (Explicit list of cases) has an "Envelope load cases" form. Enter the
   design speeds V_A, V_C and V_D (equivalent airspeed, m/s), the positive and negative limit load
   factors, gust points (`C 130 0.8`) and the altitudes; Make load cases fills the list with each
