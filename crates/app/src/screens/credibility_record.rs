@@ -35,6 +35,7 @@ pub const ADD_CRITERION_LABEL: &str = "Add criterion";
 pub const ADD_ASSUMPTION_LABEL: &str = "Add assumption";
 pub const COMPLIANCE_HEADING: &str = "Compliance claim (FAA-01)";
 pub const VV_EXPORT_LABEL: &str = "Export V&V report…";
+pub const EVIDENCE_EXPORT_LABEL: &str = "Export evidence package…";
 pub const AUTHOR_LABEL: &str = "Author (for the V&V report)";
 pub const ATTACHED_TOAST: &str = "Credibility record attached to the report.";
 const TOAST_SECONDS: f64 = 4.0;
@@ -82,6 +83,8 @@ pub struct CredibilityPanel {
     pub vv_export_request: bool,
     /// MIL-01: what the last export did, or why it failed.
     pub vv_note: Option<Result<String, String>>,
+    /// MIL-06: "Export evidence package…" was pressed; the app asks for the folder.
+    pub evidence_export_request: bool,
 }
 
 /// MIL-02: the "Add criterion" form's fields and its last errors (each next to its field).
@@ -334,6 +337,59 @@ impl CredibilityPanel {
             now,
         );
         Some(numerical_trust::vv_report::render(&inputs))
+    }
+
+    /// MIL-06: writes the selected run's evidence package into the new folder `dest`.
+    pub fn export_evidence_to(
+        &mut self,
+        dest: &Path,
+        base_case: &Path,
+        marking: &project_store::marking::HandlingMarking,
+        now: &str,
+    ) {
+        let folder = dest
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned()) // path-ok: the folder name only
+            .unwrap_or_default();
+        let (Some(record), Some(run), Some(vv_report)) = (
+            self.record.as_ref(),
+            self.selected_run
+                .as_deref()
+                .and_then(|id| self.runs.records.iter().find(|r| r.id == id)),
+            self.vv_report_text(base_case, now),
+        ) else {
+            self.vv_note = Some(Err(
+                "There is no credibility record to package. Run the solver, then open the \
+                 credibility record."
+                    .to_string(),
+            ));
+            return;
+        };
+        let compliance = self
+            .store
+            .compliance
+            .get(&run.id)
+            .map(|l| l.lines())
+            .unwrap_or_default();
+        let lines = record.report_lines();
+        let inputs = crate::evidence_package::PackageInputs {
+            project_dir: &self.project_dir,
+            project_name: &self.project_name,
+            case_dir: run.case_dir.as_deref().unwrap_or(base_case),
+            run_id: &run.id,
+            run_log: run.log_path.as_deref(),
+            credibility_lines: &lines,
+            vv_report: &vv_report,
+            compliance: &compliance,
+            now,
+            marking,
+        };
+        self.vv_note = Some(
+            match crate::evidence_package::export_package(&inputs, dest) {
+                Ok(report) => Ok(report.summary(&folder)),
+                Err(e) => Err(e.to_string()),
+            },
+        );
     }
 
     /// MIL-01: writes the V&V report to `path`, noting what happened.
@@ -902,6 +958,9 @@ impl CredibilityPanel {
             if ui.button(VV_EXPORT_LABEL).clicked() {
                 self.vv_export_request = true;
             }
+            if ui.button(EVIDENCE_EXPORT_LABEL).clicked() {
+                self.evidence_export_request = true;
+            }
         });
         match &self.vv_note {
             Some(Ok(t)) => {
@@ -1192,6 +1251,67 @@ pub(crate) mod tests {
             .vv_report_text(&base, "2026-12-17T08:00:00Z")
             .unwrap()
             .contains("Compliance claim"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// MIL-06 and FAA-01: the evidence package of the converged run holds the credibility record
+    /// and V&V report with the compliance claim (the third output of FAA-01), the case, the
+    /// change history and a manifest whose hashes all match; importing it writes the case.
+    #[test]
+    fn test_mil_06_evidence_package_carries_the_claim_and_imports() {
+        let root = unique_dir("cred-mil06");
+        let base = root.join("case");
+        let studies = project_with_converged_run(&root, &base);
+        for (rel, text) in [
+            ("system/controlDict", "application simpleFoam;\n"),
+            ("constant/polyMesh/owner", "note \"nCells:2\";\n"),
+            ("0/U", "internalField uniform (1 0 0);\n"),
+            ("log.simpleFoam", "Exec : simpleFoam\n"),
+        ] {
+            let p = base.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+        std::fs::write(root.join("proj.history.jsonl"), "{\"kind\":\"edit\"}\n").unwrap();
+        let mut panel = CredibilityPanel::default();
+        panel.open(&root, "proj", &studies, &base);
+        panel.visible = true;
+        panel.compliance_form = numerical_trust::compliance::ComplianceLink {
+            section: "14 CFR 25.301(b)".into(),
+            means: String::new(),
+            plan_item: "CP-4.2 Wing loads".into(),
+            statement: "Limit lift within 2 percent.".into(),
+        };
+        assert!(panel.save_compliance());
+        let pkg = root.join("pkg");
+        panel.export_evidence_to(
+            &pkg,
+            &base,
+            &project_store::marking::HandlingMarking::default(),
+            "2026-12-17T09:00:00Z",
+        );
+        assert!(matches!(panel.vv_note, Some(Ok(_))), "{:?}", panel.vv_note);
+        let record =
+            std::fs::read_to_string(pkg.join("credibility/credibility-record.txt")).unwrap();
+        assert!(
+            record.contains("- Regulation: 14 CFR 25.301(b)"),
+            "{record}"
+        );
+        assert!(
+            record.contains("- Plan item: CP-4.2 Wing loads"),
+            "{record}"
+        );
+        let vv = std::fs::read_to_string(pkg.join("credibility/vv-report.md")).unwrap();
+        assert!(
+            vv.contains("- Statement: Limit lift within 2 percent."),
+            "{vv}"
+        );
+        let manifest = std::fs::read_to_string(pkg.join("manifest.json")).unwrap();
+        assert!(manifest.contains("14 CFR 25.301(b)"), "{manifest}");
+        let out = root.join("again");
+        let report = crate::evidence_package::import_package(&pkg, &out).unwrap();
+        assert_eq!(report.run_id, "run-1");
+        assert!(out.join("system/controlDict").is_file());
         let _ = std::fs::remove_dir_all(&root);
     }
 

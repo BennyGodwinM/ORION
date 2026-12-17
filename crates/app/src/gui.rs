@@ -5982,6 +5982,20 @@ impl OrionApp {
         if let Some(lines) = self.history_trust.credibility.attach_request.take() {
             self.post_processing.attached_credibility = Some(lines);
         }
+        // MIL-06: "Export evidence package…" asks for a new folder, then writes the package.
+        if std::mem::take(&mut self.history_trust.credibility.evidence_export_request) {
+            let (_, name) = self.project_dir_and_name();
+            if let Some(dest) = (self.case_export_dialog)(&format!("{name}-evidence")) {
+                let base = self.mesh.case_dir.clone();
+                let marking = self.marking.saved.clone();
+                self.history_trust.credibility.export_evidence_to(
+                    &dest,
+                    &base,
+                    &marking,
+                    &change_history::now_rfc3339(),
+                );
+            }
+        }
         // MIL-01: "Export V&V report…" asks where to save, then writes the report.
         if std::mem::take(&mut self.history_trust.credibility.vv_export_request) {
             if let Some(path) = (self.vv_report_dialog)("vv-report.md") {

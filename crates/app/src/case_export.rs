@@ -70,7 +70,7 @@ pub struct ExportError {
 }
 
 impl ExportError {
-    fn new(problem: impl Into<String>, next_action: impl Into<String>) -> Self {
+    pub(crate) fn new(problem: impl Into<String>, next_action: impl Into<String>) -> Self {
         Self {
             problem: problem.into(),
             next_action: next_action.into(),

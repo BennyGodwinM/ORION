@@ -10,6 +10,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MIL-06 (In progress), FAA-01 (Passing), FAA-08 (In progress): the credibility record panel
+  exports an evidence package folder (`Export evidence package…`): `case/` (the clean case
+  export with mesh and geometry surfaces), `change-history/`, `logs/`, `credibility/` (the record
+  with the compliance claim, and the V&V report), `README.txt` describing each file and its open
+  format, and `manifest.json` with the SHA-256 and size of every file and the case-input hash.
+  `orion import-evidence <package> <dest>` checks every hash and writes the case, ready for
+  `./Allrun`; a changed, missing or unlisted file stops the import and is named. The second-
+  machine rerun of MIL-06 and a ParaView reading for FAA-08 are not done yet.
 - MIL-01 (In progress), FAA-01 (In progress): the credibility record panel exports a V&V report
   (`numerical_trust::vv_report`, Markdown in the MIL-STD-3022 V&V Report layout). It has a
   section for each item DoDI 5000.61 Section 3.1 lists (dates and authors, application and
