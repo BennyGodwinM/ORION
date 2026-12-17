@@ -334,6 +334,16 @@ pub fn egui_visuals(tokens: Tokens, mode: Mode) -> egui::Visuals {
     visuals.widgets.noninteractive.fg_stroke.color = rgb(tokens.ink);
     visuals.widgets.inactive.fg_stroke.color = rgb(tokens.mid);
     visuals.hyperlink_color = rgb(tokens.accent);
+    // UIX-24: egui paints weak text (helper text, hints, "Default: ..." notes) and the text of a
+    // disabled control as the text colour tinted halfway to `noninteractive.weak_bg_fill`, which
+    // was 3.5:1 on the light theme. That fade target is the colour that lands the tint on `mid`
+    // (2 * mid - ink, per channel), which clears 4.5:1 on every fill (test_uix_24_weak_text).
+    let fade = |m: u8, i: u8| (2 * m as i32 - i as i32).clamp(0, 255) as u8;
+    visuals.widgets.noninteractive.weak_bg_fill = egui::Color32::from_rgb(
+        fade(tokens.mid.0, tokens.ink.0),
+        fade(tokens.mid.1, tokens.ink.1),
+        fade(tokens.mid.2, tokens.ink.2),
+    );
     visuals.error_fg_color = rgb(tokens.error);
     visuals.warn_fg_color = rgb(tokens.warn);
     // `accent` so the text-edit selection highlight (egui paints it at 50% over the field)
@@ -761,6 +771,22 @@ mod tests {
                     contrast_ratio(rgb(v.widgets.noninteractive.fg_stroke.color), tokens.fill)
                         >= 4.5,
                     "legend text and outline in {mode:?}"
+                );
+            }
+        }
+    }
+    /// UIX-24: weak text and a disabled control's text (the text colour tinted halfway to the
+    /// fade colour) clear 4.5:1 against the panel, window and control fills in both themes.
+    #[test]
+    fn test_uix_24_weak_text() {
+        for (tokens, mode) in [(DARK, Mode::Dark), (LIGHT, Mode::Light)] {
+            let v = egui_visuals(tokens, mode);
+            let weak = v.weak_text_color();
+            let weak = (weak.r(), weak.g(), weak.b());
+            for fill in [tokens.fill, tokens.paper, tokens.control] {
+                assert!(
+                    contrast_ratio(weak, fill) >= 4.5,
+                    "weak text {weak:?} on {fill:?} in {mode:?}"
                 );
             }
         }

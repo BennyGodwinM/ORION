@@ -10,6 +10,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-24 (In progress): an automated contrast scan. It paints the six workflow tabs (advanced
+  options off and on) and nine dialogs (OpenFOAM settings, General settings, Shortcuts, All
+  settings, Theme, the command palette, About, Layouts, New project) in each theme, reads every
+  text and the opaque fill under it, and fails any pair under 4.5:1 (3:1 for large text). Text on
+  a disabled control's fill and text behind a modal backdrop are exempt (inactive components).
+  It found one real fault, which is fixed: egui's weak text (helper notes, hints, "Default: ..."
+  lines) was 3.3 to 3.5:1 on the light theme; the fade colour is now set so weak text is the
+  `mid` token, 4.5:1 or more on every fill (new theme test). Not yet scanned: icons and control
+  borders (3:1), plots and populated states of each screen.
 - PST-16 (In progress): a mesh opens without holding its `faces` list. `foam_files::stream_faces`
   hands out whole faces in runs of about a million labels (only the 4-byte face offsets stay in
   memory); `poly_mesh::load_poly_mesh` takes each face's centre into its cells, keeps the boundary

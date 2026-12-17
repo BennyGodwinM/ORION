@@ -18549,6 +18549,8 @@ fn test_tor_06_emazp5m_a_rollback_asked_for_on_the_screen_is_applied_saved_and_r
 mod currency_tests;
 // BAS-06: 20+ injected faults, each with a clear message and a suggested action.
 mod fault_injection_tests;
+// UIX-24: contrast scan of the main screens in both themes.
+mod contrast_scan;
 
 /// Epic czhzI0d: a Case Setup suppression made through the screen's own rebuild keeps a snapshot
 /// of the case after it, so a roll-back to an earlier change afterwards is not refused.
