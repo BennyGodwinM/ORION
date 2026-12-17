@@ -17,6 +17,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MIL-11: the sectional loads are checked on a real finite wing (OpenFOAM v2406, 20 strips along
+  the span add up to the `forces` lift and drag within 1e-5 %); opt-in test
+  `real_mil_11_wing_sections_sum_to_the_forces_lift`.
 - PHY-11 / PHY-12: Help Me Choose under the Physics questions: five questions (flow speed,
   geometry, steady or unsteady, what to learn, compute available) give a recommended physics
   type, time treatment and turbulence approach with a reason for each; Accept fills the Physics
