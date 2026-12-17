@@ -565,7 +565,10 @@ impl MeshWorkspace {
                 &run_installation,
                 &case_dir,
                 num_cores,
-                MeshRunOptions { polyhedral },
+                MeshRunOptions {
+                    polyhedral,
+                    ..Default::default()
+                },
                 &cancelled,
                 &kill_now,
                 &|stage| {

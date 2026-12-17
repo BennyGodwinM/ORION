@@ -195,8 +195,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                 | Status      |
 |--------|-----|-----|------|--------------------------------|-------------|
-| MSH-26 | P0  | 5   | S    | Rotor cell zone, cylinder      | Not started |
-| MSH-27 | P0  | 5   | G+S  | Fan tutorial, MRFProperties    | Not started |
+| MSH-26 | P0  | 5   | S    | Rotor cell zone, cylinder      | In progress |
+| MSH-27 | P0  | 5   | G+S  | Fan tutorial, MRFProperties    | In progress |
 | MSH-28 | P1  | 5   | V    | Rotating cylinder, AMI weights | Not started |
 | MSH-29 | P1  | 5   | S    | Two counter-rotating zones     | Not started |
 | MSH-30 | P1  | 5   | G    | Blade surface preset           | Not started |
@@ -553,7 +553,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Not started |
 | MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Not started |
 | MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | Not started |
-| MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | In progress |
+| MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | Passing     |
 | MIL-12 | P1  | 6   | U    | Exported study table                               | Not started |
 | MIL-13 | P1  | 9   | A    | Hazard log review                                  | Not started |
 | MIL-14 | P1  | 9   | A    | Release package                                    | Not started |

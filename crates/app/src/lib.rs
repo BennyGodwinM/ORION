@@ -14,6 +14,7 @@ pub mod project;
 pub mod project_state;
 pub mod recent_projects;
 pub mod recover_compare;
+pub mod run_notification;
 pub mod save_as;
 pub mod screens;
 pub mod setup_file;
