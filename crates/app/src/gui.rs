@@ -1026,6 +1026,7 @@ fn export_case_dialog(default_name: &str) -> Option<PathBuf> {
 fn save_report_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
         .set_file_name(default_name)
+        .add_filter("PDF report", &["pdf"])
         .add_filter("Text report", &["txt"])
         .save_file()
 }
@@ -6187,11 +6188,29 @@ impl OrionApp {
     /// TOR-05-7Bqk6Wh: asks where to save (a native Save dialog — Desktop conventions) and
     /// writes the report there; the screen shows the outcome.
     fn export_post_processing_report(&mut self) {
-        let default_name = format!("{}-report.txt", self.post_processing.case_name);
+        let default_name = format!("{}-report.pdf", self.post_processing.case_name);
         if let Some(path) = (self.report_save_dialog)(&default_name) {
             self.post_processing.chosen_installation = self.openfoam.usable().ok();
             // MIL-07: the report carries the project's handling marking.
             self.post_processing.marking = self.marking.saved.clone();
+            // PST-14: the setup, mesh statistics, convergence history and the run's history
+            // state, read from the case files and the run's record.
+            let case_dir = self.post_processing.case_dir.clone();
+            let record = self
+                .run_monitoring
+                .history
+                .records
+                .iter()
+                .rev()
+                .find(|r| r.case_dir.as_deref() == Some(case_dir.as_path()));
+            let changes = match (&self.open_project_dir, &self.open_project_name) {
+                (Some(dir), Some(name)) => {
+                    change_history::history_line_count(dir, name).unwrap_or(0)
+                }
+                _ => 0,
+            };
+            self.post_processing.report_sections =
+                run_control::report_sections::sections_text(&case_dir, record, changes);
             // The outcome (success line or failure banner) is kept on the screen itself.
             let _ = self.post_processing.export_report_to(&path);
         }

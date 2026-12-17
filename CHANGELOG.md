@@ -22,6 +22,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   trees are byte-identical (same SHA-256 hashes). Running `simpleFoam` on two of them gives
   byte-identical force coefficients (Cd 3.471357000501e-02 at iteration 1000) and fields. Not yet
   run on OpenFOAM 11 or on Windows/WSL2.
+- PST-14: File > Export Report… now offers PDF first (a name ending in .pdf writes a PDF; .txt
+  still writes the text report). The report gains four sections read from the case files and
+  the run's record: Setup (solver, time controls, turbulence model), Mesh statistics (cells,
+  points, faces), Convergence history (status, final iteration, final residuals and the initial
+  residuals at up to nine iterations of the solver log) and History state of the run (the
+  change-history entry and input SHA-256 the run started from, or a plain statement that it was
+  not recorded). The PDF is written by ORION itself (A4, fixed-pitch text, no library) and read
+  back with pdftotext. Charts and figures are not in the report yet.
 - UIX-41 (non-ASCII part): a test saves a project whose folder and name hold 10 non-ASCII
   characters (accents, Greek, Cyrillic, Han), runs it to convergence, and reopens it with its run
   history. The text-in-resource-files and 40 %-longer-language parts are not done.

@@ -976,6 +976,9 @@ pub struct PostProcessing {
     pub image_export_request: bool,
     /// PST-13: where the PNG goes, and when its screenshot was requested.
     pub pending_image: Option<(PathBuf, Instant)>,
+    /// PST-14: the report's setup, mesh, convergence and history-state sections, set by the
+    /// app just before an export.
+    pub report_sections: String,
     /// PST-12: "Export animation…" was clicked; the app asks for a folder, then calls
     /// `begin_animation`.
     pub animation_request: bool,
@@ -1102,6 +1105,7 @@ impl Default for PostProcessing {
             pending_image: None,
             animation_request: false,
             animation: None,
+            report_sections: String::new(),
             data_export_note: None,
             line_note: None,
             resolved_axes: [false; 3],
@@ -2807,13 +2811,25 @@ impl PostProcessing {
                 text.push('\n');
             }
             text.push('\n');
+            // PST-14: setup, mesh statistics, convergence history and history state.
+            text.push_str(&self.report_sections);
             for line in identity.lines() {
                 text.push_str(&line);
                 text.push('\n');
             }
             // MIL-07: the project's handling marking at the top (and the CUI banner at the end).
             let text = self.marking.mark_text(&text, "");
-            report::write_report(path, &text).map_err(|e| {
+            let pdf = path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+            let written = if pdf {
+                // PST-14: the report as a PDF.
+                let title = format!("ORION report: {}", self.case_name);
+                std::fs::write(path, post_processing::pdf::text_pdf(&title, &text))
+            } else {
+                report::write_report(path, &text)
+            };
+            written.map_err(|e| {
                 tracing::error!("post-processing: report could not be written: {e}");
                 ErrorBanner::new(
                     format!("Could not write the report ({e})."),
