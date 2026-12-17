@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MSH-09 / MSH-10 / MSH-12 checked on real OpenFOAM v2406 and OpenFOAM 11 (the existing
+  `real_solver_wing_box` suite, run on Linux with a `wsl.exe` shim): wing surface cells at
+  level 5 are base/32 within 1 percent, box and sphere zones refine to their own levels,
+  and distance shells set the levels at 0.1, 0.5 and 1.0 chord. 12 of the 13 tests pass on both
+  versions; the one that fails (`kill_now` of a parallel mesher, issue 101) leaves
+  `snappyHexMesh -parallel` processes running under the Linux shim, which has no process
+  tree of its own, and needs a run on Windows. MSH-09, MSH-10 and MSH-12 are now Passing.
 - UIX-13 (Passing): a test types 20 sample words a user would use ("open", "report", "repair",
   "zoom fit", "dark", "import" and so on) into the command search and checks that the right
   command is in the first 3 results each time. The search itself (Ctrl+Shift+P) was UIX-28.
