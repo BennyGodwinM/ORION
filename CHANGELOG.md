@@ -20,6 +20,22 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   `theme.txt` beside `settings.txt`; a damaged file at start falls back to the built-in colours
   and shows its problems on the screen. Not done: the Windows timing and screenshot checks,
   and a way to edit a colour with a picker.
+- MIL-13: the hazard log has a 15th hazard (HAZ-15) for a wrong water catch in droplet tracking, mitigated by
+  ADV-32 and ADV-33.
+- ADV-33 (In progress): the droplet tracking files also set up dust, sand and spray particles
+  (`release_velocity_m_s` for particles that start at rest). On real OpenFOAM v2406 a particle
+  released at rest into a uniform flow gave a relaxation time within 2.1 percent of the Stokes time
+  (opt-in test `real_adv_33_particle_relaxation`). Particles stick at walls, no gravity settling
+  or turbulent dispersion, no GUI entry (`docs/droplet-tracking.md`).
+- ADV-32 (In progress) and FAA-11 (In progress): `orion droplet-case <case> --conditions <json>` writes
+  the OpenFOAM droplet tracking files (`case_writer::icing`) from the icing condition (envelope,
+  liquid water content, median volume diameter, temperature, exposure time) and a release window,
+  refuses parcels lighter than one droplet, and records the 5 condition fields with the
+  analytical-ice-shape mark. On real OpenFOAM v2406 a cylinder in inviscid flow gave collection
+  efficiencies within 1.7 to 4.3 percent of the published values at Stokes numbers 0.7, 2 and 5
+  (opt-in test `real_adv_32_cylinder`). No GUI entry yet, no ice shape is grown or exported, and
+  real-water droplet Reynolds numbers (nonlinear drag) have no published reference here
+  (`docs/droplet-tracking.md`).
 - UIX-38 (In progress): `cargo run -p spec-check -- install-size <folder>` is the size script. It
   prints the size of the wiki, hover summaries (`glossary.csv`, `hover/`), icons and fonts, their
   sum (limit 60 MB) and the whole folder (under 300 MB, ARC-02), and exits 0 within the limits,
@@ -35,7 +51,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   source names a location or call that needs administrator rights, asks the system for a base
   folder outside the user profile, or a resource asks for elevation. The clean-machine run with a
   file-system monitor needs the installer and Windows and has not been run.
-- MIL-13 (Passing): hazard log of the result-integrity hazards (`docs/hazard-log.md`, 14 hazards,
+- MIL-13 (Passing): hazard log of the result-integrity hazards (`docs/hazard-log.md`, 15 hazards,
   each with severity, likelihood, MIL-STD-882E software criticality index and mitigating
   requirements). `cargo test -p spec-check` checks every row against the specification and the
   traceability table. The ratings are preliminary project judgement, not reviewed by a system

@@ -446,8 +446,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-29 | P1  | 4   | V    | Heated plate                           | Not started |
 | ADV-30 | P1  | 8b  | V    | Porous zone                            | Not started |
 | ADV-31 | P2  | 8b  | V    | Pulsating sphere                       | Not started |
-| ADV-32 | P1  | 8b  | V    | Cylinder collection efficiency         | Not started |
-| ADV-33 | P1  | 8b  | V    | Particle in uniform flow               | Not started |
+| ADV-32 | P1  | 8b  | V    | Cylinder collection efficiency         | In progress |
+| ADV-33 | P1  | 8b  | V    | Particle in uniform flow               | In progress |
 | ADV-34 | P2  | 8b  | V    | Reference flame                        | Not started |
 | ADV-35 | P1  | 4   | V    | Scalar in a pipe                       | Not started |
 | ADV-36 | P0  | 8a  | V    | Pipe flow at stated Reynolds number    | Not started |
@@ -573,7 +573,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | In progress |
 | FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | In progress |
 | FAA-10 | P2  | 6   | S    | Envelope with 6 corner points at 2 altitudes       | Passing     |
-| FAA-11 | P2  | 8b  | I    | Ice-accretion case record and exported shape       | Not started |
+| FAA-11 | P2  | 8b  | I    | Ice-accretion case record and exported shape       | In progress |
 
 ## 7. Coverage Summary
 

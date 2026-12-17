@@ -40,6 +40,10 @@ fn main() {
             logging::init();
             std::process::exit(cli::merge_studies(&first, &second, &out));
         }
+        Some(Command::DropletCase { case, conditions }) => {
+            logging::init();
+            std::process::exit(cli::droplet_case(&case, &conditions));
+        }
         Some(Command::StudyDerivatives {
             study,
             out,
