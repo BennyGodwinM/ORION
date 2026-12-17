@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-36 / ADV-37 / ADV-38: the Study panel has a Pipe flow section (`crates/app/src/screens/pipe_flow.rs`):
+  straight pipe or 90 degree bend, water, air, own or power-law fluid, diameter, length or bend radius,
+  roughness, and a flow rate or pressure drop. It shows the Reynolds number, regime, Moody friction factor
+  and mesh before anything is written, writes the same case `orion pipe-case` / `orion bend-case` write
+  into a new or empty folder (never the project's own case), and Read flow balance shows the mass flow of
+  each patch, the balance error and the pressure drop and loss coefficient between two patches
+  (`orion flow-balance`). Status of the three rows is unchanged.
 - UIX-16 (In progress): a scan (`gui/tests/tooltip_audit.rs`) multiplies every font size by 2 and
   walks all screen states on the 1920 x 1080 window (6 tabs with advanced options on and off,
   populated Geometry and Case Setup steps, 9 dialogs, a running and a converged run, 30+ states).
