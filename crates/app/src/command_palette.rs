@@ -15,6 +15,8 @@ pub enum CommandId {
     Undo,
     Redo,
     Shortcuts,
+    /// Settings > All settings (UIX-27).
+    AllSettings,
     ExportCase,
     ExportReport,
     Settings,
@@ -77,6 +79,7 @@ pub const COMMANDS: &[PaletteCommand] = &[
     c(CommandId::Undo, "Undo", "Project", Some("Ctrl+Z")),
     c(CommandId::Redo, "Redo", "Project", Some("Ctrl+Shift+Z")),
     c(CommandId::Shortcuts, "Keyboard Shortcuts…", "Project", None),
+    c(CommandId::AllSettings, "All Settings…", "Project", None),
     c(CommandId::ExportCase, "Export Case…", "Project", None),
     c(
         CommandId::ExportReport,

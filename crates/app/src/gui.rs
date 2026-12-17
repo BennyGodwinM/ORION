@@ -885,6 +885,15 @@ struct OrionApp {
     keymap_problems: Vec<crate::keymap::LineProblem>,
     /// Settings > Shortcuts (UIX-27).
     shortcuts: crate::screens::shortcuts_settings::ShortcutsScreen,
+    /// UIX-27: the settings in force (the same 20 values `settings.txt` and Settings > All
+    /// settings show).
+    settings: crate::app_settings::Values,
+    /// Where `settings.txt` lives; `None` in tests and when there is no app-data folder.
+    settings_path: Option<PathBuf>,
+    /// Lines of `settings.txt` that could not be used, for Settings > All settings.
+    settings_problems: Vec<crate::app_settings::LineProblem>,
+    /// Settings > All settings (UIX-27).
+    all_settings: crate::screens::all_settings::AllSettingsScreen,
     /// TOR-02-beIdTso / TOR-04-RGQuJRC: the project core count both screens last agreed on.
     project_cores: crate::widgets::core_count::CoreCountField,
     /// Opens a run's solver log in the OS text viewer (Notepad); tests record the path instead.
@@ -1271,6 +1280,11 @@ impl OrionApp {
             .map(|dir| dir.join(crate::keymap::SHORTCUTS_FILE_NAME));
         app.reload_keymap();
         app.native_menu.set_accelerators(&app.keymap);
+        app.settings_path = file
+            .as_ref()
+            .and_then(|f| f.path().parent())
+            .map(|dir| dir.join(crate::app_settings::SETTINGS_FILE_NAME));
+        app.load_settings_file();
         app.state_saver = file.and_then(|f| match StateSaver::new(f) {
             Ok(saver) => Some(saver),
             Err(err) => {
@@ -1455,6 +1469,10 @@ impl OrionApp {
             keymap_path: None,
             keymap_problems: Vec::new(),
             shortcuts: Default::default(),
+            settings: Default::default(),
+            settings_path: None,
+            settings_problems: Vec::new(),
+            all_settings: Default::default(),
             // The system theme as of startup is the `mode` this is built with (`new` reads
             // Windows); eframe's reports replace it (`note_system_theme`).
             system_seen: mode,
@@ -3972,6 +3990,20 @@ impl OrionApp {
         if general_action.open_shortcuts {
             self.open_shortcuts_screen(general_action.invoker);
         }
+        if general_action.open_all_settings {
+            self.open_all_settings_screen(general_action.invoker);
+        }
+        self.sync_general_into_settings();
+        let all_settings_action = self.all_settings.render(ctx);
+        if let Some(values) = all_settings_action.saved {
+            self.save_settings(values);
+        }
+        if all_settings_action.reload {
+            self.load_settings_file();
+            self.all_settings
+                .show_values(&self.settings, self.settings_problems.clone());
+            self.all_settings.notice = Some("Settings reloaded from settings.txt.".to_string());
+        }
         let shortcuts_action = self.shortcuts.render(ctx);
         if let Some(keymap) = shortcuts_action.saved {
             self.apply_keymap(keymap);
@@ -4319,6 +4351,7 @@ impl eframe::App for OrionApp {
         self.openfoam.filter_modal_input(raw_input);
         self.general.filter_modal_input(raw_input);
         self.shortcuts.filter_modal_input(raw_input);
+        self.all_settings.filter_modal_input(raw_input);
         self.setup_guide.filter_modal_input(raw_input);
     }
 
@@ -7805,6 +7838,175 @@ impl OrionApp {
             .open_screen(&self.keymap, self.keymap_problems.clone(), invoker);
     }
 
+    /// UIX-27: reads `settings.txt` (missing: the settings now in force are written to it) and
+    /// uses what it holds. Unusable lines are kept for Settings > All settings and logged
+    /// without the file's path.
+    fn load_settings_file(&mut self) {
+        self.settings_problems.clear();
+        let Some(path) = self.settings_path.clone() else {
+            self.sync_general_into_settings();
+            return;
+        };
+        match std::fs::read_to_string(&path) {
+            Ok(text) => {
+                let (values, problems) = crate::app_settings::Values::from_text(&text);
+                for p in &problems {
+                    tracing::warn!("settings.txt: {p} The line was ignored.");
+                }
+                self.settings_problems = problems;
+                self.settings = values;
+                self.apply_settings();
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                // The first start: the file shows what is in force (General settings from the
+                // state file, the other settings' defaults).
+                self.sync_general_into_settings();
+                self.write_settings_file();
+            }
+            Err(e) => tracing::warn!("settings.txt could not be read ({e}); using the settings"),
+        }
+    }
+
+    /// UIX-27: writes the settings in force to `settings.txt`. A failure is shown in the
+    /// settings screen, which says what to do.
+    fn write_settings_file(&mut self) {
+        let Some(path) = &self.settings_path else {
+            return;
+        };
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if let Err(e) =
+            project_store::atomic_write::atomic_write(path, self.settings.to_text().as_bytes())
+        {
+            tracing::warn!("settings.txt could not be written ({e})");
+            self.all_settings.notice = Some(
+                "The settings apply now, but settings.txt could not be written, so they will \
+                 be lost when ORION closes. Check that the ORION app-data folder is writable, \
+                 then Save again."
+                    .to_string(),
+            );
+        }
+    }
+
+    /// UIX-27: Settings > All settings saved — use the values now and write the file.
+    fn save_settings(&mut self, values: crate::app_settings::Values) {
+        self.settings = values;
+        self.settings_problems.clear();
+        self.all_settings.file_problems.clear();
+        self.apply_settings();
+        self.write_settings_file();
+    }
+
+    /// UIX-27: Settings > General (or the toolbar menu) changed a general setting: the settings
+    /// list and the file follow, so the screen, the dialog and the file always agree.
+    fn sync_general_into_settings(&mut self) {
+        use crate::app_settings as s;
+        let g = self.general.saved;
+        let mut changed = false;
+        let mut put = |settings: &mut crate::app_settings::Values, name: &str, text: String| {
+            if settings.get(name) != text {
+                let _ = settings.set(name, &text);
+                changed = true;
+            }
+        };
+        put(&mut self.settings, s::THEME, g.theme.label().to_string());
+        put(
+            &mut self.settings,
+            s::DEFAULT_UNIT,
+            g.default_unit.to_string(),
+        );
+        put(
+            &mut self.settings,
+            s::AUTOSAVE,
+            g.autosave_seconds.to_string(),
+        );
+        put(
+            &mut self.settings,
+            s::SOUND,
+            if g.notification_sound { "on" } else { "off" }.to_string(),
+        );
+        put(
+            &mut self.settings,
+            s::COMPACT_TOOLBAR,
+            if self.compact_toolbar { "on" } else { "off" }.to_string(),
+        );
+        if changed {
+            self.write_settings_file();
+        }
+    }
+
+    /// UIX-27: carries the settings in force into the app: the general ones and the values Run &
+    /// Monitor and Post-Processing start with.
+    fn apply_settings(&mut self) {
+        use crate::app_settings as s;
+        let v = self.settings.clone();
+        let theme = crate::screens::general_settings::ThemeChoice::ALL
+            .into_iter()
+            .find(|t| t.label() == v.get(s::THEME))
+            .unwrap_or_default();
+        let unit = crate::project::Units::ALL
+            .into_iter()
+            .find(|u| u.to_string() == v.get(s::DEFAULT_UNIT))
+            .unwrap_or(crate::project::Units::Millimeters);
+        let general = GeneralSettings {
+            theme,
+            default_unit: unit,
+            autosave_seconds: v.get(s::AUTOSAVE).parse().unwrap_or(60),
+            notification_sound: v.on(s::SOUND),
+        };
+        self.general = GeneralSettingsScreen::new(general);
+        self.compact_toolbar = v.on(s::COMPACT_TOOLBAR);
+        let run = &mut self.run_monitoring;
+        run.divergence_guard_enabled = v.on(s::DIVERGENCE_GUARD);
+        run.divergence_limit_text = v.get(s::DIVERGENCE_LIMIT).to_string();
+        run.courant_warning_text = v.get(s::COURANT).to_string();
+        let optional = |name: &str| match v.get(name) {
+            "none" => String::new(),
+            text => text.to_string(),
+        };
+        run.wall_time_text = optional(s::WALL_TIME);
+        run.memory_cap_text = optional(s::MEMORY_CAP);
+        run.storage_limit_text = optional(s::STORAGE_LIMIT);
+        run.convergence_enabled = v.on(s::STOP_ON_QUANTITY);
+        run.convergence_quantity = match v.get(s::QUANTITY) {
+            "Cl" => run_control::force_coeffs::MonitoredQuantity::Cl,
+            "Cm" => run_control::force_coeffs::MonitoredQuantity::Cm,
+            _ => run_control::force_coeffs::MonitoredQuantity::Cd,
+        };
+        run.convergence_tolerance_percent = v.get(s::TOLERANCE).to_string();
+        run.convergence_window = v.get(s::WINDOW).to_string();
+        run.residual_kind = if v.get(s::RESIDUAL_KIND) == "Final" {
+            crate::screens::plot_series::ResidualKind::Final
+        } else {
+            crate::screens::plot_series::ResidualKind::Initial
+        };
+        run.set_probe_field_name(v.get(s::PROBE_FIELD));
+        let map = match v.get(s::COLOUR_MAP) {
+            "Rainbow" => crate::theme::ColourMap::Rainbow,
+            "Cool to warm" => crate::theme::ColourMap::CoolToWarm,
+            "Grey" => crate::theme::ColourMap::Grey,
+            "Heat" => crate::theme::ColourMap::Heat,
+            _ => crate::theme::ColourMap::Viridis,
+        };
+        let mode = if v.get(s::COLOUR_RANGE) == "Automatic" {
+            crate::screens::post_processing::ColourRangeMode::Automatic
+        } else {
+            crate::screens::post_processing::ColourRangeMode::Latest
+        };
+        self.post_processing
+            .apply_view_settings(map, mode, v.get(s::CONTOUR_LEVELS));
+    }
+
+    /// UIX-27: opens Settings > All settings on what `settings.txt` holds now.
+    fn open_all_settings_screen(&mut self, invoker: Option<egui::Id>) {
+        if self.settings_path.is_some() {
+            self.load_settings_file();
+        }
+        self.all_settings
+            .open_screen(&self.settings, self.settings_problems.clone(), invoker);
+    }
+
     /// UIX-28: carries out a palette command (`palette_unavailable` said it can run).
     fn run_palette_command(&mut self, id: crate::command_palette::CommandId, ctx: &egui::Context) {
         use crate::command_palette::CommandId as C;
@@ -7818,6 +8020,7 @@ impl OrionApp {
             C::Undo => self.do_undo(),
             C::Redo => self.do_redo(),
             C::Shortcuts => self.open_shortcuts_screen(None),
+            C::AllSettings => self.open_all_settings_screen(None),
             C::ExportCase => self.export_case_command(),
             C::ExportReport => self.export_report_command(),
             C::Settings => self.openfoam.open_screen(None),
