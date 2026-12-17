@@ -187,6 +187,12 @@ fn build(dir: &Path, n: usize) {
         .unwrap();
         f.flush().unwrap();
     }
+    // A kinematic viscosity, as a real case has: the wall y+ then needs the wall fields too.
+    std::fs::write(
+        dir.join("constant/transportProperties"),
+        format!("{HEADER}transportModel Newtonian;\nnu 1e-05;\n"),
+    )
+    .unwrap();
     let sys = dir.join("system");
     std::fs::create_dir_all(&sys).unwrap();
     std::fs::write(

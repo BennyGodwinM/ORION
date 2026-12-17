@@ -1483,7 +1483,9 @@ impl RunMonitoring {
             let response = egui_plot::Plot::new(format!("log_quantity_plot_{}", kind.name()))
                 .height(160.0)
                 .y_axis_label(axis)
-                .x_axis_label("Iteration")
+                .x_axis_label(
+                    crate::screens::plot_series::XAxis::at_time(self.is_transient()).label(),
+                )
                 .show(ui, |plot_ui| {
                     for name in &names {
                         let points = crate::screens::plot_series::decimate(
@@ -2522,6 +2524,12 @@ impl RunMonitoring {
         )
     }
 
+    /// MON-02: whether the run is transient, so its plots' x axes are time steps and times
+    /// rather than iterations.
+    pub fn is_transient(&self) -> bool {
+        self.session.as_ref().is_some_and(|s| s.is_transient())
+    }
+
     pub fn samples(&self) -> &[run_control::residual::ResidualSample] {
         self.session.as_ref().map(|s| s.samples()).unwrap_or(&[])
     }
@@ -2953,10 +2961,11 @@ impl RunMonitoring {
         if reset_residuals {
             residual_plot = residual_plot.reset();
         }
+        let residual_axis = crate::screens::plot_series::XAxis::residuals(self.is_transient());
         let residual_response = residual_plot
             .height(220.0)
             .y_axis_label(format!("{} (log scale)", kind.label()))
-            .x_axis_label("Iteration")
+            .x_axis_label(residual_axis.label())
             .y_grid_spacer(|input| {
                 crate::screens::plot_series::log_decade_marks(input.bounds.0, input.bounds.1)
             })
@@ -2978,10 +2987,16 @@ impl RunMonitoring {
                                     "Final residual"
                                 }
                             },
+                            residual_axis,
                             sample,
                         )
                     }
-                    _ => crate::screens::plot_series::residual_cursor_label(name, point.x, point.y),
+                    _ => crate::screens::plot_series::residual_cursor_label(
+                        name,
+                        residual_axis,
+                        point.x,
+                        point.y,
+                    ),
                 }
             })
             .show(ui, |plot_ui| {
@@ -3024,17 +3039,26 @@ impl RunMonitoring {
         if reset_coeffs {
             coeffs_plot = coeffs_plot.reset();
         }
+        let coeffs_axis = crate::screens::plot_series::XAxis::at_time(self.is_transient());
         let coeffs_response = coeffs_plot
             .height(220.0)
             .y_axis_label("Coefficient")
-            .x_axis_label("Iteration")
+            .x_axis_label(coeffs_axis.label())
             .label_formatter(|name, point| {
                 // MON-11: on a line, the stored coefficient at that iteration, exactly.
                 match crate::screens::plot_series::nearest_sample(&coeff_series(name), point.x) {
-                    Some(sample) => {
-                        crate::screens::plot_series::exact_cursor_label(name, name, sample)
-                    }
-                    None => format!("Iteration {:.0}\nValue {:.4e}", point.x, point.y),
+                    Some(sample) => crate::screens::plot_series::exact_cursor_label(
+                        name,
+                        name,
+                        coeffs_axis,
+                        sample,
+                    ),
+                    None => format!(
+                        "{} {}\nValue {:.4e}",
+                        coeffs_axis.label(),
+                        coeffs_axis.value_text(point.x),
+                        point.y
+                    ),
                 }
             })
             .show(ui, |plot_ui| {

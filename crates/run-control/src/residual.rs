@@ -107,6 +107,13 @@ impl ResidualAccumulator {
         Some(iteration)
     }
 
+    /// MON-02: whether the run's `Time = …` lines are fractional — a transient run, whose
+    /// samples are numbered by time step rather than by iteration (the plot's x axis is then a
+    /// "Time step").
+    pub fn counts_time_steps(&self) -> bool {
+        self.step_numbering
+    }
+
     /// Epic 5VCJdAl review (no silent fallback): when the solver prints `Time = …` lines but
     /// none of them is an iteration number this parser can read, the text of the first one —
     /// the run then records no residual samples and convergence cannot be detected.
@@ -377,6 +384,8 @@ mod tests {
             let mut samples = acc.feed(&text);
             samples.extend(acc.finish());
             assert_eq!(acc.unreadable_time_format(), None);
+            let transient = times.iter().any(|t| t.contains('.'));
+            assert_eq!(acc.counts_time_steps(), transient, "{times:?}");
             samples.iter().map(|s| s.iteration).collect::<Vec<_>>()
         };
         assert_eq!(run(&["0.005", "0.01", "0.015", "0.02"]), vec![1, 2, 3, 4]);

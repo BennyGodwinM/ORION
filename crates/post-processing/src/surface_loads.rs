@@ -445,7 +445,7 @@ pub fn read_wall_shear_stress(
     if !path.is_file() {
         return Ok(None);
     }
-    let text = crate::foam_files::read_field_text(&path).map_err(|e| {
+    let text = crate::foam_files::read_boundary_field_text(&path).map_err(|e| {
         format!(
             "the wallShearStress field could not be read ({}). Re-run wallShearStress or \
              remove the field",

@@ -5,6 +5,7 @@
 use crate::foam_files::{self, Cursor, Format};
 use crate::poly_mesh::{find_count_and_list_body, strip_comments};
 use crate::PostProcessingError;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -292,21 +293,32 @@ impl ResultFields {
     }
 
     /// Every field's per-cell scalar values, `None` if the field is absent, not scalar, or has
-    /// fewer than `cell_count` values.
+    /// fewer than `cell_count` values. A copy; `scalar_slice` borrows where it can.
     pub fn scalar_values(&self, name: &str, cell_count: usize) -> Option<Vec<f64>> {
+        self.scalar_slice(name, cell_count).map(Cow::into_owned)
+    }
+
+    /// As `scalar_values`, but a field read from file is borrowed, not copied (PST-16: a
+    /// copy of a 15-million-cell field is 125 MB for each look at it).
+    pub fn scalar_slice(&self, name: &str, cell_count: usize) -> Option<Cow<'_, [f64]>> {
         match self.fields.get(name)? {
-            FieldData::Uniform(FieldValue::Scalar(v)) => Some(vec![*v; cell_count]),
-            FieldData::Scalars(values) => values.get(..cell_count).map(<[f64]>::to_vec),
+            FieldData::Uniform(FieldValue::Scalar(v)) => Some(Cow::Owned(vec![*v; cell_count])),
+            FieldData::Scalars(values) => values.get(..cell_count).map(Cow::Borrowed),
             _ => None,
         }
     }
 
     /// Every field's per-cell vector values, `None` if the field is absent, not a vector, or has
-    /// fewer than `cell_count` values.
+    /// fewer than `cell_count` values. A copy; `vector_slice` borrows where it can.
     pub fn vector_values(&self, name: &str, cell_count: usize) -> Option<Vec<[f64; 3]>> {
+        self.vector_slice(name, cell_count).map(Cow::into_owned)
+    }
+
+    /// As `vector_values`, but a field read from file is borrowed, not copied.
+    pub fn vector_slice(&self, name: &str, cell_count: usize) -> Option<Cow<'_, [[f64; 3]]>> {
         match self.fields.get(name)? {
-            FieldData::Uniform(FieldValue::Vector(v)) => Some(vec![*v; cell_count]),
-            FieldData::Vectors(values) => values.get(..cell_count).map(<[[f64; 3]]>::to_vec),
+            FieldData::Uniform(FieldValue::Vector(v)) => Some(Cow::Owned(vec![*v; cell_count])),
+            FieldData::Vectors(values) => values.get(..cell_count).map(Cow::Borrowed),
             _ => None,
         }
     }
@@ -344,13 +356,13 @@ impl ResultFields {
                 }
             }
         }
-        if self.vector_values("U", cell_count).is_none() {
+        if self.vector_slice("U", cell_count).is_none() {
             return Err(mismatch(
                 "U",
                 "it is not a vector field of the mesh's cells".into(),
             ));
         }
-        if self.scalar_values("p", cell_count).is_none() {
+        if self.scalar_slice("p", cell_count).is_none() {
             return Err(mismatch(
                 "p",
                 "it is not a scalar field of the mesh's cells".into(),

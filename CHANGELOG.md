@@ -10,6 +10,20 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- PST-16 (In progress): a mesh opens without holding its `faces` list. `foam_files::stream_faces`
+  hands out whole faces in runs of about a million labels (only the 4-byte face offsets stay in
+  memory); `poly_mesh::load_poly_mesh` takes each face's centre into its cells, keeps the boundary
+  faces and just the faces the wall computations need (`compact_mesh::SparseFaces`), and divides
+  the centre sums into the centres in place. The cell adjacency has 32-bit offsets. The y+ and
+  wall-treatment readers read a big field file's header and `boundaryField` block only
+  (`foam_files::read_boundary_field_text`) instead of the whole file written out as text, and
+  field checks borrow (`ResultFields::vector_slice`/`scalar_slice`) instead of copying. Real
+  OpenFOAM v2406 binary mesh, 15.6 million cells, with a kinematic viscosity: open 20.1 s and
+  3.85 GB peak before, 7.3 s and 1.85 GB after. Still not met for a 50 GB case.
+- MON-02: a transient run's residual plot is labelled "Time step" (its samples are numbered by
+  time step) and the plots read at the solver's time (force coefficients, continuity and
+  bounding quantities) are labelled "Time (s)", with the time shown as stored in the hover
+  read-out (it was rounded to a whole number).
 - UIX-28 (In progress): the command palette lists 50 commands (was 29). New: New Project, Import
   Geometry, Zoom to Fit, Zoom to Selection, Reset View, Clear Selection, Copy Coordinates (the
   open tab's 3D view), Use Dark Theme, Use Light Theme, Follow System Theme, General Settings,

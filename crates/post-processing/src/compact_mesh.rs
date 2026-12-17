@@ -137,19 +137,148 @@ impl CompactFaces {
     }
 }
 
+impl CompactFaces {
+    /// All the faces as one chunk (the form `foam_files::stream_faces` hands out).
+    pub fn as_chunk(&self) -> FaceChunk<'_> {
+        FaceChunk {
+            first: 0,
+            offsets: &self.offsets,
+            labels: &self.labels,
+            label_base: 0,
+        }
+    }
+}
+
+/// Anything that can name the points of a face by its index in the mesh: every face
+/// (`CompactFaces`), or just the few a computation needs (`SparseFaces`).
+pub trait FaceSet {
+    /// Face `face`'s point indices; `None` when the set does not hold it.
+    fn face(&self, face: usize) -> Option<&[u32]>;
+}
+
+impl FaceSet for CompactFaces {
+    fn face(&self, face: usize) -> Option<&[u32]> {
+        self.get(face)
+    }
+}
+
+/// A run of consecutive faces: face `first + i` is
+/// `labels[offsets[i] - label_base .. offsets[i + 1] - label_base]`. `offsets` holds one more
+/// entry than there are faces, each the face's position in the whole mesh's label list.
+#[derive(Clone, Copy, Debug)]
+pub struct FaceChunk<'a> {
+    pub first: usize,
+    pub offsets: &'a [u32],
+    pub labels: &'a [u32],
+    pub label_base: u32,
+}
+
+impl<'a> FaceChunk<'a> {
+    /// How many faces the chunk holds.
+    pub fn len(&self) -> usize {
+        self.offsets.len().saturating_sub(1)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// The faces with their index in the mesh, in order.
+    pub fn iter(&self) -> impl Iterator<Item = (usize, &'a [u32])> + 'a {
+        let (first, labels, base) = (self.first, self.labels, self.label_base);
+        self.offsets.windows(2).enumerate().map(move |(i, w)| {
+            (
+                first + i,
+                &labels[(w[0] - base) as usize..(w[1] - base) as usize],
+            )
+        })
+    }
+}
+
+/// A chosen few of a mesh's faces (kept sorted by index), for the computations that touch only
+/// some — the wall faces and the faces around them — so the rest need never be held.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SparseFaces {
+    /// Ascending face indices.
+    indices: Vec<u32>,
+    faces: CompactFaces,
+}
+
+impl SparseFaces {
+    /// An empty set with room for `wanted` faces.
+    pub fn with_capacity(wanted: usize) -> Self {
+        Self {
+            faces: CompactFaces::with_capacity(wanted, 4),
+            indices: Vec::with_capacity(wanted),
+        }
+    }
+
+    /// Offers a run of faces; those named in `wanted` (ascending, no repeats) are kept. Chunks
+    /// must be offered in face order.
+    pub fn offer(&mut self, wanted: &[u32], chunk: &FaceChunk<'_>) {
+        let last = chunk.first + chunk.len();
+        let mut at = wanted.partition_point(|&w| (w as usize) < chunk.first);
+        while let Some(&w) = wanted.get(at) {
+            let w = w as usize;
+            if w >= last {
+                break;
+            }
+            let i = w - chunk.first;
+            let (start, end) = (chunk.offsets[i], chunk.offsets[i + 1]);
+            self.indices.push(w as u32);
+            let ok = self.faces.push(
+                &chunk.labels
+                    [(start - chunk.label_base) as usize..(end - chunk.label_base) as usize],
+            );
+            debug_assert!(ok, "a sparse selection of a 32-bit label list fits 32 bits");
+            at += 1;
+        }
+    }
+
+    /// How many faces are held.
+    pub fn len(&self) -> usize {
+        self.indices.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.indices.is_empty()
+    }
+}
+
+impl FaceSet for SparseFaces {
+    fn face(&self, face: usize) -> Option<&[u32]> {
+        let at = self
+            .indices
+            .binary_search(&u32::try_from(face).ok()?)
+            .ok()?;
+        self.faces.get(at)
+    }
+}
+
 /// For each cell, the cells that share an internal face with it, in the order the internal
 /// faces list them — one offsets array and one `u32` array.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CellAdjacency {
-    offsets: Vec<usize>,
+    offsets: Vec<u32>,
     targets: Vec<u32>,
 }
 
 impl CellAdjacency {
     /// `owner[f]` and `neighbour[f]` name the two cells of internal face `f` (the first
     /// `neighbour.len()` faces). Every cell index must be below `cell_count`.
+    ///
+    /// The offsets are 32-bit (half the memory of `usize` ones): a mesh whose faces are read
+    /// from a 32-bit label file has fewer than 1.5 billion internal faces, so the 2 x faces
+    /// links fit.
+    ///
+    /// # Panics
+    /// When there are more than 2,147,483,647 internal faces.
     pub fn from_faces(owner: &[u32], neighbour: &[u32], cell_count: usize) -> Self {
-        let mut offsets = vec![0usize; cell_count + 1];
+        assert!(
+            neighbour.len() <= (u32::MAX / 2) as usize,
+            "the internal faces fit 32-bit links"
+        );
+        let mut offsets = vec![0u32; cell_count + 1];
         for (f, &n) in neighbour.iter().enumerate() {
             offsets[owner[f] as usize + 1] += 1;
             offsets[n as usize + 1] += 1;
@@ -157,14 +286,22 @@ impl CellAdjacency {
         for i in 0..cell_count {
             offsets[i + 1] += offsets[i];
         }
-        let mut targets = vec![0u32; offsets[cell_count]];
-        let mut next = offsets.clone();
+        let mut targets = vec![0u32; offsets[cell_count] as usize];
+        // The write position of each cell: `offsets` itself is advanced and then shifted back,
+        // so no second array of cell_count entries is held.
         for (f, &n) in neighbour.iter().enumerate() {
             let o = owner[f] as usize;
-            targets[next[o]] = n;
-            next[o] += 1;
-            targets[next[n as usize]] = owner[f];
-            next[n as usize] += 1;
+            targets[offsets[o] as usize] = n;
+            offsets[o] += 1;
+            targets[offsets[n as usize] as usize] = owner[f];
+            offsets[n as usize] += 1;
+        }
+        // Each entry now holds the start of the next cell: shift back by one.
+        for i in (1..=cell_count).rev() {
+            offsets[i] = offsets[i - 1];
+        }
+        if let Some(first) = offsets.first_mut() {
+            *first = 0;
         }
         Self { offsets, targets }
     }
@@ -177,7 +314,7 @@ impl CellAdjacency {
         };
         for list in lists {
             out.targets.extend(list.iter().map(|&n| n as u32));
-            out.offsets.push(out.targets.len());
+            out.offsets.push(out.targets.len() as u32);
         }
         out
     }
@@ -200,11 +337,13 @@ impl CellAdjacency {
     /// The cells next to `cell`; `None` when `cell` is not in the mesh.
     pub fn get(&self, cell: usize) -> Option<&[u32]> {
         let (start, end) = (*self.offsets.get(cell)?, *self.offsets.get(cell + 1)?);
-        self.targets.get(start..end)
+        self.targets.get(start as usize..end as usize)
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &[u32]> + '_ {
-        self.offsets.windows(2).map(|w| &self.targets[w[0]..w[1]])
+        self.offsets
+            .windows(2)
+            .map(|w| &self.targets[w[0] as usize..w[1] as usize])
     }
 }
 

@@ -35,9 +35,9 @@ impl LineVariable {
     pub fn all(fields: &ResultFields, cell_count: usize) -> Vec<LineVariable> {
         let mut out = Vec::new();
         for name in fields.fields.keys() {
-            if fields.scalar_values(name, cell_count).is_some() {
+            if fields.scalar_slice(name, cell_count).is_some() {
                 out.push(LineVariable::Scalar(name.clone()));
-            } else if fields.vector_values(name, cell_count).is_some() {
+            } else if fields.vector_slice(name, cell_count).is_some() {
                 out.push(LineVariable::Magnitude(name.clone()));
                 for i in 0..3 {
                     out.push(LineVariable::Component(name.clone(), i));

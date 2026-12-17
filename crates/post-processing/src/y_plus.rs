@@ -21,7 +21,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use crate::compact_mesh::{CompactFaces, Index};
+use crate::compact_mesh::{FaceSet, Index};
 use crate::field_reader::ResultFields;
 use crate::poly_mesh::{strip_comments, BoundaryPatchDef, PolyMesh};
 use crate::wall_treatment::{block_entries, named_block};
@@ -182,26 +182,24 @@ fn distance_to_face<I: Index>(p: V3, points: &[V3], face: &[I], centre: V3) -> f
         .fold(f64::INFINITY, f64::min)
 }
 
-/// PST-07: every wall face's OpenFOAM `y` and `delta`, keyed by patch, faces in patch order.
-/// The mesh arrays are assumed consistent (`load_poly_mesh` validates them first).
-pub fn wall_geometry(
-    points: &[V3],
-    faces: &CompactFaces,
+/// The cells that own a wall face, and each one's faces (internal and boundary).
+fn wall_cell_faces(
     owner: &[u32],
     neighbour: &[u32],
     boundary: &[BoundaryPatchDef],
-) -> BTreeMap<String, Vec<WallGeometry>> {
-    let walls: Vec<&BoundaryPatchDef> =
-        boundary.iter().filter(|p| p.patch_type == "wall").collect();
-    let wall_cells: std::collections::BTreeSet<usize> = walls
+) -> (
+    std::collections::BTreeSet<usize>,
+    BTreeMap<usize, Vec<usize>>,
+) {
+    let wall_cells: std::collections::BTreeSet<usize> = boundary
         .iter()
+        .filter(|p| p.patch_type == "wall")
         .flat_map(|p| (p.start_face..p.start_face + p.n_faces).map(|f| owner[f] as usize))
         .collect();
-    if wall_cells.is_empty() {
-        return BTreeMap::new();
-    }
-    // The faces of each wall cell, one pass over owner and neighbour.
     let mut cell_faces: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    if wall_cells.is_empty() {
+        return (wall_cells, cell_faces);
+    }
     // A flag a cell, so the pass over every face does one array read, not a tree search.
     let cell_count = owner.iter().max().map_or(0, |&m| m as usize + 1);
     let mut is_wall_cell = vec![false; cell_count];
@@ -218,7 +216,43 @@ pub fn wall_geometry(
             cell_faces.entry(*n as usize).or_default().push(f);
         }
     }
-    let face_of = |f: usize| faces.get(f).expect("a face of the mesh");
+    (wall_cells, cell_faces)
+}
+
+/// PST-16: the faces `wall_geometry` and the wall-face list read — every face of every cell that
+/// owns a wall face — as ascending indices, so a streamed read can keep just these.
+pub fn wall_faces_needed(
+    owner: &[u32],
+    neighbour: &[u32],
+    boundary: &[BoundaryPatchDef],
+) -> Vec<u32> {
+    let (_, cell_faces) = wall_cell_faces(owner, neighbour, boundary);
+    let mut needed: Vec<u32> = cell_faces
+        .into_values()
+        .flatten()
+        .map(|f| f as u32)
+        .collect();
+    needed.sort_unstable();
+    needed.dedup();
+    needed
+}
+
+/// PST-07: every wall face's OpenFOAM `y` and `delta`, keyed by patch, faces in patch order.
+/// The mesh arrays are assumed consistent (`load_poly_mesh` validates them first).
+pub fn wall_geometry<F: FaceSet>(
+    points: &[V3],
+    faces: &F,
+    owner: &[u32],
+    neighbour: &[u32],
+    boundary: &[BoundaryPatchDef],
+) -> BTreeMap<String, Vec<WallGeometry>> {
+    let walls: Vec<&BoundaryPatchDef> =
+        boundary.iter().filter(|p| p.patch_type == "wall").collect();
+    let (wall_cells, cell_faces) = wall_cell_faces(owner, neighbour, boundary);
+    if wall_cells.is_empty() {
+        return BTreeMap::new();
+    }
+    let face_of = |f: usize| faces.face(f).expect("a face of the mesh");
     let face_geo = |f: usize| face_centre_and_area(points, face_of(f));
     let cells: Vec<usize> = wall_cells.into_iter().collect();
     let centres = cell_centres(&cells, &cell_faces, &face_geo, owner);
@@ -368,11 +402,11 @@ pub fn case_y_plus(
     let nu = nu.ok_or("no kinematic viscosity was found")?;
     let n = mesh.cell_centers.len();
     let u = fields
-        .vector_values("U", n)
+        .vector_slice("U", n)
         .ok_or("the time read has no per-cell U")?;
-    let k = fields.scalar_values("k", n);
+    let k = fields.scalar_slice("k", n);
     let read = |name: &str| {
-        crate::foam_files::read_field_text(&time_dir.join(name))
+        crate::foam_files::read_boundary_field_text(&time_dir.join(name))
             .map_err(|e| format!("the {name} field could not be read: {}", e.problem()))
     };
     let u_entries = boundary_entries(&read("U")?);
@@ -617,6 +651,7 @@ fn spalding_u_tau(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::compact_mesh::CompactFaces;
     use crate::poly_mesh::WallFace;
 
     /// One 1 x 1 x 1 hex on a wall at y = 0 (the bottom face is patch "wall", face 5).
