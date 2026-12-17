@@ -22,6 +22,9 @@ pub const SAME_CASE_TEXT: &str = "That is the project's own case. Writing the dr
     copy.";
 pub const NO_MESH_TEXT: &str = "The chosen folder has no mesh (constant/polyMesh). Choose a copy \
     of a case that has been meshed and solved.";
+pub const EXPORT_LABEL: &str = "Export ice shape";
+pub const NO_ICE_PATCH_TEXT: &str = "Enter the wall patch the ice grows on (the name from the \
+    mesh's boundary file) before writing the droplet files or exporting the ice shape.";
 pub const INTRO_TEXT: &str = "Droplets are tracked through the solved flow of the case folder. \
     Set the icing condition, the flow and the release window, then write the droplet files into \
     a copy of the solved case and run the solver there.";
@@ -57,6 +60,13 @@ pub struct DropletForm {
     pub depth: String,
     pub delta_t: String,
     pub end_time: String,
+    /// The wall patches whose droplet hits are recorded and grown into an ice shape (FAA-11),
+    /// separated by spaces or commas. Empty records no hits.
+    pub ice_patches: String,
+    /// The ice density, kg/m3, of the exported shape.
+    pub ice_density: String,
+    /// The last Export ice shape outcome: where the files went, or the problem.
+    pub ice_note: Option<Result<String, String>>,
     /// The folder of the copy of the solved case the files are written into.
     pub target: String,
     /// Set when Choose case folder is pressed; the app asks for the folder.
@@ -87,6 +97,9 @@ impl Default for DropletForm {
             depth: "1".into(),
             delta_t: "1e-4".into(),
             end_time: "0.1".into(),
+            ice_patches: String::new(),
+            ice_density: "880".into(),
+            ice_note: None,
             target: String::new(),
             choose_request: false,
             note: None,
@@ -209,7 +222,52 @@ impl DropletForm {
             gravity_m_s2: gravity,
             delta_t_s: delta_t,
             end_time_s: end_time,
+            ice_patches: self.patches(),
         })
+    }
+
+    /// The ice-shape patch names the field holds.
+    pub fn patches(&self) -> Vec<String> {
+        self.ice_patches
+            .split(|c: char| c == ',' || c.is_whitespace())
+            .filter(|p| !p.is_empty())
+            .map(str::to_string)
+            .collect()
+    }
+
+    /// Grows the rime ice shape of each ice-shape patch from the solved droplet case in the
+    /// target folder and writes `ice-shape/<patch>/ice-shape.{csv,stl,json}` into it; the note
+    /// says where the files went or what to fix. Returns whether the files were written.
+    pub fn export_ice_shape(&mut self, own_case: &Path) -> bool {
+        let result = (|| -> Result<String, String> {
+            let dir = self.target_dir(own_case)?;
+            let patches = self.patches();
+            if patches.is_empty() {
+                return Err(NO_ICE_PATCH_TEXT.to_string());
+            }
+            let density = number("The ice density", &self.ice_density)?;
+            let mut lines = Vec::new();
+            for patch in &patches {
+                let shape = case_writer::ice_shape::accrete(&dir, patch, density)?;
+                let out = dir.join("ice-shape").join(patch);
+                shape.write_files(&out)?;
+                lines.push(format!(
+                    "{patch}: {} parcels stuck, {:.4e} kg of water, largest rime thickness {:.4e} m",
+                    shape.hits(),
+                    shape.water_mass_kg(),
+                    shape.max_thickness_m()
+                ));
+            }
+            Ok(format!(
+                "Wrote ice-shape/<patch>/ice-shape.csv, .stl and .json into the case folder. {} \
+                 {}",
+                ANALYTICAL_ICE_MARK,
+                lines.join("; ")
+            ))
+        })();
+        let ok = result.is_ok();
+        self.ice_note = Some(result);
+        ok
     }
 
     /// The target folder as a path, or the problem with it. `own_case` is the project's own case:
@@ -392,6 +450,22 @@ impl DropletForm {
                 }
             }
             ui.horizontal_wrapped(|ui| {
+                field(
+                    ui,
+                    "Ice-shape wall patches (names, to record the hits)",
+                    &mut self.ice_patches,
+                    "cylinder",
+                    120.0,
+                );
+                field(
+                    ui,
+                    "Ice density (kg/m3)",
+                    &mut self.ice_density,
+                    "880",
+                    50.0,
+                );
+            });
+            ui.horizontal_wrapped(|ui| {
                 field(ui, "Case folder", &mut self.target, "", 320.0);
                 if ui.button(CHOOSE_LABEL).clicked() {
                     self.choose_request = true;
@@ -412,6 +486,25 @@ impl DropletForm {
                     for p in problems {
                         ui.colored_label(error, p.as_str());
                     }
+                }
+                None => {}
+            }
+            if ui
+                .button(EXPORT_LABEL)
+                .on_hover_text(
+                    "After the solver has run in the case folder, grow the rime ice shape from \
+                     the droplet hits and write it as CSV, STL and JSON",
+                )
+                .clicked()
+            {
+                self.export_ice_shape(own_case);
+            }
+            match &self.ice_note {
+                Some(Ok(s)) => {
+                    ui.label(s.as_str());
+                }
+                Some(Err(p)) => {
+                    ui.colored_label(error, p.as_str());
                 }
                 None => {}
             }
@@ -548,6 +641,36 @@ mod tests {
         form.target = bare.to_string_lossy().into_owned();
         assert_eq!(form.target_dir(&own).unwrap_err(), NO_MESH_TEXT);
         for d in [own, bare] {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+
+    /// FAA-11: the form's patches go into the droplet case, so the cloud function that records
+    /// the hits is written, and Export ice shape names what is missing.
+    #[test]
+    fn test_faa_11_form_records_hits_and_export_names_what_is_missing() {
+        let target = scratch("ice");
+        let own = scratch("own-ice");
+        let mut form = filled();
+        form.target = target.to_string_lossy().into_owned();
+        assert!(!form.export_ice_shape(&own));
+        assert_eq!(form.ice_note, Some(Err(NO_ICE_PATCH_TEXT.to_string())));
+        form.ice_patches = "wing, flap".into();
+        assert_eq!(form.patches(), vec!["wing", "flap"]);
+        assert!(form.write(&own), "{:?}", form.note);
+        let props =
+            std::fs::read_to_string(target.join("constant/kinematicCloudProperties")).unwrap();
+        assert!(props.contains("particlePostProcessing"));
+        assert!(props.contains("patches         (wing flap);"));
+        // Before the solver has run there are no hits to grow ice from.
+        assert!(!form.export_ice_shape(&own));
+        let Some(Err(e)) = &form.ice_note else {
+            panic!()
+        };
+        assert!(e.contains("run uncoupledKinematicParcelFoam"), "{e}");
+        form.ice_density = "dense".into();
+        assert!(!form.export_ice_shape(&own));
+        for d in [target, own] {
             let _ = std::fs::remove_dir_all(d);
         }
     }

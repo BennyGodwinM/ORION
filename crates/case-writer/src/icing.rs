@@ -284,7 +284,15 @@ pub struct DropletCase {
     /// Time step of the tracking, s, and the end time (the droplets must have left the domain).
     pub delta_t_s: f64,
     pub end_time_s: f64,
+    /// The wall patches whose droplet hits are recorded for the ice shape (FAA-11,
+    /// `ice_shape`): empty records nothing.
+    #[serde(default)]
+    pub ice_patches: Vec<String>,
 }
+
+/// The name of the cloud function that records the droplet hits; the ice shape reads
+/// `postProcessing/lagrangian/kinematicCloud/<name>/<time>/<patch>.dat`.
+pub const HIT_FUNCTION_NAME: &str = "iceHits";
 
 impl DropletCase {
     pub fn air(&self) -> AirProperties {
@@ -322,6 +330,18 @@ impl DropletCase {
             );
         }
         out.extend(self.window.problems());
+        for patch in &self.ice_patches {
+            if patch.is_empty()
+                || !patch
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+            {
+                out.push(format!(
+                    "The ice-shape patch '{patch}' is not a patch name. Use the wall patch's \
+                     name from the mesh (letters, digits, - and _)."
+                ));
+            }
+        }
         // OpenFOAM drops a parcel that holds less mass than one droplet, with no message.
         if out.is_empty() {
             let parcels = self.window.positions().len().max(1) as f64;
@@ -372,7 +392,7 @@ pub fn kinematic_cloud_properties(case: &DropletCase) -> String {
          // {}\n// {}\n// {}\n// {}\n// {}\n\
          solution\n{{\n    active          true;\n    coupled         false;\n    transient       yes;\n    cellValueSourceCorrection off;\n    maxCo           0.3;\n\n    sourceTerms\n    {{\n        schemes\n        {{\n        }}\n    }}\n\n    interpolationSchemes\n    {{\n        rho             cell;\n        U               cellPoint;\n        thermo:mu       cell;\n    }}\n\n    integrationSchemes\n    {{\n        U               Euler;\n    }}\n}}\n\n\
          constantProperties\n{{\n    rho0            {};\n    constantVolume  true;\n}}\n\n\
-         subModels\n{{\n    particleForces\n    {{\n        sphereDrag;\n    }}\n\n    injectionModels\n    {{\n        droplets\n        {{\n            type            manualInjection;\n            massTotal       {:.9e};\n            parcelBasisType mass;\n            SOI             0;\n            positionsFile   \"kinematicCloudPositions\";\n            U0              ({} {} {});\n            sizeDistribution\n            {{\n                type fixedValue;\n                fixedValueDistribution\n                {{\n                    value   {:.9e};\n                }}\n            }}\n        }}\n    }}\n\n    dispersionModel none;\n\n    patchInteractionModel standardWallInteraction;\n\n    standardWallInteractionCoeffs\n    {{\n        type        stick;\n    }}\n\n    surfaceFilmModel none;\n\n    collisionModel none;\n\n    stochasticCollisionModel none;\n}}\n\ncloudFunctions\n{{\n}}\n",
+         subModels\n{{\n    particleForces\n    {{\n        sphereDrag;\n    }}\n\n    injectionModels\n    {{\n        droplets\n        {{\n            type            manualInjection;\n            massTotal       {:.9e};\n            parcelBasisType mass;\n            SOI             0;\n            positionsFile   \"kinematicCloudPositions\";\n            U0              ({} {} {});\n            sizeDistribution\n            {{\n                type fixedValue;\n                fixedValueDistribution\n                {{\n                    value   {:.9e};\n                }}\n            }}\n        }}\n    }}\n\n    dispersionModel none;\n\n    patchInteractionModel standardWallInteraction;\n\n    standardWallInteractionCoeffs\n    {{\n        type        stick;\n    }}\n\n    surfaceFilmModel none;\n\n    collisionModel none;\n\n    stochasticCollisionModel none;\n}}\n\ncloudFunctions\n{{\n{}}}\n",
         header("dictionary", "kinematicCloudProperties"),
         case.condition.record_lines()[0],
         case.condition.record_lines()[1],
@@ -385,6 +405,20 @@ pub fn kinematic_cloud_properties(case: &DropletCase) -> String {
         u[1],
         u[2],
         case.condition.median_volume_diameter_um * 1e-6,
+        hit_function(case),
+    )
+}
+
+/// The cloud function that records every droplet that sticks on an ice-shape patch: its time,
+/// face, droplet size, and the number of droplets the parcel stands for. Empty without patches.
+fn hit_function(case: &DropletCase) -> String {
+    if case.ice_patches.is_empty() {
+        return String::new();
+    }
+    format!(
+        "    {HIT_FUNCTION_NAME}\n    {{\n        type            particlePostProcessing;\n        maxStoredParcels {};\n        patches         ({});\n    }}\n",
+        case.window.positions().len().max(1),
+        case.ice_patches.join(" ")
     )
 }
 
@@ -531,6 +565,7 @@ mod tests {
             gravity_m_s2: [0.0; 3],
             delta_t_s: 1e-4,
             end_time_s: 0.1,
+            ice_patches: Vec::new(),
         }
     }
 

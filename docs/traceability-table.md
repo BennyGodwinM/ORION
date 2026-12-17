@@ -573,7 +573,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | In progress |
 | FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | In progress |
 | FAA-10 | P2  | 6   | S    | Envelope with 6 corner points at 2 altitudes       | Passing     |
-| FAA-11 | P2  | 8b  | I    | Ice-accretion case record and exported shape       | In progress |
+| FAA-11 | P2  | 8b  | I    | Ice-accretion case record and exported shape       | Passing     |
 
 ## 7. Coverage Summary
 
