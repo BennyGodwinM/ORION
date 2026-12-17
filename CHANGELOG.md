@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-17 (In progress): a scan (`gui/tests/accessibility_scan.rs`) turns AccessKit on, walks the
+  same 30+ screen states as the hover audit and reads the tree egui builds for the Windows screen
+  reader interface: 943 controls (buttons, checkboxes, radio buttons, combo boxes, text fields,
+  sliders, spin buttons, links, tabs) each carry a role, and each must carry a name. It found three
+  unnamed: the New Project name field and unit list and the Material point X, Y, Z fields; all
+  now labelled. Not yet checked: the real Windows screen reader (Narrator), custom-painted
+  controls (the 3D view, plots) that egui does not describe, and the state of each control.
 - ADV-36 / ADV-37 / ADV-38: the Study panel has a Pipe flow section (`crates/app/src/screens/pipe_flow.rs`):
   straight pipe or 90 degree bend, water, air, own or power-law fluid, diameter, length or bend radius,
   roughness, and a flow rate or pressure drop. It shows the Reynolds number, regime, Moody friction factor

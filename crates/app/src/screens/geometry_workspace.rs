@@ -1445,12 +1445,13 @@ impl GeometryWorkspace {
     /// is the id of the control that opened the dialog; closing by Cancel, a successful
     /// Create, or Escape returns focus there.
     pub fn render_new_project_dialog(&mut self, ui: &mut egui::Ui, return_focus_to: egui::Id) {
-        ui.label("Project name");
+        let name_label = ui.label("Project name");
         let name_field = ui
             .add(
                 egui::TextEdit::singleline(&mut self.new_project_name)
                     .id(new_project_name_field_id()),
             )
+            .labelled_by(name_label.id)
             .on_hover_text("The project's name; it also names the project file");
         // Issue #149 review: the leftovers belong to the name they were found for. Any edit of
         // the name forgets them (and the confirmation, and the message about them), so nothing
@@ -1482,7 +1483,7 @@ impl GeometryWorkspace {
             name_field.request_focus();
             self.new_project_focus_name_field = false;
         }
-        ui.label("Units");
+        let units_label = ui.label("Units");
         egui::ComboBox::from_id_source("new_project_units")
             .selected_text(self.new_project_units.to_string())
             .show_ui(ui, |ui| {
@@ -1496,6 +1497,7 @@ impl GeometryWorkspace {
                 }
             })
             .response
+            .labelled_by(units_label.id)
             .on_hover_text("The length unit geometry is measured in for this project");
         ui.horizontal(|ui| {
             if ui
@@ -2092,12 +2094,12 @@ impl GeometryWorkspace {
         view.section(ui, PANEL, "Material point", |ui| {
             ui.label("Material point (checked before meshing)");
             ui.horizontal(|ui| {
-                ui.label("X");
-                ui.add(egui::DragValue::new(&mut self.material_point[0]).speed(0.1));
-                ui.label("Y");
-                ui.add(egui::DragValue::new(&mut self.material_point[1]).speed(0.1));
-                ui.label("Z");
-                ui.add(egui::DragValue::new(&mut self.material_point[2]).speed(0.1));
+                // Each field is named for a screen reader (UIX-17), not just "X".
+                for (axis, name) in ["X", "Y", "Z"].into_iter().enumerate() {
+                    let label = ui.label(name);
+                    ui.add(egui::DragValue::new(&mut self.material_point[axis]).speed(0.1))
+                        .labelled_by(label.id);
+                }
                 self.pick_button(ui, crate::picking::PickTarget::MaterialPoint);
             });
         });
