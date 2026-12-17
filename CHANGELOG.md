@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-38 (Passing, command line only): a power-law (shear-thinning or shear-thickening) fluid in the
+  pipe template: `orion pipe-case ... --density D --power-law-consistency K --power-law-index N`
+  (laminar flow only; the command refuses a generalised Reynolds number of 2300 or more). On real
+  OpenFOAM v2406 the developed velocity profile of n = 0.6 and n = 1.4 pipes is within 0.18 and 0.16
+  percent of the analytic profile (opt-in test `real_adv_38_power_law_pipe_profile_is_within_2_percent_of_the_analytic_result`;
+  `docs/pipe-flow.md`). The fluid library is water, air and user-defined fluids.
 - ADV-36 (In progress): the pipe flow template. `orion pipe-case <case> --diameter --length
   (--flow-rate | --pressure-drop) [--fluid water|air]` (`case_writer::pipe`) gives the Reynolds
   number, the Moody chart friction factor (laminar `64 / Re`, turbulent Colebrook-White) and the

@@ -54,6 +54,8 @@ fn main() {
             density,
             viscosity,
             roughness,
+            power_law_consistency,
+            power_law_index,
         }) => {
             logging::init();
             std::process::exit(cli::pipe_case(
@@ -66,6 +68,7 @@ fn main() {
                 density,
                 viscosity,
                 roughness,
+                power_law_consistency.zip(power_law_index),
             ));
         }
         Some(Command::StudyDerivatives {
