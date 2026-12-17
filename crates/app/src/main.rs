@@ -32,6 +32,28 @@ fn main() {
             logging::init();
             std::process::exit(cli::merge_studies(&first, &second, &out));
         }
+        Some(Command::StudyDerivatives {
+            study,
+            out,
+            sweep,
+            alpha_param,
+            beta_param,
+            alpha0,
+            beta0,
+            axes,
+        }) => {
+            logging::init();
+            std::process::exit(cli::study_derivatives(
+                &study,
+                &out,
+                &sweep,
+                &alpha_param,
+                &beta_param,
+                alpha0,
+                beta0,
+                &axes,
+            ));
+        }
         Some(Command::ExportAlder {
             case,
             out,

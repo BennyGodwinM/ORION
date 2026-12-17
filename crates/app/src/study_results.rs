@@ -295,7 +295,7 @@ pub fn sorted_order(results: &StudyResults, key: &SortKey, ascending: bool) -> V
 }
 
 /// Quotes a CSV field when it needs it.
-fn csv_field(text: &str) -> String {
+pub(crate) fn csv_field(text: &str) -> String {
     if text.contains([',', '"', '\n']) {
         format!("\"{}\"", text.replace('"', "\"\""))
     } else {
