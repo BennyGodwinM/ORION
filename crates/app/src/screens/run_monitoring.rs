@@ -584,6 +584,12 @@ pub struct RunMonitoring {
     pub residual_kind: crate::screens::plot_series::ResidualKind,
     /// MON-07: the mesh's cell count, read once per run (a redraw reads no file).
     cell_count_cache: std::cell::RefCell<Option<(PathBuf, Option<u64>)>>,
+    /// MON-06: the probe point being typed, and the problem with the last add or remove.
+    probe_text: String,
+    probe_error: Option<String>,
+    /// MON-06: the probe field plotted (`p` or `U`), and the probes output read for it.
+    probe_field: ProbeField,
+    probe_cache: std::cell::RefCell<Option<ProbeCache>>,
     /// REL-11: the current run's solver process is in the Run History.
     recorded_process: bool,
     /// RUN-09: the restart option, the time picked for `Selected`, and whether results written
@@ -672,6 +678,10 @@ impl Default for RunMonitoring {
             plot_export: Default::default(),
             residual_kind: Default::default(),
             cell_count_cache: Default::default(),
+            probe_text: String::new(),
+            probe_error: None,
+            probe_field: ProbeField::Pressure,
+            probe_cache: Default::default(),
             recorded_process: false,
             restart_choice: RestartChoice::Latest,
             restart_time: String::new(),
@@ -1485,6 +1495,169 @@ impl RunMonitoring {
             Some(n) => format!("{CELL_COUNT_LABEL}: {n}"),
             None => format!("{CELL_COUNT_LABEL}: not known (the mesh has no cell count yet)"),
         });
+    }
+
+    /// MON-06: the probes output for the plotted field, re-read when older than `PROBE_REFRESH`
+    /// (or at once for another field or case).
+    fn probe_history(&self) -> Result<post_processing::probes::ProbeHistory, String> {
+        let mut cache = self.probe_cache.borrow_mut();
+        let fresh = cache.as_ref().is_some_and(|c| {
+            c.case_dir == self.case_dir
+                && c.field == self.probe_field
+                && (!self.is_running() && c.read_at.elapsed() < std::time::Duration::from_secs(30)
+                    || c.read_at.elapsed() < PROBE_REFRESH)
+        });
+        if !fresh {
+            let file = self.probe_field.file();
+            let history = match post_processing::probes::probe_sets(&self.case_dir, file).first() {
+                Some(set) => post_processing::probes::read_probe_set(set, file),
+                None => Err(format!(
+                    "no probes output for {file} yet. Add a probe below and run the case"
+                )),
+            };
+            *cache = Some(ProbeCache {
+                case_dir: self.case_dir.clone(),
+                field: self.probe_field,
+                read_at: Instant::now(),
+                history,
+            });
+        }
+        cache
+            .as_ref()
+            .map(|c| c.history.clone())
+            .unwrap_or_else(|| Err(String::new()))
+    }
+
+    /// MON-06 (tests): each probe's pressure values as the plot reads them.
+    #[cfg(test)]
+    pub fn probe_values_for_test(&self) -> Option<Vec<Vec<f64>>> {
+        let history = self.probe_history().ok()?;
+        (0..history.probes.len())
+            .map(|i| history.signal(i, None))
+            .collect()
+    }
+
+    /// MON-06: adds or removes a probe in the running case's controlDict (the solver reads it at
+    /// its next write step) and queues the change for the change history.
+    pub fn change_probes(&mut self, add: Option<String>, remove: Option<usize>) {
+        let before = run_control::live_probes::probe_points(&self.case_dir);
+        let result = match (add, remove) {
+            (Some(text), _) => run_control::live_probes::add_probe(&self.case_dir, &text),
+            (None, Some(index)) => run_control::live_probes::remove_probe(&self.case_dir, index),
+            (None, None) => return,
+        };
+        match result {
+            Ok(after) => {
+                self.probe_error = None;
+                self.probe_text.clear();
+                self.probe_cache.replace(None);
+                let text = |points: &[[f64; 3]]| {
+                    points
+                        .iter()
+                        .map(|p| format!("({} {} {})", p[0], p[1], p[2]))
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                };
+                tracing::info!("probes changed during the run");
+                self.pending_history
+                    .push(change_history::ChangeEntry::field_edit(
+                        "Run probes",
+                        text(&before),
+                        text(&after),
+                    ));
+            }
+            Err(problem) => self.probe_error = Some(problem),
+        }
+    }
+
+    /// MON-06: the Probes section: the points with a Remove button each, a field to add one,
+    /// and the probe values against iteration.
+    fn render_probes(&mut self, ui: &mut egui::Ui) {
+        ui.separator();
+        ui.label(PROBES_HEADING);
+        let points = run_control::live_probes::probe_points(&self.case_dir);
+        if points.is_empty() {
+            ui.label(PROBES_NONE_TEXT);
+        }
+        let mut remove = None;
+        for (i, p) in points.iter().enumerate() {
+            ui.horizontal(|ui| {
+                ui.label(format!("Probe {i}: ({} {} {})", p[0], p[1], p[2]));
+                if ui.button(format!("Remove probe {i}")).clicked() {
+                    remove = Some(i);
+                }
+            });
+        }
+        let mut add = None;
+        ui.horizontal(|ui| {
+            let label = ui.label(ADD_PROBE_LABEL);
+            let response = ui.add(
+                egui::TextEdit::singleline(&mut self.probe_text)
+                    .id(egui::Id::new("run_probe_point"))
+                    .desired_width(160.0),
+            );
+            let enter = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            response.labelled_by(label.id);
+            if ui.button("Add probe").clicked() || enter {
+                add = Some(self.probe_text.clone());
+            }
+        });
+        if let Some(error) = &self.probe_error {
+            ui.colored_label(ui.visuals().error_fg_color, error);
+        }
+        if self.is_running() {
+            ui.weak("The solver reads a probe change at its next step; the new probe shows data from then on.");
+        }
+        ui.horizontal(|ui| {
+            ui.radio_value(&mut self.probe_field, ProbeField::Pressure, "p");
+            ui.radio_value(&mut self.probe_field, ProbeField::Velocity, "U (magnitude)");
+        });
+        match self.probe_history() {
+            Ok(history) => {
+                egui_plot::Plot::new("probe_plot")
+                    .height(160.0)
+                    .x_axis_label("Iteration")
+                    .y_axis_label(match self.probe_field {
+                        ProbeField::Pressure => "p",
+                        ProbeField::Velocity => "|U|",
+                    })
+                    .show(ui, |plot_ui| {
+                        for (i, series) in history.probes.iter().enumerate() {
+                            let Some(values) = history.signal(i, None) else {
+                                continue;
+                            };
+                            let all: Vec<[f64; 2]> = history
+                                .times
+                                .iter()
+                                .zip(values)
+                                .filter(|(_, v)| v.abs() < 1e30)
+                                .map(|(t, v)| [*t, v])
+                                .collect();
+                            let points = crate::screens::plot_series::decimate(
+                                &all,
+                                crate::screens::plot_series::MAX_PLOTTED_POINTS,
+                            );
+                            plot_ui.line(
+                                egui_plot::Line::new(egui_plot::PlotPoints::from(points)).name(
+                                    format!(
+                                        "Probe {i} ({} {} {})",
+                                        series.location[0], series.location[1], series.location[2]
+                                    ),
+                                ),
+                            );
+                        }
+                    });
+            }
+            Err(text) => {
+                ui.label(text);
+            }
+        }
+        if self.is_running() {
+            ui.ctx().request_repaint_after(PROBE_REFRESH);
+        }
+        if add.is_some() || remove.is_some() {
+            self.change_probes(add, remove);
+        }
     }
 
     /// MON-07: the log quantities so far (continuity errors, bounded fields' minima/maxima).
@@ -2681,6 +2854,7 @@ impl RunMonitoring {
         }
 
         self.render_log_quantity_plots(ui);
+        self.render_probes(ui);
 
         // RUN-17: the solver log as written in the case folder, with search and filter.
         ui.separator();
@@ -3125,6 +3299,38 @@ enum RowControl {
     Delete,
     RebuildInputs,
 }
+
+/// MON-06: which probe field the plot shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProbeField {
+    Pressure,
+    Velocity,
+}
+
+impl ProbeField {
+    fn file(self) -> &'static str {
+        match self {
+            Self::Pressure => "p",
+            Self::Velocity => "U",
+        }
+    }
+}
+
+/// MON-06: the probes output as last read, with when (re-read at most every
+/// `PROBE_REFRESH` while the run is going).
+pub struct ProbeCache {
+    case_dir: PathBuf,
+    field: ProbeField,
+    read_at: Instant,
+    history: Result<post_processing::probes::ProbeHistory, String>,
+}
+
+/// MON-06: how often the probes output is read again during a run.
+pub const PROBE_REFRESH: std::time::Duration = std::time::Duration::from_secs(1);
+pub const PROBES_HEADING: &str = "Probes";
+pub const ADD_PROBE_LABEL: &str = "Add probe at x y z (metres)";
+pub const PROBES_NONE_TEXT: &str =
+    "No probes yet. Add a point below, or pick Probes in Case Setup.";
 
 /// RUN-13: the divergence guard's controls.
 pub const DIVERGENCE_GUARD_LABEL: &str = "Stop if the run diverges";
