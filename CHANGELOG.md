@@ -25,6 +25,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   ran in a real OpenFOAM v2406 pitzDaily run, but the real solver did not re-read controlDict
   mid-run in the cloud test container (not even a changed endTime), so a probe added during a
   run is unverified against a real solver on WSL2. Surface-averaged values are not plotted yet.
+- FAA-10: the Study matrix (Explicit list of cases) has an "Envelope load cases" form. Enter the
+  design speeds V_A, V_C and V_D (equivalent airspeed, m/s), the positive and negative limit load
+  factors, gust points (`C 130 0.8`) and the altitudes; Make load cases fills the list with each
+  corner point of the manoeuvre (A, D, E, F) and gust envelopes at each altitude, setting the Mach
+  number and altitude parameters from the standard atmosphere. Each case carries its envelope
+  point label (`A at 0 m, n = 2.5`) in the matrix, the study case record and the cases CSV
+  (`point` column). With a wing loading and lift-curve slope, each case also sets the angle of
+  attack its load factor needs. Same-flow cases at different load factors stay separate cases.
 - MSH-28 / MSH-29: rotating zones with a sliding (AMI) interface for true transient rotor-stator
   runs. The Mesh Workspace has a "Rotating zones (AMI)" section: add up to 8 cylinders, each
   with its own origin, axis, radius, extent, rotation rate (rpm or rad/s, negative turns the

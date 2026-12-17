@@ -1106,10 +1106,10 @@ fn test_int_13_merge_studies_writes_one_table() {
     let text = std::fs::read_to_string(&out).unwrap();
     assert_eq!(
         text,
-        "study,case,settings,alpha,time,Cd,Cl,status\n\
-         wing-a,case-001,alpha = 0,0,500,0.02,0.0,ok\n\
-         wing-b,case-001,alpha = 4,4.0,600,0.0221,0.451,ok\n\
-         wing-b,case-002,alpha = 8,8,600,0.03,0.88,ok\n"
+        "study,case,settings,alpha,time,Cd,Cl,Cd uncertainty,Cl uncertainty,status\n\
+         wing-a,case-001,alpha = 0,0,500,0.02,0.0,unquantified,unquantified,ok\n\
+         wing-b,case-001,alpha = 4,4.0,600,0.0221,0.451,unquantified,unquantified,ok\n\
+         wing-b,case-002,alpha = 8,8,600,0.03,0.88,unquantified,unquantified,ok\n"
     );
     let bad = dir.join("notes.csv");
     std::fs::write(&bad, "hello\n").unwrap();

@@ -52,7 +52,12 @@ pub enum StudyMatrix {
     /// a time with the rest at baseline.
     OneAtATime { factors: Vec<Factor> },
     /// The cases exactly as listed: each sets some parameters, the rest stay at baseline.
-    Explicit { cases: Vec<BTreeMap<String, f64>> },
+    /// FAA-10: `labels` (empty, or one per case) names each case's envelope point.
+    Explicit {
+        cases: Vec<BTreeMap<String, f64>>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        labels: Vec<String>,
+    },
 }
 
 /// One case of a study: the values it sets, and every parameter's value in it (expressions
@@ -65,6 +70,9 @@ pub struct StudyCase {
     pub set: BTreeMap<String, f64>,
     /// Every parameter's value in this case.
     pub values: BTreeMap<String, f64>,
+    /// FAA-10: the label of the envelope point the case is (`A at 0 m, n = 2.5`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub point: Option<String>,
 }
 
 impl StudyCase {
@@ -75,14 +83,19 @@ impl StudyCase {
 
     /// The values it sets, as `alpha = 4, flap = 20` (baseline for none).
     pub fn label(&self) -> String {
-        if self.set.is_empty() {
-            return "baseline".to_string();
+        let settings = if self.set.is_empty() {
+            "baseline".to_string()
+        } else {
+            self.set
+                .iter()
+                .map(|(k, v)| format!("{k} = {}", format_number(*v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        match &self.point {
+            Some(point) => format!("{point} ({settings})"),
+            None => settings,
         }
-        self.set
-            .iter()
-            .map(|(k, v)| format!("{k} = {}", format_number(*v)))
-            .collect::<Vec<_>>()
-            .join(", ")
     }
 }
 
@@ -174,7 +187,14 @@ impl StudyMatrix {
                 }
                 out
             }
-            StudyMatrix::Explicit { cases } => {
+            StudyMatrix::Explicit { cases, labels } => {
+                if !labels.is_empty() && labels.len() != cases.len() {
+                    return Err(format!(
+                        "The list has {} labels for {} cases. Give every case a label, or none.",
+                        labels.len(),
+                        cases.len()
+                    ));
+                }
                 if cases.is_empty() {
                     return Err("The list of cases is empty. Add at least one case.".to_string());
                 }
@@ -183,8 +203,11 @@ impl StudyMatrix {
                         "The list has more than {MAX_CASES} cases. Use fewer cases."
                     ));
                 }
+                // Two cases with the same settings are the same case, unless they are different
+                // envelope points (the same flow at two load factors).
+                let label = |i: usize| labels.get(i);
                 for (i, c) in cases.iter().enumerate() {
-                    if let Some(j) = cases[..i].iter().position(|d| d == c) {
+                    if let Some(j) = (0..i).find(|&j| cases[j] == *c && label(j) == label(i)) {
                         return Err(format!(
                             "Cases {} and {} are the same. Remove one of them.",
                             j + 1,
@@ -194,6 +217,10 @@ impl StudyMatrix {
                 }
                 cases.clone()
             }
+        };
+        let labels = match self {
+            StudyMatrix::Explicit { labels, .. } => labels.clone(),
+            _ => Vec::new(),
         };
         settings
             .into_iter()
@@ -206,6 +233,7 @@ impl StudyMatrix {
                     number: i + 1,
                     set: set_values,
                     values,
+                    point: labels.get(i).filter(|l| !l.is_empty()).cloned(),
                 })
             })
             .collect()
@@ -296,6 +324,7 @@ mod tests {
                 BTreeMap::from([("alpha".to_string(), 2.0), ("M".to_string(), 0.5)]),
                 BTreeMap::from([("flap".to_string(), 15.0)]),
             ],
+            labels: Vec::new(),
         };
         let cases = explicit.cases(&set).unwrap();
         assert_eq!(cases.len(), 2);
@@ -346,9 +375,25 @@ mod tests {
                     BTreeMap::from([("alpha".to_string(), 2.0)]),
                     BTreeMap::from([("alpha".to_string(), 2.0)]),
                 ],
+                labels: Vec::new(),
             },
             "Cases 1 and 2 are the same",
         );
+        // FAA-10: the same settings under two envelope point labels are two cases.
+        let same = |labels: &[&str]| StudyMatrix::Explicit {
+            cases: vec![BTreeMap::from([("alpha".to_string(), 2.0)]); 2],
+            labels: labels.iter().map(|l| l.to_string()).collect(),
+        };
+        let cases = same(&["D at 0 m, n = 2.5", "E at 0 m, n = 0"])
+            .cases(&params())
+            .unwrap();
+        assert_eq!(cases[1].point.as_deref(), Some("E at 0 m, n = 0"));
+        assert_eq!(cases[1].label(), "E at 0 m, n = 0 (alpha = 2)");
+        assert!(same(&["D", "D"]).cases(&params()).is_err());
+        assert!(same(&["D"])
+            .cases(&params())
+            .unwrap_err()
+            .contains("1 labels for 2 cases"));
         let big: Vec<f64> = (0..101).map(|i| i as f64 * 0.1 - 5.0).collect();
         check(
             StudyMatrix::FullFactorial {
