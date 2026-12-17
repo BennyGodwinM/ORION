@@ -15987,6 +15987,104 @@ fn test_prj08_project_tree_items_and_every_menu_entry_work() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// UIX-34: the Model Tree lists the study, its cases, the run queue and its cases, and the
+/// probes, each with a right-click menu whose enabled entries all work when chosen through the
+/// real tree widget. With the 9 earlier tree objects and the 7 objects of the 3D view that makes
+/// 21 object types, each listing at least one command.
+#[test]
+fn test_uix_34_study_queue_and_probe_objects_have_working_menus() {
+    use crate::screens::project_tree::{tests::choose, TreeCommand};
+    use crate::screens::study_results::ResultsState;
+    let (dir, case_dir, mut app, _ctx) = s05_app("uix34-tree");
+    write_reference_case(&case_dir);
+    app.run_monitoring.case_dir = case_dir.clone();
+    // Case Setup is open (the study is shown there), so its tab can be chosen.
+    app.mesh.override_recorded = true;
+    // Two probes in the running case.
+    run_control::live_probes::add_probe(&case_dir, "0.1 0 0.02").unwrap();
+    run_control::live_probes::add_probe(&case_dir, "0.2 0 0.02").unwrap();
+    // A study with two cases (one made, one not).
+    let (project_dir, name) = app.project_dir_and_name();
+    let study_dir = crate::study_run::study_dir(&project_dir, &name);
+    std::fs::create_dir_all(study_dir.join("case-001/system")).unwrap();
+    std::fs::write(
+        study_dir.join("case-001/system/controlDict"),
+        "endTime 1;\n",
+    )
+    .unwrap();
+    let case = |folder: &str| crate::study_results::CaseResult {
+        folder: folder.into(),
+        label: "alpha = 4".into(),
+        parameters: Default::default(),
+        outcome: Err("no result yet".into()),
+        case_setup: None,
+    };
+    app.study_results.state = ResultsState::Populated(crate::study_results::StudyResults {
+        cases: vec![case("case-001"), case("case-002")],
+        parameter_names: vec![],
+        coefficient_names: vec![],
+        current_case_setup: None,
+    });
+    // Two queued cases.
+    let id = app.run_queue.queue.add(case_dir.clone());
+    app.run_queue.queue.add(study_dir.join("case-001"));
+
+    let tree = app.project_tree();
+    let labels: Vec<String> = tree.walk().iter().map(|n| n.label.clone()).collect();
+    for wanted in [
+        "Study (2 cases)",
+        "Study case case-001",
+        "Run queue (2 cases)",
+        "Queued case case",
+        "Probes (2)",
+        "Probe 0 (0.1 0 0.02)",
+    ] {
+        assert!(
+            labels.iter().any(|l| l.starts_with(wanted)),
+            "{wanted:?} not in {labels:?}"
+        );
+    }
+    let depth = |n: &crate::screens::project_tree::TreeNode| {
+        fn d(n: &crate::screens::project_tree::TreeNode) -> usize {
+            1 + n.children.iter().map(d).max().unwrap_or(0)
+        }
+        d(n)
+    };
+    assert!(depth(&tree) <= 3);
+
+    for node in tree.walk() {
+        let enabled: Vec<_> = node.menu.iter().filter(|e| e.enabled).collect();
+        assert!(!enabled.is_empty(), "{} lists no command", node.label);
+        for entry in enabled {
+            let command = choose(&tree, &node.label, &entry.label).expect("chosen");
+            assert_eq!(command, entry.command, "{} → {}", node.label, entry.label);
+        }
+    }
+
+    // Carry out the new commands.
+    app.run_tree_command(TreeCommand::QueueStudyCase("case-001".into()));
+    assert_eq!(app.run_queue.queue.entries().len(), 3);
+    assert_eq!(app.active_tab, 3);
+    app.run_tree_command(TreeCommand::CancelQueued(id));
+    let entry = app
+        .run_queue
+        .queue
+        .entries()
+        .into_iter()
+        .find(|e| e.id == id)
+        .unwrap();
+    assert_eq!(entry.state, run_control::queue::QueueState::Cancelled);
+    app.run_tree_command(TreeCommand::ExportStudy);
+    assert!(app.study_results.export_request);
+    assert_eq!(app.active_tab, 2);
+    app.run_tree_command(TreeCommand::RemoveProbe(0));
+    assert_eq!(
+        run_control::live_probes::probe_points(&case_dir),
+        vec![[0.2, 0.0, 0.02]]
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PRJ-01: moves `s04_app`'s case into the project's own case folder (what loading the
 /// project opens on every launch) and points the app at it.
 fn use_project_case_folder(app: &mut OrionApp, dir: &Path, name: &str, case_dir: &Path) -> PathBuf {

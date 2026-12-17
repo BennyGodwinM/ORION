@@ -30,6 +30,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   airfoil study test below.
 
 ### Added
+- UIX-34 (Model Tree): the study, each study case, the run queue, each queued case, and each
+  probe have right-click menus (Add to run queue, Export study results…, Cancel, Remove probe,
+  and the Open tab commands). With the 9 earlier tree objects and the 7 objects of the 3D view
+  that makes 21 object types with a menu.
 - UIX-27 (shortcuts part): every command, including Undo, Redo, and the command palette, has a
   shortcut the user can change. Settings > General > "Keyboard shortcuts…" (or the palette's
   "Keyboard Shortcuts…") opens Settings > Shortcuts: a search box, one labelled text field per
