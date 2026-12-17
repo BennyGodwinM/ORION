@@ -6234,6 +6234,90 @@ fn test_pst_03_contours_show_lines_of_the_scalar_on_the_cut_plane() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-03 (iso-surface): ticking "Show iso-surface" draws the surface of the field at the
+/// typed value instead of the boundary faces and says so in an "Iso-surface:" line; text that
+/// is not a number is named next to the field; a value outside the range says so.
+#[test]
+fn test_pst_03_iso_surface_replaces_the_boundary_faces_and_reports_its_area() {
+    use crate::screens::post_processing::{
+        iso_level_field_id, ISO_VALUE_LABEL, SHOW_ISO_SURFACE_LABEL,
+    };
+    let (dir, case_dir, mut app, ctx) = s05_app("pst03-iso-gui");
+    write_reference_case(&case_dir);
+    let output = open_s05(&ctx, &mut app, &[SHOW_ISO_SURFACE_LABEL]);
+    assert!(!text_list(&output)
+        .iter()
+        .any(|t| t.starts_with("Iso-surface:")));
+    let boundary_triangles = app
+        .post_processing
+        .boundary_surface()
+        .expect("surface")
+        .0
+        .triangles
+        .len();
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, SHOW_ISO_SURFACE_LABEL);
+    let output = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &["Iso-surface field", ISO_VALUE_LABEL],
+    );
+    assert!(app.post_processing.show_iso_surface);
+    // The default value is the middle of the field's range.
+    let line = text_list(&output)
+        .into_iter()
+        .find(|t| t.starts_with("Iso-surface:"))
+        .unwrap_or_default();
+    assert!(
+        line.starts_with("Iso-surface: p = ")
+            && line.contains(" m², ")
+            && line.ends_with(" triangles"),
+        "{line:?}"
+    );
+    let (surface, colours) = app.post_processing.boundary_surface().expect("surface");
+    assert!(!surface.triangles.is_empty());
+    assert_eq!(surface.triangles.len(), colours.len());
+    assert_ne!(surface.triangles.len(), boundary_triangles);
+    // Only iso triangles: each owns three consecutive vertices of its own.
+    for t in &surface.triangles {
+        assert_eq!([t[1], t[2]], [t[0] + 1, t[0] + 2]);
+    }
+
+    // Text that is not a number is named next to the field, and the boundary faces return.
+    type_into_field(&ctx, &mut app, iso_level_field_id(), "abc");
+    let output = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &["Iso value must be a number. Enter a value such as 100.5, or clear the field to use the middle of the range."],
+    );
+    assert!(!text_list(&output)
+        .iter()
+        .any(|t| t.starts_with("Iso-surface:")));
+    assert_eq!(
+        app.post_processing
+            .boundary_surface()
+            .unwrap()
+            .0
+            .triangles
+            .len(),
+        boundary_triangles
+    );
+
+    // A value far outside the range says so, and the boundary faces stay.
+    type_into_field(&ctx, &mut app, iso_level_field_id(), "1e9");
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[ISO_VALUE_LABEL]);
+    let line = text_list(&output)
+        .into_iter()
+        .find(|t| t.starts_with("Iso-surface:"))
+        .unwrap_or_default();
+    assert!(
+        line.contains("is outside p's range (") && line.ends_with("Enter a value between them."),
+        "{line:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PST-02: the Populated state shows the time slider row; clicking Step back loads the earlier
 /// time directory and the row then names it.
 #[test]

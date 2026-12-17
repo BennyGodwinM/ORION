@@ -24,6 +24,7 @@ use post_processing::cut_plane::{self, Axis, CutPlane};
 use post_processing::derived_fields::{self, DerivedFields, WallFaceSample};
 use post_processing::field_reader::ResultFields;
 use post_processing::forces_reader::{ForceAxes, ForceBreakdown, ForceBreakdownState};
+use post_processing::iso_surface::{iso_surface, IsoSurface};
 use post_processing::line_plot;
 use post_processing::nonphysical;
 use post_processing::poly_mesh::PolyMesh;
@@ -157,6 +158,10 @@ pub const CONTOUR_LEVELS_LABEL: &str = "Levels";
 /// The most contour levels, and the default.
 pub const MAX_CONTOUR_LEVELS: usize = 50;
 pub const DEFAULT_CONTOUR_LEVELS: usize = 10;
+/// PST-03: the iso-surface of a scalar.
+pub const SHOW_ISO_SURFACE_LABEL: &str = "Show iso-surface";
+pub const ISO_FIELD_LABEL: &str = "Iso-surface field";
+pub const ISO_VALUE_LABEL: &str = "Iso value";
 pub const PLANE_POSITION_LABEL: &str = "Position (m)";
 pub const PLANE_ORIGIN_LABEL: &str = "Origin (x, y, z) m";
 pub const PLANE_NORMAL_VECTOR_LABEL: &str = "Normal vector (nx, ny, nz)";
@@ -164,6 +169,11 @@ pub const PLANE_NORMAL_VECTOR_LABEL: &str = "Normal vector (nx, ny, nz)";
 /// PST-03: the id of the contour "Levels" field.
 pub fn contour_levels_field_id() -> egui::Id {
     egui::Id::new("post-processing-contour-levels")
+}
+
+/// PST-03: the id of the "Iso value" field.
+pub fn iso_level_field_id() -> egui::Id {
+    egui::Id::new("post-processing-iso-level")
 }
 
 /// MON-15: the id of the position field (axis normals) and of the three normal-vector fields.
@@ -714,6 +724,8 @@ struct ViewCache {
     /// PST-03: the contour segments on the cut plane and their line, empty when contours are off.
     contour_segments: Vec<ContourSegment>,
     contours_line: Option<String>,
+    /// PST-03: the iso-surface's line, `None` when it is off or its value is not a number.
+    iso_line: Option<String>,
 }
 
 pub struct PostProcessing {
@@ -765,6 +777,19 @@ pub struct PostProcessing {
     pub contour_field: String,
     /// PST-03: the typed number of levels.
     pub contour_levels_text: String,
+    /// PST-03: draw the iso-surface of a scalar.
+    pub show_iso_surface: bool,
+    /// PST-03: the iso-surface's field (empty: the colour field).
+    pub iso_field: String,
+    /// PST-03: the typed iso value (empty: the middle of the field's range).
+    pub iso_level_text: String,
+    /// PST-03: the iso-surface for `iso_key`, or why there is none.
+    iso: Option<Result<IsoSurface, String>>,
+    /// What `iso` was computed for (field, level, time, cell count), so it is recomputed only
+    /// when one of them changes.
+    iso_key: Option<(String, Option<u64>, String, usize)>,
+    /// PST-03: the field's (min, max) over the mesh points, shown as a hint by the value field.
+    iso_range: Option<(f64, f64)>,
     pub picked_point: Option<[f64; 3]>,
     /// Why the last click picked nothing (e.g. it missed the cut plane).
     pub pick_message: Option<String>,
@@ -894,6 +919,12 @@ impl Default for PostProcessing {
             show_contours: false,
             contour_field: String::new(),
             contour_levels_text: DEFAULT_CONTOUR_LEVELS.to_string(),
+            show_iso_surface: false,
+            iso_field: String::new(),
+            iso_level_text: String::new(),
+            iso: None,
+            iso_key: None,
+            iso_range: None,
             picked_point: None,
             pick_message: None,
             selected_field: DerivedField::TotalPressure,
@@ -1141,6 +1172,7 @@ impl PostProcessing {
         self.cut_plane = None;
         self.plane_inputs = PlaneInputs::default();
         self.slice_mesh = None;
+        self.iso_key = None;
         self.slice = None;
         self.clip = None;
         self.picked_point = None;
@@ -1155,6 +1187,7 @@ impl PostProcessing {
     /// Populated state shows (load, colour field, cut plane, pick, field selection) — never
     /// from a plain redraw.
     pub(crate) fn refresh_view(&mut self) {
+        self.recompute_iso();
         let (glyphs, vectors_line) = self.vector_view();
         let (contour_segments, contours_line) = self.contour_view();
         self.view = ViewCache {
@@ -1178,6 +1211,7 @@ impl PostProcessing {
             vectors_line,
             contour_segments,
             contours_line,
+            iso_line: self.iso_line(),
         };
         self.view_refreshes += 1;
     }
@@ -1591,6 +1625,7 @@ impl PostProcessing {
                 if self.cut_plane.is_some() && !step {
                     self.slice_mesh = None;
                 }
+                self.iso_key = None;
                 self.recompute_slice();
                 self.mesh_dirty = true;
                 self.error = None;
@@ -1836,7 +1871,12 @@ impl PostProcessing {
             (Some(Ok(_)), Some(plane)) => Some(plane),
             _ => None,
         };
-        for face in &mesh.boundary_faces {
+        // PST-03: with an iso-surface shown, the boundary faces are left out entirely.
+        let iso = match &self.iso {
+            Some(Ok(iso)) if !iso.triangles.is_empty() => Some(iso),
+            _ => None,
+        };
+        for face in mesh.boundary_faces.iter().filter(|_| iso.is_none()) {
             if let Some(plane) = clip {
                 let n = face.vertices.len().max(1) as f64;
                 let mut centre = [0.0; 3];
@@ -1888,6 +1928,26 @@ impl PostProcessing {
                     triangles.push([base, base + k as u32, base + k as u32 + 1]);
                     colors.push(color);
                 }
+            }
+        }
+        // PST-03: the iso-surface's triangles, coloured by their cell's value.
+        if let Some(iso) = iso {
+            for triangle in &iso.triangles {
+                let value = *values.get(triangle.cell)?;
+                let t = if span > 0.0 {
+                    ((value - min) / span) as f32
+                } else {
+                    0.5
+                };
+                let base = vertices.len() as u32;
+                vertices.extend(
+                    triangle
+                        .points
+                        .iter()
+                        .map(|p| [p[0] as f32, p[1] as f32, p[2] as f32]),
+                );
+                triangles.push([base, base + 1, base + 2]);
+                colors.push(self.colour_map.sample(t));
             }
         }
         Some((
@@ -2955,6 +3015,184 @@ impl PostProcessing {
         }
     }
 
+    /// PST-03: the iso-surface's field: the chosen one if it exists, else the colour field.
+    pub fn effective_iso_field(&self) -> Option<String> {
+        let names = self.field_names();
+        names
+            .iter()
+            .find(|n| **n == self.iso_field)
+            .or_else(|| names.iter().find(|n| **n == self.color_field))
+            .or_else(|| names.first())
+            .cloned()
+    }
+
+    /// PST-03: the typed iso value (`None`: use the middle of the range), or what is wrong with
+    /// the text and how to fix it.
+    pub fn iso_level_input(&self) -> Result<Option<f64>, String> {
+        let text = self.iso_level_text.trim();
+        if text.is_empty() {
+            return Ok(None);
+        }
+        text.parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())
+            .map(Some)
+            .ok_or_else(|| {
+                "Iso value must be a number. Enter a value such as 100.5, or clear the field to \
+                 use the middle of the range."
+                    .to_string()
+            })
+    }
+
+    /// PST-03: (re)computes the iso-surface when its field, level, time or mesh changed.
+    fn recompute_iso(&mut self) {
+        if !self.show_iso_surface {
+            if self.iso.is_some() || self.iso_key.is_some() {
+                self.iso = None;
+                self.iso_key = None;
+                self.iso_range = None;
+                self.mesh_dirty = true;
+            }
+            return;
+        }
+        let (Some(name), Ok(level)) = (self.effective_iso_field(), self.iso_level_input()) else {
+            if self.iso.take().is_some() {
+                self.mesh_dirty = true;
+            }
+            self.iso_key = None;
+            self.iso_range = None;
+            return;
+        };
+        let key = (
+            name.clone(),
+            level.map(f64::to_bits),
+            self.time_name.clone(),
+            self.cell_count(),
+        );
+        if self.iso_key.as_ref() == Some(&key) {
+            return;
+        }
+        self.iso_key = Some(key);
+        self.mesh_dirty = true;
+        self.iso_range = None;
+        self.iso = Some(self.make_iso(&name, level));
+    }
+
+    fn make_iso(&mut self, name: &str, level: Option<f64>) -> Result<IsoSurface, String> {
+        let shown = self.display_name(name);
+        let cells = self.cell_magnitudes(name).ok_or_else(|| {
+            format!("Iso-surface: {shown} is not available at this time. Choose another field.")
+        })?;
+        if self.slice_mesh.is_none() {
+            let mesh = ExportMesh::load(&self.case_dir).map_err(|e| {
+                format!(
+                    "The iso-surface could not be made: {e} Reload the results, then tick \
+                     Show iso-surface again."
+                )
+            })?;
+            self.slice_mesh = Some(mesh);
+        }
+        let mesh = self.slice_mesh.as_ref().ok_or_else(String::new)?;
+        let points = cell_to_point(mesh, &cells);
+        let (lo, hi) = points
+            .iter()
+            .copied()
+            .filter(|v| v.is_finite())
+            .fold(None, |r: Option<(f64, f64)>, v| {
+                Some(r.map_or((v, v), |(lo, hi)| (lo.min(v), hi.max(v))))
+            })
+            .ok_or_else(|| {
+                format!("Iso-surface: {shown} has no values on the mesh. Reload the results.")
+            })?;
+        self.iso_range = Some((lo, hi));
+        let level = level.unwrap_or((lo + hi) / 2.0);
+        let surface = iso_surface(mesh, &points, level)?;
+        if surface.triangles.is_empty() {
+            return Err(format!(
+                "Iso-surface: {} is outside {shown}'s range ({} to {}). Enter a value between \
+                 them.",
+                with_unit(format_number(level), &self.unit_of(name)),
+                format_number(lo),
+                with_unit(format_number(hi), &self.unit_of(name)),
+            ));
+        }
+        Ok(surface)
+    }
+
+    /// PST-03: "Iso-surface: p = X Pa, area A m², N triangles", or why there is none.
+    fn iso_line(&self) -> Option<String> {
+        match self.iso.as_ref()? {
+            Err(e) => Some(e.clone()),
+            Ok(iso) => {
+                let name = self.effective_iso_field()?;
+                Some(format!(
+                    "Iso-surface: {} = {}, area {} m², {} triangles",
+                    self.display_name(&name),
+                    with_unit(format_number(iso.level), &self.unit_of(&name)),
+                    format_number(iso.area()),
+                    iso.triangles.len(),
+                ))
+            }
+        }
+    }
+
+    /// PST-03: the "Show iso-surface" checkbox, "Iso-surface field" selector and "Iso value"
+    /// field, with the field's range as a hint and an inline message when the value is not a
+    /// number.
+    pub fn render_iso_inputs(&mut self, ui: &mut egui::Ui) {
+        let mut changed = ui
+            .checkbox(&mut self.show_iso_surface, SHOW_ISO_SURFACE_LABEL)
+            .changed();
+        if self.show_iso_surface {
+            let names = self.field_names();
+            let current = self.effective_iso_field().unwrap_or_default();
+            let mut chosen = current.clone();
+            egui::ComboBox::from_label(ISO_FIELD_LABEL)
+                .selected_text(self.display_name(&current))
+                .show_ui(ui, |ui| {
+                    for name in &names {
+                        let shown = self.display_name(name);
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut chosen,
+                            name.clone(),
+                            shown,
+                        );
+                    }
+                });
+            if chosen != current {
+                self.iso_field = chosen;
+                changed = true;
+            }
+            ui.horizontal(|ui| {
+                let l = ui.label(ISO_VALUE_LABEL);
+                let edit = ui.add(
+                    egui::TextEdit::singleline(&mut self.iso_level_text)
+                        .id(iso_level_field_id())
+                        .desired_width(90.0),
+                );
+                changed |= edit.changed();
+                edit.labelled_by(l.id);
+                if let Err(e) = self.iso_level_input() {
+                    ui.colored_label(ui.visuals().error_fg_color, e);
+                } else if let Some((lo, hi)) = self.iso_range {
+                    let unit = self
+                        .effective_iso_field()
+                        .map(|n| self.unit_of(&n))
+                        .unwrap_or_default();
+                    ui.label(format!(
+                        "Range {} to {}",
+                        format_number(lo),
+                        with_unit(format_number(hi), &unit)
+                    ));
+                }
+            });
+        }
+        if changed {
+            self.refresh_view();
+        }
+    }
+
     /// PST-03: draws the contour segments, over a dark halo.
     fn draw_contour_lines(
         &self,
@@ -3143,6 +3381,10 @@ impl PostProcessing {
             self.render_plane_inputs(ui);
             self.render_vector_inputs(ui);
             self.render_contour_inputs(ui);
+        }
+        self.render_iso_inputs(ui);
+        if let Some(line) = &self.view.iso_line {
+            ui.label(line);
         }
         if let Some(line) = &self.view.slice_line {
             ui.label(line);
