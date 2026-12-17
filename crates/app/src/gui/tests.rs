@@ -3090,6 +3090,110 @@ fn test_solver_crash_mid_run_names_its_exit_code_and_the_log() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Records every run notification the app raises, instead of showing a toast.
+#[derive(Default)]
+struct RecordingNotifier {
+    shown: Mutex<Vec<(crate::run_notification::RunNotice, String, bool)>>,
+}
+
+impl crate::run_notification::RunNotifier for RecordingNotifier {
+    fn notify(&self, notice: crate::run_notification::RunNotice, project: &str, sound: bool) {
+        self.shown
+            .lock()
+            .unwrap()
+            .push((notice, project.to_string(), sound));
+    }
+}
+
+fn record_notifications(app: &mut OrionApp) -> Arc<RecordingNotifier> {
+    let recorder = Arc::new(RecordingNotifier::default());
+    app.notifier = recorder.clone();
+    recorder
+}
+
+/// RUN-16: a run that converges, one that ends without converging, and one that fails each
+/// cause exactly one notification; the sound setting rides along.
+#[test]
+fn test_run_16_each_way_a_run_ends_raises_one_notification() {
+    use crate::run_notification::RunNotice;
+    let cases: [(&str, StubBackend, RunNotice); 3] = [
+        (
+            "run16-converged",
+            StubBackend::new()
+                .with_output_per_poll(vec![
+                    iteration_lines(1, 0.5, 0.5),
+                    iteration_lines(2, 0.000005, 0.00005),
+                ])
+                .with_exit_code(0),
+            RunNotice::Converged,
+        ),
+        (
+            "run16-finished",
+            StubBackend::new()
+                .with_output_per_poll(vec![
+                    iteration_lines(1, 0.5, 0.5),
+                    iteration_lines(2, 0.3, 0.3),
+                ])
+                .with_exit_code(0),
+            RunNotice::Finished,
+        ),
+        (
+            "run16-failed",
+            StubBackend::new()
+                .with_output_per_poll(vec![iteration_lines(1, 0.5, 0.5)])
+                .with_exit_code(139),
+            RunNotice::Failed,
+        ),
+    ];
+    for (label, backend, expected) in cases {
+        let (dir, name, _, mut app, ctx) = s04_app(label);
+        let recorder = record_notifications(&mut app);
+        app.general.saved.notification_sound = expected == RunNotice::Failed;
+        queue_stub_backends(&mut app, vec![backend]);
+        let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+        press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+        frames_until(&ctx, &mut app, "the run ending", |app| {
+            !app.run_monitoring.is_running()
+        });
+        // More frames must not raise it again.
+        for _ in 0..5 {
+            frame(&ctx, &mut app, vec![]);
+        }
+        let shown = recorder.shown.lock().unwrap();
+        assert_eq!(
+            shown.len(),
+            1,
+            "{label}: exactly one notification, got {shown:?}"
+        );
+        assert_eq!(shown[0].0, expected, "{label}");
+        assert_eq!(shown[0].1, name, "{label}: names the project");
+        assert_eq!(shown[0].2, expected == RunNotice::Failed, "{label}: sound");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// RUN-16: a stopped run (the user's own Stop) raises no notification.
+#[test]
+fn test_run_16_a_run_the_user_stops_raises_no_notification() {
+    let (dir, _, _, mut app, ctx) = s04_app("run16-stopped");
+    let recorder = record_notifications(&mut app);
+    queue_stub_backends(
+        &mut app,
+        vec![StubBackend::new()
+            .with_keeps_running()
+            .with_write_now_final_time("7")],
+    );
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    frame(&ctx, &mut app, vec![]);
+    app.run_monitoring.stop();
+    frames_until(&ctx, &mut app, "the run stopping", |app| {
+        !app.run_monitoring.is_running()
+    });
+    assert!(recorder.shown.lock().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// UX Baseline "Progress feedback": a start that takes longer than 10 s (WSL starting, no
 /// first iteration yet) offers Cancel — not before — and Cancel stops the solver.
 #[test]

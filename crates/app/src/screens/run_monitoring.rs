@@ -318,6 +318,10 @@ pub enum RunMonitoringEvent {
     None,
     /// TOR-04-TOXhzlQ: the run just converged — the caller switches to Post-Processing.
     Converged,
+    /// RUN-16: the run reached its end time without converging.
+    Finished,
+    /// RUN-16: the run failed.
+    Failed,
 }
 
 /// What a click on the Populated state asked for.
@@ -1042,14 +1046,14 @@ impl RunMonitoring {
             RunEvent::FinishedNotConverged => {
                 self.state = ScreenState::Populated;
                 self.finish_run(RunStatusRecord::Finished);
-                RunMonitoringEvent::None
+                RunMonitoringEvent::Finished
             }
             RunEvent::Failed(failure) => {
                 tracing::error!("solver run failed: {failure}");
                 self.error = Some(failure_banner(&failure, session.log_text()));
                 self.state = ScreenState::Error;
                 self.finish_run(RunStatusRecord::Failed);
-                RunMonitoringEvent::None
+                RunMonitoringEvent::Failed
             }
             // Issue #101: the stopped solver has really ended — only now is the run Stopped
             // (and Resume offered).
