@@ -35,6 +35,10 @@ pub const ZONES_EMPTY_TEXT: &str =
     "No refinement zones. Click Add Zone to refine a box, sphere, cylinder, or closed surface.";
 
 /// TOR-02-uCWaKpo: the label next to a value that is still the geometry-derived default.
+/// MSH-30: the blade preset button's caption.
+pub const BLADE_PRESET_LABEL: &str = "Apply blade preset";
+/// MSH-30: said when no patch is named like a blade.
+pub const BLADE_PRESET_NONE: &str = "No surface is named like a blade (blade, rotor, propeller, fan, impeller or turbine in its name), so nothing changed. Name the blade patches on the Geometry Workspace, then apply the preset again.";
 pub const DERIVED_LABEL: &str = "Derived from the geometry (default)";
 
 /// Which input a problem is shown next to (and which takes focus).
@@ -341,6 +345,8 @@ pub struct ResolutionPanel {
     pub pick_armed: Option<crate::picking::PickTarget>,
     /// UIX-36: a zone "Pick" button pressed this frame, for the Mesh Workspace to arm.
     pub pick_request: Option<crate::picking::PickTarget>,
+    /// MSH-30: what the last "Apply blade preset" did.
+    pub preset_note: Option<String>,
 }
 
 impl ResolutionPanel {
@@ -441,6 +447,7 @@ impl ResolutionPanel {
             geometry_cache: None,
             pick_armed: None,
             pick_request: None,
+            preset_note: None,
         }
     }
 
@@ -1073,6 +1080,40 @@ impl ResolutionPanel {
         }
     }
 
+    /// MSH-30: gives every blade surface its preset levels (`meshing::blade_preset`) and tips
+    /// finer ones; other surfaces are left alone. Returns how many rows changed and sets the
+    /// note shown beside the button.
+    pub fn apply_blade_preset(&mut self) -> usize {
+        let mut blades = 0;
+        let mut tips = 0;
+        for row in &mut self.rows {
+            let Some(kind) = meshing::blade_preset::classify(&row.patch) else {
+                continue;
+            };
+            let (min, max) = kind.levels();
+            row.min = min.to_string();
+            row.max = max.to_string();
+            row.derived = false;
+            match kind {
+                meshing::blade_preset::BladeSurface::Blade => blades += 1,
+                meshing::blade_preset::BladeSurface::Tip => tips += 1,
+            }
+        }
+        self.preset_note = Some(if blades + tips == 0 {
+            BLADE_PRESET_NONE.to_string()
+        } else {
+            format!(
+                "Blade preset set {blades} blade surface(s) to levels {} to {} and {tips} \
+                 tip(s) to levels {} to {}.",
+                meshing::blade_preset::BLADE_LEVELS.0,
+                meshing::blade_preset::BLADE_LEVELS.1,
+                meshing::blade_preset::TIP_LEVELS.0,
+                meshing::blade_preset::TIP_LEVELS.1,
+            )
+        });
+        blades + tips
+    }
+
     /// Draws the panel (`unit` is the project's length unit symbol, e.g. "mm").
     pub fn ui(&mut self, ui: &mut egui::Ui, unit: &str) -> ResolutionAction {
         let mut action = ResolutionAction::default();
@@ -1113,6 +1154,17 @@ impl ResolutionPanel {
         ui.label("Surface refinement");
         if self.rows.is_empty() {
             ui.weak("Import a geometry on the Geometry Workspace (S-01) to set surface levels.");
+        }
+        if !self.rows.is_empty() {
+            ui.horizontal(|ui| {
+                if ui.button(BLADE_PRESET_LABEL).clicked() {
+                    self.apply_blade_preset();
+                }
+                ui.weak("Rotor blades and their tips (surfaces named blade, rotor, propeller, fan, impeller or turbine; \"tip\" gets finer levels).");
+            });
+            if let Some(note) = &self.preset_note {
+                ui.label(note);
+            }
         }
         for i in 0..self.rows.len() {
             let name = display_patch(&self.rows[i].patch).to_string();
@@ -1509,6 +1561,37 @@ pub(crate) mod tests {
                 derived: true,
             }]
         );
+    }
+
+    /// MSH-30: the blade preset gives each blade surface its levels and each tip finer ones,
+    /// leaves other surfaces alone, marks the rows as set by the user, and says when nothing is
+    /// named like a blade.
+    #[test]
+    fn test_msh_30_blade_preset_sets_a_level_for_each_blade_surface() {
+        let row = |patch: &str| LevelRow {
+            patch: patch.to_string(),
+            min: "2".to_string(),
+            max: "3".to_string(),
+            derived: true,
+        };
+        let mut panel = synced();
+        panel.rows = vec![row("hub"), row("blade1"), row("blade2"), row("blade1_tip")];
+        assert_eq!(panel.apply_blade_preset(), 3);
+        let levels = |i: usize| (panel.rows[i].min.clone(), panel.rows[i].max.clone());
+        assert_eq!(levels(0), ("2".to_string(), "3".to_string()));
+        assert!(panel.rows[0].derived && !panel.rows[1].derived);
+        assert_eq!(levels(1), ("4".to_string(), "5".to_string()));
+        assert_eq!(levels(2), levels(1));
+        assert_eq!(levels(3), ("5".to_string(), "6".to_string()));
+        assert!(panel
+            .preset_note
+            .as_ref()
+            .unwrap()
+            .contains("2 blade surface(s)"));
+
+        let mut none = synced();
+        assert_eq!(none.apply_blade_preset(), 0);
+        assert_eq!(none.preset_note.as_deref(), Some(BLADE_PRESET_NONE));
     }
 
     /// TOR-02-92ZLqEt: a 250 mm base shows the achieved 250.0 / 248.1 / 249.4 mm sizes.
