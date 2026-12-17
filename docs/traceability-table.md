@@ -175,7 +175,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-13 | P0  | 2   | V    | Flat plate y-plus           | In progress |
 | MSH-14 | P0  | 2   | G    | motorBike layer log         | Passing     |
 | MSH-15 | P1  | 5   | V    | Bow-shock case              | Not started |
-| MSH-16 | P1  | 5   | S    | 1,000-step cell-limit test  | Not started |
+| MSH-16 | P1  | 5   | S    | 1,000-step cell-limit test  | Passing     |
 | MSH-17 | P2  | 5   | S    | Remesh from previous result | Not started |
 | MSH-18 | P0  | 2   | U    | 5 reference geometries      | In progress |
 
@@ -394,7 +394,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-25 | P1  | 7   | S    | 10-token theme file, 20 invalid theme files                                 | Not started |
 | UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | In progress |
 | UIX-27 | P1  | 7   | S    | 20 settings, 20 rebound commands, 10 conflicts                              | Not started |
-| UIX-28 | P1  | 7   | S    | Palette timing, 50 menu commands                                            | Not started |
+| UIX-28 | P1  | 7   | S    | Palette timing, 50 menu commands                                            | In progress |
 | UIX-29 | P0  | 1   | A    | 1920 by 1080 screenshot, brand and icon licence scan                        | In progress |
 | UIX-30 | P1  | 7   | A    | Theme switch on 3D view, plots, wiki; 20-screen scan                        | Not started |
 | UIX-31 | P1  | 1   | A    | Icon audit, 12 common icons, 5-user naming test                             | In progress |
@@ -407,7 +407,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | Not started |
 | UIX-39 | P1  | 9   | S    | Example manifests, network trace of a full session                          | Not started |
 | UIX-40 | P1  | 7   | S    | Scripted monitor removal, scale-change test on 100 and 150 percent monitors | Not started |
-| UIX-41 | P1  | 1   | S    | Source scan, test-language audit of 20 screens, non-ASCII path run          | Not started |
+| UIX-41 | P1  | 1   | S    | Source scan, test-language audit of 20 screens, non-ASCII path run          | In progress |
 
 ## 6. Advanced, Numerical, Integration, Verification, and Standards Requirements (ADV, NUM, INT, VER, MIL, FAA)
 
@@ -564,7 +564,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                                     | Status      |
 |--------|-----|-----|------|----------------------------------------------------|-------------|
 | FAA-01 | P1  | 6   | S    | Study linked to 14 CFR 25.301(b)                   | Not started |
-| FAA-02 | P1  | 6   | U    | Validation set Mach 0.2 to 0.6, runs at 0.5 and 0.8 | Not started |
+| FAA-02 | P1  | 6   | U    | Validation set Mach 0.2 to 0.6, runs at 0.5 and 0.8 | Passing     |
 | FAA-03 | P1  | 6   | U    | Reference data set with known uncertainty parts    | Not started |
 | FAA-04 | P1  | 6   | S    | Study with a compliance link                       | Not started |
 | FAA-05 | P1  | 3   | G    | pitzDaily case written 10 times                    | In progress |

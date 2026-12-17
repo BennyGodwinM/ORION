@@ -230,6 +230,11 @@ pub struct MeshSettings {
     /// `rotor_zone` (a steady MRF zone) or `polyhedral`.
     #[serde(default)]
     pub ami_zones: Vec<crate::ami::AmiZone>,
+    /// MSH-16: refine the mesh while the solver runs (`dynamicRefineFvMesh`); `None` is off,
+    /// which is also what an older project loads as. Not used together with `ami_zones`: both
+    /// write `constant/dynamicMeshDict`.
+    #[serde(default)]
+    pub adaptive: Option<crate::adaptive::AdaptiveRefinement>,
     /// Project files written before issue #55 held one level pair for every surface. Read so
     /// the Mesh Workspace can carry those user-set levels over to each patch
     /// (`MeshSettings::legacy_levels`); never written again.
@@ -414,6 +419,16 @@ pub fn min_above_max_problem(patch: &str, max: u32) -> String {
 impl MeshSettings {
     /// MSH-28 / MSH-29: the problems with the rotating (AMI) zones, with the fix, or `Ok`.
     pub fn validate_ami(&self) -> Result<(), String> {
+        if let Some(adaptive) = &self.adaptive {
+            adaptive.validate()?;
+            if !self.ami_zones.is_empty() {
+                return Err(
+                    "Adaptive refinement and rotating AMI zones are both on. Turn one of them \
+                     off: each needs its own dynamic mesh dictionary."
+                        .into(),
+                );
+            }
+        }
         if self.ami_zones.is_empty() {
             return Ok(());
         }
@@ -984,6 +999,13 @@ pub fn write_case(
         metres.extent = to_m(zone.extent);
         metres
             .write_files(case_dir)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
+    }
+
+    // MSH-16: the adaptive refinement controls.
+    if let Some(adaptive) = &settings.adaptive {
+        adaptive
+            .write_file(case_dir)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
     }
 
@@ -2028,6 +2050,65 @@ mod tests {
             .to_string()
             .contains("Give each zone its own name"));
         assert!(!dir.join("system/createBafflesDict").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MSH-16: adaptive refinement in the settings writes `constant/dynamicMeshDict` with the
+    /// controls; bad controls, or AMI zones alongside, are refused with the fix.
+    #[test]
+    fn test_msh_16_write_case_writes_the_adaptive_dictionary() {
+        let dir =
+            std::env::temp_dir().join(format!("orion-case-writer-adaptive-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mesh = test_mesh();
+        let domain = DomainBox {
+            upstream_chords: 10.0,
+            downstream_chords: 20.0,
+        };
+        let patches = PatchSet::default();
+        let mut settings = settings_for(&mesh, &patches);
+        settings.adaptive = Some(crate::adaptive::AdaptiveRefinement {
+            max_cells: 80_000,
+            ..Default::default()
+        });
+        let write = |settings: &MeshSettings| {
+            write_case(
+                &dir,
+                &mesh,
+                LengthUnit::Metre,
+                &domain,
+                &[],
+                &patches,
+                [-5.0, 0.5, 0.0],
+                settings,
+            )
+        };
+        write(&settings).expect("write_case");
+        let dict = std::fs::read_to_string(dir.join("constant/dynamicMeshDict")).unwrap();
+        assert!(dict.contains("dynamicRefineFvMesh;"), "{dict}");
+        assert!(dict.contains("maxCells        10000;"), "{dict}");
+        let _ = std::fs::remove_dir_all(&dir);
+
+        settings.adaptive.as_mut().unwrap().buffer_layers = 0;
+        assert!(write(&settings)
+            .unwrap_err()
+            .to_string()
+            .contains("buffer layers"));
+        settings.adaptive.as_mut().unwrap().buffer_layers = 1;
+        settings.ami_zones = vec![crate::ami::AmiZone::new(crate::rotor_zone::RotorZone {
+            name: "rotor".into(),
+            origin: [0.0; 3],
+            axis: [0.0, 0.0, 1.0],
+            radius: 1.0,
+            extent: 1.0,
+            rotation: crate::rotor_zone::Rotation::Rpm(1.0),
+            non_rotating_patches: Vec::new(),
+        })];
+        assert!(write(&settings)
+            .unwrap_err()
+            .to_string()
+            .contains("Turn one of them off"));
+        assert!(!dir.join("constant/dynamicMeshDict").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

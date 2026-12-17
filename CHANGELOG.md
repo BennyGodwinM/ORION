@@ -25,6 +25,34 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   change-history entry and input SHA-256 the run started from, or a plain statement that it was
   not recorded). The PDF is written by ORION itself (A4, fixed-pitch text, no library) and read
   back with pdftotext. Charts and figures are not in the report yet.
+- UIX-41 (non-ASCII part): a test saves a project whose folder and name hold 10 non-ASCII
+  characters (accents, Greek, Cyrillic, Han), runs it to convergence, and reopens it with its run
+  history. The text-in-resource-files and 40 %-longer-language parts are not done.
+- UIX-28: Ctrl+Shift+P opens a command palette. Typing part of a command's name lists the
+  matching commands, best match first (name, workflow group, shortcut); Up/Down and Enter, or a
+  click, runs one; Escape closes it and returns focus. A command that cannot run now (Stop with
+  no solver running) stays listed, says "not available now" and gives the reason when chosen.
+  It lists 24 commands (File, Geometry, Mesh, Run, Results, View, Help and the six workflow
+  tabs); a search for each by its exact name puts it in the first 3 results. The target is 50
+  menu commands, so UIX-28 stays in progress.
+- FAA-02: the Study results section has a "Validation ranges" part. Record the Mach number,
+  Reynolds number, angle of attack, sideslip and configuration each validation comparison covers
+  (type them, or fill them from the loaded measured data's columns); the ranges are saved in
+  `<project name>.validation.json`. Once a range exists the results table gets a Validation
+  column: a case outside every range of the same configuration reads `extrapolated: Mach number
+  outside` (naming each parameter outside), one inside reads `within the validated range`, and a
+  configuration with no range reads `not validated`. A case's Mach and Reynolds numbers come from
+  its speed or Mach parameter, altitude and reference length.
+- MSH-16: an "Adaptive refinement" section in the Mesh Workspace sets `dynamicRefineFvMesh`
+  for the solver run: the refinement field and its lower and upper level, the refine interval,
+  the maximum cell count, the buffer layers, the most refinement levels and an unrefine option
+  (with its level). Found on real OpenFOAM v2406: OpenFOAM only stops refining once the mesh
+  already has `maxCells` cells, and one step can split every cell into 8 (a limit of 3000 on a
+  100-cell mesh reached 6400 cells), so ORION writes `maxCells` as one eighth of the maximum cell
+  count you set. In a 1000-step run that refines everywhere the mesh then never went above the
+  limit (opt-in `real_adaptive` tests), and with the unrefine option on and nothing to refine,
+  6400 cells fell to 100. Cannot be used together with rotating AMI zones (both write
+  `constant/dynamicMeshDict`). Saved in the project and recorded in the change history.
 - PST-12: Post-Processing has "Export animation (PNG sequence)…": pick a folder and every stored
   time is shown in turn and captured from the 3D view as `frame_00001.png`, `frame_00002.png`,
   … in time order, with a `frames.csv` naming each frame's time. A progress bar with Cancel
