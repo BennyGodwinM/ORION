@@ -17,6 +17,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- PST-12: Post-Processing has "Export animation (PNG sequence)…": pick a folder and every stored
+  time is shown in turn and captured from the 3D view as `frame_00001.png`, `frame_00002.png`,
+  … in time order, with a `frames.csv` naming each frame's time. A progress bar with Cancel
+  shows while it runs (the frames already written stay), and the time shown before is shown
+  again afterwards. A case with fewer than two stored times is refused in text. Animations of
+  parameter studies and video files are not done yet.
 - PHY-42: a test kills a process that is appending to a project's change history (12 rounds, 5 to
   161 entries written, no clean-up runs) and loads the log: every entry the process finished is
   there in order, the file is one JSON object per line of valid text, and no line is cut short.
