@@ -12,7 +12,7 @@ use crate::project_state::{run_history_file_name, ProjectState, Screens, Screens
 use crate::recent_projects::{RecentAction, RecentProjects};
 use crate::run_notification::RunNotice;
 use crate::screens::case_setup_wizard::CaseSetupWizard;
-use crate::screens::general_settings::{GeneralSettings, GeneralSettingsScreen};
+use crate::screens::general_settings::{GeneralSettings, GeneralSettingsScreen, ThemeChoice};
 use crate::screens::geometry_workspace::{
     new_project_open_button_id, GeometryWorkspace, RecoverChoice, ScreenState, MIN_WINDOW_SIZE,
     RETRY_LABEL,
@@ -29,6 +29,7 @@ use crate::screens::run_monitoring::{
 use crate::single_instance;
 use crate::state_file::{StateFile, StateSaver};
 use crate::theme::{self, Mode};
+use crate::view_menu::ViewCommand;
 use crate::viewport::MeshViewport;
 use crate::widgets::error_banner::{take_open_settings_request, ErrorBanner};
 use crate::window_placement;
@@ -5102,7 +5103,7 @@ impl OrionApp {
         }
         if std::mem::take(&mut self.droplets.choose_request) {
             if let Some(dir) = (self.map_source_dialog)() {
-                self.droplets.target = dir.to_string_lossy().into_owned();
+                self.droplets.target = dir.to_string_lossy().into_owned(); // path-ok: the target folder field holds the path the user picked, not a message
             }
         }
     }
@@ -7839,6 +7840,43 @@ impl OrionApp {
             C::Run if !self.tab_enabled(3) => Some("Set up the case first."),
             C::Run if self.run_monitoring.is_running() => Some("A solver is already running."),
             C::Stop if !self.run_monitoring.is_running() => Some("No solver is running."),
+            C::ZoomToFit
+            | C::ZoomToSelection
+            | C::ResetView
+            | C::ClearSelection
+            | C::CopyCoordinates
+                if !matches!(self.active_tab, 0 | 1 | 4) =>
+            {
+                Some("Open Geometry, Mesh or Post-Processing first: they have the 3D view.")
+            }
+            C::UseDarkTheme if self.general.saved.theme == ThemeChoice::Dark => {
+                Some("ORION already uses the dark theme.")
+            }
+            C::UseLightTheme if self.general.saved.theme == ThemeChoice::Light => {
+                Some("ORION already uses the light theme.")
+            }
+            C::FollowSystemTheme if self.general.saved.theme == ThemeChoice::FollowSystem => {
+                Some("ORION already follows the system theme.")
+            }
+            C::RerunMesh if self.mesh.interrupted.is_none() => Some("No mesh run was cut off."),
+            C::CancelMesh
+                if self.mesh.state != crate::screens::mesh_workspace::ScreenState::Loading =>
+            {
+                Some("No mesh run is in progress.")
+            }
+            C::ExportStudy
+                if !matches!(
+                    &self.study_results.state,
+                    crate::screens::study_results::ResultsState::Populated(r)
+                        if !r.cases.is_empty()
+                ) =>
+            {
+                Some("Run a study first.")
+            }
+            C::OpenLatestRunLog if self.run_monitoring.history.records.is_empty() => {
+                Some("No run has been made yet.")
+            }
+            C::ToggleAdvanced if self.active_tab > 4 => Some("This tab has no advanced options."),
             C::AddRefinementBox if !imported => Some("Import a geometry first."),
             C::RepairOpenEdges
                 if !(imported
@@ -8308,7 +8346,97 @@ impl OrionApp {
             C::Layouts => self.layouts_window.open(),
             C::CompactToolbar => self.compact_toolbar = !self.compact_toolbar,
             C::About => self.show_about = true,
+            C::NewProject => self.new_project_command(),
+            C::ImportGeometry => {
+                self.active_tab = 0;
+                self.open_import_dialog();
+            }
+            C::ZoomToFit => self.run_active_view_command(ViewCommand::ZoomToFit, ctx),
+            C::ZoomToSelection => self.run_active_view_command(ViewCommand::ZoomToSelection, ctx),
+            C::ResetView => self.run_active_view_command(ViewCommand::ResetView, ctx),
+            C::ClearSelection => self.run_active_view_command(ViewCommand::ClearSelection, ctx),
+            C::CopyCoordinates => self.run_active_view_command(ViewCommand::CopyCoordinates, ctx),
+            C::UseDarkTheme => self.set_theme_choice(ThemeChoice::Dark),
+            C::UseLightTheme => self.set_theme_choice(ThemeChoice::Light),
+            C::FollowSystemTheme => self.set_theme_choice(ThemeChoice::FollowSystem),
+            C::GeneralSettings => self.general.open_screen(None),
+            C::RerunMesh => {
+                self.active_tab = 1;
+                self.start_interrupted_rerun();
+            }
+            C::CancelMesh => self.mesh.cancel_mesh(),
+            C::ExportStudy => self.run_tree_command(TreeCommand::ExportStudy),
+            C::OpenLatestRunLog => {
+                let last = self.run_monitoring.history.records.len().saturating_sub(1);
+                self.open_run_log(last);
+            }
+            C::ToggleSound => {
+                self.general.saved.notification_sound = !self.general.saved.notification_sound;
+                self.sync_general_into_settings();
+            }
+            C::ToggleAdvanced => {
+                if let Some(view) = self.active_options_view() {
+                    view.show_advanced = !view.show_advanced;
+                }
+            }
+            C::NextTab | C::PreviousTab => {
+                let step = if id == C::NextTab { 1 } else { 5 };
+                let mut tab = self.active_tab;
+                for _ in 0..6 {
+                    tab = (tab + step) % 6;
+                    if self.tab_enabled(tab) {
+                        break;
+                    }
+                }
+                self.run_tree_command(TreeCommand::OpenTab(tab));
+            }
+            C::ReloadSettings => self.load_settings_file(),
+            C::ReloadTheme => self.load_theme_file(),
         }
+    }
+
+    /// UIX-28: the 3D view of the open tab (Geometry, Mesh or Post-Processing), if it has one.
+    fn active_viewport(&mut self) -> Option<&mut MeshViewport> {
+        match self.active_tab {
+            0 => Some(&mut self.geometry.view),
+            1 => Some(&mut self.viewport),
+            4 => Some(&mut self.post_viewport),
+            _ => None,
+        }
+    }
+
+    /// UIX-28: carries out a 3D view menu command on the open tab's view; "Copy coordinates"
+    /// puts its text on the clipboard.
+    fn run_active_view_command(
+        &mut self,
+        command: crate::view_menu::ViewCommand,
+        ctx: &egui::Context,
+    ) {
+        if let Some(text) = self
+            .active_viewport()
+            .and_then(|view| view.run_view_command(command))
+        {
+            ctx.copy_text(text);
+        }
+    }
+
+    /// UIX-28: the open tab's search box and advanced toggle, if the tab has them.
+    fn active_options_view(&mut self) -> Option<&mut crate::option_panel::PanelView> {
+        match self.active_tab {
+            0 => Some(&mut self.geometry.options_view),
+            1 => Some(&mut self.mesh.options_view),
+            2 => Some(&mut self.case_setup.options_view),
+            3 => Some(&mut self.run_monitoring.options_view),
+            4 => Some(&mut self.post_processing.options_view),
+            _ => None,
+        }
+    }
+
+    /// UIX-28: Settings > General's theme, set from the palette; the settings list and file
+    /// follow, and the colours change on the next frame.
+    fn set_theme_choice(&mut self, choice: ThemeChoice) {
+        self.general.saved.theme = choice;
+        self.sync_general_into_settings();
     }
 
     /// Handles one click on a custom native-menu item that `MenuRouter` queued (Quit never is:

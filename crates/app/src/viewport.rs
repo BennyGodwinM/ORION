@@ -1085,4 +1085,29 @@ mod tests {
             .count();
         assert_eq!(segments, 12, "a box draws its 12 edges");
     }
+    /// UIX-30: the 3D view's canvas follows the theme — switching the visuals repaints it in the
+    /// light theme's canvas colour and back, on the very next frame (well under 1 s).
+    #[test]
+    fn test_uix_30_canvas_follows_the_theme() {
+        use crate::theme::{color32, egui_visuals, Mode};
+        let mut viewport = MeshViewport::new();
+        let ctx = egui::Context::default();
+        let mut canvas_after = |mode: Mode| {
+            ctx.set_visuals(egui_visuals(mode.tokens(), mode));
+            let output = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| viewport.ui(ui, None));
+            });
+            let want = color32(mode.tokens().viewport_bg);
+            output.shapes.iter().any(
+                |s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == want && r.rect.width() > 100.0),
+            )
+        };
+        assert!(canvas_after(Mode::Dark), "dark canvas painted");
+        assert!(canvas_after(Mode::Light), "light canvas painted");
+        assert!(canvas_after(Mode::Dark), "and back to dark");
+        assert_ne!(
+            crate::theme::DARK.viewport_bg,
+            crate::theme::LIGHT.viewport_bg
+        );
+    }
 }

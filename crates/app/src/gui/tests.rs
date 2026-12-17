@@ -17985,6 +17985,83 @@ fn test_uix_27_the_file_and_the_screen_hold_the_same_values() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// UIX-28: the palette lists 50 commands, and the newer ones do their work: the theme commands
+/// change Settings > General and the settings file's values (and so the colours on the next
+/// frame), the toggles flip, the tab commands move along the workflow bar, and each command that
+/// needs something says what is missing instead of doing nothing.
+#[test]
+fn test_uix_28_fifty_commands_and_the_new_ones_act() {
+    use crate::command_palette::CommandId as C;
+    use crate::screens::general_settings::ThemeChoice;
+    assert!(crate::command_palette::COMMANDS.len() >= 50);
+    let (dir, file) = temp_state_file("uix28-fifty");
+    let mut app = launch_with(&file);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+
+    // Themes.
+    app.general.saved.theme = ThemeChoice::Dark;
+    assert_eq!(
+        app.palette_unavailable(C::UseDarkTheme),
+        Some("ORION already uses the dark theme.")
+    );
+    assert_eq!(app.palette_unavailable(C::UseLightTheme), None);
+    app.run_palette_command(C::UseLightTheme, &ctx);
+    assert_eq!(app.general.saved.theme, ThemeChoice::Light);
+    assert_eq!(app.settings.get("Theme"), ThemeChoice::Light.label());
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(app.mode, crate::theme::Mode::Light);
+    app.run_palette_command(C::UseDarkTheme, &ctx);
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(app.mode, crate::theme::Mode::Dark);
+    app.run_palette_command(C::FollowSystemTheme, &ctx);
+    assert_eq!(app.general.saved.theme, ThemeChoice::FollowSystem);
+
+    // Toggles.
+    let sound = app.general.saved.notification_sound;
+    app.run_palette_command(C::ToggleSound, &ctx);
+    assert_eq!(app.general.saved.notification_sound, !sound);
+    app.active_tab = 2;
+    assert!(!app.case_setup.options_view.show_advanced);
+    app.run_palette_command(C::ToggleAdvanced, &ctx);
+    assert!(app.case_setup.options_view.show_advanced);
+    app.active_tab = 5;
+    assert!(app.palette_unavailable(C::ToggleAdvanced).is_some());
+
+    // Tabs: Next and Previous move along the bar and skip a tab that is not open yet.
+    app.active_tab = 0;
+    app.run_palette_command(C::NextTab, &ctx);
+    assert_eq!(app.active_tab, 1);
+    app.run_palette_command(C::PreviousTab, &ctx);
+    assert_eq!(app.active_tab, 0);
+    app.run_palette_command(C::PreviousTab, &ctx);
+    assert!(app.tab_enabled(app.active_tab), "wrapped to an open tab");
+
+    // The 3D view commands need a tab with a 3D view; others say what is missing.
+    app.active_tab = 3;
+    assert!(app.palette_unavailable(C::ZoomToFit).is_some());
+    app.active_tab = 0;
+    assert_eq!(app.palette_unavailable(C::ZoomToFit), None);
+    assert_eq!(
+        app.palette_unavailable(C::CancelMesh),
+        Some("No mesh run is in progress.")
+    );
+    assert_eq!(
+        app.palette_unavailable(C::RerunMesh),
+        Some("No mesh run was cut off.")
+    );
+    assert_eq!(
+        app.palette_unavailable(C::ExportStudy),
+        Some("Run a study first.")
+    );
+    assert_eq!(
+        app.palette_unavailable(C::OpenLatestRunLog),
+        Some("No run has been made yet.")
+    );
+    force_stop_launch(app);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// UIX-27: the first start writes `settings.txt`; a change made in Settings > All settings is
 /// in the file and in the app; a change made in the file shows in the screen and takes effect;
 /// and Settings > General changes reach the file. 20 settings, same values in both places.

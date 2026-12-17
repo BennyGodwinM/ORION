@@ -24,6 +24,27 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   time step) and the plots read at the solver's time (force coefficients, continuity and
   bounding quantities) are labelled "Time (s)", with the time shown as stored in the hover
   read-out (it was rounded to a whole number).
+- UIX-28 (In progress): the command palette lists 50 commands (was 29). New: New Project, Import
+  Geometry, Zoom to Fit, Zoom to Selection, Reset View, Clear Selection, Copy Coordinates (the
+  open tab's 3D view), Use Dark Theme, Use Light Theme, Follow System Theme, General Settings,
+  Re-run Interrupted Mesh, Cancel Mesh Run, Export Study Results, Open Latest Run Log, Toggle
+  Notification Sound, Toggle Advanced Options (the open tab's), Next and Previous Workflow Tab,
+  Reload Settings File and Reload Theme File. A command that cannot run now says what is missing
+  inside the palette. Every command is also in Settings > Shortcuts for rebinding. Also: a
+  `path-ok` mark on the droplet target folder field that the no-absolute-paths test flagged.
+- UIX-37 (In progress): Case Setup marks its advanced options (A.3). The three custom scheme
+  entries (divergence, gradient, laplacian) on the Numerics step and the function objects beyond
+  forces, probes and residuals (field averaging, surface sampling, field minimum and maximum,
+  surface averages) are hidden until the user turns on "Show advanced options", with the toggle
+  on each step. Schemes that are already custom, a scheme with a problem, and a function object
+  that is already checked stay in view so they cannot be forgotten. options.csv lists 9 more
+  Case Setup rows, 5 of them advanced.
+- UIX-30 (In progress): the 3D view's canvas now follows the theme. The light theme has a light
+  canvas (the dark theme keeps its dark one) with its own text, cut-plane, pick-marker, vector
+  arrow and contour-line colours, and the mesh surface and failed-check colours are one set that
+  clears 3:1 on both canvases. Plots already use the theme's panel colours, and the colour bar's
+  text and outline use the theme's ink. Tests check the canvas colour on each theme switch and
+  the legend text contrast. Still open: the help wiki (does not exist yet) and the 20-screen scan.
 - ADV-32 and ADV-33 (both Passing): the Study panel has a Droplet tracking section (`crates/app/src/screens/droplet_tracking.rs`).
   The user sets the icing envelope, liquid water content, median volume diameter, temperature and
   exposure time, the free-stream speed, direction and pressure, the release window, and the droplet
