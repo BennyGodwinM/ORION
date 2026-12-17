@@ -252,7 +252,7 @@ pub fn table_csv(table: &Table) -> String {
     let mut columns = table.coefficients.clone();
     let plain: Vec<String> = columns
         .iter()
-        .filter(|c| !c.ends_with(suffix))
+        .filter(|c| !c.ends_with(suffix) && !c.ends_with(crate::study_results::COMPARISON_SUFFIX))
         .cloned()
         .collect();
     for c in plain {

@@ -382,6 +382,17 @@ pub(crate) fn csv_field(text: &str) -> String {
 /// MIL-12: the suffix of the column that follows each coefficient's own column group.
 pub const UNCERTAINTY_SUFFIX: &str = " uncertainty";
 
+/// MIL-12: the suffix of the column that holds a coefficient's comparison error with measured
+/// data (NUM-12), `CFD - measured` at the case's value of the compared parameter.
+pub const COMPARISON_SUFFIX: &str = " comparison error";
+
+/// MIL-12: the measured data a table export compares with, and the study parameter it is
+/// compared along (the one the measured file's column is named after).
+pub struct MeasuredCompare<'a> {
+    pub table: &'a crate::measured_data::MeasuredTable,
+    pub x_param: &'a str,
+}
+
 /// MIL-12: what a coefficient with no numerical-uncertainty estimate reads (never blank).
 pub const UNQUANTIFIED: &str = "unquantified";
 
@@ -392,6 +403,27 @@ pub const UNQUANTIFIED: &str = "unquantified";
 /// uncertainty (NUM-09: mesh, iteration, time step) of the case's value, or `unquantified`
 /// when no part was estimated.
 pub fn results_csv(results: &StudyResults) -> String {
+    results_csv_with(results, None)
+}
+
+/// `results_csv`, and with measured data (NUM-12) one `<coefficient> comparison error` column
+/// after the uncertainty columns for each coefficient the measured file has a column for: the
+/// case's value minus the measured value at the case's parameter, empty where the case lies
+/// outside the measured range.
+pub fn results_csv_with(results: &StudyResults, compare: Option<&MeasuredCompare<'_>>) -> String {
+    let compared: Vec<&String> = match compare {
+        Some(c) => results
+            .coefficient_names
+            .iter()
+            .filter(|n| {
+                c.table
+                    .columns
+                    .iter()
+                    .any(|col| col.eq_ignore_ascii_case(n))
+            })
+            .collect(),
+        None => Vec::new(),
+    };
     let mut header = vec!["case".to_string(), "settings".to_string()];
     header.extend(results.parameter_names.iter().cloned());
     header.push("time".into());
@@ -402,6 +434,7 @@ pub fn results_csv(results: &StudyResults) -> String {
             .iter()
             .map(|c| format!("{c}{UNCERTAINTY_SUFFIX}")),
     );
+    header.extend(compared.iter().map(|c| format!("{c}{COMPARISON_SUFFIX}")));
     header.push("status".into());
     let mut out = header
         .iter()
@@ -433,12 +466,26 @@ pub fn results_csv(results: &StudyResults) -> String {
                         String::new()
                     }
                 }));
+                row.extend(compared.iter().map(|n| {
+                    let (Some(cmp), Some(cfd), Some(x)) = (
+                        compare,
+                        c.get(n),
+                        compare.and_then(|m| case.parameters.get(m.x_param)),
+                    ) else {
+                        return String::new();
+                    };
+                    cmp.table
+                        .comparison_error(cmp.x_param, n, *x, cfd)
+                        .map(format_number)
+                        .unwrap_or_default()
+                }));
                 row.push("ok".into());
             }
             Err(e) => {
                 row.push(String::new());
                 row.extend(results.coefficient_names.iter().map(|_| String::new()));
                 row.extend(results.coefficient_names.iter().map(|_| String::new()));
+                row.extend(compared.iter().map(|_| String::new()));
                 row.push(e.clone());
             }
         }

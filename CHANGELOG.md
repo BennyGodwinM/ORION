@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MIL-12 (Passing): with measured data loaded (NUM-12), the Study results table export has a
+  `<coefficient> comparison error` column for each coefficient the measured file has a column
+  for: the case's value minus the measured value interpolated at the case's parameter, empty
+  outside the measured range. The `<coefficient> uncertainty` columns carry the NUM-09 value
+  (PR 415). The merged-table export keeps the comparison columns and adds no uncertainty column
+  for them.
 - UIX-37 (Run & Monitor, Post-Processing): the run settings are grouped in four collapsible
   sections (Parallel run, Guards and warnings, Run limits, Convergence), and the Post-Processing
   view controls in five (Colour, Cut plane, Iso-surface, Volume rendering, Streamlines), each
