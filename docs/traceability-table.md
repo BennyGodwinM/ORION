@@ -454,7 +454,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-37 | P0  | 8a  | V    | Pipe with 90 degree bend               | Passing |
 | ADV-38 | P1  | 8a  | V    | Power-law fluid in a pipe              | Passing |
 | ADV-39 | P1  | 8a  | V    | Pipe exit profile                      | Passing     |
-| ADV-40 | P2  | 8a  | V    | Venturi                                | Not started |
+| ADV-40 | P2  | 8a  | V    | Venturi                                | Passing     |
 
 ### 6.2 Numerical Quality and Validation (NUM)
 

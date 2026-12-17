@@ -15,6 +15,7 @@ pub mod pipe;
 pub mod pipe_bend;
 pub mod preflight;
 pub mod units;
+pub mod venturi;
 pub mod wizard_state;
 
 pub use functions_block::{functions_entry_body, functions_entry_names, is_valid_openfoam_word};

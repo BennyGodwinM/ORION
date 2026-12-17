@@ -151,3 +151,33 @@ pipe or 90 degree bend), the fluid and the flow, read the prediction, write the 
 folder, run `blockMesh` and `simpleFoam` there, then press Read flow balance on the solved folder. A bend
 needs a flow rate and turbulent flow. The folder must be new, empty or an earlier pipe case (it has
 `pipe-template.json`); the project's own case is refused.
+
+## Venturi cavitation (ADV-40)
+
+`orion venturi-case <case> [--inlet-diameter m --throat-diameter m --converging-length m
+--diverging-length m --inlet-velocity m/s --outlet-pressure Pa]` writes an axisymmetric (5 degree
+wedge) `interPhaseChangeFoam` case of a venturi along x: a converging section, a diverging section
+and a straight outlet pipe of two inlet diameters (defaults: 50 mm to 25 mm to 50 mm, 0.1 m
+sections, 4.5 m/s, 100 kPa absolute at the outlet). Water at 20 degC (998.2 kg/m3, vapour pressure
+2339 Pa), its vapour, the Schnerr-Sauer model, laminar flow, no gravity, 20 radial cells and about
+2.5 mm axial cells (2420 cells). The command prints the throat velocity, the Bernoulli throat
+pressure `p_out + rho (U1^2 - U2^2) / 2` and whether vapour is expected (that pressure below the
+vapour pressure). Run `blockMesh` and `interPhaseChangeFoam` in the folder (the run time is three
+passes of the inlet velocity through the tube).
+
+`crates/case-writer/tests/real_adv_40_venturi.rs` (opt-in, OpenFOAM v2406, about 110 s for both)
+reads the final written time (`case_writer::venturi::cavitation_report`). A cell is a vapour cell
+below a water fraction of 0.99 and carries no vapour above 0.999:
+
+| inlet velocity | Bernoulli throat pressure | vapour cells | least water fraction | cells below pSat | below pSat without vapour |
+| --- | --- | --- | --- | --- | --- |
+| 4.5 m/s | -51 602 Pa (vapour expected) | 45 of 2420 | 0.077 | 27 | 0 (0 at exactly 1) |
+| 1.5 m/s | 83 155 Pa (none expected) | 0 | 1.0 | 0 | 0 |
+
+At 4.5 m/s the lowest pressure is 2323 Pa (just under pSat, as the phase change clamps it) and the
+vapour lies from 0.139 to 0.277 m, in the diverging section and the start of the outlet pipe, with
+the least water at 0.196 m, downstream of the throat at 0.1 m: the laminar flow separates at the
+throat corner and the vapour forms in and behind the separated layer. ADV-40.1 is checked at the
+final written time only. Not covered: turbulent flow (a laminar solution at this Reynolds number,
+about 225 000, is unsteady in nature and axisymmetric here), mesh convergence, other phase change
+models, a GUI panel.
