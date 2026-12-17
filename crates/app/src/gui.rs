@@ -1843,6 +1843,53 @@ impl OrionApp {
     }
 
     /// UIX-12: what the status bar says now.
+    /// UIX-02: the state of the five workflow steps, read off the screens.
+    fn workflow_states(&self) -> [crate::workflow_state::StepState; 5] {
+        use crate::workflow_state::Screen as S;
+        let geometry = |s: ScreenState| match s {
+            ScreenState::Loading => S::Loading,
+            ScreenState::Empty => S::Empty,
+            ScreenState::Error => S::Error,
+            ScreenState::Populated => S::Populated,
+        };
+        type MeshState = crate::screens::mesh_workspace::ScreenState;
+        let mesh = match self.mesh.state {
+            MeshState::Loading => S::Loading,
+            MeshState::Empty => S::Empty,
+            MeshState::Error => S::Error,
+            MeshState::Populated => S::Populated,
+        };
+        type PostState = crate::screens::post_processing::ScreenState;
+        let results = match self.post_processing.state {
+            PostState::Loading => S::Loading,
+            PostState::Empty => S::Empty,
+            PostState::Error => S::Error,
+            PostState::Populated => S::Populated,
+        };
+        let setup = match self.case_setup.state {
+            crate::screens::case_setup_wizard::ScreenState::Empty => S::Empty,
+            crate::screens::case_setup_wizard::ScreenState::Error => S::Error,
+            crate::screens::case_setup_wizard::ScreenState::Populated => S::Populated,
+        };
+        crate::workflow_state::step_states(&crate::workflow_state::Inputs {
+            geometry: geometry(self.geometry.state),
+            geometry_open_edges: self.geometry.imported_mesh.is_some()
+                && self.geometry.watertight_loop_count > 0
+                && self.geometry.pending_repair.is_none(),
+            mesh,
+            mesh_failed: self
+                .mesh
+                .last_outcome
+                .as_ref()
+                .is_some_and(|o| o.stage_failed.is_some()),
+            mesh_made: self.mesh.last_outcome.is_some(),
+            setup,
+            setup_solved: self.case_setup.solved,
+            run: self.run_monitoring.run_status(),
+            results,
+        })
+    }
+
     fn status_items(&self) -> crate::status_bar::StatusItems {
         use crate::status_bar as sb;
         let length_unit = self.geometry.length_units().map(|u| u.to_string());
@@ -3645,6 +3692,7 @@ impl OrionApp {
                     // UIX-32 / UIX-27: the keymap's "Go to …" shortcuts open the workflow tabs.
                     for (i, tab) in WORKFLOW_TABS.iter().enumerate() {
                         let selected = self.active_tab == i;
+
                         let tab_shortcut = self.keymap.display_of(crate::keymap::Bound::Command(
                             crate::command_palette::CommandId::GoToTab(i),
                         ));
@@ -3698,7 +3746,17 @@ impl OrionApp {
                     {
                         self.show_about = true;
                     }
-                })
+                });
+                // UIX-02 / UIX-18: the state of each workflow step in words, never by colour
+                // alone.
+                let line = self
+                    .workflow_states()
+                    .iter()
+                    .zip(WORKFLOW_TABS)
+                    .map(|(state, tab)| format!("{tab}: {}", state.label()))
+                    .collect::<Vec<_>>()
+                    .join("  ·  ");
+                ui.weak(format!("Workflow steps  ·  {line}"));
             });
         });
 
