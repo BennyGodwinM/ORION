@@ -199,7 +199,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-27 | P0  | 5   | G+S  | Fan tutorial, MRFProperties    | In progress |
 | MSH-28 | P1  | 5   | V    | Rotating cylinder, AMI weights | Not started |
 | MSH-29 | P1  | 5   | S    | Two counter-rotating zones     | Not started |
-| MSH-30 | P1  | 5   | G    | Blade surface preset           | Not started |
+| MSH-30 | P1  | 5   | G    | Blade surface preset           | Passing     |
 
 ### 3.6 Automated Mesh Checks (MSH-31 to MSH-36)
 

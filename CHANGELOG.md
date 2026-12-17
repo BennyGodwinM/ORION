@@ -17,6 +17,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MSH-30: an "Apply blade preset" button under Surface refinement gives each surface named like
+  a rotor blade (blade, rotor, propeller, fan, impeller or turbine) levels 4 to 5 and each tip
+  (also named "tip") levels 5 to 6; other surfaces stay as they were. The levels appear per
+  surface in `snappyHexMeshDict`.
 - PHY-33: a warm-start switch for studies (Study matrix section). With it on, each case that
   shares the study's mesh maps the solution of the nearest completed case (nearest in the
   parameters, each scaled by its range; ties to the lower case) with `mapFields` before it runs,
