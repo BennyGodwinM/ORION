@@ -33,6 +33,7 @@ pub mod study_results;
 pub mod study_run;
 pub mod test_support;
 pub mod theme;
+pub mod version_description;
 pub mod view_menu;
 pub mod viewport;
 pub mod vv_inputs;

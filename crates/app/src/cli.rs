@@ -139,6 +139,21 @@ pub enum Command {
         /// The new folder to write the case to.
         dest: std::path::PathBuf,
     },
+    /// MIL-14: write the software version description of this build — the version, build
+    /// identifier (ORION_BUILD_ID), the delivered files and their sizes, this version's section
+    /// of the release notes, the known problems, the build environment, and the SHA-256 of each
+    /// delivered FILE — as Markdown to --out.
+    ///
+    /// Exit 0 when written, 1 when a file cannot be read or --out cannot be written (stderr
+    /// names the next action), 2 for an invalid invocation.
+    VersionDescription {
+        /// The delivered files (the installer, the binary…).
+        #[arg(required = true)]
+        files: Vec<std::path::PathBuf>,
+        /// The Markdown file to write.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+    },
     /// ORN-C-005: export the CFD drag polar of a set of finished cases (one per angle of attack)
     /// for AVIDES — `polar.csv`, `polar.json` (schema `orion-polar` 1.0) and `aero_cfd.toml`,
     /// the `[aero_cfd]` table AVIDES sizes with. Format: docs/contracts/polar-format.md.
@@ -668,6 +683,21 @@ pub fn import_evidence(package: &std::path::Path, dest: &std::path::Path) -> i32
         Err(e) => {
             tracing::error!("import-evidence: {e}");
             eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// MIL-14: `orion version-description` — see `Command::VersionDescription`.
+pub fn version_description(files: &[std::path::PathBuf], out: &std::path::Path) -> i32 {
+    match crate::version_description::write(files, out, &change_history::now_rfc3339()) {
+        Ok(line) => {
+            println!("{line}");
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            tracing::error!("version-description: {e}");
+            eprintln!("Error: {e}. Check the file names, then run the command again.");
             EXIT_OPERATIONAL_FAILURE
         }
     }

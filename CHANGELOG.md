@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MIL-14 (In progress): `orion version-description <files…> --out <file>` writes the software
+  version description of a build as Markdown: version, build identifier (`ORION_BUILD_ID` at
+  build time, else named as not stamped), the delivered files, this version's release notes,
+  the known problems, the build environment and the SHA-256 of each delivered file. No
+  installer exists yet, so no release package holds it; the release process has to call it.
 - MIL-12 (Passing): with measured data loaded (NUM-12), the Study results table export has a
   `<coefficient> comparison error` column for each coefficient the measured file has a column
   for: the case's value minus the measured value interpolated at the case's parameter, empty

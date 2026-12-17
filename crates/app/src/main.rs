@@ -32,6 +32,10 @@ fn main() {
             logging::init();
             std::process::exit(cli::import_evidence(&package, &dest));
         }
+        Some(Command::VersionDescription { files, out }) => {
+            logging::init();
+            std::process::exit(cli::version_description(&files, &out));
+        }
         Some(Command::MergeStudies { first, second, out }) => {
             logging::init();
             std::process::exit(cli::merge_studies(&first, &second, &out));
