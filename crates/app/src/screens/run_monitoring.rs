@@ -580,6 +580,10 @@ pub struct RunMonitoring {
     residual_series: std::cell::RefCell<crate::screens::plot_series::ResidualSeries>,
     /// MON-12: the plot export buttons' request, plot areas and result.
     pub plot_export: crate::screens::plot_export::PlotExporter,
+    /// MON-23: the saved monitoring layouts (kept in the app state file) and the Save form.
+    pub saved_layouts:
+        std::collections::BTreeMap<String, crate::screens::monitor_layouts::MonitorLayout>,
+    pub layout_panel: crate::screens::monitor_layouts::LayoutPanel,
     /// MON-04: whether the residual plot shows initial or final residuals.
     pub residual_kind: crate::screens::plot_series::ResidualKind,
     /// MON-07: the mesh's cell count, read once per run (a redraw reads no file).
@@ -678,6 +682,8 @@ impl Default for RunMonitoring {
             case_targets: Default::default(),
             residual_series: Default::default(),
             plot_export: Default::default(),
+            saved_layouts: Default::default(),
+            layout_panel: Default::default(),
             residual_kind: Default::default(),
             cell_count_cache: Default::default(),
             probe_text: String::new(),
@@ -1580,6 +1586,107 @@ impl RunMonitoring {
                     ));
             }
             Err(problem) => self.probe_error = Some(problem),
+        }
+    }
+
+    /// MON-23: the views as they are now.
+    pub fn current_layout(&self) -> crate::screens::monitor_layouts::MonitorLayout {
+        crate::screens::monitor_layouts::MonitorLayout {
+            hidden_residuals: self.hidden_residuals.iter().cloned().collect(),
+            residual_kind: match self.residual_kind {
+                crate::screens::plot_series::ResidualKind::Initial => "initial",
+                crate::screens::plot_series::ResidualKind::Final => "final",
+            }
+            .to_string(),
+            probe_field: self.probe_field.file().to_string(),
+            value_criteria: self.value_criteria.clone(),
+        }
+    }
+
+    /// MON-23: shows the saved views again. Never touches a run; only what is plotted.
+    pub fn apply_layout(&mut self, layout: &crate::screens::monitor_layouts::MonitorLayout) {
+        self.hidden_residuals = layout.hidden_residuals.iter().cloned().collect();
+        self.residual_kind = if layout.residual_kind == "final" {
+            crate::screens::plot_series::ResidualKind::Final
+        } else {
+            crate::screens::plot_series::ResidualKind::Initial
+        };
+        self.probe_field = if layout.probe_field == "U" {
+            ProbeField::Velocity
+        } else {
+            ProbeField::Pressure
+        };
+        self.value_criteria = layout.value_criteria.clone();
+        self.probe_cache.replace(None);
+    }
+
+    /// MON-23: the Monitoring layouts section: a name field with Save, and each saved layout
+    /// with a Load button.
+    fn render_layouts(&mut self, ui: &mut egui::Ui) {
+        use crate::screens::monitor_layouts as ml;
+        ui.separator();
+        ui.label(egui::RichText::new(ml::HEADING).strong());
+        if self.saved_layouts.is_empty() {
+            ui.label(ml::NONE_SAVED);
+        }
+        let mut load: Option<String> = None;
+        for name in self.saved_layouts.keys() {
+            if ui.button(format!("Load layout {name}")).clicked() {
+                load = Some(name.clone());
+            }
+        }
+        let (mut save, mut replace, mut keep) = (false, false, false);
+        ui.horizontal(|ui| {
+            let label = ui.label(ml::NAME_LABEL);
+            ui.add(
+                egui::TextEdit::singleline(&mut self.layout_panel.name_text)
+                    .id(egui::Id::new("monitor_layout_name"))
+                    .desired_width(180.0),
+            )
+            .labelled_by(label.id);
+            save = ui.button(ml::SAVE_LABEL).clicked();
+        });
+        if let Some(problem) = &self.layout_panel.error {
+            ui.colored_label(ui.visuals().error_fg_color, problem);
+        }
+        if let Some(name) = self.layout_panel.replace_pending.clone() {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                format!(
+                    "A layout named '{name}' is already saved. Replace it with the current views?"
+                ),
+            );
+            ui.horizontal(|ui| {
+                let k = ui.button(ml::KEEP_LABEL);
+                if self.layout_panel.focus_keep {
+                    k.request_focus();
+                    self.layout_panel.focus_keep = false;
+                }
+                keep = k.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
+                replace = ui.button(ml::REPLACE_LABEL).clicked();
+            });
+        }
+        if let Some(note) = &self.layout_panel.note {
+            ui.label(note.as_str());
+        }
+        if save {
+            let layout = self.current_layout();
+            self.layout_panel
+                .save(&mut self.saved_layouts, layout, false);
+        }
+        if replace {
+            let layout = self.current_layout();
+            self.layout_panel
+                .save(&mut self.saved_layouts, layout, true);
+        }
+        if keep {
+            self.layout_panel.cancel_replace();
+        }
+        if let Some(name) = load {
+            if let Some(layout) = self.saved_layouts.get(&name).cloned() {
+                self.apply_layout(&layout);
+                self.layout_panel.note = Some(format!("Layout '{name}' loaded."));
+            }
         }
     }
 
@@ -2881,6 +2988,7 @@ impl RunMonitoring {
 
         self.render_log_quantity_plots(ui);
         self.render_probes(ui);
+        self.render_layouts(ui);
         let running = self.is_running();
         let case_dir = self.case_dir.clone();
         self.surface_averages.render(ui, &case_dir, running);
@@ -4427,6 +4535,38 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
             "{log}"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MON-23: the views a layout saves are the views a load shows again, including after
+    /// the views were changed in between.
+    #[test]
+    fn test_mon_23_a_saved_layout_loads_to_the_same_views() {
+        let mut screen = RunMonitoring {
+            cores: CoreCountField::fixed(1),
+            ..RunMonitoring::default()
+        };
+        screen.hidden_residuals.insert("Ux".to_string());
+        screen.residual_kind = crate::screens::plot_series::ResidualKind::Final;
+        screen.probe_field = ProbeField::Velocity;
+        screen
+            .value_criteria
+            .insert("Cl".to_string(), "0.001".to_string());
+        let layout = screen.current_layout();
+        assert_eq!(layout.residual_kind, "final");
+        assert_eq!(layout.probe_field, "U");
+        screen.layout_panel.name_text = "Forces and U".to_string();
+        assert!(screen
+            .layout_panel
+            .save(&mut screen.saved_layouts, layout.clone(), false));
+
+        // The views change; loading the layout brings them back exactly.
+        screen.hidden_residuals.clear();
+        screen.residual_kind = crate::screens::plot_series::ResidualKind::Initial;
+        screen.probe_field = ProbeField::Pressure;
+        screen.value_criteria.clear();
+        let saved = screen.saved_layouts["Forces and U"].clone();
+        screen.apply_layout(&saved);
+        assert_eq!(screen.current_layout(), layout);
     }
 
     /// RUN-17: Run & Monitor shows the run's own `log.<solver>` from the case folder, and a
