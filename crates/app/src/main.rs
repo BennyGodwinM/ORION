@@ -99,6 +99,7 @@ fn main() {
             roughness,
             power_law_consistency,
             power_law_index,
+            developed_inlet,
         }) => {
             logging::init();
             std::process::exit(cli::pipe_case(
@@ -112,6 +113,7 @@ fn main() {
                 viscosity,
                 roughness,
                 power_law_consistency.zip(power_law_index),
+                developed_inlet,
             ));
         }
         Some(Command::StudyDerivatives {

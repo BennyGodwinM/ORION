@@ -83,6 +83,8 @@ pub struct PipeForm {
     pub roughness: String,
     pub drive: DriveChoice,
     pub drive_value: String,
+    /// ADV-39: the inlet copies the developed profile of the pipe (a mapped condition).
+    pub developed_inlet: bool,
     pub bend_radius: String,
     pub inlet_length: String,
     pub outlet_length: String,
@@ -114,6 +116,7 @@ impl Default for PipeForm {
             roughness: "0".into(),
             drive: DriveChoice::FlowRate,
             drive_value: String::new(),
+            developed_inlet: false,
             bend_radius: "0.075".into(),
             inlet_length: "0.5".into(),
             outlet_length: "1".into(),
@@ -189,6 +192,7 @@ impl PipeForm {
             diameter_m: diameter,
             length_m: length,
             roughness_m: roughness,
+            developed_inlet: self.developed_inlet,
             fluid,
             drive: match self.drive {
                 DriveChoice::FlowRate => PipeDrive::FlowRate(drive_value),
@@ -201,7 +205,11 @@ impl PipeForm {
     pub fn bend(&self) -> Result<BendSpec, Vec<String>> {
         let mut errors = Vec::new();
         let pipe = match self.pipe() {
-            Ok(p) => Some(p),
+            // The bend template has no developed inlet: the box applies to the straight pipe.
+            Ok(p) => Some(PipeSpec {
+                developed_inlet: false,
+                ..p
+            }),
             Err(e) => {
                 errors.extend(e);
                 None
@@ -512,6 +520,12 @@ impl PipeForm {
                     .labelled_by(l.id);
                 field(ui, "Value", &mut self.drive_value, "0.002", 70.0);
             });
+            if self.shape == Shape::Straight {
+                ui.checkbox(
+                    &mut self.developed_inlet,
+                    "Fully developed inlet (copies the profile 90 percent along the pipe)",
+                );
+            }
             ui.add_space(4.0);
             ui.strong("What the Moody chart predicts");
             match self.prediction() {
@@ -643,7 +657,7 @@ mod tests {
         assert!(lines[0].starts_with("Reynolds number"), "{lines:?}");
         assert!(lines[1].contains("Moody friction factor"));
         assert!(form.write(&own), "{:?}", form.note);
-        let other = scratch("cli");
+        let other = scratch("reference");
         case_writer::pipe::write_pipe_case(&other, &form.pipe().unwrap()).unwrap();
         for f in [
             "system/blockMeshDict",
@@ -720,6 +734,34 @@ mod tests {
         assert!(bad.prediction().is_none());
         assert!(!bad.write(&own));
         assert!(!std::path::Path::new(&bad.target).exists());
+        for d in [target, own] {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+
+    /// ADV-39: the developed-inlet box writes the mapped inlet, a short pipe is refused with the
+    /// fix named, and a bend ignores the box.
+    #[test]
+    fn test_adv_39_developed_inlet_writes_the_mapped_inlet() {
+        let target = scratch("developed");
+        let own = scratch("own-developed");
+        let mut form = filled();
+        form.developed_inlet = true;
+        form.target = target.to_string_lossy().into_owned();
+        assert!(form.write(&own), "{:?}", form.note);
+        let dict = std::fs::read_to_string(target.join("system/blockMeshDict")).unwrap();
+        assert!(dict.contains("type mappedPatch;"), "{dict}");
+        let u = std::fs::read_to_string(target.join("0/U")).unwrap();
+        assert!(u.contains("type mapped; field U; setAverage yes;"), "{u}");
+        form.length = "0.1".into();
+        let problems = form.problems();
+        assert!(
+            problems.iter().any(|p| p.contains("at least 4 diameters")),
+            "{problems:?}"
+        );
+        form.shape = Shape::Bend;
+        form.drive_value = "0.004".into();
+        assert!(form.bend().is_ok());
         for d in [target, own] {
             let _ = std::fs::remove_dir_all(d);
         }
