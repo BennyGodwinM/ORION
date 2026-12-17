@@ -378,7 +378,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-09 | P0  | 5   | S    | Zone display size check                                                     | In progress |
 | UIX-10 | P1  | 9   | A    | Terminology audit                                                           | Not started |
 | UIX-11 | P0  | 3   | S    | History panel rollback                                                      | Passing     |
-| UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | Not started |
+| UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | In progress |
 | UIX-13 | P1  | 9   | S    | 20 sample command words                                                     | Not started |
 | UIX-14 | P2  | 9   | A    | Technical writer review                                                     | Not started |
 | UIX-15 | P1  | 9   | S    | Keyboard-only pitzDaily run and 100-screen focus audit                      | Not started |
@@ -391,7 +391,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-22 | P1  | 9   | S    | 10 guides followed, 100 help buttons                                        | Not started |
 | UIX-23 | P0  | 1   | S    | Theme switch timing, 10 OS theme changes                                    | In progress |
 | UIX-24 | P1  | 7   | A    | Contrast scan of 20 screens in 2 themes                                     | In progress |
-| UIX-25 | P1  | 7   | S    | 10-token theme file, 20 invalid theme files                                 | Not started |
+| UIX-25 | P1  | 7   | S    | 10-token theme file, 20 invalid theme files                                 | In progress |
 | UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | In progress |
 | UIX-27 | P1  | 7   | S    | 20 settings, 20 rebound commands, 10 conflicts                              | In progress |
 | UIX-28 | P1  | 7   | S    | Palette timing, 50 menu commands                                            | In progress |
@@ -447,7 +447,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-30 | P1  | 8b  | V    | Porous zone                            | Not started |
 | ADV-31 | P2  | 8b  | V    | Pulsating sphere                       | Not started |
 | ADV-32 | P1  | 8b  | V    | Cylinder collection efficiency         | In progress |
-| ADV-33 | P1  | 8b  | V    | Particle in uniform flow               | Not started |
+| ADV-33 | P1  | 8b  | V    | Particle in uniform flow               | In progress |
 | ADV-34 | P2  | 8b  | V    | Reference flame                        | Not started |
 | ADV-35 | P1  | 4   | V    | Scalar in a pipe                       | Not started |
 | ADV-36 | P0  | 8a  | V    | Pipe flow at stated Reynolds number    | Not started |

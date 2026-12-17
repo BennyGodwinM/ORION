@@ -199,6 +199,7 @@ fn walk(root: &Path, dir: &Path, report: &mut Report) -> Result<(), String> {
                 })?
                 .len();
             let relative = path.strip_prefix(root).unwrap_or(&path);
+            // path-ok: a path relative to the install folder, the key of the size table
             report.add(&relative.to_string_lossy(), size);
         }
     }

@@ -1405,8 +1405,7 @@ impl MeshWorkspace {
             }
         };
         for (slot, (index, cells)) in groups.into_iter().enumerate() {
-            let colour = crate::theme::FAILED_METRIC_COLOURS
-                [slot % crate::theme::FAILED_METRIC_COLOURS.len()];
+            let colour = crate::theme_file::failed_metric_colour(slot);
             self.highlight_layers.push(HighlightLayer {
                 check_name: checks[index].name.clone(),
                 colour,

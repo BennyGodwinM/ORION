@@ -47,6 +47,7 @@ make a safety-related decision, MIL-STD-882E Table IV).
 | HAZ-12 | A defect that is known to change results in the version in use is not shown to the user. | II | D | 4 | FAA-06 |
 | HAZ-13 | The same project writes different case files on a rerun, so a witness cannot reproduce a reported result. | III | E | 4 | FAA-05 |
 | HAZ-14 | The comparison with measured data is made against the wrong quantity, unit or point, so a poor prediction looks validated. | II | D | 4 | NUM-12, MIL-12 |
+| HAZ-15 | The water that reaches the surface (collection efficiency, catch mass) is wrong, so an ice accretion calculation starts from too little or too much water, or parcels that carry less than one droplet are dropped without a message. | II | D | 4 | ADV-32, ADV-33 |
 
 ## Reviewing the log
 

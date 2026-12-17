@@ -17,6 +17,8 @@ pub enum CommandId {
     Shortcuts,
     /// Settings > All settings (UIX-27).
     AllSettings,
+    /// Settings > Theme (UIX-25).
+    Theme,
     ExportCase,
     ExportReport,
     Settings,
@@ -80,6 +82,7 @@ pub const COMMANDS: &[PaletteCommand] = &[
     c(CommandId::Redo, "Redo", "Project", Some("Ctrl+Shift+Z")),
     c(CommandId::Shortcuts, "Keyboard Shortcuts…", "Project", None),
     c(CommandId::AllSettings, "All Settings…", "Project", None),
+    c(CommandId::Theme, "Theme File…", "Project", None),
     c(CommandId::ExportCase, "Export Case…", "Project", None),
     c(
         CommandId::ExportReport,
