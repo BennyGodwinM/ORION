@@ -2843,6 +2843,58 @@ fn test_tor_04_alxx3vv_run_adds_one_residual_point_per_iteration() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MON-22: the monitoring view says "No warnings." while the run is quiet, then lists a
+/// warning naming the problem and the next step once the solver's Courant number goes over the
+/// limit; a limit that is not a number is named next to its field.
+#[test]
+fn test_mon_22_monitoring_view_lists_run_warnings() {
+    use crate::screens::run_monitoring::{
+        COURANT_WARNING_LABEL, NO_RUN_WARNINGS_TEXT, RUN_WARNINGS_HEADING,
+    };
+    let (dir, _, _, mut app, ctx) = s04_app("s04-mon22");
+    let mut quiet = iteration_lines(1, 0.5, 0.6);
+    quiet.push("Courant Number mean: 0.1 max: 0.4".to_string());
+    let mut loud = iteration_lines(2, 0.4, 0.5);
+    loud.push("Courant Number mean: 0.5 max: 3.5".to_string());
+    let backend = StubBackend::new()
+        .with_output_per_poll(vec![quiet, loud])
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON, COURANT_WARNING_LABEL]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_WARNINGS_HEADING]);
+    let warning_line = |output: &egui::FullOutput| {
+        text_list(output)
+            .into_iter()
+            .find(|t| t.starts_with("Warning: "))
+    };
+    // Poll once more for the second batch.
+    let mut output = output;
+    for _ in 0..4 {
+        output = frame(&ctx, &mut app, vec![]);
+        if warning_line(&output).is_some() {
+            break;
+        }
+    }
+    let line = warning_line(&output).expect("a warning is listed");
+    assert!(
+        line.starts_with("Warning: High Courant number (time 2). The Courant number reached 3.5")
+            && line.contains("Reduce the time step"),
+        "{line:?}"
+    );
+    assert!(!text_list(&output).contains(&NO_RUN_WARNINGS_TEXT.to_string()));
+    assert_eq!(app.run_monitoring.session_warning_count(), 1);
+
+    // A limit that is not a number is named, and the default stands.
+    assert_eq!(
+        crate::screens::run_monitoring::courant_warning_problem("abc").as_deref(),
+        Some("Enter a positive number such as 1. Until then the limit is 1.")
+    );
+    app.run_monitoring.courant_warning_text = "abc".to_string();
+    assert_eq!(app.run_monitoring.courant_warning_limit(), 1.0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Item 1: the active run keeps being polled while another tab is showing.
 #[test]
 fn test_active_run_is_polled_while_another_tab_shows() {

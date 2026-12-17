@@ -16,6 +16,7 @@ pub mod queue;
 pub mod residual;
 pub mod restart;
 pub mod run_inputs;
+pub mod run_warnings;
 pub mod session;
 pub mod stat_convergence;
 pub mod storage;

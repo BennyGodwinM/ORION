@@ -499,6 +499,9 @@ pub struct RunMonitoring {
     pub divergence_guard_enabled: bool,
     pub divergence_limit_text: String,
     pub divergence_limit_error: Option<String>,
+    /// MON-22: the Courant number above which a warning is raised, and what is wrong with it.
+    pub courant_warning_text: String,
+    pub courant_warning_error: Option<String>,
     /// RUN-11: the run's wall-time limit in minutes as typed (empty: no limit), with the
     /// problem shown next to it when it is not a positive number.
     pub wall_time_text: String,
@@ -617,6 +620,8 @@ impl Default for RunMonitoring {
             divergence_guard_enabled: true,
             divergence_limit_text: format!("{}", run_control::divergence::DEFAULT_RESIDUAL_LIMIT),
             divergence_limit_error: None,
+            courant_warning_text: format!("{}", run_control::run_warnings::DEFAULT_COURANT_LIMIT),
+            courant_warning_error: None,
             wall_time_text: String::new(),
             wall_time_error: None,
             memory_cap_text: String::new(),
@@ -874,6 +879,7 @@ impl RunMonitoring {
             Ok(mut session) => {
                 session.convergence_criterion = self.convergence_criterion;
                 session.divergence_guard = self.divergence_guard();
+                session.set_courant_warning_limit(self.courant_warning_limit());
                 session.wall_time_limit = self.wall_time_limit();
                 session.memory_limit = self.memory_limit_bytes();
                 if let Some(line) = &restart_line {
@@ -1339,6 +1345,22 @@ impl RunMonitoring {
             if values != run_control::live_panel::LiveValues::default() {
                 ui.label(values.panel_text());
             }
+            // MON-22: the problems found in the run so far.
+            ui.label(egui::RichText::new(RUN_WARNINGS_HEADING).strong());
+            if session.run_warnings().is_empty() {
+                ui.label(NO_RUN_WARNINGS_TEXT);
+            }
+            for warning in session.run_warnings() {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    format!(
+                        "Warning: {} (time {}). {}",
+                        warning.kind.label(),
+                        warning.time,
+                        warning.message
+                    ),
+                );
+            }
             // RUN-18: the time left, from the recent iteration speed, with its accuracy.
             if let Some(text) = self.time_remaining_text(values.time.as_deref()) {
                 ui.label(text);
@@ -1359,6 +1381,22 @@ impl RunMonitoring {
         {
             ui.colored_label(ui.visuals().warn_fg_color, note);
         }
+    }
+
+    /// MON-22: how many warnings the current run has raised.
+    pub fn session_warning_count(&self) -> usize {
+        self.session.as_ref().map_or(0, |s| s.run_warnings().len())
+    }
+
+    /// MON-22: the Courant limit a new run warns at: the typed one, or the default while the
+    /// typed one is not valid (the field says so).
+    pub fn courant_warning_limit(&self) -> f64 {
+        self.courant_warning_text
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or(run_control::run_warnings::DEFAULT_COURANT_LIMIT)
     }
 
     /// RUN-13: the guard a new run starts with: `None` when it is off; the typed limit, or the
@@ -2116,6 +2154,23 @@ impl RunMonitoring {
                 }
             }
         });
+        // MON-22: the Courant number the run warns above.
+        ui.horizontal(|ui| {
+            let label = ui.label(COURANT_WARNING_LABEL);
+            let response = ui
+                .add(egui::TextEdit::singleline(&mut self.courant_warning_text).desired_width(60.0))
+                .labelled_by(label.id)
+                .on_hover_text(
+                    "The monitoring view warns when the solver's maximum Courant number goes \
+                     above this value.",
+                );
+            if response.changed() {
+                self.courant_warning_error = courant_warning_problem(&self.courant_warning_text);
+            }
+            if let Some(error) = &self.courant_warning_error {
+                ui.colored_label(ui.visuals().error_fg_color, error);
+            }
+        });
         // RUN-11: the wall-time limit (empty: none).
         ui.horizontal(|ui| {
             let label = ui.label(WALL_TIME_LABEL);
@@ -2689,6 +2744,7 @@ impl RunMonitoring {
                 );
                 session.convergence_criterion = self.convergence_criterion;
                 session.divergence_guard = self.divergence_guard();
+                session.set_courant_warning_limit(self.courant_warning_limit());
                 session.wall_time_limit = self.wall_time_limit();
                 session.memory_limit = self.memory_limit_bytes();
                 self.current_run_id = Some(record.id.clone());
@@ -2877,6 +2933,22 @@ enum RowControl {
 /// RUN-13: the divergence guard's controls.
 pub const DIVERGENCE_GUARD_LABEL: &str = "Stop if the run diverges";
 pub const DIVERGENCE_LIMIT_LABEL: &str = "Residual limit";
+/// MON-22: the Courant warning limit's label, the heading over the run's warnings and the text
+/// when there are none.
+pub const COURANT_WARNING_LABEL: &str = "Warn above Courant number";
+pub const RUN_WARNINGS_HEADING: &str = "Run warnings";
+pub const NO_RUN_WARNINGS_TEXT: &str = "No warnings.";
+
+/// MON-22: what is wrong with a typed Courant warning limit; `None` when valid.
+pub fn courant_warning_problem(text: &str) -> Option<String> {
+    match text.trim().parse::<f64>() {
+        Ok(v) if v.is_finite() && v > 0.0 => None,
+        _ => Some(format!(
+            "Enter a positive number such as 1. Until then the limit is {}.",
+            run_control::run_warnings::DEFAULT_COURANT_LIMIT
+        )),
+    }
+}
 
 /// RUN-13: what is wrong with a typed residual limit, with the fix; `None` when it is valid.
 pub fn divergence_limit_problem(text: &str) -> Option<String> {
