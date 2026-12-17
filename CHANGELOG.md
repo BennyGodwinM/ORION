@@ -10,6 +10,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MON-09 (In progress): the surface-averages plot no longer copies and thins its whole history
+  on every frame. The output is read, finite-filtered and thinned once per read (at most once a
+  second during a run) and drawn from that; 120 frames over 50,000 rows read the output once, at
+  0.7 ms a frame. A live run now repaints at a pace set by what a frame costs
+  (`live_repaint_interval`: 100 ms, or 30 times the last frame's measured CPU time up to one
+  second), so the window stays near 3 percent of one core. Measured headless (release, 4 shared
+  cores, no GPU) on the Run & Monitoring screen with 20 residual variables and 10,000
+  iterations: 1.4 ms to build a frame, 6.4 ms with egui's tessellation (5 ms of it the plot
+  lines), so a flat 100 ms repaint would have been 6.4 percent; at the new pace it is 3.3 percent
+  (191 ms). A real 1-hour run with a profiler on the reference machine is still to be done.
 - MON-10 and MON-09 (In progress): the monitoring plots no longer read a whole history on each
   frame. Force coefficients, the continuity and bounding quantities and each probe's line are
   thinned once (`plot_series::DecimationCache`, keyed by the series' length, first and last
