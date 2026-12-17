@@ -356,6 +356,7 @@ fn variant_states() -> Vec<ProjectState> {
                     "alpha".to_string(),
                     4.0,
                 )])],
+                labels: vec!["A at 0 m, n = 2.5".to_string()],
             },
         ]
         .into_iter()

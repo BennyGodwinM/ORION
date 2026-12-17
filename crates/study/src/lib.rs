@@ -5,6 +5,7 @@
 //! build on this.
 
 pub mod bindings;
+pub mod envelope;
 pub mod expr;
 pub mod matrix;
 pub mod parameters;
