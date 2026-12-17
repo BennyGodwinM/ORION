@@ -2895,6 +2895,75 @@ fn test_mon_22_monitoring_view_lists_run_warnings() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MON-12: "Export residuals (CSV)…" writes every plotted point (one row per iteration) and
+/// "Export residual plot (PNG)…" crops the renderer's screenshot to the plot's area.
+#[test]
+fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
+    use crate::screens::plot_export::{EXPORT_RESIDUALS_CSV_LABEL, EXPORT_RESIDUALS_IMAGE_LABEL};
+    let (dir, _, _, mut app, ctx) = s04_app("s04-mon12");
+    let batches: Vec<Vec<String>> = (1..=40)
+        .map(|i| iteration_lines(i, 1.0 / f64::from(i), 0.5 / f64::from(i)))
+        .collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let mut output = frames_until_visible(&ctx, &mut app, &[EXPORT_RESIDUALS_CSV_LABEL]);
+    for _ in 0..60 {
+        if app.run_monitoring.samples().len() >= 39 {
+            break;
+        }
+        output = frame(&ctx, &mut app, vec![]);
+    }
+    let points = app.run_monitoring.samples().len();
+    assert!(points >= 39, "{points}");
+
+    // CSV: a header and one row per iteration, with Ux, Uy and p.
+    let csv_path = dir.join("residuals.csv");
+    let p = csv_path.clone();
+    app.line_csv_dialog = Box::new(move |_| Some(p.clone()));
+    press_and_release(&ctx, &mut app, &output, EXPORT_RESIDUALS_CSV_LABEL);
+    frame(&ctx, &mut app, vec![]);
+    let text = std::fs::read_to_string(&csv_path).expect("the CSV was written");
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[0], "iteration,Ux,Uy,p");
+    assert_eq!(
+        lines.len() - 1,
+        app.run_monitoring
+            .plot_csv(crate::screens::plot_export::PlotKind::Residuals)
+            .1
+    );
+    assert!(lines.len() - 1 >= 39, "{}", lines.len());
+    assert!(lines[1].starts_with("1,1e0,1e0,5e-1"), "{}", lines[1]);
+
+    // PNG: cropped to the residual plot.
+    let png_path = dir.join("residuals.png");
+    let p = png_path.clone();
+    app.image_save_dialog = Box::new(move |_| Some(p.clone()));
+    let output = frame(&ctx, &mut app, vec![]);
+    press_and_release(&ctx, &mut app, &output, EXPORT_RESIDUALS_IMAGE_LABEL);
+    let shot = std::sync::Arc::new(egui::ColorImage::new(
+        [TALL_WINDOW.x as usize * 2, TALL_WINDOW.y as usize * 2],
+        egui::Color32::from_rgb(10, 20, 30),
+    ));
+    frame_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        vec![egui::Event::Screenshot {
+            viewport_id: egui::ViewportId::ROOT,
+            image: shot,
+        }],
+    );
+    let bytes = std::fs::read(&png_path).expect("the PNG was written");
+    let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    let reader = decoder.read_info().unwrap();
+    assert!(reader.info().width > 100 && reader.info().height > 100);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Item 1: the active run keeps being polled while another tab is showing.
 #[test]
 fn test_active_run_is_polled_while_another_tab_shows() {
@@ -5671,6 +5740,72 @@ fn test_pst_08_choose_moment_centre_and_axes_in_force_breakdown() {
     let back = moment_centre_caption(case.moment_centre);
     settled_with(&ctx, &mut app, TALL_WINDOW, &[back.as_str()]);
     assert!(app.post_processing.force_frame.chosen.is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// MIL-09 — Given the converged "wing"/"fuselage" run, When the user picks Wind axes with alpha 10
+/// and beta 5 degrees and clicks "Apply centre and axes", Then the table names the axis system,
+/// the reference area and length, and shows the Total force turned into wind axes (hand
+/// calculation of x_w = x_s cos b + y_s sin b with x_s = x cos a + z sin a); an angle out of range
+/// is refused with its fix next to the inputs.
+#[test]
+fn test_mil_09_choose_axis_system_in_force_breakdown() {
+    use crate::screens::post_processing::{
+        axis_system_caption, format_significant, FORCE_FRAME_APPLY_LABEL,
+    };
+    use post_processing::axis_systems::AxisSystem;
+    use post_processing::forces_reader::ForceBreakdownState;
+    let (dir, _case_dir, mut app, ctx) =
+        s05_force_case("mil09", ForcesLayout::Nested, ForcesLayout::Flat);
+    let output = open_force_breakdown(&ctx, &mut app, &[FORCE_FRAME_APPLY_LABEL]);
+    let Some(ForceBreakdownState::Ready(case)) = app.post_processing.forces.clone() else {
+        panic!("force breakdown not ready");
+    };
+    let body = axis_system_caption((AxisSystem::Body, 0.0, 0.0), case.references);
+    assert!(painted(&output, &body), "body axes are named by default");
+
+    let frame = &mut app.post_processing.force_frame;
+    frame.system = AxisSystem::Wind;
+    frame.alpha = "10".into();
+    frame.beta = "5".into();
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[FORCE_FRAME_APPLY_LABEL]);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        FORCE_FRAME_APPLY_LABEL,
+    );
+    let caption = axis_system_caption((AxisSystem::Wind, 10.0, 5.0), case.references);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[caption.as_str()]);
+    assert!(caption.contains("wind axes") && caption.contains("alpha = 10 deg"));
+    let total = case.rows.last().unwrap();
+    let f = total.force.total();
+    let (a, b) = (10f64.to_radians(), 5f64.to_radians());
+    let x_s = f[0] * a.cos() + f[2] * a.sin();
+    let x_w = x_s * b.cos() + f[1] * b.sin();
+    assert!(
+        painted(&output, &format_significant(x_w)),
+        "wind x force {x_w} not painted"
+    );
+
+    app.post_processing.force_frame.alpha = "200".into();
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        FORCE_FRAME_APPLY_LABEL,
+    );
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[FORCE_FRAME_APPLY_LABEL]);
+    let error = app
+        .post_processing
+        .force_frame
+        .error
+        .clone()
+        .expect("refused");
+    assert!(error.contains("between -180 and 180"), "{error}");
+    assert!(painted(&output, &error));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

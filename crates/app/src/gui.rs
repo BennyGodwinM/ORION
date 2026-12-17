@@ -5388,6 +5388,29 @@ impl OrionApp {
                 if action.run_clicked && !self.run_monitoring.process_unconfirmed() {
                     self.start_solver_run();
                 }
+                // MON-12: Export residuals / force coefficients (CSV or PNG) ask where to save.
+                if let Some((kind, format)) = self.run_monitoring.plot_export.request.take() {
+                    let chosen = match format {
+                        crate::screens::plot_export::PlotFormat::Csv => {
+                            (self.line_csv_dialog)(&format!("{}.csv", kind.name()))
+                        }
+                        crate::screens::plot_export::PlotFormat::Image => {
+                            (self.image_save_dialog)(&format!("{}.png", kind.name()))
+                        }
+                    };
+                    if let Some(path) = chosen {
+                        self.run_monitoring.export_plot_to(
+                            ui.ctx(),
+                            kind,
+                            format,
+                            path,
+                            std::time::Instant::now(),
+                        );
+                    }
+                }
+                self.run_monitoring
+                    .plot_export
+                    .poll_image(ui.ctx(), std::time::Instant::now());
                 self.render_live_field_view(ui, render_state);
                 history_action = Some(self.run_monitoring.render_run_history(ui));
             }
