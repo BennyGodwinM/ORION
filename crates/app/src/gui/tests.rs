@@ -3095,6 +3095,74 @@ fn test_mon_07_continuity_and_field_range_plots_follow_the_log() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MON-06: during a run the Probes section lists the case's probes, adds a typed point to (and
+/// removes one from) the controlDict with a change-history entry, refuses a bad point in text,
+/// and plots the probes file the solver writes.
+#[test]
+fn test_mon_06_probes_are_added_removed_and_plotted_during_a_run() {
+    use crate::screens::run_monitoring::{ADD_PROBE_LABEL, PROBES_HEADING, PROBES_NONE_TEXT};
+    let (dir, _, case, mut app, ctx) = s04_app("s04-mon06");
+    let batches: Vec<Vec<String>> = (1..=40).map(|i| iteration_lines(i, 0.1, 0.2)).collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    for _ in 0..5 {
+        frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    }
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted(&output, PROBES_HEADING));
+    assert!(painted(&output, PROBES_NONE_TEXT));
+
+    let field = egui::Id::new("run_probe_point");
+    type_into_field(&ctx, &mut app, field, "1 2");
+    app.run_monitoring.change_probes(Some("1 2".into()), None);
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(
+        text_list(&output).iter().any(|t| t.contains("x, y and z")),
+        "a bad point is explained"
+    );
+    assert!(run_control::live_probes::probe_points(&case).is_empty());
+
+    app.run_monitoring
+        .change_probes(Some("0.1 0 0.02".into()), None);
+    app.run_monitoring
+        .change_probes(Some("0.2 0 0.02".into()), None);
+    assert_eq!(run_control::live_probes::probe_points(&case).len(), 2);
+    let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+    assert!(control.contains("runTimeModifiable true;"), "{control}");
+    let history = app.run_monitoring.take_pending_history();
+    assert_eq!(history.len(), 2);
+    assert_eq!(history[1].field.as_deref(), Some("Run probes"));
+
+    // The solver's probes file for p is plotted, one line per probe.
+    let post = case.join("postProcessing/probes/0");
+    std::fs::create_dir_all(&post).unwrap();
+    std::fs::write(
+        post.join("p"),
+        "# Probe 0 (0.1 0 0.02)\n# Probe 1 (0.2 0 0.02)\n# Time 0 1\n1 5 6\n2 4 5\n3 3 4\n",
+    )
+    .unwrap();
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted(&output, ADD_PROBE_LABEL));
+    assert!(painted(&output, "Remove probe 1"));
+    assert!(painted(&output, "Probe 0: (0.1 0 0.02)"));
+    assert!(
+        app.run_monitoring
+            .probe_values_for_test()
+            .is_some_and(|v| v == vec![vec![5.0, 4.0, 3.0], vec![6.0, 5.0, 4.0]]),
+        "the probes file is plotted"
+    );
+    app.run_monitoring.change_probes(None, Some(1));
+    assert_eq!(
+        run_control::live_probes::probe_points(&case),
+        vec![[0.1, 0.0, 0.02]]
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Item 1: the active run keeps being polled while another tab is showing.
 #[test]
 fn test_active_run_is_polled_while_another_tab_shows() {
