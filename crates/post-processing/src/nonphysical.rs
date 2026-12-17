@@ -273,11 +273,11 @@ mod tests {
     use crate::field_reader::{FieldData, FieldValue};
 
     fn scalars(values: &[f64]) -> FieldData {
-        FieldData::NonUniform(values.iter().map(|&v| FieldValue::Scalar(v)).collect())
+        FieldData::Scalars(values.to_vec())
     }
 
     fn vectors(values: &[[f64; 3]]) -> FieldData {
-        FieldData::NonUniform(values.iter().map(|&v| FieldValue::Vector(v)).collect())
+        FieldData::Vectors(values.to_vec())
     }
 
     fn fields(entries: Vec<(&str, FieldData)>) -> ResultFields {
