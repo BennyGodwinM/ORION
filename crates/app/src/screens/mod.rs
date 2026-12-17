@@ -17,6 +17,7 @@ pub mod mesh_statistics;
 pub mod mesh_workspace;
 pub mod monitor_layouts;
 pub mod openfoam_settings;
+pub mod pipe_flow;
 pub mod plot_export;
 pub mod plot_series;
 pub mod post_processing;
