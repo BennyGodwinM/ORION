@@ -23,6 +23,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   shows while it runs (the frames already written stay), and the time shown before is shown
   again afterwards. A case with fewer than two stored times is refused in text. Animations of
   parameter studies and video files are not done yet.
+- PHY-42: a test kills a process that is appending to a project's change history (12 rounds, 5 to
+  161 entries written, no clean-up runs) and loads the log: every entry the process finished is
+  there in order, the file is one JSON object per line of valid text, and no line is cut short.
+- UIX-34 (3D view): a right-click in a 3D view picks the object under the pointer (a cell when
+  the view has a mesh, else a face; the pick mode when one is on: point, edge, face, part) and
+  opens a menu headed by what was met. It lists only the valid commands: Zoom to selection, Copy
+  coordinates (to the clipboard), Clear selection, Zoom to fit and Reset view. A click on empty
+  space lists Zoom to fit and Reset view. A right-click only selects: it fills no armed pick
+  input and opens no query panel. With the model tree's nine object types that is 16 object
+  types with a menu; the target is 20, so UIX-34 stays in progress.
 - MON-06: Run & Monitoring has a Probes section: the probe points of the case (with a Remove
   button each), a field to add a point (x y z in metres, a bad point is explained in text), and
   a plot of p or the U magnitude at every probe against iteration, read from the solver's probes

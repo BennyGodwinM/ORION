@@ -285,6 +285,10 @@ pub struct MeshViewport {
     outlines: Vec<(Vec<[f32; 3]>, egui::Color32)>,
     /// UIX-36: what the view can pick from, the mode a click picks in, and the last pick.
     pick: PickState,
+    /// UIX-34: the camera as `fit_camera` left it, for "Reset view" and "Zoom to fit".
+    home: Option<OrbitCamera>,
+    /// UIX-34: what the last right-click met; the menu lists commands for it.
+    context_object: crate::view_menu::ViewObject,
 }
 
 /// UIX-36: one view's picking state.
@@ -313,6 +317,8 @@ impl MeshViewport {
             dirty: true,
             outlines: Vec::new(),
             pick: PickState::default(),
+            home: None,
+            context_object: crate::view_menu::ViewObject::Background,
         }
     }
 
@@ -481,6 +487,122 @@ impl MeshViewport {
         self.camera.pivot = bbox.center();
         let extent = bbox.extent(0).max(bbox.extent(1)).max(bbox.extent(2));
         self.camera.distance = (extent * 2.0).max(1.0);
+        self.home = Some(self.camera);
+    }
+
+    /// UIX-34: what the last right-click met.
+    pub fn context_object(&self) -> crate::view_menu::ViewObject {
+        self.context_object
+    }
+
+    /// UIX-34: a right-click at `pos` of a view drawn in `rect`: picks the object under the
+    /// pointer (in the pick mode when one is on, else a cell when the view has a mesh, else a
+    /// face), makes it the selection, and records what it met. A miss meets empty space.
+    pub fn context_pick(
+        &mut self,
+        pos: egui::Pos2,
+        rect: egui::Rect,
+    ) -> crate::view_menu::ViewObject {
+        use crate::picking::PickMode;
+        use crate::view_menu::ViewObject;
+        let object = match self.pick.scene.clone() {
+            None => ViewObject::Background,
+            Some(scene) => {
+                let mode = match self.pick.mode {
+                    Some(m) if m != PickMode::BoxRegion => m,
+                    _ if scene.cells.is_some() => PickMode::Cell,
+                    _ => PickMode::Face,
+                };
+                let (origin, direction) = self.camera.screen_to_ray(pos, rect);
+                match scene.pick_ray(mode, origin, direction) {
+                    Ok(selection) => {
+                        let object = ViewObject::of_picked(&selection.picked);
+                        self.set_pick_result(Ok(selection));
+                        // A right-click only selects: it never fills an input that is waiting
+                        // for a pick, and opens no query panel.
+                        self.pick.fresh = false;
+                        object
+                    }
+                    Err(_) => ViewObject::Background,
+                }
+            }
+        };
+        self.context_object = object;
+        object
+    }
+
+    /// UIX-34: carries out a menu command. Returns the text to copy for `CopyCoordinates`.
+    pub fn run_view_command(&mut self, command: crate::view_menu::ViewCommand) -> Option<String> {
+        use crate::view_menu::ViewCommand;
+        match command {
+            ViewCommand::ZoomToSelection => {
+                if let Some((lo, hi)) = self
+                    .pick
+                    .selection
+                    .as_ref()
+                    .and_then(crate::view_menu::bounds_of)
+                {
+                    self.camera.pivot = [
+                        (lo[0] + hi[0]) / 2.0,
+                        (lo[1] + hi[1]) / 2.0,
+                        (lo[2] + hi[2]) / 2.0,
+                    ];
+                    let extent = (0..3).map(|k| hi[k] - lo[k]).fold(0.0f32, f32::max);
+                    let home_extent = self.home.map_or(1.0, |h| h.distance / 2.0);
+                    self.camera.distance = (extent * 2.0).max(home_extent * 0.01).max(0.01);
+                }
+                None
+            }
+            ViewCommand::CopyCoordinates => self
+                .pick
+                .selection
+                .as_ref()
+                .and_then(crate::view_menu::coordinates_of)
+                .map(crate::picking::format_point),
+            ViewCommand::ClearSelection => {
+                self.clear_selection();
+                None
+            }
+            ViewCommand::ZoomToFit => {
+                if let Some(home) = self.home {
+                    self.camera.pivot = home.pivot;
+                    self.camera.distance = home.distance;
+                }
+                None
+            }
+            ViewCommand::ResetView => {
+                if let Some(home) = self.home {
+                    self.camera = home;
+                }
+                None
+            }
+        }
+    }
+
+    /// UIX-34: the right-click menu over the view.
+    fn view_context_menu(&mut self, ui: &egui::Ui, rect: egui::Rect, response: &egui::Response) {
+        if response.secondary_clicked() {
+            if let Some(pos) = response.interact_pointer_pos() {
+                self.context_pick(pos, rect);
+            }
+        }
+        let object = self.context_object;
+        let mut chosen = None;
+        let commands = crate::view_menu::commands(object, self.pick.selection.as_ref());
+        response.context_menu(|ui| {
+            ui.label(egui::RichText::new(object.label()).strong());
+            for command in &commands {
+                if ui.button(command.label()).clicked() {
+                    chosen = Some(*command);
+                    ui.close_menu();
+                }
+            }
+        });
+        if let Some(command) = chosen {
+            if let Some(text) = self.run_view_command(command) {
+                ui.ctx().copy_text(text);
+            }
+        }
     }
 
     pub fn set_mesh(&mut self, mesh: &TriangleMesh) {
@@ -643,6 +765,7 @@ impl MeshViewport {
             );
             self.paint_outlines(&ui.painter_at(rect), rect);
             self.paint_pick_overlay(ui, rect, &response, &tokens);
+            self.view_context_menu(ui, rect, &response);
             return response;
         };
 
@@ -665,6 +788,7 @@ impl MeshViewport {
             .add(egui_wgpu::Callback::new_paint_callback(rect, callback));
         self.paint_outlines(&ui.painter_at(rect), rect);
         self.paint_pick_overlay(ui, rect, &response, &tokens);
+        self.view_context_menu(ui, rect, &response);
         response
     }
 
