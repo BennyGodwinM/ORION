@@ -10,6 +10,22 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MSH-01 (Passing) on real OpenFOAM v2406: one body, a circular cylinder (radius 0.5 m, span
+  0.25 m) in a round domain of radius 5 m, is meshed five ways, and each passes plain
+  `checkMesh` ("Mesh OK") and ORION's quality gate: structured multi-block (the O-grid through
+  blockMesh, 1,920 hexahedra), hex-dominant (the cylinder STL through ORION's case writer and mesh
+  runner, snappyHexMesh with snapping and layers: 3,016 hexahedra and 688 polyhedra),
+  tetrahedral (Gmsh, 14,912 tets), prismatic (Gmsh, 7,052 prisms) and polyhedral (that tet mesh
+  through `polyDualMesh`, 4,889 polyhedra). Each cylinder wall area is within 4 percent of the
+  analytic value (`meshing/tests/real_five_mesh_types.rs`, needs a Python with `gmsh`;
+  the script is `tests/fixtures/msh01_gmsh.py`). Findings: `checkMesh -allGeometry` always flags
+  concave cells on the snappyHexMesh and polyDualMesh meshes (advisory in ORION since issue
+  81); a Gmsh tet mesh needs Netgen optimisation and a prism mesh needs 2 layers or `checkMesh`
+  reports small cell determinants.
+- Fix: a polyhedral mesh could not be read by ORION. OpenFOAM writes a face of more than 10
+  points over several lines (`11` / `(` / one label a line / `)`), and the ascii `faces` reader
+  stopped at the first `)`. Mesh statistics, the viewport and post-processing now read such meshes
+  (`post-processing` `poly_mesh::parse_faces` and `compact_mesh::fast_faces`).
 - ADV-37 (Passing, command line only): `orion bend-case ...` writes a 90 degree pipe bend (O-grid `blockMesh`,
   `case_writer::pipe_bend`); on real OpenFOAM v2406 water at Re 100000, r/D 1.5, gives a bend loss
   coefficient 0.237 (with the bend's friction) against the handbook 0.225 (Rennels), 0.245 (Miller) and
