@@ -407,7 +407,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | Not started |
 | UIX-39 | P1  | 9   | S    | Example manifests, network trace of a full session                          | Not started |
 | UIX-40 | P1  | 7   | S    | Scripted monitor removal, scale-change test on 100 and 150 percent monitors | Not started |
-| UIX-41 | P1  | 1   | S    | Source scan, test-language audit of 20 screens, non-ASCII path run          | Not started |
+| UIX-41 | P1  | 1   | S    | Source scan, test-language audit of 20 screens, non-ASCII path run          | In progress |
 
 ## 6. Advanced, Numerical, Integration, Verification, and Standards Requirements (ADV, NUM, INT, VER, MIL, FAA)
 

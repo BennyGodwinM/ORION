@@ -2704,8 +2704,15 @@ fn write_runnable_case_files(case_dir: &std::path::Path) {
 }
 
 fn s04_app(label: &str) -> (PathBuf, &'static str, PathBuf, OrionApp, egui::Context) {
+    s04_app_named(label, "Run Study")
+}
+
+/// `s04_app` with the project's own name (UIX-41: names and folders with non-ASCII text).
+fn s04_app_named(
+    label: &str,
+    name: &'static str,
+) -> (PathBuf, &'static str, PathBuf, OrionApp, egui::Context) {
     let dir = unique_dir(label);
-    let name = "Run Study";
     let case_dir = dir.join("case");
     std::fs::create_dir_all(case_dir.join("system")).unwrap();
     std::fs::write(
@@ -3330,6 +3337,50 @@ fn test_tor_04_toxhzlq_converged_run_is_marked_and_opens_post_processing() {
         saved_runs(&dir, name).records[0].status,
         run_control::history::RunStatusRecord::Converged
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// UIX-41: a project whose folder and name hold 10 non-ASCII characters (accents, Greek, Cyrillic,
+/// Han) is saved, runs to convergence, and opens again with its run history, with 0 failures.
+#[test]
+fn test_uix_41_a_project_in_a_non_ascii_folder_saves_runs_and_reopens() {
+    let label = "Ünïcödé-项目-Жß-éñ";
+    let non_ascii = |s: &str| s.chars().filter(|c| !c.is_ascii()).count();
+    let name = "Étude Ωmega 翼";
+    let (dir, name, _case_dir, mut app, ctx) = s04_app_named(label, name);
+    assert!(
+        non_ascii(&dir.to_string_lossy()) + non_ascii(name) >= 10,
+        "{dir:?}"
+    );
+    let backend = StubBackend::new()
+        .with_output_per_poll(vec![
+            iteration_lines(1, 0.5, 0.5),
+            iteration_lines(2, 0.01, 0.05),
+            iteration_lines(3, 0.000005, 0.00005),
+        ])
+        .with_exit_code(0);
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    for _ in 0..20 {
+        frame(&ctx, &mut app, vec![]);
+        if app.active_tab == 4 {
+            break;
+        }
+    }
+    assert_eq!(app.active_tab, 4, "the run converged and opened results");
+    assert!(app.save_project(), "the project saves");
+    assert_eq!(
+        saved_runs(&dir, name).records[0].status,
+        run_control::history::RunStatusRecord::Converged
+    );
+    // The project file is in the folder, under the non-ASCII name.
+    assert!(project_store::project_file::project_file_path(&dir, name).is_file());
+
+    // A fresh launch opens it again and reads its run history.
+    let mut again = test_app();
+    again.open_project(dir.clone(), name.to_string());
+    assert_eq!(again.run_monitoring.history.records.len(), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
