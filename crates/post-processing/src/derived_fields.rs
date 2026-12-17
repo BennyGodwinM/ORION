@@ -614,7 +614,7 @@ mod tests {
     /// PST-06: Mach number on the 10-cell fixture equals the hand calculation within 0.1 %.
     #[test]
     fn test_pst_06_mach_number_matches_a_hand_calculation_on_ten_cells() {
-        use crate::field_reader::{FieldData, FieldValue};
+        use crate::field_reader::FieldData;
         let air =
             "thermoType { type hePsiThermo; }\nmixture\n{\n    specie { molWeight 28.96; }\n    \
                    thermodynamics { Cp 1004.5; Hf 0; }\n}\n";
@@ -622,10 +622,9 @@ mod tests {
         let (_, u) = rotation_grid_fixture(30.0);
         let t: Vec<f64> = (0..10).map(|i| 250.0 + 10.0 * i as f64).collect();
         let mut fields = ResultFields::default();
-        fields.fields.insert(
-            "T".into(),
-            FieldData::NonUniform(t.iter().map(|v| FieldValue::Scalar(*v)).collect()),
-        );
+        fields
+            .fields
+            .insert("T".into(), FieldData::Scalars(t.clone()));
         let ma = mach_numbers(&u, &fields, 10, Some(Ok(gas))).unwrap();
         for i in 0..10 {
             // By hand: R = 8314.462618 / 28.96 = 287.1016; gamma = 1004.5 / (1004.5 - R).
