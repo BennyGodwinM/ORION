@@ -589,7 +589,12 @@ fn scale_text(ctx: &egui::Context, factor: f32) {
 /// The screens visited and the problems found with every font size multiplied by `factor` on
 /// the 1920 x 1080 default window.
 fn scan_scaled(factor: f32) -> (usize, Vec<String>) {
-    WINDOW_SIZE.with(|s| s.set(egui::vec2(1920.0, 1080.0)));
+    scan_scaled_in(factor, egui::vec2(1920.0, 1080.0))
+}
+
+/// [`scan_scaled`] on a window of another size.
+fn scan_scaled_in(factor: f32, size: egui::Vec2) -> (usize, Vec<String>) {
+    WINDOW_SIZE.with(|s| s.set(size));
     let mut problems = Vec::new();
     let mut screens = 0;
     let mut scaled = false;
@@ -701,4 +706,35 @@ fn overlapping_texts(output: &egui::FullOutput) -> Vec<String> {
         }
     }
     found
+}
+
+/// UIX-41: a language whose text runs 40 percent longer than English fits: with every font size
+/// 1.4 times larger (at least as wide and as tall as 40 percent more text), no text of any
+/// screen state is cut or overlaps, in the default window and at the 1024 x 768 minimum.
+#[test]
+fn test_uix_41_text_40_percent_longer_shows_no_truncated_label() {
+    for size in [egui::vec2(1280.0, 900.0), MIN_CLIENT] {
+        let (screens, problems) = scan_scaled_in(1.4, size);
+        assert!(screens >= 30, "only {screens} screens were scanned");
+        assert!(
+            problems.is_empty(),
+            "{size:?}: {} problems: {problems:#?}",
+            problems.len()
+        );
+    }
+}
+
+/// BAS-15: at 100 percent on a 1080p screen, and at the 1024 x 768 minimum, nothing is clipped
+/// (a 4K screen at 200 percent lays out as the same 1920 x 1080 points).
+#[test]
+fn test_bas_15_default_and_minimum_windows_have_no_clipping() {
+    for size in [egui::vec2(1920.0, 1080.0), MIN_CLIENT] {
+        let (screens, problems) = scan_scaled_in(1.0, size);
+        assert!(screens >= 30, "only {screens} screens were scanned");
+        assert!(
+            problems.is_empty(),
+            "{size:?}: {} problems: {problems:#?}",
+            problems.len()
+        );
+    }
 }
