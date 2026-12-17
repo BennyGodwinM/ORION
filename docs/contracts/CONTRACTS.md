@@ -5,9 +5,9 @@ This file is read by the session that manages contracts and requirements across 
 
 - **Source of truth:** [`contracts.yaml`](contracts.yaml) (same content, machine-readable). This page is regenerated from it.
 - **Scope rule:** ORION never edits another repository. Anything ORION needs from another tool is listed as **needs**, for that tool's own sessions to act on.
-- **Updated:** 2026-12-16, refreshed nightly, midnight US Pacific.
+- **Updated:** 2026-12-17, refreshed nightly, midnight US Pacific.
 - **Priority** is for ORION's own progress: P0 blocks ORION's current phase, P1 next, P2 later.
-- **Sources checked:** ORION develop @ cba21ac; AVIDES main @ 9045625 (read-only); ALDER main @ 48fdca2 (read-only); interface-contracts not readable from ORION sessions (see ORN-C-012).
+- **Sources checked:** ORION develop @ 4e1e8c8; AVIDES main @ 7607e4d (read-only); ALDER main @ 08a2b0c (read-only); interface-contracts not readable from ORION sessions (see ORN-C-012).
 
 ## Summary
 
@@ -164,6 +164,9 @@ This file is read by the session that manages contracts and requirements across 
 
 Every added or removed contract states why.
 
+- 2026-12-17: **none** . Why: Nightly check, no contracts added, removed or changed. ORION's work since the last refresh (PRs 351-408: mesh import, iso-surfaces, streamlines, volume rendering, rotating zones, run warnings, MIL-08 derivatives, MIL-09 axes, PDF report, command palette and more) is internal to ORION and no counterpart states a need for it. ALDER's changes (alder-contract schema 0.7-0.18 under its CR-06: gyroscopic, rolling, gust, control surface and wing box inputs) are designer inputs to ALDER's own contract, not ORION's orion-to-alder exchange. AVIDES's only change was its own nightly refresh.
+- 2026-12-17: **none** ORN-C-009. Why: Stays complete. PR 370 added a real finite-wing check of the sectional loads (MIL-11) on OpenFOAM v2406, which strengthens the evidence; ALDER's tracker still lists ORN-2 'in progress' from a source-only read.
+- 2026-12-17: **none** ORN-C-001, ORN-C-002, ORN-C-003, ORN-C-004. Why: Still open, all waiting on AVIDES (geometry frame/units item 6 still blocked on Benny).
 - 2026-12-16: **none** . Why: Nightly check, no contracts added, removed or changed. ORION's work since the last refresh (OpenFOAM-matching y+, force moment centre and axes, binary field reading, exact plot read-out, multi-block blockMesh O-grid; PRs 339-349) is internal to ORION and no counterpart consumes it. AVIDES's changes since (CCBlade, Nastran/Code_Aster, TiGL STEP, sync settings) state no new need from ORION.
 - 2026-12-16: **none** ORN-C-008, ORN-C-009. Why: Stay complete. ALDER's own tracker (docs/contracts/REQUIREMENTS.md, 2026-12-15) lists them as ORN-1/ORN-2 'in progress' because it read ORION's exporter in source only; ORION's side was run end to end through `alder import orion` in PR 322, so nothing changes here.
 - 2026-12-16: **none** ORN-C-001, ORN-C-002, ORN-C-003, ORN-C-004. Why: Still open, all waiting on AVIDES (geometry frame/units item 6 still blocked on Benny).

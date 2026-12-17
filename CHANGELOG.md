@@ -9,12 +9,25 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- MON-06: removing a probe while the solver runs no longer freezes the probe plot. The rows
+  narrow with no note of which probe went, so the reader now matches each value to its probe
+  by the case's current probe list: the removed probe's line ends (named "(removed)") and the
+  others keep plotting. Checked on real OpenFOAM v2406 (pitzDaily, probe removed at step 246).
+
 ### Changed
 - Renamed the app from StokesFOAM to ORION (OpenFOAM Research and Integrated Optimization
   Navigator): window and About titles, the `orion` binary and CLI, `<name>.orion.json` project
   files, the `%APPDATA%\ORION` settings folder, `ORION_*` environment variables, the markers it
   writes into case files, and the docs. Old projects, settings, case markers and `STOKESFOAM_*`
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
+
+### Fixed
+- A convergence study of a case with no `system/snappyHexMeshDict` (a blockMesh-only case such as
+  an O-grid airfoil or pitzDaily) failed at its second mesh ("mesh-1: snappyHexMesh failed"):
+  the study ran the full snappyHexMesh sequence on every refined copy. It now meshes such a
+  case with blockMesh and checkMesh only, as the Mesh Workspace does. Found by the real
+  airfoil study test below.
 
 ### Added
 - UIX-27 (shortcuts part): every command, including Undo, Redo, and the command palette, has a
@@ -26,6 +39,49 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   skipped), read at launch and on opening the screen or pressing Reload from file. The menu
   accelerators, workflow-tab tooltips, palette rows, and undo messages show the shortcut in
   force. The searchable all-settings screen and its 20-setting file are not done.
+- MSH-37, MSH-38: real OpenFOAM v2406 test of a convergence study
+  (`crates/numerical-trust/tests/real_study_airfoil.rs`): a laminar NACA 0012 O-grid, ratio
+  √2, three meshes made by the real `blockMesh` and solved by the real `simpleFoam` through
+  `run_study`. Cell counts 1536, 3128, 6144 (achieved ratios 1.427 and 1.402 against 1.414, within
+  5 %), and the Cd, Cl and Cm collected for each mesh equal the last row of that case's own
+  `coefficient.dat` exactly. Both are now Passing (OpenFOAM 11 not run).
+- MON-06: a probe added while a run goes on no longer stops the probe plot. Real OpenFOAM v2406
+  widens each probes row from the next step on without rewriting the file's header; the rows
+  were dropped, and now the new probe gets its own line (no value before it). A probe removed
+  mid-run makes the solver's rows narrower with no note of which probe went, so the plot stops
+  updating for the run; the next run's file is read as usual. Real v2406 does re-read
+  controlDict for added probes (checked 9 s into a run; an edit in the first 2 to 3 s is missed).
+
+### Added
+- FAA-03: the measured-data comparison on Study results takes the numerical, input and measurement
+  standard uncertainties (blank is 0) and applies ASME V&V 20: the validation uncertainty is
+  their root sum of squares, and each row says whether the comparison error is within it or
+  `no: larger than the validation uncertainty`. The differences CSV gets the two columns when
+  uncertainties are entered. The numerical part is typed in for now; NUM-09 will supply it.
+- MSH-17 (engine): `meshing::remesh` refines the mesh between two runs from the first run's
+  result. It reads the gradient magnitude of a field (`postProcess`), picks the top fraction of
+  cells with `topoSet` (`fieldToCell`), copies the case and splits those cells with
+  `refineMesh`, and maps the solution with `mapFields -consistent`; `restart_checks` and
+  `initial_over_final` compare the second run's first initial residuals with the first run's
+  last final ones. Real v2406 test (`crates/meshing/tests/real_remesh.rs`): 100 cells to 160,
+  `checkMesh` OK, and the second run settles to 1e-8, but its first residuals (3.7e-1) are
+  about 1e6 times the first run's last final residuals (4e-8), so the "below 10 times"
+  check (MSH-17.1) is not met: the mapped solution is piecewise constant in each split cell and
+  `mapFields` does not map the flux `phi`. MSH-17 stays In progress; there is no screen for it
+  yet.
+- FAA-05: an opt-in test (`crates/case-writer/tests/real_faa05_pitzdaily.rs`) writes a real
+  blockMesh'd OpenFOAM v2406 pitzDaily case through ORION's case writer ten times; all ten
+  trees are byte-identical (same SHA-256 hashes). Running `simpleFoam` on two of them gives
+  byte-identical force coefficients (Cd 3.471357000501e-02 at iteration 1000) and fields. Not yet
+  run on OpenFOAM 11 or on Windows/WSL2.
+- PST-14: File > Export Report… now offers PDF first (a name ending in .pdf writes a PDF; .txt
+  still writes the text report). The report gains four sections read from the case files and
+  the run's record: Setup (solver, time controls, turbulence model), Mesh statistics (cells,
+  points, faces), Convergence history (status, final iteration, final residuals and the initial
+  residuals at up to nine iterations of the solver log) and History state of the run (the
+  change-history entry and input SHA-256 the run started from, or a plain statement that it was
+  not recorded). The PDF is written by ORION itself (A4, fixed-pitch text, no library) and read
+  back with pdftotext. Charts and figures are not in the report yet.
 - UIX-41 (non-ASCII part): a test saves a project whose folder and name hold 10 non-ASCII
   characters (accents, Greek, Cyrillic, Han), runs it to convergence, and reopens it with its run
   history. The text-in-resource-files and 40 %-longer-language parts are not done.

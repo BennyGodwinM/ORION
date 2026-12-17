@@ -1510,7 +1510,10 @@ impl RunMonitoring {
         if !fresh {
             let file = self.probe_field.file();
             let history = match post_processing::probes::probe_sets(&self.case_dir, file).first() {
-                Some(set) => post_processing::probes::read_probe_set(set, file),
+                Some(set) => {
+                    let now = run_control::live_probes::probe_points(&self.case_dir);
+                    post_processing::probes::read_probe_set_with(set, file, Some(&now))
+                }
                 None => Err(format!(
                     "no probes output for {file} yet. Add a probe below and run the case"
                 )),
@@ -1612,6 +1615,7 @@ impl RunMonitoring {
             ui.radio_value(&mut self.probe_field, ProbeField::Pressure, "p");
             ui.radio_value(&mut self.probe_field, ProbeField::Velocity, "U (magnitude)");
         });
+        let current = points.clone();
         match self.probe_history() {
             Ok(history) => {
                 egui_plot::Plot::new("probe_plot")
@@ -1623,14 +1627,23 @@ impl RunMonitoring {
                     })
                     .show(ui, |plot_ui| {
                         for (i, series) in history.probes.iter().enumerate() {
+                            // A probe added mid-run has no location in the file: use the
+                            // controlDict's point of that number.
+                            let location = if series.location[0].is_finite() {
+                                series.location
+                            } else {
+                                current.get(i).copied().unwrap_or(series.location)
+                            };
                             let Some(values) = history.signal(i, None) else {
                                 continue;
                             };
+                            // A probe removed mid-run has no value from then on.
+                            let removed = values.last().is_some_and(|v| v.is_nan());
                             let all: Vec<[f64; 2]> = history
                                 .times
                                 .iter()
                                 .zip(values)
-                                .filter(|(_, v)| v.abs() < 1e30)
+                                .filter(|(_, v)| v.is_finite() && v.abs() < 1e30)
                                 .map(|(t, v)| [*t, v])
                                 .collect();
                             let points = crate::screens::plot_series::decimate(
@@ -1640,8 +1653,11 @@ impl RunMonitoring {
                             plot_ui.line(
                                 egui_plot::Line::new(egui_plot::PlotPoints::from(points)).name(
                                     format!(
-                                        "Probe {i} ({} {} {})",
-                                        series.location[0], series.location[1], series.location[2]
+                                        "Probe {i} ({} {} {}){}",
+                                        location[0],
+                                        location[1],
+                                        location[2],
+                                        if removed { " (removed)" } else { "" }
                                     ),
                                 ),
                             );

@@ -56,13 +56,19 @@ What is on `develop` today, by workflow step:
   estimate and suggested fixes help reach a passing mesh. Mesh quality statistics show
   histograms and percentiles of non-orthogonality, skewness, aspect ratio, and volume
   ratio. Meshing guidance gives the first-cell y+ for each wall treatment (RANS) and the
-  cell size that resolves 80% of the turbulent kinetic energy (LES).
+  cell size that resolves 80% of the turbulent kinetic energy (LES), plus solver-family
+  guidance (interface band, leading-edge cell size by chord). Rotating parts get a rotor
+  cell zone with MRF or rotating AMI zones with transient motion, and a blade surface
+  refinement preset. Adaptive refinement has a guaranteed cell limit, the mesh can be refined
+  between runs from the previous result, and a cut-off meshing run can be re-run with the
+  same dictionaries.
 - **Case setup wizard.** Writes a complete steady RANS case (`0/`, `constant/`, `system/`)
   from guided inputs: flow conditions, turbulence model, boundary conditions, force and
   moment references (centre, density, axes), residual targets, and function objects. A
   standard-atmosphere calculator fills flow conditions from altitude and Mach number, and
   numerical-scheme presets (Robust, Balanced, Accurate) set `fvSchemes`/`fvSolution` in one
-  step, and linear-solver presets set the solvers and tolerances. Initial conditions can be
+  step, and linear-solver presets set the solvers and tolerances. Hot and cold MIL-HDBK-310 atmospheres are
+  offered too. Initial conditions can be
   uniform, potential flow, or mapped from a previous solution. The whole setup can be
   exported and imported as a TOML text file for diffing and reuse. Force axes can follow
   the inflow angles (alpha, beta). A physics wizard maps every
@@ -78,7 +84,10 @@ What is on `develop` today, by workflow step:
   makes only new or out-of-date cases. Measured data (wind tunnel or flight test CSV) can
   be overlaid on the results plot with the difference, and two studies' results tables can
   be merged into one. Parameter and matrix edits are in the change history, and
-  headless sweeps can vary `alpha_deg`, `beta_deg`, and `inlet_speed`.
+  headless sweeps can vary `alpha_deg`, `beta_deg`, and `inlet_speed`. Each case can warm
+  start from the nearest completed case, results are linked to the mesh version they used
+  (checked on reopen), stability and control derivatives are computed from a study with
+  uncertainty columns, and a flight-envelope load-case template sets up FAA load cases.
 - **Run control and monitoring.** Start, stop (with a final write), resume, and queue runs;
   run in parallel with `decomposePar`/`mpirun`; watch live residuals, force coefficients,
   and the solver log while the solver writes, without reading half-written files. Each
@@ -91,7 +100,12 @@ What is on `develop` today, by workflow step:
   write, and Resume skips a cut-off final time directory. A results storage limit warns
   when stored time folders grow too large and offers to remove older ones (never the
   latest valid time). Queued runs and headless sweeps get the same guards and record their
-  inputs.
+  inputs. Run warnings flag residual growth, high Courant numbers, and negative values;
+  plots can show initial or final residuals, continuity, and every field's min and max,
+  probes can be added or removed during a run, plots export as CSV and PNG, time averages
+  report their statistical convergence, and a notification appears when a run finishes,
+  fails, or converges. Closing the app during a solve offers keep running, stop, or stop
+  now.
 - **Post-processing.** Load results (including runs ORION did not start, in ASCII or binary format), cut planes, colour maps, derived fields (including Mach number), force and
   moment breakdowns (with a moment centre and drag/lift axes you can change after the run),
   and a report. A wall-treatment check compares
@@ -107,10 +121,12 @@ What is on `develop` today, by workflow step:
   3D view (with its area and mean value), five colour maps are offered including a
   colour-blind-safe one, each wall's surface pressure force is checked against the forces
   output. Vector arrows and contour lines can be drawn on a cut plane, the clip it makes
-  reports the kept cells, their volume and the field's mean over them, an iso-surface of any field can be shown in the 3D view (coloured by another field, with its area), and the field view
+  reports the kept cells, their volume and the field's mean over them, an iso-surface of any field can be shown in the 3D view (coloured by another field, with its area), streamlines from a seed line are drawn as tubes coloured by speed, volume rendering shows a field through the whole domain, and the field view
   updates live while the solver runs. Results export to VTK (`.vtu`, opens in ParaView),
   a per-cell CSV, and a PNG image of the 3D view; large exports run in the background
-  with a progress bar and a Cancel button.
+  with a progress bar and a Cancel button. The stored times export as a PNG animation
+  sequence, a PDF report holds the setup, mesh statistics, convergence history, and history
+  state, and the Force Breakdown offers body, stability, and wind axes.
 - **Change history.** Every edit is logged (field, old value, new value, time).
   Any kind of change (geometry, mesh, setup, run settings) can be undone, rolled back to,
   or suppressed and replayed, backed by case snapshots and a crash-safe journal. Every run
@@ -122,7 +138,9 @@ What is on `develop` today, by workflow step:
 - **Numerical trust.** Mesh-convergence studies compute the Grid Convergence Index with a
   pass/fail verdict (after checking that the cell counts match the refinement ratio within
   5%) and plot each quantity against cell size with GCI error bars and the
-  extrapolated value. Each run gets a credibility record.
+  extrapolated value. Each run gets a credibility record. Validation comparisons carry
+  ASME V&V 20 validation uncertainty, validation ranges, and a mark on extrapolated
+  results.
 - **Reliability.** Explicit Save with an unsaved marker, autosave with rotating recovery
   points, crash recovery on the next launch, project locking, and a single running instance.
   The last 10 autosaves and 5 saves are kept and can be restored, and project and recovery
@@ -132,7 +150,9 @@ What is on `develop` today, by workflow step:
   100 MB).
 - **Desktop conventions.** Native Windows menus and file dialogs, standard shortcuts,
   restored window placement and docking layout, keyboard operation throughout, and dark,
-  light, or follow-system themes.
+  light, or follow-system themes. A command palette (Ctrl+Shift+P), a right-click menu in
+  the 3D view, grouped and searchable settings with an advanced toggle, and support for
+  non-ASCII project folders and names.
 - **Headless mode and exports.** Run sweeps of cases from a script with no GUI, export a
   clean, portable case folder with an `Allrun`, and export a drag polar (CL, CD, Cm against
   angle of attack) as CSV, JSON, and an AVIDES `[aero_cfd]` table. `orion export-loads`
@@ -274,12 +294,12 @@ cargo run -p readme-status -- data.json README.md
 ```
 
 <!-- STATUS:BEGIN (generated by crates/readme-status; do not edit by hand) -->
-_Generated 2026-12-17 05:26:02 UTC from `develop` at [`3e9bc8a`](https://github.com/BennyGodwinM/ORION/commit/3e9bc8a). The [live Gantt chart](https://bennygodwinm.github.io/ORION/) shows the same data as a timeline._
+_Generated 2026-12-17 08:01:54 UTC from `develop` at [`da464b9`](https://github.com/BennyGodwinM/ORION/commit/da464b9). The [live Gantt chart](https://bennygodwinm.github.io/ORION/) shows the same data as a timeline._
 
 - **Stage:** MVP (Phases 0 to 3). 15 of 16 planned epics are complete, and 1 more is implemented and awaiting wrap-up.
 - **Requirements:** 390 in the [traceability table](docs/traceability-table.md) (190 are P0). 178 of them are written as testable TOR scenarios in [`docs/requirements/`](docs/requirements/), and 145 of those are verified.
-- **Traceability status:** 98 passing, 87 in progress, 205 not started.
-- **Activity:** 248 pull requests merged into `develop` (146 in the last 7 days). [27 open issues](https://github.com/BennyGodwinM/ORION/issues) (9 labelled bug).
+- **Traceability status:** 119 passing, 89 in progress, 182 not started.
+- **Activity:** 295 pull requests merged into `develop` (193 in the last 7 days). [27 open issues](https://github.com/BennyGodwinM/ORION/issues) (9 labelled bug).
 
 #### Schedule by phase
 

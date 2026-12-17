@@ -958,13 +958,24 @@ pub fn run_study(
             study.cases[i].status = CaseStatus::Meshing;
             on_update(study);
             let mut backend = make_backend();
-            let outcome = meshing::runner::run_mesh_sequence(
-                &mut *backend,
-                installation,
-                &dir,
-                num_cores,
-                cancelled,
-            );
+            // A case with no `system/snappyHexMeshDict` is meshed by blockMesh alone (such as
+            // the pitzDaily tutorial or an O-grid airfoil): running snappyHexMesh on it fails.
+            let outcome = if dir.join("system").join("snappyHexMeshDict").is_file() {
+                meshing::runner::run_mesh_sequence(
+                    &mut *backend,
+                    installation,
+                    &dir,
+                    num_cores,
+                    cancelled,
+                )
+            } else {
+                meshing::runner::run_block_mesh_sequence(
+                    &mut *backend,
+                    installation,
+                    &dir,
+                    cancelled,
+                )
+            };
             if outcome.cancelled || cancelled.load(Ordering::Relaxed) {
                 return fail(
                     study,
@@ -1448,6 +1459,10 @@ pub(crate) mod tests {
         assert!(!ran("blockMesh", "mesh-0"), "the original is not re-meshed");
         assert!(ran("blockMesh", "mesh-1"));
         assert!(ran("blockMesh", "mesh-2"));
+        // The base case has no snappyHexMeshDict, so its refined copies are meshed by blockMesh
+        // alone (running snappyHexMesh on them fails; real v2406 airfoil study).
+        assert!(!ran("snappyHexMesh", "mesh-1"), "{started:?}");
+        assert!(!ran("snappyHexMesh", "mesh-2"), "{started:?}");
         for case in ["mesh-0", "mesh-1", "mesh-2"] {
             assert!(
                 ran("simpleFoam", case),

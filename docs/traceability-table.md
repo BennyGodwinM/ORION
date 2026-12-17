@@ -176,7 +176,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-14 | P0  | 2   | G    | motorBike layer log         | Passing     |
 | MSH-15 | P1  | 5   | V    | Bow-shock case              | Not started |
 | MSH-16 | P1  | 5   | S    | 1,000-step cell-limit test  | Passing     |
-| MSH-17 | P2  | 5   | S    | Remesh from previous result | Not started |
+| MSH-17 | P2  | 5   | S    | Remesh from previous result | In progress |
 | MSH-18 | P0  | 2   | U    | 5 reference geometries      | In progress |
 
 ### 3.4 Solver-Aware Guidance (MSH-19 to MSH-25)
@@ -216,8 +216,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                       | Status      |
 |--------|-----|-----|------|--------------------------------------|-------------|
-| MSH-37 | P0  | 6   | S    | Airfoil, three meshes                | In progress |
-| MSH-38 | P0  | 6   | I    | Airfoil, three meshes                | In progress |
+| MSH-37 | P0  | 6   | S    | Airfoil, three meshes                | Passing     |
+| MSH-38 | P0  | 6   | I    | Airfoil, three meshes                | Passing     |
 | MSH-39 | P0  | 6   | V    | Roache grid convergence data set     | In progress |
 | MSH-40 | P0  | 6   | U    | Roache grid convergence data set     | Passing     |
 | MSH-41 | P0  | 5   | U    | Skewed test mesh and motorBike mesh  | In progress |
@@ -565,9 +565,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|----------------------------------------------------|-------------|
 | FAA-01 | P1  | 6   | S    | Study linked to 14 CFR 25.301(b)                   | Not started |
 | FAA-02 | P1  | 6   | U    | Validation set Mach 0.2 to 0.6, runs at 0.5 and 0.8 | Passing     |
-| FAA-03 | P1  | 6   | U    | Reference data set with known uncertainty parts    | Not started |
+| FAA-03 | P1  | 6   | U    | Reference data set with known uncertainty parts    | Passing     |
 | FAA-04 | P1  | 6   | S    | Study with a compliance link                       | Not started |
-| FAA-05 | P1  | 3   | G    | pitzDaily case written 10 times                    | In progress |
+| FAA-05 | P1  | 3   | G    | pitzDaily case written 10 times                    | Passing     |
 | FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Not started |
 | FAA-07 | P1  | 9   | A    | Release notes review                               | Not started |
 | FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | Not started |
