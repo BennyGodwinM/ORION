@@ -131,9 +131,17 @@ impl PanelView {
                         .desired_width(160.0)
                         .hint_text("Option name"),
                 )
+                .on_hover_text(format!(
+                    "Type part of an option's name to find it on the {panel} screen"
+                ))
                 .labelled_by(label.id)
                 .changed();
-            if !self.query.is_empty() && ui.button("Clear search").clicked() {
+            if !self.query.is_empty()
+                && ui
+                    .button("Clear search")
+                    .on_hover_text("Clear the search text and show every option again")
+                    .clicked()
+            {
                 self.query.clear();
                 changed = true;
             }
@@ -141,6 +149,10 @@ impl PanelView {
         if Self::has_advanced(panel) {
             changed |= ui
                 .checkbox(&mut self.show_advanced, "Show advanced options")
+                .on_hover_text(format!(
+                    "Also show the less common {panel} options; turning this off hides them \
+                     again (their values are kept)"
+                ))
                 .changed();
         }
         if self.searching() {

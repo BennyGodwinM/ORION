@@ -3268,7 +3268,9 @@ impl PostProcessing {
     /// clicked (the caller switches to Run & Monitor).
     pub fn render_empty_state(ui: &mut egui::Ui) -> bool {
         ui.label(EMPTY_TEXT);
-        ui.link(GO_TO_RUN_LINK).clicked()
+        ui.link(GO_TO_RUN_LINK)
+            .on_hover_text("Open Run & Monitor to start the solver (Ctrl+4)")
+            .clicked()
     }
 
     /// UX Baseline "Screen states" / "Progress feedback": the Loading state — its text and a

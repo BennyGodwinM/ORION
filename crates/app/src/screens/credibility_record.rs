@@ -839,7 +839,13 @@ impl CredibilityPanel {
             } else {
                 "View Credibility Record"
             };
-            if ui.button(label).clicked() {
+            if ui
+                .button(label)
+                .on_hover_text(
+                    "Show or hide the credibility record: the evidence behind the results",
+                )
+                .clicked()
+            {
                 self.visible = !self.visible;
                 if self.visible {
                     let (dir, name) = (self.project_dir.clone(), self.project_name.clone());

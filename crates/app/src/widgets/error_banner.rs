@@ -141,13 +141,17 @@ impl ErrorBanner {
     pub fn ui(&self, ui: &mut egui::Ui) -> egui::Response {
         ui.colored_label(ui.visuals().error_fg_color, &self.problem);
         ui.label(&self.next_action);
-        let action = ui.button(&self.action_label);
+        let action = ui
+            .button(&self.action_label)
+            .on_hover_text(&self.next_action);
         if self.opens_settings() {
             if action.clicked() {
                 request_open_settings(ui.ctx(), action.id);
             }
         } else if self.names_openfoam_settings() {
-            let open = ui.button(OPEN_SETTINGS_LABEL);
+            let open = ui
+                .button(OPEN_SETTINGS_LABEL)
+                .on_hover_text("Open Settings > OpenFOAM to choose the OpenFOAM installation");
             if open.clicked() {
                 request_open_settings(ui.ctx(), open.id);
             }

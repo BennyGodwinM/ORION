@@ -447,6 +447,7 @@ impl StudyMatrixEditor {
                     }
                 })
                 .response
+.on_hover_text("How the cases are chosen: every combination of factors (full factorial), or a list of cases")
                 .labelled_by(l.id);
         });
         if let Some(kind) = new_kind {
@@ -491,6 +492,7 @@ impl StudyMatrixEditor {
                         }
                     })
                     .response
+                    .on_hover_text("The parameter this factor varies")
                     .labelled_by(l.id);
                 let l = ui.label(format!("Factor {n} values"));
                 ui.add(
@@ -498,6 +500,7 @@ impl StudyMatrixEditor {
                         .desired_width(200.0)
                         .hint_text("0, 4, 8 or -2:10:7"),
                 )
+                .on_hover_text("The values this factor takes: a list (0, 4, 8) or start:stop:count")
                 .labelled_by(l.id);
                 if ui
                     .button("Remove")
@@ -519,7 +522,11 @@ impl StudyMatrixEditor {
         if let Some(i) = remove {
             self.remove_factor(i);
         }
-        if ui.button(ADD_FACTOR_LABEL).clicked() {
+        if ui
+            .button(ADD_FACTOR_LABEL)
+            .on_hover_text("Add another parameter to vary; the cases are every combination")
+            .clicked()
+        {
             self.add_factor(set);
         }
     }
@@ -539,6 +546,7 @@ impl StudyMatrixEditor {
                         .desired_width(300.0)
                         .hint_text("alpha = 4, flap = 20"),
                 )
+                .on_hover_text("This case's parameter values, as name = value pairs")
                 .labelled_by(l.id);
                 if ui
                     .button("Remove")
@@ -555,7 +563,11 @@ impl StudyMatrixEditor {
         if let Some(i) = remove {
             self.remove_case(i);
         }
-        if ui.button(ADD_CASE_LABEL).clicked() {
+        if ui
+            .button(ADD_CASE_LABEL)
+            .on_hover_text("Add one more case with its own parameter values")
+            .clicked()
+        {
             self.add_case();
         }
     }
@@ -574,7 +586,10 @@ impl StudyMatrixEditor {
             Some(Ok(cases)) => {
                 ui.horizontal(|ui| {
                     ui.strong(cases_text(cases.len()));
-                    export = ui.button(EXPORT_LABEL).clicked();
+                    export = ui
+                        .button(EXPORT_LABEL)
+                        .on_hover_text("Save the case list as a CSV file")
+                        .clicked();
                 });
                 egui::ScrollArea::both()
                     .id_source("study_matrix_preview")

@@ -83,7 +83,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | BAS-10 | P0  | 1   | U    | 30 invalid-input cases                     | In progress |
 | BAS-11 | P1  | 1   | I    | Log rotation at 100 MB                     | Passing     |
 | BAS-12 | P1  | 1   | S    | Settings restart test                      | Passing     |
-| BAS-13 | P1  | 9   | A    | Tooltip lint in CI                         | Not started |
+| BAS-13 | P1  | 9   | A    | Tooltip lint in CI                         | In progress |
 | BAS-14 | P1  | 1   | S    | Layout restart test                        | Passing     |
 | BAS-15 | P0  | 1   | S    | 1080p at 100 percent and 4K at 200 percent | In progress |
 | BAS-16 | P0  | 1   | S    | Clean machine with no OpenFOAM             | In progress |
@@ -372,7 +372,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-03 | P0  | 4   | S    | UI control audit per family                                                 | Not started |
 | UIX-04 | P0  | 9   | A    | 100 marked hard options                                                     | Not started |
 | UIX-05 | P0  | 9   | S    | 10 sample search terms                                                      | Not started |
-| UIX-06 | P0  | 9   | S    | Scripted tooltip test                                                       | Not started |
+| UIX-06 | P0  | 9   | S    | Scripted tooltip test                                                       | In progress |
 | UIX-07 | P1  | 9   | S    | First-start tour                                                            | Not started |
 | UIX-08 | P1  | 9   | S    | Usability test, 5 new users                                                 | Not started |
 | UIX-09 | P0  | 5   | S    | Zone display size check                                                     | In progress |

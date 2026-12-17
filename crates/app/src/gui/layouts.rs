@@ -186,7 +186,11 @@ impl LayoutsWindow {
                 for named in saved.iter() {
                     ui.horizontal(|ui| {
                         ui.label(&named.name);
-                        if ui.button("Apply").clicked() {
+                        if ui
+                            .button("Apply")
+                            .on_hover_text(format!("Use the saved layout '{}'", named.name))
+                            .clicked()
+                        {
                             match recall(&named.layout) {
                                 Some(layout) => {
                                     action.apply = Some(layout);
@@ -207,6 +211,7 @@ impl LayoutsWindow {
                 let label = ui.label("Layout name");
                 let field = ui
                     .text_edit_singleline(&mut self.name)
+                    .on_hover_text("The name to save the current panel layout under")
                     .labelled_by(label.id);
                 if std::mem::take(&mut self.focus_name) {
                     field.request_focus();
@@ -219,7 +224,10 @@ impl LayoutsWindow {
                 }
                 ui.horizontal(|ui| {
                     let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    if ui.button("Save").clicked() || enter {
+                    let save = ui
+                        .button("Save")
+                        .on_hover_text("Save the current panel layout under this name (Enter)");
+                    if save.clicked() || enter {
                         match save_named(saved, &self.name, current) {
                             Ok(()) => {
                                 self.notice = Some(format!("'{}' saved.", self.name.trim()));
@@ -231,7 +239,11 @@ impl LayoutsWindow {
                             }
                         }
                     }
-                    if ui.button("Close").clicked() {
+                    if ui
+                        .button("Close")
+                        .on_hover_text("Close the Layouts window (Escape)")
+                        .clicked()
+                    {
                         self.open = false;
                         action.close = true;
                     }

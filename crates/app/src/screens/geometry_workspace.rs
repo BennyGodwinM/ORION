@@ -789,6 +789,10 @@ impl GeometryWorkspace {
                     }
                 })
                 .response
+                .on_hover_text(
+                    "The length unit the next imported file is in. Automatic uses the unit the \
+                     file states, else the project's unit.",
+                )
                 .labelled_by(label.id);
         });
     }
@@ -1428,7 +1432,9 @@ impl GeometryWorkspace {
     /// rendering path, not a duplicate. Returns (label response, button response).
     pub fn render_empty_state(ui: &mut egui::Ui) -> (egui::Response, egui::Response) {
         let label = ui.label(Self::empty_state_text());
-        let button = ui.button(Self::empty_state_button_label());
+        let button = ui
+            .button(Self::empty_state_button_label())
+            .on_hover_text("Choose an STL file to import as the geometry of this project");
         (label, button)
     }
 
@@ -1440,9 +1446,12 @@ impl GeometryWorkspace {
     /// Create, or Escape returns focus there.
     pub fn render_new_project_dialog(&mut self, ui: &mut egui::Ui, return_focus_to: egui::Id) {
         ui.label("Project name");
-        let name_field = ui.add(
-            egui::TextEdit::singleline(&mut self.new_project_name).id(new_project_name_field_id()),
-        );
+        let name_field = ui
+            .add(
+                egui::TextEdit::singleline(&mut self.new_project_name)
+                    .id(new_project_name_field_id()),
+            )
+            .on_hover_text("The project's name; it also names the project file");
         // Issue #149 review: the leftovers belong to the name they were found for. Any edit of
         // the name forgets them (and the confirmation, and the message about them), so nothing
         // can be cleared for a name the user has since changed to.
@@ -1459,7 +1468,12 @@ impl GeometryWorkspace {
         }
         // Issue #149 review: Escape cancels the confirmation first, never the dialog behind it.
         let confirm_was_open = self.clear_leftovers_confirm_open;
-        if !self.new_project_leftovers.is_empty() && ui.button(CLEAR_LEFTOVERS_LABEL).clicked() {
+        if !self.new_project_leftovers.is_empty()
+            && ui
+                .button(CLEAR_LEFTOVERS_LABEL)
+                .on_hover_text("Delete the files an earlier project with this name left behind")
+                .clicked()
+        {
             self.clear_leftovers_confirm_open = true;
             self.clear_leftovers_needs_focus = true;
         }
@@ -1480,9 +1494,16 @@ impl GeometryWorkspace {
                         unit.to_string(),
                     );
                 }
-            });
+            })
+            .response
+            .on_hover_text("The length unit geometry is measured in for this project");
         ui.horizontal(|ui| {
-            if ui.button("Create").clicked() && self.submit_new_project() {
+            if ui
+                .button("Create")
+                .on_hover_text("Create the project file and open the project (Enter)")
+                .clicked()
+                && self.submit_new_project()
+            {
                 match self.create_project_file(&self.project_dir.clone()) {
                     Ok(()) => ui.memory_mut(|m| m.request_focus(return_focus_to)),
                     Err(e) => {
@@ -1510,7 +1531,11 @@ impl GeometryWorkspace {
                     }
                 }
             }
-            if ui.button("Cancel").clicked() {
+            if ui
+                .button("Cancel")
+                .on_hover_text("Close this window without creating a project (Escape)")
+                .clicked()
+            {
                 self.new_project_dialog_open = false;
                 ui.memory_mut(|m| m.request_focus(return_focus_to));
             }
@@ -1739,7 +1764,13 @@ impl GeometryWorkspace {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(100));
         } else if !self.wrap_dialog_open {
-            if ui.button("Wrap Surface").clicked() {
+            if ui
+                .button("Wrap Surface")
+                .on_hover_text(
+                    "Wrap a new watertight surface around the geometry at a chosen resolution",
+                )
+                .clicked()
+            {
                 self.wrap_dialog_open = true;
                 self.wrap_resolution_error = None;
             }
@@ -1836,7 +1867,10 @@ impl GeometryWorkspace {
         }
         if self.pending_repair.is_none()
             && self.watertight_loop_count > 0
-            && ui.button("Repair").clicked()
+            && ui
+                .button("Repair")
+                .on_hover_text("Close the open-edge loops of this mesh (asks first)")
+                .clicked()
         {
             self.repair_confirm_open = true;
             self.repair_confirm_needs_initial_focus = true;
