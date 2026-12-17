@@ -10,6 +10,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-24 (In progress), borders and focus ring: a scan reads, in both themes and over every screen
+  state of the hover audit (about 400 buttons, text fields, lists, number fields and sliders
+  that draw an edge), the fill and the border painted at each control's own rectangle and
+  requires the better of the two to be at least 3:1 against what is behind it (WCAG 1.4.11);
+  none fall short. A second test requires the focus ring to clear 3:1 on the panel, window,
+  text-field and button fills. Controls under a dimmed modal are not scanned, and the command
+  palette's rows (list items marked by text and a highlight) are left out. Icons and the 3D view
+  and plots are not scanned yet.
 - UIX-07 (In progress): a five-card guided tour (`tour.rs`) shows on the first start (a launch
   that keeps a state file, where `tour_done` is saved): welcome, the six steps, start a project,
   the command palette, and saving and help. Next and Back move between cards, "Skip tour" or
