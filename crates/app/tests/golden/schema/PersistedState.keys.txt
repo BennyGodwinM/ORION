@@ -38,6 +38,7 @@ recent_projects: array
 recent_projects[]: object
 recent_projects[].dir: string
 recent_projects[].name: string
+tour_done: bool
 unrecorded_history: array
 unrecorded_history[]: object
 unrecorded_history[].earlier_session: bool

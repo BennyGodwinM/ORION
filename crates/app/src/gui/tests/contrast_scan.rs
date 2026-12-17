@@ -246,7 +246,7 @@ fn window_of(output: &egui::FullOutput, heading: &str) -> egui::Rect {
 /// Every dialog and settings screen, in both themes: each is opened on a fresh app and scanned.
 fn scan_dialogs(mode: Mode) -> Vec<String> {
     type Opener = fn(&mut OrionApp, &egui::Context);
-    let openers: [(&str, Opener); 10] = [
+    let openers: [(&str, Opener); 11] = [
         ("Settings > OpenFOAM", |a, _| a.openfoam.open_screen(None)),
         ("Settings > General", |a, _| a.general.open_screen(None)),
         ("Settings > Shortcuts", |a, _| a.open_shortcuts_screen(None)),
@@ -258,6 +258,7 @@ fn scan_dialogs(mode: Mode) -> Vec<String> {
         ("About", |a, _| a.show_about = true),
         ("Layouts", |a, _| a.layouts_window.open()),
         ("Help", |a, _| a.help_window.open()),
+        ("Tour", |a, _| a.tour.start()),
         ("New project", |a, _| a.open_new_project_dialog()),
     ];
     let mut bad = Vec::new();

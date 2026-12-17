@@ -179,3 +179,86 @@ fn test_uix_05_f1_opens_a_help_that_finds_a_topic_by_typing() {
     let out = frame(&ctx, &mut app, vec![]);
     assert!(!text_list(&out).iter().any(|t| t == "Search help"));
 }
+
+/// UIX-07: the tour shows on the first start only, Skip ends it in under a second, and a
+/// relaunch from the saved state does not show it again.
+#[test]
+fn test_uix_07_the_tour_shows_on_the_first_start_only_and_skip_ends_it() {
+    let (dir, file) = temp_state_file("tour");
+    let ctx = egui::Context::default();
+    let mut app = OrionApp::from_state_file(Some(file.clone()), Mode::Dark, false, None);
+    frame(&ctx, &mut app, vec![]);
+    let out = frame(&ctx, &mut app, vec![]);
+    let texts = text_list(&out);
+    assert!(texts.iter().any(|t| t == "Tour: step 1 of 5"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Welcome to ORION"));
+    // Next moves on and Back returns.
+    let out = press(&ctx, &mut app, "Next");
+    assert!(
+        text_list(&out).iter().any(|t| t == "Tour: step 2 of 5"),
+        "{:?}",
+        text_list(&out)
+    );
+    let out = press(&ctx, &mut app, "Back");
+    assert!(text_list(&out).iter().any(|t| t == "Tour: step 1 of 5"));
+    // Skip ends it, within a second.
+    let started = std::time::Instant::now();
+    let out = press(&ctx, &mut app, "Skip tour");
+    assert!(started.elapsed() < std::time::Duration::from_secs(1));
+    assert!(!text_list(&out).iter().any(|t| t.starts_with("Tour: step")));
+    assert!(app.tour.done);
+    force_stop_launch(app);
+    let saved: PersistedState = file.load().expect("state on disk");
+    assert!(saved.tour_done);
+    // The next start does not show it again.
+    let mut again = OrionApp::from_state_file(Some(file.clone()), Mode::Dark, false, None);
+    let out = frame(&ctx, &mut again, vec![]);
+    assert!(!text_list(&out).iter().any(|t| t.starts_with("Tour: step")));
+    force_stop_launch(again);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// UIX-07: Escape skips the tour, and the last card's Done ends it.
+#[test]
+fn test_uix_07_escape_skips_and_done_ends_the_tour() {
+    let ctx = egui::Context::default();
+    let mut app = test_app();
+    app.tour.start();
+    frame(&ctx, &mut app, vec![]);
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Escape, egui::Modifiers::NONE)],
+    );
+    assert!(!app.tour.is_open() && app.tour.done);
+
+    let mut app = test_app();
+    app.tour.start();
+    frame(&ctx, &mut app, vec![]);
+    for _ in 0..4 {
+        press(&ctx, &mut app, "Next");
+    }
+    let out = frame(&ctx, &mut app, vec![]);
+    assert!(text_list(&out).iter().any(|t| t == "Tour: step 5 of 5"));
+    assert!(!text_list(&out).iter().any(|t| t == "Skip tour"));
+    press(&ctx, &mut app, "Done");
+    assert!(!app.tour.is_open() && app.tour.done);
+}
+
+/// Clicks the on-screen text `label` after drawing one frame, and returns the frame after.
+fn press(ctx: &egui::Context, app: &mut OrionApp, label: &str) -> egui::FullOutput {
+    // A centred window changes size for a few frames after it appears or changes.
+    for _ in 0..6 {
+        frame(ctx, app, vec![]);
+    }
+    let last = frame(ctx, app, vec![]);
+    let pos = rect_of(&last, label).center();
+    // From a point next to it first: a pointer that appears over a button shows its tooltip at
+    // once in a test, and the tooltip takes the press.
+    frame(
+        ctx,
+        app,
+        vec![egui::Event::PointerMoved(pos + egui::vec2(1.0, 0.0))],
+    );
+    click(ctx, app, &last, label)
+}

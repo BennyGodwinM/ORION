@@ -10,6 +10,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-07 (In progress): a five-card guided tour (`tour.rs`) shows on the first start (a launch
+  that keeps a state file, where `tour_done` is saved): welcome, the six steps, start a project,
+  the command palette, and saving and help. Next and Back move between cards, "Skip tour" or
+  Escape ends it at once (a test times it under one second), and Done ends it on the last card.
+  After it ends it does not show again; a relaunch from the saved state does not show it. The
+  state file gains `tour_done` (older files read as "not shown", so an upgrade shows it once).
+  The tour card is in every audit (hover, keyboard, contrast, text size, screen reader). Not yet
+  checked: a real first start on Windows.
 - UIX-05 (In progress): a searchable help window. F1, Help > ORION Help (Windows menu) and a new
   Help button next to the version button open it. Its 19 topics (`crates/app/help_topics.txt`, one
   or more for each module: Overview, Geometry, Meshing, Case Setup, Run Control, Monitoring,

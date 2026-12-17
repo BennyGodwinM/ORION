@@ -503,6 +503,9 @@ struct PersistedState {
     /// UIX-32: the workflow bar shows icons only (View > Compact Toolbar).
     #[serde(default)]
     compact_toolbar: bool,
+    /// UIX-07: the first-start tour has been shown (and ended or skipped).
+    #[serde(default)]
+    tour_done: bool,
 }
 
 /// The panels of the Geometry Workspace's dock (each exactly once in a usable layout).
@@ -867,6 +870,8 @@ struct OrionApp {
     layouts_window: layouts::LayoutsWindow,
     /// UIX-05: the searchable help (F1, Help > ORION Help, the Help button).
     help_window: crate::help_page::HelpWindow,
+    /// UIX-07: the guided tour of the first start.
+    tour: crate::tour::Tour,
     /// UIX-33: the Model Tree groups the user collapsed, kept across restarts.
     collapsed_tree_groups: std::collections::BTreeSet<String>,
     /// UIX-32: icons only in the workflow bar.
@@ -1314,7 +1319,13 @@ impl OrionApp {
         instance_guard: Option<single_instance::InstanceGuard>,
     ) -> Self {
         let persisted: PersistedState = file.as_ref().and_then(|f| f.load()).unwrap_or_default();
+        // UIX-07: the tour shows on the first start only, and only for a real launch (one that
+        // keeps a state file, which is where "has been shown" is kept).
+        let first_start = file.is_some() && !persisted.tour_done;
         let mut app = Self::from_persisted(persisted, mode, reduced_motion, instance_guard);
+        if first_start {
+            app.tour.start();
+        }
         app.keymap_path = file
             .as_ref()
             .and_then(|f| f.path().parent())
@@ -1497,6 +1508,7 @@ impl OrionApp {
             palette: Default::default(),
             layouts_window: layouts::LayoutsWindow::default(),
             help_window: crate::help_page::HelpWindow::default(),
+            tour: crate::tour::Tour::default(),
             window: persisted.window,
             hwnd: None,
             pending_restore: None,
@@ -1582,6 +1594,7 @@ impl OrionApp {
         app.new_project_state = app.current_project_state();
         app.last_fingerprint = app.fingerprint();
         app.recent_projects = persisted.recent_projects.clone();
+        app.tour.done = persisted.tour_done;
         app.run_monitoring.hidden_residuals = persisted.hidden_residuals.iter().cloned().collect();
         app.run_monitoring.saved_layouts = persisted.monitor_layouts.clone();
 
@@ -1665,6 +1678,7 @@ impl OrionApp {
             named_layouts: self.named_layouts.clone(),
             collapsed_tree_groups: self.collapsed_tree_groups.iter().cloned().collect(),
             compact_toolbar: self.compact_toolbar,
+            tour_done: self.tour.done,
         }
     }
 
@@ -4125,6 +4139,8 @@ impl OrionApp {
             self.help_window.open();
         }
         self.help_window.show(ctx);
+        // UIX-07: the first-start tour (Escape skips it).
+        self.tour.show(ctx);
 
         // UIX-26: the Layouts window (Escape closes it).
         let layouts_action =
