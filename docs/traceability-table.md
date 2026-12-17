@@ -557,7 +557,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-12 | P1  | 6   | U    | Exported study table                               | Passing     |
 | MIL-13 | P1  | 9   | A    | Hazard log review                                  | Passing     |
 | MIL-14 | P1  | 9   | A    | Release package                                    | In progress |
-| MIL-15 | P2  | 9   | S    | Standard-user install, file-system monitor         | Not started |
+| MIL-15 | P2  | 9   | S    | Standard-user install, file-system monitor         | In progress |
 
 ### 6.6 FAA Certification Support (FAA)
 
