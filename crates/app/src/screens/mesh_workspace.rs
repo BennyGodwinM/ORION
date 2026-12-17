@@ -1731,9 +1731,13 @@ impl MeshWorkspace {
                         .selected_text(self.rotor_fields.unit.label())
                         .show_ui(ui, |ui| {
                             for u in [RateUnit::Rpm, RateUnit::RadPerSecond] {
-                                changed |= ui
-                                    .selectable_value(&mut self.rotor_fields.unit, u, u.label())
-                                    .changed();
+                                changed |= crate::widgets::selectable::selectable_value(
+                                    ui,
+                                    &mut self.rotor_fields.unit,
+                                    u,
+                                    u.label(),
+                                )
+                                .changed();
                             }
                         });
                 }
@@ -2675,8 +2679,10 @@ pub(crate) mod tests {
         assert_eq!(screen.rotor_for_save(), Some(zone.clone()));
 
         let mut reopened = MeshWorkspace::default();
-        let mut saved = meshing::case_writer::MeshSettings::default();
-        saved.rotor_zone = Some(zone.clone());
+        let saved = meshing::case_writer::MeshSettings {
+            rotor_zone: Some(zone.clone()),
+            ..Default::default()
+        };
         reopened.restore_settings(&saved);
         assert!(reopened.rotor_enabled);
         assert_eq!(reopened.rotor_fields.parse().unwrap(), zone);
