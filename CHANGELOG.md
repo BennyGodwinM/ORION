@@ -17,6 +17,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MIL-09: the Force Breakdown reports forces and moments in body, stability or wind axes (an
+  Axis system choice with the angle of attack and sideslip); the table names the axis system, the
+  reference area and length and the moment point. A known vector at alpha 10 and beta 5 degrees
+  matches a hand calculation to 1e-9.
 - MIL-11: the sectional loads are checked on a real finite wing (OpenFOAM v2406, 20 strips along
   the span add up to the `forces` lift and drag within 1e-5 %); opt-in test
   `real_mil_11_wing_sections_sum_to_the_forces_lift`.
