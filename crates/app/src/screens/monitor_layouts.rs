@@ -16,6 +16,8 @@ pub const NAME_LABEL: &str = "Layout name";
 pub const SAVE_LABEL: &str = "Save layout";
 pub const REPLACE_LABEL: &str = "Replace layout";
 pub const KEEP_LABEL: &str = "Keep existing layout";
+pub const DELETE_LABEL: &str = "Delete layout";
+pub const KEEP_DELETE_LABEL: &str = "Keep layout";
 pub const HEADING: &str = "Monitoring layouts";
 pub const NONE_SAVED: &str = "No layout is saved yet. Type a name and press Save layout.";
 
@@ -56,6 +58,10 @@ pub struct LayoutPanel {
     pub replace_pending: Option<String>,
     pub note: Option<String>,
     pub focus_keep: bool,
+    /// A layout the user asked to delete; awaits the answer to "delete it?" (the safe answer,
+    /// keep, is the default and Escape).
+    pub delete_pending: Option<String>,
+    pub focus_keep_delete: bool,
 }
 
 impl LayoutPanel {
@@ -84,6 +90,31 @@ impl LayoutPanel {
         store.insert(name.clone(), layout);
         self.note = Some(format!("Layout '{name}' saved."));
         true
+    }
+
+    /// Asks to delete the layout `name`: nothing is removed until `delete` is called.
+    pub fn ask_delete(&mut self, name: &str) {
+        self.note = None;
+        self.delete_pending = Some(name.to_string());
+        self.focus_keep_delete = true;
+    }
+
+    /// Deletes the layout awaiting an answer. Returns whether one was removed.
+    pub fn delete(&mut self, store: &mut BTreeMap<String, MonitorLayout>) -> bool {
+        let Some(name) = self.delete_pending.take() else {
+            return false;
+        };
+        let removed = store.remove(&name).is_some();
+        if removed {
+            self.note = Some(format!("Layout '{name}' deleted."));
+        }
+        removed
+    }
+
+    pub fn cancel_delete(&mut self) {
+        if let Some(name) = self.delete_pending.take() {
+            self.note = Some(format!("Layout '{name}' was kept."));
+        }
     }
 
     pub fn cancel_replace(&mut self) {
@@ -129,5 +160,24 @@ mod tests {
         panel.name_text = "B".into();
         assert!(panel.save(&mut store, layout("initial"), false));
         assert_eq!(store.len(), 2);
+    }
+
+    #[test]
+    fn test_mon_23_delete_asks_first_and_keeping_is_the_safe_answer() {
+        let mut store = BTreeMap::from([("A".to_string(), layout("initial"))]);
+        let mut panel = LayoutPanel::default();
+        panel.ask_delete("A");
+        assert_eq!(panel.delete_pending.as_deref(), Some("A"));
+        assert!(store.contains_key("A"), "nothing is removed by asking");
+        panel.cancel_delete();
+        assert!(store.contains_key("A") && panel.delete_pending.is_none());
+        assert!(panel.note.as_deref().unwrap().contains("kept"));
+        panel.ask_delete("A");
+        assert!(panel.delete(&mut store));
+        assert!(store.is_empty());
+        assert!(
+            !panel.delete(&mut store),
+            "nothing pending, nothing removed"
+        );
     }
 }

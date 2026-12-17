@@ -1633,10 +1633,32 @@ impl RunMonitoring {
             ui.label(ml::NONE_SAVED);
         }
         let mut load: Option<String> = None;
+        let mut ask_delete: Option<String> = None;
         for name in self.saved_layouts.keys() {
-            if ui.button(format!("Load layout {name}")).clicked() {
-                load = Some(name.clone());
-            }
+            ui.horizontal(|ui| {
+                if ui.button(format!("Load layout {name}")).clicked() {
+                    load = Some(name.clone());
+                }
+                if ui.button(format!("Delete layout {name}")).clicked() {
+                    ask_delete = Some(name.clone());
+                }
+            });
+        }
+        let (mut delete, mut keep_layout) = (false, false);
+        if let Some(name) = self.layout_panel.delete_pending.clone() {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                format!("Delete the layout '{name}'? It cannot be brought back."),
+            );
+            ui.horizontal(|ui| {
+                let k = ui.button(ml::KEEP_DELETE_LABEL);
+                if self.layout_panel.focus_keep_delete {
+                    k.request_focus();
+                    self.layout_panel.focus_keep_delete = false;
+                }
+                keep_layout = k.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
+                delete = ui.button(ml::DELETE_LABEL).clicked();
+            });
         }
         let (mut save, mut replace, mut keep) = (false, false, false);
         ui.horizontal(|ui| {
@@ -1684,6 +1706,14 @@ impl RunMonitoring {
         }
         if keep {
             self.layout_panel.cancel_replace();
+        }
+        if let Some(name) = ask_delete {
+            self.layout_panel.ask_delete(&name);
+        }
+        if delete {
+            self.layout_panel.delete(&mut self.saved_layouts);
+        } else if keep_layout {
+            self.layout_panel.cancel_delete();
         }
         if let Some(name) = load {
             if let Some(layout) = self.saved_layouts.get(&name).cloned() {
