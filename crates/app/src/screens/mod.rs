@@ -1,4 +1,3 @@
-pub mod ami_fields;
 pub mod case_setup_wizard;
 pub mod convergence_study;
 pub mod credibility_record;
@@ -19,6 +18,7 @@ pub mod post_processing;
 pub mod project_tree;
 pub mod project_versions;
 pub mod raw_file_editor;
+pub mod ami_fields;
 pub mod rotor_fields;
 pub mod run_monitoring;
 pub mod run_queue;
