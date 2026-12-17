@@ -426,6 +426,25 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         conditions: std::path::PathBuf,
     },
+    /// FAA-11: grow the analytical rime ice shape of a solved droplet case (`orion droplet-case`
+    /// with `ice_patches`, then `uncoupledKinematicParcelFoam`) on the wall patch PATCH and write
+    /// `ice-shape.csv`, `ice-shape.stl` and `ice-shape.json` into OUT. Every file carries the
+    /// analytical-ice-shape mark and the icing condition (`docs/droplet-tracking.md`). Exit 0
+    /// when the files were written, 1 when the case has no droplet hits or the patch is wrong
+    /// (stderr names the problem and the fix), 2 for an invalid invocation.
+    IceShape {
+        /// The solved droplet case folder.
+        case: std::path::PathBuf,
+        /// The wall patch the ice grows on (one of the case's `ice_patches`).
+        #[arg(long)]
+        patch: String,
+        /// The ice density, kg/m3 (rime ice is 600 to 900).
+        #[arg(long, value_name = "KG_M3", default_value_t = case_writer::ice_shape::RIME_DENSITY_KG_M3)]
+        ice_density: f64,
+        /// The folder the three files are written into.
+        #[arg(long, value_name = "DIR")]
+        out: std::path::PathBuf,
+    },
     /// ADV-36: write the pipe flow template, an axisymmetric `simpleFoam` case of a straight pipe
     /// (`docs/pipe-flow.md`), into CASE from the diameter, the length, the flow rate or the
     /// pressure drop, and the fluid, and print the Reynolds number, the Moody chart friction
@@ -903,6 +922,32 @@ pub fn droplet_case(case: &std::path::Path, conditions: &std::path::Path) -> i32
             for p in problems {
                 eprintln!("Error: {p}");
             }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// FAA-11: `orion ice-shape` — see `Command::IceShape`.
+pub fn ice_shape(
+    case: &std::path::Path,
+    patch: &str,
+    ice_density: f64,
+    out: &std::path::Path,
+) -> i32 {
+    match case_writer::ice_shape::accrete(case, patch, ice_density)
+        .and_then(|shape| shape.write_files(out).map(|()| shape))
+    {
+        Ok(shape) => {
+            println!(
+                "ice-shape: {} parcels stuck on {patch}, {:.4e} kg of water, largest rime thickness {:.4e} m; wrote ice-shape.csv, ice-shape.stl and ice-shape.json",
+                shape.hits(),
+                shape.water_mass_kg(),
+                shape.max_thickness_m()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problem) => {
+            eprintln!("Error: {problem}");
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -2434,6 +2479,35 @@ mod tests {
             EXIT_INVALID_INVOCATION
         );
         assert!(!bad.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// FAA-11: `orion ice-shape` on a case that has no droplet hits exits 1, names the next
+    /// step and writes nothing; the command parses with its defaults.
+    #[test]
+    fn test_faa_11_ice_shape_command_names_the_problem_and_parses() {
+        let dir = std::env::temp_dir().join(format!("orion-ice-cli-{}", std::process::id()));
+        let out = dir.join("out");
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(
+            ice_shape(&dir, "wing", 880.0, &out),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert!(!out.exists());
+        let parsed = Cli::try_parse_from([
+            "orion",
+            "ice-shape",
+            "case",
+            "--patch",
+            "wing",
+            "--out",
+            "o",
+        ])
+        .expect("parses");
+        assert!(matches!(
+            parsed.command,
+            Some(Command::IceShape { ice_density, .. }) if ice_density == 880.0
+        ));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

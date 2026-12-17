@@ -44,6 +44,15 @@ fn main() {
             logging::init();
             std::process::exit(cli::droplet_case(&case, &conditions));
         }
+        Some(Command::IceShape {
+            case,
+            patch,
+            ice_density,
+            out,
+        }) => {
+            logging::init();
+            std::process::exit(cli::ice_shape(&case, &patch, ice_density, &out));
+        }
         Some(Command::BendCase {
             case,
             diameter,

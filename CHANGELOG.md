@@ -10,6 +10,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- FAA-11 (Passing): the analytical rime ice shape. The droplet case can record the droplets that stick
+  on chosen wall patches (`ice_patches`, OpenFOAM `particlePostProcessing`); after the solver has run,
+  `orion ice-shape <case> --patch P [--ice-density D] --out DIR` (and Export ice shape in the Study
+  panel's Droplet tracking section) writes `ice-shape.csv`, `ice-shape.stl` and `ice-shape.json`
+  (`case_writer::ice_shape`). Every file carries the analytical-ice-shape mark; the CSV and JSON carry
+  the 5 condition fields. Real OpenFOAM v2406 check (opt-in test
+  `real_faa_11_cylinder_ice_shape_follows_the_stuck_droplets`): the hits are the 292 parcels the solver
+  reports stuck, their water equals the solver's stuck mass, the ice is thickest at the stagnation
+  point and absent behind the cylinder. Rime only: no runback, splash, glaze or flow re-solve
+  (`docs/droplet-tracking.md`).
 - ADV-36 / ADV-37 / ADV-38: the Study panel has a Pipe flow section (`crates/app/src/screens/pipe_flow.rs`):
   straight pipe or 90 degree bend, water, air, own or power-law fluid, diameter, length or bend radius,
   roughness, and a flow rate or pressure drop. It shows the Reynolds number, regime, Moody friction factor
