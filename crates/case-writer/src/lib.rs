@@ -9,6 +9,7 @@ pub mod ice_shape;
 pub mod icing;
 pub mod initial_conditions;
 pub mod linear_solvers;
+pub mod passive_scalar;
 pub mod physics;
 pub mod pipe;
 pub mod pipe_bend;

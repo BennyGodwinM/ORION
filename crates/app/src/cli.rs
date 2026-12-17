@@ -490,6 +490,20 @@ pub enum Command {
         /// pipe length. Needs a pipe of at least 4 diameters.
         #[arg(long)]
         developed_inlet: bool,
+        /// ADV-35: add a passive scalar `tracer` released on the inner FRACTION (0 to 1) of the
+        /// inlet radius (see `orion scalar-balance`).
+        #[arg(long, value_name = "FRACTION")]
+        tracer_core: Option<f64>,
+    },
+    /// ADV-35: the scalar flow into and out of a solved pipe case with a passive scalar
+    /// (`orion pipe-case --tracer-core`): both flows and their balance error in percent. Exit 0
+    /// when it can be read, 1 when the case has no solved scalar (stderr names the next step).
+    ScalarBalance {
+        /// The solved case folder.
+        case: std::path::PathBuf,
+        /// The scalar's field name.
+        #[arg(long, default_value = "tracer")]
+        name: String,
     },
     /// ADV-37: write a 90 degree pipe bend with straight pipes before and after it (an O-grid
     /// `blockMesh` case, `docs/pipe-flow.md`) into CASE, for turbulent water or air flow; prints
@@ -932,6 +946,23 @@ pub fn droplet_case(case: &std::path::Path, conditions: &std::path::Path) -> i32
     }
 }
 
+/// ADV-35: `orion scalar-balance` — see `Command::ScalarBalance`.
+pub fn scalar_balance(case: &std::path::Path, name: &str) -> i32 {
+    match case_writer::passive_scalar::tracer_balance(case, name) {
+        Ok(b) => {
+            println!(
+                "scalar-balance: {name} in {:.6e}, out {:.6e}, balance error {:.5} percent",
+                b.inflow, b.outflow, b.error_percent
+            );
+            EXIT_SUCCESS
+        }
+        Err(problem) => {
+            eprintln!("Error: {problem}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
 /// FAA-11: `orion ice-shape` — see `Command::IceShape`.
 pub fn ice_shape(
     case: &std::path::Path,
@@ -1056,6 +1087,7 @@ pub fn pipe_case(
     roughness: f64,
     power_law: Option<(f64, f64)>,
     developed_inlet: bool,
+    tracer_core: Option<f64>,
 ) -> i32 {
     use case_writer::pipe::{Fluid, PipeDrive, PipeSpec};
     let fluid = match (fluid, density, viscosity) {
@@ -1094,7 +1126,17 @@ pub fn pipe_case(
         fluid,
         drive,
     };
-    match case_writer::pipe::write_pipe_case(case, &spec) {
+    let written = case_writer::pipe::write_pipe_case(case, &spec).and_then(|s| {
+        if let Some(core_fraction) = tracer_core {
+            let tracer = case_writer::passive_scalar::Tracer {
+                core_fraction,
+                ..Default::default()
+            };
+            case_writer::passive_scalar::add_tracer(case, &spec, &tracer)?;
+        }
+        Ok(s)
+    });
+    match written {
         Ok(s) => {
             println!(
                 "pipe-case: Re {:.0} ({}), mean velocity {:.4} m/s, Moody friction factor {:.5}, pressure drop {:.4} Pa; mesh {} x {} cells",
@@ -2552,8 +2594,19 @@ mod tests {
             0.0,
             None,
             false,
+            Some(0.5),
         );
         assert_eq!(ok, EXIT_SUCCESS);
+        // ADV-35: the scalar's field, scheme, solver and function object are in the case, and a
+        // case that has not been solved has no balance (exit 1).
+        assert!(dir.join("0/tracer").is_file());
+        assert!(std::fs::read_to_string(dir.join("system/fvSchemes"))
+            .unwrap()
+            .contains("div(phi,tracer)"));
+        assert!(std::fs::read_to_string(dir.join("system/controlDict"))
+            .unwrap()
+            .contains("scalarTransport"));
+        assert_eq!(scalar_balance(&dir, "tracer"), EXIT_OPERATIONAL_FAILURE);
         // A power-law fluid (ADV-38) at a laminar flow rate.
         let pl = std::env::temp_dir().join(format!("orion-pipe-cli-pl-{}", std::process::id()));
         let q_pl = 0.15 * std::f64::consts::PI * 0.05 * 0.05 / 4.0;
@@ -2569,6 +2622,7 @@ mod tests {
             0.0,
             Some((0.5, 0.6)),
             false,
+            None,
         );
         assert_eq!(code, EXIT_SUCCESS);
         let transport = std::fs::read_to_string(pl.join("constant/transportProperties")).unwrap();
@@ -2589,7 +2643,8 @@ mod tests {
                 None,
                 0.0,
                 None,
-                false
+                false,
+                None
             ),
             EXIT_OPERATIONAL_FAILURE
         );
@@ -2605,12 +2660,13 @@ mod tests {
                 None,
                 0.0,
                 None,
-                false
+                false,
+                None
             ),
             EXIT_INVALID_INVOCATION
         );
         assert_eq!(
-            pipe_case(&bad, 0.05, 5.0, None, None, None, None, None, 0.0, None, false),
+            pipe_case(&bad, 0.05, 5.0, None, None, None, None, None, 0.0, None, false, None),
             EXIT_INVALID_INVOCATION
         );
         assert!(!bad.exists());

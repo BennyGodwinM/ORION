@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-35 (Passing, command line only): a passive scalar in the pipe template. `orion pipe-case ...
+  --tracer-core F` adds a scalar released on the inner fraction F of the inlet radius (field, scheme,
+  solver and an OpenFOAM `scalarTransport` function object, `case_writer::passive_scalar`);
+  `orion scalar-balance <case>` prints the scalar flow in and out and the balance error. On real
+  OpenFOAM v2406 the error is 0.0004 percent (Re 1000) and 0.0000 percent (Re 50000) against the 0.1
+  percent limit (opt-in test `real_adv_35_scalar_released_in_a_pipe_has_a_mass_balance_error_below_0_1_percent`).
 - ADV-39 (Passing): a fully developed inlet for the pipe template: `orion pipe-case ... --developed-inlet`
   (and the Fully developed inlet box in the Pipe flow section) makes the inlet an OpenFOAM mapped patch that
   copies the velocity (at the mean velocity), `k` and `epsilon` from the section 90 percent along the pipe.
