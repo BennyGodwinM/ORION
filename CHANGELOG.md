@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- FAA-09 (In progress): tool qualification kit. `cargo run -p spec-check -- qualification-kit
+  --results <cargo test output> --out <file.md>` writes, for force and moment integration, the
+  convergence report, the mesh convergence study and the validation comparison, the operational
+  requirements, the test cases found in `crates/` and the result of each (`docs/tool-qualification.md`).
+  No release process runs it yet, so it stays In progress.
 - MIL-14 (In progress): `orion version-description <files…> --out <file>` writes the software
   version description of a build as Markdown: version, build identifier (`ORION_BUILD_ID` at
   build time, else named as not stamped), the delivered files, this version's release notes,
