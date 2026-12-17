@@ -568,7 +568,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | FAA-03 | P1  | 6   | U    | Reference data set with known uncertainty parts    | Passing     |
 | FAA-04 | P1  | 6   | S    | Study with a compliance link                       | Passing     |
 | FAA-05 | P1  | 3   | G    | pitzDaily case written 10 times                    | Passing     |
-| FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Not started |
+| FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Passing     |
 | FAA-07 | P1  | 9   | A    | Release notes review                               | Not started |
 | FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | In progress |
 | FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | Not started |

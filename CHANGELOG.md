@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- FAA-06 (Passing): the list of result-affecting problems (`docs/result-affecting-problems.md`,
+  shipped as `crates/app/resources/result-affecting-problems.json`; each entry names the
+  introduced and fixed versions, the affected functions and a workaround). A run now records
+  the ORION version that ended it (`summary.orion_version` in `<project>.runs.json`); opening a
+  project whose runs were made by an affected version shows a banner naming each problem.
+  Runs made before the version was recorded are not judged. The shipped list is empty: no
+  result-affecting problem is known.
 - FAA-04 (Passing): `Export validation and analysis report…` on the credibility record writes a
   Markdown report (`numerical_trust::faa_report`) with the four parts of AC 20-146A: the model,
   the validation tests against the acceptance criteria (a run that cites no validation
