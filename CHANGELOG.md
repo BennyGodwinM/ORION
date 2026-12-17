@@ -10,6 +10,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-37 (Run & Monitor): the run settings are grouped in four collapsible sections (Parallel
+  run, Guards and warnings, Run limits, Convergence) with a search box that finds an option by
+  name (12 options listed in `options.csv`). Other panels (Geometry, Post-Processing, Settings,
+  Study) are still to be grouped; no Run & Monitor option is advanced yet.
 - MON-23: Run & Monitor has a Monitoring layouts section. Save layout stores the views as they
   are (residual fields cleared from the plot, initial or final residuals, the probe field, the
   criterion typed for each plotted value) under a name; Load layout shows them again, for a new
