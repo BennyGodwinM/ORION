@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-30 (In progress): the 3D view's canvas now follows the theme. The light theme has a light
+  canvas (the dark theme keeps its dark one) with its own text, cut-plane, pick-marker, vector
+  arrow and contour-line colours, and the mesh surface and failed-check colours are one set that
+  clears 3:1 on both canvases. Plots already use the theme's panel colours, and the colour bar's
+  text and outline use the theme's ink. Tests check the canvas colour on each theme switch and
+  the legend text contrast. Still open: the help wiki (does not exist yet) and the 20-screen scan.
 - ADV-32 and ADV-33 (both Passing): the Study panel has a Droplet tracking section (`crates/app/src/screens/droplet_tracking.rs`).
   The user sets the icing envelope, liquid water content, median volume diameter, temperature and
   exposure time, the free-stream speed, direction and pressure, the release window, and the droplet
