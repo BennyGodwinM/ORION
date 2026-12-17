@@ -19,6 +19,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   statement; `<project>.credibility.json`) link a run to its claim; the claim shows in the
   credibility record and the V&V report, and nowhere for a run with no link. The evidence
   package (MIL-06) is the third output and is not built yet; no real pitzDaily export was run.
+- MON-06: surface-averaged values. Case Setup has "Surface averages (p and U on Inlet and Outlet
+  patches)", which writes one `surfaceFieldValue` area-average function object per Inlet or
+  Outlet patch; Run & Monitoring plots them (any `surfaceFieldValue` output in the case) with a
+  p / U-magnitude choice. Checked on real OpenFOAM v2406 (pitzDaily outlet).
 - MON-20: the live view on Run & Monitoring has a "Low-quality view (at most 25 percent of the
   cells)" checkbox. In low quality the surface and the cut plane use every fourth cell (never
   more than 25 percent; the view says "N of M cells"), and the iso-surface, volume and

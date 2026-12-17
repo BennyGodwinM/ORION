@@ -2146,6 +2146,7 @@ mod tests {
             field_average: true,
             surface_sampling: true,
             field_min_max: true,
+            surface_averages: true,
         };
         write_case(&dir, &state, MM).unwrap();
         let control = read(&dir, "system/controlDict");
@@ -2157,6 +2158,16 @@ mod tests {
             fo::FIELD_MIN_MAX_ENTRY,
         ] {
             assert!(function_block(&control, name).contains(fo::OWNER_MARKER));
+        }
+        // MON-06: one surfaceFieldValue entry per Inlet/Outlet patch, owned like the others.
+        let averages: Vec<String> = crate::functions_block::functions_entry_names(&control)
+            .into_iter()
+            .filter(|n| n.starts_with(fo::SURFACE_AVERAGE_PREFIX))
+            .collect();
+        assert!(!averages.is_empty(), "{control}");
+        for name in &averages {
+            let block = function_block(&control, name);
+            assert!(block.contains(fo::OWNER_MARKER) && block.contains("surfaceFieldValue"));
         }
         assert!(function_block(&control, fo::PROBES_ENTRY).contains("(0.25 0 0.05)"));
         assert!(function_block(&control, fo::RESIDUALS_ENTRY).contains("fields          (p U k "));

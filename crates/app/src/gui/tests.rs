@@ -3200,6 +3200,51 @@ fn test_mon_06_probes_are_added_removed_and_plotted_during_a_run() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MON-06: the Surface averages section says there are none, then plots the p and U area
+/// averages a solver wrote (the layout OpenFOAM v2406 writes for pitzDaily's outlet).
+#[test]
+fn test_mon_06_surface_averages_are_plotted_from_the_solver_output() {
+    use crate::screens::surface_averages::{SURFACE_AVERAGES_HEADING, SURFACE_AVERAGES_NONE_TEXT};
+    let (dir, _, case, mut app, ctx) = s04_app("s04-mon06-surface");
+    let batches: Vec<Vec<String>> = (1..=40).map(|i| iteration_lines(i, 0.1, 0.2)).collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    for _ in 0..5 {
+        frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    }
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted(&output, SURFACE_AVERAGES_HEADING));
+    assert!(painted(&output, SURFACE_AVERAGES_NONE_TEXT));
+
+    let post = case.join("postProcessing/surfaceAverage_outlet/0");
+    std::fs::create_dir_all(&post).unwrap();
+    std::fs::write(
+        post.join("surfaceFieldValue.dat"),
+        "# Region type : patch outlet\n# Faces       : 57\n# Time        \tareaAverage(p)\t\
+         areaAverage(U)\n1 \t0.0\t(3 4 0)\n2 \t1.5\t(6 8 0)\n",
+    )
+    .unwrap();
+    let mut shown = false;
+    for _ in 0..30 {
+        let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+        if !painted(&output, SURFACE_AVERAGES_NONE_TEXT) {
+            shown = true;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert!(shown, "the surface output replaces the empty text");
+    let series = app.run_monitoring.surface_series_for_test();
+    assert_eq!(series.len(), 1, "{series:?}");
+    assert!(series[0].0.contains("surfaceAverage_outlet"), "{series:?}");
+    assert_eq!(series[0].1, vec![[1.0, 0.0], [2.0, 1.5]]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Item 1: the active run keeps being polled while another tab is showing.
 #[test]
 fn test_active_run_is_polled_while_another_tab_shows() {
@@ -16084,6 +16129,7 @@ fn test_uix_34_study_queue_and_probe_objects_have_working_menus() {
         coefficient_names: vec![],
         current_case_setup: None,
         ..Default::default()
+        uncertainties: Default::default(),
     });
     // Two queued cases.
     let id = app.run_queue.queue.add(case_dir.clone());
