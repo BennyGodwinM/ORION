@@ -108,6 +108,9 @@ pub struct StudyResultsView {
     /// PHY-34: the case Case Setup writes (the study's base), whose inputs each case is
     /// compared with to find the out-of-date ones. Set by the app each frame.
     pub base_case: Option<PathBuf>,
+    /// NUM-09: the project folder and name, whose `<project>.convergence.json` gives the mesh
+    /// part of each case's numerical uncertainty (set by the app each frame).
+    pub project: Option<(PathBuf, String)>,
     /// PHY-34: the out-of-date cases the open "Remake" confirmation names.
     remake_confirm: Option<Vec<String>>,
     remake_focus: crate::widgets::modal::ModalFocus,
@@ -128,6 +131,10 @@ pub struct StudyResultsView {
     /// from them.
     pub parameters: study::ParameterSet,
 }
+
+/// NUM-09: the heading of the numerical-uncertainty section of the Study results.
+pub const NUMERICAL_UNCERTAINTY_HEADING: &str = "Numerical uncertainty (NUM-09)";
+const UNQUANTIFIED_TEXT: &str = crate::study_results::UNQUANTIFIED;
 
 /// Reads `dir` the way the background read does; `base_case` (the case Case Setup writes) is
 /// what each case's recorded Case Setup is compared with (PHY-34).
@@ -222,8 +229,25 @@ impl StudyResultsView {
         let (tx, rx) = mpsc::channel();
         let path = dir.to_path_buf();
         let base = self.base_case.clone();
+        let project = self.project.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(read_state(&path, base.as_deref()));
+            let mut state = read_state(&path, base.as_deref());
+            if let (ResultsState::Populated(r), Some(base), Some((dir, name))) =
+                (&mut state, &base, &project)
+            {
+                // NUM-09: the mesh part comes from the latest completed mesh study of this case.
+                if let Ok(store) = numerical_trust::study::StudyStore::load(dir, name) {
+                    if let Some(study) = store
+                        .studies
+                        .iter()
+                        .rev()
+                        .find(|s| &s.base_case == base && s.is_complete())
+                    {
+                        r.apply_mesh_study(study);
+                    }
+                }
+            }
+            let _ = tx.send(state);
             if let Some(ctx) = wake {
                 ctx.request_repaint();
             }
@@ -668,6 +692,37 @@ impl StudyResultsView {
             });
     }
 
+    /// NUM-09: how each case's numerical uncertainty of the plotted coefficient was combined from
+    /// its mesh, iteration and time-step parts (a part with no estimate is named as such).
+    fn render_numerical_uncertainty(ui: &mut Ui, r: &StudyResults, coefficient: &str) {
+        egui::CollapsingHeader::new(NUMERICAL_UNCERTAINTY_HEADING)
+            .id_source("study_results_num09")
+            .show(ui, |ui| {
+                ui.label(format!(
+                    "Numerical uncertainty of {coefficient}: u_num is the root sum of squares of \
+                     the mesh part (the fine-mesh GCI of the latest completed mesh study times the \
+                     value), the iteration part (the end-of-run estimate of the coefficient \
+                     history) and the time-step part."
+                ));
+                for case in &r.cases {
+                    if case.outcome.is_err() {
+                        continue;
+                    }
+                    let text = match r
+                        .uncertainties
+                        .get(&(case.folder.clone(), coefficient.to_string()))
+                    {
+                        Some(u) => u.explanation(),
+                        None => format!(
+                            "{UNQUANTIFIED_TEXT}: no part was estimated. Run a mesh convergence \
+                             study for this case, or let the run write more iterations."
+                        ),
+                    };
+                    ui.label(format!("{}: {text}", case.folder));
+                }
+            });
+    }
+
     fn render_populated(&mut self, ui: &mut Ui, r: &StudyResults, error: egui::Color32) {
         ui.strong(format!(
             "{} of {} have results",
@@ -756,6 +811,7 @@ impl StudyResultsView {
                     }
                 });
             self.render_measured(ui, comparison, error);
+            Self::render_numerical_uncertainty(ui, r, &self.y);
         }
         let validated = !self.validation.file.ranges.is_empty();
         egui::ScrollArea::both()
@@ -946,6 +1002,90 @@ mod tests {
             "{text}"
         );
     }
+    /// NUM-09: the exported table carries the combined numerical uncertainty — the mesh part
+    /// from the project's completed mesh study of the base case, the iteration part from the
+    /// case's own history — not `unquantified`.
+    #[test]
+    fn test_num_09_export_carries_mesh_and_iteration_parts() {
+        use numerical_trust::study::{ConvergenceStudy, OutputQuantity, QuantityResult};
+        let tmp = crate::study_results::TestDir::new();
+        let dir = tmp.path().join("p.study");
+        let case = dir.join("case-001");
+        std::fs::create_dir_all(case.join("postProcessing/fc/0")).unwrap();
+        std::fs::write(
+            case.join(crate::study_run::CASE_RECORD),
+            r#"{"label":"alpha = 2","parameters":{"alpha":2.0}}"#,
+        )
+        .unwrap();
+        let mut rows = String::from("# Time Cm Cd Cl\n");
+        for t in 1..=300 {
+            rows.push_str(&format!("{t} 0.01 {:.6} 0.3\n", 0.02 + 1e-6 * t as f64));
+        }
+        std::fs::write(case.join("postProcessing/fc/0/forceCoeffs.dat"), rows).unwrap();
+        let base = tmp.path().join("case");
+        let gci = numerical_trust::gci::compute_gci(
+            &numerical_trust::gci::GciInput {
+                cell_counts: [800_000, 100_000, 12_500],
+                values: [0.0210, 0.0215, 0.0230],
+                dimension: 3,
+            },
+            numerical_trust::gci::SAFETY_FACTOR_THREE_GRID,
+        )
+        .unwrap();
+        let mut study = ConvergenceStudy::new(
+            1,
+            &base,
+            [PathBuf::new(), PathBuf::new(), PathBuf::new()],
+            numerical_trust::study::RefinementRatio::Two,
+            vec![OutputQuantity::Cd],
+            5.0,
+        );
+        study.results.push(QuantityResult {
+            quantity: OutputQuantity::Cd,
+            gci,
+            verdict: numerical_trust::verdict::Verdict {
+                pass: true,
+                gci_percent: gci.gci_fine21 * 100.0,
+                tolerance_percent: 5.0,
+            },
+            asymptotic: numerical_trust::verdict::AsymptoticCheck {
+                pass: true,
+                ratio: gci.asymptotic_ratio,
+                band: 0.1,
+            },
+        });
+        let store = numerical_trust::study::StudyStore {
+            studies: vec![study],
+        };
+        store.save(tmp.path(), "proj").unwrap();
+        let mut view = StudyResultsView {
+            base_case: Some(base),
+            project: Some((tmp.path().to_path_buf(), "proj".to_string())),
+            ..Default::default()
+        };
+        view.refresh(&dir, None);
+        let start = std::time::Instant::now();
+        while view.state == ResultsState::Loading {
+            assert!(start.elapsed().as_secs() < 10);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            view.poll();
+        }
+        let ResultsState::Populated(r) = &view.state else {
+            panic!("{:?}", view.state)
+        };
+        let u = r.uncertainties[&("case-001".to_string(), "Cd".to_string())];
+        let (mesh, iter) = (u.mesh.unwrap(), u.iteration.unwrap());
+        assert!((mesh - 0.02030 * gci.gci_fine21).abs() < 1e-6, "{mesh}");
+        let combined: f64 = r.uncertainty_text("case-001", "Cd").parse().unwrap();
+        let hand = (mesh * mesh + iter * iter).sqrt();
+        assert!(
+            (combined - hand).abs() / hand < 0.01,
+            "{combined} vs {hand}"
+        );
+        // Cl has no mesh study result and a constant history: no mesh part.
+        assert!(u.explanation().contains("time step not estimated"));
+    }
+
     /// FAA-03: the uncertainty fields give the parts (blank is 0, all blank is none), and a bad
     /// field names the fix.
     #[test]

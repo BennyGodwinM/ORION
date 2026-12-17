@@ -80,9 +80,11 @@ impl Default for LiveFieldView {
 impl LiveFieldView {
     fn reset_for(&mut self, case_dir: &Path) {
         let loader = Arc::clone(&self.screen.loader);
+        let low_quality = self.screen.low_quality;
         self.screen.cancel_job();
         self.screen = PostProcessing::default();
         self.screen.loader = loader;
+        self.screen.low_quality = low_quality;
         self.screen.keep_view_on_error = true;
         self.case_dir = case_dir.to_path_buf();
         self.last_poll = None;
@@ -247,6 +249,14 @@ impl LiveFieldView {
         if !self.follow {
             self.screen.tick_playback(now);
             self.screen.render_time_controls(ui, now);
+        }
+        // MON-20: low quality keeps the view light for a big case while the solver runs.
+        let mut low = self.screen.low_quality;
+        if ui.checkbox(&mut low, LOW_QUALITY_LABEL).changed() {
+            self.screen.set_low_quality(low);
+        }
+        if let Some(line) = self.screen.low_quality_line() {
+            ui.label(line);
         }
         if let Some((mesh, colors)) = self.screen.take_mesh_update() {
             self.viewport.set_colored_mesh(&mesh, &colors);

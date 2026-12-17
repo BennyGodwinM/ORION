@@ -118,7 +118,7 @@ impl PostProcessing {
 
     /// (Re)builds the voxel grid when the field, time, mesh or detail changed.
     pub(super) fn recompute_volume(&mut self) {
-        if !self.volume.show {
+        if !self.volume.show || self.low_quality {
             if self.volume.grid.is_some() || self.volume.grid_key.is_some() {
                 self.volume.grid = None;
                 self.volume.grid_key = None;

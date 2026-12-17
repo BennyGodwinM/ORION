@@ -9,6 +9,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- MON-20: the live view on Run & Monitoring has a "Low-quality view (at most 25 percent of the
+  cells)" checkbox. In low quality the surface and the cut plane use every fourth cell (never
+  more than 25 percent; the view says "N of M cells"), and the iso-surface, volume and
+  streamline views are off until it is switched back. The 30 frames per second on a 10-million
+  cell case is not measured yet.
+- PST-14: the PDF report now carries charts after its text, drawn as vector graphics (axes,
+  ticks, legend; series differ by colour and dash so a black-and-white print still reads):
+  the run's initial residuals by iteration (logarithmic) and each probe's pressure. A chart
+  whose data is missing is left out. Checked on a real OpenFOAM v2406 pitzDaily run.
+
 ### Fixed
 - MON-06: removing a probe while the solver runs no longer freezes the probe plot. The rows
   narrow with no note of which probe went, so the reader now matches each value to its probe
@@ -34,6 +45,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   probe have right-click menus (Add to run queue, Export study results…, Cancel, Remove probe,
   and the Open tab commands). With the 9 earlier tree objects and the 7 objects of the 3D view
   that makes 21 object types with a menu.
+- PHY-31: the run queue on Run & Monitoring runs several cases at once. A "Cases at once" field
+  (1 to 64, default 1; a bad value is refused next to the field with the fix) sets how many
+  cases run together, one core each; the rest wait for a free slot, a case that fails does not
+  stop the others, and cancelling one running case leaves the others running
+  (`RunQueue::start_parallel`, `cases_at_once(core_limit, cores_per_case)`). Test with the stub
+  backend: 8 cases, 2 at once, one failing on purpose: never more than 2 together, the other 7
+  finish.
+- NUM-09 (Passing), MIL-12: `numerical_trust::uncertainty` combines a coefficient's mesh part
+  (the fine-mesh GCI of the latest completed mesh study times the value), iteration part (the
+  NUM-02 history estimate) and time-step part as a root sum of squares, names every part that was
+  not estimated and never counts it as 0. The Study results table export now carries that value
+  in each `<coefficient> uncertainty` column (`unquantified` only when no part exists), and a
+  "Numerical uncertainty (NUM-09)" section shows how each case's value was combined. The
+  time-step part waits for the NUM-06 time-step study. The unit test gives the hand calculation
+  (0.003, 0.004, 0.012 give 0.013) within 1 percent.
 - UIX-27 (shortcuts part): every command, including Undo, Redo, and the command palette, has a
   shortcut the user can change. Settings > General > "Keyboard shortcuts…" (or the palette's
   "Keyboard Shortcuts…") opens Settings > Shortcuts: a search box, one labelled text field per

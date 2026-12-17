@@ -271,7 +271,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-28 | P0  | 6   | U    | 3 by 4 by 2 factorial                    | Passing     |
 | PHY-29 | P0  | 6   | S    | 5-flap-angle study                       | In progress |
 | PHY-30 | P1  | 6   | S    | 6-angle sweep with rotated inflow        | Passing     |
-| PHY-31 | P0  | 6   | I    | 8 cases, limit of 2, one failing case    | In progress |
+| PHY-31 | P0  | 6   | I    | 8 cases, limit of 2, one failing case    | Passing     |
 | PHY-32 | P0  | 6   | S    | 24-case parametric study                 | In progress |
 | PHY-33 | P1  | 6   | V    | Warm-started sweep                       | In progress |
 | PHY-34 | P1  | 6   | S    | One added alpha value                    | Passing     |
@@ -468,7 +468,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-06 | P1  | 6   | V    | Three time steps, ratio 2                                                                                              | Not started |
 | NUM-07 | P1  | 6   | U    | Synthetic transient of 2 s                                                                                             | Passing     |
 | NUM-08 | P1  | 6   | S    | Three-scheme study                                                                                                     | Not started |
-| NUM-09 | P1  | 6   | U    | Reference case with known errors                                                                                       | Not started |
+| NUM-09 | P1  | 6   | U    | Reference case with known errors                                                                                       | Passing     |
 | NUM-10 | P1  | 6   | S    | Three-turbulence-model study                                                                                           | Not started |
 | NUM-11 | P2  | 6   | U    | Linear test function                                                                                                   | Not started |
 | NUM-12 | P0  | 6   | S    | CSV of 100 measured points                                                                                             | Passing     |
