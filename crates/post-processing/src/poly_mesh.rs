@@ -62,7 +62,14 @@ fn find_block_list(cleaned: &str) -> Option<(usize, (usize, String))> {
         }
         let mut body = Vec::new();
         let mut j = i + 2;
-        while j < lines.len() && lines[j] != ")" {
+        // A face of more than 10 points is a nested `(` ... `)` block of its own (`faces`).
+        let mut depth = 0usize;
+        while j < lines.len() && !(lines[j] == ")" && depth == 0) {
+            match lines[j] {
+                "(" => depth += 1,
+                ")" => depth -= 1,
+                _ => {}
+            }
             if !lines[j].is_empty() {
                 body.push(lines[j]);
             }
@@ -151,20 +158,30 @@ pub fn parse_points(text: &str) -> Result<Vec<[f64; 3]>, PostProcessingError> {
 /// Each face entry is `N(i0 i1 ... iN-1)` — the point-index list for that face.
 pub fn parse_faces(text: &str) -> Result<Vec<Vec<usize>>, PostProcessingError> {
     let (count, body) = find_count_and_list_body(text).ok_or(PostProcessingError::Incomplete)?;
+    // `n(a b c)` on one line, or, for a face of more than 10 points, `n`, `(`, one label a
+    // line, `)`: read as a stream of numbers and parentheses, not line by line.
     let mut faces = Vec::new();
-    for line in body.lines() {
-        let line = line.trim();
-        let Some(paren_idx) = line.find('(') else {
+    let mut tokens = body
+        .replace('(', " ( ")
+        .replace(')', " ) ")
+        .split_whitespace()
+        .map(str::to_string)
+        .collect::<Vec<_>>()
+        .into_iter();
+    while let Some(n) = tokens.next() {
+        let n: usize = n.parse().map_err(|_| PostProcessingError::Incomplete)?;
+        if tokens.next().as_deref() != Some("(") {
             return Err(PostProcessingError::Incomplete);
-        };
-        let Some(inner) = line.get(paren_idx + 1..line.len().saturating_sub(1)) else {
-            return Err(PostProcessingError::Incomplete);
-        };
-        let indices: Vec<usize> = inner
-            .split_whitespace()
-            .filter_map(|s| s.parse().ok())
-            .collect();
-        if indices.is_empty() {
+        }
+        let mut indices = Vec::with_capacity(n);
+        loop {
+            match tokens.next().as_deref() {
+                Some(")") => break,
+                Some(v) => indices.push(v.parse().map_err(|_| PostProcessingError::Incomplete)?),
+                None => return Err(PostProcessingError::Incomplete),
+            }
+        }
+        if indices.is_empty() || indices.len() != n {
             return Err(PostProcessingError::Incomplete);
         }
         faces.push(indices);
