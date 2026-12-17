@@ -16,6 +16,7 @@ pub mod live_probes;
 pub mod log_quantities;
 pub mod polar;
 pub mod queue;
+pub mod report_sections;
 pub mod residual;
 pub mod restart;
 pub mod run_inputs;

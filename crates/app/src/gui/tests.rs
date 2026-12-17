@@ -4187,7 +4187,7 @@ fn test_tor_05_7bqk6wh_export_report_writes_case_values_and_metadata() {
     let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, EXPORT_REPORT_LABEL);
     assert_eq!(
         *asked.lock().unwrap(),
-        vec!["Post Study-report.txt".to_string()]
+        vec!["Post Study-report.pdf".to_string()]
     );
     let first = std::fs::read_to_string(dir.join("report-1.txt")).expect("the report exists");
     assert!(first.contains("Point readout: no point picked on the cut plane.\n"));
@@ -4231,6 +4231,54 @@ fn test_tor_05_7bqk6wh_export_report_writes_case_values_and_metadata() {
         std::fs::read_to_string(dir.join("report-3.txt")).unwrap(),
         report
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PST-14: a report saved with a .pdf name is a PDF carrying the setup, the mesh statistics, the
+/// convergence history and the history state of the run, read from the case files.
+#[test]
+fn test_pst_14_report_as_pdf_has_setup_mesh_convergence_and_history_state() {
+    let (dir, case_dir, mut app, ctx) = s05_app("pst14-pdf");
+    write_reference_case(&case_dir);
+    record_run(
+        &mut app,
+        &case_dir,
+        run_control::history::RunStatusRecord::Converged,
+        Some(1204),
+    );
+    let owner = case_dir.join("constant/polyMesh/owner");
+    let text = std::fs::read_to_string(&owner).unwrap();
+    assert!(text.contains("FoamFile\n{"), "{text}");
+    std::fs::write(
+        &owner,
+        text.replacen(
+            "FoamFile\n{",
+            "FoamFile\n{\n    note \"nPoints:36 nCells:10 nFaces:50\";",
+            1,
+        ),
+    )
+    .unwrap();
+    let target = dir.join("report.pdf");
+    let t = target.clone();
+    app.report_save_dialog = Box::new(move |_| Some(t.clone()));
+    let output = open_s05(&ctx, &mut app, &[EXPORT_REPORT_LABEL]);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, EXPORT_REPORT_LABEL);
+    let bytes = std::fs::read(&target).expect("the PDF exists");
+    assert!(bytes.starts_with(b"%PDF-1.4"), "a PDF, not text");
+    let pdf = String::from_utf8_lossy(&bytes).into_owned();
+    for want in [
+        "(ORION post-processing report)",
+        "(Setup)",
+        "(Mesh statistics)",
+        "(Convergence history)",
+        "(History state of the run)",
+        "application: rhoSimpleFoam",
+        "cells: 10",
+        "final iteration: 1204",
+        "History state: not recorded",
+    ] {
+        assert!(pdf.contains(want), "{want} missing from the PDF");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 
