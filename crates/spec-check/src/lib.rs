@@ -6,6 +6,7 @@
 //! A development tool (`cargo run -p spec-check`, and `cargo test -p spec-check` in CI); it is
 //! not part of the shipped application.
 
+pub mod hazard_log;
 pub mod qualification_kit;
 
 /// The priorities the specification defines.

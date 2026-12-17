@@ -555,7 +555,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | In progress |
 | MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | Passing     |
 | MIL-12 | P1  | 6   | U    | Exported study table                               | Passing     |
-| MIL-13 | P1  | 9   | A    | Hazard log review                                  | Not started |
+| MIL-13 | P1  | 9   | A    | Hazard log review                                  | Passing     |
 | MIL-14 | P1  | 9   | A    | Release package                                    | In progress |
 | MIL-15 | P2  | 9   | S    | Standard-user install, file-system monitor         | Not started |
 
