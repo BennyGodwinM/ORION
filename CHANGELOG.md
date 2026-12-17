@@ -17,6 +17,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MSH-44: every mesh of a convergence study records its mesh version (a SHA-256 over the
+  mesh's points, faces, owner and neighbour files) when its run starts. After the project is
+  reopened the study shows all three meshes, each with its version and whether the mesh on disk
+  still matches ("Matches", "Missing", "Changed since the run"), and all its results. A missing
+  or changed mesh is named above the results with the fix (start a new study). Studies saved
+  before this show "Not recorded".
 - MSH-30: an "Apply blade preset" button under Surface refinement gives each surface named like
   a rotor blade (blade, rotor, propeller, fan, impeller or turbine) levels 4 to 5 and each tip
   (also named "tip") levels 5 to 6; other surfaces stay as they were. The levels appear per
