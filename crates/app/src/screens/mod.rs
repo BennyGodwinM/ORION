@@ -1,3 +1,4 @@
+pub mod ami_fields;
 pub mod case_setup_wizard;
 pub mod convergence_study;
 pub mod credibility_record;
@@ -29,3 +30,4 @@ pub mod study_envelope;
 pub mod study_matrix;
 pub mod study_parameters;
 pub mod study_results;
+pub mod study_validation;

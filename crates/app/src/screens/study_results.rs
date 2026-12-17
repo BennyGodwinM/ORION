@@ -118,6 +118,12 @@ pub struct StudyResultsView {
     pub descending: bool,
     /// MIL-08: the stability and control derivatives part.
     pub derivatives: crate::screens::study_derivatives::DerivativePanel,
+    /// FAA-02: the validation ranges, and where they are saved (set by the app each frame).
+    pub validation: crate::screens::study_validation::ValidationPanel,
+    pub validation_path: Option<PathBuf>,
+    /// The study's parameters (set by the app each frame): the conditions of each case come
+    /// from them.
+    pub parameters: study::ParameterSet,
 }
 
 /// Reads `dir` the way the background read does; `base_case` (the case Case Setup writes) is
@@ -246,6 +252,9 @@ impl StudyResultsView {
                     .or_else(|| r.coefficient_names.first().cloned())
                     .unwrap_or_default();
             }
+        }
+        if let (ResultsState::Populated(r), Some(dir)) = (&state, &self.dir) {
+            self.validation.set_conditions(r, &self.parameters, dir);
         }
         self.state = state;
     }
@@ -414,6 +423,9 @@ impl StudyResultsView {
     }
 
     fn render_body(&mut self, ui: &mut Ui, dir: &Path) {
+        if let Some(path) = self.validation_path.clone() {
+            self.validation.ensure_loaded(&path);
+        }
         self.poll();
         let error = ui.visuals().error_fg_color;
         let mut refresh = false;
@@ -461,6 +473,9 @@ impl StudyResultsView {
                 ui.colored_label(error, e.as_str());
             }
             None => {}
+        }
+        if let Some(path) = self.validation_path.clone() {
+            self.validation.save_if_changed(&path);
         }
         if refresh {
             self.refresh(dir, Some(ui.ctx().clone()));
@@ -648,6 +663,7 @@ impl StudyResultsView {
                 });
             self.render_measured(ui, comparison, error);
         }
+        let validated = !self.validation.file.ranges.is_empty();
         egui::ScrollArea::both()
             .id_source("study_results_table")
             .max_height(260.0)
@@ -681,6 +697,9 @@ impl StudyResultsView {
                             }
                         };
                         header(ui, "Case", SortKey::Case);
+                        if validated {
+                            ui.strong(crate::screens::study_validation::COLUMN);
+                        }
                         header(ui, "Settings", SortKey::Settings);
                         for p in &r.parameter_names {
                             header(ui, p, SortKey::Parameter(p.clone()));
@@ -697,6 +716,19 @@ impl StudyResultsView {
                                 ui.label(format!("{} ({OUT_OF_DATE})", case.folder));
                             } else {
                                 ui.label(&case.folder);
+                            }
+                            if validated {
+                                match self.validation.verdict(&case.folder) {
+                                    Some(v) if v.is_extrapolated() => {
+                                        ui.colored_label(ui.visuals().warn_fg_color, v.mark());
+                                    }
+                                    Some(v) => {
+                                        ui.label(v.mark());
+                                    }
+                                    None => {
+                                        ui.label("");
+                                    }
+                                }
                             }
                             ui.label(&case.label);
                             for p in &r.parameter_names {
@@ -726,6 +758,11 @@ impl StudyResultsView {
             ));
         }
         self.derivatives.render(ui, r);
+        let measured = match &self.measured {
+            Some(Ok(t)) => Some(t.clone()),
+            _ => None,
+        };
+        self.validation.render(ui, r, measured.as_ref());
     }
 
     /// MIL-08: writes the derivatives to `path` (the reference values come from the first case
