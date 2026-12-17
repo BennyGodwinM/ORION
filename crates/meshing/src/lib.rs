@@ -1,3 +1,4 @@
+pub mod adaptive;
 pub mod ami;
 pub mod blade_preset;
 pub mod block_mesh;

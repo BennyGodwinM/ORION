@@ -7020,6 +7020,128 @@ fn test_pst_02_step_back_button_shows_the_earlier_time() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-12: "Export animation…" shows every stored time in turn and writes one PNG per time, in
+/// time order, with a frames.csv naming each frame's time; the time shown before is shown again.
+#[test]
+fn test_pst_12_animation_writes_every_frame_in_time_order() {
+    use crate::screens::post_processing::{ANIMATION_CANCEL_LABEL, ANIMATION_EXPORT_LABEL};
+    let (dir, case_dir, mut app, ctx) = s05_app("pst12-anim");
+    write_reference_case(&case_dir);
+    for t in (100..=1100).step_by(100).filter(|t| *t != 1000) {
+        let target = case_dir.join(t.to_string());
+        std::fs::create_dir_all(&target).unwrap();
+        for entry in std::fs::read_dir(case_dir.join("1000")).unwrap().flatten() {
+            std::fs::copy(entry.path(), target.join(entry.file_name())).unwrap();
+        }
+    }
+    open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL]);
+    app.post_processing
+        .select_time(2, std::time::Instant::now());
+    app.post_processing.wait_for_load();
+    assert_eq!(app.post_processing.time_name, "300");
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[ANIMATION_EXPORT_LABEL]);
+    let out = dir.join("frames");
+    let folder = out.clone();
+    app.animation_dialog = Box::new(move |_| Some(folder.clone()));
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ANIMATION_EXPORT_LABEL);
+    assert!(app.post_processing.animation.is_some());
+    let shot = std::sync::Arc::new(egui::ColorImage::new(
+        [TALL_WINDOW.x as usize, TALL_WINDOW.y as usize],
+        egui::Color32::from_rgb(10, 20, 30),
+    ));
+    let mut saw_progress = false;
+    for _ in 0..600 {
+        let output = frame_at(
+            &ctx,
+            &mut app,
+            TALL_WINDOW,
+            vec![egui::Event::Screenshot {
+                viewport_id: egui::ViewportId::ROOT,
+                image: shot.clone(),
+            }],
+        );
+        saw_progress |= painted(&output, ANIMATION_CANCEL_LABEL);
+        if app.post_processing.animation.is_none() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert!(
+        app.post_processing.animation.is_none(),
+        "the animation never ended"
+    );
+    assert!(saw_progress, "no progress with a Cancel button was shown");
+    let names: Vec<String> = {
+        let mut v: Vec<String> = std::fs::read_dir(&out)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.ends_with(".png"))
+            .collect();
+        v.sort();
+        v
+    };
+    let expected: Vec<String> = (1..=11).map(|n| format!("frame_{n:05}.png")).collect();
+    assert_eq!(names, expected);
+    let csv = std::fs::read_to_string(out.join("frames.csv")).unwrap();
+    let times: Vec<&str> = csv
+        .lines()
+        .skip(1)
+        .map(|l| l.split(',').nth(1).unwrap())
+        .collect();
+    let want: Vec<String> = (1..=11).map(|n| (n * 100).to_string()).collect();
+    assert_eq!(times, want);
+    assert!(matches!(
+        app.post_processing.data_export_note,
+        Some(Ok(ref t)) if t.contains("11 frames")
+    ));
+    app.post_processing.wait_for_load();
+    assert_eq!(
+        app.post_processing.time_name, "300",
+        "the earlier time is shown again"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PST-12: Cancel stops the animation, keeps the frames written and says how many; a case with
+/// one stored time is refused with the next action.
+#[test]
+fn test_pst_12_animation_can_be_cancelled_and_needs_two_times() {
+    use crate::screens::post_processing::{ANIMATION_EXPORT_LABEL, ANIMATION_NEEDS_TIMES};
+    let (dir, case_dir, mut app, ctx) = s05_app("pst12-cancel");
+    write_reference_case(&case_dir);
+    open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL]);
+    let out = dir.join("frames");
+    app.post_processing
+        .begin_animation(&ctx, out.clone(), std::time::Instant::now());
+    assert!(app.post_processing.animation.is_none());
+    assert!(matches!(
+        app.post_processing.data_export_note,
+        Some(Err(ref t)) if t == ANIMATION_NEEDS_TIMES
+    ));
+    for t in [100, 200, 300] {
+        let target = case_dir.join(t.to_string());
+        std::fs::create_dir_all(&target).unwrap();
+        for entry in std::fs::read_dir(case_dir.join("1000")).unwrap().flatten() {
+            std::fs::copy(entry.path(), target.join(entry.file_name())).unwrap();
+        }
+    }
+    app.post_processing.retry(std::time::Instant::now());
+    app.post_processing.wait_for_load();
+    settled_with(&ctx, &mut app, TALL_WINDOW, &[ANIMATION_EXPORT_LABEL]);
+    app.post_processing
+        .begin_animation(&ctx, out.clone(), std::time::Instant::now());
+    assert!(app.post_processing.animation.is_some());
+    app.post_processing
+        .cancel_animation(std::time::Instant::now());
+    assert!(app.post_processing.animation.is_none());
+    assert!(matches!(
+        app.post_processing.data_export_note,
+        Some(Err(ref t)) if t.starts_with("Animation cancelled after 0 frames")
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Progress feedback / Responsiveness budget: after the background load, redrawing S-05 —
 /// with the Force Breakdown open and a derived field read at a picked point — reads no file
 /// and recomputes nothing: the case folder is deleted and 30 more frames still show identical
