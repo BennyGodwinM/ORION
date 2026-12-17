@@ -857,6 +857,8 @@ impl ResolutionPanel {
             rotor_zone: None,
             // MSH-28: kept by the Mesh Workspace, set by its callers.
             ami_zones: Vec::new(),
+            // MSH-16: kept by the Mesh Workspace, set by its callers.
+            adaptive: None,
             legacy_level_min: None,
             legacy_level_max: None,
         })
