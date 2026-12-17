@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-16T21:25:58Z",
+ "generated": "2026-12-17T01:25:48Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "d79ee0f",
+ "develop_sha": "c5fa89e",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 207,
+   "Not started": 206,
    "In progress": 87,
-   "Passing": 96
+   "Passing": 97
   },
   "families": {
    "ADV": {
@@ -5190,6 +5190,36 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 357,
+   "title": "docs: refresh README status (1:25 PM PT)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/357",
+   "created": "2026-12-16T21:26:04Z",
+   "merged": "2026-12-16T21:26:11Z",
+   "closed": "2026-12-16T21:26:11Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 358,
+   "title": "feat(meshing): polyhedral conversion with polyDualMesh (MSH-04)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/358",
+   "created": "2026-12-16T21:38:27Z",
+   "merged": "2026-12-16T21:38:34Z",
+   "closed": "2026-12-16T21:38:34Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-dg81wr",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -7432,7 +7462,7 @@
   "2026-12-13": 84,
   "2026-12-14": 39,
   "2026-12-15": 26,
-  "2026-12-16": 18
+  "2026-12-16": 22
  },
  "annotations": [
   {
@@ -7480,7 +7510,7 @@
   {
    "title": "Advance ORION roadmap (part 2)",
    "state": "working",
-   "updated": "2026-12-16T21:25:50Z"
+   "updated": "2026-12-17T01:25:42Z"
   },
   {
    "title": "Advance ORION roadmap",
