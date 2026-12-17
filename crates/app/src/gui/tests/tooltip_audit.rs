@@ -224,7 +224,7 @@ pub(super) fn walk_screens(
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
     type Opener = fn(&mut OrionApp, &egui::Context);
-    let openers: [(&str, Opener); 9] = [
+    let openers: [(&str, Opener); 10] = [
         ("Settings > OpenFOAM", |a, _| a.openfoam.open_screen(None)),
         ("Settings > General", |a, _| a.general.open_screen(None)),
         ("Settings > Shortcuts", |a, _| a.open_shortcuts_screen(None)),
@@ -235,6 +235,7 @@ pub(super) fn walk_screens(
         ("Command palette", |a, ctx| a.palette.open(ctx)),
         ("About", |a, _| a.show_about = true),
         ("Layouts", |a, _| a.layouts_window.open()),
+        ("Help", |a, _| a.help_window.open()),
         ("New project", |a, _| a.open_new_project_dialog()),
     ];
     for (name, open) in openers {
@@ -737,4 +738,49 @@ fn test_bas_15_default_and_minimum_windows_have_no_clipping() {
             problems.len()
         );
     }
+}
+
+/// Words that name one action in two ways; a screen state of the app may use only the first of
+/// each pair on a button (UIX-10: the same words for the same action in all modules).
+const ONE_WORD_PER_ACTION: [(&str, &str); 10] = [
+    ("remove", "delete"),
+    ("cancel", "abort"),
+    ("close", "dismiss"),
+    ("open", "load"),
+    ("save", "store"),
+    ("browse", "choose"),
+    ("create", "make"),
+    ("apply", "confirm"),
+    ("stop", "halt"),
+    ("run", "execute"),
+];
+
+/// UIX-10: across every screen state, the buttons never use both words of a pair in
+/// [`ONE_WORD_PER_ACTION`] (the first words of the button's label). It reads the 30+ states of the
+/// hover audit, about 600 buttons. Buttons that do two different things (a "Delete" of a file and
+/// a "Remove" of a list row) are why the pairs are few: add a pair only for one action.
+#[test]
+fn test_uix_10_one_word_per_action_on_buttons() {
+    let mut first_words = std::collections::BTreeSet::new();
+    let mut buttons = 0;
+    walk_screens(&mut |_name, _dialog, ctx, app, clock| {
+        for _ in 0..3 {
+            *clock += 0.1;
+            frame_at(ctx, app, vec![], *clock);
+        }
+        for c in controls(ctx) {
+            if c.kind == "Button" {
+                buttons += 1;
+                if let Some(word) = c.label.split_whitespace().next() {
+                    first_words.insert(word.trim_end_matches('…').to_lowercase());
+                }
+            }
+        }
+    });
+    assert!(buttons >= 200, "only {buttons} buttons were read");
+    let both: Vec<_> = ONE_WORD_PER_ACTION
+        .iter()
+        .filter(|(a, b)| first_words.contains(*a) && first_words.contains(*b))
+        .collect();
+    assert!(both.is_empty(), "two words for one action: {both:?}");
 }

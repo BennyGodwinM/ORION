@@ -1,0 +1,116 @@
+# Getting started
+module: Overview
+keywords: workflow, steps, tabs, first run, pitzDaily, begin, new project
+ORION takes a case from geometry to a result you can check in six steps, one tab each: Geometry, Mesh, Case Setup, Run & Monitor, Post-Processing, and History & Trust. The workflow bar at the top shows the state of every step in words: not started, in progress, or done.
+
+Start with File > New Project, then import a surface on the Geometry tab. Each tab tells you what it needs before the next step can start, and says so in text next to the control that is waiting for it.
+
+Ctrl+1 to Ctrl+6 open the six tabs. Ctrl+Shift+P opens the command palette, where every menu command can be found by typing part of its name. F1 opens this help.
+
+# Importing geometry
+module: Geometry
+keywords: stl, import, units, binary, ascii, surface, geometry
+On the Geometry tab, choose Import Geometry and pick an ASCII or binary STL file. ORION asks for the unit the file was written in (metres, millimetres, inches and so on) and keeps the project's length unit separate, so a wrong unit is shown in the size of the part and can be corrected before you mesh.
+
+After the import ORION lists the parts it found, with their size and triangle count. Use Transform to move, rotate or scale the surface, and Pick to select faces, edges and patches in the 3D view.
+
+# Repairing and wrapping a surface
+module: Geometry
+keywords: watertight, repair, wrap, open edge, holes, gaps, leak
+The mesher needs a closed (watertight) surface. ORION counts open-edge loops after an import and shows the number. Repair closes small holes and removes duplicate faces. Wrap Surface builds a new closed surface around parts that overlap or leave gaps, at a resolution you set: a finer wrap keeps more detail but takes longer.
+
+If the count is not zero, the Mesh tab warns you before a mesh is started, because a leak lets the background mesh fill the inside of the body.
+
+# Naming patches
+module: Geometry
+keywords: patch, wall, inlet, outlet, symmetry, boundary, name, role
+Each surface becomes a patch in the mesh and needs a role: wall, inlet, outlet, symmetry or freestream. Name patches on the Geometry tab; Case Setup uses the names and roles to offer the right boundary conditions. A patch with no faces is reported before the mesh starts.
+
+# Meshing with snappyHexMesh
+module: Meshing
+keywords: mesh, snappyHexMesh, refinement, base cell size, boundary layer, blockMesh, cells
+The Mesh tab builds a blockMesh background box around the geometry and then snappyHexMesh refines it toward the surface. Set the base cell size first (the size of the coarsest cells), then per-surface refinement levels, refinement zones and boundary layers. Each level halves the cell size.
+
+The panel shows the size of the finest cells and the estimated cell count before you start. Mesh starts the run, and a progress indicator and a Stop button stay visible while it works. A stopped mesh can be re-run with the same settings.
+
+# Mesh quality and the gate
+module: Meshing
+keywords: checkMesh, quality, skewness, non-orthogonality, aspect ratio, y+, gate, override
+After meshing, ORION runs checkMesh and lists every failed check with its exact value. Failed cells are highlighted in the 3D view. A mesh that fails blocks the solve until you fix it or record an override with a reason; the override is saved with the run.
+
+Statistics show histograms and percentiles of non-orthogonality, skewness, aspect ratio and volume ratio. The y+ estimate suggests a first-cell height for the wall treatment you chose.
+
+# Setting up a case
+module: Case Setup
+keywords: case setup, wizard, solver, turbulence, boundary conditions, flow conditions, atmosphere, mach, altitude
+The Case Setup wizard writes a complete OpenFOAM case in steps: physics and solver, flow conditions, turbulence model, boundary conditions, numerics, and outputs. Help Me Choose recommends a solver family from a few questions about the flow.
+
+Flow conditions can be filled from altitude and Mach number with the standard atmosphere. Numerical presets (Robust, Balanced, Accurate) set the schemes and solver tolerances in one step. Case files are written the same way for the same inputs, so two runs can be compared file by file.
+
+# Forces and moments
+module: Case Setup
+keywords: force, moment, coefficient, drag, lift, reference area, centre, axes, cl, cd
+Force coefficients need a reference area, a reference length, a moment centre, the fluid density and the direction of drag and lift. Enter them on the Case Setup outputs step. The axes can follow the inflow angles (alpha and beta). Post-Processing can change the moment centre and axes after the run without running the solver again.
+
+# Starting, stopping and resuming a run
+module: Run Control
+keywords: run, start, stop, resume, kill, queue, parallel, cores, decomposePar, mpirun
+Run & Monitor starts the solver (F5 or the Run button). Stop writes a final time directory and ends the run; Kill now ends it at once. Resume continues from the last valid time. Set the number of cores, and ORION decomposes the case and runs it with mpirun.
+
+Runs can be queued. Closing ORION during a solve offers keep running, stop, or stop now; a solver that keeps running is picked up again the next time you open the project.
+
+# Watching a run
+module: Monitoring
+keywords: residual, convergence, monitor, plot, probe, force plot, courant, diverging, log
+The Run & Monitor tab plots residuals, force coefficients and probes while the solver writes them. Each value is marked converged, not converged or diverging against its own criterion, in words as well as colour. Hover a line to read the exact stored value, drag to pan, and use Reset view to fit the plot again. Warnings flag residual growth, high Courant numbers and negative values.
+
+An optional divergence guard stops a run that blows up and keeps the last good time. Plots export as CSV and PNG.
+
+# Looking at results
+module: Post-Processing
+keywords: results, colour map, cut plane, slice, iso-surface, streamlines, field, pressure, velocity, vtk
+Post-Processing loads the written times and shows any scalar or vector field the solver wrote on the surface or on a cut plane. A time slider steps through the times, the colour range can be automatic, fixed or follow the latest time, and the colour bar names the variable and its unit. Click a point, face or cell for a query panel with its coordinates and field values.
+
+Cut planes, vectors, contour lines, iso-surfaces and streamlines are shown in the 3D view. Results export to VTK for ParaView, a per-cell CSV, and a PNG of the 3D view.
+
+# Checking the results
+module: Post-Processing
+keywords: y+, wall treatment, non-physical, negative, force breakdown, report, pdf, check
+The y+ check compares each wall's y+ with the range its wall model needs. A non-physical value check flags negative temperature, density or turbulence quantities, NaN values and very high Mach numbers, and marks the cells. The force breakdown lists forces by patch in body, stability or wind axes. A PDF report holds the setup, mesh statistics, convergence history and change history.
+
+# Parametric studies
+module: Study
+keywords: study, parameter, sweep, alpha, matrix, factorial, polar, cases, queue
+A study varies named parameters (angle of attack, sideslip, speed, control-surface deflection) over a matrix: full factorial, one factor at a time, or a list. Preview the matrix and export it as CSV before you run it. Every case goes through the run queue, and re-running a study only makes the cases that are new or out of date.
+
+Results can be plotted, sorted and exported, and measured data from a wind tunnel or flight test can be drawn over them with the difference.
+
+# Mesh convergence and GCI
+module: Trust
+keywords: gci, grid convergence, mesh convergence, richardson, uncertainty, refinement ratio, error bar
+A mesh-convergence study runs the same case on three or more meshes and computes the Grid Convergence Index for each quantity, with a pass or fail verdict. ORION first checks that the cell counts match the refinement ratio to within 5 percent. The plot shows each quantity against cell size with GCI error bars and the extrapolated value.
+
+# Change history, undo and rollback
+module: History
+keywords: undo, redo, history, rollback, suppress, replay, snapshot, journal, change
+Every edit is logged with the field, the old value, the new value and the time. Undo (Ctrl+Z) and Redo (Ctrl+Shift+Z) step through the history, any change can be rolled back to, and a change can be suppressed and replayed. Each run is linked to the exact inputs that made it, and those inputs can be rebuilt from the saved snapshots.
+
+# Credibility record
+module: Trust
+keywords: credibility, record, intended use, acceptability, assumptions, limitations, verification, validation, marking
+Each run has a credibility record: the intended use, acceptability criteria with a pass or fail for each, and a register of assumptions and limitations. Projects can carry a handling marking (distribution statement, export-control warning, CUI) that shows in a banner and is printed on every export.
+
+# Saving, autosave and recovery
+module: Reliability
+keywords: save, autosave, recovery, crash, backup, lock, restore, corrupt, checksum
+Save is explicit: an unsaved marker shows, and the status bar says when changes are not saved. ORION also writes autosave copies on a timer and keeps the last 10 autosaves and 5 saves. If the app closes unexpectedly, the next launch offers to recover the newest copy. Project files and history lines carry a checksum, so a damaged file is detected and a backup is offered. A project can be open in one ORION window at a time.
+
+# Settings, themes and shortcuts
+module: Settings
+keywords: settings, theme, dark, light, shortcut, keyboard, openfoam, wsl2, distribution, palette
+Settings > OpenFOAM chooses the WSL2 distribution and the OpenFOAM version. Settings > General holds the default unit for new projects, the theme (dark, light or follow the system), the autosave interval, the notification sound and the compact toolbar. All settings lists every setting and can be edited as a text file. Keyboard shortcuts can be rebound, and a theme file changes any colour. The command palette (Ctrl+Shift+P) runs any command by name.
+
+# Running without the window
+module: Headless
+keywords: headless, command line, cli, script, sweep, export, orion check, automation
+ORION also runs from the command line with no window, for scripted sweeps and exports. Run orion --help for the list of commands. Results go to standard output in a form scripts can read, messages go to standard error, and the exit code is 0 for success, 1 for a failed run and 2 for a wrong command.

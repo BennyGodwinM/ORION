@@ -1,0 +1,321 @@
+//! UIX-05: the searchable help page. The topics live in `help_topics.txt` (one block per topic:
+//! a `# Title` line, a `module:` line, a `keywords:` line, then the text), one or more for each
+//! module of the workflow, and a search finds the matching topics at once (the whole text is a few
+//! tens of kilobytes, so there is no index to build).
+
+/// The topics file, read at build time so it ships inside the program.
+const TOPICS: &str = include_str!("../help_topics.txt");
+
+/// One help topic.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Topic {
+    pub title: String,
+    /// The part of the application the topic belongs to ("Geometry", "Run Control", ...).
+    pub module: String,
+    /// Words people look for that the text may not say.
+    pub keywords: Vec<String>,
+    /// Paragraphs, in order.
+    pub paragraphs: Vec<String>,
+}
+
+/// Reads a topics file. Returns the first problem as a message naming the line.
+pub fn parse(text: &str) -> Result<Vec<Topic>, String> {
+    let mut topics: Vec<Topic> = Vec::new();
+    let mut current: Option<Topic> = None;
+    let mut paragraph = String::new();
+    let flush = |topic: &mut Option<Topic>, paragraph: &mut String| {
+        if let Some(t) = topic {
+            let p = paragraph.trim();
+            if !p.is_empty() {
+                t.paragraphs.push(p.to_string());
+            }
+        }
+        paragraph.clear();
+    };
+    for (n, line) in text.lines().enumerate() {
+        if let Some(title) = line.strip_prefix("# ") {
+            flush(&mut current, &mut paragraph);
+            if let Some(done) = current.take() {
+                topics.push(done);
+            }
+            current = Some(Topic {
+                title: title.trim().to_string(),
+                module: String::new(),
+                keywords: Vec::new(),
+                paragraphs: Vec::new(),
+            });
+        } else if let Some(t) = current.as_mut() {
+            if let Some(module) = line.strip_prefix("module:") {
+                t.module = module.trim().to_string();
+            } else if let Some(words) = line.strip_prefix("keywords:") {
+                t.keywords = words
+                    .split(',')
+                    .map(|w| w.trim().to_lowercase())
+                    .filter(|w| !w.is_empty())
+                    .collect();
+            } else if line.trim().is_empty() {
+                flush(&mut current, &mut paragraph);
+            } else {
+                if !paragraph.is_empty() {
+                    paragraph.push(' ');
+                }
+                paragraph.push_str(line.trim());
+            }
+        } else if !line.trim().is_empty() {
+            return Err(format!(
+                "line {}: text before the first '# Title' line",
+                n + 1
+            ));
+        }
+    }
+    flush(&mut current, &mut paragraph);
+    if let Some(done) = current.take() {
+        topics.push(done);
+    }
+    for t in &topics {
+        if t.module.is_empty() || t.paragraphs.is_empty() {
+            return Err(format!(
+                "topic '{}' needs a 'module:' line and some text",
+                t.title
+            ));
+        }
+    }
+    Ok(topics)
+}
+
+/// The topics the program ships with.
+pub fn topics() -> &'static [Topic] {
+    static ALL: std::sync::OnceLock<Vec<Topic>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| parse(TOPICS).expect("help_topics.txt is valid (checked by a test)"))
+}
+
+/// The indexes of the topics that match every word of `query`, best first. A word matches in the
+/// title, the module, the keywords or the text; a title match counts most. An empty query matches
+/// every topic, in file order.
+pub fn search(topics: &[Topic], query: &str) -> Vec<usize> {
+    let words: Vec<String> = query.split_whitespace().map(|w| w.to_lowercase()).collect();
+    let mut hits: Vec<(usize, usize)> = Vec::new();
+    for (i, t) in topics.iter().enumerate() {
+        let title = t.title.to_lowercase();
+        let module = t.module.to_lowercase();
+        let text = t.paragraphs.join(" ").to_lowercase();
+        let mut score = 0;
+        let mut all = true;
+        for w in &words {
+            let mut s = 0;
+            if title.contains(w.as_str()) {
+                s += 8;
+            }
+            if module.contains(w.as_str()) {
+                s += 4;
+            }
+            if t.keywords.iter().any(|k| k.contains(w.as_str())) {
+                s += 5;
+            }
+            if text.contains(w.as_str()) {
+                s += 1;
+            }
+            if s == 0 {
+                all = false;
+                break;
+            }
+            score += s;
+        }
+        if all {
+            hits.push((i, score));
+        }
+    }
+    // Best score first; file order among equals.
+    hits.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    hits.into_iter().map(|(i, _)| i).collect()
+}
+
+/// The state of the help window.
+#[derive(Default)]
+pub struct HelpWindow {
+    pub open: bool,
+    query: String,
+    selected: usize,
+    focus_search: bool,
+}
+
+/// The window's title and heading.
+pub const HELP_TITLE: &str = "Help";
+
+impl HelpWindow {
+    /// Opens the window with the cursor in the search box.
+    pub fn open(&mut self) {
+        self.open = true;
+        self.focus_search = true;
+    }
+
+    /// Draws the window while it is open. Escape closes it.
+    pub fn show(&mut self, ctx: &egui::Context) {
+        if !self.open {
+            return;
+        }
+        let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        let all = topics();
+        egui::Window::new(HELP_TITLE)
+            .collapsible(false)
+            .default_width(780.0)
+            .show(ctx, |ui| {
+                let label = ui.label("Search help");
+                let field = ui
+                    .add(
+                        egui::TextEdit::singleline(&mut self.query)
+                            .hint_text("A word, such as residual, wrap or undo")
+                            .desired_width(f32::INFINITY),
+                    )
+                    .labelled_by(label.id)
+                    .on_hover_text("Type words to list the matching topics");
+                if std::mem::take(&mut self.focus_search) {
+                    field.request_focus();
+                }
+                let found = search(all, &self.query);
+                if field.changed() {
+                    self.selected = 0;
+                }
+                ui.add_space(4.0);
+                if found.is_empty() {
+                    ui.label(format!(
+                        "No topic matches \"{}\". Try one word, or a name of a screen such as Mesh.",
+                        self.query.trim()
+                    ));
+                }
+                let chosen = found.get(self.selected).copied();
+                ui.horizontal_top(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(250.0);
+                        egui::ScrollArea::vertical()
+                            .id_source("help_topic_list")
+                            .max_height(380.0)
+                            .show(ui, |ui| {
+                                for (row, &i) in found.iter().enumerate() {
+                                    let t = &all[i];
+                                    let r = crate::widgets::selectable::selectable_label(
+                                        ui,
+                                        row == self.selected,
+                                        format!("{}: {}", t.module, t.title),
+                                    )
+                                    .on_hover_text("Show this topic");
+                                    if r.clicked() {
+                                        self.selected = row;
+                                    }
+                                }
+                            });
+                    });
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        if let Some(i) = chosen {
+                            let t = &all[i];
+                            ui.heading(&t.title);
+                            ui.weak(&t.module);
+                            egui::ScrollArea::vertical()
+                                .id_source("help_topic_text")
+                                .max_height(340.0)
+                                .show(ui, |ui| {
+                                    for p in &t.paragraphs {
+                                        ui.add(egui::Label::new(p).wrap());
+                                        ui.add_space(4.0);
+                                    }
+                                });
+                        }
+                    });
+                });
+                ui.separator();
+                if ui
+                    .button("Close")
+                    .on_hover_text("Close the help (Escape)")
+                    .clicked()
+                {
+                    self.open = false;
+                }
+            });
+        if escape {
+            self.open = false;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// UIX-05: the shipped topics file reads, and has a topic for each module of the workflow.
+    #[test]
+    fn test_uix_05_topics_file_has_a_topic_for_each_module() {
+        let all = parse(TOPICS).expect("a valid topics file");
+        assert!(all.len() >= 15, "{} topics", all.len());
+        for module in [
+            "Overview",
+            "Geometry",
+            "Meshing",
+            "Case Setup",
+            "Run Control",
+            "Monitoring",
+            "Post-Processing",
+            "Study",
+            "History",
+            "Trust",
+            "Reliability",
+            "Settings",
+            "Headless",
+        ] {
+            assert!(
+                all.iter().any(|t| t.module == module),
+                "no topic for the module {module}"
+            );
+        }
+        // No two topics share a title.
+        let mut titles: Vec<_> = all.iter().map(|t| t.title.as_str()).collect();
+        titles.sort_unstable();
+        titles.dedup();
+        assert_eq!(titles.len(), all.len());
+    }
+
+    /// UIX-05: ten sample terms each find the right topic first, in under 200 ms each.
+    #[test]
+    fn test_uix_05_ten_sample_terms_find_their_topic_in_under_200_ms() {
+        let all = topics();
+        let cases = [
+            ("watertight", "Repairing and wrapping a surface"),
+            ("snappyHexMesh", "Meshing with snappyHexMesh"),
+            ("checkMesh", "Mesh quality and the gate"),
+            ("atmosphere", "Setting up a case"),
+            ("moment centre", "Forces and moments"),
+            ("resume", "Starting, stopping and resuming a run"),
+            ("residual", "Watching a run"),
+            ("iso-surface", "Looking at results"),
+            ("GCI", "Mesh convergence and GCI"),
+            ("autosave", "Saving, autosave and recovery"),
+        ];
+        for (term, title) in cases {
+            let start = std::time::Instant::now();
+            let found = search(all, term);
+            let took = start.elapsed();
+            assert!(
+                took < std::time::Duration::from_millis(200),
+                "{term}: {took:?}"
+            );
+            let first = found.first().map(|&i| all[i].title.as_str());
+            assert_eq!(first, Some(title), "searching '{term}'");
+        }
+    }
+
+    #[test]
+    fn test_uix_05_search_needs_every_word_and_an_empty_search_lists_everything() {
+        let all = topics();
+        assert_eq!(search(all, "").len(), all.len());
+        assert_eq!(search(all, "   ").len(), all.len());
+        assert!(search(all, "residual zzzunknown").is_empty());
+        assert!(!search(all, "RESIDUAL plot").is_empty());
+    }
+
+    #[test]
+    fn test_uix_05_a_bad_topics_file_names_its_problem() {
+        assert!(parse("text first\n# T\nmodule: M\nbody").is_err());
+        let e = parse("# T\nbody only").unwrap_err();
+        assert!(e.contains("'T'") && e.contains("module"), "{e}");
+    }
+}

@@ -2,6 +2,7 @@
 //! reader interface reads (role, name, state of each control). The scan walks every screen state
 //! of the hover audit and lists each interactive node that has no name.
 
+use super::*;
 use egui::accesskit::{NodeId, Role};
 
 /// The roles of the controls a person operates.
@@ -135,4 +136,46 @@ fn test_uix_17_scan_finds_a_field_without_a_name() {
     let scan = scan_tree(&nodes, root);
     assert_eq!(scan.controls, 2);
     assert_eq!(scan.unnamed.len(), 1, "{:?}", scan.unnamed);
+}
+
+/// UIX-05: F1 opens the help, typing a word lists its topic and shows the topic's text, and
+/// Escape closes it.
+#[test]
+fn test_uix_05_f1_opens_a_help_that_finds_a_topic_by_typing() {
+    let mut app = test_app();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    let out = frame(&ctx, &mut app, vec![]);
+    assert!(!text_list(&out).iter().any(|t| t == "Search help"));
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::F1, egui::Modifiers::NONE)],
+    );
+    frame(&ctx, &mut app, vec![]);
+    let out = frame(&ctx, &mut app, vec![]);
+    assert!(text_list(&out).iter().any(|t| t == "Search help"));
+    // The cursor is already in the search box: type a word.
+    frame(&ctx, &mut app, vec![egui::Event::Text("watertight".into())]);
+    let out = frame(&ctx, &mut app, vec![]);
+    let texts = text_list(&out);
+    assert!(
+        texts
+            .iter()
+            .any(|t| t == "Geometry: Repairing and wrapping a surface"),
+        "{texts:?}"
+    );
+    assert!(
+        texts
+            .iter()
+            .any(|t| t.contains("closed (watertight) surface")),
+        "{texts:?}"
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Escape, egui::Modifiers::NONE)],
+    );
+    let out = frame(&ctx, &mut app, vec![]);
+    assert!(!text_list(&out).iter().any(|t| t == "Search help"));
 }
