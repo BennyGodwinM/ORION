@@ -17,6 +17,29 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MSH-30: an "Apply blade preset" button under Surface refinement gives each surface named like
+  a rotor blade (blade, rotor, propeller, fan, impeller or turbine) levels 4 to 5 and each tip
+  (also named "tip") levels 5 to 6; other surfaces stay as they were. The levels appear per
+  surface in `snappyHexMeshDict`.
+- PHY-33: a warm-start switch for studies (Study matrix section). With it on, each case that
+  shares the study's mesh maps the solution of the nearest completed case (nearest in the
+  parameters, each scaled by its range; ties to the lower case) with `mapFields` before it runs,
+  and starts cold, saying why in its `study_case.json`, when none has completed or the mesh is not
+  shared. On real OpenFOAM v2406 (pitzDaily at inlet speeds 10 to 14 m/s, tutorial tolerances)
+  the five cases took 1426 iterations cold and 319 warm.
+- MIL-10: the Case Setup flow condition calculator names its atmosphere model and offers the
+  MIL-HDBK-310 hot and cold atmospheres (1-percent high and low temperature values, 0 to 80 km)
+  next to the 1976 standard atmosphere. The handbook has no tropical or polar atmosphere, so
+  those two are not offered.
+- MIL-09: the Force Breakdown reports forces and moments in body, stability or wind axes (an
+  Axis system choice with the angle of attack and sideslip); the table names the axis system, the
+  reference area and length and the moment point. A known vector at alpha 10 and beta 5 degrees
+  matches a hand calculation to 1e-9.
+- MSH-26 / MSH-27: the Mesh Workspace's stage settings have a "Rotating zone (MRF)" section: name,
+  origin, axis, radius and extent in the project unit, the rotation rate in rpm or rad/s, and the
+  patches that do not rotate. A bad field is named in text beside it and takes focus when Mesh is
+  clicked. Mesh writes `topoSetDict` and `constant/MRFProperties` (in metres) and runs `topoSet`
+  to make the cell zone; the zone is saved with the project and shown in the change history.
 - MSH-26 / MSH-27 (engine, no screen yet): `meshing::rotor_zone` makes a rotating cell zone from
   an axis, origin, radius and extent (`topoSetDict` with `cylinderToCell` and `setToCellZone`)
   and writes the `constant/MRFProperties` entry with the same origin and axis and omega from rpm

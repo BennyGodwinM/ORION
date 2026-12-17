@@ -507,6 +507,24 @@ impl ForceAxes {
 }
 
 impl ForceBreakdown {
+    /// MIL-09: the breakdown with every row's forces and moments written in `system` for the
+    /// angle of attack and sideslip (degrees).
+    pub fn in_axis_system(
+        &self,
+        system: crate::axis_systems::AxisSystem,
+        alpha_deg: f64,
+        beta_deg: f64,
+    ) -> ForceBreakdown {
+        ForceBreakdown {
+            rows: self
+                .rows
+                .iter()
+                .map(|r| r.in_axis_system(system, alpha_deg, beta_deg))
+                .collect(),
+            ..self.clone()
+        }
+    }
+
     /// PST-08: the breakdown with every row's moments about `centre` and, when given, `axes`
     /// for the axis table (the case's own otherwise).
     pub fn in_frame(&self, centre: [f64; 3], axes: Option<ForceAxes>) -> ForceBreakdown {
@@ -519,6 +537,7 @@ impl ForceBreakdown {
             moment_centre: centre,
             units: self.units,
             axes: axes.or(self.axes),
+            references: self.references,
         }
     }
 }
@@ -705,6 +724,28 @@ pub struct ForceBreakdown {
     pub moment_centre: [f64; 3],
     pub units: ForceUnits,
     pub axes: Option<ForceAxes>,
+    /// MIL-09: the reference area and length the coefficients use, when the case has them.
+    pub references: Option<ForceReferences>,
+}
+
+/// MIL-09: `Aref` and `lRef` of the case's `forceCoeffs1`, SI.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ForceReferences {
+    pub area_m2: f64,
+    pub length_m: f64,
+}
+
+/// MIL-09: the reference area and length from `forceCoeffs1` in `system/controlDict`, or `None`
+/// when it has none (never assumed).
+pub fn read_force_references(case_dir: &Path) -> Option<ForceReferences> {
+    let text = read_control_dict(case_dir).ok()?;
+    let text = crate::poly_mesh::strip_comments(&text);
+    let body = dict_block(&text, FORCE_COEFFS_ENTRY)?;
+    let get = |key| entry_value(body, key).and_then(|v| v.trim().parse::<f64>().ok());
+    Some(ForceReferences {
+        area_m2: get("Aref")?,
+        length_m: get("lRef")?,
+    })
 }
 
 /// TOR-05-vVxfHwY: the Force Breakdown's states once a case has loaded.
@@ -768,6 +809,7 @@ pub fn read_force_breakdown(
             moment_centre: settings.moment_centre,
             units,
             axes: read_force_axes(case_dir),
+            references: read_force_references(case_dir),
         })
     })();
     match result {

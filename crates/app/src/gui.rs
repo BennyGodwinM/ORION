@@ -4370,6 +4370,12 @@ enum BannerAction {
 }
 
 /// REL-10: the button that opens a damaged project's newest backup.
+/// PHY-33: the study's warm-start switch.
+pub const WARM_START_LABEL: &str = "Warm start: begin each case from the nearest completed case";
+const WARM_START_NOTE: &str = "Each case maps the solution of the study case nearest to it in the \
+     parameters (mapFields) instead of starting from the inflow values. Needs the cases to share \
+     one mesh; a case with none completed yet starts cold.";
+
 pub const OPEN_BACKUP_LABEL: &str = "Open the newest backup";
 
 /// The project a refused switch was going to (issue #149).
@@ -4830,6 +4836,11 @@ impl OrionApp {
                 ),
             )
         });
+        // PHY-33: the warm-start option applies to the cases Run study makes next.
+        ui.checkbox(&mut study.set.warm_start, WARM_START_LABEL);
+        if study.set.warm_start {
+            ui.weak(WARM_START_NOTE);
+        }
         study.matrix.render(ui, &study.set);
         if self.study_run.is_some() {
             ui.ctx()
@@ -5377,6 +5388,29 @@ impl OrionApp {
                 if action.run_clicked && !self.run_monitoring.process_unconfirmed() {
                     self.start_solver_run();
                 }
+                // MON-12: Export residuals / force coefficients (CSV or PNG) ask where to save.
+                if let Some((kind, format)) = self.run_monitoring.plot_export.request.take() {
+                    let chosen = match format {
+                        crate::screens::plot_export::PlotFormat::Csv => {
+                            (self.line_csv_dialog)(&format!("{}.csv", kind.name()))
+                        }
+                        crate::screens::plot_export::PlotFormat::Image => {
+                            (self.image_save_dialog)(&format!("{}.png", kind.name()))
+                        }
+                    };
+                    if let Some(path) = chosen {
+                        self.run_monitoring.export_plot_to(
+                            ui.ctx(),
+                            kind,
+                            format,
+                            path,
+                            std::time::Instant::now(),
+                        );
+                    }
+                }
+                self.run_monitoring
+                    .plot_export
+                    .poll_image(ui.ctx(), std::time::Instant::now());
                 self.render_live_field_view(ui, render_state);
                 history_action = Some(self.run_monitoring.render_run_history(ui));
             }
@@ -5628,6 +5662,11 @@ impl OrionApp {
             // Queued cases run one at a time, so one case meshes with all the default cores.
             let pre_solve: run_control::sweep::PreSolve =
                 std::sync::Arc::new(|case_dir, installation, backend, stop| {
+                    // PHY-33: a study case that asks for a warm start maps from the nearest
+                    // completed case first.
+                    if let Some(note) = run_control::warm_start::prepare(case_dir)? {
+                        tracing::info!("{note}");
+                    }
                     crate::cli::headless_mesh(case_dir, installation, backend, 1, stop)
                 });
             // PHY-39 / RUN-13 / RUN-11: queued runs record their inputs in this project's store

@@ -199,7 +199,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-27 | P0  | 5   | G+S  | Fan tutorial, MRFProperties    | In progress |
 | MSH-28 | P1  | 5   | V    | Rotating cylinder, AMI weights | Not started |
 | MSH-29 | P1  | 5   | S    | Two counter-rotating zones     | Not started |
-| MSH-30 | P1  | 5   | G    | Blade surface preset           | Not started |
+| MSH-30 | P1  | 5   | G    | Blade surface preset           | Passing     |
 
 ### 3.6 Automated Mesh Checks (MSH-31 to MSH-36)
 
@@ -273,7 +273,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-30 | P1  | 6   | S    | 6-angle sweep with rotated inflow        | Passing     |
 | PHY-31 | P0  | 6   | I    | 8 cases, limit of 2, one failing case    | In progress |
 | PHY-32 | P0  | 6   | S    | 24-case parametric study                 | In progress |
-| PHY-33 | P1  | 6   | V    | Warm-started sweep                       | Not started |
+| PHY-33 | P1  | 6   | V    | Warm-started sweep                       | In progress |
 | PHY-34 | P1  | 6   | S    | One added alpha value                    | Passing     |
 
 ### 4.4 Change History and Rollback (PHY-35 to PHY-42)
@@ -551,8 +551,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | Not started |
 | MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | In progress |
 | MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Not started |
-| MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Not started |
-| MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | Not started |
+| MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Passing     |
+| MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | In progress |
 | MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | Passing     |
 | MIL-12 | P1  | 6   | U    | Exported study table                               | Not started |
 | MIL-13 | P1  | 9   | A    | Hazard log review                                  | Not started |

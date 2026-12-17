@@ -179,6 +179,8 @@ fn populated_project_state() -> ProjectState {
     use meshing::layer_coverage::LayerCoverage;
     use meshing::refinement_zone::{RefinementZone, ZoneShape};
     let mut state = non_trivial_state();
+    // PHY-33: the study's warm-start switch (not written while off).
+    state.parameters.warm_start = true;
     let mesh = &mut state.mesh;
     let outcome = mesh.last_outcome.as_mut().unwrap();
     outcome.stage_failed = Some(meshing::runner::MeshStage::SnappyHexMesh);
@@ -205,6 +207,16 @@ fn populated_project_state() -> ProjectState {
         inner_distance: 100.0,
         growth_ratio: 5.0,
         count: 3,
+    });
+    // MSH-26 / MSH-27: the rotating zone (rpm; `variant_states` holds the rad/s variant).
+    settings.rotor_zone = Some(meshing::rotor_zone::RotorZone {
+        name: "rotor".to_string(),
+        origin: [0.0, 0.0, 0.5],
+        axis: [0.0, 0.0, 1.0],
+        radius: 0.3,
+        extent: 0.4,
+        rotation: meshing::rotor_zone::Rotation::Rpm(600.0),
+        non_rotating_patches: vec!["shroud".to_string()],
     });
     settings.zones = vec![
         RefinementZone {
@@ -313,6 +325,13 @@ fn variant_states() -> Vec<ProjectState> {
         state.mesh.last_outcome.as_mut().unwrap().failure_cause = Some(cause);
         state
     })
+    .chain(std::iter::once({
+        let mut state = populated_project_state();
+        if let Some(z) = state.mesh.mesh_settings.rotor_zone.as_mut() {
+            z.rotation = meshing::rotor_zone::Rotation::RadPerSecond(62.8);
+        }
+        state
+    }))
     .chain(
         [
             study::StudyMatrix::OneAtATime {

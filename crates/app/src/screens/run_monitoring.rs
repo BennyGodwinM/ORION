@@ -5,6 +5,10 @@
 //! TOR-04-alxx3vv / TOR-04-J9U9MFT / TOR-04-TOXhzlQ / TOR-04-g5MAzhl / TOR-04-62vW5Nx /
 //! TOR-04-5XAwmFI.
 
+use crate::screens::plot_export::{
+    PlotFormat, PlotKind, EXPORT_COEFFS_CSV_LABEL, EXPORT_COEFFS_IMAGE_LABEL,
+    EXPORT_RESIDUALS_CSV_LABEL, EXPORT_RESIDUALS_IMAGE_LABEL,
+};
 use crate::widgets::core_count::CoreCountField;
 use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::skippable::add_enabled_skippable;
@@ -17,7 +21,7 @@ use run_control::session::{RunEvent, RunFailure, RunSession, RunStatus};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use wsl2_bridge::{Backend, BackendError, OpenFoamInstallation};
 
 /// UX Baseline "Progress feedback": the Loading state (WSL start, `decomposePar`, the first
@@ -503,6 +507,9 @@ pub struct RunMonitoring {
     pub divergence_guard_enabled: bool,
     pub divergence_limit_text: String,
     pub divergence_limit_error: Option<String>,
+    /// MON-22: the Courant number above which a warning is raised, and what is wrong with it.
+    pub courant_warning_text: String,
+    pub courant_warning_error: Option<String>,
     /// RUN-11: the run's wall-time limit in minutes as typed (empty: no limit), with the
     /// problem shown next to it when it is not a positive number.
     pub wall_time_text: String,
@@ -570,6 +577,10 @@ pub struct RunMonitoring {
     /// MON-09: the residual plot's series, appended to as samples arrive and drawn decimated,
     /// instead of rebuilt from every sample each frame.
     residual_series: std::cell::RefCell<crate::screens::plot_series::ResidualSeries>,
+    /// MON-12: the plot export buttons' request, plot areas and result.
+    pub plot_export: crate::screens::plot_export::PlotExporter,
+    /// MON-04: whether the residual plot shows initial or final residuals.
+    pub residual_kind: crate::screens::plot_series::ResidualKind,
     /// REL-11: the current run's solver process is in the Run History.
     recorded_process: bool,
     /// RUN-09: the restart option, the time picked for `Selected`, and whether results written
@@ -621,6 +632,8 @@ impl Default for RunMonitoring {
             divergence_guard_enabled: true,
             divergence_limit_text: format!("{}", run_control::divergence::DEFAULT_RESIDUAL_LIMIT),
             divergence_limit_error: None,
+            courant_warning_text: format!("{}", run_control::run_warnings::DEFAULT_COURANT_LIMIT),
+            courant_warning_error: None,
             wall_time_text: String::new(),
             wall_time_error: None,
             memory_cap_text: String::new(),
@@ -653,6 +666,8 @@ impl Default for RunMonitoring {
             value_criteria: Default::default(),
             case_targets: Default::default(),
             residual_series: Default::default(),
+            plot_export: Default::default(),
+            residual_kind: Default::default(),
             recorded_process: false,
             restart_choice: RestartChoice::Latest,
             restart_time: String::new(),
@@ -878,6 +893,7 @@ impl RunMonitoring {
             Ok(mut session) => {
                 session.convergence_criterion = self.convergence_criterion;
                 session.divergence_guard = self.divergence_guard();
+                session.set_courant_warning_limit(self.courant_warning_limit());
                 session.wall_time_limit = self.wall_time_limit();
                 session.memory_limit = self.memory_limit_bytes();
                 if let Some(line) = &restart_line {
@@ -1343,6 +1359,22 @@ impl RunMonitoring {
             if values != run_control::live_panel::LiveValues::default() {
                 ui.label(values.panel_text());
             }
+            // MON-22: the problems found in the run so far.
+            ui.label(egui::RichText::new(RUN_WARNINGS_HEADING).strong());
+            if session.run_warnings().is_empty() {
+                ui.label(NO_RUN_WARNINGS_TEXT);
+            }
+            for warning in session.run_warnings() {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    format!(
+                        "Warning: {} (time {}). {}",
+                        warning.kind.label(),
+                        warning.time,
+                        warning.message
+                    ),
+                );
+            }
             // RUN-18: the time left, from the recent iteration speed, with its accuracy.
             if let Some(text) = self.time_remaining_text(values.time.as_deref()) {
                 ui.label(text);
@@ -1363,6 +1395,74 @@ impl RunMonitoring {
         {
             ui.colored_label(ui.visuals().warn_fg_color, note);
         }
+    }
+
+    /// MON-12: the CSV and image export buttons under a plot. A click only records the request;
+    /// the window asks where to save it (`take_plot_export`).
+    fn render_plot_export_buttons(&mut self, ui: &mut egui::Ui, kind: PlotKind) {
+        let (csv_label, image_label) = match kind {
+            PlotKind::Residuals => (EXPORT_RESIDUALS_CSV_LABEL, EXPORT_RESIDUALS_IMAGE_LABEL),
+            PlotKind::ForceCoefficients => (EXPORT_COEFFS_CSV_LABEL, EXPORT_COEFFS_IMAGE_LABEL),
+        };
+        ui.horizontal(|ui| {
+            if ui.button(csv_label).clicked() {
+                self.plot_export.request = Some((kind, PlotFormat::Csv));
+            }
+            if ui.button(image_label).clicked() {
+                self.plot_export.request = Some((kind, PlotFormat::Image));
+            }
+        });
+    }
+
+    /// MON-12: the CSV text of `kind`'s plot (every stored point) and its row count.
+    pub fn plot_csv(&self, kind: PlotKind) -> (String, usize) {
+        match kind {
+            PlotKind::Residuals => {
+                let fields = self.plotted_residual_fields();
+                crate::screens::plot_export::residuals_csv(
+                    &self.residual_series.borrow(),
+                    &fields,
+                    self.residual_kind,
+                )
+            }
+            PlotKind::ForceCoefficients => {
+                crate::screens::plot_export::force_coeffs_csv(self.force_coeff_samples())
+            }
+        }
+    }
+
+    /// MON-12: finishes an export button's request once `path` is chosen.
+    pub fn export_plot_to(
+        &mut self,
+        ctx: &egui::Context,
+        kind: PlotKind,
+        format: PlotFormat,
+        path: std::path::PathBuf,
+        now: Instant,
+    ) {
+        match format {
+            PlotFormat::Csv => {
+                let (text, rows) = self.plot_csv(kind);
+                self.plot_export.write_csv(kind, &path, &text, rows);
+            }
+            PlotFormat::Image => self.plot_export.begin_image(ctx, kind, path, now),
+        }
+    }
+
+    /// MON-22: how many warnings the current run has raised.
+    pub fn session_warning_count(&self) -> usize {
+        self.session.as_ref().map_or(0, |s| s.run_warnings().len())
+    }
+
+    /// MON-22: the Courant limit a new run warns at: the typed one, or the default while the
+    /// typed one is not valid (the field says so).
+    pub fn courant_warning_limit(&self) -> f64 {
+        self.courant_warning_text
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or(run_control::run_warnings::DEFAULT_COURANT_LIMIT)
     }
 
     /// RUN-13: the guard a new run starts with: `None` when it is off; the typed limit, or the
@@ -2120,6 +2220,23 @@ impl RunMonitoring {
                 }
             }
         });
+        // MON-22: the Courant number the run warns above.
+        ui.horizontal(|ui| {
+            let label = ui.label(COURANT_WARNING_LABEL);
+            let response = ui
+                .add(egui::TextEdit::singleline(&mut self.courant_warning_text).desired_width(60.0))
+                .labelled_by(label.id)
+                .on_hover_text(
+                    "The monitoring view warns when the solver's maximum Courant number goes \
+                     above this value.",
+                );
+            if response.changed() {
+                self.courant_warning_error = courant_warning_problem(&self.courant_warning_text);
+            }
+            if let Some(error) = &self.courant_warning_error {
+                ui.colored_label(ui.visuals().error_fg_color, error);
+            }
+        });
         // RUN-11: the wall-time limit (empty: none).
         ui.horizontal(|ui| {
             let label = ui.label(WALL_TIME_LABEL);
@@ -2330,6 +2447,16 @@ impl RunMonitoring {
         // MON-08: each plotted value's state against the criterion set for it.
         self.render_value_states(ui);
         let plotted = self.plotted_residual_fields();
+        // MON-04: the switch between the initial and the final residual.
+        let mut kind = self.residual_kind;
+        egui::ComboBox::from_label(crate::screens::plot_series::RESIDUAL_KIND_LABEL)
+            .selected_text(kind.label())
+            .show_ui(ui, |ui| {
+                for k in crate::screens::plot_series::ResidualKind::ALL {
+                    crate::widgets::selectable::selectable_value(ui, &mut kind, k, k.label());
+                }
+            });
+        self.residual_kind = kind;
         let series = self.residual_series.borrow();
         // MON-11: drag pans, Ctrl+scroll zooms, double-click or this button resets.
         let reset_residuals = ui
@@ -2343,9 +2470,9 @@ impl RunMonitoring {
         if reset_residuals {
             residual_plot = residual_plot.reset();
         }
-        residual_plot
+        let residual_response = residual_plot
             .height(220.0)
-            .y_axis_label("Residual (log scale)")
+            .y_axis_label(format!("{} (log scale)", kind.label()))
             .x_axis_label("Iteration")
             .y_grid_spacer(|input| {
                 crate::screens::plot_series::log_decade_marks(input.bounds.0, input.bounds.1)
@@ -2355,9 +2482,21 @@ impl RunMonitoring {
             })
             .label_formatter(|name, point| {
                 // MON-11: on a line, the stored residual at that iteration, exactly.
-                match crate::screens::plot_series::nearest_sample(series.full(name), point.x) {
+                match crate::screens::plot_series::nearest_sample(
+                    series.full_kind(kind, name),
+                    point.x,
+                ) {
                     Some(sample) if !name.is_empty() => {
-                        crate::screens::plot_series::exact_cursor_label(name, "Residual", sample)
+                        crate::screens::plot_series::exact_cursor_label(
+                            name,
+                            match kind {
+                                crate::screens::plot_series::ResidualKind::Initial => "Residual",
+                                crate::screens::plot_series::ResidualKind::Final => {
+                                    "Final residual"
+                                }
+                            },
+                            sample,
+                        )
                     }
                     _ => crate::screens::plot_series::residual_cursor_label(name, point.x, point.y),
                 }
@@ -2365,12 +2504,15 @@ impl RunMonitoring {
             .show(ui, |plot_ui| {
                 for field in &plotted {
                     let points = egui_plot::PlotPoints::from(
-                        crate::screens::plot_series::to_log10(series.plotted(field)),
+                        crate::screens::plot_series::to_log10(series.plotted_kind(kind, field)),
                     );
                     plot_ui.line(egui_plot::Line::new(points).name(field));
                 }
             });
         drop(series);
+        self.plot_export
+            .record_rect(PlotKind::Residuals, residual_response.response.rect);
+        self.render_plot_export_buttons(ui, PlotKind::Residuals);
 
         let force_coeffs = self.force_coeff_samples();
         ui.label("Force coefficients");
@@ -2399,7 +2541,7 @@ impl RunMonitoring {
         if reset_coeffs {
             coeffs_plot = coeffs_plot.reset();
         }
-        coeffs_plot
+        let coeffs_response = coeffs_plot
             .height(220.0)
             .y_axis_label("Coefficient")
             .x_axis_label("Iteration")
@@ -2435,6 +2577,15 @@ impl RunMonitoring {
                     plot_ui.line(egui_plot::Line::new(points).name(label));
                 }
             });
+        self.plot_export
+            .record_rect(PlotKind::ForceCoefficients, coeffs_response.response.rect);
+        self.render_plot_export_buttons(ui, PlotKind::ForceCoefficients);
+        if let Some(note) = self.plot_export.note.clone() {
+            match note {
+                Ok(text) => ui.label(text),
+                Err(text) => ui.colored_label(ui.visuals().error_fg_color, text),
+            };
+        }
 
         // RUN-17: the solver log as written in the case folder, with search and filter.
         ui.separator();
@@ -2693,6 +2844,7 @@ impl RunMonitoring {
                 );
                 session.convergence_criterion = self.convergence_criterion;
                 session.divergence_guard = self.divergence_guard();
+                session.set_courant_warning_limit(self.courant_warning_limit());
                 session.wall_time_limit = self.wall_time_limit();
                 session.memory_limit = self.memory_limit_bytes();
                 self.current_run_id = Some(record.id.clone());
@@ -2881,6 +3033,22 @@ enum RowControl {
 /// RUN-13: the divergence guard's controls.
 pub const DIVERGENCE_GUARD_LABEL: &str = "Stop if the run diverges";
 pub const DIVERGENCE_LIMIT_LABEL: &str = "Residual limit";
+/// MON-22: the Courant warning limit's label, the heading over the run's warnings and the text
+/// when there are none.
+pub const COURANT_WARNING_LABEL: &str = "Warn above Courant number";
+pub const RUN_WARNINGS_HEADING: &str = "Run warnings";
+pub const NO_RUN_WARNINGS_TEXT: &str = "No warnings.";
+
+/// MON-22: what is wrong with a typed Courant warning limit; `None` when valid.
+pub fn courant_warning_problem(text: &str) -> Option<String> {
+    match text.trim().parse::<f64>() {
+        Ok(v) if v.is_finite() && v > 0.0 => None,
+        _ => Some(format!(
+            "Enter a positive number such as 1. Until then the limit is {}.",
+            run_control::run_warnings::DEFAULT_COURANT_LIMIT
+        )),
+    }
+}
 
 /// RUN-13: what is wrong with a typed residual limit, with the fix; `None` when it is valid.
 pub fn divergence_limit_problem(text: &str) -> Option<String> {
@@ -4752,6 +4920,7 @@ mod value_state_tests {
                 ResidualSample {
                     iteration: i,
                     fields: [("p".to_string(), p), ("Ux".to_string(), ux)].into(),
+                    ..Default::default()
                 }
             })
             .collect()

@@ -39,9 +39,54 @@ const LAYERS: [(f64, f64); 7] = [
     (71_000.0, -0.002),
 ];
 
+/// MIL-10: the atmosphere model a state belongs to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum AtmosphereModel {
+    /// The 1976 US Standard Atmosphere (ISA up to 32 km).
+    #[default]
+    Standard,
+    /// MIL-HDBK-310 (1997) hot day: the 1-percent high temperature values, 0 to 80 km.
+    Hot,
+    /// MIL-HDBK-310 (1997) cold day: the 1-percent low temperature values, 0 to 80 km.
+    Cold,
+}
+
+impl AtmosphereModel {
+    pub const ALL: [AtmosphereModel; 3] = [
+        AtmosphereModel::Standard,
+        AtmosphereModel::Hot,
+        AtmosphereModel::Cold,
+    ];
+
+    /// The model's name as the calculator shows it.
+    pub fn name(&self) -> &'static str {
+        match self {
+            AtmosphereModel::Standard => "1976 US Standard Atmosphere",
+            AtmosphereModel::Hot => "MIL-HDBK-310 hot atmosphere (1-percent high temperature)",
+            AtmosphereModel::Cold => "MIL-HDBK-310 cold atmosphere (1-percent low temperature)",
+        }
+    }
+
+    /// The short label for a choice list.
+    pub fn label(&self) -> &'static str {
+        match self {
+            AtmosphereModel::Standard => "Standard (1976 US)",
+            AtmosphereModel::Hot => "Hot (MIL-HDBK-310)",
+            AtmosphereModel::Cold => "Cold (MIL-HDBK-310)",
+        }
+    }
+
+    /// The atmosphere of this model at geometric altitude `altitude_m`.
+    pub fn at(&self, altitude_m: f64) -> Result<AtmosphereState, String> {
+        crate::atmosphere_310::non_standard_atmosphere(*self, altitude_m)
+    }
+}
+
 /// The atmosphere's state at one altitude, SI.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AtmosphereState {
+    /// MIL-10: the model the state comes from.
+    pub model: AtmosphereModel,
     pub altitude_m: f64,
     pub temperature_k: f64,
     pub pressure_pa: f64,
@@ -92,6 +137,7 @@ pub fn standard_atmosphere(altitude_m: f64) -> Result<AtmosphereState, String> {
     let rho = p / (R_AIR * t);
     let mu = sutherland_viscosity(t);
     Ok(AtmosphereState {
+        model: AtmosphereModel::Standard,
         altitude_m,
         temperature_k: t,
         pressure_pa: p,
@@ -148,7 +194,24 @@ pub fn flow_condition(
     value: f64,
     reference_length_m: f64,
 ) -> Result<FlowCondition, String> {
-    let atmosphere = standard_atmosphere(altitude_m)?;
+    flow_condition_in(
+        AtmosphereModel::Standard,
+        altitude_m,
+        input,
+        value,
+        reference_length_m,
+    )
+}
+
+/// MIL-10: `flow_condition` in the chosen atmosphere model.
+pub fn flow_condition_in(
+    model: AtmosphereModel,
+    altitude_m: f64,
+    input: SpeedInput,
+    value: f64,
+    reference_length_m: f64,
+) -> Result<FlowCondition, String> {
+    let atmosphere = model.at(altitude_m)?;
     if !(reference_length_m.is_finite() && reference_length_m > 0.0) {
         return Err(
             "Reference length must be a positive number. Enter the chord or body length.".into(),

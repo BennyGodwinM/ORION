@@ -150,6 +150,7 @@ mod tests {
         ResidualSample {
             iteration,
             fields: BTreeMap::from([(field.to_string(), value)]),
+            ..Default::default()
         }
     }
 

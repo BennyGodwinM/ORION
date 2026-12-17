@@ -2843,6 +2843,175 @@ fn test_tor_04_alxx3vv_run_adds_one_residual_point_per_iteration() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MON-22: the monitoring view says "No warnings." while the run is quiet, then lists a
+/// warning naming the problem and the next step once the solver's Courant number goes over the
+/// limit; a limit that is not a number is named next to its field.
+#[test]
+fn test_mon_22_monitoring_view_lists_run_warnings() {
+    use crate::screens::run_monitoring::{
+        COURANT_WARNING_LABEL, NO_RUN_WARNINGS_TEXT, RUN_WARNINGS_HEADING,
+    };
+    let (dir, _, _, mut app, ctx) = s04_app("s04-mon22");
+    let mut quiet = iteration_lines(1, 0.5, 0.6);
+    quiet.push("Courant Number mean: 0.1 max: 0.4".to_string());
+    let mut loud = iteration_lines(2, 0.4, 0.5);
+    loud.push("Courant Number mean: 0.5 max: 3.5".to_string());
+    let backend = StubBackend::new()
+        .with_output_per_poll(vec![quiet, loud])
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON, COURANT_WARNING_LABEL]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_WARNINGS_HEADING]);
+    let warning_line = |output: &egui::FullOutput| {
+        text_list(output)
+            .into_iter()
+            .find(|t| t.starts_with("Warning: "))
+    };
+    // Poll once more for the second batch.
+    let mut output = output;
+    for _ in 0..4 {
+        output = frame(&ctx, &mut app, vec![]);
+        if warning_line(&output).is_some() {
+            break;
+        }
+    }
+    let line = warning_line(&output).expect("a warning is listed");
+    assert!(
+        line.starts_with("Warning: High Courant number (time 2). The Courant number reached 3.5")
+            && line.contains("Reduce the time step"),
+        "{line:?}"
+    );
+    assert!(!text_list(&output).contains(&NO_RUN_WARNINGS_TEXT.to_string()));
+    assert_eq!(app.run_monitoring.session_warning_count(), 1);
+
+    // A limit that is not a number is named, and the default stands.
+    assert_eq!(
+        crate::screens::run_monitoring::courant_warning_problem("abc").as_deref(),
+        Some("Enter a positive number such as 1. Until then the limit is 1.")
+    );
+    app.run_monitoring.courant_warning_text = "abc".to_string();
+    assert_eq!(app.run_monitoring.courant_warning_limit(), 1.0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// MON-12: "Export residuals (CSV)…" writes every plotted point (one row per iteration) and
+/// "Export residual plot (PNG)…" crops the renderer's screenshot to the plot's area.
+#[test]
+fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
+    use crate::screens::plot_export::{EXPORT_RESIDUALS_CSV_LABEL, EXPORT_RESIDUALS_IMAGE_LABEL};
+    let (dir, _, _, mut app, ctx) = s04_app("s04-mon12");
+    let batches: Vec<Vec<String>> = (1..=40)
+        .map(|i| iteration_lines(i, 1.0 / f64::from(i), 0.5 / f64::from(i)))
+        .collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let mut output = frames_until_visible(&ctx, &mut app, &[EXPORT_RESIDUALS_CSV_LABEL]);
+    for _ in 0..60 {
+        if app.run_monitoring.samples().len() >= 39 {
+            break;
+        }
+        output = frame(&ctx, &mut app, vec![]);
+    }
+    let points = app.run_monitoring.samples().len();
+    assert!(points >= 39, "{points}");
+
+    // CSV: a header and one row per iteration, with Ux, Uy and p.
+    let csv_path = dir.join("residuals.csv");
+    let p = csv_path.clone();
+    app.line_csv_dialog = Box::new(move |_| Some(p.clone()));
+    press_and_release(&ctx, &mut app, &output, EXPORT_RESIDUALS_CSV_LABEL);
+    frame(&ctx, &mut app, vec![]);
+    let text = std::fs::read_to_string(&csv_path).expect("the CSV was written");
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[0], "iteration,Ux,Uy,p");
+    assert_eq!(
+        lines.len() - 1,
+        app.run_monitoring
+            .plot_csv(crate::screens::plot_export::PlotKind::Residuals)
+            .1
+    );
+    assert!(lines.len() > 39, "{}", lines.len());
+    assert!(lines[1].starts_with("1,1e0,1e0,5e-1"), "{}", lines[1]);
+
+    // PNG: cropped to the residual plot.
+    let png_path = dir.join("residuals.png");
+    let p = png_path.clone();
+    app.image_save_dialog = Box::new(move |_| Some(p.clone()));
+    let output = frame(&ctx, &mut app, vec![]);
+    press_and_release(&ctx, &mut app, &output, EXPORT_RESIDUALS_IMAGE_LABEL);
+    let shot = std::sync::Arc::new(egui::ColorImage::new(
+        [TALL_WINDOW.x as usize * 2, TALL_WINDOW.y as usize * 2],
+        egui::Color32::from_rgb(10, 20, 30),
+    ));
+    frame_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        vec![egui::Event::Screenshot {
+            viewport_id: egui::ViewportId::ROOT,
+            image: shot,
+        }],
+    );
+    let bytes = std::fs::read(&png_path).expect("the PNG was written");
+    let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    let reader = decoder.read_info().unwrap();
+    assert!(reader.info().width > 100 && reader.info().height > 100);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// MON-04: the residual plot has a "Residual shown" switch between the initial and the final
+/// residual; each equals the solver log's value, which the CSV export shows for the chosen kind.
+#[test]
+fn test_mon_04_residual_plot_switches_between_initial_and_final() {
+    use crate::screens::plot_export::EXPORT_RESIDUALS_CSV_LABEL;
+    use crate::screens::plot_series::{ResidualKind, RESIDUAL_KIND_LABEL};
+    let (dir, _, _, mut app, ctx) = s04_app("s04-mon04");
+    let batches: Vec<Vec<String>> = (1..=12)
+        .map(|i| {
+            vec![
+                format!("Time = {i}"),
+                format!(
+                    "GAMG:  Solving for p, Initial residual = {}, Final residual = {}, No Iterations 3",
+                    0.5 / f64::from(i),
+                    0.004 / f64::from(i)
+                ),
+                format!("ExecutionTime = {i} s  ClockTime = {i} s"),
+            ]
+        })
+        .collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let mut output = frames_until_visible(&ctx, &mut app, &[RESIDUAL_KIND_LABEL]);
+    for _ in 0..40 {
+        if app.run_monitoring.samples().len() >= 11 {
+            break;
+        }
+        output = frame(&ctx, &mut app, vec![]);
+    }
+    assert_eq!(app.run_monitoring.residual_kind, ResidualKind::Initial);
+    let (initial, _) = app
+        .run_monitoring
+        .plot_csv(crate::screens::plot_export::PlotKind::Residuals);
+    app.run_monitoring.residual_kind = ResidualKind::Final;
+    let (finals, rows) = app
+        .run_monitoring
+        .plot_csv(crate::screens::plot_export::PlotKind::Residuals);
+    assert!(rows >= 11);
+    assert_eq!(initial.lines().nth(2), Some("2,2.5e-1"));
+    assert_eq!(finals.lines().nth(2), Some("2,2e-3"));
+    let _ = (output, EXPORT_RESIDUALS_CSV_LABEL);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Item 1: the active run keeps being polled while another tab is showing.
 #[test]
 fn test_active_run_is_polled_while_another_tab_shows() {
@@ -5619,6 +5788,72 @@ fn test_pst_08_choose_moment_centre_and_axes_in_force_breakdown() {
     let back = moment_centre_caption(case.moment_centre);
     settled_with(&ctx, &mut app, TALL_WINDOW, &[back.as_str()]);
     assert!(app.post_processing.force_frame.chosen.is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// MIL-09 — Given the converged "wing"/"fuselage" run, When the user picks Wind axes with alpha 10
+/// and beta 5 degrees and clicks "Apply centre and axes", Then the table names the axis system,
+/// the reference area and length, and shows the Total force turned into wind axes (hand
+/// calculation of x_w = x_s cos b + y_s sin b with x_s = x cos a + z sin a); an angle out of range
+/// is refused with its fix next to the inputs.
+#[test]
+fn test_mil_09_choose_axis_system_in_force_breakdown() {
+    use crate::screens::post_processing::{
+        axis_system_caption, format_significant, FORCE_FRAME_APPLY_LABEL,
+    };
+    use post_processing::axis_systems::AxisSystem;
+    use post_processing::forces_reader::ForceBreakdownState;
+    let (dir, _case_dir, mut app, ctx) =
+        s05_force_case("mil09", ForcesLayout::Nested, ForcesLayout::Flat);
+    let output = open_force_breakdown(&ctx, &mut app, &[FORCE_FRAME_APPLY_LABEL]);
+    let Some(ForceBreakdownState::Ready(case)) = app.post_processing.forces.clone() else {
+        panic!("force breakdown not ready");
+    };
+    let body = axis_system_caption((AxisSystem::Body, 0.0, 0.0), case.references);
+    assert!(painted(&output, &body), "body axes are named by default");
+
+    let frame = &mut app.post_processing.force_frame;
+    frame.system = AxisSystem::Wind;
+    frame.alpha = "10".into();
+    frame.beta = "5".into();
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[FORCE_FRAME_APPLY_LABEL]);
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        FORCE_FRAME_APPLY_LABEL,
+    );
+    let caption = axis_system_caption((AxisSystem::Wind, 10.0, 5.0), case.references);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[caption.as_str()]);
+    assert!(caption.contains("wind axes") && caption.contains("alpha = 10 deg"));
+    let total = case.rows.last().unwrap();
+    let f = total.force.total();
+    let (a, b) = (10f64.to_radians(), 5f64.to_radians());
+    let x_s = f[0] * a.cos() + f[2] * a.sin();
+    let x_w = x_s * b.cos() + f[1] * b.sin();
+    assert!(
+        painted(&output, &format_significant(x_w)),
+        "wind x force {x_w} not painted"
+    );
+
+    app.post_processing.force_frame.alpha = "200".into();
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &output,
+        FORCE_FRAME_APPLY_LABEL,
+    );
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[FORCE_FRAME_APPLY_LABEL]);
+    let error = app
+        .post_processing
+        .force_frame
+        .error
+        .clone()
+        .expect("refused");
+    assert!(error.contains("between -180 and 180"), "{error}");
+    assert!(painted(&output, &error));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

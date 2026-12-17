@@ -215,6 +215,8 @@ pub struct RunSession {
     /// S-04.
     pub archive_note: Option<String>,
     accumulator: ResidualAccumulator,
+    /// MON-22: the problems found in the log as it streams in.
+    warnings: crate::run_warnings::WarningTracker,
     samples: Vec<ResidualSample>,
     force_coeff_samples: Vec<ForceCoeffSample>,
     force_coeffs_tail: ForceCoeffsTail,
@@ -1324,6 +1326,7 @@ impl RunSession {
             recovering_times: Vec::new(),
             archive_note: None,
             accumulator: ResidualAccumulator::default(),
+            warnings: crate::run_warnings::WarningTracker::default(),
             samples: Vec::new(),
             force_coeff_samples: Vec::new(),
             force_coeffs_tail: ForceCoeffsTail::default(),
@@ -1466,6 +1469,7 @@ impl RunSession {
             self.log_text.push('\n');
         }
         let finished = self.accumulator.feed(&lines);
+        self.observe_warnings(&lines, &finished);
         self.check_residual_format();
         self.add_samples(finished);
         self.poll_force_coeffs();
@@ -1866,6 +1870,7 @@ impl RunSession {
             self.log_text.push('\n');
         }
         let finished = self.accumulator.feed(&lines);
+        self.observe_warnings(&lines, &finished);
         self.check_residual_format();
         progressed |= !finished.is_empty();
         let diverging = self.check_divergence(&finished);
@@ -2441,6 +2446,25 @@ impl RunSession {
     /// a run that was not resumed.
     pub fn earlier_log(&self) -> std::sync::Arc<str> {
         std::sync::Arc::clone(&self.earlier_log)
+    }
+
+    fn observe_warnings(&mut self, lines: &[String], finished: &[ResidualSample]) {
+        self.warnings.feed_lines(lines);
+        for sample in finished {
+            self.warnings.observe_sample(sample);
+        }
+    }
+
+    /// MON-22: the problems found in this run so far (residual growth, a high Courant number,
+    /// negative values), oldest first.
+    pub fn run_warnings(&self) -> &[crate::run_warnings::RunWarning] {
+        self.warnings.warnings()
+    }
+
+    /// MON-22: sets the Courant number above which a warning is raised (default 1); call before
+    /// the solver's output is polled.
+    pub fn set_courant_warning_limit(&mut self, limit: f64) {
+        self.warnings = crate::run_warnings::WarningTracker::new(limit);
     }
 
     /// Records finished residual samples; after a resume (REL-15) only those past the
@@ -3471,6 +3495,7 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         let sample = |iteration: u32| ResidualSample {
             iteration,
             fields: [("p".to_string(), 1.0 / f64::from(iteration))].into(),
+            ..Default::default()
         };
         let coeff = |iteration: u32| ForceCoeffSample {
             iteration,
@@ -4763,6 +4788,67 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         assert_eq!(latest.as_deref(), Some("200"), "the run continues from 200");
         // A whole latest time is left alone.
         assert!(set_aside_incomplete_times(&dir).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MON-22: three injected problems (residual growth, a high Courant number, a negative
+    /// bounded field) each raise a warning in the session within ten iterations of starting.
+    #[test]
+    fn test_mon_22_injected_problems_raise_warnings_within_ten_iterations() {
+        let dir = converging_case("mon-22-warnings");
+        let step = |i: u32, p: f64, courant: f64, bounding: Option<&str>| {
+            let mut lines = vec![
+                format!("Time = {i}"),
+                format!("Courant Number mean: 0.1 max: {courant}"),
+                format!(
+                    "smoothSolver:  Solving for p, Initial residual = {p}, Final residual = 1e-6, No Iterations 2"
+                ),
+            ];
+            if let Some(b) = bounding {
+                lines.push(b.to_string());
+            }
+            lines.push("ExecutionTime = 1 s  ClockTime = 1 s".to_string());
+            lines
+        };
+        // Quiet through iteration 10; from 11 the residual grows 1.6x per iteration, the Courant
+        // number jumps to 3 and k goes negative.
+        let mut script = Vec::new();
+        for i in 1..=10 {
+            script.push(step(i, 1e-2, 0.4, None));
+        }
+        let mut p = 1e-2;
+        for i in 11..=20 {
+            p *= 1.6;
+            script.push(step(
+                i,
+                p,
+                3.0,
+                Some("bounding k, min: -0.002 max: 2 average: 0.1"),
+            ));
+        }
+        let backend = StubBackend::new()
+            .with_output_per_poll(script)
+            .with_keeps_running();
+        let mut session =
+            RunSession::start(&v2406(), &dir, Box::new(backend), 1).expect("should start");
+        let mut first = std::collections::BTreeMap::new();
+        let began = std::time::Instant::now();
+        while began.elapsed() < std::time::Duration::from_secs(5) && first.len() < 3 {
+            session.poll();
+            let iteration = session.samples().last().map_or(0, |s| s.iteration);
+            for w in session.run_warnings() {
+                first.entry(w.kind.label()).or_insert(iteration);
+            }
+        }
+        for kind in ["Residual growth", "High Courant number", "Negative values"] {
+            let at = *first
+                .get(kind)
+                .unwrap_or_else(|| panic!("{kind}: {first:?}"));
+            assert!(at <= 20, "{kind} raised at iteration {at}");
+        }
+        let warnings = session.run_warnings();
+        assert_eq!(warnings.len(), 3, "{warnings:?}");
+        assert!(warnings.iter().any(|w| w.field == "k"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
