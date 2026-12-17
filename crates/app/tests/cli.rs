@@ -1571,7 +1571,6 @@ fn test_export_loads_writes_face_and_section_csv_that_add_up() {
                 .next()
                 .unwrap()
                 .split(',')
-                .skip(0)
                 .collect::<Vec<_>>()
                 .join(","),
             header
