@@ -17,6 +17,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- UIX-28: Ctrl+Shift+P opens a command palette. Typing part of a command's name lists the
+  matching commands, best match first (name, workflow group, shortcut); Up/Down and Enter, or a
+  click, runs one; Escape closes it and returns focus. A command that cannot run now (Stop with
+  no solver running) stays listed, says "not available now" and gives the reason when chosen.
+  It lists 24 commands (File, Geometry, Mesh, Run, Results, View, Help and the six workflow
+  tabs); a search for each by its exact name puts it in the first 3 results. The target is 50
+  menu commands, so UIX-28 stays in progress.
 - FAA-02: the Study results section has a "Validation ranges" part. Record the Mach number,
   Reynolds number, angle of attack, sideslip and configuration each validation comparison covers
   (type them, or fill them from the loaded measured data's columns); the ranges are saved in

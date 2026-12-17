@@ -304,6 +304,11 @@ fn build_native_menu_unlocked() -> NativeMenu {
 /// Desktop conventions: Ctrl+O opens a project. `muda` only displays the accelerator — winit's
 /// message loop does not translate menu accelerators — so the shortcut itself is read from
 /// egui's input, the same way Ctrl+Z is.
+/// UIX-28: Ctrl+Shift+P opens the command palette.
+fn palette_shortcut_pressed(input: &egui::InputState) -> bool {
+    input.key_pressed(egui::Key::P) && input.modifiers.command && input.modifiers.shift
+}
+
 fn open_project_shortcut_pressed(input: &egui::InputState) -> bool {
     input.key_pressed(egui::Key::O) && input.modifiers.command && !input.modifiers.shift
 }
@@ -845,6 +850,8 @@ struct OrionApp {
     collapsed_tree_groups: std::collections::BTreeSet<String>,
     /// UIX-32: icons only in the workflow bar.
     compact_toolbar: bool,
+    /// UIX-28: the command palette (Ctrl+Shift+P).
+    palette: crate::command_palette::PaletteState,
     /// TOR-01-vMMxqON: the window's live placement, read from the real window each frame once
     /// the saved one has been restored — `save()` persists this, not placeholders.
     window: Option<window_placement::Placement>,
@@ -1375,6 +1382,7 @@ impl OrionApp {
             named_layouts: persisted.named_layouts.clone(),
             collapsed_tree_groups: persisted.collapsed_tree_groups.iter().cloned().collect(),
             compact_toolbar: persisted.compact_toolbar,
+            palette: Default::default(),
             layouts_window: layouts::LayoutsWindow::default(),
             window: persisted.window,
             hwnd: None,
@@ -3359,6 +3367,7 @@ impl OrionApp {
             || self.history_trust.modal_open()
             || self.history_trust.convergence.modal_open()
             || self.history_job.is_some()
+            || self.palette.open
     }
 
     /// TOR-01-x9cOO3y / BAS-02: the page title, with the Windows unsaved marker (a leading `*`)
@@ -3435,6 +3444,9 @@ impl OrionApp {
             ctx.request_repaint();
         }
 
+        if !modal_open && ctx.input(palette_shortcut_pressed) {
+            self.palette.open(ctx);
+        }
         if !modal_open {
             let (undo, redo, open, export, run, stop, (save, save_as)) = ctx.input(|i| {
                 let z = i.key_pressed(egui::Key::Z) && i.modifiers.command;
@@ -3844,6 +3856,16 @@ impl OrionApp {
         self.geometry.render_recover_modal(ctx);
         if let Some(choice) = self.geometry.recover_result.take() {
             self.handle_recover_result(choice);
+        }
+
+        // UIX-28: the command palette, over whichever tab is active.
+        if self.palette.open {
+            let mut palette = std::mem::take(&mut self.palette);
+            let chosen = palette.ui(ctx, &|id| self.palette_unavailable(id));
+            self.palette = palette;
+            if let Some(id) = chosen {
+                self.run_palette_command(id, ctx);
+            }
         }
 
         if self.show_about {
@@ -7390,6 +7412,77 @@ impl OrionApp {
             job.cancel();
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    }
+
+    /// UIX-28: why a palette command cannot run now, or `None` when it can.
+    fn palette_unavailable(&self, id: crate::command_palette::CommandId) -> Option<&'static str> {
+        use crate::command_palette::CommandId as C;
+        let imported = self.geometry.imported_mesh.is_some();
+        match id {
+            C::GoToTab(tab) if !self.tab_enabled(tab) => Some(match tab {
+                2 => "Case Setup opens once the mesh passes its checks.",
+                _ => "Run & Monitor opens once the case is set up.",
+            }),
+            C::Run if !self.tab_enabled(3) => Some("Set up the case first."),
+            C::Run if self.run_monitoring.is_running() => Some("A solver is already running."),
+            C::Stop if !self.run_monitoring.is_running() => Some("No solver is running."),
+            C::AddRefinementBox if !imported => Some("Import a geometry first."),
+            C::RepairOpenEdges
+                if !(imported
+                    && self.geometry.watertight_loop_count > 0
+                    && self.geometry.pending_repair.is_none()) =>
+            {
+                Some("The geometry has no open edges to repair.")
+            }
+            C::OpenMeshLog if self.mesh.last_outcome.is_none() => {
+                Some("No mesh has been made yet.")
+            }
+            C::ExportCase if !self.mesh.case_dir.join("system/controlDict").is_file() => {
+                Some("Write the case first.")
+            }
+            C::ExportReport
+                if self.post_processing.state
+                    != crate::screens::post_processing::ScreenState::Populated =>
+            {
+                Some("Open a result in Post-Processing first.")
+            }
+            _ => None,
+        }
+    }
+
+    /// UIX-28: carries out a palette command (`palette_unavailable` said it can run).
+    fn run_palette_command(&mut self, id: crate::command_palette::CommandId, ctx: &egui::Context) {
+        use crate::command_palette::CommandId as C;
+        use crate::screens::project_tree::TreeCommand;
+        match id {
+            C::OpenProject => self.open_existing_project(),
+            C::Save => {
+                self.save_project();
+            }
+            C::SaveAs => self.start_save_as(),
+            C::ExportCase => self.export_case_command(),
+            C::ExportReport => self.export_report_command(),
+            C::Settings => self.openfoam.open_screen(None),
+            C::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            C::GoToTab(tab) => self.run_tree_command(TreeCommand::OpenTab(tab)),
+            C::AddRefinementBox => self.run_tree_command(TreeCommand::AddRefinementBox),
+            C::RepairOpenEdges => self.run_tree_command(TreeCommand::RepairGeometry),
+            C::Mesh => {
+                self.active_tab = 1;
+                self.start_mesh_run();
+            }
+            C::CheckMeshOnly => {
+                self.active_tab = 1;
+                self.start_check_only();
+            }
+            C::OpenMeshLog => self.open_mesh_log(),
+            C::Run => self.run_command(),
+            C::Stop => self.stop_command(),
+            C::ResetLayout => self.dock_state = default_dock_layout(),
+            C::Layouts => self.layouts_window.open(),
+            C::CompactToolbar => self.compact_toolbar = !self.compact_toolbar,
+            C::About => self.show_about = true,
+        }
     }
 
     /// Handles one click on a custom native-menu item that `MenuRouter` queued (Quit never is:

@@ -17023,6 +17023,115 @@ fn test_uix_32_workflow_tab_shortcuts() {
     }
 }
 
+/// UIX-28: Ctrl+Shift+P opens the command palette; typing a command's name and pressing Enter
+/// runs it; a command that cannot run now says why and leaves the palette open; Escape closes it
+/// and gives focus back.
+#[test]
+fn test_uix_28_palette_opens_with_one_shortcut_and_runs_a_command_by_name() {
+    let mut app = test_app();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    app.active_tab = 1;
+    let shift_command = egui::Modifiers {
+        command: true,
+        ctrl: true,
+        shift: true,
+        ..Default::default()
+    };
+    let started = std::time::Instant::now();
+    step_with(
+        &mut app,
+        &ctx,
+        shift_command,
+        vec![key(egui::Key::P, shift_command)],
+    );
+    assert!(app.palette.open, "Ctrl+Shift+P did not open the palette");
+    assert!(started.elapsed() < std::time::Duration::from_millis(500));
+    let shown = text_list(&frame(&ctx, &mut app, vec![]));
+    assert!(shown.iter().any(|t| t == "Command palette"), "{shown:?}");
+
+    // Typing "geometry" and Enter goes to Geometry; the palette closes.
+    frame(
+        &ctx,
+        &mut app,
+        vec![egui::Event::Text("go to geometry".into())],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Enter, egui::Modifiers::NONE)],
+    );
+    assert_eq!(app.active_tab, 0);
+    assert!(!app.palette.open);
+
+    // Stop with no solver running: refused, with the reason, palette still open.
+    step_with(
+        &mut app,
+        &ctx,
+        shift_command,
+        vec![key(egui::Key::P, shift_command)],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![egui::Event::Text("stop solver".into())],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Enter, egui::Modifiers::NONE)],
+    );
+    let shown = text_list(&frame(&ctx, &mut app, vec![]));
+    assert!(app.palette.open);
+    assert!(
+        shown.iter().any(|t| t == "No solver is running."),
+        "{shown:?}"
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Escape, egui::Modifiers::NONE)],
+    );
+    assert!(!app.palette.open);
+
+    // View commands: Compact Toolbar toggles, About opens.
+    let before = app.compact_toolbar;
+    step_with(
+        &mut app,
+        &ctx,
+        shift_command,
+        vec![key(egui::Key::P, shift_command)],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![egui::Event::Text("compact toolbar".into())],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Enter, egui::Modifiers::NONE)],
+    );
+    assert_eq!(app.compact_toolbar, !before);
+    step_with(
+        &mut app,
+        &ctx,
+        shift_command,
+        vec![key(egui::Key::P, shift_command)],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![egui::Event::Text("about orion".into())],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Enter, egui::Modifiers::NONE)],
+    );
+    assert!(app.show_about);
+}
+
 /// UIX-31: every icon is drawn with the one stroke width.
 #[test]
 fn test_uix_31_icons_use_one_stroke_width() {
