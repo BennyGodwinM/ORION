@@ -312,18 +312,40 @@ pub fn compute_derived_fields(
     });
     let resolved = resolved_axes(poly_mesh);
     // One pass over the cells: each velocity gradient gives its vorticity and its Q at once,
-    // so the gradients (72 bytes a cell) are never held for the whole mesh (PST-16).
+    // so the gradients (72 bytes a cell) are never held for the whole mesh (PST-16). The cells
+    // are split over the cores; the first failing cell in cell order is the one reported.
     let (vorticity, q_criterion) = match &u {
         Err(e) => (Err(e.clone()), Err(e.clone())),
         Ok(u) => {
+            let parts = std::thread::available_parallelism().map_or(1, usize::from);
+            let chunk = n.div_ceil(parts).max(1);
+            let results: Vec<_> = std::thread::scope(|scope| {
+                let handles: Vec<_> = (0..n)
+                    .step_by(chunk)
+                    .map(|start| {
+                        scope.spawn(move || {
+                            let end = (start + chunk).min(n);
+                            let mut vorticity = Vec::with_capacity(end - start);
+                            let mut q = Vec::with_capacity(end - start);
+                            for cell in start..end {
+                                let j = velocity_jacobian(cell, poly_mesh, resolved, u)?;
+                                vorticity.push(vorticity_magnitude(j));
+                                q.push(q_criterion(j));
+                            }
+                            Ok::<_, GradientError>((vorticity, q))
+                        })
+                    })
+                    .collect();
+                handles.into_iter().map(|h| h.join()).collect()
+            });
             let mut vorticity = Vec::with_capacity(n);
             let mut q = Vec::with_capacity(n);
             let mut failed = None;
-            for cell in 0..n {
-                match velocity_jacobian(cell, poly_mesh, resolved, u) {
-                    Ok(j) => {
-                        vorticity.push(vorticity_magnitude(j));
-                        q.push(q_criterion(j));
+            for part in results {
+                match part.unwrap_or_else(|p| std::panic::resume_unwind(p)) {
+                    Ok((v, qs)) => {
+                        vorticity.extend(v);
+                        q.extend(qs);
                     }
                     Err(e) => {
                         failed = Some(format!(

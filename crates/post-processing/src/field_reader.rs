@@ -769,6 +769,7 @@ fn read_other_fields(time_dir: &Path, result: &mut ResultFields) {
 /// written. `k`/`epsilon` are read when present.
 pub fn read_result_fields(time_dir: &Path) -> Result<ResultFields, PostProcessingError> {
     let mut result = ResultFields::default();
+    let mut present: Vec<(&str, PathBuf)> = Vec::new();
     for name in REQUIRED_FIELDS.iter().chain(OPTIONAL_FIELDS.iter()) {
         let path = time_dir.join(name);
         if !path.exists() {
@@ -785,7 +786,19 @@ pub fn read_result_fields(time_dir: &Path) -> Result<ResultFields, PostProcessin
             }
             continue;
         }
-        let (data, dimensions) = read_field_file(&path)?;
+        present.push((name, path));
+    }
+    // PST-16: the files are read side by side; the first failure in listing order is the one
+    // reported, as when they were read one after another.
+    let read: Vec<_> = std::thread::scope(|scope| {
+        let handles: Vec<_> = present
+            .iter()
+            .map(|(_, path)| scope.spawn(|| read_field_file(path)))
+            .collect();
+        handles.into_iter().map(|h| h.join()).collect()
+    });
+    for ((name, _), outcome) in present.iter().zip(read) {
+        let (data, dimensions) = outcome.unwrap_or_else(|p| std::panic::resume_unwind(p))?;
         result.fields.insert(name.to_string(), data);
         let unit = dimensions
             .map(unit_label)
