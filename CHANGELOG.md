@@ -10,6 +10,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-37 (In progress): `orion flow-balance <case> --density D [--from P --to Q]`
+  (`post_processing::flow_balance`) prints the mass flow of each inlet and outlet patch, the mass flow
+  balance error, and the static and total pressure drop and loss coefficient between two patches. The
+  pipe template now also writes the `surfaceAverage_inlet/outlet` function objects it reads. On real
+  OpenFOAM v2406 the balance error of the pipe cases is 0.000 percent and the laminar pipe's static
+  pressure drop is within 0.15 percent of `f L / D` plus the 1.28 dynamic heads of the entrance
+  (opt-in test `real_adv_37_pipe_balances_mass_and_gives_the_pressure_drop`). The 90 degree bend
+  check against a handbook value is not done (`docs/pipe-flow.md`).
 - MSH-13 (Passing) on real OpenFOAM v2406: a turbulent flat plate (Re 1e6, kOmegaSST) meshed with
   the first-layer height from the y-plus calculator for y+ 1 solves to y+ 0.96 at the trailing
   edge and 1.03 over the plate (from the solver's wall shear stress, `u_tau h / nu`), both

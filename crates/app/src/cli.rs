@@ -467,6 +467,24 @@ pub enum Command {
         #[arg(long, value_name = "N", requires = "power_law_consistency")]
         power_law_index: Option<f64>,
     },
+    /// ADV-37: read a solved case and print the mass flow of each inlet and outlet patch, the
+    /// mass flow balance error and, with `--from` and `--to`, the static and total pressure drop
+    /// and the loss coefficient between two patches (needs the `surfaceAverage_<patch>` outputs of
+    /// the run). Exit 0 when printed, 1 when the case cannot give them (stderr names the problem
+    /// and the next action), 2 for an invalid invocation.
+    FlowBalance {
+        /// The solved case folder.
+        case: std::path::PathBuf,
+        /// Fluid density, kg/m3 (for the incompressible solvers' kinematic flux and pressure).
+        #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
+        density: f64,
+        /// The patch the flow enters through, for the pressure drop.
+        #[arg(long, requires = "to")]
+        from: Option<String>,
+        /// The patch the flow leaves through.
+        #[arg(long, requires = "from")]
+        to: Option<String>,
+    },
     /// MIL-08: compute the static stability and control derivatives of a finished study (a
     /// sweep over angle of attack, sideslip or a control deflection) and write them with their
     /// axis systems, sign convention and reference values. Exit 0 when OUT was written, 1 when
@@ -861,6 +879,41 @@ pub fn droplet_case(case: &std::path::Path, conditions: &std::path::Path) -> i32
             EXIT_OPERATIONAL_FAILURE
         }
     }
+}
+
+/// ADV-37: `orion flow-balance` — see `Command::FlowBalance`.
+pub fn flow_balance(
+    case: &std::path::Path,
+    density: f64,
+    from: Option<&str>,
+    to: Option<&str>,
+) -> i32 {
+    use post_processing::flow_balance::{flow_balance, pressure_loss};
+    if !density.is_finite() || density <= 0.0 {
+        eprintln!("Error: --density must be above 0 kg/m3.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let balance = match flow_balance(case, density) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    print!("{}", balance.report());
+    if let (Some(from), Some(to)) = (from, to) {
+        match pressure_loss(case, &balance, from, to, density, true) {
+            Ok(l) => println!(
+                "Pressure drop {} to {}: static {:.6e} Pa, total {:.6e} Pa; bulk velocity {:.6e} m/s; loss coefficient {:.6}",
+                l.from, l.to, l.static_drop_pa, l.total_drop_pa, l.reference_velocity_m_s, l.loss_coefficient
+            ),
+            Err(e) => {
+                eprintln!("Error: {e}");
+                return EXIT_OPERATIONAL_FAILURE;
+            }
+        }
+    }
+    EXIT_SUCCESS
 }
 
 /// ADV-36: `orion pipe-case` — see `Command::PipeCase`.
@@ -2283,6 +2336,19 @@ pub fn parse() -> Cli {
 
 #[cfg(test)]
 mod tests {
+    /// ADV-37: `orion flow-balance` on a folder with no result exits 1 and a bad density exits 2.
+    #[test]
+    fn test_adv_37_flow_balance_command_names_the_problem() {
+        let dir = std::env::temp_dir().join(format!("orion-flow-cli-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(
+            flow_balance(&dir, 1000.0, None, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(flow_balance(&dir, 0.0, None, None), EXIT_INVALID_INVOCATION);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// ADV-36: `orion pipe-case` writes the wedge case for water at Reynolds number 1000 and
     /// refuses a pipe with no diameter (exit 1) and an unknown fluid (exit 2), writing nothing.
     #[test]
