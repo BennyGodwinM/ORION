@@ -10,6 +10,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-32 (In progress) and FAA-11 (In progress): `orion droplet-case <case> --conditions <json>` writes
+  the OpenFOAM droplet tracking files (`case_writer::icing`) from the icing condition (envelope,
+  liquid water content, median volume diameter, temperature, exposure time) and a release window,
+  refuses parcels lighter than one droplet, and records the 5 condition fields with the
+  analytical-ice-shape mark. On real OpenFOAM v2406 a cylinder in inviscid flow gave collection
+  efficiencies within 1.7 to 4.3 percent of the published values at Stokes numbers 0.7, 2 and 5
+  (opt-in test `real_adv_32_cylinder`). No GUI entry yet, no ice shape is grown or exported, and
+  real-water droplet Reynolds numbers (nonlinear drag) have no published reference here
+  (`docs/droplet-tracking.md`).
 - MIL-15 (In progress): `docs/standard-user-install.md` lists where ORION writes (project folders,
   `%APPDATA%\ORION`, `%TEMP%`), and `cargo test -p app --test standard_user` fails when shipped
   source names a location or call that needs administrator rights, asks the system for a base
