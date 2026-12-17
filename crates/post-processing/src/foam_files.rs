@@ -696,7 +696,10 @@ fn open(path: &Path) -> Result<(Vec<u8>, Header), FileProblem> {
 fn read_labels_inner(path: &Path) -> Result<Vec<usize>, FileProblem> {
     let (bytes, header) = open(path)?;
     match header.format {
-        Format::Ascii => parse_label_list(text_of(&bytes)?),
+        Format::Ascii => match crate::compact_mesh::fast_labels(&bytes, header.end) {
+            Some(labels) => Ok(labels.into_iter().map(|l| l as usize).collect()),
+            None => parse_label_list(text_of(&bytes)?),
+        },
         Format::Binary {
             label_bytes,
             big_endian,
@@ -715,15 +718,62 @@ fn read_labels_inner(path: &Path) -> Result<Vec<usize>, FileProblem> {
     }
 }
 
+/// `owner` / `neighbour` held as 32-bit labels (4 bytes a face instead of 8). A label past
+/// 4,294,967,295 is named, never wrapped.
+pub fn read_labels_u32(path: &Path) -> Result<Vec<u32>, FileError> {
+    read_labels_u32_inner(path).map_err(|p| p.for_file(path))
+}
+
+fn too_big() -> FileProblem {
+    FileProblem::new(
+        FileErrorKind::Unsupported,
+        "it holds an index past 4,294,967,295, which ORION does not read",
+    )
+}
+
+fn read_labels_u32_inner(path: &Path) -> Result<Vec<u32>, FileProblem> {
+    let (bytes, header) = open(path)?;
+    match header.format {
+        Format::Ascii => match crate::compact_mesh::fast_labels(&bytes, header.end) {
+            Some(labels) => Ok(labels),
+            None => parse_label_list(text_of(&bytes)?)?
+                .into_iter()
+                .map(|l| u32::try_from(l).map_err(|_| too_big()))
+                .collect(),
+        },
+        Format::Binary {
+            label_bytes,
+            big_endian,
+            ..
+        } => {
+            let mut cursor = Cursor {
+                bytes: &bytes,
+                pos: header.end,
+            };
+            cursor
+                .list(label_bytes)?
+                .chunks_exact(label_bytes)
+                .map(|c| {
+                    decode_label(c, big_endian)
+                        .and_then(|l| u32::try_from(l).map_err(|_| too_big()))
+                })
+                .collect()
+        }
+    }
+}
+
 fn read_points_inner(path: &Path) -> Result<Vec<[f64; 3]>, FileProblem> {
     let (bytes, header) = open(path)?;
     match header.format {
-        Format::Ascii => crate::poly_mesh::parse_points(text_of(&bytes)?).map_err(|_| {
-            FileProblem::new(
-                FileErrorKind::Incomplete,
-                "its points list is incomplete or unreadable",
-            )
-        }),
+        Format::Ascii => match crate::compact_mesh::fast_points(&bytes, header.end) {
+            Some(points) => Ok(points),
+            None => crate::poly_mesh::parse_points(text_of(&bytes)?).map_err(|_| {
+                FileProblem::new(
+                    FileErrorKind::Incomplete,
+                    "its points list is incomplete or unreadable",
+                )
+            }),
+        },
         Format::Binary {
             scalar_bytes,
             big_endian,
@@ -748,14 +798,31 @@ fn read_points_inner(path: &Path) -> Result<Vec<[f64; 3]>, FileProblem> {
 }
 
 fn read_faces_inner(path: &Path) -> Result<Vec<Vec<usize>>, FileProblem> {
+    read_faces_compact_inner(path).map(|faces| faces.to_vecs())
+}
+
+/// `faces` held as one offsets array and one 32-bit label array (`CompactFaces`), about a
+/// third of the memory of a `Vec` per face.
+pub fn read_faces_compact(path: &Path) -> Result<crate::compact_mesh::CompactFaces, FileError> {
+    read_faces_compact_inner(path).map_err(|p| p.for_file(path))
+}
+
+fn read_faces_compact_inner(path: &Path) -> Result<crate::compact_mesh::CompactFaces, FileProblem> {
+    use crate::compact_mesh::CompactFaces;
     let (bytes, header) = open(path)?;
     match header.format {
-        Format::Ascii => crate::poly_mesh::parse_faces(text_of(&bytes)?).map_err(|_| {
-            FileProblem::new(
-                FileErrorKind::Incomplete,
-                "its faces list is incomplete or unreadable",
-            )
-        }),
+        Format::Ascii => match crate::compact_mesh::fast_faces(&bytes, header.end) {
+            Some(faces) => Ok(faces),
+            None => {
+                let faces = crate::poly_mesh::parse_faces(text_of(&bytes)?).map_err(|_| {
+                    FileProblem::new(
+                        FileErrorKind::Incomplete,
+                        "its faces list is incomplete or unreadable",
+                    )
+                })?;
+                CompactFaces::from_vecs(&faces).ok_or_else(too_big)
+            }
+        },
         Format::Binary {
             label_bytes,
             big_endian,
@@ -775,33 +842,28 @@ fn read_faces_inner(path: &Path) -> Result<Vec<Vec<usize>>, FileProblem> {
                 bytes: &bytes,
                 pos: header.end,
             };
-            let to_labels = |data: &[u8]| -> Result<Vec<usize>, FileProblem> {
-                data.chunks_exact(label_bytes)
-                    .map(|c| decode_label(c, big_endian))
-                    .collect()
-            };
-            let offsets = to_labels(cursor.list(label_bytes)?)?;
-            let labels = to_labels(cursor.list(label_bytes)?)?;
+            let offsets: Vec<usize> = cursor
+                .list(label_bytes)?
+                .chunks_exact(label_bytes)
+                .map(|c| decode_label(c, big_endian))
+                .collect::<Result<_, _>>()?;
+            let labels: Vec<u32> = cursor
+                .list(label_bytes)?
+                .chunks_exact(label_bytes)
+                .map(|c| {
+                    decode_label(c, big_endian)
+                        .and_then(|l| u32::try_from(l).map_err(|_| too_big()))
+                })
+                .collect::<Result<_, _>>()?;
             if offsets.first() != Some(&0) || offsets.last() != Some(&labels.len()) {
                 return Err(FileProblem::new(
                     FileErrorKind::Damaged,
                     "its face offsets do not match its point list",
                 ));
             }
-            offsets
-                .windows(2)
-                .map(|w| {
-                    labels
-                        .get(w[0]..w[1])
-                        .map(<[usize]>::to_vec)
-                        .ok_or_else(|| {
-                            FileProblem::new(
-                                FileErrorKind::Damaged,
-                                "its face offsets are out of order",
-                            )
-                        })
-                })
-                .collect()
+            CompactFaces::from_compact_parts(&offsets, labels).ok_or_else(|| {
+                FileProblem::new(FileErrorKind::Damaged, "its face offsets are out of order")
+            })
         }
     }
 }

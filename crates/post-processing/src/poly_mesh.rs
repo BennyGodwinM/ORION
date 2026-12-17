@@ -4,6 +4,7 @@
 //! against a real mesh this session — the same disclaimer `meshing::quality_parser` carries for
 //! `checkMesh` output; real-mesh confirmation is the nightly/weekly validation gate's job.
 
+use crate::compact_mesh::{CellAdjacency, CompactFaces, Index};
 use crate::foam_files;
 use crate::PostProcessingError;
 use std::path::Path;
@@ -227,7 +228,7 @@ pub struct PolyMesh {
     /// Cell-adjacency built from `owner`/`neighbour` across internal faces only — the
     /// connectivity the derived gradient-based fields (vorticity, Q-criterion) walk. See this
     /// epic's Key Decisions for the divided-difference gradient this feeds.
-    pub cell_neighbours: Vec<Vec<usize>>,
+    pub cell_neighbours: CellAdjacency,
     /// Keyed by patch name — empty when the case has no `constant/polyMesh/boundary` file, or
     /// no patch declares `type wall;`.
     pub wall_faces: std::collections::BTreeMap<String, Vec<WallFace>>,
@@ -242,23 +243,18 @@ pub struct PolyMesh {
 /// true volume-weighted centroid.
 pub fn compute_cell_centers(
     points: &[[f64; 3]],
-    faces: &[Vec<usize>],
-    owner: &[usize],
-    neighbour: &[usize],
+    faces: &CompactFaces,
+    owner: &[u32],
+    neighbour: &[u32],
 ) -> Vec<[f64; 3]> {
-    let cell_count = owner
-        .iter()
-        .chain(neighbour.iter())
-        .max()
-        .map(|m| m + 1)
-        .unwrap_or(0);
+    let cell_count = cell_count_of(owner, neighbour);
     let mut sums = vec![[0.0_f64; 3]; cell_count];
-    let mut counts = vec![0usize; cell_count];
+    let mut counts = vec![0u32; cell_count];
 
-    let face_center = |face: &[usize]| -> [f64; 3] {
+    let face_center = |face: &[u32]| -> [f64; 3] {
         let mut sum = [0.0_f64; 3];
         for &idx in face {
-            let p = points[idx];
+            let p = points[idx as usize];
             sum[0] += p[0];
             sum[1] += p[1];
             sum[2] += p[2];
@@ -267,7 +263,8 @@ pub fn compute_cell_centers(
         [sum[0] / n, sum[1] / n, sum[2] / n]
     };
 
-    let mut add = |cell: usize, center: [f64; 3]| {
+    let mut add = |cell: u32, center: [f64; 3]| {
+        let cell = cell as usize;
         sums[cell][0] += center[0];
         sums[cell][1] += center[1];
         sums[cell][2] += center[2];
@@ -293,36 +290,35 @@ pub fn compute_cell_centers(
 /// `owner`/`neighbour` restricted to internal faces (the first `neighbour.len()` faces) give
 /// each cell its touching-cell adjacency — the connectivity the divided-difference gradient
 /// (this epic's Key Decisions) walks.
-pub fn compute_cell_neighbours(owner: &[usize], neighbour: &[usize]) -> Vec<Vec<usize>> {
-    let cell_count = owner
+pub fn compute_cell_neighbours(owner: &[u32], neighbour: &[u32]) -> CellAdjacency {
+    CellAdjacency::from_faces(owner, neighbour, cell_count_of(owner, neighbour))
+}
+
+/// One more than the highest cell index `owner` or `neighbour` names.
+fn cell_count_of(owner: &[u32], neighbour: &[u32]) -> usize {
+    owner
         .iter()
         .chain(neighbour.iter())
         .max()
-        .map(|m| m + 1)
-        .unwrap_or(0);
-    let mut adjacency = vec![Vec::new(); cell_count];
-    for (face_idx, &n) in neighbour.iter().enumerate() {
-        let o = owner[face_idx];
-        adjacency[o].push(n);
-        adjacency[n].push(o);
-    }
-    adjacency
+        .map_or(0, |&m| m as usize + 1)
 }
 
 /// An out-of-range vertex index is a malformed `faces`/`points` pair — `Incomplete`, never a
 /// silently partial average (the same error load_poly_mesh's own `validate_mesh_consistency`
 /// already rejects this against before either of these is called; this is strictly belt and
 /// braces, since a caller may one day reach it without going through that validation first).
-pub(crate) fn face_center(
+pub(crate) fn face_center<I: Index>(
     points: &[[f64; 3]],
-    face: &[usize],
+    face: &[I],
 ) -> Result<[f64; 3], PostProcessingError> {
     if face.is_empty() {
         return Err(PostProcessingError::Incomplete);
     }
     let mut sum = [0.0_f64; 3];
     for &idx in face {
-        let p = points.get(idx).ok_or(PostProcessingError::Incomplete)?;
+        let p = points
+            .get(idx.ix())
+            .ok_or(PostProcessingError::Incomplete)?;
         sum[0] += p[0];
         sum[1] += p[1];
         sum[2] += p[2];
@@ -334,9 +330,9 @@ pub(crate) fn face_center(
 /// Newell's method — a robust unit normal for a planar polygon face, used only for its
 /// direction (orientation is not otherwise significant to the wall-shear magnitude this feeds).
 /// An out-of-range vertex index is `Incomplete`, for the same reason as `face_center`.
-pub(crate) fn face_normal(
+pub(crate) fn face_normal<I: Index>(
     points: &[[f64; 3]],
-    face: &[usize],
+    face: &[I],
 ) -> Result<[f64; 3], PostProcessingError> {
     let n = newell_vector(points, face)?;
     let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
@@ -349,22 +345,30 @@ pub(crate) fn face_normal(
 
 /// PST-04: a polygon's area, m² — half the length of its Newell vector (exact for a planar
 /// face).
-pub(crate) fn face_area(points: &[[f64; 3]], face: &[usize]) -> Result<f64, PostProcessingError> {
+pub(crate) fn face_area<I: Index>(
+    points: &[[f64; 3]],
+    face: &[I],
+) -> Result<f64, PostProcessingError> {
     let n = newell_vector(points, face)?;
     Ok(0.5 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt())
 }
 
 /// Newell's sum over a polygon's edges: normal to the face, twice its area long.
-fn newell_vector(points: &[[f64; 3]], face: &[usize]) -> Result<[f64; 3], PostProcessingError> {
+fn newell_vector<I: Index>(
+    points: &[[f64; 3]],
+    face: &[I],
+) -> Result<[f64; 3], PostProcessingError> {
     if face.is_empty() {
         return Err(PostProcessingError::Incomplete);
     }
     let mut n = [0.0_f64; 3];
     let m = face.len();
     for i in 0..m {
-        let p0 = points.get(face[i]).ok_or(PostProcessingError::Incomplete)?;
+        let p0 = points
+            .get(face[i].ix())
+            .ok_or(PostProcessingError::Incomplete)?;
         let p1 = points
-            .get(face[(i + 1) % m])
+            .get(face[(i + 1) % m].ix())
             .ok_or(PostProcessingError::Incomplete)?;
         n[0] += (p0[1] - p1[1]) * (p0[2] + p1[2]);
         n[1] += (p0[2] - p1[2]) * (p0[0] + p1[0]);
@@ -435,8 +439,8 @@ pub fn parse_boundary(text: &str) -> Result<Vec<BoundaryPatchDef>, PostProcessin
 /// without going through that validation first.
 pub fn build_wall_faces(
     points: &[[f64; 3]],
-    faces: &[Vec<usize>],
-    owner: &[usize],
+    faces: &CompactFaces,
+    owner: &[u32],
     cell_centers: &[[f64; 3]],
     boundary: &[BoundaryPatchDef],
 ) -> Result<std::collections::BTreeMap<String, Vec<WallFace>>, PostProcessingError> {
@@ -459,6 +463,7 @@ pub fn build_wall_faces(
             .skip(face_range.start)
         {
             let face = faces.get(face_idx).ok_or(PostProcessingError::Incomplete)?;
+            let owner_cell = owner_cell as usize;
             let cc = cell_centers
                 .get(owner_cell)
                 .ok_or(PostProcessingError::Incomplete)?;
@@ -487,9 +492,9 @@ pub fn build_wall_faces(
 /// or partial derived field.
 fn validate_mesh_consistency(
     points: &[[f64; 3]],
-    faces: &[Vec<usize>],
-    owner: &[usize],
-    neighbour: &[usize],
+    faces: &CompactFaces,
+    owner: &[u32],
+    neighbour: &[u32],
 ) -> Result<(), PostProcessingError> {
     if owner.len() != faces.len() {
         return Err(PostProcessingError::Incomplete); // every face needs exactly one owner.
@@ -502,10 +507,10 @@ fn validate_mesh_consistency(
     if points.iter().flatten().any(|c| !c.is_finite()) {
         return Err(PostProcessingError::Incomplete);
     }
-    for face in faces {
+    for face in faces.iter() {
         // A face needs at least 3 points: an empty one (accepted by the binary reader when two
         // offsets are equal) would divide by zero in `compute_cell_centers` and spread NaN.
-        if face.len() < 3 || face.iter().any(|&idx| idx >= points.len()) {
+        if face.len() < 3 || face.iter().any(|&idx| idx as usize >= points.len()) {
             return Err(PostProcessingError::Incomplete);
         }
     }
@@ -515,7 +520,7 @@ fn validate_mesh_consistency(
     if owner
         .iter()
         .chain(neighbour.iter())
-        .any(|&cell| cell >= faces.len())
+        .any(|&cell| cell as usize >= faces.len())
     {
         return Err(PostProcessingError::Incomplete);
     }
@@ -540,10 +545,19 @@ fn validate_boundary_consistency(
 pub fn load_poly_mesh(case_dir: &Path) -> Result<PolyMesh, PostProcessingError> {
     let dir = case_dir.join("constant").join("polyMesh");
     // Issue #153: the format-aware readers (ascii and binary), shared with the meshing crate.
-    let points = foam_files::read_points(&dir.join("points"))?;
-    let faces = foam_files::read_faces(&dir.join("faces"))?;
-    let owner = foam_files::read_labels(&dir.join("owner"))?;
-    let neighbour = foam_files::read_labels(&dir.join("neighbour"))?;
+    // The four files are independent, so they are read side by side (PST-16: the open time).
+    let (points, faces, owner, neighbour) = std::thread::scope(|scope| {
+        let points = scope.spawn(|| foam_files::read_points(&dir.join("points")));
+        let faces = scope.spawn(|| foam_files::read_faces_compact(&dir.join("faces")));
+        let owner = scope.spawn(|| foam_files::read_labels_u32(&dir.join("owner")));
+        let neighbour = foam_files::read_labels_u32(&dir.join("neighbour"));
+        (points.join(), faces.join(), owner.join(), neighbour)
+    });
+    // A panic in a reader is a bug, not a file problem: it is propagated, not reworded.
+    let points = points.unwrap_or_else(|p| std::panic::resume_unwind(p))?;
+    let faces = faces.unwrap_or_else(|p| std::panic::resume_unwind(p))?;
+    let owner = owner.unwrap_or_else(|p| std::panic::resume_unwind(p))?;
+    let neighbour = neighbour?;
     validate_mesh_consistency(&points, &faces, &owner, &neighbour).map_err(|_| {
         foam_files::FileProblem::new(
             foam_files::FileErrorKind::Damaged,
@@ -580,8 +594,8 @@ pub fn load_poly_mesh(case_dir: &Path) -> Result<PolyMesh, PostProcessingError> 
         .zip(owner.iter())
         .skip(neighbour.len())
         .map(|(face, &owner_cell)| BoundaryFace {
-            vertices: face.clone(),
-            owner_cell,
+            vertices: face.iter().map(|&p| p as usize).collect(),
+            owner_cell: owner_cell as usize,
         })
         .collect();
 
@@ -672,7 +686,12 @@ FoamFile
         let owner = vec![0, 0, 1];
         let neighbour = vec![1]; // only face 0 is internal.
 
-        let centers = compute_cell_centers(&points, &faces, &owner, &neighbour);
+        let centers = compute_cell_centers(
+            &points,
+            &CompactFaces::from_small(&faces),
+            &owner,
+            &neighbour,
+        );
         assert_eq!(centers.len(), 2);
         assert_eq!(centers[0], [0.5, 0.5, 0.5]);
         assert_eq!(centers[1], [0.5, 0.5, 1.5]);
@@ -759,7 +778,7 @@ FoamFile
             [0.0, 1.0, 0.0],
         ];
         let faces = vec![vec![0, 1, 2, 3]];
-        let owner = vec![0usize];
+        let owner = vec![0u32];
         let cell_centers = vec![[0.5, 0.5, 0.5]];
         let boundary = vec![
             BoundaryPatchDef {
@@ -775,8 +794,14 @@ FoamFile
                 start_face: 0,
             },
         ];
-        let wall_faces =
-            build_wall_faces(&points, &faces, &owner, &cell_centers, &boundary).unwrap();
+        let wall_faces = build_wall_faces(
+            &points,
+            &CompactFaces::from_small(&faces),
+            &owner,
+            &cell_centers,
+            &boundary,
+        )
+        .unwrap();
         assert!(!wall_faces.contains_key("inlet"));
         let walls = wall_faces.get("walls").unwrap();
         assert_eq!(walls.len(), 1);
@@ -789,7 +814,7 @@ FoamFile
     fn test_face_center_rejects_an_out_of_range_vertex_index() {
         let points = vec![[0.0, 0.0, 0.0]];
         assert_eq!(
-            face_center(&points, &[0, 5]),
+            face_center(&points, &[0usize, 5]),
             Err(PostProcessingError::Incomplete)
         );
     }
@@ -798,7 +823,7 @@ FoamFile
     fn test_face_normal_rejects_an_out_of_range_vertex_index() {
         let points = vec![[0.0, 0.0, 0.0]];
         assert_eq!(
-            face_normal(&points, &[0, 5]),
+            face_normal(&points, &[0usize, 5]),
             Err(PostProcessingError::Incomplete)
         );
     }
@@ -810,7 +835,7 @@ FoamFile
     fn test_build_wall_faces_rejects_a_face_index_past_the_end_of_faces() {
         let points = vec![[0.0, 0.0, 0.0]];
         let faces: Vec<Vec<usize>> = vec![]; // no faces at all.
-        let owner = vec![0usize]; // but `owner` claims one exists.
+        let owner = vec![0u32]; // but `owner` claims one exists.
         let cell_centers = vec![[0.0, 0.0, 0.0]];
         let boundary = vec![BoundaryPatchDef {
             name: "walls".to_string(),
@@ -819,7 +844,13 @@ FoamFile
             start_face: 0,
         }];
         assert_eq!(
-            build_wall_faces(&points, &faces, &owner, &cell_centers, &boundary),
+            build_wall_faces(
+                &points,
+                &CompactFaces::from_small(&faces),
+                &owner,
+                &cell_centers,
+                &boundary
+            ),
             Err(PostProcessingError::Incomplete)
         );
     }
@@ -842,10 +873,15 @@ FoamFile
     fn test_validate_mesh_consistency_rejects_an_owner_count_that_does_not_match_faces() {
         let points = vec![[0.0, 0.0, 0.0]];
         let faces: Vec<Vec<usize>> = vec![vec![0, 0, 0, 0]];
-        let owner: Vec<usize> = vec![]; // one face, but no owner for it.
-        let neighbour: Vec<usize> = vec![];
+        let owner: Vec<u32> = vec![]; // one face, but no owner for it.
+        let neighbour: Vec<u32> = vec![];
         assert_eq!(
-            validate_mesh_consistency(&points, &faces, &owner, &neighbour),
+            validate_mesh_consistency(
+                &points,
+                &CompactFaces::from_small(&faces),
+                &owner,
+                &neighbour
+            ),
             Err(PostProcessingError::Incomplete)
         );
     }
@@ -855,10 +891,15 @@ FoamFile
         let points = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]];
         // Index 5 does not exist in `points` — a malformed or truncated `faces` file.
         let faces: Vec<Vec<usize>> = vec![vec![0, 1, 5, 0]];
-        let owner = vec![0usize];
-        let neighbour: Vec<usize> = vec![];
+        let owner = vec![0u32];
+        let neighbour: Vec<u32> = vec![];
         assert_eq!(
-            validate_mesh_consistency(&points, &faces, &owner, &neighbour),
+            validate_mesh_consistency(
+                &points,
+                &CompactFaces::from_small(&faces),
+                &owner,
+                &neighbour
+            ),
             Err(PostProcessingError::Incomplete)
         );
     }
@@ -868,7 +909,7 @@ FoamFile
         let points = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
         for face in [vec![], vec![0, 1]] {
             assert_eq!(
-                validate_mesh_consistency(&points, &[face], &[0], &[]),
+                validate_mesh_consistency(&points, &CompactFaces::from_small(&[face]), &[0], &[]),
                 Err(PostProcessingError::Incomplete)
             );
         }
@@ -879,9 +920,14 @@ FoamFile
         let points = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]];
         let faces: Vec<Vec<usize>> = vec![vec![0, 1, 1, 0]];
         // A hostile `owner` value would otherwise overflow `max + 1` or size a huge buffer.
-        for bad_cell in [1usize, usize::MAX] {
+        for bad_cell in [1u32, u32::MAX] {
             assert_eq!(
-                validate_mesh_consistency(&points, &faces, &[bad_cell], &[]),
+                validate_mesh_consistency(
+                    &points,
+                    &CompactFaces::from_small(&faces),
+                    &[bad_cell],
+                    &[]
+                ),
                 Err(PostProcessingError::Incomplete)
             );
         }
@@ -907,7 +953,12 @@ FoamFile
         let owner = vec![0, 0, 1];
         let neighbour = vec![1];
         assert_eq!(
-            validate_mesh_consistency(&points, &faces, &owner, &neighbour),
+            validate_mesh_consistency(
+                &points,
+                &CompactFaces::from_small(&faces),
+                &owner,
+                &neighbour
+            ),
             Ok(())
         );
     }

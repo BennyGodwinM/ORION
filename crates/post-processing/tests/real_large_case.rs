@@ -1,0 +1,237 @@
+//! PST-16 (opt-in, `ORION_LARGE_CELLS=<n>`): builds an n x n x n hexahedral case on disk (ASCII
+//! polyMesh, `U` and `p` at one time, a wall patch around it), opens it with `load_case`, and
+//! prints the open time and the process's peak memory (`VmHWM`). `ORION_LARGE_DIR=<dir>` keeps
+//! the case between runs (it is built only when absent).
+use post_processing::case_loader::load_case;
+use std::fmt::Write as _;
+use std::io::{BufWriter, Write};
+use std::path::Path;
+use std::sync::atomic::AtomicBool;
+
+const HEADER: &str =
+    "FoamFile\n{\n    version 2.0;\n    format ascii;\n    class X;\n    object Y;\n}\n";
+
+fn writer(path: &Path) -> BufWriter<std::fs::File> {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    BufWriter::with_capacity(1 << 20, std::fs::File::create(path).unwrap())
+}
+
+fn build(dir: &Path, n: usize) {
+    let np = n + 1;
+    let pid = |i: usize, j: usize, k: usize| i + np * (j + np * k);
+    let cid = |i: usize, j: usize, k: usize| i + n * (j + n * k);
+    let mesh = dir.join("constant/polyMesh");
+    let mut w = writer(&mesh.join("points"));
+    write!(w, "{HEADER}{}\n(\n", np * np * np).unwrap();
+    let h = 1.0 / n as f64;
+    for k in 0..np {
+        for j in 0..np {
+            for i in 0..np {
+                writeln!(w, "({} {} {})", i as f64 * h, j as f64 * h, k as f64 * h).unwrap();
+            }
+        }
+    }
+    writeln!(w, ")").unwrap();
+    w.flush().unwrap();
+
+    let mut faces = writer(&mesh.join("faces"));
+    let mut owner = writer(&mesh.join("owner"));
+    let mut neigh = writer(&mesh.join("neighbour"));
+    let internal = 3 * n * n * (n - 1);
+    let total = internal + 6 * n * n;
+    write!(faces, "{HEADER}{total}\n(\n").unwrap();
+    write!(owner, "{HEADER}{total}\n(\n").unwrap();
+    write!(neigh, "{HEADER}{internal}\n(\n").unwrap();
+    for k in 0..n {
+        for j in 0..n {
+            for i in 0..n {
+                let c = cid(i, j, k);
+                if i + 1 < n {
+                    let (a, b, cc, d) = (
+                        pid(i + 1, j, k),
+                        pid(i + 1, j + 1, k),
+                        pid(i + 1, j + 1, k + 1),
+                        pid(i + 1, j, k + 1),
+                    );
+                    writeln!(faces, "4({a} {b} {cc} {d})").unwrap();
+                    writeln!(owner, "{c}").unwrap();
+                    writeln!(neigh, "{}", cid(i + 1, j, k)).unwrap();
+                }
+                if j + 1 < n {
+                    let (a, b, cc, d) = (
+                        pid(i, j + 1, k),
+                        pid(i, j + 1, k + 1),
+                        pid(i + 1, j + 1, k + 1),
+                        pid(i + 1, j + 1, k),
+                    );
+                    writeln!(faces, "4({a} {b} {cc} {d})").unwrap();
+                    writeln!(owner, "{c}").unwrap();
+                    writeln!(neigh, "{}", cid(i, j + 1, k)).unwrap();
+                }
+                if k + 1 < n {
+                    let (a, b, cc, d) = (
+                        pid(i, j, k + 1),
+                        pid(i + 1, j, k + 1),
+                        pid(i + 1, j + 1, k + 1),
+                        pid(i, j + 1, k + 1),
+                    );
+                    writeln!(faces, "4({a} {b} {cc} {d})").unwrap();
+                    writeln!(owner, "{c}").unwrap();
+                    writeln!(neigh, "{}", cid(i, j, k + 1)).unwrap();
+                }
+            }
+        }
+    }
+    // Boundary faces: x- , x+, y-, y+, z-, z+ (one wall patch).
+    for k in 0..n {
+        for j in 0..n {
+            let (a, b, cc, d) = (
+                pid(0, j, k),
+                pid(0, j, k + 1),
+                pid(0, j + 1, k + 1),
+                pid(0, j + 1, k),
+            );
+            writeln!(faces, "4({a} {b} {cc} {d})").unwrap();
+            writeln!(owner, "{}", cid(0, j, k)).unwrap();
+            let (a, b, cc, d) = (
+                pid(n, j, k),
+                pid(n, j + 1, k),
+                pid(n, j + 1, k + 1),
+                pid(n, j, k + 1),
+            );
+            writeln!(faces, "4({a} {b} {cc} {d})").unwrap();
+            writeln!(owner, "{}", cid(n - 1, j, k)).unwrap();
+        }
+    }
+    for k in 0..n {
+        for i in 0..n {
+            let (a, b, cc, d) = (
+                pid(i, 0, k),
+                pid(i + 1, 0, k),
+                pid(i + 1, 0, k + 1),
+                pid(i, 0, k + 1),
+            );
+            writeln!(faces, "4({a} {b} {cc} {d})").unwrap();
+            writeln!(owner, "{}", cid(i, 0, k)).unwrap();
+            let (a, b, cc, d) = (
+                pid(i, n, k),
+                pid(i, n, k + 1),
+                pid(i + 1, n, k + 1),
+                pid(i + 1, n, k),
+            );
+            writeln!(faces, "4({a} {b} {cc} {d})").unwrap();
+            writeln!(owner, "{}", cid(i, n - 1, k)).unwrap();
+        }
+    }
+    for j in 0..n {
+        for i in 0..n {
+            let (a, b, cc, d) = (
+                pid(i, j, 0),
+                pid(i, j + 1, 0),
+                pid(i + 1, j + 1, 0),
+                pid(i + 1, j, 0),
+            );
+            writeln!(faces, "4({a} {b} {cc} {d})").unwrap();
+            writeln!(owner, "{}", cid(i, j, 0)).unwrap();
+            let (a, b, cc, d) = (
+                pid(i, j, n),
+                pid(i + 1, j, n),
+                pid(i + 1, j + 1, n),
+                pid(i, j + 1, n),
+            );
+            writeln!(faces, "4({a} {b} {cc} {d})").unwrap();
+            writeln!(owner, "{}", cid(i, j, n - 1)).unwrap();
+        }
+    }
+    for f in [&mut faces, &mut owner, &mut neigh] {
+        writeln!(f, ")").unwrap();
+        f.flush().unwrap();
+    }
+    let mut b = String::new();
+    write!(
+        b,
+        "{HEADER}1\n(\n    walls\n    {{\n        type wall;\n        nFaces {};\n        startFace {internal};\n    }}\n)\n",
+        6 * n * n
+    )
+    .unwrap();
+    std::fs::write(mesh.join("boundary"), b).unwrap();
+
+    let cells = n * n * n;
+    let mut p = writer(&dir.join("100/p"));
+    write!(
+        p,
+        "{HEADER}dimensions [0 2 -2 0 0 0 0];\ninternalField nonuniform List<scalar>\n{cells}\n(\n"
+    )
+    .unwrap();
+    let mut u = writer(&dir.join("100/U"));
+    write!(
+        u,
+        "{HEADER}dimensions [0 1 -1 0 0 0 0];\ninternalField nonuniform List<vector>\n{cells}\n(\n"
+    )
+    .unwrap();
+    for c in 0..cells {
+        writeln!(p, "{}", (c % 1000) as f64 * 0.01).unwrap();
+        writeln!(
+            u,
+            "({} {} 0)",
+            (c % 97) as f64 * 0.1,
+            (c % 13) as f64 * 0.01
+        )
+        .unwrap();
+    }
+    for f in [&mut p, &mut u] {
+        writeln!(
+            f,
+            ")\n;\nboundaryField\n{{\n    walls\n    {{\n        type zeroGradient;\n    }}\n}}"
+        )
+        .unwrap();
+        f.flush().unwrap();
+    }
+    let sys = dir.join("system");
+    std::fs::create_dir_all(&sys).unwrap();
+    std::fs::write(
+        sys.join("controlDict"),
+        format!("{HEADER}application simpleFoam;\n"),
+    )
+    .unwrap();
+}
+
+fn vm_hwm_mb() -> f64 {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("VmHWM:"))
+        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<f64>().ok())
+        .map_or(f64::NAN, |kb| kb / 1024.0)
+}
+
+#[test]
+#[ignore = "needs ORION_LARGE_CELLS (cube edge length); builds a case on disk"]
+fn open_a_large_generated_case() {
+    let n: usize = std::env::var("ORION_LARGE_CELLS")
+        .expect("set ORION_LARGE_CELLS")
+        .parse()
+        .unwrap();
+    let dir = std::env::var("ORION_LARGE_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| std::env::temp_dir().join(format!("orion-large-case-{n}")));
+    if !dir.join("100/U").exists() {
+        let started = std::time::Instant::now();
+        build(&dir, n);
+        eprintln!(
+            "built {} cells in {:.1} s",
+            n * n * n,
+            started.elapsed().as_secs_f64()
+        );
+    }
+    let before = vm_hwm_mb();
+    let started = std::time::Instant::now();
+    let loaded = load_case(&dir, &AtomicBool::new(false)).expect("the case opens");
+    eprintln!(
+        "opened {} cells in {:.2} s; peak memory {:.0} MB (before {:.0} MB)",
+        loaded.poly_mesh.cell_centers.len(),
+        started.elapsed().as_secs_f64(),
+        vm_hwm_mb(),
+        before
+    );
+}

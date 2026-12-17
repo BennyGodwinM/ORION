@@ -361,7 +361,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PST-13 | P0  | 7   | S    | Exported VTK in ParaView                       | Passing     |
 | PST-14 | P1  | 7   | S    | Report of 24-case study                        | Not started |
 | PST-15 | P0  | 6   | S    | 24-case parametric study                       | Passing     |
-| PST-16 | P1  | 7   | R    | 50 GB case                                     | Not started |
+| PST-16 | P1  | 7   | R    | 50 GB case                                     | In progress |
 
 ### 5.3 User Interface and Help (UIX)
 
@@ -557,7 +557,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-12 | P1  | 6   | U    | Exported study table                               | Passing     |
 | MIL-13 | P1  | 9   | A    | Hazard log review                                  | Passing     |
 | MIL-14 | P1  | 9   | A    | Release package                                    | In progress |
-| MIL-15 | P2  | 9   | S    | Standard-user install, file-system monitor         | Not started |
+| MIL-15 | P2  | 9   | S    | Standard-user install, file-system monitor         | In progress |
 
 ### 6.6 FAA Certification Support (FAA)
 

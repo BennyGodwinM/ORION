@@ -15,6 +15,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   derivatives, Envelope load cases, Validation ranges) is hidden when a search matches none of
   its options. The parameter expression field (a user-written expression, A.3) is advanced: the
   Add row and the table show it only while the toggle is on. 20 Study rows in `options.csv`.
+- MIL-15 (In progress): `docs/standard-user-install.md` lists where ORION writes (project folders,
+  `%APPDATA%\ORION`, `%TEMP%`), and `cargo test -p app --test standard_user` fails when shipped
+  source names a location or call that needs administrator rights, asks the system for a base
+  folder outside the user profile, or a resource asks for elevation. The clean-machine run with a
+  file-system monitor needs the installer and Windows and has not been run.
 - MIL-13 (Passing): hazard log of the result-integrity hazards (`docs/hazard-log.md`, 14 hazards,
   each with severity, likelihood, MIL-STD-882E software criticality index and mitigating
   requirements). `cargo test -p spec-check` checks every row against the specification and the
