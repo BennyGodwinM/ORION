@@ -199,7 +199,7 @@ mod tests {
         let tmp = crate::study_results::TestDir::new();
         let a = tmp.path().join("orion-setup.msi");
         std::fs::write(&a, b"abc").unwrap();
-        let files = delivered(&[a.clone()]).unwrap();
+        let files = delivered(std::slice::from_ref(&a)).unwrap();
         // SHA-256("abc")
         assert_eq!(
             files[0].sha256,
