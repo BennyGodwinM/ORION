@@ -271,6 +271,28 @@ pub fn interface_size_check(fluid: f64, solid: f64) -> Option<(f64, Option<Strin
     Some((ratio, warning))
 }
 
+/// MSH-25: the leading-edge surface cell size as a share of the chord, for icing and
+/// particle-tracking preparation: droplet impingement is set by the flow close to the leading
+/// edge, so the surface cells there are 0.1 % of the chord (a starting value to refine from).
+pub const LEADING_EDGE_CELL_FRACTION: f64 = 0.001;
+
+/// MSH-25: the recommended leading-edge surface cell size for a chord of `chord` (any unit;
+/// the answer is in the same unit). `None` for a chord that is not a positive number.
+pub fn leading_edge_cell_size(chord: f64) -> Option<f64> {
+    (chord.is_finite() && chord > 0.0).then(|| chord * LEADING_EDGE_CELL_FRACTION)
+}
+
+/// MSH-25: the guidance line for a chord `chord` long in `unit`.
+pub fn leading_edge_guidance(chord: f64, unit: &str) -> Option<String> {
+    let cell = leading_edge_cell_size(chord)?;
+    Some(format!(
+        "Leading edge (icing and particle tracking): surface cells at most {cell:.5} {unit} \
+         near the leading edge, {} % of the {chord} {unit} chord, so the droplet impingement \
+         is resolved.",
+        LEADING_EDGE_CELL_FRACTION * 100.0
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -359,5 +381,18 @@ mod tests {
         let (_, warning) = interface_size_check(1.0, 3.0).unwrap();
         assert!(warning.unwrap().contains("solid cells at the interface"));
         assert!(interface_size_check(0.0, 1.0).is_none());
+    }
+
+    /// MSH-25: the leading-edge cell size scales with the chord.
+    #[test]
+    fn test_msh_25_leading_edge_cell_size_changes_with_the_chord() {
+        let a = leading_edge_cell_size(1.0).unwrap();
+        let b = leading_edge_cell_size(2.5).unwrap();
+        assert!((b / a - 2.5).abs() < 1e-12);
+        let line = leading_edge_guidance(2.0, "m").unwrap();
+        assert!(line.contains("0.00200 m"), "{line}");
+        assert_ne!(line, leading_edge_guidance(1.0, "m").unwrap());
+        assert!(leading_edge_cell_size(0.0).is_none());
+        assert!(leading_edge_guidance(f64::NAN, "m").is_none());
     }
 }
