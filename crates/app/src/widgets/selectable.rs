@@ -24,6 +24,26 @@ pub fn selectable_label(
     .inner
 }
 
+/// A link that shows where the keyboard focus is: egui underlines a link only under the pointer,
+/// so a link reached by Tab would show no mark (UIX-15).
+pub fn link(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Response {
+    let response = ui.link(text);
+    focus_ring(ui, &response);
+    response
+}
+
+/// Draws a ring round a control that has the keyboard focus but paints no mark of its own
+/// (UIX-15): a link, or a multi-line text editor.
+pub fn focus_ring(ui: &egui::Ui, response: &egui::Response) {
+    if response.has_focus() {
+        ui.painter().rect_stroke(
+            response.rect.expand(2.0),
+            2.0,
+            ui.visuals().selection.stroke,
+        );
+    }
+}
+
 /// `egui::Ui::selectable_value`, drawn with [`selectable_label`].
 pub fn selectable_value<V: PartialEq>(
     ui: &mut egui::Ui,

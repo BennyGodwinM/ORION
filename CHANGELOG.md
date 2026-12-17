@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-15 (In progress): a scripted Tab walk (`gui/tests/tooltip_audit.rs`) over every screen state
+  checks that Tab reaches each control, each shows a focus mark, and the order runs top to bottom.
+  It found and fixed two gaps: a link (Post-Processing "Go to Run & Monitor") and the Theme file
+  editor showed no focus mark, and the Theme editor trapped Tab (it inserted a tab character). The
+  walk is not yet the full 100-screen pitzDaily run by keyboard alone.
 - UIX-06 and BAS-13 (In progress): a scripted hover test (`gui/tests/tooltip_audit.rs`) lists every
   control egui drew, moves the pointer onto each, waits past the tooltip delay and fails the build
   for any that shows no tooltip (or that the pointer cannot reach on a main screen). It covers the
