@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-37 (Study panel): a search box and a "Show advanced options" toggle above the Study
+  sections; each section (Parameters, Study matrix, Study results, Stability and control
+  derivatives, Envelope load cases, Validation ranges) is hidden when a search matches none of
+  its options. The parameter expression field (a user-written expression, A.3) is advanced: the
+  Add row and the table show it only while the toggle is on. 20 Study rows in `options.csv`.
 - MIL-13 (Passing): hazard log of the result-integrity hazards (`docs/hazard-log.md`, 14 hazards,
   each with severity, likelihood, MIL-STD-882E software criticality index and mitigating
   requirements). `cargo test -p spec-check` checks every row against the specification and the
