@@ -155,76 +155,82 @@ impl EnvelopeForm {
     }
 
     /// Draws the form; `Some` when Make load cases was pressed and made cases.
-    pub fn render(&mut self, ui: &mut Ui, set: &ParameterSet) -> Option<MadeCases> {
+    pub fn render(
+        &mut self,
+        ui: &mut Ui,
+        set: &ParameterSet,
+        view: &crate::option_panel::PanelView,
+    ) -> Option<MadeCases> {
         let mut made = None;
         let error = ui.visuals().error_fg_color;
-        egui::CollapsingHeader::new(HEADING)
+        let header = egui::CollapsingHeader::new(HEADING)
             .id_source("study_envelope_section")
-            .default_open(false)
-            .show(ui, |ui| {
-                ui.label(
-                    "Enter the design speeds as equivalent airspeed in m/s and the altitudes in \
+            .default_open(false);
+        let header = view.collapsing(crate::screens::study_parameters::PANEL, HEADING, header)?;
+        header.show(ui, |ui| {
+            ui.label(
+                "Enter the design speeds as equivalent airspeed in m/s and the altitudes in \
                      metres. Each corner point of the manoeuvre and gust envelopes becomes a \
                      case at each altitude.",
-                );
-                let field = |ui: &mut Ui, label: &str, text: &mut String, hint: &str, w: f32| {
-                    let l = ui.label(label);
-                    ui.add(
-                        egui::TextEdit::singleline(text)
-                            .desired_width(w)
-                            .hint_text(hint),
-                    )
-                    .labelled_by(l.id);
-                };
-                ui.horizontal_wrapped(|ui| {
-                    field(ui, "V_A (m/s)", &mut self.v_a, "90", 60.0);
-                    field(ui, "V_C (m/s)", &mut self.v_c, "130", 60.0);
-                    field(ui, "V_D (m/s)", &mut self.v_d, "160", 60.0);
-                    field(ui, "Positive load factor", &mut self.n_max, "2.5", 50.0);
-                    field(ui, "Negative load factor", &mut self.n_min, "-1", 50.0);
-                });
-                ui.horizontal_wrapped(|ui| {
-                    field(ui, "Gust points", &mut self.gust, GUST_HINT, 220.0);
-                    field(ui, "Altitudes (m)", &mut self.altitudes, "0, 9000", 120.0);
-                });
-                ui.horizontal_wrapped(|ui| {
-                    field(
-                        ui,
-                        "Wing loading (Pa, optional)",
-                        &mut self.wing_loading,
-                        "3000",
-                        60.0,
-                    );
-                    field(ui, "Lift slope (per deg)", &mut self.cl_alpha, "0.1", 50.0);
-                    field(ui, "Zero-lift angle (deg)", &mut self.alpha_zero, "0", 50.0);
-                });
-                if ui
-                    .button(MAKE_LABEL)
-                    .on_hover_text("Replace the list of cases with the envelope's corner points")
-                    .clicked()
-                {
-                    match self.make(set) {
-                        Ok(m) => {
-                            self.note = Some(Ok(format!(
-                                "Made {} from the envelope. Check the cases below, then run \
-                                 the study.",
-                                crate::screens::study_matrix::cases_text(m.0.len())
-                            )));
-                            made = Some(m);
-                        }
-                        Err(e) => self.note = Some(Err(e)),
-                    }
-                }
-                match &self.note {
-                    Some(Ok(s)) => {
-                        ui.label(s.as_str());
-                    }
-                    Some(Err(e)) => {
-                        ui.colored_label(error, e.as_str());
-                    }
-                    None => {}
-                }
+            );
+            let field = |ui: &mut Ui, label: &str, text: &mut String, hint: &str, w: f32| {
+                let l = ui.label(label);
+                ui.add(
+                    egui::TextEdit::singleline(text)
+                        .desired_width(w)
+                        .hint_text(hint),
+                )
+                .labelled_by(l.id);
+            };
+            ui.horizontal_wrapped(|ui| {
+                field(ui, "V_A (m/s)", &mut self.v_a, "90", 60.0);
+                field(ui, "V_C (m/s)", &mut self.v_c, "130", 60.0);
+                field(ui, "V_D (m/s)", &mut self.v_d, "160", 60.0);
+                field(ui, "Positive load factor", &mut self.n_max, "2.5", 50.0);
+                field(ui, "Negative load factor", &mut self.n_min, "-1", 50.0);
             });
+            ui.horizontal_wrapped(|ui| {
+                field(ui, "Gust points", &mut self.gust, GUST_HINT, 220.0);
+                field(ui, "Altitudes (m)", &mut self.altitudes, "0, 9000", 120.0);
+            });
+            ui.horizontal_wrapped(|ui| {
+                field(
+                    ui,
+                    "Wing loading (Pa, optional)",
+                    &mut self.wing_loading,
+                    "3000",
+                    60.0,
+                );
+                field(ui, "Lift slope (per deg)", &mut self.cl_alpha, "0.1", 50.0);
+                field(ui, "Zero-lift angle (deg)", &mut self.alpha_zero, "0", 50.0);
+            });
+            if ui
+                .button(MAKE_LABEL)
+                .on_hover_text("Replace the list of cases with the envelope's corner points")
+                .clicked()
+            {
+                match self.make(set) {
+                    Ok(m) => {
+                        self.note = Some(Ok(format!(
+                            "Made {} from the envelope. Check the cases below, then run \
+                                 the study.",
+                            crate::screens::study_matrix::cases_text(m.0.len())
+                        )));
+                        made = Some(m);
+                    }
+                    Err(e) => self.note = Some(Err(e)),
+                }
+            }
+            match &self.note {
+                Some(Ok(s)) => {
+                    ui.label(s.as_str());
+                }
+                Some(Err(e)) => {
+                    ui.colored_label(error, e.as_str());
+                }
+                None => {}
+            }
+        });
         made
     }
 }

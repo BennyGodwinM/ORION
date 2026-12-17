@@ -19120,6 +19120,48 @@ fn test_phy_28_study_matrix_preview_shows_24_cases_for_3_by_4_by_2() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// UIX-37 — Given the Study panel, Then its sections, search box and advanced toggle are painted;
+/// the parameter expression (a user-written expression) is hidden until the toggle is on; a search
+/// shows only the sections with a match.
+#[test]
+fn test_uix_37_study_panel_has_sections_search_and_hides_the_expression_field() {
+    let (dir, mut app, ctx) = parameters_app("uix37-study");
+    let output = frames_until_visible(&ctx, &mut app, &["Search Study options", "Parameters"]);
+    for text in [
+        "Search Study options",
+        "Show advanced options",
+        "Parameters",
+        "Study matrix",
+        "Study results",
+    ] {
+        assert!(painted(&output, text), "{text} is painted");
+    }
+    assert!(!painted(&output, "Parameter expression (optional)"));
+    assert!(!painted(&output, "Expression"));
+
+    app.case_setup.study.options_view.show_advanced = true;
+    let output = frames_until_visible(&ctx, &mut app, &["Parameter expression (optional)"]);
+    assert!(painted(&output, "Parameter expression (optional)"));
+    app.case_setup.study.options_view.show_advanced = false;
+
+    app.case_setup.study.options_view.query = "matrix type".into();
+    frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    let output = frames_until_visible(&ctx, &mut app, &["Study matrix"]);
+    assert!(painted(&output, "Study matrix"));
+    assert!(
+        !painted(&output, "Study results"),
+        "a section with no match is hidden"
+    );
+    assert!(!painted(&output, "Add a parameter"));
+
+    app.case_setup.study.options_view.query = "no such option".into();
+    frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted_containing(&output, "No option is named like"));
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PHY-28 — Given a factor whose values cannot be read, and a matrix the parameters cannot run,
 /// Then each problem is painted next to its field / the section, naming the fix.
 #[test]

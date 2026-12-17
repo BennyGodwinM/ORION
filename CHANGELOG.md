@@ -10,6 +10,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-38 (In progress): `cargo run -p spec-check -- install-size <folder>` is the size script. It
+  prints the size of the wiki, hover summaries (`glossary.csv`, `hover/`), icons and fonts, their
+  sum (limit 60 MB) and the whole folder (under 300 MB, ARC-02), and exits 0 within the limits,
+  1 over, 2 for a missing folder. No installer, wiki or fonts exist yet, so no clean-install
+  measurement has been taken; the repository's icons alone are 0.14 MB.
+- UIX-37 (Study panel): a search box and a "Show advanced options" toggle above the Study
+  sections; each section (Parameters, Study matrix, Study results, Stability and control
+  derivatives, Envelope load cases, Validation ranges) is hidden when a search matches none of
+  its options. The parameter expression field (a user-written expression, A.3) is advanced: the
+  Add row and the table show it only while the toggle is on. 20 Study rows in `options.csv`.
 - MIL-15 (In progress): `docs/standard-user-install.md` lists where ORION writes (project folders,
   `%APPDATA%\ORION`, `%TEMP%`), and `cargo test -p app --test standard_user` fails when shipped
   source names a location or call that needs administrator rights, asks the system for a base

@@ -7,6 +7,7 @@
 //! not part of the shipped application.
 
 pub mod hazard_log;
+pub mod install_size;
 pub mod qualification_kit;
 
 /// The priorities the specification defines.

@@ -61,3 +61,23 @@ geo.upstream,Geometry,Domain & Refinement,Upstream (chords),basic
 geo.downstream,Geometry,Domain & Refinement,Downstream (chords),basic
 geo.refinement_box,Geometry,Domain & Refinement,Refinement boxes,basic
 geo.material_point,Geometry,Material point,Material point,basic
+study.param_name,Study,Parameters,Parameter name,basic
+study.param_kind,Study,Parameters,Parameter type,basic
+study.param_value,Study,Parameters,Parameter value,basic
+study.param_range,Study,Parameters,Lowest and highest value,basic
+study.param_hinge,Study,Parameters,Control surface hinge,basic
+study.param_expression,Study,Parameters,Parameter expression,advanced
+study.matrix_kind,Study,Study matrix,Matrix type,basic
+study.matrix_factor,Study,Study matrix,Add factor,basic
+study.matrix_case,Study,Study matrix,Add case,basic
+study.warm_start,Study,Study matrix,Warm start,basic
+study.run,Study,Study matrix,Run study,basic
+study.export_cases,Study,Study matrix,Export cases,basic
+study.plot,Study,Study results,Plot a coefficient against a parameter,basic
+study.measured,Study,Study results,Load measured data,basic
+study.merge,Study,Study results,Merge with another study,basic
+study.remake,Study,Study results,Remake out-of-date cases,basic
+study.export_results,Study,Study results,Export results,basic
+study.derivatives,Study,Stability and control derivatives,Compute derivatives,basic
+study.envelope,Study,Envelope load cases,Make load cases,basic
+study.validation,Study,Validation ranges,Add validation range,basic
