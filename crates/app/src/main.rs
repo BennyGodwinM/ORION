@@ -44,6 +44,30 @@ fn main() {
             logging::init();
             std::process::exit(cli::droplet_case(&case, &conditions));
         }
+        Some(Command::PipeCase {
+            case,
+            diameter,
+            length,
+            flow_rate,
+            pressure_drop,
+            fluid,
+            density,
+            viscosity,
+            roughness,
+        }) => {
+            logging::init();
+            std::process::exit(cli::pipe_case(
+                &case,
+                diameter,
+                length,
+                flow_rate,
+                pressure_drop,
+                fluid.as_deref(),
+                density,
+                viscosity,
+                roughness,
+            ));
+        }
         Some(Command::StudyDerivatives {
             study,
             out,

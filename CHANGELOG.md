@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-36 (In progress): the pipe flow template. `orion pipe-case <case> --diameter --length
+  (--flow-rate | --pressure-drop) [--fluid water|air]` (`case_writer::pipe`) gives the Reynolds
+  number, the Moody chart friction factor (laminar `64 / Re`, turbulent Colebrook-White) and the
+  pressure drop, and writes an axisymmetric `simpleFoam` case (laminar, or k-epsilon with wall
+  functions). On real OpenFOAM v2406 water in a 50 mm pipe gave a friction factor within 0.14
+  percent at Re 1000 and 3.2 and 2.3 percent below the chart at Re 50000 and 500000 (opt-in test
+  `real_adv_36_pipe`; `docs/pipe-flow.md`). No GUI panel yet.
 - MON-10 and MON-09 (In progress): the monitoring plots no longer read a whole history on each
   frame. Force coefficients, the continuity and bounding quantities and each probe's line are
   thinned once (`plot_series::DecimationCache`, keyed by the series' length, first and last
