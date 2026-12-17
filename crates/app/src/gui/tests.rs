@@ -16128,6 +16128,7 @@ fn test_uix_34_study_queue_and_probe_objects_have_working_menus() {
         parameter_names: vec![],
         coefficient_names: vec![],
         current_case_setup: None,
+        uncertainties: Default::default(),
     });
     // Two queued cases.
     let id = app.run_queue.queue.add(case_dir.clone());
