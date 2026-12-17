@@ -15,12 +15,12 @@
 schema_version: "1.0"
 owner_repo: BennyGodwinM/ORION
 orion_version: "0.1.0"
-last_updated: "2026-12-16"
+last_updated: "2026-12-17"
 update_cadence: "nightly, midnight US Pacific"
 sources_checked:
-  ORION: "develop @ cba21ac"
-  AVIDES: "main @ 9045625 (read-only)"
-  ALDER: "main @ 48fdca2 (read-only)"
+  ORION: "develop @ 4e1e8c8"
+  AVIDES: "main @ 7607e4d (read-only)"
+  ALDER: "main @ 08a2b0c (read-only)"
   interface-contracts: "not readable from ORION sessions (see ORN-C-012)"
 
 contracts:
@@ -219,6 +219,14 @@ contracts:
     orion_reqs: []
 
 changelog:
+  - date: "2026-12-17"
+    changes:
+      - {action: none, ids: [],
+         why: "Nightly check, no contracts added, removed or changed. ORION's work since the last refresh (PRs 351-408: mesh import, iso-surfaces, streamlines, volume rendering, rotating zones, run warnings, MIL-08 derivatives, MIL-09 axes, PDF report, command palette and more) is internal to ORION and no counterpart states a need for it. ALDER's changes (alder-contract schema 0.7-0.18 under its CR-06: gyroscopic, rolling, gust, control surface and wing box inputs) are designer inputs to ALDER's own contract, not ORION's orion-to-alder exchange. AVIDES's only change was its own nightly refresh."}
+      - {action: none, ids: [ORN-C-009],
+         why: "Stays complete. PR 370 added a real finite-wing check of the sectional loads (MIL-11) on OpenFOAM v2406, which strengthens the evidence; ALDER's tracker still lists ORN-2 'in progress' from a source-only read."}
+      - {action: none, ids: [ORN-C-001, ORN-C-002, ORN-C-003, ORN-C-004],
+         why: "Still open, all waiting on AVIDES (geometry frame/units item 6 still blocked on Benny)."}
   - date: "2026-12-16"
     changes:
       - {action: none, ids: [],

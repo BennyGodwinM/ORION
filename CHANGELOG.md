@@ -9,6 +9,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- MON-06: removing a probe while the solver runs no longer freezes the probe plot. The rows
+  narrow with no note of which probe went, so the reader now matches each value to its probe
+  by the case's current probe list: the removed probe's line ends (named "(removed)") and the
+  others keep plotting. Checked on real OpenFOAM v2406 (pitzDaily, probe removed at step 246).
+
 ### Changed
 - Renamed the app from StokesFOAM to ORION (OpenFOAM Research and Integrated Optimization
   Navigator): window and About titles, the `orion` binary and CLI, `<name>.orion.json` project
@@ -32,6 +38,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   "Numerical uncertainty (NUM-09)" section shows how each case's value was combined. The
   time-step part waits for the NUM-06 time-step study. The unit test gives the hand calculation
   (0.003, 0.004, 0.012 give 0.013) within 1 percent.
+- MSH-08: Mesh Workspace "Preview the base grid in the view". It shows the base grid the base
+  cell size will give (cells along X, Y and Z, total cells, achieved cell size and how far it is
+  below the setting, with a suggested size when it misses by more than 1 %), draws the grid
+  lines on the three faces of the domain at its lowest corner (every k-th line for a fine
+  grid), and lists each surface's cell size at its finest level. `meshing::preview` does the
+  work from the domain and base size alone, so a 10-million-cell base grid previews in
+  milliseconds (unit test: 215 x 215 x 215 = 9,938,375 cells, cell size within 1 %). MSH-08
+  stays In progress until it is timed on a real 10 M-cell case on Windows.
 - MSH-37, MSH-38: real OpenFOAM v2406 test of a convergence study
   (`crates/numerical-trust/tests/real_study_airfoil.rs`): a laminar NACA 0012 O-grid, ratio
   √2, three meshes made by the real `blockMesh` and solved by the real `simpleFoam` through

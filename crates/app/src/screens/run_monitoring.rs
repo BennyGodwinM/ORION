@@ -1510,7 +1510,10 @@ impl RunMonitoring {
         if !fresh {
             let file = self.probe_field.file();
             let history = match post_processing::probes::probe_sets(&self.case_dir, file).first() {
-                Some(set) => post_processing::probes::read_probe_set(set, file),
+                Some(set) => {
+                    let now = run_control::live_probes::probe_points(&self.case_dir);
+                    post_processing::probes::read_probe_set_with(set, file, Some(&now))
+                }
                 None => Err(format!(
                     "no probes output for {file} yet. Add a probe below and run the case"
                 )),
@@ -1634,6 +1637,8 @@ impl RunMonitoring {
                             let Some(values) = history.signal(i, None) else {
                                 continue;
                             };
+                            // A probe removed mid-run has no value from then on.
+                            let removed = values.last().is_some_and(|v| v.is_nan());
                             let all: Vec<[f64; 2]> = history
                                 .times
                                 .iter()
@@ -1648,8 +1653,11 @@ impl RunMonitoring {
                             plot_ui.line(
                                 egui_plot::Line::new(egui_plot::PlotPoints::from(points)).name(
                                     format!(
-                                        "Probe {i} ({} {} {})",
-                                        location[0], location[1], location[2]
+                                        "Probe {i} ({} {} {}){}",
+                                        location[0],
+                                        location[1],
+                                        location[2],
+                                        if removed { " (removed)" } else { "" }
                                     ),
                                 ),
                             );
