@@ -216,8 +216,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                       | Status      |
 |--------|-----|-----|------|--------------------------------------|-------------|
-| MSH-37 | P0  | 6   | S    | Airfoil, three meshes                | In progress |
-| MSH-38 | P0  | 6   | I    | Airfoil, three meshes                | In progress |
+| MSH-37 | P0  | 6   | S    | Airfoil, three meshes                | Passing     |
+| MSH-38 | P0  | 6   | I    | Airfoil, three meshes                | Passing     |
 | MSH-39 | P0  | 6   | V    | Roache grid convergence data set     | In progress |
 | MSH-40 | P0  | 6   | U    | Roache grid convergence data set     | Passing     |
 | MSH-41 | P0  | 5   | U    | Skewed test mesh and motorBike mesh  | In progress |

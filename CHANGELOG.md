@@ -17,6 +17,19 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Fixed
+- A convergence study of a case with no `system/snappyHexMeshDict` (a blockMesh-only case such as
+  an O-grid airfoil or pitzDaily) failed at its second mesh ("mesh-1: snappyHexMesh failed"):
+  the study ran the full snappyHexMesh sequence on every refined copy. It now meshes such a
+  case with blockMesh and checkMesh only, as the Mesh Workspace does. Found by the real
+  airfoil study test below.
+
+### Added
+- MSH-37, MSH-38: real OpenFOAM v2406 test of a convergence study
+  (`crates/numerical-trust/tests/real_study_airfoil.rs`): a laminar NACA 0012 O-grid, ratio
+  √2, three meshes made by the real `blockMesh` and solved by the real `simpleFoam` through
+  `run_study`. Cell counts 1536, 3128, 6144 (achieved ratios 1.427 and 1.402 against 1.414, within
+  5 %), and the Cd, Cl and Cm collected for each mesh equal the last row of that case's own
+  `coefficient.dat` exactly. Both are now Passing (OpenFOAM 11 not run).
 - MON-06: a probe added while a run goes on no longer stops the probe plot. Real OpenFOAM v2406
   widens each probes row from the next step on without rewriting the file's header; the rows
   were dropped, and now the new probe gets its own line (no value before it). A probe removed
