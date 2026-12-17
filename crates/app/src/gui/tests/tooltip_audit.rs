@@ -7,11 +7,11 @@ use super::*;
 
 /// What the audit does with a widget that egui produced.
 #[derive(Clone, Debug)]
-struct Control {
-    id: egui::Id,
-    rect: egui::Rect,
-    kind: String,
-    label: String,
+pub(super) struct Control {
+    pub(super) id: egui::Id,
+    pub(super) rect: egui::Rect,
+    pub(super) kind: String,
+    pub(super) label: String,
 }
 
 /// A frame at a given time (seconds), so a test can let the tooltip delay pass.
@@ -33,7 +33,7 @@ pub(super) fn frame_at(
 }
 
 /// The interactive standard widgets of the last frame that are enabled and have a visible centre.
-fn controls(ctx: &egui::Context) -> Vec<Control> {
+pub(super) fn controls(ctx: &egui::Context) -> Vec<Control> {
     use egui::WidgetType as T;
     ctx.viewport(|v| {
         let widgets = &v.prev_frame.widgets;

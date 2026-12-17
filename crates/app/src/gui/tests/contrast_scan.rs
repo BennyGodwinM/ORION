@@ -436,3 +436,185 @@ fn test_uix_24_populated_screens_have_no_text_under_4_5_in_the_light_theme() {
     let bad = scan_populated(Mode::Light);
     assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
 }
+
+/// What is painted at a control's own rectangle: its fill and its border.
+fn boundary_of(
+    output: &egui::FullOutput,
+    control: egui::Rect,
+    panel: Rgb,
+) -> Option<(Rgb, Option<Rgb>, Rgb)> {
+    // (fill, stroke colour, the opaque fill behind it)
+    fn walk(
+        shape: &egui::Shape,
+        control: egui::Rect,
+        behind: &mut Vec<(egui::Rect, egui::Color32)>,
+        own: &mut Option<(egui::Color32, egui::Stroke, usize)>,
+        covered: &mut bool,
+    ) {
+        match shape {
+            egui::Shape::Vec(v) => v
+                .iter()
+                .for_each(|s| walk(s, control, behind, own, covered)),
+            egui::Shape::Rect(r) => {
+                let near = |a: f32, b: f32| (a - b).abs() <= 2.5;
+                let same = near(r.rect.min.x, control.min.x)
+                    && near(r.rect.min.y, control.min.y)
+                    && near(r.rect.max.x, control.max.x)
+                    && near(r.rect.max.y, control.max.y);
+                if same && (r.fill.a() > 0 || r.stroke.width > 0.0) {
+                    *own = Some((r.fill, r.stroke, behind.len()));
+                } else if own.is_some()
+                    && (64..OPAQUE).contains(&r.fill.a())
+                    && r.rect.contains(control.center())
+                {
+                    // A dimming backdrop painted over it: a modal blocks this control.
+                    *covered = true;
+                } else if r.fill.a() >= OPAQUE && r.rect.contains_rect(control.shrink(1.0)) {
+                    behind.push((r.rect, r.fill));
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut behind = Vec::new();
+    let mut own = None;
+    let mut covered = false;
+    for clipped in &output.shapes {
+        walk(&clipped.shape, control, &mut behind, &mut own, &mut covered);
+    }
+    if covered {
+        return None;
+    }
+    let (fill, stroke, n) = own?;
+    let bg = behind[..n.min(behind.len())]
+        .last()
+        .map(|(_, c)| (c.r(), c.g(), c.b()))
+        .unwrap_or(panel);
+    let stroke_colour = (stroke.width > 0.0 && stroke.color.a() > 0)
+        .then(|| (stroke.color.r(), stroke.color.g(), stroke.color.b()));
+    Some(((fill.r(), fill.g(), fill.b()), stroke_colour, bg))
+}
+
+/// Controls whose edge is drawn, in a theme, over every screen state of the hover audit: those
+/// whose fill and border both fall under 3:1 against what is behind them. Returns how many
+/// controls were checked and the faint ones.
+fn faint_boundaries(mode: Mode) -> (usize, Vec<String>) {
+    let panel = mode.tokens().fill;
+    let mut checked = 0;
+    let mut bad = Vec::new();
+    super::tooltip_audit::walk_screens(&mut |name, _dialog, ctx, app, clock| {
+        if name == "Command palette" {
+            return;
+        }
+        app.general.saved.theme = match mode {
+            Mode::Dark => crate::screens::general_settings::ThemeChoice::Dark,
+            Mode::Light => crate::screens::general_settings::ThemeChoice::Light,
+        };
+        // The controls' rectangles come from frames with egui's widget record on; the shapes
+        // from the same layout without it (the record paints its own outlines).
+        for _ in 0..4 {
+            *clock += 0.1;
+            super::tooltip_audit::frame_at(ctx, app, vec![], *clock);
+        }
+        let list = super::tooltip_audit::controls(ctx);
+        ctx.style_mut(|s| s.debug.show_interactive_widgets = false);
+        *clock += 0.1;
+        let out = super::tooltip_audit::frame_at(ctx, app, vec![], *clock);
+        ctx.style_mut(|s| s.debug.show_interactive_widgets = true);
+        for c in list {
+            if !["Button", "TextEdit", "ComboBox", "DragValue", "Slider"].contains(&c.kind.as_str())
+            {
+                continue;
+            }
+            let Some((fill, stroke, bg)) = boundary_of(&out, c.rect, panel) else {
+                continue;
+            };
+            checked += 1;
+            let best = boundary_ratio(&out, c.rect, panel).unwrap_or(0.0);
+            if best < 3.0 {
+                bad.push(format!(
+                    "{name}: {} '{}' {best:.2}:1 (fill {fill:?}, border {stroke:?}, behind {bg:?})",
+                    c.kind, c.label
+                ));
+            }
+        }
+    });
+    bad.sort();
+    bad.dedup();
+    (checked, bad)
+}
+
+/// The border scan's rule on one control: the best of its fill and its border against what is
+/// behind it.
+fn boundary_ratio(output: &egui::FullOutput, control: egui::Rect, panel: Rgb) -> Option<f64> {
+    let (fill, stroke, bg) = boundary_of(output, control, panel)?;
+    Some(
+        [Some(fill), stroke]
+            .into_iter()
+            .flatten()
+            .map(|colour| contrast_ratio(colour, bg))
+            .fold(0.0, f64::max),
+    )
+}
+
+/// The scan itself catches a control whose edge is too faint and passes one that is not.
+#[test]
+fn test_uix_24_scan_finds_a_faint_border() {
+    let panel = (30, 35, 44);
+    let panel_colour = egui::Color32::from_rgb(panel.0, panel.1, panel.2);
+    let run = |stroke: egui::Color32| {
+        let mut rect = egui::Rect::NOTHING;
+        let out = egui::Context::default().run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::none().fill(panel_colour))
+                .show(ctx, |ui| {
+                    ui.painter().rect_filled(ui.max_rect(), 0.0, panel_colour);
+                    let w = &mut ui.visuals_mut().widgets.inactive;
+                    w.weak_bg_fill = panel_colour;
+                    w.bg_fill = panel_colour;
+                    w.bg_stroke = egui::Stroke::new(1.0, stroke);
+                    rect = ui.button("A button").rect;
+                });
+        });
+        boundary_ratio(&out, rect, panel).expect("the button paints its edge")
+    };
+    assert!(run(egui::Color32::from_rgb(44, 50, 60)) < 3.0);
+    assert!(run(egui::Color32::from_rgb(150, 160, 175)) >= 3.0);
+}
+
+/// UIX-24 (WCAG 1.4.11): in both themes, on every screen state of the hover audit, each button,
+/// text field, list, number field and slider that draws an edge has a fill or a border at least
+/// 3:1 against what is behind it. The command palette's rows are list items marked by their text
+/// and a highlight, not by an edge, so that one state is not scanned.
+#[test]
+fn test_uix_24_control_borders_clear_3_to_1_in_both_themes() {
+    for mode in [Mode::Dark, Mode::Light] {
+        let (checked, bad) = faint_boundaries(mode);
+        assert!(checked >= 300, "{mode:?}: only {checked} controls checked");
+        assert!(bad.is_empty(), "{mode:?}: {} faint: {bad:#?}", bad.len());
+    }
+}
+
+/// UIX-24 (WCAG 1.4.11, 2.4.11): the focus ring (egui's selection stroke) is at least 3:1 against
+/// the panel, the window, the text-field fill and a button's fill, in both themes.
+#[test]
+fn test_uix_24_focus_ring_clears_3_to_1_on_every_surface() {
+    for mode in [Mode::Dark, Mode::Light] {
+        let v = crate::theme_file::visuals(mode);
+        let rgb = |c: egui::Color32| (c.r(), c.g(), c.b());
+        let ring = rgb(v.selection.stroke.color);
+        for (what, under) in [
+            ("panel", mode.tokens().fill),
+            ("panel fill", rgb(v.panel_fill)),
+            ("window", rgb(v.window_fill)),
+            ("text field", rgb(v.extreme_bg_color)),
+            ("button", rgb(v.widgets.inactive.weak_bg_fill)),
+        ] {
+            let ratio = contrast_ratio(ring, under);
+            assert!(
+                ratio >= 3.0,
+                "{mode:?}: focus ring on {what} is {ratio:.2}:1"
+            );
+        }
+    }
+}
