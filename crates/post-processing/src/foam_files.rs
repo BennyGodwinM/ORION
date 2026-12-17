@@ -474,6 +474,225 @@ pub(crate) fn read_bytes(path: &Path) -> Result<Vec<u8>, FileError> {
     })
 }
 
+/// PST-16: how much of a binary file's start is read to find its header (and, for a field, the
+/// start of its list) before the list is streamed.
+pub(crate) const HEAD_BYTES: usize = 64 * 1024;
+/// PST-16: a streamed list is read in pieces of about this many bytes.
+const STREAM_PIECE_BYTES: usize = if cfg!(test) { 4096 } else { 4 * 1024 * 1024 };
+
+/// The first `HEAD_BYTES` of `path` and the file's length.
+pub(crate) fn read_head(path: &Path) -> Result<(Vec<u8>, u64), FileError> {
+    use std::io::Read;
+    let unreadable = |e: std::io::Error| {
+        compressed_sibling(path).unwrap_or_else(|| {
+            FileProblem::new(
+                FileErrorKind::Unreadable,
+                format!("it could not be read ({e})"),
+            )
+            .for_file(path)
+        })
+    };
+    let file = std::fs::File::open(path).map_err(unreadable)?;
+    let len = file.metadata().map_err(unreadable)?.len();
+    let mut head = Vec::new();
+    file.take(HEAD_BYTES as u64)
+        .read_to_end(&mut head)
+        .map_err(unreadable)?;
+    Ok((head, len))
+}
+
+/// PST-16: binary lists read from the file in pieces, so a list of many millions of entries is
+/// held once (decoded) and never also as the file's raw bytes. Behaves like `Cursor` on the
+/// whole file: the same blank/comment skipping, and the same `Incomplete` (cut off) and
+/// `Damaged` (wrong character) errors.
+pub(crate) struct ListStream {
+    reader: std::io::BufReader<std::fs::File>,
+    len: u64,
+    pos: u64,
+}
+
+impl ListStream {
+    /// Opens `path` positioned at byte `start` (after the header or a field's list type).
+    pub(crate) fn open(path: &Path, start: usize) -> Result<Self, FileProblem> {
+        use std::io::Seek;
+        let unreadable = |e: std::io::Error| {
+            FileProblem::new(
+                FileErrorKind::Unreadable,
+                format!("it could not be read ({e})"),
+            )
+        };
+        let mut file = std::fs::File::open(path).map_err(unreadable)?;
+        let len = file.metadata().map_err(unreadable)?.len();
+        file.seek(std::io::SeekFrom::Start(start as u64))
+            .map_err(unreadable)?;
+        Ok(Self {
+            reader: std::io::BufReader::with_capacity(1 << 16, file),
+            len,
+            pos: start as u64,
+        })
+    }
+
+    fn peek(&mut self) -> Result<Option<u8>, FileProblem> {
+        use std::io::BufRead;
+        self.reader
+            .fill_buf()
+            .map(|b| b.first().copied())
+            .map_err(|e| {
+                FileProblem::new(
+                    FileErrorKind::Unreadable,
+                    format!("it could not be read ({e})"),
+                )
+            })
+    }
+
+    fn bump(&mut self) {
+        use std::io::BufRead;
+        self.reader.consume(1);
+        self.pos += 1;
+    }
+
+    /// Skips whitespace and `//` / `/* */` comments, like `Cursor::skip_blank`.
+    fn skip_blank(&mut self) -> Result<(), FileProblem> {
+        while let Some(b) = self.peek()? {
+            if b.is_ascii_whitespace() {
+                self.bump();
+            } else if b == b'/' {
+                self.bump();
+                match self.peek()? {
+                    Some(b'/') => {
+                        while let Some(c) = self.peek()? {
+                            self.bump();
+                            if c == b'\n' {
+                                break;
+                            }
+                        }
+                    }
+                    Some(b'*') => {
+                        self.bump();
+                        let mut previous = 0u8;
+                        while let Some(c) = self.peek()? {
+                            self.bump();
+                            if previous == b'*' && c == b'/' {
+                                break;
+                            }
+                            previous = c;
+                        }
+                    }
+                    // A lone '/': not blank; the caller's expectation then fails on it.
+                    _ => return Ok(()),
+                }
+            } else {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn expect(&mut self, byte: u8, what: &str) -> Result<(), FileProblem> {
+        self.skip_blank()?;
+        match self.peek()? {
+            Some(b) if b == byte => {
+                self.bump();
+                Ok(())
+            }
+            found => Err(FileProblem::new(
+                if found.is_none() {
+                    FileErrorKind::Incomplete
+                } else {
+                    FileErrorKind::Damaged
+                },
+                format!("the list has no '{}' {what}", byte as char),
+            )),
+        }
+    }
+
+    /// A list's entry count and its `(`; the count is checked against what is left of the file
+    /// before anything is sized from it.
+    pub(crate) fn list_start(&mut self, entry_bytes: usize) -> Result<usize, FileProblem> {
+        self.skip_blank()?;
+        let mut digits = String::new();
+        while let Some(b) = self.peek()? {
+            if !b.is_ascii_digit() {
+                break;
+            }
+            digits.push(b as char);
+            self.bump();
+        }
+        let count: usize = digits.parse().map_err(|_| {
+            FileProblem::new(
+                FileErrorKind::Damaged,
+                "the list does not start with an entry count",
+            )
+        })?;
+        self.expect(b'(', "after its count")?;
+        count
+            .checked_mul(entry_bytes)
+            .filter(|size| (*size as u64) <= self.len.saturating_sub(self.pos))
+            .ok_or_else(|| {
+                FileProblem::new(
+                    FileErrorKind::Incomplete,
+                    format!("the list declares {count} entries but the file ends sooner"),
+                )
+            })?;
+        Ok(count)
+    }
+
+    /// The next `count` entries (as checked by `list_start`), each handed to `each` as its raw
+    /// bytes, then the list's `)`.
+    pub(crate) fn entries(
+        &mut self,
+        count: usize,
+        entry_bytes: usize,
+        mut each: impl FnMut(&[u8]) -> Result<(), FileProblem>,
+    ) -> Result<(), FileProblem> {
+        use std::io::Read;
+        let per_piece = (STREAM_PIECE_BYTES / entry_bytes.max(1)).max(1);
+        let mut buffer = vec![0u8; per_piece.min(count) * entry_bytes];
+        let mut left = count;
+        while left > 0 {
+            let take = left.min(per_piece);
+            let piece = &mut buffer[..take * entry_bytes];
+            self.reader.read_exact(piece).map_err(|e| {
+                FileProblem::new(
+                    if e.kind() == std::io::ErrorKind::UnexpectedEof {
+                        FileErrorKind::Incomplete
+                    } else {
+                        FileErrorKind::Unreadable
+                    },
+                    format!("the list declares {count} entries but the file ends sooner"),
+                )
+            })?;
+            self.pos += piece.len() as u64;
+            for entry in piece.chunks_exact(entry_bytes) {
+                each(entry)?;
+            }
+            left -= take;
+        }
+        self.expect(b')', "after its entries")
+    }
+}
+
+/// How a mesh file is opened: a binary file is streamed (`ListStream`), an ascii one read whole.
+enum Opened {
+    Stream(Header),
+    Whole(Vec<u8>, Header),
+}
+
+/// PST-16: a binary file's header comes from its first `HEAD_BYTES`; anything else (ascii, or a
+/// header that does not fit there) is read whole, as before.
+fn open_for_lists(path: &Path) -> Result<Opened, FileProblem> {
+    if let Ok((head, len)) = read_head(path) {
+        if len > head.len() as u64 {
+            if let Ok(header) = parse_header(&head) {
+                if matches!(header.format, Format::Binary { .. }) {
+                    return Ok(Opened::Stream(header));
+                }
+            }
+        }
+    }
+    open(path).map(|(bytes, header)| Opened::Whole(bytes, header))
+}
+
 fn decode_label(bytes: &[u8], big_endian: bool) -> Result<usize, FileProblem> {
     let value: i64 = match (bytes.len(), big_endian) {
         (4, false) => i64::from(i32::from_le_bytes(bytes.try_into().unwrap())),
@@ -693,8 +912,48 @@ fn open(path: &Path) -> Result<(Vec<u8>, Header), FileProblem> {
     Ok((bytes, header))
 }
 
+/// PST-16: one binary label list read from `start` in pieces; `convert` makes each entry.
+fn stream_labels<T>(
+    path: &Path,
+    start: usize,
+    label_bytes: usize,
+    big_endian: bool,
+    mut convert: impl FnMut(usize) -> Result<T, FileProblem>,
+) -> Result<Vec<T>, FileProblem> {
+    let mut stream = ListStream::open(path, start)?;
+    stream_label_list(&mut stream, label_bytes, big_endian, &mut convert)
+}
+
+fn stream_label_list<T>(
+    stream: &mut ListStream,
+    label_bytes: usize,
+    big_endian: bool,
+    convert: &mut impl FnMut(usize) -> Result<T, FileProblem>,
+) -> Result<Vec<T>, FileProblem> {
+    let count = stream.list_start(label_bytes)?;
+    let mut out = Vec::with_capacity(count);
+    stream.entries(count, label_bytes, |c| {
+        out.push(convert(decode_label(c, big_endian)?)?);
+        Ok(())
+    })?;
+    Ok(out)
+}
+
 fn read_labels_inner(path: &Path) -> Result<Vec<usize>, FileProblem> {
-    let (bytes, header) = open(path)?;
+    let (bytes, header) = match open_for_lists(path)? {
+        Opened::Stream(header) => {
+            let Format::Binary {
+                label_bytes,
+                big_endian,
+                ..
+            } = header.format
+            else {
+                unreachable!("only binary files are streamed")
+            };
+            return stream_labels(path, header.end, label_bytes, big_endian, Ok);
+        }
+        Opened::Whole(bytes, header) => (bytes, header),
+    };
     match header.format {
         Format::Ascii => match crate::compact_mesh::fast_labels(&bytes, header.end) {
             Some(labels) => Ok(labels.into_iter().map(|l| l as usize).collect()),
@@ -732,7 +991,22 @@ fn too_big() -> FileProblem {
 }
 
 fn read_labels_u32_inner(path: &Path) -> Result<Vec<u32>, FileProblem> {
-    let (bytes, header) = open(path)?;
+    let (bytes, header) = match open_for_lists(path)? {
+        Opened::Stream(header) => {
+            let Format::Binary {
+                label_bytes,
+                big_endian,
+                ..
+            } = header.format
+            else {
+                unreachable!("only binary files are streamed")
+            };
+            return stream_labels(path, header.end, label_bytes, big_endian, |l| {
+                u32::try_from(l).map_err(|_| too_big())
+            });
+        }
+        Opened::Whole(bytes, header) => (bytes, header),
+    };
     match header.format {
         Format::Ascii => match crate::compact_mesh::fast_labels(&bytes, header.end) {
             Some(labels) => Ok(labels),
@@ -763,7 +1037,31 @@ fn read_labels_u32_inner(path: &Path) -> Result<Vec<u32>, FileProblem> {
 }
 
 fn read_points_inner(path: &Path) -> Result<Vec<[f64; 3]>, FileProblem> {
-    let (bytes, header) = open(path)?;
+    let (bytes, header) = match open_for_lists(path)? {
+        Opened::Stream(header) => {
+            let Format::Binary {
+                scalar_bytes,
+                big_endian,
+                ..
+            } = header.format
+            else {
+                unreachable!("only binary files are streamed")
+            };
+            let mut stream = ListStream::open(path, header.end)?;
+            let entry = 3 * scalar_bytes;
+            let count = stream.list_start(entry)?;
+            let mut points = Vec::with_capacity(count);
+            stream.entries(count, entry, |p| {
+                let c = |i: usize| {
+                    decode_scalar(&p[i * scalar_bytes..(i + 1) * scalar_bytes], big_endian)
+                };
+                points.push([c(0), c(1), c(2)]);
+                Ok(())
+            })?;
+            return Ok(points);
+        }
+        Opened::Whole(bytes, header) => (bytes, header),
+    };
     match header.format {
         Format::Ascii => match crate::compact_mesh::fast_points(&bytes, header.end) {
             Some(points) => Ok(points),
@@ -809,7 +1107,30 @@ pub fn read_faces_compact(path: &Path) -> Result<crate::compact_mesh::CompactFac
 
 fn read_faces_compact_inner(path: &Path) -> Result<crate::compact_mesh::CompactFaces, FileProblem> {
     use crate::compact_mesh::CompactFaces;
-    let (bytes, header) = open(path)?;
+    let (bytes, header) = match open_for_lists(path)? {
+        Opened::Stream(header) => {
+            let Format::Binary {
+                label_bytes,
+                big_endian,
+                ..
+            } = header.format
+            else {
+                unreachable!("only binary files are streamed")
+            };
+            if header.class != "faceCompactList" {
+                return Err(not_compact_list(&header.class));
+            }
+            let mut stream = ListStream::open(path, header.end)?;
+            let offsets = stream_label_list(&mut stream, label_bytes, big_endian, &mut |l| {
+                u32::try_from(l).map_err(|_| too_big())
+            })?;
+            let labels = stream_label_list(&mut stream, label_bytes, big_endian, &mut |l| {
+                u32::try_from(l).map_err(|_| too_big())
+            })?;
+            return compact_faces_from_parts(offsets, labels);
+        }
+        Opened::Whole(bytes, header) => (bytes, header),
+    };
     match header.format {
         Format::Ascii => match crate::compact_mesh::fast_faces(&bytes, header.end) {
             Some(faces) => Ok(faces),
@@ -829,23 +1150,19 @@ fn read_faces_compact_inner(path: &Path) -> Result<crate::compact_mesh::CompactF
             ..
         } => {
             if header.class != "faceCompactList" {
-                return Err(FileProblem::new(
-                    FileErrorKind::Unsupported,
-                    format!(
-                        "it is a binary '{}' file; ORION reads binary faces only as a \
-                         faceCompactList",
-                        header.class
-                    ),
-                ));
+                return Err(not_compact_list(&header.class));
             }
             let mut cursor = Cursor {
                 bytes: &bytes,
                 pos: header.end,
             };
-            let offsets: Vec<usize> = cursor
+            let offsets: Vec<u32> = cursor
                 .list(label_bytes)?
                 .chunks_exact(label_bytes)
-                .map(|c| decode_label(c, big_endian))
+                .map(|c| {
+                    decode_label(c, big_endian)
+                        .and_then(|l| u32::try_from(l).map_err(|_| too_big()))
+                })
                 .collect::<Result<_, _>>()?;
             let labels: Vec<u32> = cursor
                 .list(label_bytes)?
@@ -855,17 +1172,35 @@ fn read_faces_compact_inner(path: &Path) -> Result<crate::compact_mesh::CompactF
                         .and_then(|l| u32::try_from(l).map_err(|_| too_big()))
                 })
                 .collect::<Result<_, _>>()?;
-            if offsets.first() != Some(&0) || offsets.last() != Some(&labels.len()) {
-                return Err(FileProblem::new(
-                    FileErrorKind::Damaged,
-                    "its face offsets do not match its point list",
-                ));
-            }
-            CompactFaces::from_compact_parts(&offsets, labels).ok_or_else(|| {
-                FileProblem::new(FileErrorKind::Damaged, "its face offsets are out of order")
-            })
+            compact_faces_from_parts(offsets, labels)
         }
     }
+}
+
+fn not_compact_list(class: &str) -> FileProblem {
+    FileProblem::new(
+        FileErrorKind::Unsupported,
+        format!(
+            "it is a binary '{class}' file; ORION reads binary faces only as a \
+             faceCompactList"
+        ),
+    )
+}
+
+/// A `faceCompactList`'s two lists as faces, the offsets checked against the labels.
+fn compact_faces_from_parts(
+    offsets: Vec<u32>,
+    labels: Vec<u32>,
+) -> Result<crate::compact_mesh::CompactFaces, FileProblem> {
+    if offsets.first() != Some(&0) || offsets.last().map(|o| *o as usize) != Some(labels.len()) {
+        return Err(FileProblem::new(
+            FileErrorKind::Damaged,
+            "its face offsets do not match its point list",
+        ));
+    }
+    crate::compact_mesh::CompactFaces::from_offsets_and_labels(offsets, labels).ok_or_else(|| {
+        FileProblem::new(FileErrorKind::Damaged, "its face offsets are out of order")
+    })
 }
 
 #[cfg(test)]
@@ -1195,6 +1530,77 @@ mod tests {
         let err = read_labels(&file("no-close", &bytes)).unwrap_err();
         assert_eq!(err.kind, FileErrorKind::Incomplete);
         assert!(err.detail.contains("has no ')'"), "{err}");
+    }
+
+    /// PST-16: a binary file larger than the header window is streamed in pieces; the answers
+    /// are what reading it whole gives, across several pieces.
+    #[test]
+    fn test_pst_16_large_binary_lists_stream_to_the_same_values() {
+        let n = 30_000;
+        let values: Vec<i32> = (0..n).map(|i| (i * 7) % 1000).collect();
+        let mut bytes = header("labelList", None);
+        bytes.extend(labels32(&values));
+        assert!(bytes.len() > HEAD_BYTES);
+        let path = file("stream-labels", &bytes);
+        assert!(matches!(open_for_lists(&path), Ok(Opened::Stream(_))));
+        let expected: Vec<usize> = values.iter().map(|v| *v as usize).collect();
+        assert_eq!(read_labels(&path).unwrap(), expected);
+        let u32s: Vec<u32> = values.iter().map(|v| *v as u32).collect();
+        assert_eq!(read_labels_u32(&path).unwrap(), u32s);
+
+        // Points: 5,000 points of three doubles.
+        let mut bytes = header("vectorField", Some("LSB;label=32;scalar=64"));
+        bytes.extend(b"5000\n(");
+        for i in 0..5000 {
+            for c in 0..3 {
+                bytes.extend(((i * 3 + c) as f64 * 0.5).to_le_bytes());
+            }
+        }
+        bytes.extend(b")\n");
+        let points = read_points(&file("stream-points", &bytes)).unwrap();
+        assert_eq!(points.len(), 5000);
+        assert_eq!(points[4999], [14997.0 * 0.5, 14998.0 * 0.5, 14999.0 * 0.5]);
+
+        // Faces: 6,000 quads as a faceCompactList.
+        let offsets: Vec<i32> = (0..=6000).map(|i| i * 4).collect();
+        let labels: Vec<i32> = (0..24_000).map(|i| i % 9000).collect();
+        let mut bytes = header("faceCompactList", None);
+        bytes.extend(labels32(&offsets));
+        bytes.extend(labels32(&labels));
+        let path = file("stream-faces", &bytes);
+        let faces = read_faces_compact(&path).unwrap().to_vecs();
+        assert_eq!(faces.len(), 6000);
+        assert_eq!(
+            faces[5999],
+            vec![23_996 % 9000, 23_997 % 9000, 23_998 % 9000, 23_999 % 9000]
+        );
+        assert_eq!(read_faces(&path).unwrap()[1], vec![4, 5, 6, 7]);
+    }
+
+    /// PST-16: a streamed list that is cut off, or has no closing `)`, is named as such.
+    #[test]
+    fn test_pst_16_large_binary_lists_that_end_early_are_incomplete() {
+        let values: Vec<i32> = (0..30_000).collect();
+        let mut bytes = header("labelList", None);
+        bytes.extend(labels32(&values));
+        let mut cut = bytes.clone();
+        cut.truncate(cut.len() - 1000);
+        let err = read_labels(&file("stream-cut", &cut)).unwrap_err();
+        assert_eq!(err.kind, FileErrorKind::Incomplete, "{err}");
+        assert!(err
+            .detail
+            .contains("declares 30000 entries but the file ends sooner"));
+        let mut no_close = bytes.clone();
+        no_close.truncate(no_close.len() - 2); // the ')' and the newline
+        let err = read_labels(&file("stream-no-close", &no_close)).unwrap_err();
+        assert_eq!(err.kind, FileErrorKind::Incomplete, "{err}");
+        assert!(err.detail.contains("has no ')'"), "{err}");
+        let mut negative = header("labelList", None);
+        let mut values = values;
+        values[20_000] = -3;
+        negative.extend(labels32(&values));
+        let err = read_labels(&file("stream-negative", &negative)).unwrap_err();
+        assert_eq!(err.kind, FileErrorKind::Damaged, "{err}");
     }
 
     /// Issue #112 review: header entries that share a line (`format binary; class labelList;`)

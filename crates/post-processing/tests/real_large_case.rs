@@ -196,6 +196,16 @@ fn build(dir: &Path, n: usize) {
     .unwrap();
 }
 
+/// The process's resident memory now (`VmRSS`), MB.
+fn vm_rss_mb() -> f64 {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("VmRSS:"))
+        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<f64>().ok())
+        .map_or(f64::NAN, |kb| kb / 1024.0)
+}
+
 fn vm_hwm_mb() -> f64 {
     let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
     status
@@ -228,10 +238,33 @@ fn open_a_large_generated_case() {
     let started = std::time::Instant::now();
     let loaded = load_case(&dir, &AtomicBool::new(false)).expect("the case opens");
     eprintln!(
-        "opened {} cells in {:.2} s; peak memory {:.0} MB (before {:.0} MB)",
+        "opened {} cells in {:.2} s; peak memory {:.0} MB, resident now {:.0} MB (before {:.0} MB)",
         loaded.poly_mesh.cell_centers.len(),
         started.elapsed().as_secs_f64(),
         vm_hwm_mb(),
+        vm_rss_mb(),
         before
     );
+    // PST-16: the cell fields are computed when selected, not at the open.
+    for field in [
+        post_processing::derived_fields::CellField::Vorticity,
+        post_processing::derived_fields::CellField::QCriterion,
+    ] {
+        let started = std::time::Instant::now();
+        let values = post_processing::derived_fields::compute_cell_field(
+            &loaded.poly_mesh,
+            &loaded.fields,
+            None,
+            field,
+            &AtomicBool::new(false),
+        )
+        .expect("the field computes");
+        eprintln!(
+            "{field:?}: {} values in {:.2} s; peak memory {:.0} MB, resident now {:.0} MB",
+            values.len(),
+            started.elapsed().as_secs_f64(),
+            vm_hwm_mb(),
+            vm_rss_mb()
+        );
+    }
 }

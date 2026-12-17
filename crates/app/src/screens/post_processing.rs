@@ -22,7 +22,7 @@ use post_processing::contours::{
     cell_to_point, contour_lines, even_levels, value_range, ContourSegment,
 };
 use post_processing::cut_plane::{self, Axis, CutPlane};
-use post_processing::derived_fields::{self, DerivedFields, WallFaceSample};
+use post_processing::derived_fields::{self, CellField, DerivedFields, IdealGas, WallFaceSample};
 use post_processing::field_reader::ResultFields;
 use post_processing::forces_reader::{ForceAxes, ForceBreakdown, ForceBreakdownState};
 use post_processing::iso_surface::{iso_surface, IsoSurface};
@@ -64,6 +64,8 @@ pub const GO_TO_RUN_LINK: &str = "Go to Run & Monitor";
 pub const LOADING_TEXT: &str = "Loading fields…";
 pub const CANCEL_LABEL: &str = "Cancel";
 pub const RETRY_LABEL: &str = "Retry";
+/// PST-16: stops the derived field being computed.
+pub const CANCEL_CELL_FIELD_LABEL: &str = "Cancel computing";
 /// RUN-02 "post only": the error banner's action when the results are only in the processor
 /// folders of a parallel run — it reconstructs them (`RunSession::reconstruct_only`).
 pub const RECONSTRUCT_LABEL: &str = "Reconstruct results";
@@ -620,6 +622,18 @@ impl DerivedField {
     fn is_wall_based(&self) -> bool {
         matches!(self, DerivedField::WallShearStress | DerivedField::YPlus)
     }
+
+    /// PST-16: the lazily computed per-cell field behind this selector entry, `None` for the
+    /// wall-based ones (computed at load).
+    fn cell_field(&self) -> Option<CellField> {
+        match self {
+            DerivedField::Mach => Some(CellField::Mach),
+            DerivedField::TotalPressure => Some(CellField::TotalPressure),
+            DerivedField::Vorticity => Some(CellField::Vorticity),
+            DerivedField::QCriterion => Some(CellField::QCriterion),
+            DerivedField::WallShearStress | DerivedField::YPlus => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -758,6 +772,14 @@ struct ExportJob {
     name: String,
 }
 
+/// PST-16: a per-cell derived field being computed on a background thread.
+struct CellFieldJob {
+    field: CellField,
+    rx: mpsc::Receiver<Result<Vec<f64>, String>>,
+    cancel: Arc<AtomicBool>,
+    started_at: Instant,
+}
+
 struct LoadJob {
     rx: mpsc::Receiver<Result<LoadedCase, CaseLoadError>>,
     cancel: Arc<AtomicBool>,
@@ -868,8 +890,9 @@ pub struct PostProcessing {
     pub error: Option<ErrorBanner>,
     pub case_dir: PathBuf,
     pub case_name: String,
-    pub poly_mesh: Option<PolyMesh>,
-    pub fields: Option<ResultFields>,
+    /// Shared with the background threads that compute a derived cell field (PST-16).
+    pub poly_mesh: Option<Arc<PolyMesh>>,
+    pub fields: Option<Arc<ResultFields>>,
     /// The shown time directory's name, e.g. `"1000"` (the final time until the time slider
     /// picks another, PST-02).
     pub time_name: String,
@@ -959,8 +982,18 @@ pub struct PostProcessing {
     /// parses to a positive value; wall shear stress and y+ then show a named unavailable
     /// message (`selected_field_value_text`), never a silent default.
     pub nu: Option<f64>,
-    /// TOR-05-qfryvEN: every derived field, computed once by the background loader.
+    /// TOR-05-qfryvEN: the wall-based derived fields, computed once by the background loader.
     pub derived: Option<DerivedFields>,
+    /// PST-16: the case's ideal gas, for the Mach number computed when it is selected.
+    gas: Option<Result<IdealGas, String>>,
+    /// PST-16: the cell fields computed so far for the loaded time (each 8 bytes a cell), or why
+    /// one is unavailable.
+    cell_values: std::collections::BTreeMap<CellField, Result<Vec<f64>, String>>,
+    /// PST-16: the cell field being computed now, if any.
+    cell_job: Option<CellFieldJob>,
+    /// PST-16: the field whose computation the user cancelled; not started again until the
+    /// selection changes.
+    cell_cancelled_field: Option<CellField>,
     /// TOR-05-vVxfHwY: the Force Breakdown, read once by the background loader (again on
     /// Retry / Reload Results).
     pub forces: Option<ForceBreakdownState>,
@@ -1109,6 +1142,10 @@ impl Default for PostProcessing {
             seen_ranges: Default::default(),
             nu: None,
             derived: None,
+            gas: None,
+            cell_values: std::collections::BTreeMap::new(),
+            cell_job: None,
+            cell_cancelled_field: None,
             forces: None,
             wall_check: None,
             force_frame: ForceFrameInputs::default(),
@@ -1347,6 +1384,7 @@ impl PostProcessing {
         self.unchecked_time = None;
         self.nu = None;
         self.derived = None;
+        self.drop_cell_fields();
         self.forces = None;
         self.wall_check = None;
         self.resolved_axes = [false; 3];
@@ -1632,6 +1670,7 @@ impl PostProcessing {
 
     /// Called every frame: applies the background load's result once it arrives.
     pub fn poll(&mut self) {
+        self.poll_cell_field();
         let Some(job) = &self.job else {
             return;
         };
@@ -1797,8 +1836,10 @@ impl PostProcessing {
                 );
                 self.resolved_axes = derived_fields::resolved_axes(&loaded.poly_mesh);
                 self.bounds = cut_plane::bounds(&loaded.poly_mesh.points);
-                self.poly_mesh = Some(loaded.poly_mesh);
-                self.fields = Some(loaded.fields);
+                self.drop_cell_fields();
+                self.poly_mesh = Some(Arc::new(loaded.poly_mesh));
+                self.fields = Some(Arc::new(loaded.fields));
+                self.gas = loaded.gas;
                 self.time_name = loaded.time_name;
                 self.apply_comparison();
                 self.times = loaded.times;
@@ -1839,6 +1880,7 @@ impl PostProcessing {
                 self.error = None;
                 self.state = ScreenState::Populated;
                 self.recheck_nonphysical();
+                self.ensure_selected_cell_field();
                 self.refresh_view();
             }
             Err(e) => {
@@ -2951,20 +2993,121 @@ impl PostProcessing {
     /// TOR-05-qfryvEN: a cell-based derived field's per-cell values, in cell order, as the
     /// background loader computed them — or the message naming why it is unavailable.
     pub fn derived_cell_values(&self, field: DerivedField) -> Result<&[f64], String> {
-        let derived = self
-            .derived
-            .as_ref()
-            .ok_or_else(|| "no case is loaded".to_string())?;
-        let values = match field {
-            DerivedField::Mach => &derived.mach,
-            DerivedField::TotalPressure => &derived.total_pressure,
-            DerivedField::Vorticity => &derived.vorticity,
-            DerivedField::QCriterion => &derived.q_criterion,
-            DerivedField::WallShearStress | DerivedField::YPlus => {
-                return Err(format!("{} is a wall-face field", field.label()))
-            }
+        if self.derived.is_none() {
+            return Err("no case is loaded".to_string());
+        }
+        let Some(cell_field) = field.cell_field() else {
+            return Err(format!("{} is a wall-face field", field.label()));
         };
-        values.as_deref().map_err(Clone::clone)
+        match self.cell_values.get(&cell_field) {
+            Some(values) => values.as_deref().map_err(Clone::clone),
+            None if self.cell_cancelled_field == Some(cell_field) => Err(
+                "was not computed (you cancelled it). Select another field, then this one \
+                 again to compute it."
+                    .to_string(),
+            ),
+            None => Err("is being computed; the readout appears when it is done".to_string()),
+        }
+    }
+
+    /// PST-16: forgets every computed cell field and stops the one being computed (a new case
+    /// or time was loaded).
+    fn drop_cell_fields(&mut self) {
+        self.cancel_cell_field();
+        self.cell_cancelled_field = None;
+        self.cell_values.clear();
+    }
+
+    /// PST-16: stops the cell field being computed; nothing of it is kept.
+    fn cancel_cell_field(&mut self) {
+        if let Some(job) = self.cell_job.take() {
+            job.cancel.store(true, Ordering::SeqCst);
+            self.cell_cancelled_field = Some(job.field);
+        }
+    }
+
+    /// PST-16: starts the background computation of the selected per-cell field when it is not
+    /// computed yet (nothing runs for the wall-based fields, or one already running).
+    fn ensure_selected_cell_field(&mut self) {
+        let Some(field) = self.selected_field.cell_field() else {
+            return;
+        };
+        if self.cell_values.contains_key(&field)
+            || self.cell_job.is_some()
+            || self.cell_cancelled_field == Some(field)
+        {
+            return;
+        }
+        let (Some(mesh), Some(fields)) = (&self.poly_mesh, &self.fields) else {
+            return;
+        };
+        let (mesh, fields, gas) = (Arc::clone(mesh), Arc::clone(fields), self.gas.clone());
+        let cancel = Arc::new(AtomicBool::new(false));
+        let thread_cancel = Arc::clone(&cancel);
+        let (tx, rx) = mpsc::channel();
+        let spawned = std::thread::Builder::new()
+            .name("post-processing-cell-field".to_string())
+            .spawn(move || {
+                let _ = tx.send(derived_fields::compute_cell_field(
+                    &mesh,
+                    &fields,
+                    gas,
+                    field,
+                    &thread_cancel,
+                ));
+            });
+        match spawned {
+            Ok(_) => {
+                self.cell_job = Some(CellFieldJob {
+                    field,
+                    rx,
+                    cancel,
+                    started_at: Instant::now(),
+                });
+            }
+            Err(e) => {
+                tracing::error!("post-processing: could not start the derived-field thread: {e}");
+                self.cell_values.insert(
+                    field,
+                    Err(format!(
+                        "unavailable: the system refused a new thread ({e}). Close other \
+                         programs, then select the field again."
+                    )),
+                );
+            }
+        }
+    }
+
+    /// PST-16: called every frame: stores a finished cell field and, when the user has since
+    /// selected another, starts that one.
+    fn poll_cell_field(&mut self) {
+        let Some(job) = &self.cell_job else {
+            return;
+        };
+        let outcome = match job.rx.try_recv() {
+            Ok(outcome) => outcome,
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => Err(format!(
+                "unavailable: the computation stopped unexpectedly. Select {} again.",
+                cell_field_label(job.field)
+            )),
+        };
+        let field = job.field;
+        self.cell_job = None;
+        self.cell_values.insert(field, outcome);
+        self.ensure_selected_cell_field();
+        self.refresh_view();
+    }
+
+    /// Tests: selects `field` as the user would and blocks until its computation is stored.
+    #[cfg(test)]
+    pub(crate) fn select_and_wait(&mut self, field: DerivedField) {
+        self.selected_field = field;
+        self.ensure_selected_cell_field();
+        while self.cell_job.is_some() {
+            std::thread::sleep(Duration::from_millis(5));
+            self.poll_cell_field();
+        }
     }
 
     /// TOR-05-qfryvEN: the wall-based derived fields' per-wall-face samples (every wall
@@ -3064,6 +3207,15 @@ impl PostProcessing {
     /// when no case is loaded.
     pub fn force_breakdown(&self) -> Option<&ForceBreakdownState> {
         self.forces.as_ref()
+    }
+}
+
+fn cell_field_label(field: CellField) -> &'static str {
+    match field {
+        CellField::Mach => DerivedField::Mach.label(),
+        CellField::TotalPressure => DerivedField::TotalPressure.label(),
+        CellField::Vorticity => DerivedField::Vorticity.label(),
+        CellField::QCriterion => DerivedField::QCriterion.label(),
     }
 }
 
@@ -4414,6 +4566,8 @@ impl PostProcessing {
         self.compare_other = None;
         self.compare_error = None;
         if let Some(fields) = &mut self.fields {
+            // `make_mut` copies only if a derived-field thread still holds the fields.
+            let fields = Arc::make_mut(fields);
             fields.fields.retain(|n, _| !n.ends_with(DIFF_SUFFIX));
             fields.units.retain(|n, _| !n.ends_with(DIFF_SUFFIX));
         }
@@ -4429,6 +4583,7 @@ impl PostProcessing {
         let Some(fields) = &mut self.fields else {
             return;
         };
+        let fields = Arc::make_mut(fields);
         fields.fields.retain(|name, _| !name.ends_with(DIFF_SUFFIX));
         fields.units.retain(|name, _| !name.ends_with(DIFF_SUFFIX));
         match post_processing::run_compare::compare_fields(&other.fields, fields, n) {
@@ -4937,7 +5092,27 @@ impl PostProcessing {
                 }
             });
         if self.selected_field != before {
+            self.cell_cancelled_field = None;
+            self.ensure_selected_cell_field();
             self.refresh_view();
+        }
+        if let Some(job) = &self.cell_job {
+            let (field, seconds) = (job.field, job.started_at.elapsed().as_secs());
+            let cancel = ui
+                .horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(format!(
+                        "Computing {} ({seconds} s so far)…",
+                        cell_field_label(field)
+                    ));
+                    ui.button(CANCEL_CELL_FIELD_LABEL).clicked()
+                })
+                .inner;
+            ui.ctx().request_repaint_after(Duration::from_millis(100));
+            if cancel {
+                self.cancel_cell_field();
+                self.refresh_view();
+            }
         }
         if let Some(text) = &self.view.selected_value_text {
             ui.label(text);
@@ -6494,6 +6669,13 @@ mod tests {
             ]
         );
 
+        for field in [
+            DerivedField::TotalPressure,
+            DerivedField::Vorticity,
+            DerivedField::QCriterion,
+        ] {
+            screen.select_and_wait(field);
+        }
         let poly_mesh = screen.poly_mesh.as_ref().unwrap();
 
         let vorticity = screen.derived_cell_values(DerivedField::Vorticity).unwrap();
@@ -6595,6 +6777,72 @@ mod tests {
             "names the next action: {text}"
         );
 
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// PST-16: a cell field is not held until it is selected: after the load only the default
+    /// selection is computed; selecting another computes it on a background thread and the
+    /// readout then shows its value; a reload forgets the stored ones.
+    #[test]
+    fn test_pst_16_cell_fields_are_computed_when_selected_and_dropped_on_reload() {
+        let case_dir = unique_dir("lazy-cell-fields");
+        rotation_fixture::write_fixture(&case_dir);
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "reference");
+
+        // The default selection (total pressure) is the only one started by the load.
+        screen.select_and_wait(DerivedField::TotalPressure);
+        assert!(screen
+            .derived_cell_values(DerivedField::TotalPressure)
+            .is_ok());
+        let err = screen
+            .derived_cell_values(DerivedField::Vorticity)
+            .unwrap_err();
+        assert!(err.contains("being computed"), "{err}");
+
+        screen.picked_point = Some([0.5, 0.5, 0.5]);
+        screen.select_and_wait(DerivedField::Vorticity);
+        screen.refresh_view();
+        let text = screen.view.selected_value_text.clone().unwrap();
+        assert!(text.starts_with("Vorticity = "), "{text}");
+        assert!(screen.derived_cell_values(DerivedField::Vorticity).is_ok());
+
+        // A wall-based field starts no job.
+        screen.selected_field = DerivedField::YPlus;
+        screen.ensure_selected_cell_field();
+        assert!(screen.cell_job.is_none());
+
+        // Reloading forgets the stored values (they belong to the old time).
+        screen.open_now(&case_dir, "reference");
+        assert!(screen.derived_cell_values(DerivedField::Vorticity).is_err());
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// PST-16: cancelling a computation keeps nothing and says so; selecting the field again
+    /// after another one starts it afresh.
+    #[test]
+    fn test_pst_16_cancelled_cell_field_is_not_stored_and_can_be_restarted() {
+        let case_dir = unique_dir("cancel-cell-field");
+        rotation_fixture::write_fixture(&case_dir);
+        let mut screen = PostProcessing::default();
+        screen.open_now(&case_dir, "reference");
+        screen.select_and_wait(DerivedField::TotalPressure);
+        screen.selected_field = DerivedField::Vorticity;
+        screen.ensure_selected_cell_field();
+        assert!(screen.cell_job.is_some());
+        screen.cancel_cell_field();
+        assert!(screen.cell_job.is_none());
+        let err = screen
+            .derived_cell_values(DerivedField::Vorticity)
+            .unwrap_err();
+        assert!(err.contains("cancelled"), "{err}");
+        screen.ensure_selected_cell_field();
+        assert!(screen.cell_job.is_none(), "not restarted until reselected");
+
+        screen.selected_field = DerivedField::QCriterion;
+        screen.cell_cancelled_field = None;
+        screen.select_and_wait(DerivedField::Vorticity);
+        assert!(screen.derived_cell_values(DerivedField::Vorticity).is_ok());
         let _ = std::fs::remove_dir_all(&case_dir);
     }
 

@@ -25,9 +25,13 @@ pub struct LoadedCase {
     pub nu: Option<f64>,
     /// The `application` entry of `system/controlDict`, or the problem reading it.
     pub solver: Result<String, String>,
-    /// TOR-05-qfryvEN: every derived field, computed here on the loader's thread — once per
-    /// load, never per frame.
+    /// TOR-05-qfryvEN: the wall-based derived fields, computed here on the loader's thread —
+    /// once per load, never per frame. The cell fields are computed when first selected
+    /// (PST-16, `derived_fields::compute_cell_field`).
     pub derived: crate::derived_fields::DerivedFields,
+    /// PST-06: the case's ideal gas (or why it cannot be read), the one input of the lazily
+    /// computed Mach number that is not in the fields.
+    pub gas: Option<Result<crate::derived_fields::IdealGas, String>>,
     /// TOR-05-vVxfHwY: the Force Breakdown, read here once per load (and again on Retry /
     /// Reload Results), never per frame.
     pub forces: crate::forces_reader::ForceBreakdownState,
@@ -246,7 +250,7 @@ pub fn load_case_at(
     check(cancel)?;
     let nu = crate::derived_fields::read_case_kinematic_viscosity(case_dir);
     let gas = crate::derived_fields::read_case_ideal_gas(case_dir);
-    let mut derived = crate::derived_fields::compute_derived_fields(&poly_mesh, &fields, nu, gas);
+    let mut derived = crate::derived_fields::compute_derived_fields(&poly_mesh, &fields, nu);
     if let Ok(samples) = &mut derived.wall {
         derived.y_plus_method =
             crate::y_plus::apply_to_samples(&time_dir, &poly_mesh, &fields, nu, samples);
@@ -266,6 +270,7 @@ pub fn load_case_at(
     Ok(LoadedCase {
         wall_check,
         nu,
+        gas,
         derived,
         forces,
         unchecked_time: crate::reconstruct_marker::unchecked_marked_time(case_dir),

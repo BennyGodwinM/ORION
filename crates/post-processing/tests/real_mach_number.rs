@@ -22,7 +22,14 @@ fn real_pst_06_mach_number_matches_openfoams_machno() {
         .fields
         .scalar_values("Ma", n)
         .expect("the case's latest time has OpenFOAM's Ma field (run -func MachNo)");
-    let ours = loaded.derived.mach.expect("Mach number is computed");
+    let ours = post_processing::derived_fields::compute_cell_field(
+        &loaded.poly_mesh,
+        &loaded.fields,
+        loaded.gas.clone(),
+        post_processing::derived_fields::CellField::Mach,
+        &std::sync::atomic::AtomicBool::new(false),
+    )
+    .expect("Mach number is computed");
     assert_eq!(ours.len(), n);
     let mut worst: f64 = 0.0;
     for (cell, (a, b)) in ours.iter().zip(&ma).enumerate() {
