@@ -158,6 +158,14 @@ pub enum MeshStage {
     PolyDualMesh,
     /// MSH-26: makes the rotor's cell zone from `system/topoSetDict`, before `checkMesh`.
     TopoSet,
+    /// MSH-28: turns each rotating zone's face zone into its pair of `cyclicAMI` patches
+    /// (`system/createBafflesDict`), on the finished mesh, before `checkMesh`.
+    CreateBaffles,
+    /// MSH-28: splits the points the two sides of each AMI interface share
+    /// (`mergeOrSplitBaffles -split`), so the rotating cells do not drag the stationary cells
+    /// beside them when the zone turns (seen on real v2406: without it the mesh at a quarter
+    /// turn is inside out).
+    SplitBaffles,
     /// MSH-05: converts an imported Gmsh mesh (`constant/imported.msh`) to OpenFOAM's.
     GmshToFoam,
     /// MSH-05: converts an imported Fluent mesh (`constant/imported.msh`) to OpenFOAM's.
@@ -174,6 +182,8 @@ impl MeshStage {
             MeshStage::ReconstructParMesh => "reconstructParMesh",
             MeshStage::PolyDualMesh => "polyDualMesh",
             MeshStage::TopoSet => "topoSet",
+            MeshStage::CreateBaffles => "createBaffles",
+            MeshStage::SplitBaffles => "mergeOrSplitBaffles",
             MeshStage::GmshToFoam => "gmshToFoam",
             MeshStage::FluentMeshToFoam => "fluentMeshToFoam",
             MeshStage::CheckMesh => "checkMesh",
@@ -430,6 +440,10 @@ pub struct MeshRunOptions {
     /// MSH-26: run `topoSet` on the finished mesh (from `system/topoSetDict`, which the caller
     /// has written: `RotorZone::write_files`) to make the rotor's cell zone.
     pub topo_set: bool,
+    /// MSH-28: run `createBaffles -overwrite` on the finished mesh (from
+    /// `system/createBafflesDict`, which the caller has written: `ami::write_files`) to make
+    /// the rotating zones' AMI patches.
+    pub create_baffles: bool,
 }
 
 /// `run_mesh_sequence_with_kill` with optional stages (MSH-04: `polyDualMesh`).
@@ -745,6 +759,12 @@ fn run_sequence(
         stages.insert(stages.len() - 1, MeshStage::TopoSet);
     }
 
+    // MSH-28: the AMI patches are made on the mesh that checkMesh then checks.
+    if options.create_baffles && !check_only {
+        stages.insert(stages.len() - 1, MeshStage::CreateBaffles);
+        stages.insert(stages.len() - 1, MeshStage::SplitBaffles);
+    }
+
     for stage in stages {
         on_stage(stage);
         log_text.push_str(&format!("=== {} ===\n", stage.program()));
@@ -797,6 +817,26 @@ fn run_sequence(
                 "checkMesh",
                 &[
                     "-allGeometry".to_string(),
+                    "-case".to_string(),
+                    case_dir_arg.clone(),
+                ],
+            ),
+            MeshStage::SplitBaffles => backend.start(
+                distribution,
+                "mergeOrSplitBaffles",
+                &[
+                    "-split".to_string(),
+                    "-overwrite".to_string(),
+                    "-case".to_string(),
+                    case_dir_arg.clone(),
+                ],
+            ),
+            // `-overwrite`: the baffled mesh replaces constant/polyMesh.
+            MeshStage::CreateBaffles => backend.start(
+                distribution,
+                "createBaffles",
+                &[
+                    "-overwrite".to_string(),
                     "-case".to_string(),
                     case_dir_arg.clone(),
                 ],
@@ -1144,6 +1184,47 @@ mod tests {
             programs,
             ["blockMesh", "snappyHexMesh", "topoSet", "checkMesh"]
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MSH-28: with rotating AMI zones the sequence makes the interface patches and splits the
+    /// points the two sides share, on the finished mesh before `checkMesh`.
+    #[test]
+    fn test_msh_28_create_baffles_and_split_run_before_check_mesh() {
+        let dir = unique_case_dir("baffles");
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        let mut backend = StubBackend::new();
+        let outcome = run_mesh_sequence_with_options(
+            &mut backend,
+            &v2406(),
+            &dir,
+            1,
+            MeshRunOptions {
+                create_baffles: true,
+                ..Default::default()
+            },
+            &AtomicBool::new(false),
+            &AtomicBool::new(false),
+            &|_| {},
+        );
+        assert_eq!(outcome.stage_failed, None);
+        let programs: Vec<&str> = backend
+            .programs_started
+            .iter()
+            .map(|(p, _)| p.as_str())
+            .collect();
+        assert_eq!(
+            programs,
+            [
+                "blockMesh",
+                "snappyHexMesh",
+                "createBaffles",
+                "mergeOrSplitBaffles",
+                "checkMesh"
+            ]
+        );
+        let split = &backend.programs_started[3].1;
+        assert_eq!(split[..2], ["-split", "-overwrite"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

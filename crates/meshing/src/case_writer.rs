@@ -225,6 +225,11 @@ pub struct MeshSettings {
     /// older project loads as.
     #[serde(default)]
     pub rotor_zone: Option<crate::rotor_zone::RotorZone>,
+    /// MSH-28 / MSH-29: the rotating zones with an AMI interface (true transient rotor-stator
+    /// motion); none is also what an older project loads as. Not used together with
+    /// `rotor_zone` (a steady MRF zone) or `polyhedral`.
+    #[serde(default)]
+    pub ami_zones: Vec<crate::ami::AmiZone>,
     /// Project files written before issue #55 held one level pair for every surface. Read so
     /// the Mesh Workspace can carry those user-set levels over to each patch
     /// (`MeshSettings::legacy_levels`); never written again.
@@ -407,6 +412,44 @@ pub fn min_above_max_problem(patch: &str, max: u32) -> String {
 }
 
 impl MeshSettings {
+    /// MSH-28 / MSH-29: the problems with the rotating (AMI) zones, with the fix, or `Ok`.
+    pub fn validate_ami(&self) -> Result<(), String> {
+        if self.ami_zones.is_empty() {
+            return Ok(());
+        }
+        if self.rotor_zone.is_some() {
+            return Err(
+                "A steady rotating zone (MRF) and rotating AMI zones are both on. Turn one of \
+                 them off: a case runs either steady with MRF or transient with AMI."
+                    .into(),
+            );
+        }
+        if self.polyhedral {
+            return Err(
+                "Polyhedral conversion is on with rotating AMI zones, and it would break the \
+                 interface. Turn polyhedral conversion off, then mesh again."
+                    .into(),
+            );
+        }
+        crate::ami::validate_all(&self.ami_zones)
+    }
+
+    /// The AMI zones with their lengths converted from the project's unit to metres, which is
+    /// what the case holds (rounded to a nanometre so a conversion's noise is not written).
+    pub fn ami_zones_in_metres(&self, unit: LengthUnit) -> Vec<crate::ami::AmiZone> {
+        let to_m = |v: f64| (unit.to_metres(v) * 1e9).round() / 1e9;
+        self.ami_zones
+            .iter()
+            .map(|a| {
+                let mut a = a.clone();
+                a.zone.origin = a.zone.origin.map(to_m);
+                a.zone.radius = to_m(a.zone.radius);
+                a.zone.extent = to_m(a.zone.extent);
+                a
+            })
+            .collect()
+    }
+
     /// Rejects settings no valid project can hold: no or a non-positive base cell size, a level
     /// above `MAX_SURFACE_LEVEL`, `min` above `max`, an unmeshable zone level, or an
     /// out-of-range layer setting. (Zone geometry is checked against the domain by
@@ -786,6 +829,9 @@ pub fn write_case(
         zone.validate()
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
     }
+    settings
+        .validate_ami()
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
     // Epic hjPfSiw review: the cell-limit refusal holds on every route that writes a case.
     check_shell_cell_limit(mesh, domain, settings)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
@@ -938,6 +984,12 @@ pub fn write_case(
         metres.extent = to_m(zone.extent);
         metres
             .write_files(case_dir)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
+    }
+
+    // MSH-28 / MSH-29: the rotating zones' interface patches and motion.
+    if !settings.ami_zones.is_empty() {
+        crate::ami::write_files(&settings.ami_zones_in_metres(unit), case_dir)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
     }
 
@@ -1184,13 +1236,20 @@ fn snappy_hex_mesh_dict_text(
             ));
         }
     }
+    // MSH-28 / MSH-29: each rotating zone's interface cylinder, refined to its own level.
+    let mut ami_refinement = String::new();
+    for (i, zone) in settings.ami_zones_in_metres(unit).iter().enumerate() {
+        let key = format!("amiZone{i}");
+        shapes.push_str(&zone.snappy_geometry(&key));
+        ami_refinement.push_str(&zone.snappy_refinement(&key));
+    }
     let layers = settings.layers;
     let [px, py, pz] = material_point.map(|p| m(p as f64));
 
     format!(
         "{header}castellatedMesh {castellated};\nsnap            {snap};\naddLayers       {add_layers};\n\n\
          geometry\n{{\n    geometry.stl\n    {{\n        type triSurfaceMesh;\n        name geometryShape;\n        regions\n        {{\n{region_names}        }}\n    }}\n{shapes}}};\n\n\
-         castellatedMeshControls\n{{\n    maxLocalCells 10000000;\n    maxGlobalCells {max_global_cells};\n    minRefinementCells 10;\n    maxLoadUnbalance 0.10;\n    nCellsBetweenLevels {between};\n    features\n    (\n        {{\n            file \"{FEATURE_EDGE_FILE}\";\n            level {feature_level};\n        }}\n    );\n    refinementSurfaces\n    {{\n        geometryShape\n        {{\n            level ({level_min} {level_max});\n            patchInfo {{ type wall; }}\n            regions\n            {{\n{region_level_text}            }}\n        }}\n    }}\n    resolveFeatureAngle {resolve_feature_angle};\n    refinementRegions\n    {{\n{regions}    }}\n    locationInMesh ({px} {py} {pz});\n    allowFreeStandingZoneFaces true;\n}};\n\n\
+         castellatedMeshControls\n{{\n    maxLocalCells 10000000;\n    maxGlobalCells {max_global_cells};\n    minRefinementCells 10;\n    maxLoadUnbalance 0.10;\n    nCellsBetweenLevels {between};\n    features\n    (\n        {{\n            file \"{FEATURE_EDGE_FILE}\";\n            level {feature_level};\n        }}\n    );\n    refinementSurfaces\n    {{\n        geometryShape\n        {{\n            level ({level_min} {level_max});\n            patchInfo {{ type wall; }}\n            regions\n            {{\n{region_level_text}            }}\n        }}\n{ami_refinement}    }}\n    resolveFeatureAngle {resolve_feature_angle};\n    refinementRegions\n    {{\n{regions}    }}\n    locationInMesh ({px} {py} {pz});\n    allowFreeStandingZoneFaces true;\n}};\n\n\
          snapControls\n{{\n    nSmoothPatch 3;\n    tolerance 2.0;\n    nSolveIter 30;\n    nRelaxIter 5;\n    nFeatureSnapIter 10;\n    implicitFeatureSnap true;\n    explicitFeatureSnap false;\n    multiRegionFeatureSnap false;\n}};\n\n\
          addLayersControls\n{{\n    relativeSizes {relative_sizes};\n    layers\n    {{\n{layer_entries}    }}\n{thickness_entries}    nGrow 0;\n    featureAngle 60;\n    slipFeatureAngle 30;\n    nRelaxIter 3;\n    nSmoothSurfaceNormals 1;\n    nSmoothNormals 3;\n    nSmoothThickness 10;\n    maxFaceThicknessRatio 0.5;\n    maxThicknessToMedialRatio 0.3;\n    minMedialAxisAngle 90;\n    minMedianAxisAngle 90;\n    nBufferCellsNoExtrude 0;\n    nLayerIter 50;\n}};\n\n\
          meshQualityControls\n{{\n    maxNonOrtho 70;\n    maxBoundarySkewness 20;\n    maxInternalSkewness 4;\n    maxConcave 80;\n    minVol 1e-13;\n    minTetQuality 1e-15;\n    minArea -1;\n    minTwist 0.02;\n    minDeterminant 0.001;\n    minFaceWeight 0.05;\n    minVolRatio 0.01;\n    minTriangleTwist -1;\n    nSmoothScale 4;\n    errorReduction 0.75;\n}};\n\n\
@@ -1868,6 +1927,107 @@ mod tests {
             dict.contains("blade1_tip\n                {\n                    level (5 6);"),
             "{dict}"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MSH-28 / MSH-29: rotating AMI zones in the settings write the interface cylinders into
+    /// `snappyHexMeshDict` (metres, with their zones), `system/createBafflesDict` and
+    /// `constant/dynamicMeshDict`; a steady MRF zone alongside, or polyhedral conversion, is
+    /// refused with the fix, and nothing is written.
+    #[test]
+    fn test_msh_28_write_case_writes_the_ami_files_in_metres() {
+        use crate::ami::AmiZone;
+        use crate::rotor_zone::{Rotation, RotorZone};
+        let dir =
+            std::env::temp_dir().join(format!("orion-case-writer-ami-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mesh = test_mesh();
+        let domain = DomainBox {
+            upstream_chords: 10.0,
+            downstream_chords: 20.0,
+        };
+        let patches = PatchSet::default();
+        let mut settings = settings_for(&mesh, &patches);
+        let zone = |name: &str, x: f64, rpm: f64| {
+            AmiZone::new(RotorZone {
+                name: name.into(),
+                origin: [x, 0.0, 500.0],
+                axis: [0.0, 0.0, 1.0],
+                radius: 300.0,
+                extent: 400.0,
+                rotation: Rotation::Rpm(rpm),
+                non_rotating_patches: Vec::new(),
+            })
+        };
+        settings.ami_zones = vec![zone("left", -500.0, 60.0), zone("right", 500.0, -60.0)];
+        let write = |settings: &MeshSettings| {
+            write_case(
+                &dir,
+                &mesh,
+                LengthUnit::Millimetre,
+                &domain,
+                &[],
+                &patches,
+                [-5.0, 0.5, 0.0],
+                settings,
+            )
+        };
+        write(&settings).expect("write_case");
+        let snappy = std::fs::read_to_string(dir.join("system/snappyHexMeshDict")).unwrap();
+        assert!(
+            snappy.contains("amiZone0\n    {\n        type searchableCylinder;"),
+            "{snappy}"
+        );
+        assert!(
+            snappy.contains("point1 (-0.5 0 0.3);") && snappy.contains("radius 0.3;"),
+            "{snappy}"
+        );
+        assert!(
+            snappy.contains("amiZone1\n    {\n        type searchableCylinder;"),
+            "{snappy}"
+        );
+        assert!(
+            snappy.contains(
+                "        amiZone0\n        {\n            level (2 2);\n            faceZone left;"
+            ),
+            "{snappy}"
+        );
+        assert!(snappy.contains("cellZone right;"), "{snappy}");
+        let baffles = std::fs::read_to_string(dir.join("system/createBafflesDict")).unwrap();
+        assert!(baffles.contains("name            left_AMI1;") && baffles.contains("right_AMI2"));
+        let motion = std::fs::read_to_string(dir.join("constant/dynamicMeshDict")).unwrap();
+        assert!(motion.contains("origin  (0.5 0 0.5)"), "{motion}");
+        assert!(motion.contains("omega   -6.283185307179585"), "{motion}");
+
+        // Refused: MRF alongside, polyhedral, a repeated name — nothing new is written.
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut both = settings.clone();
+        both.rotor_zone = Some(RotorZone {
+            name: "mrf".into(),
+            origin: [0.0, 0.0, 0.0],
+            axis: [0.0, 0.0, 1.0],
+            radius: 1.0,
+            extent: 1.0,
+            rotation: Rotation::Rpm(1.0),
+            non_rotating_patches: Vec::new(),
+        });
+        assert!(write(&both)
+            .unwrap_err()
+            .to_string()
+            .contains("Turn one of them off"));
+        let mut poly = settings.clone();
+        poly.polyhedral = true;
+        assert!(write(&poly)
+            .unwrap_err()
+            .to_string()
+            .contains("Turn polyhedral"));
+        let mut twice = settings.clone();
+        twice.ami_zones[1].zone.name = "left".into();
+        assert!(write(&twice)
+            .unwrap_err()
+            .to_string()
+            .contains("Give each zone its own name"));
+        assert!(!dir.join("system/createBafflesDict").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
