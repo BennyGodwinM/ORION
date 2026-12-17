@@ -13,9 +13,94 @@
 
 use crate::study_results::Series;
 
+/// MIL-04: the pedigree of a data set: where it came from and under what conditions. The file
+/// gives it in comment lines (`# source: NASA Langley 14x22 ft tunnel`), one per item; the
+/// names may be `source`, `citation`, `date`, `uncertainty` (or `measurement uncertainty`),
+/// `conditions` (or `test conditions`) and `distribution` (or `distribution statement`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pedigree {
+    pub source: Option<String>,
+    pub citation: Option<String>,
+    pub date: Option<String>,
+    pub uncertainty: Option<String>,
+    pub conditions: Option<String>,
+    pub distribution: Option<String>,
+}
+
+impl Pedigree {
+    /// The pedigree in the `#` comment lines of `text`; an item with an empty value is missing.
+    pub fn from_comments(text: &str) -> Self {
+        let mut p = Pedigree::default();
+        for line in text.trim_start_matches('\u{feff}').lines() {
+            let Some(rest) = line.trim().strip_prefix('#') else {
+                continue;
+            };
+            let Some((key, value)) = rest.split_once(':') else {
+                continue;
+            };
+            let value = value.trim();
+            if value.is_empty() {
+                continue;
+            }
+            let slot = match key.trim().to_ascii_lowercase().as_str() {
+                "source" => &mut p.source,
+                "citation" => &mut p.citation,
+                "date" => &mut p.date,
+                "uncertainty" | "measurement uncertainty" => &mut p.uncertainty,
+                "conditions" | "test conditions" => &mut p.conditions,
+                "distribution" | "distribution statement" => &mut p.distribution,
+                _ => continue,
+            };
+            *slot = Some(value.to_string());
+        }
+        p
+    }
+
+    fn items(&self) -> [(&'static str, &Option<String>); 6] {
+        [
+            ("source", &self.source),
+            ("citation", &self.citation),
+            ("date", &self.date),
+            ("measurement uncertainty", &self.uncertainty),
+            ("test conditions", &self.conditions),
+            ("distribution statement", &self.distribution),
+        ]
+    }
+
+    /// The names of the items the file does not give.
+    pub fn missing(&self) -> Vec<&'static str> {
+        self.items()
+            .iter()
+            .filter(|(_, v)| v.is_none())
+            .map(|(n, _)| *n)
+            .collect()
+    }
+
+    /// The mark every plot and report that uses the data set carries; `None` for a full pedigree.
+    pub fn mark(&self) -> Option<String> {
+        let missing = self.missing();
+        (!missing.is_empty()).then(|| format!("Missing pedigree: {}", missing.join(", ")))
+    }
+
+    /// The pedigree as `# ` comment lines for an export: the items given, then the mark.
+    pub fn comment_lines(&self) -> Vec<String> {
+        let mut lines: Vec<String> = self
+            .items()
+            .iter()
+            .filter_map(|(n, v)| v.as_ref().map(|v| format!("# {n}: {v}")))
+            .collect();
+        if let Some(mark) = self.mark() {
+            lines.push(format!("# {mark}"));
+        }
+        lines
+    }
+}
+
 /// A measured-data file, read.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeasuredTable {
+    /// MIL-04: the data set's pedigree, read from the file's comment lines.
+    pub pedigree: Pedigree,
     /// The file's name (no folder), for notes and the plot legend.
     pub file_name: String,
     /// The header's column names (`column 1`, … when the file has no header).
@@ -85,6 +170,7 @@ pub fn parse_measured(text: &str, file_name: &str) -> Result<MeasuredTable, Stri
         return Err("it has a header but no data lines. Add one line per measured point".into());
     }
     Ok(MeasuredTable {
+        pedigree: Pedigree::from_comments(text),
         file_name: file_name.to_string(),
         columns,
         rows,
@@ -240,6 +326,38 @@ pub fn differences_csv_with(
         out.push('\n');
     }
     out
+}
+
+#[cfg(test)]
+mod pedigree_tests {
+    use super::*;
+
+    const FULL: &str = "# source: NASA Langley 14x22 ft tunnel\n# citation: NASA TM-1234\n\
+        # date: 1998-05-02\n# measurement uncertainty: 0.002 in CL\n\
+        # test conditions: Mach 0.2, Re 2e6, tunnel walls corrected\n\
+        # distribution: Distribution A\nalpha,CL\n0,0.1\n2,0.3\n";
+
+    /// MIL-04: a file with full pedigree shows no mark; the same file with the uncertainty
+    /// removed shows the missing-pedigree mark naming it.
+    #[test]
+    fn test_mil_04_full_pedigree_has_no_mark_and_a_missing_item_is_named() {
+        let full = parse_measured(FULL, "tunnel.csv").unwrap();
+        assert_eq!(full.pedigree.mark(), None);
+        assert!(full.pedigree.comment_lines()[0].starts_with("# source: NASA"));
+        let without = FULL.replace("# measurement uncertainty: 0.002 in CL\n", "");
+        let t = parse_measured(&without, "tunnel.csv").unwrap();
+        assert_eq!(
+            t.pedigree.mark().as_deref(),
+            Some("Missing pedigree: measurement uncertainty")
+        );
+        assert_eq!(t.rows.len(), 2);
+        // No comment lines at all: every item is named.
+        let bare = parse_measured("alpha,CL\n0,0.1\n", "b.csv").unwrap();
+        assert_eq!(bare.pedigree.missing().len(), 6);
+        // A key with an empty value is missing, not present.
+        let empty = parse_measured("# source:\nalpha,CL\n0,0.1\n", "e.csv").unwrap();
+        assert!(empty.pedigree.source.is_none());
+    }
 }
 
 #[cfg(test)]

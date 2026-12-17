@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MIL-04 (In progress): a measured-data CSV gives its pedigree in `# source:`, `# citation:`,
+  `# date:`, `# measurement uncertainty:`, `# test conditions:` and `# distribution:` comment lines.
+  A file missing any of them is marked `Missing pedigree: <items>` in the comparison plot legend,
+  under the on-screen note, and in the exported difference table, which now starts with the
+  data set's name and pedigree as comment lines. The mark in the exported report (the V&V and
+  validation reports do not use measured data yet) is not done.
 - MSH-17: the Run queue panel on Run & Monitoring has "Refine from result" with a "Cells to
   refine (percent)" field (default 20). It splits the cells where the velocity changes most in
   the case on the screen, maps that case's latest result onto the finer mesh with
