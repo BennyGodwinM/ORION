@@ -108,7 +108,6 @@ impl ResidualAccumulator {
             iteration,
             fields,
             final_fields,
-            ..Default::default()
         })
     }
 }
