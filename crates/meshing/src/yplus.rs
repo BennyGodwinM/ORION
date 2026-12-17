@@ -12,6 +12,12 @@
 pub const CF_FORMULA_STATEMENT: &str =
     "Uses the flat-plate skin-friction estimate Cf = 0.026 Re^(-1/7).";
 
+/// What the target y-plus means, shown next to the calculator (MSH-13). Checked on a real
+/// flat-plate solve (`tests/real_flat_plate_yplus.rs`): OpenFOAM's `yPlus` reads at the cell
+/// centre, which is half the layer height, so it shows half the target.
+pub const Y_PLUS_CONVENTION_STATEMENT: &str =
+    "The target is y-plus at the outer face of the first layer. OpenFOAM's yPlus is read at the cell centre and shows half of it.";
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct YPlusInputs {
     pub freestream_speed_mps: f64,

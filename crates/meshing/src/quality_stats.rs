@@ -63,10 +63,54 @@ pub struct MeasureStats {
 pub struct QualityStats {
     pub cells: usize,
     pub measures: Vec<MeasureStats>,
+    /// MSH-11: the cells grouped by size, smallest first.
+    pub size_groups: Vec<SizeGroup>,
 }
 
-/// Every cell's value of each measure (in `Measure::ALL` order).
-pub fn per_cell(topology: &PolyTopology) -> [Vec<f64>; 4] {
+/// One group of cells of about the same size (MSH-11): the cube root of a cell's volume.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SizeGroup {
+    /// The mean cell size in the group, in the mesh's units (metres).
+    pub size: f64,
+    pub cells: usize,
+}
+
+/// A cell belongs to the group of the smallest cell no more than this many times smaller. A
+/// refinement level halves the edge, so two levels are always apart; the spread inside one
+/// level (a snapped or stretched cell) stays in its group.
+pub const SIZE_GROUP_RATIO: f64 = 1.4;
+
+/// Groups cell sizes (cube roots of volumes): sorted, a new group starts at a size more than
+/// `SIZE_GROUP_RATIO` times the smallest of the current group.
+pub fn size_groups(volumes: &[f64]) -> Vec<SizeGroup> {
+    let mut sizes: Vec<f64> = volumes
+        .iter()
+        .map(|v| v.cbrt())
+        .filter(|s| s.is_finite() && *s > 0.0)
+        .collect();
+    sizes.sort_by(f64::total_cmp);
+    let mut groups: Vec<SizeGroup> = Vec::new();
+    let mut sum = 0.0;
+    let mut smallest = 0.0;
+    for s in sizes {
+        match groups.last_mut() {
+            Some(g) if s <= smallest * SIZE_GROUP_RATIO => {
+                g.cells += 1;
+                sum += s;
+                g.size = sum / g.cells as f64;
+            }
+            _ => {
+                smallest = s;
+                sum = s;
+                groups.push(SizeGroup { size: s, cells: 1 });
+            }
+        }
+    }
+    groups
+}
+
+/// Every cell's value of each measure (in `Measure::ALL` order), and every cell's volume.
+pub fn per_cell(topology: &PolyTopology) -> ([Vec<f64>; 4], Vec<f64>) {
     let n_cells = topology.n_cells();
     let n_faces = topology.faces.len();
     // Recomputed in each pass rather than kept: a 10-million-cell mesh has some 30 million
@@ -151,19 +195,23 @@ pub fn per_cell(topology: &PolyTopology) -> [Vec<f64>; 4] {
     let aspect: Vec<f64> = (0..n_cells)
         .map(|i| area_sum[i] / 6.0 / volume[i].powf(2.0 / 3.0).max(f64::MIN_POSITIVE))
         .collect();
-    [non_orth, skew, aspect, ratio]
+    ([non_orth, skew, aspect, ratio], volume)
 }
 
 /// The full analysis of `topology`.
 pub fn analyse(topology: &PolyTopology) -> QualityStats {
-    let values = per_cell(topology);
+    let (values, volume) = per_cell(topology);
     let cells = topology.n_cells();
     let measures = Measure::ALL
         .iter()
         .zip(values)
         .map(|(&measure, v)| stats_of(measure, v))
         .collect();
-    QualityStats { cells, measures }
+    QualityStats {
+        cells,
+        measures,
+        size_groups: size_groups(&volume),
+    }
 }
 
 /// A measure's histogram, percentiles (nearest rank) and mean.
@@ -264,6 +312,26 @@ mod tests {
         assert!((max(3) - 1.0).abs() < 1e-9, "volume ratio {}", max(3));
     }
 
+    /// MSH-11: three sizes of cell (edges 1, 2 and 4, as three refinement levels apart) make
+    /// exactly three groups with the right counts and mean sizes; unit cubes make one group;
+    /// a cell stretched to twice the volume (edge 1.26) stays in its group.
+    #[test]
+    fn test_msh_11_three_sizes_make_three_groups() {
+        let mut volumes = vec![1.0; 5];
+        volumes.extend(vec![8.0; 7]);
+        volumes.extend(vec![64.0; 3]);
+        volumes.push(2.0);
+        let groups = size_groups(&volumes);
+        assert_eq!(groups.len(), 3, "{groups:?}");
+        assert_eq!(
+            groups.iter().map(|g| g.cells).collect::<Vec<_>>(),
+            [6, 7, 3]
+        );
+        assert!((groups[1].size - 2.0).abs() < 1e-9 && (groups[2].size - 4.0).abs() < 1e-9);
+        assert_eq!(analyse(&row(8)).size_groups.len(), 1);
+        assert!(size_groups(&[]).is_empty());
+    }
+
     /// MSH-41: stretching one cell to twice the length changes exactly the measures it should:
     /// volume ratio 2 on it and its neighbours, a larger aspect ratio on it; counts still add up,
     /// and the percentiles equal an independent nearest-rank calculation.
@@ -277,7 +345,9 @@ mod tests {
                 p[0] += 1.0;
             }
         }
-        let values = per_cell(&t);
+        let (values, volume) = per_cell(&t);
+        assert_eq!(volume.len(), 10);
+        assert!((volume[4] - 2.0).abs() < 1e-9, "{volume:?}");
         assert!((values[3][4] - 2.0).abs() < 1e-9, "{:?}", values[3]);
         assert!((values[3][3] - 2.0).abs() < 1e-9 && (values[3][5] - 2.0).abs() < 1e-9);
         assert!((values[3][0] - 1.0).abs() < 1e-9);

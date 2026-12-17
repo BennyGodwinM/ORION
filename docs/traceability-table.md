@@ -168,11 +168,11 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case              | Status      |
 |--------|-----|-----|------|-----------------------------|-------------|
-| MSH-09 | P0  | 2   | S    | Wing surface at level 5     | In progress |
-| MSH-10 | P0  | 2   | S    | Box and sphere zones        | In progress |
-| MSH-11 | P0  | 5   | S    | Three zones, size histogram | In progress |
-| MSH-12 | P0  | 5   | S    | Distance shells on airfoil  | In progress |
-| MSH-13 | P0  | 2   | V    | Flat plate y-plus           | In progress |
+| MSH-09 | P0  | 2   | S    | Wing surface at level 5     | Passing     |
+| MSH-10 | P0  | 2   | S    | Box and sphere zones        | Passing     |
+| MSH-11 | P0  | 5   | S    | Three zones, size histogram | Passing     |
+| MSH-12 | P0  | 5   | S    | Distance shells on airfoil  | Passing     |
+| MSH-13 | P0  | 2   | V    | Flat plate y-plus           | Passing     |
 | MSH-14 | P0  | 2   | G    | motorBike layer log         | Passing     |
 | MSH-15 | P1  | 5   | V    | Bow-shock case              | Not started |
 | MSH-16 | P1  | 5   | S    | 1,000-step cell-limit test  | Passing     |
@@ -218,7 +218,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|--------------------------------------|-------------|
 | MSH-37 | P0  | 6   | S    | Airfoil, three meshes                | Passing     |
 | MSH-38 | P0  | 6   | I    | Airfoil, three meshes                | Passing     |
-| MSH-39 | P0  | 6   | V    | Roache grid convergence data set     | In progress |
+| MSH-39 | P0  | 6   | V    | Roache grid convergence data set     | Passing     |
 | MSH-40 | P0  | 6   | U    | Roache grid convergence data set     | Passing     |
 | MSH-41 | P0  | 5   | U    | Skewed test mesh and motorBike mesh  | In progress |
 | MSH-42 | P1  | 6   | P    | Synthetic noisy signal, 1,000 trials | Passing |
@@ -450,9 +450,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-33 | P1  | 8b  | V    | Particle in uniform flow               | Passing |
 | ADV-34 | P2  | 8b  | V    | Reference flame                        | Not started |
 | ADV-35 | P1  | 4   | V    | Scalar in a pipe                       | Not started |
-| ADV-36 | P0  | 8a  | V    | Pipe flow at stated Reynolds number    | Not started |
-| ADV-37 | P0  | 8a  | V    | Pipe with 90 degree bend               | Not started |
-| ADV-38 | P1  | 8a  | V    | Power-law fluid in a pipe              | Not started |
+| ADV-36 | P0  | 8a  | V    | Pipe flow at stated Reynolds number    | In progress |
+| ADV-37 | P0  | 8a  | V    | Pipe with 90 degree bend               | Passing |
+| ADV-38 | P1  | 8a  | V    | Power-law fluid in a pipe              | Passing |
 | ADV-39 | P1  | 8a  | V    | Pipe exit profile                      | Not started |
 | ADV-40 | P2  | 8a  | V    | Venturi                                | Not started |
 

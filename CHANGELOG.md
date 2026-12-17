@@ -22,6 +22,59 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - UIX-24 (In progress): the contrast scan now also paints the populated screens in both themes:
   geometry imported, Case Setup started (each step), a run under way and a converged run with its
   result. No pair is under 4.5:1. Icons and control borders (3:1) are still not scanned.
+- ADV-37 (Passing, command line only): `orion bend-case ...` writes a 90 degree pipe bend (O-grid `blockMesh`,
+  `case_writer::pipe_bend`); on real OpenFOAM v2406 water at Re 100000, r/D 1.5, gives a bend loss
+  coefficient 0.237 (with the bend's friction) against the handbook 0.225 (Rennels), 0.245 (Miller) and
+  0.227 (Ito), within 5.1 percent (opt-in test `real_adv_37_90_degree_bend_loss_coefficient`). Also
+  `orion flow-balance <case> --density D [--from P --to Q]`
+  (`post_processing::flow_balance`) prints the mass flow of each inlet and outlet patch, the mass flow
+  balance error, and the static and total pressure drop and loss coefficient between two patches. The
+  pipe template now also writes the `surfaceAverage_inlet/outlet` function objects it reads. On real
+  OpenFOAM v2406 the balance error of the pipe cases is 0.000 percent and the laminar pipe's static
+  pressure drop is within 0.15 percent of `f L / D` plus the 1.28 dynamic heads of the entrance
+  (opt-in test `real_adv_37_pipe_balances_mass_and_gives_the_pressure_drop`). (`docs/pipe-flow.md`).
+- MSH-13 (Passing) on real OpenFOAM v2406: a turbulent flat plate (Re 1e6, kOmegaSST) meshed with
+  the first-layer height from the y-plus calculator for y+ 1 solves to y+ 0.96 at the trailing
+  edge and 1.03 over the plate (from the solver's wall shear stress, `u_tau h / nu`), both
+  within 10 percent (`meshing/tests/real_flat_plate_yplus.rs`, the case is hand-written).
+  FINDING for review: the calculator's thickness is y+ at the OUTER face of the first layer.
+  OpenFOAM's own `yPlus` is read at the cell centre and shows half (0.48 here). The Mesh
+  Workspace now says so next to the calculator (the 7.69e-6 m acceptance value is unchanged).
+- MSH-11 (Passing): Mesh statistics now has "Cell size groups": the cells grouped by size
+  (cube root of the cell volume; a new group starts at 1.4 times the smallest of the group, so
+  each refinement level is its own group), with the cell count and mean size per group.
+  `quality_stats::size_groups`. Real v2406 test (`real_size_groups.rs`): three slab zones at levels
+  1, 2 and 3 over the wing-box domain give exactly three groups (500, 4,400 and 35,200 cells),
+  equal to the `cellLevel` counts, with the edge of each level within 1 percent.
+- MSH-39 (Passing): the Roache/Celik 2008 worked example test (order 1.53, extrapolated value
+  6.1685, GCI 2.2 percent, each within 1 percent) already existed; the row is now marked Passing.
+- ADV-38 (Passing, command line only): a power-law (shear-thinning or shear-thickening) fluid in the
+  pipe template: `orion pipe-case ... --density D --power-law-consistency K --power-law-index N`
+  (laminar flow only; the command refuses a generalised Reynolds number of 2300 or more). On real
+  OpenFOAM v2406 the developed velocity profile of n = 0.6 and n = 1.4 pipes is within 0.18 and 0.16
+  percent of the analytic profile (opt-in test `real_adv_38_power_law_pipe_profile_is_within_2_percent_of_the_analytic_result`;
+  `docs/pipe-flow.md`). The fluid library is water, air and user-defined fluids.
+- ADV-36 (In progress): the pipe flow template. `orion pipe-case <case> --diameter --length
+  (--flow-rate | --pressure-drop) [--fluid water|air]` (`case_writer::pipe`) gives the Reynolds
+  number, the Moody chart friction factor (laminar `64 / Re`, turbulent Colebrook-White) and the
+  pressure drop, and writes an axisymmetric `simpleFoam` case (laminar, or k-epsilon with wall
+  functions). On real OpenFOAM v2406 water in a 50 mm pipe gave a friction factor within 0.14
+  percent at Re 1000 and 3.2 and 2.3 percent below the chart at Re 50000 and 500000 (opt-in test
+  `real_adv_36_pipe`; `docs/pipe-flow.md`). No GUI panel yet.
+- MON-10 and MON-09 (In progress): the monitoring plots no longer read a whole history on each
+  frame. Force coefficients, the continuity and bounding quantities and each probe's line are
+  thinned once (`plot_series::DecimationCache`, keyed by the series' length, first and last
+  points and the file read) and drawn from the cached 2,000 points until the series changes; the
+  probes output is held as one shared read instead of being copied for every frame. A test thins a
+  5-million-point history once and then serves 120 frames from the cache. No frame rate was
+  measured (no GPU here), and the surface averages (a point per write) are still rebuilt per frame.
+- MSH-09 / MSH-10 / MSH-12 checked on real OpenFOAM v2406 and OpenFOAM 11 (the existing
+  `real_solver_wing_box` suite, run on Linux with a `wsl.exe` shim): wing surface cells at
+  level 5 are base/32 within 1 percent, box and sphere zones refine to their own levels,
+  and distance shells set the levels at 0.1, 0.5 and 1.0 chord. 12 of the 13 tests pass on both
+  versions; the one that fails (`kill_now` of a parallel mesher, issue 101) leaves
+  `snappyHexMesh -parallel` processes running under the Linux shim, which has no process
+  tree of its own, and needs a run on Windows. MSH-09, MSH-10 and MSH-12 are now Passing.
 - UIX-13 (Passing): a test types 20 sample words a user would use ("open", "report", "repair",
   "zoom fit", "dark", "import" and so on) into the command search and checks that the right
   command is in the first 3 results each time. The search itself (Ctrl+Shift+P) was UIX-28.
@@ -50,7 +103,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   (`foam_files::read_boundary_field_text`) instead of the whole file written out as text, and
   field checks borrow (`ResultFields::vector_slice`/`scalar_slice`) instead of copying. Real
   OpenFOAM v2406 binary mesh, 15.6 million cells, with a kinematic viscosity: open 20.1 s and
-  3.85 GB peak before, 7.3 s and 1.85 GB after. Still not met for a 50 GB case.
+  3.85 GB peak before, 7.3 s and 1.85 GB after. A 50 GB case of that mesh (55 time directories of
+  U, p, k, epsilon and nut, hard-linked by `ORION_LARGE_TIMES=54` in the opt-in
+  `real_large_case` test; 28.4 s and 4.34 GB before) opens in 6.1 s with a 2.2 GB peak, so both
+  PST-16 limits hold for that shape. Stays In progress: no real 50 GB run (motorBike) has been
+  opened, and the 4 GB limit holds to about 30 million cells at the open.
 - MON-02: a transient run's residual plot is labelled "Time step" (its samples are numbered by
   time step) and the plots read at the solver's time (force coefficients, continuity and
   bounding quantities) are labelled "Time (s)", with the time shown as stored in the hover
