@@ -585,6 +585,13 @@ pub fn run_import_sequence(
             e.kind()
         ));
     }
+    if let Err(e) = crate::case_writer::write_mesh_system_files_if_missing(case_dir) {
+        return fail(format!(
+            "The mesh could not be imported: the case's system files could not be written ({}). \
+             Check that the project folder is writable.",
+            e.kind()
+        ));
+    }
     run_sequence(
         backend,
         installation,
@@ -1034,6 +1041,16 @@ mod tests {
         assert_eq!(programs, ["gmshToFoam", "checkMesh"]);
         assert!(backend.programs_started[0].1[0].ends_with("/constant/imported.msh"));
         assert!(dir.join("constant/imported.msh").is_file());
+        // A fresh case gets the system files the converter needs; existing ones are kept.
+        assert!(dir.join("system/controlDict").is_file());
+        assert!(dir.join("system/fvSchemes").is_file());
+        std::fs::write(dir.join("system/fvSolution"), "mine").unwrap();
+        let mut backend = StubBackend::new().with_exit_code(0);
+        run_import_sequence(&mut backend, &v2406(), &dir, &source, &no, &no, &|_| {});
+        assert_eq!(
+            std::fs::read_to_string(dir.join("system/fvSolution")).unwrap(),
+            "mine"
+        );
 
         std::fs::write(&source, "solid x\n").unwrap();
         let mut backend = StubBackend::new().with_exit_code(0);

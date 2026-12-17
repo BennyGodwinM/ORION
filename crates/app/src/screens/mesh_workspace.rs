@@ -117,6 +117,8 @@ pub struct HighlightLayer {
 /// MSH-33: the colour map switch and the cell-set choice.
 /// RUN-02: checks the existing mesh alone.
 pub const CHECK_ONLY_LABEL: &str = "Check mesh only";
+/// MSH-05: the control that imports a Gmsh or Fluent mesh file.
+pub const IMPORT_MESH_LABEL: &str = "Import mesh\u{2026}";
 pub const COLOUR_BY_CHECK_LABEL: &str = "Colour failed cells by check";
 pub const CELL_SET_LABEL: &str = "Cell set";
 pub const NO_CELL_SET: &str = "None";
@@ -575,6 +577,33 @@ impl MeshWorkspace {
         installation: &OpenFoamInstallation,
         make_backend: impl FnOnce() -> Box<dyn Backend + Send> + Send + 'static,
     ) -> bool {
+        tracing::info!("meshing: checking the existing mesh only");
+        self.begin_existing_case_run(installation, make_backend, None, named_patches)
+    }
+
+    /// MSH-05: imports a Gmsh or Fluent `.msh` file as the case's mesh (`gmshToFoam` or
+    /// `fluentMeshToFoam`, then `checkMesh -allGeometry`) on a background thread, with the same
+    /// Loading state, Cancel and Mesh Check table as a mesh run. The imported mesh replaces the
+    /// case's mesh, as Re-mesh does. Refused (returns `false`) while a mesher is still stopping
+    /// or a run is in flight.
+    pub fn begin_import(
+        &mut self,
+        mesh_file: PathBuf,
+        installation: &OpenFoamInstallation,
+        make_backend: impl FnOnce() -> Box<dyn Backend + Send> + Send + 'static,
+    ) -> bool {
+        tracing::info!("meshing: importing an external mesh");
+        self.begin_existing_case_run(installation, make_backend, Some(mesh_file), Vec::new())
+    }
+
+    /// The shared body of `begin_check_only` (`import` is `None`) and `begin_import`.
+    fn begin_existing_case_run(
+        &mut self,
+        installation: &OpenFoamInstallation,
+        make_backend: impl FnOnce() -> Box<dyn Backend + Send> + Send + 'static,
+        import: Option<PathBuf>,
+        named_patches: Vec<String>,
+    ) -> bool {
         if self.mesh_stopping || self.pending_mesh.is_some() {
             return false;
         }
@@ -590,6 +619,11 @@ impl MeshWorkspace {
         self.suggested_fix_problem = None;
         self.log_problem = None;
         self.error = None;
+        if import.is_some() {
+            // The imported mesh is not built from the project's geometry or case.
+            self.meshed_geometry = None;
+            self.pending_basis = None;
+        }
         self.mesh_cancelled = Arc::new(AtomicBool::new(false));
         self.current_stage = Arc::new(Mutex::new(None));
         self.mesh_kill_now = Arc::new(AtomicBool::new(false));
@@ -599,22 +633,33 @@ impl MeshWorkspace {
         let case_dir = self.case_dir.clone();
         self.installation = Some(installation.clone());
         let run_installation = installation.clone();
-        tracing::info!("meshing: checking the existing mesh only");
         let (tx, rx) = mpsc::channel();
         self.mesh_thread = Some(std::thread::spawn(move || {
             let mut backend = make_backend();
-            let mut outcome = meshing::runner::run_check_only_sequence(
-                &mut *backend,
-                &run_installation,
-                &case_dir,
-                &cancelled,
-                &kill_now,
-                &|stage| {
-                    if let Ok(mut current) = current_stage.lock() {
-                        *current = Some(stage);
-                    }
-                },
-            );
+            let on_stage = |stage| {
+                if let Ok(mut current) = current_stage.lock() {
+                    *current = Some(stage);
+                }
+            };
+            let mut outcome = match &import {
+                Some(mesh_file) => meshing::runner::run_import_sequence(
+                    &mut *backend,
+                    &run_installation,
+                    &case_dir,
+                    mesh_file,
+                    &cancelled,
+                    &kill_now,
+                    &on_stage,
+                ),
+                None => meshing::runner::run_check_only_sequence(
+                    &mut *backend,
+                    &run_installation,
+                    &case_dir,
+                    &cancelled,
+                    &kill_now,
+                    &on_stage,
+                ),
+            };
             if outcome.stage_failed.is_none() && !outcome.cancelled && !outcome.checks.is_empty() {
                 if let Some(check) =
                     meshing::patch_faces::named_patches_check(&case_dir, &named_patches)
@@ -2140,6 +2185,9 @@ pub struct ScreenAction {
     pub start_mesh: bool,
     /// RUN-02: "Check mesh only" was clicked: check the existing mesh without meshing again.
     pub check_only: bool,
+    /// MSH-05: "Import mesh…" was clicked: open a native `.msh` dialog and pass the file to
+    /// `begin_import`.
+    pub import_mesh: bool,
     /// "View log" was clicked: open `view_log()`'s file.
     pub view_log: bool,
     /// TOR-02-MJCfHfs: "Browse…" was clicked for this closed-surface zone: open a native STL
@@ -2158,6 +2206,9 @@ impl MeshWorkspace {
                 self.take_restored_focus(ui, &mesh_button);
                 if mesh_button.clicked() {
                     action.start_mesh = true;
+                }
+                if ui.button(IMPORT_MESH_LABEL).clicked() {
+                    action.import_mesh = true;
                 }
                 self.render_core_count_field(ui);
                 action.browse_zone = self.render_resolution(ui).browse_zone;
@@ -2184,6 +2235,9 @@ impl MeshWorkspace {
                         self.state = ScreenState::Empty;
                     }
                 }
+                if ui.button(IMPORT_MESH_LABEL).clicked() {
+                    action.import_mesh = true;
+                }
                 // Re-mesh uses these settings, so they stay editable here.
                 self.render_core_count_field(ui);
                 action.browse_zone = self.render_resolution(ui).browse_zone;
@@ -2207,6 +2261,9 @@ impl MeshWorkspace {
                         }
                         if ui.button(CHECK_ONLY_LABEL).clicked() {
                             action.check_only = true;
+                        }
+                        if ui.button(IMPORT_MESH_LABEL).clicked() {
+                            action.import_mesh = true;
                         }
                         self.render_core_count_field(ui);
                         action.browse_zone = self.render_resolution(ui).browse_zone;
@@ -3359,6 +3416,68 @@ pub(crate) mod tests {
         let banner = ws.error.as_ref().unwrap().display_text();
         assert!(banner.contains("no mesh yet"), "{banner}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MSH-05 — Given the Mesh Workspace with no mesh, When the user clicks "Import mesh…" and
+    /// chooses a Gmsh file, Then gmshToFoam converts it and checkMesh alone runs (no blockMesh or
+    /// snappyHexMesh) on a background thread behind the Loading state, and the Mesh Check table
+    /// shows the report; a file that is not a Gmsh or Fluent mesh shows an error naming the fix.
+    #[test]
+    fn test_msh_05_import_mesh_button_converts_and_checks_the_file() {
+        let ctx = egui::Context::default();
+        let mut ws = workspace();
+        let dir = ws.case_dir.clone();
+        let now = Instant::now();
+        screen_frame(&ctx, &mut ws, vec![], now, &dir);
+        let (output, _) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
+        let (_, action) = click_text(&ctx, &mut ws, &output, IMPORT_MESH_LABEL, now, &dir);
+        assert!(action.import_mesh);
+        assert!(!action.start_mesh);
+
+        let source = dir.with_extension("msh");
+        std::fs::write(&source, "$MeshFormat\n2.2 0 8\n$EndMeshFormat\n").unwrap();
+        let backend = StubBackend::new()
+            .with_program_output("checkMesh", fixtures::lines(fixtures::CHECKMESH_PASS));
+        let observed = backend.observations();
+        assert!(ws.begin_import(source.clone(), &test_install(), move || Box::new(backend)));
+        assert_eq!(ws.state, ScreenState::Loading);
+        // One run at a time.
+        assert!(
+            !ws.begin_import(source.clone(), &test_install(), || Box::new(
+                StubBackend::new()
+            ))
+        );
+        wait_for_run(&mut ws);
+        let programs: Vec<String> = observed
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|o| o.launched.clone())
+            .collect();
+        assert_eq!(programs, ["gmshToFoam", "checkMesh"]);
+        assert!(dir.join("constant/imported.msh").is_file());
+        assert_eq!(ws.state, ScreenState::Populated);
+        assert!(ws.checks().iter().all(|c| c.passed), "{:?}", ws.checks());
+        let (output, _) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
+        assert!(text_list(&output).iter().any(|t| t == IMPORT_MESH_LABEL));
+
+        // Not a mesh: a named problem and fix, and no converter starts.
+        std::fs::write(&source, "solid wing\n").unwrap();
+        let backend = StubBackend::new();
+        let observed = backend.observations();
+        assert!(ws.begin_import(source.clone(), &test_install(), move || Box::new(backend)));
+        wait_for_run(&mut ws);
+        assert_eq!(ws.state, ScreenState::Error);
+        assert!(observed.lock().unwrap().is_empty());
+        let banner = ws.error.as_ref().unwrap().display_text();
+        assert!(
+            banner.contains("Export the mesh from Gmsh or Fluent"),
+            "{banner}"
+        );
+        let (output, _) = screen_frame(&ctx, &mut ws, vec![], now, &dir);
+        assert!(text_list(&output).iter().any(|t| t == IMPORT_MESH_LABEL));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_file(&source);
     }
 
     /// MSH-33 — Given a mesh with 3 failed checks, When the user checks "Colour failed cells by
