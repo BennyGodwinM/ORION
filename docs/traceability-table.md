@@ -371,19 +371,19 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-02 | P0  | 9   | S    | 10 scripted project conditions                                              | In progress |
 | UIX-03 | P0  | 4   | S    | UI control audit per family                                                 | Not started |
 | UIX-04 | P0  | 9   | A    | 100 marked hard options                                                     | Not started |
-| UIX-05 | P0  | 9   | S    | 10 sample search terms                                                      | Not started |
+| UIX-05 | P0  | 9   | S    | 10 sample search terms                                                      | In progress |
 | UIX-06 | P0  | 9   | S    | Scripted tooltip test                                                       | In progress |
 | UIX-07 | P1  | 9   | S    | First-start tour                                                            | Not started |
 | UIX-08 | P1  | 9   | S    | Usability test, 5 new users                                                 | Not started |
 | UIX-09 | P0  | 5   | S    | Zone display size check                                                     | In progress |
-| UIX-10 | P1  | 9   | A    | Terminology audit                                                           | Not started |
+| UIX-10 | P1  | 9   | A    | Terminology audit                                                           | In progress |
 | UIX-11 | P0  | 3   | S    | History panel rollback                                                      | Passing     |
 | UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | In progress |
 | UIX-13 | P1  | 9   | S    | 20 sample command words                                                     | Passing |
 | UIX-14 | P2  | 9   | A    | Technical writer review                                                     | Not started |
 | UIX-15 | P1  | 9   | S    | Keyboard-only pitzDaily run and 100-screen focus audit                      | In progress |
 | UIX-16 | P1  | 9   | S    | 20 main screens at 200 percent text scaling                                 | In progress |
-| UIX-17 | P2  | 9   | A    | Accessibility scan of 20 main screens                                       | Not started |
+| UIX-17 | P2  | 9   | A    | Accessibility scan of 20 main screens                                       | In progress |
 | UIX-18 | P1  | 9   | A    | Grey-scale screenshots of workflow bar, mesh report, residual plot          | Not started |
 | UIX-19 | P1  | 9   | S    | Offline wiki open, page count, 20-term search                               | Not started |
 | UIX-20 | P1  | 9   | S    | Hover test on 200 links, link check                                         | Not started |

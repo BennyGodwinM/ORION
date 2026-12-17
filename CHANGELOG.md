@@ -20,6 +20,36 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   reports stuck, their water equals the solver's stuck mass, the ice is thickest at the stagnation
   point and absent behind the cylinder. Rime only: no runback, splash, glaze or flow re-solve
   (`docs/droplet-tracking.md`).
+- UIX-05 (In progress): a searchable help window. F1, Help > ORION Help (Windows menu) and a new
+  Help button next to the version button open it. Its 19 topics (`crates/app/help_topics.txt`, one
+  or more for each module: Overview, Geometry, Meshing, Case Setup, Run Control, Monitoring,
+  Post-Processing, Study, History, Trust, Reliability, Settings, Headless) are listed on the left
+  with the topic text on the right; typing words lists the topics that match every word, best
+  first (title, then keywords, then text). A test searches 10 sample terms (watertight,
+  snappyHexMesh, checkMesh, atmosphere, moment centre, resume, residual, iso-surface, GCI,
+  autosave): each finds its topic first, well under the 200 ms limit. The window is in every
+  audit (hover, keyboard, contrast, text size, screen reader). Not yet done: the 100 help
+  buttons with four-part option texts (UIX-04), the link to the wiki (UIX-22), and a topic for
+  each module of the specification that has no screen yet.
+- UIX-10 (In progress): a test reads the first word of every button in the 33 screen states and
+  fails if both words of a pair meet (remove/delete, cancel/abort, close/dismiss, open/load,
+  save/store, browse/choose, create/make, apply/confirm, stop/halt, run/execute). It finds none.
+  Menus, icons and tree items are not read yet.
+- UIX-41 (test-language part) and BAS-15 (In progress): the text-size scan now also runs with every
+  font 1.4 times larger (stand-in for a language 40 percent longer) in the 1280 x 900 window and at
+  the 1024 x 768 minimum, and at 100 percent on 1920 x 1080 and 1024 x 768, over 33 screen states:
+  0 text cut at a side, elided or overlapped. It found one fault at 1.4 times on the Mesh
+  Workspace, now fixed: the "Derived from the geometry" note and the blade-preset explanation ran
+  past the edge of their row; the first now wraps, the second sits under its button. Not yet
+  checked: a real second language file (the source scan for strings outside resource files is
+  still to do) and a 4K screen at 200 percent on Windows.
+- UIX-17 (In progress): a scan (`gui/tests/accessibility_scan.rs`) turns AccessKit on, walks the
+  same 30+ screen states as the hover audit and reads the tree egui builds for the Windows screen
+  reader interface: 943 controls (buttons, checkboxes, radio buttons, combo boxes, text fields,
+  sliders, spin buttons, links, tabs) each carry a role, and each must carry a name. It found three
+  unnamed: the New Project name field and unit list and the Material point X, Y, Z fields; all
+  now labelled. Not yet checked: the real Windows screen reader (Narrator), custom-painted
+  controls (the 3D view, plots) that egui does not describe, and the state of each control.
 - ADV-36 / ADV-37 / ADV-38: the Study panel has a Pipe flow section (`crates/app/src/screens/pipe_flow.rs`):
   straight pipe or 90 degree bend, water, air, own or power-law fluid, diameter, length or bend radius,
   roughness, and a flow rate or pressure drop. It shows the Reynolds number, regime, Moody friction factor

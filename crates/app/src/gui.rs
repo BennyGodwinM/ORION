@@ -84,6 +84,7 @@ struct NativeMenu {
     /// Destroyed only in `Drop`, under the test lock (see `lock_native_menus`).
     menu: std::mem::ManuallyDrop<Menu>,
     about_id: muda::MenuId,
+    help_id: muda::MenuId,
     open_project_id: muda::MenuId,
     save_id: muda::MenuId,
     save_as_id: muda::MenuId,
@@ -319,6 +320,8 @@ fn build_native_menu_unlocked() -> NativeMenu {
     let _ = window_menu.append(&PredefinedMenuItem::minimize(Some("Minimize")));
 
     let help_menu = Submenu::new("Help", true);
+    let help_item = MenuItem::new("ORION Help", true, Some(Accelerator::new(None, Code::F1)));
+    let _ = help_menu.append(&help_item);
     let about_item = MenuItem::new("About ORION", true, None::<Accelerator>);
     let _ = help_menu.append(&about_item);
 
@@ -332,6 +335,7 @@ fn build_native_menu_unlocked() -> NativeMenu {
     NativeMenu {
         menu: std::mem::ManuallyDrop::new(menu),
         about_id: about_item.id().clone(),
+        help_id: help_item.id().clone(),
         open_project_id: open_project_item.id().clone(),
         save_id: save_item.id().clone(),
         save_as_id: save_as_item.id().clone(),
@@ -861,6 +865,8 @@ struct OrionApp {
     /// UIX-26: the user's named layouts and the window that saves and recalls them.
     named_layouts: Vec<layouts::NamedLayout>,
     layouts_window: layouts::LayoutsWindow,
+    /// UIX-05: the searchable help (F1, Help > ORION Help, the Help button).
+    help_window: crate::help_page::HelpWindow,
     /// UIX-33: the Model Tree groups the user collapsed, kept across restarts.
     collapsed_tree_groups: std::collections::BTreeSet<String>,
     /// UIX-32: icons only in the workflow bar.
@@ -1490,6 +1496,7 @@ impl OrionApp {
             compact_toolbar: persisted.compact_toolbar,
             palette: Default::default(),
             layouts_window: layouts::LayoutsWindow::default(),
+            help_window: crate::help_page::HelpWindow::default(),
             window: persisted.window,
             hwnd: None,
             pending_restore: None,
@@ -3759,6 +3766,13 @@ impl OrionApp {
                         self.layouts_window.open();
                     }
                     if ui
+                        .button("Help")
+                        .on_hover_text("Open the searchable help (F1)")
+                        .clicked()
+                    {
+                        self.help_window.open();
+                    }
+                    if ui
                         .button(format!("ORION v{}", env!("CARGO_PKG_VERSION")))
                         .on_hover_text("Open the About window: version, licences and credits")
                         .clicked()
@@ -4105,6 +4119,12 @@ impl OrionApp {
         } else {
             self.about_focused = false;
         }
+
+        // UIX-05: F1 opens the help; the help window closes with Escape.
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F1)) {
+            self.help_window.open();
+        }
+        self.help_window.show(ctx);
 
         // UIX-26: the Layouts window (Escape closes it).
         let layouts_action =
@@ -8559,7 +8579,9 @@ impl OrionApp {
     /// Handles one click on a custom native-menu item that `MenuRouter` queued (Quit never is:
     /// the router closes the window itself). While a modal dialog is open, only About acts.
     fn handle_menu_event(&mut self, id: &muda::MenuId, modal_open: bool) {
-        if *id == self.native_menu.about_id {
+        if *id == self.native_menu.help_id {
+            self.help_window.open();
+        } else if *id == self.native_menu.about_id {
             self.show_about = true;
         } else if *id == self.native_menu.open_project_id && !modal_open {
             self.open_existing_project();
