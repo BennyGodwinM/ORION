@@ -467,6 +467,33 @@ pub enum Command {
         #[arg(long, value_name = "N", requires = "power_law_consistency")]
         power_law_index: Option<f64>,
     },
+    /// ADV-37: write a 90 degree pipe bend with straight pipes before and after it (an O-grid
+    /// `blockMesh` case, `docs/pipe-flow.md`) into CASE, for turbulent water or air flow; prints
+    /// the Reynolds number and the straight pipe's Moody friction factor. Exit 0 when the files
+    /// were written, 1 when an input is invalid (stderr names each problem and the fix), 2 for an
+    /// invalid invocation.
+    BendCase {
+        /// The case folder to write into.
+        case: std::path::PathBuf,
+        /// Pipe inner diameter, m.
+        #[arg(long, value_name = "M")]
+        diameter: f64,
+        /// Centre-line radius of the bend, m (at least the diameter).
+        #[arg(long, value_name = "M")]
+        bend_radius: f64,
+        /// Length of the straight pipe before the bend, m.
+        #[arg(long, value_name = "M")]
+        inlet_length: f64,
+        /// Length of the straight pipe after the bend, m.
+        #[arg(long, value_name = "M")]
+        outlet_length: f64,
+        /// Volume flow rate, m3/s.
+        #[arg(long, value_name = "M3_S")]
+        flow_rate: f64,
+        /// Fluid of the library: `water` (default) or `air`.
+        #[arg(long, value_name = "NAME")]
+        fluid: Option<String>,
+    },
     /// ADV-37: read a solved case and print the mass flow of each inlet and outlet patch, the
     /// mass flow balance error and, with `--from` and `--to`, the static and total pressure drop
     /// and the loss coefficient between two patches (needs the `surfaceAverage_<patch>` outputs of
@@ -869,6 +896,54 @@ pub fn droplet_case(case: &std::path::Path, conditions: &std::path::Path) -> i32
                 "droplet-case: wrote the droplet files ({} parcels, {:.3e} kg)",
                 droplets.window.positions().len(),
                 droplets.released_mass_kg()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-37: `orion bend-case` — see `Command::BendCase`.
+pub fn bend_case(
+    case: &std::path::Path,
+    diameter: f64,
+    bend_radius: f64,
+    inlet_length: f64,
+    outlet_length: f64,
+    flow_rate: f64,
+    fluid: Option<&str>,
+) -> i32 {
+    use case_writer::pipe::{Fluid, PipeDrive, PipeSpec};
+    let fluid = match fluid {
+        Some("water") | None => Fluid::water_20c(),
+        Some("air") => Fluid::air_isa(),
+        Some(other) => {
+            eprintln!("Error: the fluid '{other}' is not in the library. Use water or air.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let spec = case_writer::pipe_bend::BendSpec {
+        pipe: PipeSpec {
+            diameter_m: diameter,
+            length_m: inlet_length + outlet_length,
+            roughness_m: 0.0,
+            fluid,
+            drive: PipeDrive::FlowRate(flow_rate),
+        },
+        bend_radius_m: bend_radius,
+        inlet_length_m: inlet_length,
+        outlet_length_m: outlet_length,
+    };
+    match case_writer::pipe_bend::write_bend_case(case, &spec) {
+        Ok(s) => {
+            println!(
+                "bend-case: Re {:.0}, mean velocity {:.4} m/s, Moody friction factor {:.5}; run blockMesh and simpleFoam, then orion flow-balance",
+                s.reynolds, s.mean_velocity_m_s, s.friction_factor
             );
             EXIT_SUCCESS
         }
@@ -2336,6 +2411,32 @@ pub fn parse() -> Cli {
 
 #[cfg(test)]
 mod tests {
+    /// ADV-37: `orion bend-case` writes the bend dictionary for turbulent water and refuses a
+    /// laminar flow (exit 1) and an unknown fluid (exit 2).
+    #[test]
+    fn test_adv_37_bend_case_command_writes_the_case_and_refuses_bad_input() {
+        let dir = std::env::temp_dir().join(format!("orion-bend-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let q = 2.0 * std::f64::consts::PI * 0.05 * 0.05 / 4.0;
+        assert_eq!(
+            bend_case(&dir, 0.05, 0.075, 0.5, 0.5, q, Some("water")),
+            EXIT_SUCCESS
+        );
+        let dict = std::fs::read_to_string(dir.join("system/blockMeshDict")).unwrap();
+        assert_eq!(dict.matches("hex (").count(), 15);
+        let bad = std::env::temp_dir().join(format!("orion-bend-cli-bad-{}", std::process::id()));
+        assert_eq!(
+            bend_case(&bad, 0.05, 0.075, 0.5, 0.5, 1e-6, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            bend_case(&bad, 0.05, 0.075, 0.5, 0.5, q, Some("oil")),
+            EXIT_INVALID_INVOCATION
+        );
+        assert!(!bad.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// ADV-37: `orion flow-balance` on a folder with no result exits 1 and a bad density exits 2.
     #[test]
     fn test_adv_37_flow_balance_command_names_the_problem() {
