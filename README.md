@@ -60,8 +60,9 @@ What is on `develop` today, by workflow step:
   guidance (interface band, leading-edge cell size by chord). Rotating parts get a rotor
   cell zone with MRF or rotating AMI zones with transient motion, and a blade surface
   refinement preset. Adaptive refinement has a guaranteed cell limit, the mesh can be refined
-  between runs from the previous result, and a cut-off meshing run can be re-run with the
-  same dictionaries.
+  between runs from the previous result (also from the Run queue), and a cut-off meshing run
+  can be re-run with the same dictionaries. The Mesh Workspace previews the base grid,
+  offers five mesh types and size groups, and refines adaptively at a shock.
 - **Case setup wizard.** Writes a complete steady RANS case (`0/`, `constant/`, `system/`)
   from guided inputs: flow conditions, turbulence model, boundary conditions, force and
   moment references (centre, density, axes), residual targets, and function objects. A
@@ -87,7 +88,9 @@ What is on `develop` today, by workflow step:
   headless sweeps can vary `alpha_deg`, `beta_deg`, and `inlet_speed`. Each case can warm
   start from the nearest completed case, results are linked to the mesh version they used
   (checked on reopen), stability and control derivatives are computed from a study with
-  uncertainty columns, and a flight-envelope load-case template sets up FAA load cases.
+  uncertainty columns, and a flight-envelope load-case template sets up FAA load cases. The
+  run queue runs several cases at once, the study table shows numerical uncertainty and
+  the comparison error, and a parameter-study animation steps through the cases.
 - **Run control and monitoring.** Start, stop (with a final write), resume, and queue runs;
   run in parallel with `decomposePar`/`mpirun`; watch live residuals, force coefficients,
   and the solver log while the solver writes, without reading half-written files. Each
@@ -105,7 +108,9 @@ What is on `develop` today, by workflow step:
   probes can be added or removed during a run, plots export as CSV and PNG, time averages
   report their statistical convergence, and a notification appears when a run finishes,
   fails, or converges. Closing the app during a solve offers keep running, stop, or stop
-  now.
+  now. Surface-averaged values are monitored, a low-quality live view keeps large cases
+  responsive, monitoring layouts can be saved and deleted, transient runs get a residual
+  sample per time step, and probes and field reads skip data still being written.
 - **Post-processing.** Load results (including runs ORION did not start, in ASCII or binary format), cut planes, colour maps, derived fields (including Mach number), force and
   moment breakdowns (with a moment centre and drag/lift axes you can change after the run),
   and a report. A wall-treatment check compares
@@ -126,7 +131,14 @@ What is on `develop` today, by workflow step:
   a per-cell CSV, and a PNG image of the 3D view; large exports run in the background
   with a progress bar and a Cancel button. The stored times export as a PNG animation
   sequence, a PDF report holds the setup, mesh statistics, convergence history, and history
-  state, and the Force Breakdown offers body, stability, and wind axes.
+  state (with residual, force-coefficient, and surface-average charts), and the Force
+  Breakdown offers body, stability, and wind axes. Large cases open faster and in less
+  memory (compact, lazy, streamed field reads, checked on a 50 GB case).
+- **Application templates (advanced physics).** Pipe flow with a real-solver friction
+  factor check, power-law fluids, a 90 degree bend loss coefficient, mass flow balance and
+  pressure drop, a fully developed (mapped) inlet, and a passive scalar; droplet and
+  particle tracking setup with an icing record and analytical rime ice shape export; and a
+  venturi cavitation case on interPhaseChangeFoam.
 - **Change history.** Every edit is logged (field, old value, new value, time).
   Any kind of change (geometry, mesh, setup, run settings) can be undone, rolled back to,
   or suppressed and replayed, backed by case snapshots and a crash-safe journal. Every run
@@ -134,7 +146,11 @@ What is on `develop` today, by workflow step:
 - **Credibility and standards support.** Each run's credibility record holds the intended
   use, acceptability criteria with a pass or fail for each, and a register of assumptions
   and limitations. Projects can carry a handling marking (DoD distribution statements,
-  export-control warning, CUI), shown in a window banner and put on every export.
+  export-control warning, CUI), shown in a window banner and put on every export. ORION
+  generates a V&V report, an evidence package (export and import), a validation and
+  analysis report, a software version description, a tool qualification kit, and a hazard
+  log; it records measured-data pedigree, lists result-affecting problems on project open,
+  and classifies result-affecting changes in its release notes.
 - **Numerical trust.** Mesh-convergence studies compute the Grid Convergence Index with a
   pass/fail verdict (after checking that the cell counts match the refinement ratio within
   5%) and plot each quantity against cell size with GCI error bars and the
@@ -150,7 +166,10 @@ What is on `develop` today, by workflow step:
   100 MB).
 - **Desktop conventions.** Native Windows menus and file dialogs, standard shortcuts,
   restored window placement and docking layout, keyboard operation throughout, and dark,
-  light, or follow-system themes. A command palette (Ctrl+Shift+P), a right-click menu in
+  light, or follow-system themes (also as a text file, with a matching 3D view). A status
+  bar, a workflow bar with step states, rebindable shortcuts, a searchable all-settings
+  screen, searchable help (F1), a first-start guided tour, tooltips, screen-reader names on
+  every control, and checked contrast and 200% text. A command palette (Ctrl+Shift+P) with 50 commands, a right-click menu in
   the 3D view, grouped and searchable settings with an advanced toggle, and support for
   non-ASCII project folders and names.
 - **Headless mode and exports.** Run sweeps of cases from a script with no GUI, export a
@@ -294,12 +313,12 @@ cargo run -p readme-status -- data.json README.md
 ```
 
 <!-- STATUS:BEGIN (generated by crates/readme-status; do not edit by hand) -->
-_Generated 2026-12-17 08:01:54 UTC from `develop` at [`da464b9`](https://github.com/BennyGodwinM/ORION/commit/da464b9). The [live Gantt chart](https://bennygodwinm.github.io/ORION/) shows the same data as a timeline._
+_Generated 2026-12-17 12:00:48 UTC from `develop` at [`95a7630`](https://github.com/BennyGodwinM/ORION/commit/95a7630). The [live Gantt chart](https://bennygodwinm.github.io/ORION/) shows the same data as a timeline._
 
 - **Stage:** MVP (Phases 0 to 3). 15 of 16 planned epics are complete, and 1 more is implemented and awaiting wrap-up.
 - **Requirements:** 390 in the [traceability table](docs/traceability-table.md) (190 are P0). 178 of them are written as testable TOR scenarios in [`docs/requirements/`](docs/requirements/), and 145 of those are verified.
-- **Traceability status:** 119 passing, 89 in progress, 182 not started.
-- **Activity:** 295 pull requests merged into `develop` (193 in the last 7 days). [27 open issues](https://github.com/BennyGodwinM/ORION/issues) (9 labelled bug).
+- **Traceability status:** 145 passing, 106 in progress, 139 not started.
+- **Activity:** 376 pull requests merged into `develop` (274 in the last 7 days). [27 open issues](https://github.com/BennyGodwinM/ORION/issues) (9 labelled bug).
 
 #### Schedule by phase
 
