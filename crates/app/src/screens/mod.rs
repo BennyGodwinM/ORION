@@ -20,7 +20,6 @@ pub mod project_tree;
 pub mod project_versions;
 pub mod raw_file_editor;
 pub mod adaptive_fields;
-pub mod ami_fields;
 pub mod rotor_fields;
 pub mod run_monitoring;
 pub mod run_queue;
