@@ -17,6 +17,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MSH-19 / MSH-23 / MSH-24: the Mesh Workspace's meshing guidance starts with the solver family
+  chosen in Case Setup's Physics questions: each of the seven families (incompressible,
+  compressible, hypersonic, multiphase, heat transfer, combustion, particles) gives its own
+  recommendations. For multiphase, a typed interface band thickness gives the cell size that
+  puts at least 10 cells across it and the Courant limit; for heat transfer, typed fluid and
+  solid cell sizes at the interface show their ratio and a warning, naming the side to change,
+  when it is over 2.
 - MSH-42: statistical convergence of a transient or LES run's coefficients: the running mean,
   the standard error and the effective sample size from the autocorrelation (Geyer's initial
   positive sequence). Time averages and spectrum on Run & Monitoring now also show each
