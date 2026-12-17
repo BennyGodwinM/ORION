@@ -102,6 +102,9 @@ pub struct StudyResultsView {
     pub measured_request: bool,
     /// NUM-12: Export differences (CSV)… was pressed (the GUI asks where to save).
     pub differences_export_request: bool,
+    /// FAA-03: the numerical, input and measurement standard uncertainties as typed (absolute,
+    /// in the plotted coefficient's units; blank is 0).
+    pub uncertainty_text: [String; 3],
     /// PHY-34: the case Case Setup writes (the study's base), whose inputs each case is
     /// compared with to find the out-of-date ones. Set by the app each frame.
     pub base_case: Option<PathBuf>,
@@ -307,6 +310,45 @@ impl StudyResultsView {
         );
     }
 
+    /// FAA-03: the ASME V&V 20 uncertainty parts the fields give: `None` when all are blank,
+    /// else the parts (a blank one is 0) or the problem with a field.
+    pub fn uncertainty_parts(
+        &self,
+    ) -> Result<Option<numerical_trust::asme_vv20::UncertaintyParts>, String> {
+        if self.uncertainty_text.iter().all(|t| t.trim().is_empty()) {
+            return Ok(None);
+        }
+        let names = [
+            "numerical uncertainty",
+            "input uncertainty",
+            "measurement uncertainty",
+        ];
+        let mut v = [0.0; 3];
+        for (i, text) in self.uncertainty_text.iter().enumerate() {
+            if text.trim().is_empty() {
+                continue;
+            }
+            v[i] = text
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|x| x.is_finite() && *x >= 0.0)
+                .ok_or_else(|| {
+                    format!(
+                        "The {} '{}' is not a number of 0 or more. Enter the standard \
+                         uncertainty in the units of the plotted coefficient.",
+                        names[i],
+                        text.trim()
+                    )
+                })?;
+        }
+        Ok(Some(numerical_trust::asme_vv20::UncertaintyParts {
+            numerical: v[0],
+            input: v[1],
+            measurement: v[2],
+        }))
+    }
+
     /// NUM-12: the measured points for the current plot and their differences from the CFD
     /// series, or why there are none. `None` when no measured data is loaded.
     pub fn comparison(
@@ -334,7 +376,13 @@ impl StudyResultsView {
         };
         let note = match self.comparison(r) {
             Some(Ok((_, rows))) => {
-                let csv = crate::measured_data::differences_csv(&rows, &self.x, &self.y);
+                let parts = self.uncertainty_parts().ok().flatten();
+                let csv = crate::measured_data::differences_csv_with(
+                    &rows,
+                    &self.x,
+                    &self.y,
+                    parts.as_ref(),
+                );
                 match project_store::atomic_write::atomic_write(path, csv.as_bytes()) {
                     Ok(()) => Ok(format!("Exported {} differences to {name}.", rows.len())),
                     Err(e) => Err(format!(
@@ -530,6 +578,29 @@ impl StudyResultsView {
                 rows
             }
         };
+        // FAA-03: the ASME V&V 20 uncertainty parts.
+        let parts = match self.uncertainty_parts() {
+            Ok(p) => p,
+            Err(e) => {
+                ui.colored_label(error, e);
+                None
+            }
+        };
+        ui.horizontal_wrapped(|ui| {
+            for (text, label) in self.uncertainty_text.iter_mut().zip([
+                "Numerical uncertainty",
+                "Input uncertainty",
+                "Measurement uncertainty",
+            ]) {
+                let l = ui.label(label);
+                ui.add(
+                    egui::TextEdit::singleline(text)
+                        .desired_width(70.0)
+                        .hint_text("0.01"),
+                )
+                .labelled_by(l.id);
+            }
+        });
         egui::CollapsingHeader::new(DIFFERENCE_HEADING)
             .id_source("study_results_differences")
             .default_open(true)
@@ -555,6 +626,10 @@ impl StudyResultsView {
                                 ] {
                                     ui.strong(h);
                                 }
+                                if parts.is_some() {
+                                    ui.strong("Validation uncertainty");
+                                    ui.strong("Within validation uncertainty");
+                                }
                                 ui.end_row();
                                 for row in rows.iter().take(TABLE_CAP) {
                                     ui.label(row.series.as_str());
@@ -567,6 +642,25 @@ impl StudyResultsView {
                                     }
                                     ui.label(fmt(row.difference));
                                     ui.label(fmt(row.percent));
+                                    if let Some(parts) = &parts {
+                                        match crate::measured_data::validation_of(row, parts) {
+                                            Some(c) => {
+                                                ui.label(format!(
+                                                    "{:.6}",
+                                                    c.validation_uncertainty
+                                                ));
+                                                ui.label(if c.within {
+                                                    "yes"
+                                                } else {
+                                                    "no: larger than the validation uncertainty"
+                                                });
+                                            }
+                                            None => {
+                                                ui.label("");
+                                                ui.label("");
+                                            }
+                                        }
+                                    }
                                     ui.end_row();
                                 }
                             });
@@ -851,5 +945,23 @@ mod tests {
             ),
             "{text}"
         );
+    }
+    /// FAA-03: the uncertainty fields give the parts (blank is 0, all blank is none), and a bad
+    /// field names the fix.
+    #[test]
+    fn test_faa_03_uncertainty_fields_give_the_parts_or_name_the_fix() {
+        let mut view = StudyResultsView::default();
+        assert_eq!(view.uncertainty_parts(), Ok(None));
+        view.uncertainty_text = ["0.003".into(), "".into(), "0.012".into()];
+        let parts = view.uncertainty_parts().unwrap().unwrap();
+        assert_eq!(
+            (parts.numerical, parts.input, parts.measurement),
+            (0.003, 0.0, 0.012)
+        );
+        view.uncertainty_text[1] = "-1".into();
+        assert!(view
+            .uncertainty_parts()
+            .unwrap_err()
+            .contains("input uncertainty '-1' is not a number of 0 or more"));
     }
 }

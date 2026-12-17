@@ -9,6 +9,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- MON-06: removing a probe while the solver runs no longer freezes the probe plot. The rows
+  narrow with no note of which probe went, so the reader now matches each value to its probe
+  by the case's current probe list: the removed probe's line ends (named "(removed)") and the
+  others keep plotting. Checked on real OpenFOAM v2406 (pitzDaily, probe removed at step 246).
+
 ### Changed
 - Renamed the app from StokesFOAM to ORION (OpenFOAM Research and Integrated Optimization
   Navigator): window and About titles, the `orion` binary and CLI, `<name>.orion.json` project
@@ -46,6 +52,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   controlDict for added probes (checked 9 s into a run; an edit in the first 2 to 3 s is missed).
 
 ### Added
+- FAA-03: the measured-data comparison on Study results takes the numerical, input and measurement
+  standard uncertainties (blank is 0) and applies ASME V&V 20: the validation uncertainty is
+  their root sum of squares, and each row says whether the comparison error is within it or
+  `no: larger than the validation uncertainty`. The differences CSV gets the two columns when
+  uncertainties are entered. The numerical part is typed in for now; NUM-09 will supply it.
 - MSH-17 (engine): `meshing::remesh` refines the mesh between two runs from the first run's
   result. It reads the gradient magnitude of a field (`postProcess`), picks the top fraction of
   cells with `topoSet` (`fieldToCell`), copies the case and splits those cells with

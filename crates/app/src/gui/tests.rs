@@ -3167,6 +3167,17 @@ fn test_mon_06_probes_are_added_removed_and_plotted_during_a_run() {
         run_control::live_probes::probe_points(&case),
         vec![[0.1, 0.0, 0.02]]
     );
+    // The solver then writes narrower rows (the header keeps both probes): the plot keeps the
+    // remaining probe going and ends the removed one.
+    std::fs::write(
+        post.join("p"),
+        "# Probe 0 (0.1 0 0.02)\n# Probe 1 (0.2 0 0.02)\n# Time 0 1\n1 5 6\n2 4 5\n3 3 4\n4 2\n5 1\n",
+    )
+    .unwrap();
+    let values = app.run_monitoring.probe_values_for_test().unwrap();
+    assert_eq!(values[0], vec![5.0, 4.0, 3.0, 2.0, 1.0]);
+    assert_eq!(&values[1][..3], &[6.0, 5.0, 4.0]);
+    assert!(values[1][3].is_nan() && values[1][4].is_nan());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
