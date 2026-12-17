@@ -519,7 +519,7 @@ fn matrix_changes(
     }
     let cases = |m: &Option<StudyMatrix>| -> Vec<String> {
         match m {
-            Some(StudyMatrix::Explicit { cases }) => {
+            Some(StudyMatrix::Explicit { cases, .. }) => {
                 cases.iter().map(|c| case_label(c, set_b, set_a)).collect()
             }
             _ => Vec::new(),

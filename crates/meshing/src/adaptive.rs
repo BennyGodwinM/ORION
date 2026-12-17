@@ -188,12 +188,9 @@ pub fn parse_count_changes(log: &str) -> Vec<CountChange> {
     log.lines()
         .filter_map(|line| {
             let line = line.trim();
-            let (refined, rest) = if let Some(r) = line.strip_prefix("Refined from ") {
-                (true, r)
-            } else if let Some(r) = line.strip_prefix("Unrefined from ") {
-                (false, r)
-            } else {
-                return None;
+            let (refined, rest) = match line.strip_prefix("Refined from ") {
+                Some(r) => (true, r),
+                None => (false, line.strip_prefix("Unrefined from ")?),
             };
             let (from, rest) = rest.split_once(" to ")?;
             let to = rest.strip_suffix(" cells.")?;

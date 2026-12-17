@@ -269,6 +269,8 @@ study_matrix.Explicit: object
 study_matrix.Explicit.cases: array
 study_matrix.Explicit.cases[]: object
 study_matrix.Explicit.cases[].alpha: float
+study_matrix.Explicit.labels: array
+study_matrix.Explicit.labels[]: string
 study_matrix.FullFactorial: object
 study_matrix.FullFactorial.factors: array
 study_matrix.FullFactorial.factors[]: object

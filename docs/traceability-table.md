@@ -287,7 +287,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-39 | P0  | 3   | S    | Re-make input case from a run        | Passing     |
 | PHY-40 | P1  | 3   | U    | Two-state comparison                 | In progress |
 | PHY-41 | P2  | 9   | S    | Comment and bookmark persistence     | Not started |
-| PHY-42 | P1  | 3   | F    | Forced stop with history             | In progress |
+| PHY-42 | P1  | 3   | F    | Forced stop with history             | Passing     |
 
 ### 4.5 Run Control (RUN)
 
@@ -572,7 +572,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | FAA-07 | P1  | 9   | A    | Release notes review                               | Not started |
 | FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | Not started |
 | FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | Not started |
-| FAA-10 | P2  | 6   | S    | Envelope with 6 corner points at 2 altitudes       | Not started |
+| FAA-10 | P2  | 6   | S    | Envelope with 6 corner points at 2 altitudes       | Passing     |
 | FAA-11 | P2  | 8b  | I    | Ice-accretion case record and exported shape       | Not started |
 
 ## 7. Coverage Summary

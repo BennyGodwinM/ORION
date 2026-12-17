@@ -219,6 +219,81 @@ pub fn apply_function_objects(text: &str, config: &FunctionObjectsConfig) -> Str
     text
 }
 
+/// MON-06: the probe points of the `probes` entry in `text` (ours or the user's); `None` when
+/// there is no such entry or it has no `probeLocations` list.
+pub fn probe_points_in(text: &str) -> Option<Vec<[f64; 3]>> {
+    let body = crate::functions_block::functions_entry_body(text, PROBES_ENTRY)?;
+    let (_, list) = probe_list_span(body)?;
+    Some(parse_points(list))
+}
+
+/// The `( ... )` text of the `probeLocations` list, with the index just after its `)`.
+fn probe_list_span(body: &str) -> Option<(usize, &str)> {
+    let key = body.find("probeLocations")?;
+    let open = key + body[key..].find('(')?;
+    let mut depth = 0i32;
+    for (i, c) in body[open..].char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some((open + i + 1, &body[open + 1..open + i]));
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn parse_points(list: &str) -> Vec<[f64; 3]> {
+    list.split('(')
+        .filter_map(|group| {
+            let inner = group.split(')').next()?;
+            let v: Vec<f64> = inner
+                .split_whitespace()
+                .map(|t| t.parse().ok())
+                .collect::<Option<_>>()?;
+            (v.len() == 3).then(|| [v[0], v[1], v[2]])
+        })
+        .collect()
+}
+
+/// MON-06: `text` with the `probes` entry's points set to `points`: an existing entry (ours or
+/// the user's) keeps everything but its `probeLocations` list; with none, one of ours is added.
+/// With no points an entry of ours is removed and the user's is left with an empty list.
+pub fn with_probe_points(text: &str, points: &[[f64; 3]]) -> String {
+    let existing = crate::functions_block::functions_entry_body(text, PROBES_ENTRY);
+    let Some(body) = existing else {
+        return if points.is_empty() {
+            text.to_string()
+        } else {
+            crate::functions_block::insert_or_append_functions_entry(
+                text.to_string(),
+                &probes_text(points),
+            )
+        };
+    };
+    if points.is_empty() && body.lines().any(is_owner_line) {
+        return crate::functions_block::remove_functions_entry(text, PROBES_ENTRY);
+    }
+    let Some((end, _)) = probe_list_span(body) else {
+        return text.to_string();
+    };
+    let key = body.find("probeLocations").unwrap_or(0);
+    let list: String = points
+        .iter()
+        .map(|p| format!("            {}\n", vector_text(*p)))
+        .collect();
+    let new_body = format!(
+        "{}probeLocations\n        (\n{list}        ){}",
+        &body[..key],
+        &body[end..]
+    );
+    text.replacen(body, &new_body, 1)
+}
+
 /// Rewrites the case's `system/controlDict` for `config` (`apply_function_objects`).
 pub fn write_function_objects(
     case_dir: &Path,
@@ -365,5 +440,43 @@ mod tests {
             set_residuals_type_in(&users, ResidualsDialect::Residuals),
             users
         );
+    }
+
+    /// MON-06: probes are read from and set in the entry; the rest of the entry (and a user's
+    /// own entry) is kept; the last probe removed from ours removes the entry.
+    #[test]
+    fn test_mon_06_probe_points_are_read_and_set_in_place() {
+        let text = apply_function_objects(CONTROL, &all_selected());
+        assert_eq!(
+            probe_points_in(&text).unwrap(),
+            vec![[0.1, 0.0, 0.0], [0.2, 0.0, 0.05]]
+        );
+        let more = with_probe_points(&text, &[[0.1, 0.0, 0.0], [0.2, 0.0, 0.05], [1.0, 2.0, 3.0]]);
+        assert_eq!(probe_points_in(&more).unwrap().len(), 3);
+        let b = body(&more, PROBES_ENTRY);
+        assert!(
+            b.contains("writeInterval   1;") && b.contains("fields          (p U);"),
+            "{b}"
+        );
+        assert!(b.contains(OWNER_MARKER));
+        assert!(more.contains("surfaces"), "other entries stay");
+        assert!(!more.contains(")\n;"), "the list closes with );");
+        let one = with_probe_points(&more, &[[1.0, 2.0, 3.0]]);
+        assert_eq!(probe_points_in(&one).unwrap(), vec![[1.0, 2.0, 3.0]]);
+        let none = with_probe_points(&one, &[]);
+        assert!(probe_points_in(&none).is_none(), "{none}");
+        // None to some: an entry of ours is added.
+        let added = with_probe_points(CONTROL, &[[0.5, 0.0, 0.0]]);
+        assert_eq!(probe_points_in(&added).unwrap(), vec![[0.5, 0.0, 0.0]]);
+        assert!(body(&added, PROBES_ENTRY).contains(OWNER_MARKER));
+        // A user's own entry is edited in place, never removed.
+        let users = format!(
+            "{CONTROL}functions\n{{\n    probes\n    {{\n        type probes;\n        fields (T);\n        probeLocations ( (1 1 1) );\n    }}\n}}\n"
+        );
+        let edited = with_probe_points(&users, &[[2.0, 2.0, 2.0], [3.0, 3.0, 3.0]]);
+        assert_eq!(probe_points_in(&edited).unwrap().len(), 2);
+        assert!(body(&edited, PROBES_ENTRY).contains("fields (T);"));
+        let emptied = with_probe_points(&users, &[]);
+        assert_eq!(probe_points_in(&emptied).unwrap(), Vec::<[f64; 3]>::new());
     }
 }
