@@ -5693,7 +5693,7 @@ impl OrionApp {
             let factory = std::sync::Arc::clone(&self.queue_backend);
             let backend_installation = installation.clone();
             let ctx = ui.ctx().clone();
-            // Queued cases run one at a time, so one case meshes with all the default cores.
+            // Each queued case meshes on one core (several may run at once, PHY-31).
             let pre_solve: run_control::sweep::PreSolve =
                 std::sync::Arc::new(|case_dir, installation, backend, stop| {
                     // PHY-33: a study case that asks for a warm start maps from the nearest
@@ -5713,12 +5713,14 @@ impl OrionApp {
                 memory_limit: self.run_monitoring.memory_limit_bytes(),
                 ..Default::default()
             };
-            self.run_queue.queue.start(
+            // PHY-31: up to the chosen number of cases run at once, one core each.
+            self.run_queue.queue.start_parallel(
                 installation,
                 std::sync::Arc::new(move || factory(&backend_installation)),
                 pre_solve,
                 std::sync::Arc::new(move || ctx.request_repaint()),
                 settings,
+                action.cases_at_once.max(1),
             );
         }
     }

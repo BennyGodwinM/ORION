@@ -41,6 +41,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   airfoil study test below.
 
 ### Added
+- PHY-31: the run queue on Run & Monitoring runs several cases at once. A "Cases at once" field
+  (1 to 64, default 1; a bad value is refused next to the field with the fix) sets how many
+  cases run together, one core each; the rest wait for a free slot, a case that fails does not
+  stop the others, and cancelling one running case leaves the others running
+  (`RunQueue::start_parallel`, `cases_at_once(core_limit, cores_per_case)`). Test with the stub
+  backend: 8 cases, 2 at once, one failing on purpose: never more than 2 together, the other 7
+  finish.
 - NUM-09 (Passing), MIL-12: `numerical_trust::uncertainty` combines a coefficient's mesh part
   (the fine-mesh GCI of the latest completed mesh study times the value), iteration part (the
   NUM-02 history estimate) and time-step part as a root sum of squares, names every part that was
