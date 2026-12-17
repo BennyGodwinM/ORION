@@ -921,6 +921,8 @@ pub(crate) fn run_one_case(
         })
     };
 
+    // PHY-33: a rerun is not complete until it ends again.
+    crate::warm_start::clear_complete(&outcome.dir);
     let meshed = pre_solve(&outcome.dir, installation, &mut *backend, &stop);
     let mesh_log = Some(outcome.dir.join("mesh.log")).filter(|p| p.is_file());
     if let Some(why) = stopped() {
@@ -1048,6 +1050,12 @@ pub(crate) fn run_one_case(
                 });
             }
         },
+    }
+    // PHY-33: a case that ran to convergence or to its end time can seed a warm start.
+    if !outcome.failed {
+        if let Err(e) = crate::warm_start::mark_complete(&outcome.dir) {
+            tracing::warn!("the case's completion could not be recorded: {e}");
+        }
     }
     outcome
 }
