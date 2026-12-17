@@ -226,6 +226,8 @@ fn real_msh_17_refine_between_runs_and_restart_from_the_mapped_solution() {
         &second,
         &[
             "-consistent",
+            "-mapMethod",
+            "cellPointInterpolate",
             "-sourceTime",
             "latestTime",
             first.to_str().unwrap(),
@@ -283,6 +285,93 @@ fn real_msh_17_refine_between_runs_and_restart_from_the_mapped_solution() {
     println!("run 2 last Ux initial residual {last_ux:.2e}");
     assert!(last_ux < 1e-2, "{last_ux}");
     for c in [&first, &second, &cold] {
+        let _ = std::fs::remove_dir_all(c);
+    }
+}
+
+/// MSH-17 through the backend the app uses: `run_refine_between_runs` does the gradient,
+/// topoSet, refineMesh and mapFields steps, and the refined case then runs from the mapped
+/// solution.
+#[test]
+#[ignore = "needs OpenFOAM v2406 (WSL2 'Ubuntu' or a wsl.exe shim) on PATH"]
+fn real_msh_17_run_refine_between_runs_through_the_backend() {
+    use wsl2_bridge::{OpenFoamInstallation, OpenFoamVersion, Wsl2Bridge};
+    let first = cavity("remesh-backend-first");
+    set_end_time(&first, 400);
+    let log1 = run("pimpleFoam", &first);
+    let second = std::env::temp_dir().join(format!(
+        "orion-real-remesh-backend-second-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&second);
+    let installation = OpenFoamInstallation::new(
+        "Ubuntu",
+        "/usr/lib/openfoam/openfoam2406",
+        OpenFoamVersion::V2406,
+    );
+    let mut bridge = Wsl2Bridge::for_installation(&installation);
+    let outcome = meshing::remesh::run_refine_between_runs(
+        &mut bridge,
+        &installation,
+        &first,
+        &second,
+        &RefineBetweenRuns {
+            field: "U".into(),
+            top_fraction: 0.2,
+        },
+        &std::sync::atomic::AtomicBool::new(false),
+    )
+    .unwrap();
+    println!(
+        "{} -> {} cells, {} selected (threshold {:.4})",
+        outcome.cells_before, outcome.cells_after, outcome.selected, outcome.threshold
+    );
+    assert_eq!(outcome.cells_before, 100);
+    assert_eq!(cell_count(&second), outcome.cells_after);
+    assert!(outcome.cells_after > outcome.cells_before);
+    assert!(outcome.selected >= 20);
+    for tool in ["postProcess", "topoSet", "refineMesh", "mapFields"] {
+        assert!(outcome.log.contains(&format!("=== {tool} ===")), "{tool}");
+    }
+    let check = run("checkMesh", &second);
+    assert!(check.contains("Mesh OK"), "{check}");
+    // The mapped solution is in the copy's start folder: not uniform any more.
+    let mapped = std::fs::read_to_string(second.join("0/U")).unwrap();
+    assert!(
+        mapped.contains("nonuniform"),
+        "{}",
+        &mapped[..200.min(mapped.len())]
+    );
+    set_end_time(&second, 20);
+    let log2 = run("pimpleFoam", &second);
+    let ratio = initial_over_final(&log1, &log2).unwrap();
+    println!("worst initial/final ratio {ratio:.3e}");
+    assert!(ratio.is_finite() && ratio > 0.0);
+    // A refine that cannot work says so with the next step.
+    let again = meshing::remesh::run_refine_between_runs(
+        &mut bridge,
+        &installation,
+        &first,
+        &second,
+        &RefineBetweenRuns::default(),
+        &std::sync::atomic::AtomicBool::new(false),
+    )
+    .unwrap_err();
+    assert!(again.contains("already has files"), "{again}");
+    let empty = std::env::temp_dir().join("orion-real-remesh-no-result");
+    let _ = std::fs::remove_dir_all(&empty);
+    std::fs::create_dir_all(&empty).unwrap();
+    let none = meshing::remesh::run_refine_between_runs(
+        &mut bridge,
+        &installation,
+        &empty,
+        &second,
+        &RefineBetweenRuns::default(),
+        &std::sync::atomic::AtomicBool::new(false),
+    )
+    .unwrap_err();
+    assert!(none.contains("no mesh"), "{none}");
+    for c in [&first, &second, &empty] {
         let _ = std::fs::remove_dir_all(c);
     }
 }

@@ -10,6 +10,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MSH-17: the Run queue panel on Run & Monitoring has "Refine from result" with a "Cells to
+  refine (percent)" field (default 20). It splits the cells where the velocity changes most in
+  the case on the screen, maps that case's latest result onto the finer mesh with
+  `mapFields -mapMethod cellPointInterpolate`, writes the new case beside the original
+  (`<name>-refined`, never over an earlier one), queues it, and says "Refined the mesh from 100
+  to 160 cells". It runs on its own thread with a spinner and a Cancel button; a case with no
+  mesh or no result, or a mesh that is not hexahedral, gets the next action in words. Real
+  OpenFOAM v2406 (lid-driven cavity): 100 to 160 cells, `checkMesh` passes. The smooth map cuts
+  the second run's first Ux residual from 3.7e-1 to 4.3e-2, but MSH-17.1 (first residual below
+  10 times the first run's last) is still not met: the ratio is about 1e6, because the coarse
+  solution is not a solution on the finer mesh. MSH-17 stays In progress.
 - PHY-29 / PHY-30 / PHY-32 checked on the real solver (OpenFOAM v2406). Two opt-in tests drive
   the GUI's own study functions: `real_study_phy29` meshes a box wing with a hinged flap at
   0, 5, 10, 15 and 20 degrees with snappyHexMesh (settings identical byte for byte, each case
