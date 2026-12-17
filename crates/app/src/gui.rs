@@ -5605,6 +5605,103 @@ impl OrionApp {
                 })
                 .collect(),
         );
+        // UIX-34: the study, its cases, the run queue and its cases, and the probes are objects
+        // with their own right-click menus too.
+        let (project_dir, project_name) = self.project_dir_and_name();
+        let study_dir = crate::study_run::study_dir(&project_dir, &project_name);
+        let study = match &self.study_results.state {
+            crate::screens::study_results::ResultsState::Populated(results) => {
+                let cases = results
+                    .cases
+                    .iter()
+                    .map(|c| {
+                        let ready = study_dir
+                            .join(&c.folder)
+                            .join("system/controlDict")
+                            .is_file();
+                        N::new(
+                            format!("Study case {} ({})", c.folder, c.label),
+                            vec![
+                                E::new(
+                                    "Add to run queue",
+                                    C::QueueStudyCase(c.folder.clone()),
+                                    ready,
+                                ),
+                                open("Open Case Setup", 2),
+                            ],
+                        )
+                    })
+                    .collect();
+                Some(
+                    N::new(
+                        format!(
+                            "Study ({})",
+                            crate::screens::study_matrix::cases_text(results.cases.len())
+                        ),
+                        vec![
+                            open("Open Case Setup", 2),
+                            E::new(
+                                "Export study results…",
+                                C::ExportStudy,
+                                !results.cases.is_empty(),
+                            ),
+                        ],
+                    )
+                    .with_children(cases),
+                )
+            }
+            _ => None,
+        };
+        let queued = self.run_queue.queue.entries();
+        let queue = (!queued.is_empty()).then(|| {
+            N::new(
+                format!(
+                    "Run queue ({})",
+                    crate::screens::study_matrix::cases_text(queued.len())
+                ),
+                vec![open("Open Run & Monitor", 3)],
+            )
+            .with_children(
+                queued
+                    .iter()
+                    .map(|e| {
+                        N::new(
+                            format!("Queued case {} · {}", e.name, e.state.label()),
+                            vec![
+                                E::new(
+                                    "Cancel (do not run)",
+                                    C::CancelQueued(e.id),
+                                    e.state == run_control::queue::QueueState::Queued,
+                                ),
+                                open("Open Run & Monitor", 3),
+                            ],
+                        )
+                    })
+                    .collect(),
+            )
+        });
+        let probe_points = run_control::live_probes::probe_points(&self.run_monitoring.case_dir);
+        let probes = (!probe_points.is_empty()).then(|| {
+            N::new(
+                format!("Probes ({})", probe_points.len()),
+                vec![open("Open Run & Monitor", 3)],
+            )
+            .with_children(
+                probe_points
+                    .iter()
+                    .enumerate()
+                    .map(|(i, p)| {
+                        N::new(
+                            format!("Probe {i} ({} {} {})", p[0], p[1], p[2]),
+                            vec![
+                                E::new("Remove probe", C::RemoveProbe(i), true),
+                                open("Open Run & Monitor", 3),
+                            ],
+                        )
+                    })
+                    .collect(),
+            )
+        });
         let results_open =
             self.post_processing.state == crate::screens::post_processing::ScreenState::Populated;
         let results = N::new(
@@ -5622,7 +5719,21 @@ impl OrionApp {
             format!("Project '{name}'"),
             vec![open("Open History & Trust", 5)],
         )
-        .with_children(vec![geometry, mesh, setup, runs, results])
+        .with_children(
+            [
+                Some(geometry),
+                Some(mesh),
+                Some(setup),
+                study,
+                Some(runs),
+                queue,
+                probes,
+                Some(results),
+            ]
+            .into_iter()
+            .flatten()
+            .collect(),
+        )
     }
 
     /// PRJ-08: carries out a project-tree menu entry.
@@ -5659,6 +5770,23 @@ impl OrionApp {
             C::ExportCase => self.export_case_command(),
             C::OpenRunLog(index) => self.open_run_log(index),
             C::ExportReport => self.export_report_command(),
+            C::ExportStudy => {
+                self.active_tab = 2;
+                self.study_results.export_request = true;
+            }
+            C::QueueStudyCase(folder) => {
+                let (project_dir, name) = self.project_dir_and_name();
+                let dir = crate::study_run::study_dir(&project_dir, &name).join(&folder);
+                self.run_queue.queue.add(dir);
+                self.active_tab = 3;
+            }
+            C::CancelQueued(id) => {
+                self.run_queue.queue.cancel(id);
+            }
+            C::RemoveProbe(index) => {
+                self.active_tab = 3;
+                self.run_monitoring.change_probes(None, Some(index));
+            }
         }
     }
 
