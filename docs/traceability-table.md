@@ -543,7 +543,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                     | Status      |
 |--------|-----|-----|------|----------------------------------------------------|-------------|
-| MIL-01 | P1  | 6   | S    | pitzDaily mesh study V&V report                    | Not started |
+| MIL-01 | P1  | 6   | S    | pitzDaily mesh study V&V report                    | In progress |
 | MIL-02 | P1  | 6   | S    | Study with 3 criteria, 1 set to fail               | Passing     |
 | MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | In progress |
 | MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | Not started |
@@ -563,7 +563,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                     | Status      |
 |--------|-----|-----|------|----------------------------------------------------|-------------|
-| FAA-01 | P1  | 6   | S    | Study linked to 14 CFR 25.301(b)                   | Not started |
+| FAA-01 | P1  | 6   | S    | Study linked to 14 CFR 25.301(b)                   | In progress |
 | FAA-02 | P1  | 6   | U    | Validation set Mach 0.2 to 0.6, runs at 0.5 and 0.8 | Passing     |
 | FAA-03 | P1  | 6   | U    | Reference data set with known uncertainty parts    | Passing     |
 | FAA-04 | P1  | 6   | S    | Study with a compliance link                       | Not started |

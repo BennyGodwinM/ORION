@@ -10,6 +10,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MIL-01 (In progress), FAA-01 (In progress): the credibility record panel exports a V&V report
+  (`numerical_trust::vv_report`, Markdown in the MIL-STD-3022 V&V Report layout). It has a
+  section for each item DoDI 5000.61 Section 3.1 lists (dates and authors, application and
+  model versions, intended use, acceptability criteria, activities, data sources with dates,
+  results, limitations/risks/assumptions); an item with no data reads `Not provided.` and none
+  is left out. A new author field and a compliance claim form (14 CFR section, means, plan item,
+  statement; `<project>.credibility.json`) link a run to its claim; the claim shows in the
+  credibility record and the V&V report, and nowhere for a run with no link. The evidence
+  package (MIL-06) is the third output and is not built yet; no real pitzDaily export was run.
 - MON-06: surface-averaged values. Case Setup has "Surface averages (p and U on Inlet and Outlet
   patches)", which writes one `surfaceFieldValue` area-average function object per Inlet or
   Outlet patch; Run & Monitoring plots them (any `surfaceFieldValue` output in the case) with a

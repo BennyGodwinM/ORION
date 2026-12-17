@@ -33,6 +33,9 @@ pub const TOLERANCE_LABEL: &str = "Tolerance";
 pub const ADD_CRITERION_LABEL: &str = "Add criterion";
 /// MIL-05: the label of the register's entry field.
 pub const ADD_ASSUMPTION_LABEL: &str = "Add assumption";
+pub const COMPLIANCE_HEADING: &str = "Compliance claim (FAA-01)";
+pub const VV_EXPORT_LABEL: &str = "Export V&V report…";
+pub const AUTHOR_LABEL: &str = "Author (for the V&V report)";
 pub const ATTACHED_TOAST: &str = "Credibility record attached to the report.";
 const TOAST_SECONDS: f64 = 4.0;
 
@@ -69,6 +72,16 @@ pub struct CredibilityPanel {
     pub criterion_form: CriterionForm,
     /// MIL-02: the intended-use field's text, saved when it loses focus.
     pub intended_use_text: String,
+    /// MIL-01: the author's name field, saved when it loses focus.
+    pub author_text: String,
+    /// FAA-01: the compliance claim form for the selected run.
+    pub compliance_form: numerical_trust::compliance::ComplianceLink,
+    /// FAA-01: why the claim was refused or could not be saved, next to the form.
+    pub compliance_error: Option<String>,
+    /// MIL-01: "Export V&V report…" was pressed; the app asks where to save.
+    pub vv_export_request: bool,
+    /// MIL-01: what the last export did, or why it failed.
+    pub vv_note: Option<Result<String, String>>,
 }
 
 /// MIL-02: the "Add criterion" form's fields and its last errors (each next to its field).
@@ -121,6 +134,7 @@ impl CredibilityPanel {
                 self.runs = runs;
                 self.store = store;
                 self.intended_use_text = self.store.acceptability.intended_use.clone();
+                self.author_text = self.store.author.clone();
                 self.selected_run = self
                     .runs
                     .records
@@ -196,6 +210,7 @@ impl CredibilityPanel {
                         .with_assumptions(self.assumptions()),
                 );
                 self.refresh_acceptability();
+                self.load_compliance();
                 self.error = None;
             }
             Err(e) => {
@@ -206,6 +221,141 @@ impl CredibilityPanel {
                 ));
             }
         }
+    }
+
+    /// FAA-01: the selected run's claim goes into the form and the shown record.
+    fn load_compliance(&mut self) {
+        self.compliance_error = None;
+        self.compliance_form = self
+            .selected_run
+            .as_deref()
+            .and_then(|id| self.store.compliance.get(id))
+            .cloned()
+            .unwrap_or_default();
+        self.refresh_compliance();
+    }
+
+    fn refresh_compliance(&mut self) {
+        let lines = self
+            .selected_run
+            .as_deref()
+            .and_then(|id| self.store.compliance.get(id))
+            .map(|l| l.lines())
+            .unwrap_or_default();
+        if let Some(record) = &mut self.record {
+            record.compliance = Some(lines);
+        }
+    }
+
+    /// FAA-01: links the selected run to the claim in the form. A claim missing its section,
+    /// plan item or statement is refused by name.
+    pub fn save_compliance(&mut self) -> bool {
+        let Some(id) = self.selected_run.clone() else {
+            return false;
+        };
+        if let Some(problem) = self.compliance_form.problem() {
+            self.compliance_error = Some(problem);
+            return false;
+        }
+        let before = self
+            .store
+            .compliance
+            .insert(id.clone(), self.compliance_form.clone());
+        if let Err(e) = self.store.save(&self.project_dir, &self.project_name) {
+            match before {
+                Some(b) => self.store.compliance.insert(id, b),
+                None => self.store.compliance.remove(&id),
+            };
+            self.compliance_error = Some(format!(
+                "Could not save the compliance claim ({e}). Check the project folder is \
+                 writable, then save again."
+            ));
+            return false;
+        }
+        self.compliance_error = None;
+        self.refresh_compliance();
+        true
+    }
+
+    /// FAA-01: removes the selected run's claim, so its outputs show none.
+    pub fn clear_compliance(&mut self) {
+        let Some(id) = self.selected_run.clone() else {
+            return;
+        };
+        if let Some(before) = self.store.compliance.remove(&id) {
+            if let Err(e) = self.store.save(&self.project_dir, &self.project_name) {
+                self.store.compliance.insert(id, before);
+                self.compliance_error = Some(format!(
+                    "Could not remove the compliance claim ({e}). Check the project folder is \
+                     writable, then try again."
+                ));
+                return;
+            }
+        }
+        self.compliance_form = Default::default();
+        self.compliance_error = None;
+        self.refresh_compliance();
+    }
+
+    /// MIL-01: sets the author the V&V report names.
+    pub fn set_author(&mut self, text: &str) -> bool {
+        let before = self.store.author.clone();
+        if before == text.trim() {
+            return true;
+        }
+        self.store.author = text.trim().to_string();
+        match self.store.save(&self.project_dir, &self.project_name) {
+            Ok(()) => true,
+            Err(e) => {
+                self.store.author = before;
+                self.vv_note = Some(Err(format!(
+                    "Could not save the author ({e}). Check the project folder is writable, \
+                     then try again."
+                )));
+                false
+            }
+        }
+    }
+
+    /// MIL-01: the V&V report of the selected run, or `None` with no run or record.
+    pub fn vv_report_text(&self, base_case: &Path, now: &str) -> Option<String> {
+        let record = self.record.as_ref()?;
+        let run = self
+            .selected_run
+            .as_deref()
+            .and_then(|id| self.runs.records.iter().find(|r| r.id == id))?;
+        let case_dir = run.case_dir.as_deref().unwrap_or(base_case);
+        let inputs = crate::vv_inputs::gather(
+            run,
+            case_dir,
+            record,
+            &self.store,
+            self.measured.as_ref(),
+            now,
+        );
+        Some(numerical_trust::vv_report::render(&inputs))
+    }
+
+    /// MIL-01: writes the V&V report to `path`, noting what happened.
+    pub fn export_vv_report_to(&mut self, path: &Path, base_case: &Path, now: &str) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        self.vv_note = Some(match self.vv_report_text(base_case, now) {
+            None => Err(
+                "There is no credibility record to report. Run the solver, then open the \
+                         credibility record."
+                    .to_string(),
+            ),
+            Some(text) => match project_store::atomic_write::atomic_write(path, text.as_bytes()) {
+                Ok(()) => Ok(format!("Exported the V&V report to {name}.")),
+                Err(e) => Err(format!(
+                    "Could not write {name} ({e}). Choose a folder you can write to, then \
+                         export again."
+                )),
+            },
+        });
     }
 
     /// MIL-02: puts the intended use and each criterion's outcome into the shown record.
@@ -680,6 +830,88 @@ impl CredibilityPanel {
         self.render_acceptability(ui);
         ui.separator();
         self.render_assumptions(ui);
+        ui.separator();
+        self.render_compliance(ui);
+    }
+
+    /// FAA-01 and MIL-01: the compliance claim form, the author field, and the V&V export.
+    fn render_compliance(&mut self, ui: &mut egui::Ui) {
+        ui.label(egui::RichText::new(COMPLIANCE_HEADING).strong());
+        let error_color = ui.visuals().error_fg_color;
+        let mut first_bad: Option<egui::Response> = None;
+        for (label, hint, field) in [
+            (
+                "14 CFR section and paragraph",
+                "e.g. 14 CFR 25.301(b)",
+                0usize,
+            ),
+            ("Means of compliance", "analysis", 1),
+            ("Plan or checklist item", "e.g. CP-4.2 Wing loads", 2),
+            ("Statement", "what the result shows", 3),
+        ] {
+            ui.horizontal(|ui| {
+                let l = ui.label(label);
+                let text = match field {
+                    0 => &mut self.compliance_form.section,
+                    1 => &mut self.compliance_form.means,
+                    2 => &mut self.compliance_form.plan_item,
+                    _ => &mut self.compliance_form.statement,
+                };
+                let response = ui
+                    .add(
+                        egui::TextEdit::singleline(text)
+                            .desired_width(360.0)
+                            .hint_text(hint),
+                    )
+                    .labelled_by(l.id);
+                if first_bad.is_none() && field != 1 && text.trim().is_empty() {
+                    first_bad = Some(response);
+                }
+            });
+        }
+        ui.horizontal(|ui| {
+            if ui.button("Link run to claim").clicked() && !self.save_compliance() {
+                if let Some(r) = first_bad.take() {
+                    r.request_focus();
+                }
+            }
+            if ui.button("Remove claim").clicked() {
+                self.clear_compliance();
+            }
+        });
+        if let Some(e) = &self.compliance_error {
+            ui.colored_label(error_color, e);
+        }
+        if self.store.compliance.is_empty()
+            || self
+                .selected_run
+                .as_deref()
+                .is_none_or(|id| !self.store.compliance.contains_key(id))
+        {
+            ui.label("This run has no compliance claim linked.");
+        }
+        ui.horizontal(|ui| {
+            let l = ui.label(AUTHOR_LABEL);
+            let field = ui
+                .add(egui::TextEdit::singleline(&mut self.author_text).desired_width(240.0))
+                .labelled_by(l.id);
+            if field.lost_focus() {
+                let text = self.author_text.clone();
+                self.set_author(&text);
+            }
+            if ui.button(VV_EXPORT_LABEL).clicked() {
+                self.vv_export_request = true;
+            }
+        });
+        match &self.vv_note {
+            Some(Ok(t)) => {
+                ui.label(t);
+            }
+            Some(Err(e)) => {
+                ui.colored_label(error_color, e);
+            }
+            None => {}
+        }
     }
 }
 
@@ -881,6 +1113,85 @@ pub(crate) mod tests {
         );
         assert!(card.contains("Tolerance: Enter the tolerance"), "{card}");
         assert_eq!(panel.store.acceptability.criteria.len(), 3);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// MIL-01 and FAA-01: for the converged run with its mesh study, the exported V&V report
+    /// has a section for each of the eight items (an item with no data reads "Not provided."),
+    /// and a run linked to 14 CFR 25.301(b) shows the section, the plan item and the statement
+    /// in the credibility record and the V&V report; a run with no link shows no claim. The link
+    /// is saved with the project; a half-filled link is refused next to the form.
+    #[test]
+    fn test_mil_01_and_faa_01_report_has_every_item_and_the_compliance_claim() {
+        let root = unique_dir("cred-mil01");
+        let base = root.join("case");
+        let studies = project_with_converged_run(&root, &base);
+        let mut panel = CredibilityPanel::default();
+        panel.open(&root, "proj", &studies, &base);
+        panel.visible = true;
+
+        // No link: no claim anywhere.
+        let none = panel.vv_report_text(&base, "2026-12-17T08:00:00Z").unwrap();
+        for (i, item) in numerical_trust::vv_report::ITEMS.iter().enumerate() {
+            assert!(none.contains(&format!("## {}. {item}", i + 1)), "{item}");
+        }
+        assert!(none.contains("Not provided."), "{none}");
+        assert!(
+            none.contains("OpenFOAM: no solver log names a version"),
+            "{none}"
+        );
+        assert!(!none.contains("Compliance claim"), "{none}");
+        assert!(!panel
+            .record
+            .clone()
+            .unwrap()
+            .report_lines()
+            .iter()
+            .any(|l| l.contains("Compliance claim")));
+
+        // A half-filled link is refused by name; nothing is saved.
+        panel.compliance_form.section = "14 CFR 25.301(b)".into();
+        assert!(!panel.save_compliance());
+        assert!(panel
+            .compliance_error
+            .as_deref()
+            .unwrap()
+            .contains("plan or compliance checklist"));
+        assert!(panel.store.compliance.is_empty());
+
+        // A full link shows in the record and the report, and survives reopening.
+        panel.compliance_form.plan_item = "CP-4.2 Wing loads".into();
+        panel.compliance_form.statement = "Limit lift within 2 percent.".into();
+        assert!(panel.save_compliance());
+        assert!(panel.set_author("A. Engineer"));
+        let record_lines = panel.record.clone().unwrap().report_lines();
+        assert!(record_lines.contains(&"- Regulation: 14 CFR 25.301(b)".to_string()));
+        assert!(record_lines.contains(&"- Plan item: CP-4.2 Wing loads".to_string()));
+        let report = panel.vv_report_text(&base, "2026-12-17T08:00:00Z").unwrap();
+        assert!(
+            report.contains("- Regulation: 14 CFR 25.301(b)"),
+            "{report}"
+        );
+        assert!(
+            report.contains("- Statement: Limit lift within 2 percent."),
+            "{report}"
+        );
+        assert!(report.contains("| A. Engineer |"), "{report}");
+        assert!(report.contains("Mesh convergence (GCI)"), "{report}");
+        let out = root.join("vv.md");
+        panel.export_vv_report_to(&out, &base, "2026-12-17T08:00:00Z");
+        assert!(matches!(panel.vv_note, Some(Ok(_))), "{:?}", panel.vv_note);
+        assert_eq!(std::fs::read_to_string(&out).unwrap(), report);
+
+        let mut again = CredibilityPanel::default();
+        again.open(&root, "proj", &studies, &base);
+        assert_eq!(again.compliance_form.section, "14 CFR 25.301(b)");
+        assert_eq!(again.author_text, "A. Engineer");
+        panel.clear_compliance();
+        assert!(!panel
+            .vv_report_text(&base, "2026-12-17T08:00:00Z")
+            .unwrap()
+            .contains("Compliance claim"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
