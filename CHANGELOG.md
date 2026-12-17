@@ -17,6 +17,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MSH-26 / MSH-27 (engine, no screen yet): `meshing::rotor_zone` makes a rotating cell zone from
+  an axis, origin, radius and extent (`topoSetDict` with `cylinderToCell` and `setToCellZone`)
+  and writes the `constant/MRFProperties` entry with the same origin and axis and omega from rpm
+  or rad/s, with non-rotating patches. A mesh run can run `topoSet` before `checkMesh`. On real
+  OpenFOAM v2406 the zone of a blockMesh box held 2530 cells, the same as an independent count.
 - MIL-11: the sectional loads are checked on a real finite wing (OpenFOAM v2406, 20 strips along
   the span add up to the `forces` lift and drag within 1e-5 %); opt-in test
   `real_mil_11_wing_sections_sum_to_the_forces_lift`.

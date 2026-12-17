@@ -279,7 +279,7 @@ pub const LEADING_EDGE_CELL_FRACTION: f64 = 0.001;
 /// MSH-25: the recommended leading-edge surface cell size for a chord of `chord` (any unit;
 /// the answer is in the same unit). `None` for a chord that is not a positive number.
 pub fn leading_edge_cell_size(chord: f64) -> Option<f64> {
-    (chord.is_finite() && chord > 0.0).then(|| chord * LEADING_EDGE_CELL_FRACTION)
+    (chord.is_finite() && chord > 0.0).then_some(chord * LEADING_EDGE_CELL_FRACTION)
 }
 
 /// MSH-25: the guidance line for a chord `chord` long in `unit`.
