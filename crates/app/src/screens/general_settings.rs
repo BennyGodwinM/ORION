@@ -17,6 +17,8 @@ use std::time::Duration;
 pub const GENERAL_TITLE: &str = "Settings > General";
 pub const THEME_LABEL: &str = "Theme";
 pub const DEFAULT_UNIT_LABEL: &str = "Default unit for new projects";
+/// RUN-16: whether the notification a run raises when it ends also plays a sound.
+pub const NOTIFICATION_SOUND_LABEL: &str = "Play a sound with run notifications";
 pub const AUTOSAVE_LABEL: &str = "Autosave interval (seconds)";
 pub const SAVE_LABEL: &str = "Save";
 pub const CLOSE_LABEL: &str = "Close";
@@ -80,6 +82,8 @@ pub struct GeneralSettings {
     pub theme: ThemeChoice,
     pub default_unit: Units,
     pub autosave_seconds: u32,
+    /// RUN-16: a sound with the run notifications (off until the user turns it on).
+    pub notification_sound: bool,
 }
 
 impl Default for GeneralSettings {
@@ -88,6 +92,7 @@ impl Default for GeneralSettings {
             theme: ThemeChoice::default(),
             default_unit: Units::Millimeters,
             autosave_seconds: AUTOSAVE_DEFAULT_SECONDS,
+            notification_sound: false,
         }
     }
 }
@@ -139,6 +144,7 @@ pub struct GeneralSettingsScreen {
     pub saved: GeneralSettings,
     pending_theme: ThemeChoice,
     pending_unit: Units,
+    pending_sound: bool,
     interval_text: String,
     pub interval_error: Option<String>,
     focus_interval: bool,
@@ -156,6 +162,7 @@ impl GeneralSettingsScreen {
             saved,
             pending_theme: saved.theme,
             pending_unit: saved.default_unit,
+            pending_sound: saved.notification_sound,
             interval_text: saved.autosave_seconds.to_string(),
             interval_error: None,
             focus_interval: false,
@@ -177,6 +184,7 @@ impl GeneralSettingsScreen {
         self.return_focus = invoker;
         self.pending_theme = self.saved.theme;
         self.pending_unit = self.saved.default_unit;
+        self.pending_sound = self.saved.notification_sound;
         self.interval_text = self.saved.autosave_seconds.to_string();
         self.interval_error = None;
         self.focus_interval = false;
@@ -200,6 +208,7 @@ impl GeneralSettingsScreen {
             theme: self.pending_theme,
             default_unit: self.pending_unit,
             autosave_seconds: seconds,
+            notification_sound: self.pending_sound,
         };
         let changed = new != self.saved;
         self.saved = new;
@@ -287,6 +296,9 @@ impl GeneralSettingsScreen {
                     .wrap(),
                 );
             }
+            ui.add_space(6.0);
+            let sound = ui.checkbox(&mut self.pending_sound, NOTIFICATION_SOUND_LABEL);
+            order.push(sound.id);
             ui.add_space(8.0);
 
             ui.horizontal(|ui| {
@@ -362,10 +374,28 @@ mod tests {
             GeneralSettings {
                 theme: ThemeChoice::Light,
                 default_unit: Units::Inches,
-                autosave_seconds: 20
+                autosave_seconds: 20,
+                notification_sound: false
             }
         );
         assert!(screen.interval_error.is_none());
+    }
+
+    /// RUN-16: the sound is off until turned on, is saved with the other settings, and a
+    /// stored block from before the setting existed loads with it off.
+    #[test]
+    fn test_the_notification_sound_is_off_by_default_and_saved() {
+        assert!(!GeneralSettings::default().notification_sound);
+        let old: GeneralSettings = serde_json::from_str(r#"{"autosave_seconds":30}"#).unwrap();
+        assert!(!old.notification_sound);
+        let mut screen = GeneralSettingsScreen::new(GeneralSettings::default());
+        screen.open_screen(None);
+        screen.pending_sound = true;
+        assert!(screen.save());
+        assert!(screen.saved.notification_sound);
+        let json = serde_json::to_string(&screen.saved).unwrap();
+        let back: GeneralSettings = serde_json::from_str(&json).unwrap();
+        assert!(back.notification_sound);
     }
 
     #[test]

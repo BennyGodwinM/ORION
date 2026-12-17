@@ -53,6 +53,8 @@ dirs = "5"
 
 [target.'cfg(windows)'.dependencies]
 dark-light = "1"
+# RUN-16: Windows toast notifications when a run finishes, fails, or converges.
+notify-rust = { version = "4", default-features = false }
 
 [build-dependencies]
 # Embeds assets/brand/icons/orion.ico as the orion.exe file icon (Windows targets only).

@@ -12,6 +12,7 @@ pub mod quality_stats;
 pub mod refinement_shells;
 pub mod refinement_zone;
 pub mod resolution_defaults;
+pub mod rotor_zone;
 pub mod runner;
 pub mod suggested_fix;
 pub mod yplus;

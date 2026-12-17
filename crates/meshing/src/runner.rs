@@ -156,6 +156,8 @@ pub enum MeshStage {
     ReconstructParMesh,
     /// MSH-04: converts the finished mesh to polyhedral cells, before `checkMesh` checks it.
     PolyDualMesh,
+    /// MSH-26: makes the rotor's cell zone from `system/topoSetDict`, before `checkMesh`.
+    TopoSet,
     /// MSH-05: converts an imported Gmsh mesh (`constant/imported.msh`) to OpenFOAM's.
     GmshToFoam,
     /// MSH-05: converts an imported Fluent mesh (`constant/imported.msh`) to OpenFOAM's.
@@ -171,6 +173,7 @@ impl MeshStage {
             MeshStage::SnappyHexMesh => "snappyHexMesh",
             MeshStage::ReconstructParMesh => "reconstructParMesh",
             MeshStage::PolyDualMesh => "polyDualMesh",
+            MeshStage::TopoSet => "topoSet",
             MeshStage::GmshToFoam => "gmshToFoam",
             MeshStage::FluentMeshToFoam => "fluentMeshToFoam",
             MeshStage::CheckMesh => "checkMesh",
@@ -424,6 +427,9 @@ pub const POLY_DUAL_FEATURE_ANGLE_DEG: u32 = 80;
 pub struct MeshRunOptions {
     /// MSH-04: run `polyDualMesh` on the finished mesh before `checkMesh`.
     pub polyhedral: bool,
+    /// MSH-26: run `topoSet` on the finished mesh (from `system/topoSetDict`, which the caller
+    /// has written: `RotorZone::write_files`) to make the rotor's cell zone.
+    pub topo_set: bool,
 }
 
 /// `run_mesh_sequence_with_kill` with optional stages (MSH-04: `polyDualMesh`).
@@ -733,6 +739,10 @@ fn run_sequence(
     // MSH-04: the dual mesh replaces the finished mesh, and checkMesh then checks it.
     if options.polyhedral && !check_only {
         stages.insert(stages.len() - 1, MeshStage::PolyDualMesh);
+    }
+    // MSH-26: the rotor's cell zone is made on the mesh that checkMesh then checks.
+    if options.topo_set && !check_only {
+        stages.insert(stages.len() - 1, MeshStage::TopoSet);
     }
 
     for stage in stages {
@@ -1077,7 +1087,10 @@ mod tests {
                 &v2406(),
                 &dir,
                 1,
-                MeshRunOptions { polyhedral },
+                MeshRunOptions {
+                    polyhedral,
+                    ..Default::default()
+                },
                 &AtomicBool::new(false),
                 &AtomicBool::new(false),
                 &|_| {},
@@ -1098,6 +1111,39 @@ mod tests {
                 assert_eq!(programs, ["blockMesh", "snappyHexMesh", "checkMesh"]);
             }
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MSH-26: with the rotor option the sequence runs `topoSet` on the finished mesh before
+    /// `checkMesh`, and a check-only run never does.
+    #[test]
+    fn test_msh_26_topo_set_runs_before_check_mesh() {
+        let dir = unique_case_dir("toposet");
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        let mut backend = StubBackend::new();
+        let outcome = run_mesh_sequence_with_options(
+            &mut backend,
+            &v2406(),
+            &dir,
+            1,
+            MeshRunOptions {
+                topo_set: true,
+                ..Default::default()
+            },
+            &AtomicBool::new(false),
+            &AtomicBool::new(false),
+            &|_| {},
+        );
+        assert_eq!(outcome.stage_failed, None);
+        let programs: Vec<&str> = backend
+            .programs_started
+            .iter()
+            .map(|(p, _)| p.as_str())
+            .collect();
+        assert_eq!(
+            programs,
+            ["blockMesh", "snappyHexMesh", "topoSet", "checkMesh"]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

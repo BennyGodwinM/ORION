@@ -289,6 +289,12 @@ pub struct MeshWorkspace {
     pub interface_solid_cell: String,
     /// MSH-25: the chord as typed, for the leading-edge cell size.
     pub chord: String,
+    /// MSH-26 / MSH-27: the rotating zone switch, its fields as typed, the problem with one
+    /// (field index) and the field that takes focus next frame after a refused Mesh.
+    pub rotor_enabled: bool,
+    pub rotor_fields: super::rotor_fields::RotorFields,
+    pub rotor_error: Option<(usize, String)>,
+    pub rotor_focus: Option<usize>,
     /// UX Baseline "Forms": the invalid field (index into `YPLUS_FIELDS`) and its message.
     pub yplus_error: Option<(usize, String)>,
     /// The field that takes focus next frame after a rejected Calculate.
@@ -358,6 +364,10 @@ impl Default for MeshWorkspace {
             interface_fluid_cell: String::new(),
             interface_solid_cell: String::new(),
             chord: String::new(),
+            rotor_enabled: false,
+            rotor_fields: Default::default(),
+            rotor_error: None,
+            rotor_focus: None,
             yplus_result: None,
             yplus_error: None,
             yplus_focus: None,
@@ -435,6 +445,11 @@ impl MeshWorkspace {
         settings.feature_angle_deg = self.mesh_settings.feature_angle_deg;
         settings.stages = self.mesh_settings.stages;
         settings.polyhedral = self.mesh_settings.polyhedral;
+        // MSH-26: a rotating zone with a bad field is refused next to the field.
+        settings.rotor_zone = match self.rotor_for_run() {
+            Ok(zone) => zone,
+            Err(()) => return false,
+        };
         if let Some(patch) = meshing::case_writer::patch_outside_domain(mesh, patches, domain) {
             self.error = Some(ErrorBanner::new(
                 format!(
@@ -556,6 +571,7 @@ impl MeshWorkspace {
         self.installation = Some(installation.clone());
         let run_installation = installation.clone();
         let polyhedral = self.mesh_settings.polyhedral;
+        let topo_set = self.mesh_settings.rotor_zone.is_some();
 
         let (tx, rx) = mpsc::channel();
         self.mesh_thread = Some(std::thread::spawn(move || {
@@ -565,7 +581,10 @@ impl MeshWorkspace {
                 &run_installation,
                 &case_dir,
                 num_cores,
-                MeshRunOptions { polyhedral },
+                MeshRunOptions {
+                    polyhedral,
+                    topo_set,
+                },
                 &cancelled,
                 &kill_now,
                 &|stage| {
@@ -1469,6 +1488,7 @@ impl MeshWorkspace {
                 settings.feature_angle_deg = self.mesh_settings.feature_angle_deg;
                 settings.stages = self.mesh_settings.stages;
                 settings.polyhedral = self.mesh_settings.polyhedral;
+                settings.rotor_zone = self.rotor_for_save();
                 settings
             })
             .unwrap_or_else(|_| self.mesh_settings.clone())
@@ -1478,6 +1498,13 @@ impl MeshWorkspace {
     pub fn restore_settings(&mut self, settings: &MeshSettings) {
         self.mesh_settings = settings.clone();
         self.resolution = ResolutionPanel::from_settings(settings);
+        self.rotor_enabled = settings.rotor_zone.is_some();
+        self.rotor_fields = settings
+            .rotor_zone
+            .as_ref()
+            .map(super::rotor_fields::RotorFields::from_zone)
+            .unwrap_or_default();
+        self.rotor_error = None;
     }
 
     /// TOR-02-u3UOhXx: the boundary-layer settings written for every wall patch — visible,
@@ -1535,6 +1562,7 @@ impl MeshWorkspace {
         if self.mesh_settings.polyhedral {
             ui.weak(POLYHEDRAL_NOTE);
         }
+        self.render_rotor_zone(ui);
     }
 
     pub fn render_layer_settings(&mut self, ui: &mut egui::Ui) {
@@ -1626,6 +1654,122 @@ impl MeshWorkspace {
                 "Enter the integral length scale as a number greater than 0, such as 0.05."
                     .to_string()
             })
+    }
+
+    /// MSH-26: the zone a run uses: `None` when the switch is off; a field that does not parse
+    /// is shown next to it, takes focus, and refuses the run (`Err`).
+    fn rotor_for_run(&mut self) -> Result<Option<meshing::rotor_zone::RotorZone>, ()> {
+        if !self.rotor_enabled {
+            return Ok(None);
+        }
+        match self.rotor_fields.parse() {
+            Ok(zone) => {
+                self.rotor_error = None;
+                Ok(Some(zone))
+            }
+            Err((index, message)) => {
+                self.rotor_focus = Some(index);
+                self.rotor_error = Some((index, message));
+                Err(())
+            }
+        }
+    }
+
+    /// MSH-26: the zone a project save records: the fields as they stand if they parse,
+    /// otherwise the last good one.
+    fn rotor_for_save(&self) -> Option<meshing::rotor_zone::RotorZone> {
+        if !self.rotor_enabled {
+            return None;
+        }
+        self.rotor_fields
+            .parse()
+            .ok()
+            .or_else(|| self.mesh_settings.rotor_zone.clone())
+    }
+
+    /// MSH-26 / MSH-27: the rotating zone section: switch, fields (each labelled, with its
+    /// problem as text beside it) and the rate's unit.
+    pub fn render_rotor_zone(&mut self, ui: &mut egui::Ui) {
+        use super::rotor_fields::{
+            RateUnit, FIELD_LABELS, PATCHES_LABEL, ROTOR_HEADING, ROTOR_SWITCH_LABEL,
+        };
+        ui.separator();
+        ui.label(egui::RichText::new(ROTOR_HEADING).strong());
+        if ui
+            .checkbox(&mut self.rotor_enabled, ROTOR_SWITCH_LABEL)
+            .changed()
+        {
+            self.rotor_error = None;
+            self.mesh_settings.rotor_zone = self.rotor_for_save();
+        }
+        if !self.rotor_enabled {
+            return;
+        }
+        let unit = self.length_unit.map_or("", |u| u.label()).to_string();
+        let focus = self.rotor_focus.take();
+        let mut changed = false;
+        for (i, caption) in FIELD_LABELS.iter().enumerate() {
+            let caption = match i {
+                1..=3 | 7 | 8 if !unit.is_empty() => format!("{caption} ({unit})"),
+                9 => format!("{caption} ({})", self.rotor_fields.unit.label()),
+                _ => caption.to_string(),
+            };
+            ui.horizontal(|ui| {
+                let label = ui.label(caption);
+                let response = ui
+                    .add(
+                        egui::TextEdit::singleline(&mut self.rotor_fields.text[i])
+                            .desired_width(90.0),
+                    )
+                    .labelled_by(label.id);
+                if focus == Some(i) {
+                    response.request_focus();
+                }
+                changed |= response.changed();
+                if i == 9 {
+                    egui::ComboBox::from_id_source("rotor_rate_unit")
+                        .selected_text(self.rotor_fields.unit.label())
+                        .show_ui(ui, |ui| {
+                            for u in [RateUnit::Rpm, RateUnit::RadPerSecond] {
+                                changed |= crate::widgets::selectable::selectable_value(
+                                    ui,
+                                    &mut self.rotor_fields.unit,
+                                    u,
+                                    u.label(),
+                                )
+                                .changed();
+                            }
+                        });
+                }
+                if let Some((bad, message)) = &self.rotor_error {
+                    if *bad == i {
+                        ui.colored_label(ui.visuals().error_fg_color, message);
+                    }
+                }
+            });
+        }
+        ui.horizontal(|ui| {
+            let label = ui.label(PATCHES_LABEL);
+            changed |= ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.rotor_fields.patches).desired_width(160.0),
+                )
+                .labelled_by(label.id)
+                .changed();
+        });
+        if changed {
+            match self.rotor_fields.parse() {
+                Ok(zone) => {
+                    self.rotor_error = None;
+                    self.mesh_settings.rotor_zone = Some(zone);
+                }
+                Err(problem) => self.rotor_error = Some(problem),
+            }
+        }
+        ui.weak(
+            "The zone is a cylinder centred on the origin, about the axis, made with topoSet; \
+             constant/MRFProperties spins it at the rate given (MRF).",
+        );
     }
 
     /// MSH-19: follows the physics type chosen in Case Setup.
@@ -2515,6 +2659,43 @@ pub(crate) mod tests {
         assert!(warning.unwrap().contains("solid cells"));
         screen.interface_solid_cell = "-1".to_string();
         assert!(screen.interface_size_lines().is_err());
+    }
+
+    /// MSH-26 / MSH-27: the rotating zone's fields give the zone a save records and a restore
+    /// puts back; a bad field is named next to it, takes focus and refuses a run.
+    #[test]
+    fn test_msh_26_rotor_fields_save_restore_and_refuse_a_bad_field() {
+        let mut screen = MeshWorkspace::default();
+        assert!(!screen.rotor_enabled);
+        assert_eq!(screen.rotor_for_run(), Ok(None));
+        assert!(screen.settings_for_save().rotor_zone.is_none());
+
+        screen.rotor_enabled = true;
+        screen.rotor_fields.text[7] = "0.3".into();
+        screen.rotor_fields.text[8] = "0.4".into();
+        screen.rotor_fields.text[9] = "600".into();
+        let zone = screen.rotor_for_run().unwrap().unwrap();
+        assert_eq!(zone.radius, 0.3);
+        assert_eq!(screen.rotor_for_save(), Some(zone.clone()));
+
+        let mut reopened = MeshWorkspace::default();
+        let saved = meshing::case_writer::MeshSettings {
+            rotor_zone: Some(zone.clone()),
+            ..Default::default()
+        };
+        reopened.restore_settings(&saved);
+        assert!(reopened.rotor_enabled);
+        assert_eq!(reopened.rotor_fields.parse().unwrap(), zone);
+
+        screen.rotor_fields.text[7] = "wide".into();
+        assert_eq!(screen.rotor_for_run(), Err(()));
+        assert_eq!(screen.rotor_focus, Some(7));
+        assert!(screen
+            .rotor_error
+            .as_ref()
+            .unwrap()
+            .1
+            .contains("zone radius"));
     }
 
     /// MSH-25: the leading-edge cell size in the panel follows the typed chord.

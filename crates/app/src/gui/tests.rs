@@ -2843,6 +2843,58 @@ fn test_tor_04_alxx3vv_run_adds_one_residual_point_per_iteration() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MON-22: the monitoring view says "No warnings." while the run is quiet, then lists a
+/// warning naming the problem and the next step once the solver's Courant number goes over the
+/// limit; a limit that is not a number is named next to its field.
+#[test]
+fn test_mon_22_monitoring_view_lists_run_warnings() {
+    use crate::screens::run_monitoring::{
+        COURANT_WARNING_LABEL, NO_RUN_WARNINGS_TEXT, RUN_WARNINGS_HEADING,
+    };
+    let (dir, _, _, mut app, ctx) = s04_app("s04-mon22");
+    let mut quiet = iteration_lines(1, 0.5, 0.6);
+    quiet.push("Courant Number mean: 0.1 max: 0.4".to_string());
+    let mut loud = iteration_lines(2, 0.4, 0.5);
+    loud.push("Courant Number mean: 0.5 max: 3.5".to_string());
+    let backend = StubBackend::new()
+        .with_output_per_poll(vec![quiet, loud])
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON, COURANT_WARNING_LABEL]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_WARNINGS_HEADING]);
+    let warning_line = |output: &egui::FullOutput| {
+        text_list(output)
+            .into_iter()
+            .find(|t| t.starts_with("Warning: "))
+    };
+    // Poll once more for the second batch.
+    let mut output = output;
+    for _ in 0..4 {
+        output = frame(&ctx, &mut app, vec![]);
+        if warning_line(&output).is_some() {
+            break;
+        }
+    }
+    let line = warning_line(&output).expect("a warning is listed");
+    assert!(
+        line.starts_with("Warning: High Courant number (time 2). The Courant number reached 3.5")
+            && line.contains("Reduce the time step"),
+        "{line:?}"
+    );
+    assert!(!text_list(&output).contains(&NO_RUN_WARNINGS_TEXT.to_string()));
+    assert_eq!(app.run_monitoring.session_warning_count(), 1);
+
+    // A limit that is not a number is named, and the default stands.
+    assert_eq!(
+        crate::screens::run_monitoring::courant_warning_problem("abc").as_deref(),
+        Some("Enter a positive number such as 1. Until then the limit is 1.")
+    );
+    app.run_monitoring.courant_warning_text = "abc".to_string();
+    assert_eq!(app.run_monitoring.courant_warning_limit(), 1.0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Item 1: the active run keeps being polled while another tab is showing.
 #[test]
 fn test_active_run_is_polled_while_another_tab_shows() {
@@ -3087,6 +3139,110 @@ fn test_solver_crash_mid_run_names_its_exit_code_and_the_log() {
     assert!(!text_list(&output)
         .iter()
         .any(|t| t.contains("WSL2 distribution became unreachable")));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Records every run notification the app raises, instead of showing a toast.
+#[derive(Default)]
+struct RecordingNotifier {
+    shown: Mutex<Vec<(crate::run_notification::RunNotice, String, bool)>>,
+}
+
+impl crate::run_notification::RunNotifier for RecordingNotifier {
+    fn notify(&self, notice: crate::run_notification::RunNotice, project: &str, sound: bool) {
+        self.shown
+            .lock()
+            .unwrap()
+            .push((notice, project.to_string(), sound));
+    }
+}
+
+fn record_notifications(app: &mut OrionApp) -> Arc<RecordingNotifier> {
+    let recorder = Arc::new(RecordingNotifier::default());
+    app.notifier = recorder.clone();
+    recorder
+}
+
+/// RUN-16: a run that converges, one that ends without converging, and one that fails each
+/// cause exactly one notification; the sound setting rides along.
+#[test]
+fn test_run_16_each_way_a_run_ends_raises_one_notification() {
+    use crate::run_notification::RunNotice;
+    let cases: [(&str, StubBackend, RunNotice); 3] = [
+        (
+            "run16-converged",
+            StubBackend::new()
+                .with_output_per_poll(vec![
+                    iteration_lines(1, 0.5, 0.5),
+                    iteration_lines(2, 0.000005, 0.00005),
+                ])
+                .with_exit_code(0),
+            RunNotice::Converged,
+        ),
+        (
+            "run16-finished",
+            StubBackend::new()
+                .with_output_per_poll(vec![
+                    iteration_lines(1, 0.5, 0.5),
+                    iteration_lines(2, 0.3, 0.3),
+                ])
+                .with_exit_code(0),
+            RunNotice::Finished,
+        ),
+        (
+            "run16-failed",
+            StubBackend::new()
+                .with_output_per_poll(vec![iteration_lines(1, 0.5, 0.5)])
+                .with_exit_code(139),
+            RunNotice::Failed,
+        ),
+    ];
+    for (label, backend, expected) in cases {
+        let (dir, name, _, mut app, ctx) = s04_app(label);
+        let recorder = record_notifications(&mut app);
+        app.general.saved.notification_sound = expected == RunNotice::Failed;
+        queue_stub_backends(&mut app, vec![backend]);
+        let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+        press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+        frames_until(&ctx, &mut app, "the run ending", |app| {
+            !app.run_monitoring.is_running()
+        });
+        // More frames must not raise it again.
+        for _ in 0..5 {
+            frame(&ctx, &mut app, vec![]);
+        }
+        let shown = recorder.shown.lock().unwrap();
+        assert_eq!(
+            shown.len(),
+            1,
+            "{label}: exactly one notification, got {shown:?}"
+        );
+        assert_eq!(shown[0].0, expected, "{label}");
+        assert_eq!(shown[0].1, name, "{label}: names the project");
+        assert_eq!(shown[0].2, expected == RunNotice::Failed, "{label}: sound");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// RUN-16: a stopped run (the user's own Stop) raises no notification.
+#[test]
+fn test_run_16_a_run_the_user_stops_raises_no_notification() {
+    let (dir, _, _, mut app, ctx) = s04_app("run16-stopped");
+    let recorder = record_notifications(&mut app);
+    queue_stub_backends(
+        &mut app,
+        vec![StubBackend::new()
+            .with_keeps_running()
+            .with_write_now_final_time("7")],
+    );
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    frame(&ctx, &mut app, vec![]);
+    app.run_monitoring.stop();
+    frames_until(&ctx, &mut app, "the run stopping", |app| {
+        !app.run_monitoring.is_running()
+    });
+    assert!(recorder.shown.lock().unwrap().is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

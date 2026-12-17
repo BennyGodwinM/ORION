@@ -186,6 +186,26 @@ fn sections(state: &ProjectState) -> Vec<(String, Section)> {
     out.push(scalar("Add boundary layers", on_off(s.stages.add_layers)));
     // MSH-04: the polyDualMesh switch.
     out.push(scalar("Polyhedral cells", on_off(s.polyhedral)));
+    // MSH-26 / MSH-27: the rotating zone.
+    out.push(scalar(
+        "Rotor zone",
+        match &s.rotor_zone {
+            Some(z) => format!(
+                "{} about ({} {} {}), axis ({} {} {}), radius {}, extent {}, {} rad/s",
+                z.name,
+                z.origin[0],
+                z.origin[1],
+                z.origin[2],
+                z.axis[0],
+                z.axis[1],
+                z.axis[2],
+                z.radius,
+                z.extent,
+                z.rotation.omega()
+            ),
+            None => "off".to_string(),
+        },
+    ));
     let l = &s.layers;
     out.push(scalar("Layers", l.n_surface_layers.to_string()));
     out.push(scalar("Layer expansion ratio", number(l.expansion_ratio)));
