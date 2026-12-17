@@ -81,3 +81,8 @@ study.export_results,Study,Study results,Export results,basic
 study.derivatives,Study,Stability and control derivatives,Compute derivatives,basic
 study.envelope,Study,Envelope load cases,Make load cases,basic
 study.validation,Study,Validation ranges,Add validation range,basic
+study.droplet_condition,Study,Droplet tracking,Icing envelope and condition,basic
+study.droplet_flow,Study,Droplet tracking,Droplet flow speed and pressure,basic
+study.droplet_window,Study,Droplet tracking,Droplet release window,basic
+study.droplet_tracking,Study,Droplet tracking,Droplet time step and release velocity,advanced
+study.droplet_write,Study,Droplet tracking,Write droplet files,basic

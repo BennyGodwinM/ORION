@@ -1,0 +1,582 @@
+//! ADV-32 / FAA-11: the "Droplet tracking" section of the Study panel. The user sets the icing
+//! condition (the envelope, the liquid water content, the median volume diameter, the
+//! temperature and the exposure time), the flow the droplets are carried by and the window they
+//! are released from. Pressing Write droplet files writes the Lagrangian cloud files and the
+//! condition record into the case folder (`case_writer::icing::write_cloud_files`, the same
+//! writer `orion droplet-case` uses). The form shows the 5 FAA-11 condition fields and the
+//! analytical-ice mark before anything is written, so an unvalidated ice shape cannot look final.
+
+use case_writer::icing::{
+    DropletCase, IcingCondition, IcingEnvelope, ReleaseWindow, ANALYTICAL_ICE_MARK,
+};
+use egui::Ui;
+use std::path::Path;
+
+pub const HEADING: &str = "Droplet tracking";
+pub const WRITE_LABEL: &str = "Write droplet files";
+pub const CHOOSE_LABEL: &str = "Choose case folder…";
+pub const NO_TARGET_TEXT: &str = "Choose the copy of the solved case the droplets are tracked \
+    in, then press Write droplet files.";
+pub const SAME_CASE_TEXT: &str = "That is the project's own case. Writing the droplet files \
+    there would replace its turbulence settings. Make a copy of the solved case and choose the \
+    copy.";
+pub const NO_MESH_TEXT: &str = "The chosen folder has no mesh (constant/polyMesh). Choose a copy \
+    of a case that has been meshed and solved.";
+pub const INTRO_TEXT: &str = "Droplets are tracked through the solved flow of the case folder. \
+    Set the icing condition, the flow and the release window, then write the droplet files into \
+    a copy of the solved case and run the solver there.";
+
+const ENVELOPES: [IcingEnvelope; 4] = [
+    IcingEnvelope::AppendixCContinuousMaximum,
+    IcingEnvelope::AppendixCIntermittentMaximum,
+    IcingEnvelope::AppendixO,
+    IcingEnvelope::OutsideEnvelopes,
+];
+
+/// The form's text fields.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DropletForm {
+    pub envelope: IcingEnvelope,
+    pub lwc: String,
+    pub mvd: String,
+    pub temperature: String,
+    pub exposure: String,
+    pub speed: String,
+    pub direction: String,
+    pub pressure: String,
+    pub density: String,
+    /// Empty starts the droplets at the free-stream velocity.
+    pub release_velocity: String,
+    pub gravity: String,
+    pub origin: String,
+    pub u_extent: String,
+    pub u_count: String,
+    /// Empty makes a 2D window with the case depth; filled makes a 3D window.
+    pub v_extent: String,
+    pub v_count: String,
+    pub depth: String,
+    pub delta_t: String,
+    pub end_time: String,
+    /// The folder of the copy of the solved case the files are written into.
+    pub target: String,
+    /// Set when Choose case folder is pressed; the app asks for the folder.
+    pub choose_request: bool,
+    /// The last press's outcome: where the files went, or the problems.
+    pub note: Option<Result<String, Vec<String>>>,
+}
+
+impl Default for DropletForm {
+    fn default() -> Self {
+        Self {
+            envelope: IcingEnvelope::AppendixCContinuousMaximum,
+            lwc: "0.5".into(),
+            mvd: "20".into(),
+            temperature: "-10".into(),
+            exposure: "60".into(),
+            speed: String::new(),
+            direction: "1 0 0".into(),
+            pressure: "101325".into(),
+            density: "1000".into(),
+            release_velocity: String::new(),
+            gravity: "0 0 0".into(),
+            origin: String::new(),
+            u_extent: String::new(),
+            u_count: "20".into(),
+            v_extent: String::new(),
+            v_count: "1".into(),
+            depth: "1".into(),
+            delta_t: "1e-4".into(),
+            end_time: "0.1".into(),
+            target: String::new(),
+            choose_request: false,
+            note: None,
+        }
+    }
+}
+
+fn number(name: &str, text: &str) -> Result<f64, String> {
+    text.trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
+        .ok_or_else(|| format!("{name} is not a number. Enter {name} as a number."))
+}
+
+fn count(name: &str, text: &str) -> Result<usize, String> {
+    text.trim()
+        .parse::<usize>()
+        .map_err(|_| format!("{name} is not a whole number. Enter {name} as 1 or more."))
+}
+
+/// Three numbers separated by spaces or commas.
+pub fn vec3(name: &str, text: &str) -> Result<[f64; 3], String> {
+    let parts: Vec<&str> = text
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|p| !p.is_empty())
+        .collect();
+    let [x, y, z] = parts[..] else {
+        return Err(format!(
+            "{name} needs 3 numbers (x y z). Write them like 1 0 0."
+        ));
+    };
+    Ok([number(name, x)?, number(name, y)?, number(name, z)?])
+}
+
+impl DropletForm {
+    /// The droplet case the fields describe. The error lists every field that does not read as
+    /// a number, each naming the fix; the case's own checks (`DropletCase::problems`) come with
+    /// the write.
+    pub fn case(&self) -> Result<DropletCase, Vec<String>> {
+        let mut errors = Vec::new();
+        let mut take = |r: Result<f64, String>| match r {
+            Ok(v) => v,
+            Err(e) => {
+                errors.push(e);
+                f64::NAN
+            }
+        };
+        let lwc = take(number("The liquid water content", &self.lwc));
+        let mvd = take(number("The median volume diameter", &self.mvd));
+        let temperature = take(number("The temperature", &self.temperature));
+        let exposure = take(number("The exposure time", &self.exposure));
+        let speed = take(number("The free-stream speed", &self.speed));
+        let pressure = take(number("The pressure", &self.pressure));
+        let density = take(number("The droplet density", &self.density));
+        let depth = take(number("The case depth", &self.depth));
+        let delta_t = take(number("The time step", &self.delta_t));
+        let end_time = take(number("The end time", &self.end_time));
+        let mut vector = |name: &str, text: &str| match vec3(name, text) {
+            Ok(v) => v,
+            Err(e) => {
+                errors.push(e);
+                [f64::NAN; 3]
+            }
+        };
+        let direction = vector("The flow direction", &self.direction);
+        let gravity = vector("Gravity", &self.gravity);
+        let origin = vector("The window origin", &self.origin);
+        let u_extent = vector("The first window side", &self.u_extent);
+        let three_d = !self.v_extent.trim().is_empty();
+        let v_extent = if three_d {
+            vector("The second window side", &self.v_extent)
+        } else {
+            [0.0; 3]
+        };
+        let release_velocity = if self.release_velocity.trim().is_empty() {
+            None
+        } else {
+            Some(vector("The release velocity", &self.release_velocity))
+        };
+        let u_count = count("The droplet count along the first side", &self.u_count);
+        let v_count = if three_d {
+            count("The droplet count along the second side", &self.v_count)
+        } else {
+            Ok(1)
+        };
+        let (u_count, v_count) = match (u_count, v_count) {
+            (Ok(u), Ok(v)) => (u, v),
+            (u, v) => {
+                errors.extend(u.err());
+                errors.extend(v.err());
+                (0, 0)
+            }
+        };
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+        Ok(DropletCase {
+            condition: IcingCondition {
+                envelope: self.envelope,
+                liquid_water_content_g_m3: lwc,
+                median_volume_diameter_um: mvd,
+                temperature_c: temperature,
+                exposure_s: exposure,
+            },
+            speed_m_s: speed,
+            flow_direction: direction,
+            pressure_pa: pressure,
+            droplet_density_kg_m3: density,
+            air_viscosity_pa_s: None,
+            window: ReleaseWindow {
+                origin,
+                u_extent,
+                u_count,
+                v_extent,
+                v_count,
+                depth_m: depth,
+            },
+            release_velocity_m_s: release_velocity,
+            gravity_m_s2: gravity,
+            delta_t_s: delta_t,
+            end_time_s: end_time,
+        })
+    }
+
+    /// The target folder as a path, or the problem with it. `own_case` is the project's own case:
+    /// the files replace its turbulence settings, so it is refused.
+    pub fn target_dir(&self, own_case: &Path) -> Result<std::path::PathBuf, String> {
+        let text = self.target.trim();
+        if text.is_empty() {
+            return Err(NO_TARGET_TEXT.to_string());
+        }
+        let dir = std::path::PathBuf::from(text);
+        let same = match (dir.canonicalize(), own_case.canonicalize()) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => dir == own_case,
+        };
+        if same {
+            return Err(SAME_CASE_TEXT.to_string());
+        }
+        if !dir.join("constant").join("polyMesh").is_dir() {
+            return Err(NO_MESH_TEXT.to_string());
+        }
+        Ok(dir)
+    }
+
+    /// Writes the droplet files into the chosen folder; the note says what was written or what
+    /// to fix. Returns whether the files were written.
+    pub fn write(&mut self, own_case: &Path) -> bool {
+        let result = self
+            .target_dir(own_case)
+            .map_err(|e| vec![e])
+            .and_then(|dir| {
+                self.case().and_then(|case| {
+                    case_writer::icing::write_cloud_files(&dir, &case).map(|()| case)
+                })
+            });
+        match result {
+            Ok(case) => {
+                self.note = Some(Ok(format!(
+                    "Wrote the droplet files ({} parcels, {:.3e} kg of water) and \
+                     icing-condition.json into the case folder. Run uncoupledKinematicParcelFoam \
+                     there to track the droplets.",
+                    case.window.positions().len(),
+                    case.released_mass_kg()
+                )));
+                true
+            }
+            Err(problems) => {
+                self.note = Some(Err(problems));
+                false
+            }
+        }
+    }
+
+    /// The 5 condition fields of the record the case will carry, and the ice-shape mark, shown
+    /// before and after writing (FAA-11). `None` while a field does not read as a number.
+    pub fn record(&self) -> Option<Vec<String>> {
+        let condition = IcingCondition {
+            envelope: self.envelope,
+            liquid_water_content_g_m3: number("", &self.lwc).ok()?,
+            median_volume_diameter_um: number("", &self.mvd).ok()?,
+            temperature_c: number("", &self.temperature).ok()?,
+            exposure_s: number("", &self.exposure).ok()?,
+        };
+        let mut lines = condition.record_lines().to_vec();
+        lines.push(ANALYTICAL_ICE_MARK.to_string());
+        Some(lines)
+    }
+
+    /// Draws the section; true when Write droplet files was pressed and wrote the files.
+    /// `own_case` is the project's own case folder, which the files are never written into.
+    pub fn render(
+        &mut self,
+        ui: &mut Ui,
+        own_case: &Path,
+        view: &crate::option_panel::PanelView,
+    ) -> bool {
+        let mut written = false;
+        let error = ui.visuals().error_fg_color;
+        let header = egui::CollapsingHeader::new(HEADING)
+            .id_source("droplet_tracking_section")
+            .default_open(false);
+        let Some(header) =
+            view.collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
+        else {
+            return false;
+        };
+        header.show(ui, |ui| {
+            ui.label(INTRO_TEXT);
+            {
+                ui.horizontal_wrapped(|ui| {
+                    let l = ui.label("Icing envelope");
+                    egui::ComboBox::from_id_source("droplet_envelope")
+                        .selected_text(self.envelope.label())
+                        .show_ui(ui, |ui| {
+                            for e in ENVELOPES {
+                                crate::widgets::selectable::selectable_value(
+                                    ui,
+                                    &mut self.envelope,
+                                    e,
+                                    e.label(),
+                                );
+                            }
+                        })
+                        .response
+                        .labelled_by(l.id);
+                });
+                ui.horizontal_wrapped(|ui| {
+                    field(
+                        ui,
+                        "Liquid water content (g/m3)",
+                        &mut self.lwc,
+                        "0.5",
+                        50.0,
+                    );
+                    field(ui, "Median volume diameter (um)", &mut self.mvd, "20", 50.0);
+                    field(ui, "Temperature (degC)", &mut self.temperature, "-10", 50.0);
+                    field(ui, "Exposure time (s)", &mut self.exposure, "60", 50.0);
+                });
+            }
+            {
+                ui.horizontal_wrapped(|ui| {
+                    field(ui, "Free-stream speed (m/s)", &mut self.speed, "50", 60.0);
+                    field(ui, "Flow direction", &mut self.direction, "1 0 0", 80.0);
+                    field(
+                        ui,
+                        "Static pressure (Pa)",
+                        &mut self.pressure,
+                        "101325",
+                        70.0,
+                    );
+                });
+            }
+            {
+                ui.horizontal_wrapped(|ui| {
+                    field(
+                        ui,
+                        "Window origin (m)",
+                        &mut self.origin,
+                        "-0.2 -0.1 0",
+                        100.0,
+                    );
+                    field(ui, "First side (m)", &mut self.u_extent, "0 0.2 0", 100.0);
+                    field(ui, "Droplets along it", &mut self.u_count, "20", 40.0);
+                });
+                ui.horizontal_wrapped(|ui| {
+                    field(
+                        ui,
+                        "Second side (m, 3D only)",
+                        &mut self.v_extent,
+                        "0 0 0.2",
+                        100.0,
+                    );
+                    field(ui, "Droplets along it", &mut self.v_count, "1", 40.0);
+                    field(ui, "Case depth (m, 2D)", &mut self.depth, "1", 40.0);
+                });
+                ui.horizontal_wrapped(|ui| {
+                    field(ui, "Time step (s)", &mut self.delta_t, "1e-4", 60.0);
+                    field(ui, "End time (s)", &mut self.end_time, "0.1", 60.0);
+                    field(ui, "Gravity (m/s2)", &mut self.gravity, "0 0 0", 80.0);
+                    field(
+                        ui,
+                        "Droplet density (kg/m3)",
+                        &mut self.density,
+                        "1000",
+                        60.0,
+                    );
+                    field(
+                        ui,
+                        "Release velocity (m/s, empty = free stream)",
+                        &mut self.release_velocity,
+                        "",
+                        80.0,
+                    );
+                });
+            }
+            if let Some(lines) = self.record() {
+                ui.add_space(4.0);
+                ui.strong("Icing condition record");
+                for line in lines {
+                    ui.label(line);
+                }
+            }
+            ui.horizontal_wrapped(|ui| {
+                field(ui, "Case folder", &mut self.target, "", 320.0);
+                if ui.button(CHOOSE_LABEL).clicked() {
+                    self.choose_request = true;
+                }
+            });
+            if ui
+                .button(WRITE_LABEL)
+                .on_hover_text("Write the cloud files and the condition record into the case")
+                .clicked()
+            {
+                written = self.write(own_case);
+            }
+            match &self.note {
+                Some(Ok(s)) => {
+                    ui.label(s.as_str());
+                }
+                Some(Err(problems)) => {
+                    for p in problems {
+                        ui.colored_label(error, p.as_str());
+                    }
+                }
+                None => {}
+            }
+        });
+        written
+    }
+}
+
+fn field(ui: &mut Ui, label: &str, text: &mut String, hint: &str, width: f32) {
+    let l = ui.label(label);
+    ui.add(
+        egui::TextEdit::singleline(text)
+            .desired_width(width)
+            .hint_text(hint),
+    )
+    .labelled_by(l.id);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn filled() -> DropletForm {
+        DropletForm {
+            speed: "50".into(),
+            origin: "-0.2 -0.1 0".into(),
+            u_extent: "0 0.2 0".into(),
+            u_count: "10".into(),
+            depth: "0.05".into(),
+            ..Default::default()
+        }
+    }
+
+    fn scratch(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("orion-droplets-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("constant/polyMesh")).unwrap();
+        dir
+    }
+
+    /// ADV-32: the form's fields become the droplet case with the user's condition, window and
+    /// speed, and the written files are the ones `orion droplet-case` writes.
+    #[test]
+    fn test_adv_32_form_writes_the_same_files_as_the_command() {
+        let target = scratch("write");
+        let own = scratch("own");
+        let mut form = filled();
+        form.target = target.to_string_lossy().into_owned();
+        let case = form.case().unwrap();
+        assert_eq!(case.condition.median_volume_diameter_um, 20.0);
+        assert_eq!(case.window.positions().len(), 10);
+        assert!(form.write(&own), "{:?}", form.note);
+        let other = scratch("cli");
+        case_writer::icing::write_cloud_files(&other, &case).unwrap();
+        for f in [
+            "constant/kinematicCloudProperties",
+            "constant/kinematicCloudPositions",
+            "icing-condition.json",
+        ] {
+            assert_eq!(
+                std::fs::read_to_string(target.join(f)).unwrap(),
+                std::fs::read_to_string(other.join(f)).unwrap(),
+                "{f}"
+            );
+        }
+        for d in [target, own, other] {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+
+    /// FAA-11: the form shows the 5 condition fields and the analytical-ice mark, and the record
+    /// file it writes carries all 5 fields and the mark.
+    #[test]
+    fn test_faa_11_form_shows_five_fields_and_the_mark() {
+        let form = filled();
+        let lines = form.record().unwrap();
+        assert_eq!(lines.len(), 6);
+        assert!(lines[0].starts_with("Icing envelope: 14 CFR Part 25 Appendix C"));
+        assert!(lines[1].starts_with("Liquid water content: 0.5"));
+        assert!(lines[2].starts_with("Median volume diameter: 20"));
+        assert!(lines[3].starts_with("Temperature: -10"));
+        assert!(lines[4].starts_with("Exposure time: 60"));
+        assert_eq!(lines[5], ANALYTICAL_ICE_MARK);
+        let mut bad = filled();
+        bad.lwc = "wet".into();
+        assert!(bad.record().is_none());
+    }
+
+    /// ADV-32: each problem names the field and the fix, and nothing is written.
+    #[test]
+    fn test_adv_32_form_problems_name_the_field_and_the_fix() {
+        let own = scratch("own2");
+        let target = scratch("target2");
+        let mut form = filled();
+        form.target = target.to_string_lossy().into_owned();
+        form.speed = "fast".into();
+        form.direction = "1 0".into();
+        let errors = form.case().unwrap_err();
+        assert!(errors
+            .iter()
+            .any(|e| e.contains("free-stream speed is not a number")));
+        assert!(errors
+            .iter()
+            .any(|e| e.contains("flow direction needs 3 numbers")));
+        assert!(!form.write(&own));
+        assert!(!target.join("icing-condition.json").exists());
+        // A valid form with a condition the writer refuses shows its message.
+        let mut form = filled();
+        form.target = target.to_string_lossy().into_owned();
+        form.temperature = "90".into();
+        assert!(!form.write(&own));
+        let Some(Err(problems)) = &form.note else {
+            panic!("{:?}", form.note)
+        };
+        assert!(problems
+            .iter()
+            .any(|p| p.contains("Temperature must be between")));
+        for d in [own, target] {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+
+    /// ADV-32: the project's own case, a folder without a mesh and no folder are refused, with
+    /// the next step named.
+    #[test]
+    fn test_adv_32_target_folder_is_checked() {
+        let own = scratch("own3");
+        let mut form = filled();
+        assert_eq!(form.target_dir(&own).unwrap_err(), NO_TARGET_TEXT);
+        form.target = own.to_string_lossy().into_owned();
+        assert_eq!(form.target_dir(&own).unwrap_err(), SAME_CASE_TEXT);
+        let bare = std::env::temp_dir().join(format!("orion-droplets-bare-{}", std::process::id()));
+        std::fs::create_dir_all(&bare).unwrap();
+        form.target = bare.to_string_lossy().into_owned();
+        assert_eq!(form.target_dir(&own).unwrap_err(), NO_MESH_TEXT);
+        for d in [own, bare] {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+
+    /// A 3D window needs the second side; with it the count multiplies.
+    #[test]
+    fn test_adv_32_three_dimensional_window_counts_parcels() {
+        let mut form = filled();
+        form.v_extent = "0 0 0.2".into();
+        form.v_count = "4".into();
+        assert_eq!(form.case().unwrap().window.positions().len(), 40);
+        form.v_count = "x".into();
+        assert!(form.case().unwrap_err()[0].contains("second side is not a whole number"));
+    }
+
+    /// The section draws open and closed, with and without a note, without panicking, and every
+    /// option of the section is in options.csv.
+    #[test]
+    fn test_adv_32_section_renders_and_its_options_are_listed() {
+        let ctx = egui::Context::default();
+        let mut form = filled();
+        form.note = Some(Err(vec!["A problem. Fix it.".into()]));
+        let own = std::path::PathBuf::from("none");
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                form.render(ui, &own, &Default::default());
+            });
+        });
+        let rows = crate::option_panel::of_panel(crate::screens::study_parameters::PANEL);
+        assert!(rows.iter().filter(|r| r.section == HEADING).count() >= 4);
+    }
+}

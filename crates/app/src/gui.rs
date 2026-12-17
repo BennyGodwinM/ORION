@@ -819,6 +819,8 @@ struct OrionApp {
     study_run: Option<crate::study_run::StudyRun>,
     /// PHY-32: the Study results section under the Study matrix.
     study_results: crate::screens::study_results::StudyResultsView,
+    /// ADV-32 / FAA-11: the Droplet tracking section under the Study results.
+    droplets: crate::screens::droplet_tracking::DropletForm,
     /// Set when the switch confirmation is cancelled: the restored banner's action takes focus.
     refocus_project_banner: bool,
     /// Issue #57: the last Undo/Redo refusal put in `project_banner`, so the next successful
@@ -1429,6 +1431,7 @@ impl OrionApp {
             save_as_job: None,
             study_run: None,
             study_results: Default::default(),
+            droplets: Default::default(),
             switch_confirm_banner: None,
             refocus_project_banner: false,
             undo_refusal: None,
@@ -5023,6 +5026,17 @@ impl OrionApp {
                 if let Some(out) = (self.study_csv_dialog)("study-results-merged.csv") {
                     self.study_results.merge_csv_to(&name, &other, &out);
                 }
+            }
+        }
+        // ADV-32 / FAA-11: Droplet tracking writes the cloud files into a copy of the solved case.
+        ui.add_space(8.0);
+        let options = self.study_results.options.clone();
+        if self.droplets.render(ui, &self.mesh.case_dir, &options) {
+            tracing::info!("droplet files written");
+        }
+        if std::mem::take(&mut self.droplets.choose_request) {
+            if let Some(dir) = (self.map_source_dialog)() {
+                self.droplets.target = dir.to_string_lossy().into_owned();
             }
         }
     }

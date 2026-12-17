@@ -72,3 +72,14 @@ its velocity at 0.5, 1, 2 and 3 times the Stokes time `rho d^2 / (18 mu)`: 0.979
 0.990 of it, errors of 2.1 to 1.0 percent against the 5 percent limit. The particle Reynolds number
 there is at most 0.05 (scaled particle), so the drag is Stokes drag. Not covered: gravity settling
 of sand, wall rebound (the walls stick), two-way coupling, and the dispersion by turbulence.
+
+## The Study panel section
+
+The Study panel has a Droplet tracking section under Study results. Its fields are the same as the
+JSON file: the icing envelope and condition (5 fields), the free-stream speed, direction and static
+pressure, the release window (origin, first side, count, optional second side for 3D, depth for 2D),
+the time step, end time, gravity, droplet density and the release velocity (empty starts the
+droplets at the free-stream velocity). Choose the case folder names the copy of the solved case; the
+project's own case and a folder without `constant/polyMesh` are refused, because the files replace the
+case's turbulence settings. Write droplet files writes the same files as the command. The section
+lists the 5 condition fields and the analytical-ice mark above the button.
