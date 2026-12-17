@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MON-20: the live view on Run & Monitoring has a "Low-quality view (at most 25 percent of the
+  cells)" checkbox. In low quality the surface and the cut plane use every fourth cell (never
+  more than 25 percent; the view says "N of M cells"), and the iso-surface, volume and
+  streamline views are off until it is switched back. The 30 frames per second on a 10-million
+  cell case is not measured yet.
 - PST-14: the PDF report now carries charts after its text, drawn as vector graphics (axes,
   ticks, legend; series differ by colour and dash so a black-and-white print still reads):
   the run's initial residuals by iteration (logarithmic) and each probe's pressure. A chart
