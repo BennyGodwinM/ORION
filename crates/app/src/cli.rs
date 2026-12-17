@@ -426,6 +426,40 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         conditions: std::path::PathBuf,
     },
+    /// ADV-36: write the pipe flow template, an axisymmetric `simpleFoam` case of a straight pipe
+    /// (`docs/pipe-flow.md`), into CASE from the diameter, the length, the flow rate or the
+    /// pressure drop, and the fluid, and print the Reynolds number, the Moody chart friction
+    /// factor and the pressure drop it predicts. Exit 0 when the files were written, 1 when an
+    /// input is invalid (stderr names each problem and the fix; nothing is written), 2 for an
+    /// invalid invocation.
+    PipeCase {
+        /// The case folder to write into.
+        case: std::path::PathBuf,
+        /// Pipe inner diameter, m.
+        #[arg(long, value_name = "M")]
+        diameter: f64,
+        /// Pipe length, m.
+        #[arg(long, value_name = "M")]
+        length: f64,
+        /// Volume flow rate, m3/s (give this or --pressure-drop).
+        #[arg(long, value_name = "M3_S", conflicts_with = "pressure_drop")]
+        flow_rate: Option<f64>,
+        /// Pressure drop over the length, Pa (give this or --flow-rate).
+        #[arg(long, value_name = "PA")]
+        pressure_drop: Option<f64>,
+        /// Fluid of the library: `water` (20 degC) or `air` (15 degC, sea level).
+        #[arg(long, value_name = "NAME", conflicts_with_all = ["density", "viscosity"])]
+        fluid: Option<String>,
+        /// Fluid density, kg/m3 (with --viscosity, for a fluid not in the library).
+        #[arg(long, value_name = "KG_M3", requires = "viscosity")]
+        density: Option<f64>,
+        /// Fluid dynamic viscosity, Pa s.
+        #[arg(long, value_name = "PA_S", requires = "density")]
+        viscosity: Option<f64>,
+        /// Equivalent sand roughness of the wall, m (default 0, smooth).
+        #[arg(long, value_name = "M", default_value_t = 0.0)]
+        roughness: f64,
+    },
     /// MIL-08: compute the static stability and control derivatives of a finished study (a
     /// sweep over angle of attack, sideslip or a control deflection) and write them with their
     /// axis systems, sign convention and reference values. Exit 0 when OUT was written, 1 when
@@ -811,6 +845,76 @@ pub fn droplet_case(case: &std::path::Path, conditions: &std::path::Path) -> i32
                 droplets.window.positions().len(),
                 droplets.released_mass_kg()
             );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-36: `orion pipe-case` — see `Command::PipeCase`.
+#[allow(clippy::too_many_arguments)]
+pub fn pipe_case(
+    case: &std::path::Path,
+    diameter: f64,
+    length: f64,
+    flow_rate: Option<f64>,
+    pressure_drop: Option<f64>,
+    fluid: Option<&str>,
+    density: Option<f64>,
+    viscosity: Option<f64>,
+    roughness: f64,
+) -> i32 {
+    use case_writer::pipe::{Fluid, PipeDrive, PipeSpec};
+    let fluid = match (fluid, density, viscosity) {
+        (_, Some(density_kg_m3), Some(viscosity_pa_s)) => Fluid {
+            name: "User fluid".into(),
+            density_kg_m3,
+            viscosity_pa_s,
+        },
+        (Some("water") | None, _, _) => Fluid::water_20c(),
+        (Some("air"), _, _) => Fluid::air_isa(),
+        (Some(other), _, _) => {
+            eprintln!(
+                "Error: the fluid '{other}' is not in the library. Use water or air, or give --density and --viscosity."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let drive = match (flow_rate, pressure_drop) {
+        (Some(q), _) => PipeDrive::FlowRate(q),
+        (None, Some(dp)) => PipeDrive::PressureDrop(dp),
+        (None, None) => {
+            eprintln!("Error: give --flow-rate or --pressure-drop.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let spec = PipeSpec {
+        diameter_m: diameter,
+        length_m: length,
+        roughness_m: roughness,
+        fluid,
+        drive,
+    };
+    match case_writer::pipe::write_pipe_case(case, &spec) {
+        Ok(s) => {
+            println!(
+                "pipe-case: Re {:.0} ({}), mean velocity {:.4} m/s, Moody friction factor {:.5}, pressure drop {:.4} Pa; mesh {} x {} cells",
+                s.reynolds,
+                s.regime.label(),
+                s.mean_velocity_m_s,
+                s.friction_factor,
+                s.pressure_drop_pa,
+                s.mesh.axial_cells,
+                s.mesh.radial_cells
+            );
+            for w in &s.warnings {
+                eprintln!("Warning: {w}");
+            }
             EXIT_SUCCESS
         }
         Err(problems) => {
@@ -2166,6 +2270,45 @@ pub fn parse() -> Cli {
 
 #[cfg(test)]
 mod tests {
+    /// ADV-36: `orion pipe-case` writes the wedge case for water at Reynolds number 1000 and
+    /// refuses a pipe with no diameter (exit 1) and an unknown fluid (exit 2), writing nothing.
+    #[test]
+    fn test_adv_36_pipe_case_command_writes_the_case_and_refuses_bad_input() {
+        let dir = std::env::temp_dir().join(format!("orion-pipe-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // Re 1000 for water in a 50 mm pipe: U = Re mu / (rho D), Q = U A.
+        let q = 1000.0 * 1.002e-3 / (998.2 * 0.05) * std::f64::consts::PI * 0.05 * 0.05 / 4.0;
+        let ok = pipe_case(
+            &dir,
+            0.05,
+            5.0,
+            Some(q),
+            None,
+            Some("water"),
+            None,
+            None,
+            0.0,
+        );
+        assert_eq!(ok, EXIT_SUCCESS);
+        assert!(dir.join("system/blockMeshDict").is_file());
+        assert!(dir.join("0/U").is_file());
+        let bad = std::env::temp_dir().join(format!("orion-pipe-cli-bad-{}", std::process::id()));
+        assert_eq!(
+            pipe_case(&bad, 0.0, 5.0, Some(q), None, None, None, None, 0.0),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            pipe_case(&bad, 0.05, 5.0, Some(q), None, Some("oil"), None, None, 0.0),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            pipe_case(&bad, 0.05, 5.0, None, None, None, None, None, 0.0),
+            EXIT_INVALID_INVOCATION
+        );
+        assert!(!bad.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
     use clap::Parser;
 

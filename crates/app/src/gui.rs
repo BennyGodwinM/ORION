@@ -5102,7 +5102,7 @@ impl OrionApp {
         }
         if std::mem::take(&mut self.droplets.choose_request) {
             if let Some(dir) = (self.map_source_dialog)() {
-                self.droplets.target = dir.to_string_lossy().into_owned();
+                self.droplets.target = dir.to_string_lossy().into_owned(); // path-ok: the folder the user chose, shown in the field they edit
             }
         }
     }
