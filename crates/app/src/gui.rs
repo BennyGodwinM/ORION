@@ -1095,6 +1095,31 @@ fn setup_file_dialog(default_name: &str, save: bool) -> Option<PathBuf> {
     }
 }
 
+/// FAA-06: the warning for a project whose runs were made by an ORION version with a
+/// result-affecting problem; `None` when none is affected, or no run history exists.
+pub(crate) fn known_problem_banner(dir: &Path, name: &str) -> Option<ErrorBanner> {
+    let problems = match crate::known_problems::bundled() {
+        Ok(p) => p,
+        Err(e) => {
+            tracing::error!("{e}");
+            return Some(ErrorBanner::new(
+                e,
+                "Reinstall ORION, then open the project again.",
+                "Dismiss",
+            ));
+        }
+    };
+    let warnings = crate::known_problems::project_warnings(dir, name, &problems);
+    (!warnings.is_empty()).then(|| {
+        ErrorBanner::new(
+            warnings.join(" "),
+            "Repeat the affected runs with a version that has the fix, or apply the workaround, \
+             before relying on these results.",
+            "Dismiss",
+        )
+    })
+}
+
 /// MIL-01: the native Save dialog for the V&V report, filtered to Markdown.
 fn save_vv_report_dialog(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
@@ -3058,6 +3083,10 @@ impl OrionApp {
         };
         self.snapshot_stats = None;
         self.clear_pending_state_snapshots();
+        // FAA-06: results from a version with a result-affecting problem are named on open.
+        if self.project_banner.is_none() {
+            self.project_banner = known_problem_banner(&dir, &name);
+        }
         self.open_project_dir = Some(dir);
         self.open_project_name = Some(name);
         // BAS-02: nothing of the new project is known to be saved until its caller says so.
@@ -5811,6 +5840,32 @@ impl OrionApp {
     /// RUN-10: the run queue panel and its two actions: queue a case folder, run the queue.
     fn render_run_queue(&mut self, ui: &mut egui::Ui) {
         let action = self.run_queue.ui(ui);
+        self.run_queue.poll_refine();
+        if let Some(fraction) = action.refine {
+            let source = self.run_monitoring.case_dir.clone();
+            match self.openfoam.usable() {
+                Ok(installation) => {
+                    let backend = (self.queue_backend)(&installation);
+                    let ctx = ui.ctx().clone();
+                    self.run_queue.start_refine(
+                        source,
+                        installation,
+                        backend,
+                        fraction,
+                        std::sync::Arc::new(move || ctx.request_repaint()),
+                    );
+                }
+                Err(refusal) => {
+                    let banner = refusal.banner();
+                    self.run_queue.refine_problem =
+                        Some(format!("{} {}", banner.problem, banner.next_action));
+                }
+            }
+        }
+        if self.run_queue.refine_job.is_some() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(200));
+        }
         if action.add_case {
             if let Some(dir) = (self.queue_folder_dialog)() {
                 if dir.join("system/controlDict").is_file() {

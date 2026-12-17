@@ -76,6 +76,11 @@ pub struct RunSummary {
     /// Each field's last residual in the solver log.
     #[serde(default)]
     pub final_residuals: std::collections::BTreeMap<String, f64>,
+    /// FAA-06: the ORION version that ended the run, so a later release's list of
+    /// result-affecting problems can be checked against the project's results. Runs made before
+    /// this field existed read as `None` (their version is not known).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub orion_version: Option<String>,
 }
 
 impl RunSummary {
@@ -140,6 +145,7 @@ impl RunSummary {
             mesh_cells: read_mesh_cell_count(case_dir),
             duration_s: seconds_between(started_at, ended_at),
             final_residuals: Self::final_residuals_of(&samples),
+            orion_version: Some(crate::export_provenance::ORION_VERSION.to_string()),
         }
     }
 }

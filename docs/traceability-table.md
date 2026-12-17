@@ -546,7 +546,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-01 | P1  | 6   | S    | pitzDaily mesh study V&V report                    | In progress |
 | MIL-02 | P1  | 6   | S    | Study with 3 criteria, 1 set to fail               | Passing     |
 | MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | In progress |
-| MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | Not started |
+| MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | In progress |
 | MIL-05 | P1  | 6   | U    | Steady RANS run with a symmetry plane              | Passing     |
 | MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | In progress |
 | MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | In progress |
@@ -568,8 +568,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | FAA-03 | P1  | 6   | U    | Reference data set with known uncertainty parts    | Passing     |
 | FAA-04 | P1  | 6   | S    | Study with a compliance link                       | Passing     |
 | FAA-05 | P1  | 3   | G    | pitzDaily case written 10 times                    | Passing     |
-| FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Not started |
-| FAA-07 | P1  | 9   | A    | Release notes review                               | Not started |
+| FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Passing     |
+| FAA-07 | P1  | 9   | A    | Release notes review                               | In progress |
 | FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | In progress |
 | FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | Not started |
 | FAA-10 | P2  | 6   | S    | Envelope with 6 corner points at 2 altitudes       | Passing     |

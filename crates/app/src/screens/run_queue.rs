@@ -18,8 +18,56 @@ pub fn parse_cases_at_once(text: &str) -> Option<usize> {
         .filter(|n| (1..=MAX_CASES_AT_ONCE).contains(n))
 }
 
+/// MSH-17: the label of the button that refines the mesh from the case's latest result.
+pub const REFINE_LABEL: &str = "Refine from result";
+pub const REFINE_PERCENT_LABEL: &str = "Cells to refine (percent)";
+pub const REFINE_PERCENT_PROBLEM: &str = "Cells to refine must be a number above 0 and at most \
+     100. Enter 20 to refine the 20 percent of cells where the velocity changes most.";
+
+/// MSH-17: `text` as the fraction of cells to refine (a percent above 0, at most 100).
+pub fn parse_refine_percent(text: &str) -> Option<f64> {
+    text.trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|p| p.is_finite() && *p > 0.0 && *p <= 100.0)
+        .map(|p| p / 100.0)
+}
+
+/// The folder a refined copy of `source` goes to: `<name>-refined`, then `-refined-2`, ... the
+/// first that does not exist, beside the source.
+pub fn refined_folder(source: &std::path::Path) -> std::path::PathBuf {
+    let name = source
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "case".to_string());
+    let parent = source.parent().unwrap_or(std::path::Path::new("."));
+    let first = parent.join(format!("{name}-refined"));
+    if !first.exists() {
+        return first;
+    }
+    (2..)
+        .map(|n| parent.join(format!("{name}-refined-{n}")))
+        .find(|p| !p.exists())
+        .expect("a free folder name")
+}
+
+type RefineResult = Result<meshing::remesh::RefineOutcome, String>;
+
+/// MSH-17: a refinement running on its own thread.
+pub struct RefineJob {
+    result: std::sync::Arc<std::sync::Mutex<Option<RefineResult>>>,
+    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub target: std::path::PathBuf,
+}
+
 pub struct RunQueuePanel {
     pub queue: RunQueue,
+    /// MSH-17: the "Cells to refine (percent)" field as typed, why it was refused, the refinement
+    /// in flight and how the last one ended.
+    pub refine_percent: String,
+    pub refine_problem: Option<String>,
+    pub refine_job: Option<RefineJob>,
+    pub refine_note: Option<String>,
     /// PHY-31: the "Cases at once" field as typed, and why it was refused, if it was.
     pub cases_at_once: String,
     pub cases_problem: Option<String>,
@@ -35,6 +83,10 @@ impl Default for RunQueuePanel {
     fn default() -> Self {
         Self {
             queue: RunQueue::default(),
+            refine_percent: "20".into(),
+            refine_problem: None,
+            refine_job: None,
+            refine_note: None,
             cases_at_once: "1".into(),
             cases_problem: None,
             cases_focus: false,
@@ -45,8 +97,10 @@ impl Default for RunQueuePanel {
 }
 
 /// What the panel asked `gui.rs` to do this frame.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct QueueAction {
+    /// MSH-17: "Refine from result": the fraction of cells to refine (0 to 1).
+    pub refine: Option<f64>,
     /// "Add case folder…": open the folder picker and queue the folder chosen.
     pub add_case: bool,
     /// "Run queue": start running the queued cases.
@@ -229,9 +283,202 @@ impl RunQueuePanel {
                 }
             });
         }
+        ui.separator();
+        ui.label("Refine the mesh from a result");
+        ui.horizontal(|ui| {
+            let label = ui.label(REFINE_PERCENT_LABEL);
+            ui.add(egui::TextEdit::singleline(&mut self.refine_percent).desired_width(40.0))
+                .labelled_by(label.id);
+            let idle = self.refine_job.is_none();
+            let button = crate::widgets::skippable::add_enabled_skippable(
+                ui,
+                idle,
+                egui::Button::new(REFINE_LABEL),
+            );
+            if button.clicked() {
+                match parse_refine_percent(&self.refine_percent) {
+                    Some(fraction) => {
+                        self.refine_problem = None;
+                        action.refine = Some(fraction);
+                    }
+                    None => self.refine_problem = Some(REFINE_PERCENT_PROBLEM.to_string()),
+                }
+            }
+            if self.refine_job.is_some() {
+                ui.spinner();
+                ui.label("Refining the mesh from the latest result…");
+                if ui.button("Cancel refinement").clicked() {
+                    self.cancel_refine();
+                }
+            }
+        });
+        ui.weak(
+            "Splits the cells where the velocity changes most in the case on this screen, maps \
+             its latest result onto the finer mesh and queues the new case (beside the original) \
+             to run from that start. The original case is not changed.",
+        );
+        if let Some(problem) = &self.refine_problem {
+            ui.colored_label(ui.visuals().error_fg_color, problem);
+        }
+        if let Some(note) = &self.refine_note {
+            ui.label(note);
+        }
         if let Some(problem) = &self.problem {
             ui.colored_label(ui.visuals().error_fg_color, problem);
         }
         action
+    }
+
+    /// MSH-17: refines `source` on its own thread with `backend`; the new case goes to
+    /// [`refined_folder`]. Does nothing while one is running.
+    pub fn start_refine(
+        &mut self,
+        source: std::path::PathBuf,
+        installation: wsl2_bridge::OpenFoamInstallation,
+        mut backend: Box<dyn wsl2_bridge::Backend + Send>,
+        fraction: f64,
+        repaint: std::sync::Arc<dyn Fn() + Send + Sync>,
+    ) {
+        if self.refine_job.is_some() {
+            return;
+        }
+        let target = refined_folder(&source);
+        let result = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (out, flag, to) = (result.clone(), cancel.clone(), target.clone());
+        std::thread::spawn(move || {
+            let settings = meshing::remesh::RefineBetweenRuns {
+                field: "U".into(),
+                top_fraction: fraction,
+            };
+            let done = meshing::remesh::run_refine_between_runs(
+                backend.as_mut(),
+                &installation,
+                &source,
+                &to,
+                &settings,
+                &flag,
+            );
+            if done.is_err() {
+                // A failed or stopped refinement leaves no half-made case behind.
+                let _ = std::fs::remove_dir_all(&to);
+            }
+            *out.lock().unwrap() = Some(done);
+            repaint();
+        });
+        self.refine_note = None;
+        self.refine_job = Some(RefineJob {
+            result,
+            cancel,
+            target,
+        });
+    }
+
+    pub fn cancel_refine(&self) {
+        if let Some(job) = &self.refine_job {
+            job.cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    /// MSH-17: once the refinement has ended, says how in `refine_note` and queues the refined
+    /// case; returns it. A failed one sets `refine_problem` instead.
+    pub fn poll_refine(&mut self) -> Option<std::path::PathBuf> {
+        let ended = self
+            .refine_job
+            .as_ref()
+            .and_then(|j| j.result.lock().unwrap().take())?;
+        let job = self.refine_job.take()?;
+        match ended {
+            Ok(o) => {
+                let name = job
+                    .target
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                self.queue.add(job.target.clone());
+                self.refine_note = Some(format!(
+                    "Refined the mesh from {} to {} cells ({} cells split). {name} is queued to \
+                     run from the mapped solution.",
+                    o.cells_before, o.cells_after, o.selected
+                ));
+                self.refine_problem = None;
+                Some(job.target)
+            }
+            Err(why) => {
+                self.refine_problem = Some(why);
+                None
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// MSH-17: the percent field takes a number above 0 up to 100 and nothing else.
+    #[test]
+    fn test_msh_17_refine_percent_is_a_fraction_or_refused() {
+        assert_eq!(parse_refine_percent("20"), Some(0.2));
+        assert_eq!(parse_refine_percent(" 100 "), Some(1.0));
+        for bad in ["0", "-5", "101", "", "abc", "NaN"] {
+            assert_eq!(parse_refine_percent(bad), None, "{bad}");
+        }
+    }
+
+    /// MSH-17: the refined copy goes beside the case, never over an earlier refined copy.
+    #[test]
+    fn test_msh_17_refined_folder_is_beside_the_case_and_never_taken() {
+        let root =
+            std::env::temp_dir().join(format!("orion-refined-folder-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("wing")).unwrap();
+        assert_eq!(
+            refined_folder(&root.join("wing")),
+            root.join("wing-refined")
+        );
+        std::fs::create_dir_all(root.join("wing-refined")).unwrap();
+        assert_eq!(
+            refined_folder(&root.join("wing")),
+            root.join("wing-refined-2")
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// MSH-17: a case with no mesh is refused with the next action, nothing is queued and no
+    /// refined folder is left behind.
+    #[test]
+    fn test_msh_17_refine_of_a_case_without_a_mesh_says_what_to_do() {
+        let root = std::env::temp_dir().join(format!("orion-refine-nomesh-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let case = root.join("case");
+        std::fs::create_dir_all(&case).unwrap();
+        let mut panel = RunQueuePanel::default();
+        let installation = wsl2_bridge::OpenFoamInstallation::new(
+            "Ubuntu",
+            "/usr/lib/openfoam/openfoam2406",
+            wsl2_bridge::OpenFoamVersion::V2406,
+        );
+        panel.start_refine(
+            case.clone(),
+            installation,
+            Box::new(stub_backend::StubBackend::new()),
+            0.2,
+            std::sync::Arc::new(|| {}),
+        );
+        assert!(panel.refine_job.is_some());
+        let started = std::time::Instant::now();
+        while panel.refine_job.is_some() && started.elapsed().as_secs() < 10 {
+            assert_eq!(panel.poll_refine(), None);
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let problem = panel.refine_problem.clone().expect("a problem");
+        assert!(
+            problem.contains("no mesh") && problem.contains("Mesh and run"),
+            "{problem}"
+        );
+        assert!(panel.queue.entries().is_empty());
+        assert!(!root.join("case-refined").exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -17,8 +17,12 @@
 //! 3. [`prepare_refined_case`] copies the case (mesh, dictionaries, the initial `0` folder and
 //!    the cell set) into a new folder and writes `system/refineMeshDict` there; `refineMesh
 //!    -overwrite` refines the copy.
-//! 4. `mapFields <finished case> -consistent -sourceTime latestTime` in the copy puts the
-//!    solution on the finer mesh.
+//! 4. `mapFields <finished case> -consistent -mapMethod cellPointInterpolate -sourceTime
+//!    latestTime` in the copy puts the solution on the finer mesh (`cellPointInterpolate` keeps
+//!    the gradients inside a split cell; the default map gives each child its parent's one
+//!    value).
+//!
+//! [`run_refine_between_runs`] runs steps 1 to 4 through the backend.
 //!
 //! The copy starts from its own `0` folder, whose internal fields must be uniform: the map fills
 //! them, and a list written for the old cell count cannot be mapped onto the new one. A serial
@@ -232,6 +236,206 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// What [`run_refine_between_runs`] did.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RefineOutcome {
+    /// The cells of the finished case and of the refined copy.
+    pub cells_before: usize,
+    pub cells_after: usize,
+    /// The cells chosen for splitting and the gradient value they start at.
+    pub selected: usize,
+    pub threshold: f64,
+    /// Everything the tools printed, each tool under a `=== program ===` line.
+    pub log: String,
+}
+
+/// How a tool of the refinement ended.
+enum ToolEnd {
+    Done,
+    Cancelled,
+    Failed(String),
+}
+
+fn run_tool(
+    backend: &mut (impl wsl2_bridge::Backend + ?Sized),
+    distribution: &str,
+    program: &str,
+    args: &[String],
+    cancelled: &std::sync::atomic::AtomicBool,
+    log: &mut String,
+) -> ToolEnd {
+    use std::sync::atomic::Ordering;
+    log.push_str(&format!("=== {program} ===\n"));
+    if let Err(e) = backend.start(distribution, program, args) {
+        return ToolEnd::Failed(format!("{program} could not start ({e:?})"));
+    }
+    let code = loop {
+        if cancelled.load(Ordering::Relaxed) {
+            return match backend.cancel() {
+                Ok(()) => ToolEnd::Cancelled,
+                Err(e) => ToolEnd::Failed(format!(
+                    "{program} could not be stopped ({e:?}); end it in Task Manager before refining again"
+                )),
+            };
+        }
+        for line in backend.poll_output() {
+            log.push_str(&line);
+            log.push('\n');
+        }
+        match backend.try_wait() {
+            Some(Ok(code)) => break code,
+            Some(Err(_)) => break -1,
+            None => std::thread::sleep(std::time::Duration::from_millis(20)),
+        }
+    };
+    for line in backend.poll_output() {
+        log.push_str(&line);
+        log.push('\n');
+    }
+    if code == 0 {
+        ToolEnd::Done
+    } else {
+        ToolEnd::Failed(format!(
+            "{program} stopped with an error (see the refinement log)"
+        ))
+    }
+}
+
+/// The cell count a mesh's `owner` file header states (`nCells:`), or `None`.
+pub fn cell_count(case: &Path) -> Option<usize> {
+    let text = std::fs::read_to_string(case.join("constant/polyMesh/owner")).ok()?;
+    let note = text.lines().find(|l| l.contains("nCells:"))?;
+    note.split("nCells:")
+        .nth(1)?
+        .split_whitespace()
+        .next()?
+        .parse()
+        .ok()
+}
+
+/// MSH-17: refines the mesh of the finished case `source` from its latest result into the new
+/// folder `target` and maps the result onto it (steps 1 to 4 in the module text). `source`
+/// keeps its mesh and results; `target` is ready to run again from the mapped solution (set its
+/// `startFrom latestTime` and end time, then run it). The error names the problem and the
+/// next action.
+pub fn run_refine_between_runs<B: wsl2_bridge::Backend + ?Sized>(
+    backend: &mut B,
+    installation: &wsl2_bridge::OpenFoamInstallation,
+    source: &Path,
+    target: &Path,
+    settings: &RefineBetweenRuns,
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> Result<RefineOutcome, String> {
+    settings.validate()?;
+    let cells_before = cell_count(source).ok_or_else(|| {
+        "The finished case has no mesh in constant/polyMesh. Mesh and run the case first, \
+         then refine it from its result."
+            .to_string()
+    })?;
+    let latest = latest_time_dir(source).ok_or_else(|| {
+        "The finished case has no result time folder yet. Run the case until it writes a \
+         result, then refine it."
+            .to_string()
+    })?;
+    let arg = |p: &Path| {
+        wsl2_bridge::windows_to_wsl_path(p)
+            .map_err(|e| format!("The case folder is not usable: {e}"))
+    };
+    let source_arg = arg(source)?;
+    let distribution = installation.distribution.as_str();
+    let mut log = String::new();
+    let case_arg = |a: &str| vec!["-case".to_string(), a.to_string()];
+    let mut step = |backend: &mut B, program: &str, args: Vec<String>| -> Result<(), String> {
+        match run_tool(backend, distribution, program, &args, cancelled, &mut log) {
+            ToolEnd::Done => Ok(()),
+            ToolEnd::Cancelled => {
+                Err("The refinement was stopped. Press Refine again to restart it.".into())
+            }
+            ToolEnd::Failed(why) => Err(format!(
+                "Refining the mesh failed: {why}. Refinement splits the cells of a serial, \
+                 hexahedral mesh (blockMesh): check the case has one and ran to a result, \
+                 then try again."
+            )),
+        }
+    };
+    // 1. The gradient magnitude beside the result (v2406 needs grad first).
+    for func in [
+        format!("grad({})", settings.field),
+        settings.gradient_function(),
+    ] {
+        let mut args = case_arg(&source_arg);
+        args.extend(["-func".into(), func, "-latestTime".into()]);
+        step(backend, "postProcess", args)?;
+    }
+    // 2. The cells whose gradient is in the top fraction.
+    let grad_text =
+        std::fs::read_to_string(latest.join(settings.gradient_file())).map_err(|e| {
+            format!(
+                "The gradient field could not be read ({}). Run the case again.",
+                e.kind()
+            )
+        })?;
+    let values = gradient_values(&grad_text, cells_before)?;
+    let threshold = threshold_for_top_fraction(&values, settings.top_fraction)?;
+    let selected = values.iter().filter(|v| **v >= threshold).count();
+    std::fs::write(
+        source.join("system/topoSetDict"),
+        settings.top_set_dict(threshold),
+    )
+    .map_err(|e| {
+        format!(
+            "system/topoSetDict could not be written ({}). Check that the case folder is \
+             writable.",
+            e.kind()
+        )
+    })?;
+    step(backend, "topoSet", case_arg(&source_arg))?;
+    // 3. The refined copy.
+    prepare_refined_case(source, target)?;
+    let target_arg = arg(target)?;
+    let mut args = case_arg(&target_arg);
+    args.extend([
+        "-dict".into(),
+        "system/refineMeshDict".into(),
+        "-overwrite".into(),
+    ]);
+    step(backend, "refineMesh", args)?;
+    let cells_after = cell_count(target).ok_or("The refined mesh could not be read. Try again.")?;
+    // 4. The solution onto the finer mesh (`cellPointInterpolate` keeps the gradients: a split
+    // cell gets a smooth field, not its parent's one value).
+    let mut args = case_arg(&target_arg);
+    args.extend([
+        "-consistent".into(),
+        "-mapMethod".into(),
+        "cellPointInterpolate".into(),
+        "-sourceTime".into(),
+        "latestTime".into(),
+        source_arg,
+    ]);
+    step(backend, "mapFields", args)?;
+    Ok(RefineOutcome {
+        cells_before,
+        cells_after,
+        selected,
+        threshold,
+        log,
+    })
+}
+
+/// The latest time folder of a case with a result (a numeric name above 0).
+fn latest_time_dir(case: &Path) -> Option<PathBuf> {
+    std::fs::read_dir(case)
+        .ok()?
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .filter_map(|e| {
+            let t: f64 = e.file_name().to_string_lossy().parse().ok()?;
+            (t > 0.0).then(|| (t, e.path()))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, p)| p)
 }
 
 /// One residual a solver log reports for a field.

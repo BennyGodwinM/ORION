@@ -10,6 +10,40 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-37 (Run & Monitor, Post-Processing): the run settings are grouped in four collapsible
+  sections (Parallel run, Guards and warnings, Run limits, Convergence), and the Post-Processing
+  view controls in five (Colour, Cut plane, Iso-surface, Volume rendering, Streamlines), each
+  with a search box that finds an option by name (34 options listed in `options.csv`). Geometry,
+  Settings and Study are still to be grouped; no option on these panels is advanced yet.
+- MIL-04 (In progress): a measured-data CSV gives its pedigree in `# source:`, `# citation:`,
+  `# date:`, `# measurement uncertainty:`, `# test conditions:` and `# distribution:` comment lines.
+  A file missing any of them is marked `Missing pedigree: <items>` in the comparison plot legend,
+  under the on-screen note, and in the exported difference table, which now starts with the
+  data set's name and pedigree as comment lines. The mark in the exported report (the V&V and
+  validation reports do not use measured data yet) is not done.
+- MSH-17: the Run queue panel on Run & Monitoring has "Refine from result" with a "Cells to
+  refine (percent)" field (default 20). It splits the cells where the velocity changes most in
+  the case on the screen, maps that case's latest result onto the finer mesh with
+  `mapFields -mapMethod cellPointInterpolate`, writes the new case beside the original
+  (`<name>-refined`, never over an earlier one), queues it, and says "Refined the mesh from 100
+  to 160 cells". It runs on its own thread with a spinner and a Cancel button; a case with no
+  mesh or no result, or a mesh that is not hexahedral, gets the next action in words. Real
+  OpenFOAM v2406 (lid-driven cavity): 100 to 160 cells, `checkMesh` passes. The smooth map cuts
+  the second run's first Ux residual from 3.7e-1 to 4.3e-2, but MSH-17.1 (first residual below
+  10 times the first run's last) is still not met: the ratio is about 1e6, because the coarse
+  solution is not a solution on the finer mesh. MSH-17 stays In progress.
+- FAA-07 (In progress): the release notes classify their changes. Each version section has a
+  `### Result-affecting changes` part that names the functions a result-affecting change
+  touches (`docs/release-notes-classification.md`), and `cargo test -p spec-check` fails when a
+  section has none or an entry names no function. The classification of this release is a scan
+  by Claude and still needs a maintainer's review.
+- FAA-06 (Passing): the list of result-affecting problems (`docs/result-affecting-problems.md`,
+  shipped as `crates/app/resources/result-affecting-problems.json`; each entry names the
+  introduced and fixed versions, the affected functions and a workaround). A run now records
+  the ORION version that ended it (`summary.orion_version` in `<project>.runs.json`); opening a
+  project whose runs were made by an affected version shows a banner naming each problem.
+  Runs made before the version was recorded are not judged. The shipped list is empty: no
+  result-affecting problem is known.
 - FAA-04 (Passing): `Export validation and analysis report…` on the credibility record writes a
   Markdown report (`numerical_trust::faa_report`) with the four parts of AC 20-146A: the model,
   the validation tests against the acceptance criteria (a run that cites no validation
@@ -17,10 +51,6 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   combined numerical uncertainty (NUM-09: mesh part from the covering study, iteration part from
   the history, each part named). It also goes into the evidence package and its coefficient
   lines are the same as the V&V report's. A run with no compliance link says so.
-- UIX-37 (Run & Monitor): the run settings are grouped in four collapsible sections (Parallel
-  run, Guards and warnings, Run limits, Convergence) with a search box that finds an option by
-  name (12 options listed in `options.csv`). Other panels (Geometry, Post-Processing, Settings,
-  Study) are still to be grouped; no Run & Monitor option is advanced yet.
 - MIL-06 (In progress), FAA-01 (Passing), FAA-08 (In progress): the credibility record panel
   exports an evidence package folder (`Export evidence package…`): `case/` (the clean case
   export with mesh and geometry surfaces), `change-history/`, `logs/`, `credibility/` (the record
@@ -384,8 +414,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 ### Fixed
 
+### Result-affecting changes
+A result-affecting change can change a computed result without an error message (FAA-07,
+`docs/release-notes-classification.md`). Each entry names the functions it touches.
+- None found in the changes above. Reviewed on 17 December 2026 by a scan of the entries for
+  edits to what the solver is given or to how a coefficient, convergence verdict or study value
+  is computed; a maintainer should confirm this review before the release is published.
+
 ---
 
 ## [0.1.0] — UNDER DEVELOPMENT
 
 Initial development.
+
+### Result-affecting changes
+- None: no release has been published, so there are no earlier results to affect.

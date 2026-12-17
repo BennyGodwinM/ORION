@@ -15973,6 +15973,42 @@ fn test_uix_37_run_settings_are_grouped_and_searchable() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// UIX-37: Post-Processing's view controls are grouped in collapsible sections, and the search
+/// box keeps only the section that holds the option.
+#[test]
+fn test_uix_37_post_processing_controls_are_grouped_and_searchable() {
+    let (dir, case_dir, mut app, ctx) = s05_app("uix37-post");
+    write_reference_case(&case_dir);
+    let output = open_s05(&ctx, &mut app, &["Show iso-surface"]);
+    for section in [
+        "Colour",
+        "Cut plane",
+        "Iso-surface",
+        "Volume rendering",
+        "Streamlines",
+    ] {
+        assert!(painted(&output, section), "{section} is a section");
+    }
+    assert!(painted(&output, "Search Post-Processing options"));
+    assert!(painted_containing(&output, "No cut plane yet"));
+
+    app.post_processing.options_view.query = "iso value".into();
+    settled_with(&ctx, &mut app, TALL_WINDOW, &[]);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &["Iso-surface"]);
+    assert!(painted(&output, "Show iso-surface"));
+    assert!(
+        !painted(&output, "Streamlines"),
+        "other sections are hidden"
+    );
+    assert!(!painted(&output, "Show streamlines"));
+
+    app.post_processing.options_view.query = "no such option".into();
+    frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted_containing(&output, "No option is named like"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// MON-23: a monitoring layout is saved and loaded on Run & Monitor, and the saved layouts are
 /// still there after a restart.
 #[test]
@@ -19672,7 +19708,10 @@ fn test_num_12_measured_data_on_the_plot_with_a_difference_table() {
         .unwrap();
     }
     let measured = dir.join("wt.csv");
-    let mut text = String::from("alpha,CL\n");
+    let mut text = String::from(
+        "# source: wind tunnel\n# citation: report 1\n# date: 1998\n# uncertainty: 0.002\n\
+         # conditions: Mach 0.2\n# distribution: Distribution A\nalpha,CL\n",
+    );
     for i in 0..100 {
         let a = -1.0 + 0.1 * i as f64;
         text.push_str(&format!("{a},{}\n", 0.11 * a + 0.02));
@@ -19705,7 +19744,16 @@ fn test_num_12_measured_data_on_the_plot_with_a_difference_table() {
     );
     let _ = frames_until_visible(&ctx, &mut app, &["Exported 100 differences to diff.csv."]);
     let csv = std::fs::read_to_string(&out).unwrap();
-    let lines: Vec<&str> = csv.lines().collect();
+    // MIL-04: the export names the data set and its pedigree in comment lines first.
+    assert!(
+        csv.starts_with("# Measured data: wt.csv\n# source: wind tunnel\n"),
+        "{csv}"
+    );
+    assert!(
+        !csv.contains("Missing pedigree"),
+        "a full pedigree has no mark"
+    );
+    let lines: Vec<&str> = csv.lines().filter(|l| !l.starts_with('#')).collect();
     assert_eq!(lines.len(), 101);
     assert_eq!(
         lines[0],
