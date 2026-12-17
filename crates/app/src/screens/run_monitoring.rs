@@ -1593,6 +1593,16 @@ impl RunMonitoring {
     }
 
     /// MON-23: the views as they are now.
+    /// UIX-27: the probe field plotted, and a way to set it from the settings file.
+    pub fn probe_field_name(&self) -> &'static str {
+        self.probe_field.file()
+    }
+
+    pub fn set_probe_field_name(&mut self, name: &str) {
+        self.probe_field = ProbeField::from_name(name);
+        self.probe_cache.replace(None);
+    }
+
     pub fn current_layout(&self) -> crate::screens::monitor_layouts::MonitorLayout {
         crate::screens::monitor_layouts::MonitorLayout {
             hidden_residuals: self.hidden_residuals.iter().cloned().collect(),
@@ -3511,7 +3521,16 @@ pub enum ProbeField {
 }
 
 impl ProbeField {
-    fn file(self) -> &'static str {
+    /// UIX-27: the setting's value for this field.
+    pub fn from_name(name: &str) -> Self {
+        if name == "U" {
+            Self::Velocity
+        } else {
+            Self::Pressure
+        }
+    }
+
+    pub fn file(self) -> &'static str {
         match self {
             Self::Pressure => "p",
             Self::Velocity => "U",

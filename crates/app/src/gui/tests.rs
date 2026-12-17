@@ -9767,6 +9767,41 @@ fn test_issue_83_s01_invalid_box_and_domain_values_are_named_not_clamped() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// UIX-37: the Geometry tools are grouped in collapsible sections, and the search box keeps
+/// only the section that holds the option.
+#[test]
+fn test_uix_37_geometry_tools_are_grouped_and_searchable() {
+    let dir = unique_dir("uix37-geometry");
+    let mut app = test_app();
+    project_in(&mut app, &dir, "Sections", crate::project::Units::Meters);
+    let stl = dir.join("cube.stl");
+    std::fs::write(&stl, closed_cube_stl()).unwrap();
+    app.geometry.import_from_path(&stl);
+    app.active_tab = 0;
+    WINDOW_SIZE.with(|s| s.set(TALL_WINDOW));
+    let ctx = egui::Context::default();
+    let output = frames_until_visible(&ctx, &mut app, &["Search Geometry options"]);
+    for section in [
+        "Wrap surface",
+        "Transform",
+        "Patches",
+        "Domain & Refinement",
+        "Material point",
+    ] {
+        assert!(painted(&output, section), "{section} is a section");
+    }
+    app.geometry.options_view.query = "upstream".into();
+    frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert!(painted(&output, "Upstream (chords)"));
+    assert!(
+        !painted(&output, "Wrap surface"),
+        "other sections are hidden"
+    );
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Presses Ctrl+Z (`shift`: Ctrl+Shift+Z) as one real keyboard frame.
 fn press_undo_keys(ctx: &egui::Context, app: &mut OrionApp, shift: bool) {
     let modifiers = if shift {
@@ -17779,6 +17814,126 @@ fn test_uix_27_the_file_and_the_screen_hold_the_same_values() {
     );
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// UIX-27: the first start writes `settings.txt`; a change made in Settings > All settings is
+/// in the file and in the app; a change made in the file shows in the screen and takes effect;
+/// and Settings > General changes reach the file. 20 settings, same values in both places.
+#[test]
+fn test_uix_27_the_settings_file_and_the_screen_hold_the_same_20_values() {
+    use crate::app_settings as s;
+    let (dir, file) = temp_state_file("uix27-settings");
+    let path = dir.join("app-data").join(s::SETTINGS_FILE_NAME);
+    let mut app = launch_with(&file);
+    let first = std::fs::read_to_string(&path).expect("the first start writes the file");
+    assert_eq!(first, s::Values::default().to_text());
+
+    // Screen -> file and app.
+    app.open_all_settings_screen(None);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    let out = frame(&ctx, &mut app, vec![]);
+    assert!(painted(&out, "Settings > All settings"));
+    app.all_settings.type_into(s::THEME, "Dark");
+    app.all_settings.type_into(s::COURANT, "0.7");
+    app.all_settings.type_into(s::CONTOUR_LEVELS, "20");
+    app.all_settings.type_into(s::WALL_TIME, "90");
+    app.all_settings.type_into(s::PROBE_FIELD, "U");
+    let saved = app.all_settings.save().expect("valid");
+    app.save_settings(saved);
+    let written = std::fs::read_to_string(&path).unwrap();
+    for line in [
+        "Theme = Dark",
+        "Warn above Courant number = 0.7",
+        "Contour levels = 20",
+        "Wall-time limit (minutes) = 90",
+        "Probe field = U",
+    ] {
+        assert!(written.contains(line), "{line}");
+    }
+    assert_eq!(
+        app.general.saved.theme,
+        crate::screens::general_settings::ThemeChoice::Dark
+    );
+    assert_eq!(app.run_monitoring.courant_warning_text, "0.7");
+    assert_eq!(app.run_monitoring.wall_time_text, "90");
+    assert_eq!(app.run_monitoring.probe_field_name(), "U");
+    assert_eq!(app.post_processing.contour_levels_text, "20");
+
+    // File -> screen and app: the user edits the file, then opens the screen.
+    let edited = written
+        .replace(
+            "Autosave interval (seconds) = 60",
+            "Autosave interval (seconds) = 15",
+        )
+        .replace(
+            "Residual plot shows = Initial",
+            "Residual plot shows = Final",
+        )
+        .replace("Colour map = Viridis", "Colour map = Heat")
+        + "Monitored quantity = Sideways\n";
+    std::fs::write(&path, edited).unwrap();
+    app.open_all_settings_screen(None);
+    let shown = app
+        .all_settings
+        .read_all()
+        .expect("the screen holds valid values");
+    assert_eq!(shown.get(s::AUTOSAVE), "15");
+    assert_eq!(shown.get(s::RESIDUAL_KIND), "Final");
+    assert_eq!(shown, app.settings);
+    assert_eq!(app.general.saved.autosave_seconds, 15);
+    assert_eq!(
+        app.run_monitoring.residual_kind,
+        crate::screens::plot_series::ResidualKind::Final
+    );
+    assert_eq!(
+        app.post_processing.colour_map,
+        crate::theme::ColourMap::Heat
+    );
+    frame(&ctx, &mut app, vec![]);
+    let out = frame(&ctx, &mut app, vec![]);
+    assert!(
+        painted_containing(&out, "settings.txt, line "),
+        "the bad line is named"
+    );
+
+    // Settings > General -> file.
+    app.general.saved.autosave_seconds = 30;
+    app.compact_toolbar = true;
+    frame(&ctx, &mut app, vec![]);
+    let written = std::fs::read_to_string(&path).unwrap();
+    assert!(written.contains("Autosave interval (seconds) = 30"));
+    assert!(written.contains("Compact toolbar = on"));
+
+    // A restart reads the file.
+    force_stop_launch(app);
+    let app = launch_with(&file);
+    assert_eq!(app.general.saved.autosave_seconds, 30);
+    assert_eq!(app.settings.get(s::THEME), "Dark");
+    assert_eq!(app.run_monitoring.courant_warning_text, "0.7");
+    force_stop_launch(app);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// UIX-27: the screen's search finds a setting by name or group and its text field is labelled.
+#[test]
+fn test_uix_27_all_settings_search_and_labels() {
+    let mut app = test_app();
+    app.open_all_settings_screen(None);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    let out = frame(&ctx, &mut app, vec![]);
+    assert!(painted(&out, "Search settings"));
+    assert!(painted_containing(&out, "Theme  ·  General"));
+    app.all_settings.set_search("courant");
+    frame(&ctx, &mut app, vec![]);
+    let out = frame(&ctx, &mut app, vec![]);
+    assert!(painted_containing(
+        &out,
+        "Warn above Courant number  ·  Run & Monitor"
+    ));
+    assert!(!painted_containing(&out, "Theme  ·  General"));
+    force_stop_launch(app);
 }
 
 /// UIX-27: Settings > Shortcuts warns in text beside a shortcut two commands share, and a

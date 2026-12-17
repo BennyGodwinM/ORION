@@ -1,3 +1,4 @@
+pub mod app_settings;
 pub mod case_export;
 pub mod case_files;
 pub mod case_snapshots;
@@ -33,6 +34,7 @@ pub mod study_results;
 pub mod study_run;
 pub mod test_support;
 pub mod theme;
+pub mod version_description;
 pub mod view_menu;
 pub mod viewport;
 pub mod vv_inputs;

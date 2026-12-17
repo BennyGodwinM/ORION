@@ -10,17 +10,51 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MIL-15 (In progress): `docs/standard-user-install.md` lists where ORION writes (project folders,
+  `%APPDATA%\ORION`, `%TEMP%`), and `cargo test -p app --test standard_user` fails when shipped
+  source names a location or call that needs administrator rights, asks the system for a base
+  folder outside the user profile, or a resource asks for elevation. The clean-machine run with a
+  file-system monitor needs the installer and Windows and has not been run.
+- MIL-13 (Passing): hazard log of the result-integrity hazards (`docs/hazard-log.md`, 14 hazards,
+  each with severity, likelihood, MIL-STD-882E software criticality index and mitigating
+  requirements). `cargo test -p spec-check` checks every row against the specification and the
+  traceability table. The ratings are preliminary project judgement, not reviewed by a system
+  safety engineer.
+- FAA-09 (In progress): tool qualification kit. `cargo run -p spec-check -- qualification-kit
+  --results <cargo test output> --out <file.md>` writes, for force and moment integration, the
+  convergence report, the mesh convergence study and the validation comparison, the operational
+  requirements, the test cases found in `crates/` and the result of each (`docs/tool-qualification.md`).
+  No release process runs it yet, so it stays In progress.
+- MIL-14 (In progress): `orion version-description <files…> --out <file>` writes the software
+  version description of a build as Markdown: version, build identifier (`ORION_BUILD_ID` at
+  build time, else named as not stamped), the delivered files, this version's release notes,
+  the known problems, the build environment and the SHA-256 of each delivered file. No
+  installer exists yet, so no release package holds it; the release process has to call it.
 - MIL-12 (Passing): with measured data loaded (NUM-12), the Study results table export has a
   `<coefficient> comparison error` column for each coefficient the measured file has a column
   for: the case's value minus the measured value interpolated at the case's parameter, empty
   outside the measured range. The `<coefficient> uncertainty` columns carry the NUM-09 value
   (PR 415). The merged-table export keeps the comparison columns and adds no uncertainty column
   for them.
-- UIX-37 (Run & Monitor, Post-Processing): the run settings are grouped in four collapsible
-  sections (Parallel run, Guards and warnings, Run limits, Convergence), and the Post-Processing
-  view controls in five (Colour, Cut plane, Iso-surface, Volume rendering, Streamlines), each
-  with a search box that finds an option by name (34 options listed in `options.csv`). Geometry,
-  Settings and Study are still to be grouped; no option on these panels is advanced yet.
+- UIX-27 (settings part): Settings > All settings (opened from Settings > General, "All settings…",
+  or the command palette) lists 20 settings with a search box, one text field each, the values
+  each accepts, and Save / Reset / Reset all / Reload from file. The same values are in
+  `settings.txt` beside the app state (`Theme = Dark`, one line per setting, written on the first
+  start and on every change). A change made in the screen is written to the file and used at
+  once; a change made in the file shows in the screen when it is opened or reloaded; a line that
+  cannot be used is named by number and ignored. The settings: theme, default unit, autosave
+  interval, notification sound, compact toolbar (shared with Settings > General, which stays in
+  step), and the values Run & Monitor and Post-Processing start with (divergence guard and limit,
+  Courant warning, wall-time limit, memory cap, storage limit, stop on a monitored quantity with
+  its quantity, tolerance and window, initial or final residuals, probe field, colour map and
+  range, contour levels). The shortcut part of UIX-27 was already done (`shortcuts.txt`).
+- UIX-37 (Run & Monitor, Post-Processing, Geometry): the run settings are grouped in four
+  collapsible sections (Parallel run, Guards and warnings, Run limits, Convergence), the
+  Post-Processing view controls in five (Colour, Cut plane, Iso-surface, Volume rendering,
+  Streamlines) and the Geometry tools in six (Wrap surface, Transform, Patches, Patch types,
+  Domain & Refinement, Material point), each with a search box that finds an option by name (42
+  options listed in `options.csv`). Study is still to be grouped; the Settings screens hold fewer
+  than 12 options each and stay as they are. No option on these panels is advanced yet.
 - MIL-04 (In progress): a measured-data CSV gives its pedigree in `# source:`, `# citation:`,
   `# date:`, `# measurement uncertainty:`, `# test conditions:` and `# distribution:` comment lines.
   A file missing any of them is marked `Missing pedigree: <items>` in the comparison plot legend,
