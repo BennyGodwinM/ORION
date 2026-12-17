@@ -17,6 +17,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- PHY-42: a test kills a process that is appending to a project's change history (12 rounds, 5 to
+  161 entries written, no clean-up runs) and loads the log: every entry the process finished is
+  there in order, the file is one JSON object per line of valid text, and no line is cut short.
 - UIX-34 (3D view): a right-click in a 3D view picks the object under the pointer (a cell when
   the view has a mesh, else a face; the pick mode when one is on: point, edge, face, part) and
   opens a menu headed by what was met. It lists only the valid commands: Zoom to selection, Copy
