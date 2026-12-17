@@ -156,6 +156,10 @@ pub enum MeshStage {
     ReconstructParMesh,
     /// MSH-04: converts the finished mesh to polyhedral cells, before `checkMesh` checks it.
     PolyDualMesh,
+    /// MSH-05: converts an imported Gmsh mesh (`constant/imported.msh`) to OpenFOAM's.
+    GmshToFoam,
+    /// MSH-05: converts an imported Fluent mesh (`constant/imported.msh`) to OpenFOAM's.
+    FluentMeshToFoam,
     CheckMesh,
 }
 
@@ -167,6 +171,8 @@ impl MeshStage {
             MeshStage::SnappyHexMesh => "snappyHexMesh",
             MeshStage::ReconstructParMesh => "reconstructParMesh",
             MeshStage::PolyDualMesh => "polyDualMesh",
+            MeshStage::GmshToFoam => "gmshToFoam",
+            MeshStage::FluentMeshToFoam => "fluentMeshToFoam",
             MeshStage::CheckMesh => "checkMesh",
         }
     }
@@ -490,6 +496,106 @@ enum SequenceMode {
     BlockMeshOnly,
     /// RUN-02: checkMesh on the existing mesh.
     CheckOnly,
+    /// MSH-05: convert `constant/imported.msh`, then checkMesh.
+    Import(MeshImportFormat),
+}
+
+/// MSH-05: where an imported mesh file is copied in the case before it is converted.
+pub const IMPORTED_MESH_FILE: &str = "imported.msh";
+
+/// MSH-05: the external mesh formats ORION imports, each with its OpenFOAM converter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MeshImportFormat {
+    /// Gmsh `.msh` (`$MeshFormat` header), converted by `gmshToFoam`.
+    Gmsh,
+    /// Fluent/ANSYS `.msh` (Scheme-style `(` sections), converted by `fluentMeshToFoam`.
+    Fluent,
+}
+
+impl MeshImportFormat {
+    /// The format of a mesh file from its first bytes: Gmsh files start with `$MeshFormat`,
+    /// Fluent mesh files with a `(` section. Both use `.msh`, so the extension cannot tell.
+    pub fn detect(head: &[u8]) -> Result<Self, String> {
+        let text = String::from_utf8_lossy(&head[..head.len().min(256)]);
+        let start = text.trim_start();
+        if start.starts_with("$MeshFormat") {
+            Ok(MeshImportFormat::Gmsh)
+        } else if start.starts_with('(') {
+            Ok(MeshImportFormat::Fluent)
+        } else {
+            Err(
+                "The file is not a Gmsh or Fluent mesh (it starts with neither \"$MeshFormat\" \
+                 nor a \"(\" section). Export the mesh from Gmsh or Fluent as .msh and import \
+                 that file."
+                    .to_string(),
+            )
+        }
+    }
+
+    fn stage(self) -> MeshStage {
+        match self {
+            MeshImportFormat::Gmsh => MeshStage::GmshToFoam,
+            MeshImportFormat::Fluent => MeshStage::FluentMeshToFoam,
+        }
+    }
+}
+
+/// MSH-05: imports an external mesh into `case_dir`: copies `mesh_file` to
+/// `constant/imported.msh` (replacing the case's mesh), converts it with the converter its
+/// format needs, then `checkMesh -allGeometry`, with the same quality report as a mesh run.
+/// A file that cannot be read, or is not a Gmsh or Fluent mesh, fails before anything runs.
+#[allow(clippy::too_many_arguments)]
+pub fn run_import_sequence(
+    backend: &mut (impl Backend + ?Sized),
+    installation: &OpenFoamInstallation,
+    case_dir: &Path,
+    mesh_file: &Path,
+    cancelled: &AtomicBool,
+    kill_now: &AtomicBool,
+    on_stage: &dyn Fn(MeshStage),
+) -> MeshRunOutcome {
+    let fail = |why: String| {
+        MeshRunOutcome::failed(
+            MeshStage::GmshToFoam,
+            FailureCause::Setup(why),
+            String::new(),
+            Vec::new(),
+        )
+    };
+    let format = match std::fs::read(mesh_file) {
+        Ok(bytes) => match MeshImportFormat::detect(&bytes) {
+            Ok(f) => f,
+            Err(why) => return fail(format!("The mesh could not be imported: {why}")),
+        },
+        Err(e) => {
+            return fail(format!(
+                "The mesh could not be imported: the file could not be read ({}). Check that it \
+                 exists and is not open in another program.",
+                e.kind()
+            ))
+        }
+    };
+    let target = case_dir.join("constant").join(IMPORTED_MESH_FILE);
+    if let Err(e) = std::fs::create_dir_all(case_dir.join("constant"))
+        .and_then(|()| std::fs::copy(mesh_file, &target).map(|_| ()))
+    {
+        return fail(format!(
+            "The mesh could not be imported: it could not be copied into the case ({}). Check \
+             that the project folder is writable.",
+            e.kind()
+        ));
+    }
+    run_sequence(
+        backend,
+        installation,
+        case_dir,
+        1,
+        SequenceMode::Import(format),
+        MeshRunOptions::default(),
+        cancelled,
+        kill_now,
+        on_stage,
+    )
 }
 
 /// Issue #94: meshes a blockMesh-only case (a `system/blockMeshDict` and no
@@ -545,7 +651,8 @@ fn run_sequence(
     // the case root itself. A blockMesh-only run decomposes nothing either.
     let block_mesh_only = mode == SequenceMode::BlockMeshOnly;
     let check_only = mode == SequenceMode::CheckOnly;
-    let serial = num_cores == 1 || block_mesh_only || check_only;
+    let import = matches!(mode, SequenceMode::Import(_));
+    let serial = num_cores == 1 || block_mesh_only || check_only || import;
     let case_dir_arg = match wsl2_bridge::windows_to_wsl_path(case_dir) {
         Ok(path) => path,
         Err(e) => {
@@ -595,7 +702,9 @@ fn run_sequence(
     let mut log_text = String::new();
     let mut checks = Vec::new();
 
-    let mut stages: Vec<MeshStage> = if check_only {
+    let mut stages: Vec<MeshStage> = if let SequenceMode::Import(format) = mode {
+        vec![format.stage(), MeshStage::CheckMesh]
+    } else if check_only {
         vec![MeshStage::CheckMesh]
     } else if block_mesh_only {
         vec![MeshStage::BlockMesh, MeshStage::CheckMesh]
@@ -683,6 +792,16 @@ fn run_sequence(
                 &[
                     POLY_DUAL_FEATURE_ANGLE_DEG.to_string(),
                     "-overwrite".to_string(),
+                    "-case".to_string(),
+                    case_dir_arg.clone(),
+                ],
+            ),
+            // The converters read the file named on their command line; it is in the case.
+            MeshStage::GmshToFoam | MeshStage::FluentMeshToFoam => backend.start(
+                distribution,
+                stage.program(),
+                &[
+                    format!("{case_dir_arg}/constant/{IMPORTED_MESH_FILE}"),
                     "-case".to_string(),
                     case_dir_arg.clone(),
                 ],
@@ -877,6 +996,55 @@ mod tests {
             outcome.log_text
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MSH-05: a Gmsh or Fluent file is told apart by its first bytes; anything else is
+    /// refused with the fix.
+    #[test]
+    fn test_msh_05_mesh_format_is_detected_from_the_file_start() {
+        assert_eq!(
+            MeshImportFormat::detect(b"$MeshFormat\n2.2 0 8\n"),
+            Ok(MeshImportFormat::Gmsh)
+        );
+        assert_eq!(
+            MeshImportFormat::detect(b"(0 \"Fluent mesh\")\n(2 3)\n"),
+            Ok(MeshImportFormat::Fluent)
+        );
+        let err = MeshImportFormat::detect(b"solid stl").unwrap_err();
+        assert!(err.contains("Export the mesh from Gmsh or Fluent"), "{err}");
+    }
+
+    /// MSH-05: an import copies the file to constant/imported.msh, runs the converter on it
+    /// and then checkMesh; an unreadable format runs nothing.
+    #[test]
+    fn test_msh_05_import_runs_the_converter_then_check_mesh() {
+        let dir = unique_case_dir("import");
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        let source = dir.with_extension("msh");
+        std::fs::write(&source, "$MeshFormat\n2.2 0 8\n$EndMeshFormat\n").unwrap();
+        let mut backend = StubBackend::new().with_exit_code(0);
+        let no = AtomicBool::new(false);
+        let outcome = run_import_sequence(&mut backend, &v2406(), &dir, &source, &no, &no, &|_| {});
+        assert_eq!(outcome.stage_failed, None);
+        let programs: Vec<&str> = backend
+            .programs_started
+            .iter()
+            .map(|(p, _)| p.as_str())
+            .collect();
+        assert_eq!(programs, ["gmshToFoam", "checkMesh"]);
+        assert!(backend.programs_started[0].1[0].ends_with("/constant/imported.msh"));
+        assert!(dir.join("constant/imported.msh").is_file());
+
+        std::fs::write(&source, "solid x\n").unwrap();
+        let mut backend = StubBackend::new().with_exit_code(0);
+        let outcome = run_import_sequence(&mut backend, &v2406(), &dir, &source, &no, &no, &|_| {});
+        assert!(backend.programs_started.is_empty());
+        assert!(matches!(
+            outcome.failure_cause,
+            Some(FailureCause::Setup(_))
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_file(&source);
     }
 
     /// MSH-04: with the polyhedral option, `polyDualMesh <angle> -overwrite` runs on the
