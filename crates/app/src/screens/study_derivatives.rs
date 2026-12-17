@@ -131,47 +131,52 @@ impl DerivativePanel {
     }
 
     /// Draws the part for the populated results `r`.
-    pub fn render(&mut self, ui: &mut Ui, r: &StudyResults) {
+    pub fn render(&mut self, ui: &mut Ui, r: &StudyResults, view: &crate::option_panel::PanelView) {
         self.ensure_defaults(r);
         let error = ui.visuals().error_fg_color;
-        egui::CollapsingHeader::new(HEADING)
+        let header = egui::CollapsingHeader::new(HEADING)
             .id_source("study_derivatives_section")
-            .default_open(false)
-            .show(ui, |ui| {
-                if r.with_results() == 0 || r.varied_parameters().is_empty() {
-                    ui.label(NO_SWEEP_TEXT);
-                    return;
+            .default_open(false);
+        let Some(header) =
+            view.collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
+        else {
+            return;
+        };
+        header.show(ui, |ui| {
+            if r.with_results() == 0 || r.varied_parameters().is_empty() {
+                ui.label(NO_SWEEP_TEXT);
+                return;
+            }
+            self.render_inputs(ui, r);
+            match &self.result {
+                None => {
+                    ui.label(NOT_COMPUTED_TEXT);
                 }
-                self.render_inputs(ui, r);
-                match &self.result {
-                    None => {
-                        ui.label(NOT_COMPUTED_TEXT);
-                    }
-                    Some(Err(e)) => {
-                        ui.colored_label(error, e.as_str());
-                    }
-                    Some(Ok((request, groups))) => {
-                        ui.label(format!(
-                            "Derivatives with respect to {} ({}); the stability and wind axes \
+                Some(Err(e)) => {
+                    ui.colored_label(error, e.as_str());
+                }
+                Some(Ok((request, groups))) => {
+                    ui.label(format!(
+                        "Derivatives with respect to {} ({}); the stability and wind axes \
                              are fixed at alpha0 = {} deg, beta0 = {} deg. Forces are positive \
                              along the axis named, moments follow the right-hand rule.",
-                            request.sweep,
-                            request
-                                .axes
-                                .iter()
-                                .map(|a| format!("{a:?}").to_lowercase())
-                                .collect::<Vec<_>>()
-                                .join(", "),
-                            request.alpha0_deg,
-                            request.beta0_deg
-                        ));
-                        if ui.button(EXPORT_LABEL).clicked() {
-                            self.export_request = true;
-                        }
-                        Self::render_groups(ui, groups);
+                        request.sweep,
+                        request
+                            .axes
+                            .iter()
+                            .map(|a| format!("{a:?}").to_lowercase())
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        request.alpha0_deg,
+                        request.beta0_deg
+                    ));
+                    if ui.button(EXPORT_LABEL).clicked() {
+                        self.export_request = true;
                     }
+                    Self::render_groups(ui, groups);
                 }
-            });
+            }
+        });
     }
 
     fn param_combo(ui: &mut Ui, id: &str, label: &str, value: &mut String, r: &StudyResults) {
@@ -385,7 +390,7 @@ mod tests {
         let draw = |panel: &mut DerivativePanel, r: &StudyResults| {
             let _ = ctx.run(egui::RawInput::default(), |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    panel.render(ui, r);
+                    panel.render(ui, r, &Default::default());
                 });
             });
         };

@@ -83,7 +83,7 @@ pub fn resolved_axes(poly_mesh: &PolyMesh) -> [bool; 3] {
             continue;
         };
         for &n in neighbours {
-            let Some(nc) = poly_mesh.cell_centers.get(n) else {
+            let Some(nc) = poly_mesh.cell_centers.get(n as usize) else {
                 continue;
             };
             if let Some(axis) = dominant_axis([nc[0] - c[0], nc[1] - c[1], nc[2] - c[2]]) {
@@ -115,6 +115,7 @@ fn gradient_with(
     let mut pos: [Option<(f64, f64)>; 3] = [None; 3];
     let mut neg: [Option<(f64, f64)>; 3] = [None; 3];
     for &n in neighbours {
+        let n = n as usize;
         let (Some(&neighbour_center), Some(neighbour_value)) =
             (poly_mesh.cell_centers.get(n), value_of(n))
         else {
@@ -310,21 +311,58 @@ pub fn compute_derived_fields(
             .collect())
     });
     let resolved = resolved_axes(poly_mesh);
-    let jacobians: Result<Vec<[[f64; 3]; 3]>, String> = u.clone().and_then(|u| {
-        (0..n)
-            .map(|cell| velocity_jacobian(cell, poly_mesh, resolved, &u))
-            .collect::<Result<_, _>>()
-            .map_err(|e| {
-                format!(
-                    "unavailable: the velocity gradient could not be formed ({e}). Re-mesh the \
-                     case on the Mesh tab, re-run it, then click Reload Results."
-                )
-            })
-    });
-    let vorticity = jacobians
-        .clone()
-        .map(|js| js.into_iter().map(vorticity_magnitude).collect());
-    let q_criterion = jacobians.map(|js| js.into_iter().map(q_criterion).collect());
+    // One pass over the cells: each velocity gradient gives its vorticity and its Q at once,
+    // so the gradients (72 bytes a cell) are never held for the whole mesh (PST-16). The cells
+    // are split over the cores; the first failing cell in cell order is the one reported.
+    let (vorticity, q_criterion) = match &u {
+        Err(e) => (Err(e.clone()), Err(e.clone())),
+        Ok(u) => {
+            let parts = std::thread::available_parallelism().map_or(1, usize::from);
+            let chunk = n.div_ceil(parts).max(1);
+            let results: Vec<_> = std::thread::scope(|scope| {
+                let handles: Vec<_> = (0..n)
+                    .step_by(chunk)
+                    .map(|start| {
+                        scope.spawn(move || {
+                            let end = (start + chunk).min(n);
+                            let mut vorticity = Vec::with_capacity(end - start);
+                            let mut q = Vec::with_capacity(end - start);
+                            for cell in start..end {
+                                let j = velocity_jacobian(cell, poly_mesh, resolved, u)?;
+                                vorticity.push(vorticity_magnitude(j));
+                                q.push(q_criterion(j));
+                            }
+                            Ok::<_, GradientError>((vorticity, q))
+                        })
+                    })
+                    .collect();
+                handles.into_iter().map(|h| h.join()).collect()
+            });
+            let mut vorticity = Vec::with_capacity(n);
+            let mut q = Vec::with_capacity(n);
+            let mut failed = None;
+            for part in results {
+                match part.unwrap_or_else(|p| std::panic::resume_unwind(p)) {
+                    Ok((v, qs)) => {
+                        vorticity.extend(v);
+                        q.extend(qs);
+                    }
+                    Err(e) => {
+                        failed = Some(format!(
+                            "unavailable: the velocity gradient could not be formed ({e}). \
+                             Re-mesh the case on the Mesh tab, re-run it, then click Reload \
+                             Results."
+                        ));
+                        break;
+                    }
+                }
+            }
+            match failed {
+                Some(message) => (Err(message.clone()), Err(message)),
+                None => (Ok(vorticity), Ok(q)),
+            }
+        }
+    };
     let mach = u.clone().and_then(|u| mach_numbers(&u, fields, n, gas));
     let wall = u.and_then(|u| {
         let nu = nu.ok_or_else(|| NU_UNAVAILABLE.to_string())?;
@@ -610,6 +648,7 @@ pub fn wall_shear_and_y_plus(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::compact_mesh::CellAdjacency;
 
     /// PST-06: Mach number on the 10-cell fixture equals the hand calculation within 0.1 %.
     #[test]
@@ -707,7 +746,7 @@ mod tests {
         }
         let poly_mesh = PolyMesh {
             cell_centers: cell_centers.clone(),
-            cell_neighbours,
+            cell_neighbours: CellAdjacency::from_lists(&cell_neighbours),
             wall_faces: Default::default(),
             ..Default::default()
         };
@@ -764,10 +803,12 @@ mod tests {
     fn test_gradient_is_an_error_not_zero_when_a_resolved_axis_has_no_neighbour() {
         let (mut poly_mesh, velocities) = rotation_grid_fixture(1.0);
         // Cell 0 loses both its neighbours: x and y are still resolved elsewhere in the mesh.
-        for list in poly_mesh.cell_neighbours.iter_mut() {
+        let mut lists = poly_mesh.cell_neighbours.to_lists();
+        for list in lists.iter_mut() {
             list.retain(|&n| n != 0);
         }
-        poly_mesh.cell_neighbours[0].clear();
+        lists[0].clear();
+        poly_mesh.cell_neighbours = CellAdjacency::from_lists(&lists);
         let resolved = resolved_axes(&poly_mesh);
         assert_eq!(
             velocity_jacobian(0, &poly_mesh, resolved, &velocities),
@@ -775,7 +816,9 @@ mod tests {
         );
 
         let (mut poly_mesh, velocities) = rotation_grid_fixture(1.0);
-        poly_mesh.cell_neighbours[0].push(99);
+        let mut lists = poly_mesh.cell_neighbours.to_lists();
+        lists[0].push(99);
+        poly_mesh.cell_neighbours = CellAdjacency::from_lists(&lists);
         assert_eq!(
             velocity_jacobian(0, &poly_mesh, [true, true, false], &velocities),
             Err(GradientError::NeighbourOutOfRange {

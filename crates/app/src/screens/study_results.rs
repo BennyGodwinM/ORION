@@ -84,6 +84,8 @@ pub enum ResultsState {
 
 #[derive(Default)]
 pub struct StudyResultsView {
+    /// UIX-37: the Study panel's search and advanced toggle (set by the screen each frame).
+    pub options: crate::option_panel::PanelView,
     pub state: ResultsState,
     /// The study folder last read.
     dir: Option<PathBuf>,
@@ -505,10 +507,15 @@ impl StudyResultsView {
 
     /// Draws the section; `dir` is the study folder (a press of Refresh reads it again).
     pub fn render(&mut self, ui: &mut Ui, dir: &Path) {
-        egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
+        let header = egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
             .id_source("study_results_section")
-            .default_open(true)
-            .show(ui, |ui| self.render_body(ui, dir));
+            .default_open(true);
+        if let Some(header) =
+            self.options
+                .collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
+        {
+            header.show(ui, |ui| self.render_body(ui, dir));
+        }
     }
 
     fn render_body(&mut self, ui: &mut Ui, dir: &Path) {
@@ -930,12 +937,13 @@ impl StudyResultsView {
                 r.cases.len() - TABLE_CAP
             ));
         }
-        self.derivatives.render(ui, r);
+        self.derivatives.render(ui, r, &self.options);
         let measured = match &self.measured {
             Some(Ok(t)) => Some(t.clone()),
             _ => None,
         };
-        self.validation.render(ui, r, measured.as_ref());
+        self.validation
+            .render(ui, r, measured.as_ref(), &self.options);
     }
 
     /// MIL-08: writes the derivatives to `path` (the reference values come from the first case

@@ -63,8 +63,35 @@ fn qualification_kit(args: &[String]) -> ! {
     std::process::exit(if problems.is_empty() { 0 } else { 1 });
 }
 
+/// `install-size <folder>` (UIX-38): measures an installed ORION folder. The report goes to
+/// stdout; exit 0 when the wiki, hover summaries, icons and fonts take at most 60 MB and the
+/// whole folder is under 300 MB, 1 when it is over, 2 for a missing or unreadable folder.
+fn install_size(args: &[String]) -> ! {
+    let [dir] = args else {
+        eprintln!("Error: give the installed folder. Use: spec-check install-size <folder>");
+        std::process::exit(2);
+    };
+    match spec_check::install_size::measure(std::path::Path::new(dir)) {
+        Ok(report) => {
+            print!("{}", report.render());
+            let problems = report.problems();
+            for p in &problems {
+                eprintln!("Error: {p}");
+            }
+            std::process::exit(if problems.is_empty() { 0 } else { 1 });
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            std::process::exit(2);
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("install-size") {
+        install_size(&args[1..]);
+    }
     if args.first().map(String::as_str) == Some("qualification-kit") {
         qualification_kit(&args[1..]);
     }

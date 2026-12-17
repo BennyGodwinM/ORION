@@ -200,6 +200,8 @@ type Preview = Result<Vec<StudyCase>, String>;
 
 #[derive(Default)]
 pub struct StudyMatrixEditor {
+    /// UIX-37: the Study panel's search and advanced toggle (set by the screen each frame).
+    pub options: crate::option_panel::PanelView,
     /// The project's study matrix (saved with it); `None` until a row is added.
     pub matrix: Option<StudyMatrix>,
     pub kind: MatrixKind,
@@ -417,10 +419,15 @@ impl StudyMatrixEditor {
     }
 
     pub fn render(&mut self, ui: &mut Ui, set: &ParameterSet) {
-        egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
+        let header = egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
             .id_source("study_matrix_section")
-            .default_open(true)
-            .show(ui, |ui| self.render_body(ui, set));
+            .default_open(true);
+        if let Some(header) =
+            self.options
+                .collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
+        {
+            header.show(ui, |ui| self.render_body(ui, set));
+        }
     }
 
     fn render_body(&mut self, ui: &mut Ui, set: &ParameterSet) {
@@ -449,7 +456,7 @@ impl StudyMatrixEditor {
             ui.label(EMPTY_TEXT);
         }
         if self.kind == MatrixKind::Explicit {
-            if let Some((rows, labels)) = self.envelope.render(ui, set) {
+            if let Some((rows, labels)) = self.envelope.render(ui, set, &self.options) {
                 self.set_envelope_cases(&rows, labels);
             }
             self.render_case_rows(ui, error);
