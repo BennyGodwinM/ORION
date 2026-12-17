@@ -20,6 +20,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   iterations: 1.4 ms to build a frame, 6.4 ms with egui's tessellation (5 ms of it the plot
   lines), so a flat 100 ms repaint would have been 6.4 percent; at the new pace it is 3.3 percent
   (191 ms). A real 1-hour run with a profiler on the reference machine is still to be done.
+- MSH-15 (Passing) on real OpenFOAM v2406: the Sod shock tube (400 cells, `rhoCentralFoam`, 0.007 s) run
+  with the `dynamicMeshDict` that `meshing::adaptive` writes (driver field `p` refined between
+  1.5e4 and 2.5e4 Pa, the middle of the shock's rise, two levels, limit 100,000 cells). The mesh
+  grows from 400 to 10,396 cells and never passes the limit, and the shock's 10 to 90 percent
+  density rise is 0.05 m against 0.20 m on the fixed mesh (75 percent thinner, criterion 50
+  percent). `meshing/tests/real_shock_refinement.rs`. Finding: a gradient driver cannot be made
+  with function objects in `controlDict` (`grad(p)` then `mag`): `dynamicRefineFvMesh` looks the
+  field up at the first time step, before the function objects have run, and OpenFOAM stops
+  with "failed lookup of magGradP". The driver field must already exist in the solver, such as
+  `p`, `T` or `rho`, so a value range of it marks the shock.
 - UIX-06 and BAS-13 (In progress): a scripted hover test (`gui/tests/tooltip_audit.rs`) lists every
   control egui drew, moves the pointer onto each, waits past the tooltip delay and fails the build
   for any that shows no tooltip (or that the pointer cannot reach on a main screen). It covers the
