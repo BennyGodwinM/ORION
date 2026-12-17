@@ -1612,6 +1612,7 @@ impl RunMonitoring {
             ui.radio_value(&mut self.probe_field, ProbeField::Pressure, "p");
             ui.radio_value(&mut self.probe_field, ProbeField::Velocity, "U (magnitude)");
         });
+        let current = points.clone();
         match self.probe_history() {
             Ok(history) => {
                 egui_plot::Plot::new("probe_plot")
@@ -1623,6 +1624,13 @@ impl RunMonitoring {
                     })
                     .show(ui, |plot_ui| {
                         for (i, series) in history.probes.iter().enumerate() {
+                            // A probe added mid-run has no location in the file: use the
+                            // controlDict's point of that number.
+                            let location = if series.location[0].is_finite() {
+                                series.location
+                            } else {
+                                current.get(i).copied().unwrap_or(series.location)
+                            };
                             let Some(values) = history.signal(i, None) else {
                                 continue;
                             };
@@ -1630,7 +1638,7 @@ impl RunMonitoring {
                                 .times
                                 .iter()
                                 .zip(values)
-                                .filter(|(_, v)| v.abs() < 1e30)
+                                .filter(|(_, v)| v.is_finite() && v.abs() < 1e30)
                                 .map(|(t, v)| [*t, v])
                                 .collect();
                             let points = crate::screens::plot_series::decimate(
@@ -1641,7 +1649,7 @@ impl RunMonitoring {
                                 egui_plot::Line::new(egui_plot::PlotPoints::from(points)).name(
                                     format!(
                                         "Probe {i} ({} {} {})",
-                                        series.location[0], series.location[1], series.location[2]
+                                        location[0], location[1], location[2]
                                     ),
                                 ),
                             );
