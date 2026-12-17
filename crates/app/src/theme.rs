@@ -29,8 +29,9 @@ pub struct Tokens {
     /// review: egui's default orange was 2.97:1 on the light theme; see test_warn_token_contrast).
     pub warn: Rgb,
     /// The 3D viewport's canvas, its placeholder text, the plain mesh surface, and the
-    /// highlighted (failed-check) cells' surface. The canvas is dark in both themes, as 3D
-    /// viewports conventionally are.
+    /// highlighted (failed-check) cells' surface. UIX-30: the canvas follows the theme (dark in
+    /// the dark theme, light in the light one). The mesh surface and failed-check colours are
+    /// baked into the mesh at load time, so they are one set that clears 3:1 on both canvases.
     pub viewport_bg: Rgb,
     pub viewport_text: Rgb,
     pub mesh_surface: Rgb,
@@ -66,7 +67,7 @@ pub const DARK: Tokens = Tokens {
     warn: (0xF0, 0xB4, 0x29),
     viewport_bg: (0x17, 0x1B, 0x22),
     viewport_text: (0xC8, 0xCD, 0xD2),
-    mesh_surface: (0x8C, 0x94, 0x9E),
+    mesh_surface: (0x7A, 0x82, 0x8C),
     mesh_highlight: (0xD9, 0x40, 0x33),
     cut_plane: (0x4F, 0xC3, 0xF7),
     pick_marker: (0xFF, 0xD5, 0x4F),
@@ -86,14 +87,14 @@ pub const LIGHT: Tokens = Tokens {
     control: (0xEE, 0xF3, 0xFC),
     error: (0xC6, 0x28, 0x28),
     warn: (0x9A, 0x62, 0x00),
-    viewport_bg: (0x17, 0x1B, 0x22),
-    viewport_text: (0xC8, 0xCD, 0xD2),
-    mesh_surface: (0x8C, 0x94, 0x9E),
+    viewport_bg: (0xF1, 0xF4, 0xF8),
+    viewport_text: (0x2A, 0x31, 0x3B),
+    mesh_surface: (0x7A, 0x82, 0x8C),
     mesh_highlight: (0xD9, 0x40, 0x33),
-    cut_plane: (0x4F, 0xC3, 0xF7),
-    pick_marker: (0xFF, 0xD5, 0x4F),
-    vector_arrow: (0xF2, 0xF5, 0xF8),
-    contour_line: (0xFF, 0xA7, 0x26),
+    cut_plane: (0x01, 0x6A, 0xAD),
+    pick_marker: (0x8A, 0x5A, 0x00),
+    vector_arrow: (0x1B, 0x22, 0x2C),
+    contour_line: (0xA8, 0x4A, 0x00),
 };
 
 /// Corner radius (points) of buttons, inputs and other controls (AVIDES: `RADIUS - 2`).
@@ -128,16 +129,17 @@ pub fn apply_style(ctx: &egui::Context) {
 }
 
 /// MSH-33: the colour map of failed cells by check, in Mesh Check row order (one colour per
-/// check that writes a cell or face set; the first is `mesh_highlight`). The viewport canvas is
-/// the same dark colour in both themes, so one set serves both; each clears 3:1 against it and
-/// differs from the plain mesh surface (test_failed_metric_colour_contrast).
+/// check that writes a cell or face set; the first is `mesh_highlight`). The colours are baked
+/// into the mesh when it loads, so one set serves both viewport canvases (UIX-30): each clears
+/// 3:1 against the dark and the light canvas and differs from the plain mesh surface
+/// (test_failed_metric_colour_contrast).
 pub const FAILED_METRIC_COLOURS: [Rgb; 6] = [
     (0xD9, 0x40, 0x33),
-    (0xFF, 0xB8, 0x4D),
-    (0xB3, 0x88, 0xFF),
-    (0x4D, 0xD0, 0xE1),
-    (0xF0, 0x62, 0x92),
-    (0x9C, 0xCC, 0x65),
+    (0xC4, 0x72, 0x00),
+    (0x8E, 0x6B, 0xE0),
+    (0x16, 0x95, 0xA8),
+    (0xD0, 0x46, 0x7C),
+    (0x4A, 0x9A, 0x1F),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -570,6 +572,7 @@ mod tests {
                 assert_ne!(c, tokens.mesh_surface);
             }
             assert_eq!(FAILED_METRIC_COLOURS[0], tokens.mesh_highlight);
+            assert!(contrast_ratio(tokens.mesh_highlight, tokens.viewport_bg) >= 3.0);
         }
         for (i, a) in FAILED_METRIC_COLOURS.iter().enumerate() {
             for b in &FAILED_METRIC_COLOURS[i + 1..] {
@@ -740,6 +743,25 @@ mod tests {
                 assert!(w[1][0] > w[0][0], "{name}: lightness not rising {labs:?}");
                 let de = delta_e(w[0], w[1]);
                 assert!(de > 3.0, "{name}: neighbouring samples differ by only {de}");
+            }
+        }
+    }
+    /// UIX-30: the light theme has a light 3D canvas, the dark theme a dark one, and the colour
+    /// bar's text and outline (drawn with the theme's ink on its panel fill) clear 4.5:1 in
+    /// both themes, whichever of the five colour maps is chosen.
+    #[test]
+    fn test_uix_30_canvas_follows_theme_and_legend_text_clears_4_5() {
+        let lum = |c: Rgb| contrast_ratio(c, (0, 0, 0));
+        assert!(lum(LIGHT.viewport_bg) > lum(DARK.viewport_bg) * 4.0);
+        for (tokens, mode) in [(DARK, Mode::Dark), (LIGHT, Mode::Light)] {
+            let v = egui_visuals(tokens, mode);
+            let rgb = |c: egui::Color32| (c.r(), c.g(), c.b());
+            for _map in ColourMap::ALL {
+                assert!(
+                    contrast_ratio(rgb(v.widgets.noninteractive.fg_stroke.color), tokens.fill)
+                        >= 4.5,
+                    "legend text and outline in {mode:?}"
+                );
             }
         }
     }

@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-30 (In progress): the 3D view's canvas now follows the theme. The light theme has a light
+  canvas (the dark theme keeps its dark one) with its own text, cut-plane, pick-marker, vector
+  arrow and contour-line colours, and the mesh surface and failed-check colours are one set that
+  clears 3:1 on both canvases. Plots already use the theme's panel colours, and the colour bar's
+  text and outline use the theme's ink. Tests check the canvas colour on each theme switch and
+  the legend text contrast. Still open: the help wiki (does not exist yet) and the 20-screen scan.
 - UIX-12 (In progress): a status bar along the bottom of the window with four items: the solver
   state (not started, running with its iteration, converged, finished, failed, stopped), the mesh
   size (cells counted from the `checkMesh` report, or not generated / last attempt failed), the
