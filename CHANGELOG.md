@@ -41,6 +41,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   airfoil study test below.
 
 ### Added
+- UIX-34 (Model Tree): the study, each study case, the run queue, each queued case, and each
+  probe have right-click menus (Add to run queue, Export study results…, Cancel, Remove probe,
+  and the Open tab commands). With the 9 earlier tree objects and the 7 objects of the 3D view
+  that makes 21 object types with a menu.
 - PHY-31: the run queue on Run & Monitoring runs several cases at once. A "Cases at once" field
   (1 to 64, default 1; a bad value is refused next to the field with the fix) sets how many
   cases run together, one core each; the rest wait for a free slot, a case that fails does not
