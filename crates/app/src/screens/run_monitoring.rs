@@ -5,6 +5,10 @@
 //! TOR-04-alxx3vv / TOR-04-J9U9MFT / TOR-04-TOXhzlQ / TOR-04-g5MAzhl / TOR-04-62vW5Nx /
 //! TOR-04-5XAwmFI.
 
+use crate::screens::plot_export::{
+    PlotFormat, PlotKind, EXPORT_COEFFS_CSV_LABEL, EXPORT_COEFFS_IMAGE_LABEL,
+    EXPORT_RESIDUALS_CSV_LABEL, EXPORT_RESIDUALS_IMAGE_LABEL,
+};
 use crate::widgets::core_count::CoreCountField;
 use crate::widgets::error_banner::ErrorBanner;
 use crate::widgets::skippable::add_enabled_skippable;
@@ -17,7 +21,7 @@ use run_control::session::{RunEvent, RunFailure, RunSession, RunStatus};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use wsl2_bridge::{Backend, BackendError, OpenFoamInstallation};
 
 /// UX Baseline "Progress feedback": the Loading state (WSL start, `decomposePar`, the first
@@ -573,6 +577,8 @@ pub struct RunMonitoring {
     /// MON-09: the residual plot's series, appended to as samples arrive and drawn decimated,
     /// instead of rebuilt from every sample each frame.
     residual_series: std::cell::RefCell<crate::screens::plot_series::ResidualSeries>,
+    /// MON-12: the plot export buttons' request, plot areas and result.
+    pub plot_export: crate::screens::plot_export::PlotExporter,
     /// REL-11: the current run's solver process is in the Run History.
     recorded_process: bool,
     /// RUN-09: the restart option, the time picked for `Selected`, and whether results written
@@ -658,6 +664,7 @@ impl Default for RunMonitoring {
             value_criteria: Default::default(),
             case_targets: Default::default(),
             residual_series: Default::default(),
+            plot_export: Default::default(),
             recorded_process: false,
             restart_choice: RestartChoice::Latest,
             restart_time: String::new(),
@@ -1384,6 +1391,54 @@ impl RunMonitoring {
             .and_then(|s| s.final_write_note.clone())
         {
             ui.colored_label(ui.visuals().warn_fg_color, note);
+        }
+    }
+
+    /// MON-12: the CSV and image export buttons under a plot. A click only records the request;
+    /// the window asks where to save it (`take_plot_export`).
+    fn render_plot_export_buttons(&mut self, ui: &mut egui::Ui, kind: PlotKind) {
+        let (csv_label, image_label) = match kind {
+            PlotKind::Residuals => (EXPORT_RESIDUALS_CSV_LABEL, EXPORT_RESIDUALS_IMAGE_LABEL),
+            PlotKind::ForceCoefficients => (EXPORT_COEFFS_CSV_LABEL, EXPORT_COEFFS_IMAGE_LABEL),
+        };
+        ui.horizontal(|ui| {
+            if ui.button(csv_label).clicked() {
+                self.plot_export.request = Some((kind, PlotFormat::Csv));
+            }
+            if ui.button(image_label).clicked() {
+                self.plot_export.request = Some((kind, PlotFormat::Image));
+            }
+        });
+    }
+
+    /// MON-12: the CSV text of `kind`'s plot (every stored point) and its row count.
+    pub fn plot_csv(&self, kind: PlotKind) -> (String, usize) {
+        match kind {
+            PlotKind::Residuals => {
+                let fields = self.plotted_residual_fields();
+                crate::screens::plot_export::residuals_csv(&self.residual_series.borrow(), &fields)
+            }
+            PlotKind::ForceCoefficients => {
+                crate::screens::plot_export::force_coeffs_csv(self.force_coeff_samples())
+            }
+        }
+    }
+
+    /// MON-12: finishes an export button's request once `path` is chosen.
+    pub fn export_plot_to(
+        &mut self,
+        ctx: &egui::Context,
+        kind: PlotKind,
+        format: PlotFormat,
+        path: std::path::PathBuf,
+        now: Instant,
+    ) {
+        match format {
+            PlotFormat::Csv => {
+                let (text, rows) = self.plot_csv(kind);
+                self.plot_export.write_csv(kind, &path, &text, rows);
+            }
+            PlotFormat::Image => self.plot_export.begin_image(ctx, kind, path, now),
         }
     }
 
@@ -2398,7 +2453,7 @@ impl RunMonitoring {
         if reset_residuals {
             residual_plot = residual_plot.reset();
         }
-        residual_plot
+        let residual_response = residual_plot
             .height(220.0)
             .y_axis_label("Residual (log scale)")
             .x_axis_label("Iteration")
@@ -2426,6 +2481,9 @@ impl RunMonitoring {
                 }
             });
         drop(series);
+        self.plot_export
+            .record_rect(PlotKind::Residuals, residual_response.response.rect);
+        self.render_plot_export_buttons(ui, PlotKind::Residuals);
 
         let force_coeffs = self.force_coeff_samples();
         ui.label("Force coefficients");
@@ -2454,7 +2512,7 @@ impl RunMonitoring {
         if reset_coeffs {
             coeffs_plot = coeffs_plot.reset();
         }
-        coeffs_plot
+        let coeffs_response = coeffs_plot
             .height(220.0)
             .y_axis_label("Coefficient")
             .x_axis_label("Iteration")
@@ -2490,6 +2548,15 @@ impl RunMonitoring {
                     plot_ui.line(egui_plot::Line::new(points).name(label));
                 }
             });
+        self.plot_export
+            .record_rect(PlotKind::ForceCoefficients, coeffs_response.response.rect);
+        self.render_plot_export_buttons(ui, PlotKind::ForceCoefficients);
+        if let Some(note) = self.plot_export.note.clone() {
+            match note {
+                Ok(text) => ui.label(text),
+                Err(text) => ui.colored_label(ui.visuals().error_fg_color, text),
+            };
+        }
 
         // RUN-17: the solver log as written in the case folder, with search and filter.
         ui.separator();

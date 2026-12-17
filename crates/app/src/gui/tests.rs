@@ -2895,6 +2895,75 @@ fn test_mon_22_monitoring_view_lists_run_warnings() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// MON-12: "Export residuals (CSV)…" writes every plotted point (one row per iteration) and
+/// "Export residual plot (PNG)…" crops the renderer's screenshot to the plot's area.
+#[test]
+fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
+    use crate::screens::plot_export::{EXPORT_RESIDUALS_CSV_LABEL, EXPORT_RESIDUALS_IMAGE_LABEL};
+    let (dir, _, _, mut app, ctx) = s04_app("s04-mon12");
+    let batches: Vec<Vec<String>> = (1..=40)
+        .map(|i| iteration_lines(i, 1.0 / f64::from(i), 0.5 / f64::from(i)))
+        .collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let mut output = frames_until_visible(&ctx, &mut app, &[EXPORT_RESIDUALS_CSV_LABEL]);
+    for _ in 0..60 {
+        if app.run_monitoring.samples().len() >= 39 {
+            break;
+        }
+        output = frame(&ctx, &mut app, vec![]);
+    }
+    let points = app.run_monitoring.samples().len();
+    assert!(points >= 39, "{points}");
+
+    // CSV: a header and one row per iteration, with Ux, Uy and p.
+    let csv_path = dir.join("residuals.csv");
+    let p = csv_path.clone();
+    app.line_csv_dialog = Box::new(move |_| Some(p.clone()));
+    press_and_release(&ctx, &mut app, &output, EXPORT_RESIDUALS_CSV_LABEL);
+    frame(&ctx, &mut app, vec![]);
+    let text = std::fs::read_to_string(&csv_path).expect("the CSV was written");
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[0], "iteration,Ux,Uy,p");
+    assert_eq!(
+        lines.len() - 1,
+        app.run_monitoring
+            .plot_csv(crate::screens::plot_export::PlotKind::Residuals)
+            .1
+    );
+    assert!(lines.len() - 1 >= 39, "{}", lines.len());
+    assert!(lines[1].starts_with("1,1e0,1e0,5e-1"), "{}", lines[1]);
+
+    // PNG: cropped to the residual plot.
+    let png_path = dir.join("residuals.png");
+    let p = png_path.clone();
+    app.image_save_dialog = Box::new(move |_| Some(p.clone()));
+    let output = frame(&ctx, &mut app, vec![]);
+    press_and_release(&ctx, &mut app, &output, EXPORT_RESIDUALS_IMAGE_LABEL);
+    let shot = std::sync::Arc::new(egui::ColorImage::new(
+        [TALL_WINDOW.x as usize * 2, TALL_WINDOW.y as usize * 2],
+        egui::Color32::from_rgb(10, 20, 30),
+    ));
+    frame_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        vec![egui::Event::Screenshot {
+            viewport_id: egui::ViewportId::ROOT,
+            image: shot,
+        }],
+    );
+    let bytes = std::fs::read(&png_path).expect("the PNG was written");
+    let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    let reader = decoder.read_info().unwrap();
+    assert!(reader.info().width > 100 && reader.info().height > 100);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Item 1: the active run keeps being polled while another tab is showing.
 #[test]
 fn test_active_run_is_polled_while_another_tab_shows() {
