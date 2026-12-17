@@ -66,6 +66,10 @@
     "Multiphase",
     "Particles"
   ],
+  "Rotation": [
+    "RadPerSecond",
+    "Rpm"
+  ],
   "StudyMatrix": [
     "Explicit",
     "FullFactorial",

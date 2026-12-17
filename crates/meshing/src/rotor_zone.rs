@@ -10,7 +10,7 @@
 use std::path::Path;
 
 /// The rotation rate as the user gives it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Rotation {
     Rpm(f64),
     RadPerSecond(f64),
@@ -27,7 +27,7 @@ impl Rotation {
 }
 
 /// A rotating cylinder of cells.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RotorZone {
     /// The cell zone's name (an OpenFOAM word: a letter, then letters, digits and `_`).
     pub name: String,

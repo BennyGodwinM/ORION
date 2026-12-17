@@ -221,6 +221,10 @@ pub struct MeshSettings {
     /// default, which is also what an older project loads as).
     #[serde(default)]
     pub polyhedral: bool,
+    /// MSH-26 / MSH-27: the rotating (MRF) zone; `None` is no rotor, which is also what an
+    /// older project loads as.
+    #[serde(default)]
+    pub rotor_zone: Option<crate::rotor_zone::RotorZone>,
     /// Project files written before issue #55 held one level pair for every surface. Read so
     /// the Mesh Workspace can carry those user-set levels over to each patch
     /// (`MeshSettings::legacy_levels`); never written again.
@@ -778,6 +782,10 @@ pub fn write_case(
     settings
         .validate()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
+    if let Some(zone) = &settings.rotor_zone {
+        zone.validate()
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
+    }
     // Epic hjPfSiw review: the cell-limit refusal holds on every route that writes a case.
     check_shell_cell_limit(mesh, domain, settings)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
@@ -918,6 +926,19 @@ pub fn write_case(
             )
             .map_err(|e| std::io::Error::other(format!("{e:?}")))?;
         }
+    }
+
+    // MSH-26 / MSH-27: the rotor's lengths are in the project's unit; the case is in metres.
+    if let Some(zone) = &settings.rotor_zone {
+        let mut metres = zone.clone();
+        // Rounded to a nanometre so a conversion's rounding noise is not written.
+        let to_m = |v: f64| (unit.to_metres(v) * 1e9).round() / 1e9;
+        metres.origin = zone.origin.map(to_m);
+        metres.radius = to_m(zone.radius);
+        metres.extent = to_m(zone.extent);
+        metres
+            .write_files(case_dir)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
     }
 
     Ok(())
@@ -1803,6 +1824,64 @@ mod tests {
 
         assert!(dir.join("constant/triSurface/geometry.stl").exists());
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MSH-26 / MSH-27: a rotor zone in the settings writes `system/topoSetDict` and
+    /// `constant/MRFProperties`, with the lengths converted from the project's unit (millimetres
+    /// here) to metres.
+    #[test]
+    fn test_msh_26_write_case_writes_the_rotor_files_in_metres() {
+        let dir =
+            std::env::temp_dir().join(format!("orion-case-writer-rotor-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mesh = test_mesh();
+        let domain = DomainBox {
+            upstream_chords: 10.0,
+            downstream_chords: 20.0,
+        };
+        let patches = PatchSet::default();
+        let mut settings = settings_for(&mesh, &patches);
+        settings.rotor_zone = Some(crate::rotor_zone::RotorZone {
+            name: "rotor".into(),
+            origin: [100.0, 0.0, 500.0],
+            axis: [0.0, 0.0, 1.0],
+            radius: 300.0,
+            extent: 400.0,
+            rotation: crate::rotor_zone::Rotation::Rpm(60.0),
+            non_rotating_patches: Vec::new(),
+        });
+        write_case(
+            &dir,
+            &mesh,
+            LengthUnit::Millimetre,
+            &domain,
+            &[],
+            &patches,
+            [-5.0, 0.5, 0.0],
+            &settings,
+        )
+        .expect("write_case");
+        let topo = std::fs::read_to_string(dir.join("system/topoSetDict")).unwrap();
+        assert!(topo.contains("p1      (0.1 0 0.3);"), "{topo}");
+        assert!(topo.contains("radius  0.3;"), "{topo}");
+        let mrf = std::fs::read_to_string(dir.join("constant/MRFProperties")).unwrap();
+        assert!(mrf.contains("origin      (0.1 0 0.5);"), "{mrf}");
+        assert!(mrf.contains("omega       6.283185307179585;"), "{mrf}");
+        // A bad zone is refused before anything is written.
+        settings.rotor_zone.as_mut().unwrap().radius = 0.0;
+        let err = write_case(
+            &dir,
+            &mesh,
+            LengthUnit::Millimetre,
+            &domain,
+            &[],
+            &patches,
+            [-5.0, 0.5, 0.0],
+            &settings,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("radius"), "{err}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
