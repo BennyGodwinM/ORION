@@ -42,6 +42,12 @@ pub struct ResidualAccumulator {
     unreadable_time: Option<String>,
     /// Whether any `Time = …` line was read.
     read_any_time: bool,
+    /// MON-02: a transient run's fractional times (`Time = 0.005`) are numbered as steps 1, 2,
+    /// 3 … in the order they appear, once the first fractional time has been seen; before that
+    /// (and for a steady run) the whole-number time is the iteration.
+    step_numbering: bool,
+    /// The last iteration number given (the step count once `step_numbering` is on).
+    last_iteration: u32,
 }
 
 impl ResidualAccumulator {
@@ -52,7 +58,7 @@ impl ResidualAccumulator {
     pub fn feed(&mut self, lines: &[String]) -> Vec<ResidualSample> {
         let mut finished = Vec::new();
         for line in lines {
-            if let Some(iteration) = parse_time_line(line) {
+            if let Some(iteration) = self.iteration_of(line) {
                 if let Some(sample) = self.finalize() {
                     finished.push(sample);
                 }
@@ -82,6 +88,23 @@ impl ResidualAccumulator {
             }
         }
         finished
+    }
+
+    /// The iteration a `Time = …` line stands for: a whole number is itself (a steady run);
+    /// a fractional time (a transient run) starts, and from then on keeps, a count of the time
+    /// steps, so no step's residuals are dropped (MON-02) and the numbers only ever rise.
+    fn iteration_of(&mut self, line: &str) -> Option<u32> {
+        let iteration = match parse_time_line(line) {
+            Some(whole) if !self.step_numbering => whole,
+            Some(_) => self.last_iteration.saturating_add(1),
+            None if is_fractional_time(line) => {
+                self.step_numbering = true;
+                self.last_iteration.saturating_add(1)
+            }
+            None => return None,
+        };
+        self.last_iteration = iteration;
+        Some(iteration)
     }
 
     /// Epic 5VCJdAl review (no silent fallback): when the solver prints `Time = …` lines but
@@ -128,6 +151,18 @@ fn parse_time_line(line: &str) -> Option<u32> {
     let rest = line.trim().strip_prefix("Time = ")?.trim();
     let number = rest.strip_suffix('s').unwrap_or(rest);
     number.trim().parse().ok()
+}
+
+/// `Time = 0.005` or `Time = 1.5e-05s`: a non-negative finite time that is not a whole number.
+fn is_fractional_time(line: &str) -> bool {
+    let Some(rest) = line.trim().strip_prefix("Time = ") else {
+        return false;
+    };
+    let number = rest.trim();
+    let number = number.strip_suffix('s').unwrap_or(number).trim();
+    number
+        .parse::<f64>()
+        .is_ok_and(|t| t.is_finite() && t >= 0.0)
 }
 
 /// Matches `"<solver>:  Solving for <field>, Initial residual = X, Final residual = Y, ..."` and
@@ -275,7 +310,7 @@ mod tests {
     /// reported. A run whose time lines do parse reports nothing.
     #[test]
     fn test_unreadable_time_lines_are_reported_not_ignored() {
-        for (time, value) in [("Time = 12 CAD", "12 CAD"), ("Time = 0.5s", "0.5s")] {
+        for (time, value) in [("Time = 12 CAD", "12 CAD"), ("Time = abc", "abc")] {
             let mut acc = ResidualAccumulator::default();
             let lines: Vec<String> = [
                 time,
@@ -321,6 +356,35 @@ mod tests {
             None,
             "not an iteration number"
         );
+    }
+
+    /// MON-02: a transient run's fractional times give one sample per time step, numbered
+    /// 1, 2, 3 …, with whole-number times in between (deltaT 0.5: 0.5, 1, 1.5) counted too; a
+    /// steady run's whole numbers stay the iteration.
+    #[test]
+    fn test_mon_02_fractional_times_are_numbered_as_steps() {
+        let step = |time: &str| {
+            format!(
+                "Time = {time}\nsmoothSolver:  Solving for Ux, Initial residual = 0.5, Final residual = 0.1, No Iterations 3\nExecutionTime = 0.1 s  ClockTime = 0 s"
+            )
+        };
+        let run = |times: &[&str]| {
+            let mut acc = ResidualAccumulator::default();
+            let text: Vec<String> = times
+                .iter()
+                .flat_map(|t| step(t).lines().map(str::to_string).collect::<Vec<_>>())
+                .collect();
+            let mut samples = acc.feed(&text);
+            samples.extend(acc.finish());
+            assert_eq!(acc.unreadable_time_format(), None);
+            samples.iter().map(|s| s.iteration).collect::<Vec<_>>()
+        };
+        assert_eq!(run(&["0.005", "0.01", "0.015", "0.02"]), vec![1, 2, 3, 4]);
+        assert_eq!(run(&["0.5s", "1s", "1.5s", "2s"]), vec![1, 2, 3, 4]);
+        assert_eq!(run(&["1", "2", "3"]), vec![1, 2, 3]);
+        assert_eq!(run(&["2", "4", "6"]), vec![2, 4, 6]);
+        // The step later shortens: the numbers keep rising.
+        assert_eq!(run(&["1", "2", "2.5", "3"]), vec![1, 2, 3, 4]);
     }
 
     /// MON-04: each sample carries the Final residual of the same (first) solve as the Initial
