@@ -11,6 +11,7 @@ pub mod guidance;
 pub mod layer_coverage;
 pub mod patch_faces;
 pub mod poly_topology;
+pub mod preview;
 pub mod quality_parser;
 pub mod quality_stats;
 pub mod refinement_shells;
