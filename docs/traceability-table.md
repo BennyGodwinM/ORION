@@ -195,8 +195,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                 | Status      |
 |--------|-----|-----|------|--------------------------------|-------------|
-| MSH-26 | P0  | 5   | S    | Rotor cell zone, cylinder      | Not started |
-| MSH-27 | P0  | 5   | G+S  | Fan tutorial, MRFProperties    | Not started |
+| MSH-26 | P0  | 5   | S    | Rotor cell zone, cylinder      | In progress |
+| MSH-27 | P0  | 5   | G+S  | Fan tutorial, MRFProperties    | In progress |
 | MSH-28 | P1  | 5   | V    | Rotating cylinder, AMI weights | Not started |
 | MSH-29 | P1  | 5   | S    | Two counter-rotating zones     | Not started |
 | MSH-30 | P1  | 5   | G    | Blade surface preset           | Not started |
