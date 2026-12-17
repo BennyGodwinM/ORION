@@ -128,6 +128,22 @@ and 0.000 percent (Re 50000) of the peak velocity against the 1 percent limit; t
 parabola within 0.16 percent of the centreline velocity and the turbulent centreline is 1.17 times the
 mean. With a uniform inlet the same 1 m pipes are still developing at the exit (peak 1.77 times the mean for laminar flow, against the developed 2). `exit_profile_difference` reads the inlet and exit profiles of a solved case.
 
+## A passive scalar (ADV-35)
+
+`orion pipe-case ... --tracer-core F` also adds a passive scalar `tracer`
+(`case_writer::passive_scalar`): `0/tracer` is 1 on the inner fraction F of the inlet radius and 0
+outside it, `fvSchemes` gets `div(phi,tracer) bounded Gauss upwind`, `fvSolution` a solver, and
+`controlDict` an OpenFOAM `scalarTransport` function object (molecular diffusivity 1e-9 m2/s;
+turbulent diffusion comes from the turbulence model) that solves it with the flow of `simpleFoam`.
+Walls and the wedge faces let no scalar through, the outlet is `inletOutlet`. After the solver has run,
+`orion scalar-balance <case>` prints the scalar flow `sum(phi s)` through the inlet and the outlet and
+the difference as a percentage of the inflow.
+
+Real OpenFOAM v2406 (`crates/case-writer/tests/real_adv_35_scalar.rs`, water, 50 mm pipe, 1 m long, inner half
+released): balance error 0.0004 percent (Re 1000) and 0.0000 percent (Re 50000) against the 0.1 percent limit; the
+scalar stays between 0 and 1. Not covered: reacting species, several scalars, scalar sources, and the
+graphical interface (the scalar is on the command line only).
+
 ## In the app
 
 The Study panel's Pipe flow section does the same without the command line: pick the shape (straight

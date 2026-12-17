@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-35 (Passing, command line only): a passive scalar in the pipe template. `orion pipe-case ...
+  --tracer-core F` adds a scalar released on the inner fraction F of the inlet radius (field, scheme,
+  solver and an OpenFOAM `scalarTransport` function object, `case_writer::passive_scalar`);
+  `orion scalar-balance <case>` prints the scalar flow in and out and the balance error. On real
+  OpenFOAM v2406 the error is 0.0004 percent (Re 1000) and 0.0000 percent (Re 50000) against the 0.1
+  percent limit (opt-in test `real_adv_35_scalar_released_in_a_pipe_has_a_mass_balance_error_below_0_1_percent`).
 - UIX-24 (In progress), borders and focus ring: a scan reads, in both themes and over every screen
   state of the hover audit (about 400 buttons, text fields, lists, number fields and sliders
   that draw an edge), the fill and the border painted at each control's own rectangle and

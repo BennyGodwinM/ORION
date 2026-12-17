@@ -44,6 +44,10 @@ fn main() {
             logging::init();
             std::process::exit(cli::droplet_case(&case, &conditions));
         }
+        Some(Command::ScalarBalance { case, name }) => {
+            logging::init();
+            std::process::exit(cli::scalar_balance(&case, &name));
+        }
         Some(Command::IceShape {
             case,
             patch,
@@ -100,6 +104,7 @@ fn main() {
             power_law_consistency,
             power_law_index,
             developed_inlet,
+            tracer_core,
         }) => {
             logging::init();
             std::process::exit(cli::pipe_case(
@@ -114,6 +119,7 @@ fn main() {
                 roughness,
                 power_law_consistency.zip(power_law_index),
                 developed_inlet,
+                tracer_core,
             ));
         }
         Some(Command::StudyDerivatives {
