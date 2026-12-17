@@ -17,6 +17,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MIL-08: `orion study-derivatives <study> --out <file> --sweep alpha|beta|<control>` writes the
+  static stability and control derivatives of a finished study (CX, CY, CZ, Cl, Cm, Cn, and CL in
+  the lift axis, against the swept parameter, per degree and per radian) in the stability and
+  body (or wind) axes fixed at a reference alpha and beta, with the sign convention, axis names,
+  reference area and length and moment reference point in the header. Synthetic linear
+  coefficients give the known derivatives to rounding.
 - PHY-33: a warm-start switch for studies (Study matrix section). With it on, each case that
   shares the study's mesh maps the solution of the nearest completed case (nearest in the
   parameters, each scaled by its range; ties to the lower case) with `mapFields` before it runs,
