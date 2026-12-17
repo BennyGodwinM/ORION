@@ -2,6 +2,8 @@
 //! built-in Courier font (no font file, no external library). Text is wrapped at `WRAP_COLUMNS`
 //! and paged at `LINES_PER_PAGE`. Characters outside Windows-1252 are written as `?`.
 
+use crate::pdf_chart::{chart_operators, Chart, CHARTS_PER_PAGE, SLOT_HEIGHT};
+
 const PAGE_WIDTH: f32 = 595.0;
 const PAGE_HEIGHT: f32 = 842.0;
 const MARGIN: f32 = 50.0;
@@ -76,6 +78,11 @@ fn winansi(c: char) -> u8 {
     }
 }
 
+/// `line` as the text of a PDF string literal (without the parentheses).
+pub(crate) fn escape_text(line: &str) -> String {
+    escape(line)
+}
+
 fn escape(line: &str) -> String {
     let mut out = String::new();
     for c in line.chars() {
@@ -92,15 +99,44 @@ fn escape(line: &str) -> String {
 
 /// A PDF of `text` (one or more A4 pages) with `title` in its document information.
 pub fn text_pdf(title: &str, text: &str) -> Vec<u8> {
+    report_pdf(title, text, &[])
+}
+
+/// A PDF of `text` followed by `charts` (PST-14), two to a page, with `title` in its document
+/// information.
+pub fn report_pdf(title: &str, text: &str, charts: &[Chart]) -> Vec<u8> {
     let lines = wrap_lines(text);
     let pages: Vec<&[String]> = if lines.is_empty() {
         vec![&[]]
     } else {
         lines.chunks(LINES_PER_PAGE).collect()
     };
+    // One content stream per page: the text pages, then the chart pages.
+    let mut streams: Vec<String> = pages
+        .iter()
+        .map(|page| {
+            let mut stream = format!(
+                "BT\n/F1 {FONT_SIZE} Tf\n{LEADING} TL\n{MARGIN} {} Td\n",
+                PAGE_HEIGHT - MARGIN - FONT_SIZE
+            );
+            for line in page.iter() {
+                stream.push_str(&format!("({}) '\n", escape(line)));
+            }
+            stream.push_str("ET\n");
+            stream
+        })
+        .collect();
+    for group in charts.chunks(CHARTS_PER_PAGE) {
+        let mut stream = String::new();
+        for (slot, chart) in group.iter().enumerate() {
+            let top = PAGE_HEIGHT - MARGIN - slot as f32 * SLOT_HEIGHT;
+            stream.push_str(&chart_operators(chart, MARGIN, top));
+        }
+        streams.push(stream);
+    }
     // Objects: 1 catalog, 2 pages, 3 font, 4 info, then a page and its content per page.
     let mut objects: Vec<String> = Vec::new();
-    let page_ids: Vec<usize> = (0..pages.len()).map(|i| 5 + 2 * i).collect();
+    let page_ids: Vec<usize> = (0..streams.len()).map(|i| 5 + 2 * i).collect();
     objects.push("<< /Type /Catalog /Pages 2 0 R >>".to_string());
     objects.push(format!(
         "<< /Type /Pages /Kids [{}] /Count {} >>",
@@ -109,7 +145,7 @@ pub fn text_pdf(title: &str, text: &str) -> Vec<u8> {
             .map(|id| format!("{id} 0 R"))
             .collect::<Vec<_>>()
             .join(" "),
-        pages.len()
+        streams.len()
     ));
     objects.push(
         "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>"
@@ -119,20 +155,12 @@ pub fn text_pdf(title: &str, text: &str) -> Vec<u8> {
         "<< /Title ({}) /Producer (ORION) >>",
         escape(title)
     ));
-    for (i, page) in pages.iter().enumerate() {
+    for (i, stream) in streams.iter().enumerate() {
         let content_id = page_ids[i] + 1;
         objects.push(format!(
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_WIDTH} {PAGE_HEIGHT}] \
              /Resources << /Font << /F1 3 0 R >> >> /Contents {content_id} 0 R >>"
         ));
-        let mut stream = format!(
-            "BT\n/F1 {FONT_SIZE} Tf\n{LEADING} TL\n{MARGIN} {} Td\n",
-            PAGE_HEIGHT - MARGIN - FONT_SIZE
-        );
-        for line in page.iter() {
-            stream.push_str(&format!("({}) '\n", escape(line)));
-        }
-        stream.push_str("ET\n");
         objects.push(format!(
             "<< /Length {} >>\nstream\n{stream}endstream",
             stream.len()
@@ -232,5 +260,53 @@ mod tests {
     fn empty_text_still_makes_one_page() {
         let pdf = text_pdf("t", "");
         assert!(String::from_utf8_lossy(&pdf).contains("/Count 1"));
+    }
+
+    /// PST-14: charts follow the text, two to a page, each page with a valid cross-reference.
+    #[test]
+    fn charts_are_added_two_to_a_page_after_the_text() {
+        use crate::pdf_chart::ChartSeries;
+        let chart = |name: &str| Chart {
+            title: format!("Chart {name}"),
+            x_label: "Iteration".into(),
+            y_label: "Value".into(),
+            log_y: false,
+            series: vec![ChartSeries {
+                name: name.into(),
+                points: vec![[0.0, 1.0], [1.0, 3.0], [2.0, 2.0]],
+            }],
+        };
+        let pdf = report_pdf(
+            "r",
+            "one page of text\n",
+            &[chart("a"), chart("b"), chart("c")],
+        );
+        let s = String::from_utf8_lossy(&pdf).into_owned();
+        // 1 text page + 2 chart pages.
+        assert_eq!(s.matches("/Type /Page ").count(), 3);
+        assert!(s.contains("/Count 3"));
+        let (a, c) = (s.find("(Chart a)").unwrap(), s.find("(Chart c)").unwrap());
+        assert!(s.find("(Chart b)").unwrap() > a && c > a);
+        // The text page comes first.
+        assert!(s.find("(one page of text)").unwrap() < a);
+        // Every xref offset points at its object.
+        let xref_at: usize = s
+            .rsplit("startxref\n")
+            .next()
+            .unwrap()
+            .lines()
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        for (i, l) in s[xref_at..]
+            .lines()
+            .skip(3)
+            .take_while(|l| l.ends_with(" n "))
+            .enumerate()
+        {
+            let offset: usize = l[..10].parse().unwrap();
+            assert!(s[offset..].starts_with(&format!("{} 0 obj", i + 1)));
+        }
     }
 }

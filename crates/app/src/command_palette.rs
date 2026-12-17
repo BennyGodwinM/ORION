@@ -12,6 +12,9 @@ pub enum CommandId {
     OpenProject,
     Save,
     SaveAs,
+    Undo,
+    Redo,
+    Shortcuts,
     ExportCase,
     ExportReport,
     Settings,
@@ -71,6 +74,9 @@ pub const COMMANDS: &[PaletteCommand] = &[
         "Project",
         Some("Ctrl+Shift+S"),
     ),
+    c(CommandId::Undo, "Undo", "Project", Some("Ctrl+Z")),
+    c(CommandId::Redo, "Redo", "Project", Some("Ctrl+Shift+Z")),
+    c(CommandId::Shortcuts, "Keyboard Shortcuts…", "Project", None),
     c(CommandId::ExportCase, "Export Case…", "Project", None),
     c(
         CommandId::ExportReport,
@@ -230,6 +236,7 @@ impl PaletteState {
         &mut self,
         ctx: &egui::Context,
         unavailable: &dyn Fn(CommandId) -> Option<&'static str>,
+        shortcut_of: &dyn Fn(CommandId) -> Option<String>,
     ) -> Option<CommandId> {
         if !self.open {
             return None;
@@ -287,7 +294,7 @@ impl PaletteState {
                 for (i, cmd) in results.iter().take(MAX_RESULTS).enumerate() {
                     let reason = unavailable(cmd.id);
                     let mut text = format!("{}  ·  {}", cmd.name, cmd.group);
-                    if let Some(shortcut) = cmd.shortcut {
+                    if let Some(shortcut) = shortcut_of(cmd.id) {
                         text.push_str(&format!("  ·  {shortcut}"));
                     }
                     if reason.is_some() {
@@ -401,7 +408,14 @@ mod tests {
                 |ctx| {
                     let unavailable =
                         |id: CommandId| (id == CommandId::Stop).then_some("No solver is running.");
-                    if let Some(id) = state.ui(ctx, &unavailable) {
+                    let shortcut_of = |id: CommandId| {
+                        COMMANDS
+                            .iter()
+                            .find(|c| c.id == id)
+                            .and_then(|c| c.shortcut)
+                            .map(str::to_string)
+                    };
+                    if let Some(id) = state.ui(ctx, &unavailable, &shortcut_of) {
                         ran.set(Some(id));
                     }
                 },

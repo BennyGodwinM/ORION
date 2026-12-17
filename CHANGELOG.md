@@ -9,6 +9,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- PST-14: the PDF report now carries charts after its text, drawn as vector graphics (axes,
+  ticks, legend; series differ by colour and dash so a black-and-white print still reads):
+  the run's initial residuals by iteration (logarithmic) and each probe's pressure. A chart
+  whose data is missing is left out. Checked on a real OpenFOAM v2406 pitzDaily run.
+
 ### Fixed
 - MON-06: removing a probe while the solver runs no longer freezes the probe plot. The rows
   narrow with no note of which probe went, so the reader now matches each value to its probe
@@ -38,6 +44,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   "Numerical uncertainty (NUM-09)" section shows how each case's value was combined. The
   time-step part waits for the NUM-06 time-step study. The unit test gives the hand calculation
   (0.003, 0.004, 0.012 give 0.013) within 1 percent.
+- UIX-27 (shortcuts part): every command, including Undo, Redo, and the command palette, has a
+  shortcut the user can change. Settings > General > "Keyboard shortcuts…" (or the palette's
+  "Keyboard Shortcuts…") opens Settings > Shortcuts: a search box, one labelled text field per
+  command, Reset per command and for all, and a warning beside any shortcut two commands share
+  (only the first runs). The bindings are kept in `%APPDATA%\ORION\shortcuts.txt` (one
+  `Command name = Ctrl+Shift+K` line per change; an unusable line is named by number and
+  skipped), read at launch and on opening the screen or pressing Reload from file. The menu
+  accelerators, workflow-tab tooltips, palette rows, and undo messages show the shortcut in
+  force. The searchable all-settings screen and its 20-setting file are not done.
 - MSH-08: Mesh Workspace "Preview the base grid in the view". It shows the base grid the base
   cell size will give (cells along X, Y and Z, total cells, achieved cell size and how far it is
   below the setting, with a suggested size when it misses by more than 1 %), draws the grid

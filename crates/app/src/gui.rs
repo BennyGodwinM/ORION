@@ -103,6 +103,40 @@ const RESET_LAYOUT_MENU_TEXT: &str = "Reset Layout";
 /// UIX-26: View > Layouts… opens the built-in and named layouts.
 const LAYOUTS_MENU_TEXT: &str = "Layouts…";
 
+impl NativeMenu {
+    /// UIX-27: shows the shortcuts now in force beside the menu items that have one (the
+    /// items themselves are fixed; a rebound command shows its new accelerator, an unbound
+    /// one shows none). The key presses are read from egui's input, not from the menu.
+    fn set_accelerators(&self, keymap: &crate::keymap::Keymap) {
+        use crate::command_palette::CommandId as C;
+        let pairs: [(&muda::MenuId, C); 6] = [
+            (&self.open_project_id, C::OpenProject),
+            (&self.save_id, C::Save),
+            (&self.save_as_id, C::SaveAs),
+            (&self.export_report_id, C::ExportReport),
+            (&self.run_id, C::Run),
+            (&self.stop_id, C::Stop),
+        ];
+        fn visit(items: Vec<muda::MenuItemKind>, f: &mut dyn FnMut(&MenuItem)) {
+            for item in items {
+                match item {
+                    muda::MenuItemKind::MenuItem(i) => f(&i),
+                    muda::MenuItemKind::Submenu(sub) => visit(sub.items(), f),
+                    _ => {}
+                }
+            }
+        }
+        visit(self.menu.items(), &mut |item| {
+            if let Some((_, command)) = pairs.iter().find(|(id, _)| *id == item.id()) {
+                let accelerator = keymap
+                    .shortcut_of(crate::keymap::Bound::Command(*command))
+                    .and_then(|s| s.to_string().parse::<Accelerator>().ok());
+                let _ = item.set_accelerator(accelerator);
+            }
+        });
+    }
+}
+
 impl Drop for NativeMenu {
     fn drop(&mut self) {
         #[cfg(test)]
@@ -301,41 +335,6 @@ fn build_native_menu_unlocked() -> NativeMenu {
     }
 }
 
-/// Desktop conventions: Ctrl+O opens a project. `muda` only displays the accelerator — winit's
-/// message loop does not translate menu accelerators — so the shortcut itself is read from
-/// egui's input, the same way Ctrl+Z is.
-/// UIX-28: Ctrl+Shift+P opens the command palette.
-fn palette_shortcut_pressed(input: &egui::InputState) -> bool {
-    input.key_pressed(egui::Key::P) && input.modifiers.command && input.modifiers.shift
-}
-
-fn open_project_shortcut_pressed(input: &egui::InputState) -> bool {
-    input.key_pressed(egui::Key::O) && input.modifiers.command && !input.modifiers.shift
-}
-
-/// BAS-01: Ctrl+S saves the project; Ctrl+Shift+S is Save As…. Read from egui's input like
-/// Ctrl+O. Returns (save, save as).
-fn save_shortcuts_pressed(input: &egui::InputState) -> (bool, bool) {
-    let s = input.key_pressed(egui::Key::S) && input.modifiers.command;
-    (s && !input.modifiers.shift, s && input.modifiers.shift)
-}
-
-/// Desktop conventions: Ctrl+E exports the Post-Processing report (File > Export Report…),
-/// read from egui's input like Ctrl+O.
-fn export_report_shortcut_pressed(input: &egui::InputState) -> bool {
-    input.key_pressed(egui::Key::E) && input.modifiers.command && !input.modifiers.shift
-}
-
-/// Desktop conventions: F5 starts the solver (Run > Run), read from egui's input like Ctrl+O.
-fn run_shortcut_pressed(input: &egui::InputState) -> bool {
-    f5_pressed_with(input, egui::Modifiers::NONE)
-}
-
-/// Desktop conventions: Shift+F5 stops the solver (Run > Stop).
-fn stop_shortcut_pressed(input: &egui::InputState) -> bool {
-    f5_pressed_with(input, egui::Modifiers::SHIFT)
-}
-
 /// Issue #57 review: what ORION is doing with the case. When it changes, ORION may
 /// have written the Case Setup files, so `case_files_as_written` is read again.
 #[derive(Clone, Debug, PartialEq)]
@@ -388,28 +387,19 @@ impl UndoDirection {
         }
     }
 
+    fn command(self) -> crate::command_palette::CommandId {
+        match self {
+            Self::Undo => crate::command_palette::CommandId::Undo,
+            Self::Redo => crate::command_palette::CommandId::Redo,
+        }
+    }
+
     fn shortcut(self) -> &'static str {
         match self {
             Self::Undo => "Ctrl+Z",
             Self::Redo => "Ctrl+Shift+Z",
         }
     }
-}
-
-/// Whether F5 was pressed this frame with exactly `modifiers` held (read from the key event
-/// itself, so F5 and Shift+F5 are never confused).
-fn f5_pressed_with(input: &egui::InputState, modifiers: egui::Modifiers) -> bool {
-    input.events.iter().any(|event| {
-        matches!(
-            event,
-            egui::Event::Key {
-                key: egui::Key::F5,
-                pressed: true,
-                modifiers: m,
-                ..
-            } if m.matches_exact(modifiers)
-        )
-    })
 }
 
 /// UIX-29/UIX-32: each workflow tab's icon, in `WORKFLOW_TABS` order.
@@ -426,7 +416,9 @@ const WORKFLOW_ICONS: [crate::widgets::tool_button::Icon; 6] = {
 };
 
 /// UIX-32: Ctrl+1 … Ctrl+6 open the workflow tabs (shown in each tab's compact tooltip).
+#[cfg(test)]
 const WORKFLOW_SHORTCUTS: [&str; 6] = ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6"];
+#[cfg(test)]
 const WORKFLOW_KEYS: [egui::Key; 6] = [
     egui::Key::Num1,
     egui::Key::Num2,
@@ -880,6 +872,15 @@ struct OrionApp {
     openfoam: OpenFoamSettings,
     /// Issue #73: Settings > General (S-08) — theme, default unit, autosave interval.
     general: GeneralSettingsScreen,
+    /// UIX-27: the keyboard shortcuts in force, read from `shortcuts.txt` at launch.
+    keymap: crate::keymap::Keymap,
+    /// Where `shortcuts.txt` lives (beside the app state); `None` in tests and when there is
+    /// no app-data folder: the shortcuts are then kept for the session only.
+    keymap_path: Option<PathBuf>,
+    /// Lines of `shortcuts.txt` that could not be used, for Settings > Shortcuts.
+    keymap_problems: Vec<crate::keymap::LineProblem>,
+    /// Settings > Shortcuts (UIX-27).
+    shortcuts: crate::screens::shortcuts_settings::ShortcutsScreen,
     /// TOR-02-beIdTso / TOR-04-RGQuJRC: the project core count both screens last agreed on.
     project_cores: crate::widgets::core_count::CoreCountField,
     /// Opens a run's solver log in the OS text viewer (Notepad); tests record the path instead.
@@ -1224,6 +1225,12 @@ impl OrionApp {
     ) -> Self {
         let persisted: PersistedState = file.as_ref().and_then(|f| f.load()).unwrap_or_default();
         let mut app = Self::from_persisted(persisted, mode, reduced_motion, instance_guard);
+        app.keymap_path = file
+            .as_ref()
+            .and_then(|f| f.path().parent())
+            .map(|dir| dir.join(crate::keymap::SHORTCUTS_FILE_NAME));
+        app.reload_keymap();
+        app.native_menu.set_accelerators(&app.keymap);
         app.state_saver = file.and_then(|f| match StateSaver::new(f) {
             Ok(saver) => Some(saver),
             Err(err) => {
@@ -1404,6 +1411,10 @@ impl OrionApp {
                 persisted.openfoam.clone(),
             ),
             general: GeneralSettingsScreen::new(persisted.general),
+            keymap: Default::default(),
+            keymap_path: None,
+            keymap_problems: Vec::new(),
+            shortcuts: Default::default(),
             // The system theme as of startup is the `mode` this is built with (`new` reads
             // Windows); eframe's reports replace it (`note_system_theme`).
             system_seen: mode,
@@ -1913,7 +1924,10 @@ impl OrionApp {
     ) -> Result<ProjectState, ErrorBanner> {
         let case_dir = self.mesh.case_dir.clone();
         let verb = direction.verb();
-        let shortcut = direction.shortcut();
+        let shortcut = self
+            .keymap
+            .display_of(crate::keymap::Bound::Command(direction.command()))
+            .unwrap_or_else(|| direction.shortcut().to_string());
         let busy = if self.mesh.state == MeshScreenState::Loading {
             Some("meshing is running")
         } else if self.run_monitoring.is_running() {
@@ -3355,6 +3369,7 @@ impl OrionApp {
     fn any_modal_open(&self) -> bool {
         self.openfoam.open
             || self.general.open
+            || self.shortcuts.open
             || self.mesh.modal_open()
             || self.geometry.recover_dialog_open
             || self.switch_confirm.is_some()
@@ -3445,45 +3460,11 @@ impl OrionApp {
             ctx.request_repaint();
         }
 
-        if !modal_open && ctx.input(palette_shortcut_pressed) {
-            self.palette.open(ctx);
-        }
+        // UIX-27: every shortcut comes from the keymap (`shortcuts.txt`, Settings > Shortcuts).
         if !modal_open {
-            let (undo, redo, open, export, run, stop, (save, save_as)) = ctx.input(|i| {
-                let z = i.key_pressed(egui::Key::Z) && i.modifiers.command;
-                (
-                    z && !i.modifiers.shift,
-                    z && i.modifiers.shift,
-                    open_project_shortcut_pressed(i),
-                    export_report_shortcut_pressed(i),
-                    run_shortcut_pressed(i),
-                    stop_shortcut_pressed(i),
-                    save_shortcuts_pressed(i),
-                )
-            });
-            if save {
-                self.save_project();
-            }
-            if save_as {
-                self.start_save_as();
-            }
-            if undo {
-                self.do_undo();
-            }
-            if redo {
-                self.do_redo();
-            }
-            if open {
-                self.open_existing_project();
-            }
-            if export {
-                self.export_report_command();
-            }
-            if run {
-                self.run_command();
-            }
-            if stop {
-                self.stop_command();
+            let fired = ctx.input(|i| self.keymap.pressed(i));
+            for bound in fired {
+                self.run_bound_command(bound, ctx);
             }
         }
 
@@ -3532,21 +3513,12 @@ impl OrionApp {
                     ui.label(egui::RichText::new("ORION").strong().size(16.0));
                     ui.separator();
                     let compact = self.compact_toolbar;
-                    // UIX-32: Ctrl+1 … Ctrl+6 open the workflow tabs.
-                    let jump = (!modal_open)
-                        .then(|| {
-                            ui.input_mut(|i| {
-                                WORKFLOW_KEYS
-                                    .iter()
-                                    .position(|k| i.consume_key(egui::Modifiers::COMMAND, *k))
-                            })
-                        })
-                        .flatten();
-                    if let Some(i) = jump.filter(|i| self.tab_enabled(*i)) {
-                        self.active_tab = i;
-                    }
+                    // UIX-32 / UIX-27: the keymap's "Go to …" shortcuts open the workflow tabs.
                     for (i, tab) in WORKFLOW_TABS.iter().enumerate() {
                         let selected = self.active_tab == i;
+                        let tab_shortcut = self.keymap.display_of(crate::keymap::Bound::Command(
+                            crate::command_palette::CommandId::GoToTab(i),
+                        ));
                         // Keyboard & focus: a disabled tab is drawn as a plain (disabled)
                         // label, which takes no keyboard focus — egui 0.28 lets a disabled
                         // focusable widget take Tab focus and then drops it, which would send
@@ -3567,7 +3539,7 @@ impl OrionApp {
                             tab,
                             selected,
                             compact,
-                            Some(WORKFLOW_SHORTCUTS[i]),
+                            tab_shortcut.as_deref(),
                         );
                         // Issue #183: the discard confirmation removed the button that opened it, so
                         // focus goes to the nearest control that remains: the open screen's tab.
@@ -3862,7 +3834,9 @@ impl OrionApp {
         // UIX-28: the command palette, over whichever tab is active.
         if self.palette.open {
             let mut palette = std::mem::take(&mut self.palette);
-            let chosen = palette.ui(ctx, &|id| self.palette_unavailable(id));
+            let chosen = palette.ui(ctx, &|id| self.palette_unavailable(id), &|id| {
+                self.keymap.display_of(crate::keymap::Bound::Command(id))
+            });
             self.palette = palette;
             if let Some(id) = chosen {
                 self.run_palette_command(id, ctx);
@@ -3947,6 +3921,19 @@ impl OrionApp {
         let general_action = self.general.render(ctx);
         if general_action.open_openfoam {
             self.openfoam.open_screen(general_action.invoker);
+        }
+        if general_action.open_shortcuts {
+            self.open_shortcuts_screen(general_action.invoker);
+        }
+        let shortcuts_action = self.shortcuts.render(ctx);
+        if let Some(keymap) = shortcuts_action.saved {
+            self.apply_keymap(keymap);
+        }
+        if shortcuts_action.reload {
+            self.reload_keymap();
+            self.shortcuts
+                .show_keymap(&self.keymap, self.keymap_problems.clone());
+            self.shortcuts.notice = Some("Shortcuts reloaded from shortcuts.txt.".to_string());
         }
         // BAS-16: the first-start check's guide, once the startup detection has settled.
         self.setup_guide.update(&self.openfoam.detection);
@@ -4284,6 +4271,7 @@ impl eframe::App for OrionApp {
         self.history_trust.convergence.filter_modal_input(raw_input);
         self.openfoam.filter_modal_input(raw_input);
         self.general.filter_modal_input(raw_input);
+        self.shortcuts.filter_modal_input(raw_input);
         self.setup_guide.filter_modal_input(raw_input);
     }
 
@@ -6212,6 +6200,8 @@ impl OrionApp {
             };
             self.post_processing.report_sections =
                 run_control::report_sections::sections_text(&case_dir, record, changes);
+            self.post_processing.report_charts =
+                crate::report_charts::report_charts(&case_dir, record);
             // The outcome (success line or failure banner) is kept on the screen itself.
             let _ = self.post_processing.export_report_to(&path);
         }
@@ -7470,6 +7460,73 @@ impl OrionApp {
         }
     }
 
+    /// UIX-27: runs the command whose shortcut was pressed. Run, Stop, Export Report, Undo, and
+    /// Redo say themselves why they cannot run; a workflow tab that is not open yet is skipped
+    /// as before; every other command is held to the same availability as the palette.
+    fn run_bound_command(&mut self, bound: crate::keymap::Bound, ctx: &egui::Context) {
+        use crate::command_palette::CommandId as C;
+        match bound {
+            crate::keymap::Bound::Palette => self.palette.open(ctx),
+            crate::keymap::Bound::Command(id) => {
+                let self_reporting = matches!(id, C::Run | C::Stop | C::ExportReport);
+                if self_reporting || self.palette_unavailable(id).is_none() {
+                    self.run_palette_command(id, ctx);
+                }
+            }
+        }
+    }
+
+    /// UIX-27: reads `shortcuts.txt` (missing: the defaults). Unusable lines are kept for
+    /// Settings > Shortcuts and logged without the file's path.
+    fn reload_keymap(&mut self) {
+        self.keymap = crate::keymap::Keymap::default();
+        self.keymap_problems.clear();
+        let Some(path) = self.keymap_path.clone() else {
+            return;
+        };
+        match std::fs::read_to_string(&path) {
+            Ok(text) => {
+                let (map, problems) = crate::keymap::Keymap::from_text(&text);
+                for p in &problems {
+                    tracing::warn!("shortcuts.txt: {p} The line was ignored.");
+                }
+                self.keymap = map;
+                self.keymap_problems = problems;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => tracing::warn!("shortcuts.txt could not be read ({e}); using the defaults"),
+        }
+    }
+
+    /// UIX-27: Settings > Shortcuts saved a keymap — use it now and write `shortcuts.txt`.
+    fn apply_keymap(&mut self, keymap: crate::keymap::Keymap) {
+        self.keymap = keymap;
+        self.keymap_problems.clear();
+        self.shortcuts.file_problems.clear();
+        self.native_menu.set_accelerators(&self.keymap);
+        if let Some(path) = &self.keymap_path {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            if let Err(e) =
+                project_store::atomic_write::atomic_write(path, self.keymap.to_text().as_bytes())
+            {
+                tracing::warn!("shortcuts.txt could not be written ({e})");
+                self.shortcuts.notice = Some(
+                    "The shortcuts apply now, but shortcuts.txt could not be written, so they                      will be lost when ORION closes. Check that the ORION app-data folder is                      writable, then Save again."
+                        .to_string(),
+                );
+            }
+        }
+    }
+
+    /// UIX-27: opens Settings > Shortcuts on what `shortcuts.txt` holds now.
+    fn open_shortcuts_screen(&mut self, invoker: Option<egui::Id>) {
+        self.reload_keymap();
+        self.shortcuts
+            .open_screen(&self.keymap, self.keymap_problems.clone(), invoker);
+    }
+
     /// UIX-28: carries out a palette command (`palette_unavailable` said it can run).
     fn run_palette_command(&mut self, id: crate::command_palette::CommandId, ctx: &egui::Context) {
         use crate::command_palette::CommandId as C;
@@ -7480,6 +7537,9 @@ impl OrionApp {
                 self.save_project();
             }
             C::SaveAs => self.start_save_as(),
+            C::Undo => self.do_undo(),
+            C::Redo => self.do_redo(),
+            C::Shortcuts => self.open_shortcuts_screen(None),
             C::ExportCase => self.export_case_command(),
             C::ExportReport => self.export_report_command(),
             C::Settings => self.openfoam.open_screen(None),
