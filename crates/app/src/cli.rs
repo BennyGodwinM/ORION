@@ -495,6 +495,33 @@ pub enum Command {
         #[arg(long, value_name = "FRACTION")]
         tracer_core: Option<f64>,
     },
+    /// ADV-40: write a venturi cavitation case, an axisymmetric `interPhaseChangeFoam` case
+    /// (`docs/pipe-flow.md`), into CASE and print the throat velocity, the single-phase
+    /// (Bernoulli) throat pressure and whether vapour is expected. Run `blockMesh` and
+    /// `interPhaseChangeFoam` in the folder afterwards. Exit 0 when the files were written, 1 when
+    /// an input is invalid (stderr names each problem and the fix; nothing is written).
+    VenturiCase {
+        /// The case folder to write into.
+        case: std::path::PathBuf,
+        /// Inlet (and outlet pipe) diameter, m.
+        #[arg(long, value_name = "M", default_value_t = 0.05)]
+        inlet_diameter: f64,
+        /// Throat diameter, m.
+        #[arg(long, value_name = "M", default_value_t = 0.025)]
+        throat_diameter: f64,
+        /// Length of the converging section, m.
+        #[arg(long, value_name = "M", default_value_t = 0.1)]
+        converging_length: f64,
+        /// Length of the diverging section, m.
+        #[arg(long, value_name = "M", default_value_t = 0.1)]
+        diverging_length: f64,
+        /// Inlet velocity, m/s.
+        #[arg(long, value_name = "M_S", default_value_t = 4.5)]
+        inlet_velocity: f64,
+        /// Absolute outlet pressure, Pa.
+        #[arg(long, value_name = "PA", default_value_t = 100000.0)]
+        outlet_pressure: f64,
+    },
     /// ADV-35: the scalar flow into and out of a solved pipe case with a passive scalar
     /// (`orion pipe-case --tracer-core`): both flows and their balance error in percent. Exit 0
     /// when it can be read, 1 when the case has no solved scalar (stderr names the next step).
@@ -1151,6 +1178,34 @@ pub fn pipe_case(
             for w in &s.warnings {
                 eprintln!("Warning: {w}");
             }
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-40: `orion venturi-case` — see `Command::VenturiCase`.
+pub fn venturi_case(case: &std::path::Path, spec: &case_writer::venturi::VenturiSpec) -> i32 {
+    match case_writer::venturi::write_venturi_case(case, spec) {
+        Ok(s) => {
+            println!(
+                "venturi-case: throat velocity {:.3} m/s, Bernoulli throat pressure {:.0} Pa, cavitation number {:.3}, {}; {} cells, run to {:.3} s",
+                s.throat_velocity_m_s,
+                s.ideal_throat_pressure_pa,
+                s.cavitation_number,
+                if s.expects_vapour {
+                    "vapour expected"
+                } else {
+                    "no vapour expected"
+                },
+                s.cells,
+                s.end_time_s
+            );
             EXIT_SUCCESS
         }
         Err(problems) => {
@@ -2528,6 +2583,26 @@ mod tests {
             bend_case(&bad, 0.05, 0.075, 0.5, 0.5, q, Some("oil")),
             EXIT_INVALID_INVOCATION
         );
+        assert!(!bad.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// ADV-40: `orion venturi-case` writes the case, and a throat wider than the inlet exits 1
+    /// and writes nothing.
+    #[test]
+    fn test_adv_40_venturi_case_command_writes_the_case_and_refuses_bad_input() {
+        use case_writer::venturi::VenturiSpec;
+        let dir = std::env::temp_dir().join(format!("orion-venturi-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(venturi_case(&dir, &VenturiSpec::default()), EXIT_SUCCESS);
+        assert!(dir.join("system/blockMeshDict").is_file());
+        let bad =
+            std::env::temp_dir().join(format!("orion-venturi-cli-bad-{}", std::process::id()));
+        let wide = VenturiSpec {
+            throat_diameter_m: 0.08,
+            ..VenturiSpec::default()
+        };
+        assert_eq!(venturi_case(&bad, &wide), EXIT_OPERATIONAL_FAILURE);
         assert!(!bad.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }

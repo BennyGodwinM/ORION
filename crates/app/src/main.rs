@@ -122,6 +122,28 @@ fn main() {
                 tracer_core,
             ));
         }
+        Some(Command::VenturiCase {
+            case,
+            inlet_diameter,
+            throat_diameter,
+            converging_length,
+            diverging_length,
+            inlet_velocity,
+            outlet_pressure,
+        }) => {
+            logging::init();
+            std::process::exit(cli::venturi_case(
+                &case,
+                &case_writer::venturi::VenturiSpec {
+                    inlet_diameter_m: inlet_diameter,
+                    throat_diameter_m: throat_diameter,
+                    converging_length_m: converging_length,
+                    diverging_length_m: diverging_length,
+                    inlet_velocity_m_s: inlet_velocity,
+                    outlet_pressure_pa: outlet_pressure,
+                },
+            ));
+        }
         Some(Command::StudyDerivatives {
             study,
             out,

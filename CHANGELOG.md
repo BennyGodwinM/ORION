@@ -10,6 +10,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-40 (Passing, command line only): cavitation in a venturi. `orion venturi-case <case>
+  [--inlet-diameter --throat-diameter --converging-length --diverging-length --inlet-velocity
+  --outlet-pressure]` writes an axisymmetric (5 degree wedge) `interPhaseChangeFoam` case of water at
+  20 degC (vapour pressure 2339 Pa) with the Schnerr-Sauer phase change model, laminar flow
+  (`case_writer::venturi`), and prints the Bernoulli throat pressure and whether vapour is expected.
+  On real OpenFOAM v2406 (2420 cells, about 110 s) the 4.5 m/s tube (Bernoulli throat pressure
+  -51.6 kPa) makes 45 vapour cells (water fraction below 0.99, least water 0.077), and ADV-40.1 holds:
+  27 cells are below the vapour pressure and none of them carries no vapour (0 above a water fraction
+  of 0.999, 0 at exactly 1). The 1.5 m/s tube (throat 83 kPa) has no vapour and no cell below the
+  vapour pressure (opt-in tests in `real_adv_40_venturi`). Not covered: turbulence, a mesh study,
+  other phase change models, a GUI panel.
 - ADV-35 (Passing, command line only): a passive scalar in the pipe template. `orion pipe-case ...
   --tracer-core F` adds a scalar released on the inner fraction F of the inlet radius (field, scheme,
   solver and an OpenFOAM `scalarTransport` function object, `case_writer::passive_scalar`);
