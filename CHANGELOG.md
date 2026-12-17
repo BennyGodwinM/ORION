@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-02 and UIX-18 (In progress): the workflow bar has a second line that says, in words, how
+  each of the five steps stands: Geometry, Mesh, Case Setup, Run & Monitor and Post-Processing
+  are each "not started", "in progress", "complete" or "has errors" (never colour alone).
+  Geometry has errors when the imported surface has open edges; Mesh when its last stage failed;
+  Run when the solver failed (a stopped run stays in progress). `app::workflow_state` holds the
+  rule with a 10-condition test, and a window test checks the line. History & Trust has no
+  state. The tab names are the app's own, not the spec's Setup, Run and Results.
 - UIX-24 (In progress): an automated contrast scan. It paints the six workflow tabs (advanced
   options off and on) and nine dialogs (OpenFOAM settings, General settings, Shortcuts, All
   settings, Theme, the command palette, About, Layouts, New project) in each theme, reads every
