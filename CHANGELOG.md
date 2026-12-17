@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-16 (In progress): a scan (`gui/tests/tooltip_audit.rs`) multiplies every font size by 2 and
+  walks all screen states on the 1920 x 1080 window (6 tabs with advanced options on and off,
+  populated Geometry and Case Setup steps, 9 dialogs, a running and a converged run, 30+ states).
+  It finds no text cut at a side, no ellipsis and no two overlapping texts. A second test shows
+  the scan does catch such faults (at 600 percent it finds many). Not yet checked: the real
+  Windows text-size setting, and screens that need a real mesh or solver result.
 - UIX-15 (In progress): a scripted Tab walk (`gui/tests/tooltip_audit.rs`) over every screen state
   checks that Tab reaches each control, each shows a focus mark, and the order runs top to bottom.
   It found and fixed two gaps: a link (Post-Processing "Go to Run & Monitor") and the Theme file
