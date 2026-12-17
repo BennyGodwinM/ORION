@@ -17,6 +17,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MIL-10: the Case Setup flow condition calculator names its atmosphere model and offers the
+  MIL-HDBK-310 hot and cold atmospheres (1-percent high and low temperature values, 0 to 80 km)
+  next to the 1976 standard atmosphere. The handbook has no tropical or polar atmosphere, so
+  those two are not offered.
 - MIL-09: the Force Breakdown reports forces and moments in body, stability or wind axes (an
   Axis system choice with the angle of attack and sideslip); the table names the axis system, the
   reference area and length and the moment point. A known vector at alpha 10 and beta 5 degrees
