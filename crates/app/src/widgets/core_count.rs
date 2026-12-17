@@ -98,6 +98,9 @@ impl CoreCountField {
                         .id(id)
                         .desired_width(48.0),
                 )
+                .on_hover_text(
+                    "How many CPU cores meshing and the solver run on; a whole number from 1 up",
+                )
                 .labelled_by(label.id);
             if response.changed() {
                 self.parse_text();

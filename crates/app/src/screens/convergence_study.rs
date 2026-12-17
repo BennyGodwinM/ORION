@@ -578,6 +578,10 @@ impl ConvergenceStudyPanel {
                         !running,
                         egui::Button::new("New Convergence Study…"),
                     )
+                    .on_hover_text(
+                        "Run the case on finer and finer meshes to see how the result changes \
+                         with the mesh",
+                    )
                 })
                 .inner;
             self.open_button = Some(start.id);

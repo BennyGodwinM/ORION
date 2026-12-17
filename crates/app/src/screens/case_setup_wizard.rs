@@ -310,9 +310,13 @@ fn text_field(
     error: Option<&str>,
     focus: bool,
 ) -> bool {
+    let caption = label;
     let label = ui.label(label);
     let response = ui
         .add(egui::TextEdit::singleline(text).id(id))
+        .on_hover_text(format!(
+            "{caption}: a value; a problem with it shows beside the field"
+        ))
         .labelled_by(label.id);
     if focus {
         response.request_focus();
@@ -456,8 +460,14 @@ impl CaseSetupWizard {
                 if files.len() == 1 { "it" } else { "them" },
             ));
             ui.horizontal(|ui| {
-                cancel = Some(ui.button("Cancel"));
-                overwrite = Some(ui.button("Overwrite"));
+                cancel = Some(
+                    ui.button("Cancel")
+                        .on_hover_text("Keep the edited files and do not solve (Escape)"),
+                );
+                overwrite =
+                    Some(ui.button("Overwrite").on_hover_text(
+                        "Write ORION's settings over the files edited outside ORION",
+                    ));
             });
         });
         let (Some(cancel), Some(overwrite)) = (cancel, overwrite) else {
@@ -483,7 +493,11 @@ impl CaseSetupWizard {
         for message in &self.error_messages {
             ui.colored_label(ui.visuals().error_fg_color, message);
         }
-        if ui.button("Retry").clicked() {
+        if ui
+            .button("Retry")
+            .on_hover_text("Clear these messages and check the setup again")
+            .clicked()
+        {
             self.error_messages.clear();
             self.state = if self.wizard.solver_family.is_some() {
                 ScreenState::Populated
@@ -503,12 +517,15 @@ impl CaseSetupWizard {
             .selected_text("Select a solver family")
             .show_ui(ui, |ui| {
                 let family = SolverFamily::SteadyIncompressibleRans;
-                if crate::widgets::selectable::selectable_label(ui, false, family.label()).clicked()
+                if crate::widgets::selectable::selectable_label(ui, false, family.label())
+                    .on_hover_text(format!("Set the case up for {}", family.label()))
+                    .clicked()
                 {
                     chosen = Some(family);
                 }
             })
             .response
+            .on_hover_text("The solver family the case is set up for")
             .labelled_by(label.id);
         chosen
     }
@@ -674,7 +691,8 @@ impl CaseSetupWizard {
                 ui,
                 can_import,
                 egui::Button::new(SETUP_IMPORT_LABEL),
-            );
+            )
+            .on_hover_text("Read every Case Setup input from a text file written by Export");
             if import.clicked() {
                 self.setup_import_request = true;
             }
@@ -918,6 +936,9 @@ impl CaseSetupWizard {
                             }
                         })
                         .response
+                        .on_hover_text(format!(
+                            "What the {name} patch is: inlet, outlet, wall, symmetry, …"
+                        ))
                         .labelled_by(name_label.id);
                     self.commit_requested |= selected;
                     ids.push((name.clone(), response.id));
@@ -1026,6 +1047,7 @@ impl CaseSetupWizard {
                 }
             })
             .response
+            .on_hover_text("The turbulence model the solver uses")
             .labelled_by(label.id);
         self.commit_requested |= selected;
 
@@ -1047,6 +1069,7 @@ impl CaseSetupWizard {
                 }
             })
             .response
+            .on_hover_text("How the flow is modelled next to walls: wall functions or resolved")
             .labelled_by(label.id);
         self.commit_requested |= selected;
         let location = ErrorLocation::WallTreatment;
@@ -1078,6 +1101,9 @@ impl CaseSetupWizard {
         let mut changed = false;
         changed |= ui
             .checkbox(&mut self.wizard.function_objects.probes, PROBES_LABEL)
+            .on_hover_text(
+                "Write p and U at the typed points every iteration, to plot while running",
+            )
             .changed();
         if self.wizard.function_objects.probes {
             let unit = self
@@ -1102,6 +1128,7 @@ impl CaseSetupWizard {
         }
         changed |= ui
             .checkbox(&mut self.wizard.function_objects.residuals, RESIDUALS_LABEL)
+            .on_hover_text("Write the residuals of every field at every iteration")
             .changed();
         // UIX-37 / A.3: function objects beyond forces, probes and residuals are advanced options,
         // hidden until the toggle is on. One that is already checked stays in view so it cannot
@@ -1111,6 +1138,7 @@ impl CaseSetupWizard {
                 &mut self.options_view.show_advanced,
                 "Show advanced options (more function objects)",
             )
+            .on_hover_text("Also show the less common quantities the solver can write")
             .changed();
         let f = &self.wizard.function_objects;
         let any_checked =
@@ -1119,15 +1147,21 @@ impl CaseSetupWizard {
             let f = &mut self.wizard.function_objects;
             changed |= ui
                 .checkbox(&mut f.field_average, FIELD_AVERAGE_LABEL)
+                .on_hover_text("Write the time-averaged U and p")
                 .changed();
             changed |= ui
                 .checkbox(&mut f.surface_sampling, SURFACE_SAMPLING_LABEL)
+                .on_hover_text("Write p and U on the wall surfaces as VTK files")
                 .changed();
             changed |= ui
                 .checkbox(&mut f.field_min_max, FIELD_MIN_MAX_LABEL)
+                .on_hover_text(
+                    "Write the smallest and largest value of each field, to plot while running",
+                )
                 .changed();
             changed |= ui
                 .checkbox(&mut f.surface_averages, SURFACE_AVERAGES_LABEL)
+                .on_hover_text("Write the average p and U over the inlet and outlet surfaces")
                 .changed();
         }
         if let Some(error) = self
@@ -1214,6 +1248,7 @@ impl CaseSetupWizard {
                     }
                 })
                 .response
+                .on_hover_text("The standard atmosphere the flight conditions come from")
                 .labelled_by(model_label.id);
             text_field(
                 ui,
@@ -1241,6 +1276,7 @@ impl CaseSetupWizard {
                     }
                 })
                 .response
+.on_hover_text("Whether the speed is typed as a Mach number, a true airspeed or a calibrated one")
                 .labelled_by(label.id);
             let current = calc.speed_input.unwrap_or(SpeedInput::Mach);
             let value_label = match current {
@@ -1299,7 +1335,11 @@ impl CaseSetupWizard {
                              compressibility, so expect results to drift from flight values.",
                         );
                     }
-                    if ui.button("Use these values").clicked() {
+                    if ui
+                        .button("Use these values")
+                        .on_hover_text("Copy this speed, viscosity and density into the setup")
+                        .clicked()
+                    {
                         self.wizard.inlet_velocity_text =
                             six_significant(units.from_si(Quantity::Velocity, c.velocity_mps));
                         self.wizard.kinematic_viscosity_text = six_significant(
@@ -1349,6 +1389,7 @@ impl CaseSetupWizard {
     fn render_force_monitoring(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
         if ui
             .checkbox(&mut self.wizard.force_monitoring, FORCE_MONITORING_LABEL)
+            .on_hover_text("Write the force and moment on the body every iteration and plot them while running")
             .changed()
         {
             self.commit_requested = true;
@@ -1439,7 +1480,11 @@ impl CaseSetupWizard {
     /// are shown as text instead.
     fn render_force_axes_toggle(&mut self, ui: &mut egui::Ui) {
         let mut follow = self.wizard.force_axes_follow_inflow();
-        if ui.checkbox(&mut follow, FORCE_AXES_FOLLOW_LABEL).changed() {
+        if ui
+            .checkbox(&mut follow, FORCE_AXES_FOLLOW_LABEL)
+            .on_hover_text("Take the drag and lift directions from the inflow direction")
+            .changed()
+        {
             self.wizard.force_axes_typed = !follow;
             self.commit_requested = true;
         }
@@ -1507,6 +1552,7 @@ impl CaseSetupWizard {
                 }
             })
             .response
+            .on_hover_text("A set of numerical schemes: pick one to fill the scheme entries")
             .labelled_by(label.id);
         ui.label(
             current
@@ -1522,7 +1568,8 @@ impl CaseSetupWizard {
         ui.checkbox(
             &mut self.options_view.show_advanced,
             "Show advanced options (custom schemes)",
-        );
+        )
+        .on_hover_text("Also show the custom divergence, gradient and Laplacian scheme entries");
         let scheme_problem = [
             FieldId::DivScheme,
             FieldId::GradScheme,
@@ -1556,7 +1603,11 @@ impl CaseSetupWizard {
                 focus,
             );
         }
-        if ui.button("Reset to defaults").clicked() {
+        if ui
+            .button("Reset to defaults")
+            .on_hover_text("Put the numerical schemes back to the preset's defaults")
+            .clicked()
+        {
             self.wizard.schemes = SchemeDefaults::default();
             self.commit_requested = true;
         }
@@ -1584,8 +1635,13 @@ impl CaseSetupWizard {
                 &mut self.wizard.controls.simplec,
                 "Use SIMPLEC (consistent) pressure-velocity coupling",
             )
+            .on_hover_text("SIMPLEC takes larger relaxation steps for steady runs; leave it off if the run is unstable")
             .changed();
-        if ui.button("Reset solver controls to defaults").clicked() {
+        if ui
+            .button("Reset solver controls to defaults")
+            .on_hover_text("Put the iteration count, targets and relaxation back to the defaults")
+            .clicked()
+        {
             self.wizard.controls = SolverControls {
                 angle_of_attack_text: self.wizard.controls.angle_of_attack_text.clone(),
                 sideslip_text: self.wizard.controls.sideslip_text.clone(),
@@ -1613,6 +1669,7 @@ impl CaseSetupWizard {
                 }
             })
             .response
+            .on_hover_text("The linear solvers and tolerances written to fvSolution")
             .labelled_by(label.id);
         self.commit_requested |= selected;
         ui.weak(self.wizard.linear_solvers.description());
@@ -1636,6 +1693,7 @@ impl CaseSetupWizard {
                 }
             })
             .response
+            .on_hover_text("How the fields start: uniform values, or mapped from an earlier case")
             .labelled_by(label.id);
         self.commit_requested |= selected;
         match self.wizard.initial_condition {
@@ -1656,7 +1714,9 @@ impl CaseSetupWizard {
                         Some(n) => format!("Map from: {n}"),
                         None => "Map from: no case chosen yet".to_string(),
                     });
-                    let button = ui.button(CHOOSE_MAP_SOURCE_LABEL);
+                    let button = ui
+                        .button(CHOOSE_MAP_SOURCE_LABEL)
+                        .on_hover_text("Pick the finished case whose result starts this run");
                     let location = ErrorLocation::InitialConditions;
                     if self.take_focus(&errors, &location) {
                         button.request_focus();
@@ -1792,7 +1852,8 @@ impl CaseSetupWizard {
         ui.checkbox(
             &mut self.options_view.show_advanced,
             "Show advanced options (manual dictionary edits)",
-        );
+        )
+        .on_hover_text("Also show the editor for the case's raw dictionary files");
         let raw_action = if self.options_view.show_advanced || !self.wizard.raw_overrides.is_empty()
         {
             self.raw_editor.ui(ui, &self.wizard, self.length_unit)
@@ -1828,7 +1889,8 @@ impl CaseSetupWizard {
             ui,
             all_valid,
             egui::Button::new("Solve"),
-        );
+        )
+        .on_hover_text("Write the case and start the solver");
         self.solve_button_id = Some(solve.id);
         solve.clicked() && all_valid
     }
@@ -1905,7 +1967,11 @@ impl CaseSetupWizard {
             WizardStep::Review => {
                 let solve_clicked = self.render_review_step(ui);
                 ui.separator();
-                if ui.button("Back").clicked() {
+                if ui
+                    .button("Back")
+                    .on_hover_text("Go back to the previous step; what you entered is kept")
+                    .clicked()
+                {
                     self.go_back();
                 }
                 return solve_clicked;
@@ -1914,10 +1980,19 @@ impl CaseSetupWizard {
 
         ui.separator();
         ui.horizontal(|ui| {
-            if self.step_index > 0 && ui.button("Back").clicked() {
+            if self.step_index > 0
+                && ui
+                    .button("Back")
+                    .on_hover_text("Go back to the previous step; what you entered is kept")
+                    .clicked()
+            {
                 self.go_back();
             }
-            if ui.button("Next").clicked() {
+            if ui
+                .button("Next")
+                .on_hover_text("Check this step and go to the next one")
+                .clicked()
+            {
                 self.try_advance();
             }
         });
@@ -1999,6 +2074,7 @@ fn render_condition_choice(
             }
         })
         .response
+        .on_hover_text(format!("The boundary condition for {label}"))
         .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &label));
     changed
 }
@@ -2166,6 +2242,10 @@ mod tests {
         }
 
         fn click_at(&mut self, pos: egui::Pos2) -> egui::FullOutput {
+            // The pointer arrives from one pixel away: a first move onto an unplaced pointer is
+            // not a movement to egui, which would then show the button's tooltip at once (and a
+            // tooltip under the pointer swallows the press).
+            self.frame(vec![egui::Event::PointerMoved(pos + egui::vec2(1.0, 1.0))]);
             self.frame(vec![egui::Event::PointerMoved(pos)]);
             self.frame(vec![pointer(pos, true)]);
             self.frame(vec![pointer(pos, false)]);
@@ -3869,6 +3949,7 @@ fn render_physics_wizard(
                 }
             })
             .response
+            .on_hover_text("What is being modelled: incompressible, compressible, multiphase, …")
             .labelled_by(l.id);
         ui.end_row();
         let l = ui.label("Time treatment");
@@ -3885,6 +3966,7 @@ fn render_physics_wizard(
                 }
             })
             .response
+            .on_hover_text("Steady (iterate to a solution) or transient (step through time)")
             .labelled_by(l.id);
         ui.end_row();
         let l = ui.label("Turbulence");
@@ -3901,6 +3983,7 @@ fn render_physics_wizard(
                 }
             })
             .response
+            .on_hover_text("How turbulence is modelled: RANS, LES or none")
             .labelled_by(l.id);
         ui.end_row();
     });
@@ -3980,6 +4063,7 @@ fn help_combo<T: Copy + PartialEq>(
             }
         })
         .response
+        .on_hover_text(format!("{label}: choose one"))
         .labelled_by(l.id);
     ui.end_row();
     *value != before
@@ -4075,7 +4159,11 @@ impl HelpMeChoose {
             self.recommendation = None;
             self.accepted = false;
         }
-        if ui.button(RECOMMEND_LABEL).clicked() {
+        if ui
+            .button(RECOMMEND_LABEL)
+            .on_hover_text("Suggest a solver and setup from the answers above")
+            .clicked()
+        {
             self.recommend();
         }
         if let Some(r) = &self.recommendation {
@@ -4091,7 +4179,11 @@ impl HelpMeChoose {
             }
             if self.accepted {
                 ui.label("Accepted: the Physics answers above are filled in. Change any of them, or the questions, at any time.");
-            } else if ui.button(ACCEPT_LABEL).clicked() {
+            } else if ui
+                .button(ACCEPT_LABEL)
+                .on_hover_text("Fill in the Physics answers with this recommendation")
+                .clicked()
+            {
                 self.accept(choice);
             }
         }

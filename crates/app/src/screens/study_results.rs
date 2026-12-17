@@ -206,8 +206,12 @@ impl StudyResultsView {
                     }
                 });
             ui.horizontal(|ui| {
-                let cancel = ui.button("Cancel");
-                let confirm = ui.button(REMAKE_CONFIRM_LABEL);
+                let cancel = ui
+                    .button("Cancel")
+                    .on_hover_text("Keep the results as they are (Escape)");
+                let confirm = ui
+                    .button(REMAKE_CONFIRM_LABEL)
+                    .on_hover_text("Make the cases again; the existing results are replaced");
                 buttons = Some((cancel, confirm));
             });
         });
@@ -533,7 +537,10 @@ impl StudyResultsView {
                 .on_hover_text("Read every study case's latest coefficients again")
                 .clicked();
             if matches!(self.state, ResultsState::Populated(_)) {
-                export = ui.button(EXPORT_LABEL).clicked();
+                export = ui
+                    .button(EXPORT_LABEL)
+                    .on_hover_text("Save the results table as a CSV file")
+                    .clicked();
                 merge = ui
                     .button(MERGE_LABEL)
                     .on_hover_text(
@@ -602,7 +609,12 @@ impl StudyResultsView {
             {
                 self.measured_request = true;
             }
-            if self.measured.is_some() && ui.button(MEASURED_REMOVE_LABEL).clicked() {
+            if self.measured.is_some()
+                && ui
+                    .button(MEASURED_REMOVE_LABEL)
+                    .on_hover_text("Stop comparing the results with the measured data")
+                    .clicked()
+            {
                 self.measured = None;
             }
         });
@@ -649,6 +661,9 @@ impl StudyResultsView {
                         .desired_width(70.0)
                         .hint_text("0.01"),
                 )
+                .on_hover_text(format!(
+                    "{label}: a number, in the units of the compared quantity"
+                ))
                 .labelled_by(l.id);
             }
         });
@@ -656,7 +671,11 @@ impl StudyResultsView {
             .id_source("study_results_differences")
             .default_open(true)
             .show(ui, |ui| {
-                if ui.button(DIFFERENCE_EXPORT_LABEL).clicked() {
+                if ui
+                    .button(DIFFERENCE_EXPORT_LABEL)
+                    .on_hover_text("Save the differences between cases as a CSV file")
+                    .clicked()
+                {
                     self.differences_export_request = true;
                 }
                 let fmt = |v: Option<f64>| v.map(|v| format!("{v:.6}")).unwrap_or("—".into());
@@ -784,6 +803,7 @@ impl StudyResultsView {
                         }
                     })
                     .response
+                    .on_hover_text("The coefficient plotted on the vertical axis")
                     .labelled_by(l.id);
                 let l = ui.label("against");
                 egui::ComboBox::from_id_source("study_results_x")
@@ -799,6 +819,7 @@ impl StudyResultsView {
                         }
                     })
                     .response
+                    .on_hover_text("The parameter plotted on the horizontal axis")
                     .labelled_by(l.id);
             });
             let lines = series(r, &self.x, &self.y);
