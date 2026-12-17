@@ -4,6 +4,7 @@
 
 pub mod asme_vv20;
 pub mod assumptions;
+pub mod compliance;
 pub mod credibility;
 pub mod criteria;
 pub mod gci;
@@ -13,3 +14,4 @@ pub mod study;
 pub mod uncertainty;
 pub mod validation_range;
 pub mod verdict;
+pub mod vv_report;

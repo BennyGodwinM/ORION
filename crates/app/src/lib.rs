@@ -33,6 +33,7 @@ pub mod test_support;
 pub mod theme;
 pub mod view_menu;
 pub mod viewport;
+pub mod vv_inputs;
 pub mod widgets;
 pub mod window_close;
 pub mod window_min_size;
