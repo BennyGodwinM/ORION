@@ -2,7 +2,72 @@
 //! line per problem to stdout and exits 1 if there is any, 0 when the document is clean, 2 when
 //! the file cannot be read.
 
+/// `qualification-kit [--results FILE] [--out FILE]` (FAA-09): writes the tool qualification kit.
+fn qualification_kit(args: &[String]) -> ! {
+    let mut results_path = None;
+    let mut out_path = None;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--results" => results_path = it.next().cloned(),
+            "--out" => out_path = it.next().cloned(),
+            other => {
+                eprintln!(
+                    "Error: unknown argument '{other}'. Use: spec-check qualification-kit \
+                     [--results <cargo test output>] [--out <file.md>]"
+                );
+                std::process::exit(2);
+            }
+        }
+    }
+    let read = |path: &str, what: &str| match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!(
+                "Error: could not read the {what} ({}). Run from the repository root or check the path.",
+                e.kind()
+            );
+            std::process::exit(1);
+        }
+    };
+    let spec = read("docs/requirements-specification.md", "specification");
+    let trace = read("docs/traceability-table.md", "traceability table");
+    let tests = spec_check::qualification_kit::scan_tree(std::path::Path::new("crates"));
+    let results = results_path
+        .as_deref()
+        .map(|p| spec_check::qualification_kit::parse_results(&read(p, "test results")));
+    let problems = spec_check::qualification_kit::problems(&spec, &tests, results.as_ref());
+    for p in &problems {
+        eprintln!("Error: {p}");
+    }
+    let md = spec_check::qualification_kit::render(
+        &spec,
+        &trace,
+        &tests,
+        results.as_ref(),
+        env!("CARGO_PKG_VERSION"),
+    );
+    match out_path {
+        Some(path) => {
+            if let Err(e) = std::fs::write(&path, md) {
+                eprintln!(
+                    "Error: could not write the kit ({}). Check that the folder of '{path}' exists.",
+                    e.kind()
+                );
+                std::process::exit(1);
+            }
+            eprintln!("Wrote the tool qualification kit to {path}.");
+        }
+        None => print!("{md}"),
+    }
+    std::process::exit(if problems.is_empty() { 0 } else { 1 });
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("qualification-kit") {
+        qualification_kit(&args[1..]);
+    }
     let path = std::env::args()
         .nth(1)
         .unwrap_or_else(|| "docs/requirements-specification.md".to_string());
