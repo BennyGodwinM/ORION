@@ -8,6 +8,12 @@
 //! `ORION_REAL_LOADS_CASE=<case> cargo test -p post-processing --test real_surface_loads --
 //! --ignored --nocapture`. `ORION_REAL_LOADS_AXIS` (x, y or z; default x, pitzDaily's long
 //! axis) picks the axis the strips are cut along.
+//!
+//! MIL-11 on a real 3D wing: `real_mil_11_wing_sections_sum_to_the_forces_lift` takes a solved
+//! finite-wing case (a `wing` wall patch, flow along x, lift along z, span along y) with
+//! `wallShearStress` written in the last time, and checks 20 spanwise strips against the lift
+//! the OpenFOAM `forces` function object reports (`ORION_REAL_WING_CASE`; recipe in the PR that
+//! added it and in `/mnt/project-files/validation/wing-case`).
 
 use std::sync::atomic::AtomicBool;
 
@@ -138,4 +144,74 @@ fn real_adv_27_face_export_integrates_to_the_forces_output() {
     let rel = norm([sum[0] - total[0], sum[1] - total[1], sum[2] - total[2]]) / norm(total);
     eprintln!("sum of 20 sections {sum:?} vs total {total:?}: {rel:.3e} relative");
     assert!(rel < 1e-9);
+}
+
+#[test]
+#[ignore = "needs a solved finite-wing OpenFOAM case with forces output (ORION_REAL_WING_CASE)"]
+fn real_mil_11_wing_sections_sum_to_the_forces_lift() {
+    let case = std::path::PathBuf::from(
+        std::env::var("ORION_REAL_WING_CASE").expect("set ORION_REAL_WING_CASE"),
+    );
+    let loaded = post_processing::case_loader::load_case(&case, &AtomicBool::new(false))
+        .expect("the case loads");
+    let ForceBreakdownState::Ready(breakdown) = &loaded.forces else {
+        panic!("the case has no readable forces output");
+    };
+    let scale = match breakdown.units {
+        ForceUnits::ScaledByRhoInf(rho) => rho,
+        ForceUnits::PerUnitDensity | ForceUnits::Newtons => 1.0,
+    };
+    let n = loaded.poly_mesh.cell_centers.len();
+    let p = loaded.fields.scalar_values("p", n).expect("p");
+    let patches = ["wing".to_string()];
+    let wss = read_wall_shear_stress(&case.join(&loaded.time_name), &patches)
+        .expect("wallShearStress reads")
+        .expect("run `simpleFoam -postProcess -func wallShearStress -latestTime` first");
+    let loads = surface_loads(
+        &loaded.poly_mesh,
+        &patches,
+        &LoadInputs {
+            p: &p,
+            p_ref: 0.0,
+            scale,
+            wall_shear_stress: Some(&wss),
+        },
+    )
+    .expect("loads");
+    let sl = sectional_loads(
+        &loads,
+        &SectionParams {
+            axis: 1,
+            sections: 20,
+            reference_point: breakdown.moment_centre,
+            lift_dir: [0.0, 0.0, 1.0],
+            chord_dir: [1.0, 0.0, 0.0],
+        },
+    )
+    .expect("sections");
+    assert_eq!(sl.sections.len(), 20);
+    let wing = breakdown
+        .rows
+        .iter()
+        .find(|r| r.patch == "wing")
+        .expect("forces output for the wing patch");
+    let theirs = wing.force.total();
+    let mut sum = [0.0; 3];
+    for s in &sl.sections {
+        for (a, f) in sum.iter_mut().zip(s.force) {
+            *a += f;
+        }
+    }
+    let lift_percent = 100.0 * (sum[2] - theirs[2]).abs() / theirs[2].abs();
+    let drag_percent = 100.0 * (sum[0] - theirs[0]).abs() / theirs[0].abs();
+    eprintln!(
+        "sum of 20 sections: lift {:.5} N, drag {:.5} N; forces FO: lift {:.5} N, drag {:.5} N; \
+         lift differs {lift_percent:.3e} %, drag {drag_percent:.3e} %",
+        sum[2], sum[0], theirs[2], theirs[0]
+    );
+    assert!(lift_percent < 0.5, "lift: {lift_percent} %");
+    assert!(drag_percent < 0.5, "drag: {drag_percent} %");
+    // The lift loading falls towards the tip, and every strip carries lift.
+    assert!(sl.sections.iter().all(|s| s.force[2] > 0.0));
+    assert!(sl.sections[0].force[2] > sl.sections[19].force[2]);
 }

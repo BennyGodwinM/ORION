@@ -22,6 +22,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   and writes the `constant/MRFProperties` entry with the same origin and axis and omega from rpm
   or rad/s, with non-rotating patches. A mesh run can run `topoSet` before `checkMesh`. On real
   OpenFOAM v2406 the zone of a blockMesh box held 2530 cells, the same as an independent count.
+- MIL-11: the sectional loads are checked on a real finite wing (OpenFOAM v2406, 20 strips along
+  the span add up to the `forces` lift and drag within 1e-5 %); opt-in test
+  `real_mil_11_wing_sections_sum_to_the_forces_lift`.
 - MSH-25: the Mesh Workspace guidance asks for the chord and gives the leading-edge surface cell
   size for icing and particle-tracking preparation (0.1 % of the chord), changing with the chord.
 - MSH-19 / MSH-23 / MSH-24: the Mesh Workspace's meshing guidance starts with the solver family

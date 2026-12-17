@@ -42,6 +42,11 @@ use std::time::{Duration, Instant};
 
 mod live;
 pub use live::{LiveFieldView, LIVE_POLL_INTERVAL};
+mod volume;
+pub use volume::{
+    VolumeDetail, VolumeState, SHOW_VOLUME_LABEL, VOLUME_DETAIL_LABEL, VOLUME_FIELD_LABEL,
+    VOLUME_OPACITY_LABEL, VOLUME_STRENGTH_LABEL,
+};
 
 /// TOR-05-QgkX7gX: the Empty state's text and its link to Run & Monitoring (S-04).
 pub const EMPTY_TEXT: &str = "No converged run to inspect yet.";
@@ -809,6 +814,8 @@ struct ViewCache {
     iso_line: Option<String>,
     /// PST-03: the streamlines' line, `None` when they are off or the input is invalid.
     streamlines_line: Option<String>,
+    /// PST-03: the volume rendering's line, `None` when it is off.
+    volume_line: Option<String>,
 }
 
 pub struct PostProcessing {
@@ -873,6 +880,8 @@ pub struct PostProcessing {
     iso_key: Option<(String, Option<u64>, String, usize)>,
     /// PST-03: the field's (min, max) over the mesh points, shown as a hint by the value field.
     iso_range: Option<(f64, f64)>,
+    /// PST-03: volume rendering of a scalar.
+    pub volume: VolumeState,
     /// PST-03: draw streamlines of a vector field.
     pub show_streamlines: bool,
     /// PST-03: the streamline field (empty: `U` if present, else the first vector field).
@@ -1019,6 +1028,7 @@ impl Default for PostProcessing {
             iso: None,
             iso_key: None,
             iso_range: None,
+            volume: VolumeState::default(),
             show_streamlines: false,
             streamline_field: String::new(),
             seed_start_text: String::new(),
@@ -1274,6 +1284,7 @@ impl PostProcessing {
         self.plane_inputs = PlaneInputs::default();
         self.slice_mesh = None;
         self.iso_key = None;
+        self.volume.grid_key = None;
         self.streamline_key = None;
         self.slice = None;
         self.clip = None;
@@ -1290,6 +1301,7 @@ impl PostProcessing {
     /// from a plain redraw.
     pub(crate) fn refresh_view(&mut self) {
         self.recompute_iso();
+        self.recompute_volume();
         self.recompute_streamlines();
         let (glyphs, vectors_line) = self.vector_view();
         let (contour_segments, contours_line) = self.contour_view();
@@ -1316,6 +1328,7 @@ impl PostProcessing {
             contours_line,
             iso_line: self.iso_line(),
             streamlines_line: self.streamlines_line(),
+            volume_line: self.volume_line(),
         };
         self.view_refreshes += 1;
     }
@@ -1730,6 +1743,7 @@ impl PostProcessing {
                     self.slice_mesh = None;
                 }
                 self.iso_key = None;
+                self.volume.grid_key = None;
                 self.streamline_key = None;
                 self.recompute_slice();
                 self.mesh_dirty = true;
@@ -1990,7 +2004,7 @@ impl PostProcessing {
         for face in mesh
             .boundary_faces
             .iter()
-            .filter(|_| iso.is_none() && !streamlines_shown)
+            .filter(|_| iso.is_none() && !streamlines_shown && !self.volume_shown())
         {
             if let Some(plane) = clip {
                 let n = face.vertices.len().max(1) as f64;
@@ -3802,6 +3816,7 @@ impl PostProcessing {
                 None => self.pick_plane_centre(),
             }
         }
+        self.draw_volume(ui, viewport, rect);
         self.draw_viewport_overlay(ui, viewport, rect);
         if let Some(bar) = &self.view.colour_bar {
             Self::render_colour_bar(ui, bar, self.colour_map);
@@ -3819,6 +3834,10 @@ impl PostProcessing {
         }
         self.render_iso_inputs(ui);
         if let Some(line) = &self.view.iso_line {
+            ui.label(line);
+        }
+        self.render_volume_inputs(ui);
+        if let Some(line) = &self.view.volume_line {
             ui.label(line);
         }
         self.render_streamline_inputs(ui);
