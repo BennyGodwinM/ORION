@@ -18628,12 +18628,25 @@ fn test_int_13_merge_with_another_study_writes_one_table() {
     );
     let text = std::fs::read_to_string(&out).unwrap();
     let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines[0], "study,case,settings,alpha,time,Cd,Cl,status");
+    assert_eq!(
+        lines[0],
+        "study,case,settings,alpha,time,Cd,Cl,Cd uncertainty,Cl uncertainty,status"
+    );
     assert_eq!(lines.len(), 5, "{text}");
-    assert_eq!(lines[1], "Study,case-001,alpha = 0,0,500,0.01,0.0,ok");
+    let u = "unquantified,unquantified";
+    assert_eq!(
+        lines[1],
+        format!("Study,case-001,alpha = 0,0,500,0.01,0.0,{u},ok")
+    );
     // alpha 8: both studies have it; the newer table's row is kept.
-    assert_eq!(lines[3], "wing-b,case-001,alpha = 8,8,600,0.031,0.81,ok");
-    assert_eq!(lines[4], "wing-b,case-002,alpha = 12,12,600,0.05,1.1,ok");
+    assert_eq!(
+        lines[3],
+        format!("wing-b,case-001,alpha = 8,8,600,0.031,0.81,{u},ok")
+    );
+    assert_eq!(
+        lines[4],
+        format!("wing-b,case-002,alpha = 12,12,600,0.05,1.1,{u},ok")
+    );
     WINDOW_SIZE.with(|s| s.set(SCREEN));
     let _ = std::fs::remove_dir_all(&dir);
 }

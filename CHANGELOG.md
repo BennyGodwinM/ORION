@@ -17,6 +17,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- MIL-08 (GUI): the Study results section has a "Stability and control derivatives" part. Choose
+  the swept parameter (alpha, beta or a control), the parameters that hold each case's alpha and
+  beta, the reference alpha0 and beta0, and the body, stability or wind axes; press Compute
+  derivatives to see every derivative per degree and per radian with its fit residual, and
+  Export derivatives (CSV)… to write the same file `orion study-derivatives` writes.
+- MIL-12: the study results table (and the merged table) has an `<coefficient> uncertainty`
+  column for each coefficient. It reads `unquantified` until a numerical uncertainty (NUM-09)
+  exists; it is never blank for a coefficient that has a value. MIL-12 stays In progress: no
+  uncertainty or validation comparison error value is written yet.
 - MIL-08: `orion study-derivatives <study> --out <file> --sweep alpha|beta|<control>` writes the
   static stability and control derivatives of a finished study (CX, CY, CZ, Cl, Cm, Cn, and CL in
   the lift axis, against the swept parameter, per degree and per radian) in the stability and
