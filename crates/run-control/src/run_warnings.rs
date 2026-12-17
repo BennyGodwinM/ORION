@@ -186,6 +186,7 @@ mod tests {
         ResidualSample {
             iteration,
             fields: [("p".to_string(), p)].into(),
+            ..Default::default()
         }
     }
 

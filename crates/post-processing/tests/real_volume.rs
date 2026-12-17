@@ -74,8 +74,8 @@ fn real_volume_grid_fills_the_mesh_volume() {
                 for px in &image.pixels {
                     // Over a white background.
                     let a = u32::from(px[3]);
-                    for c in 0..3 {
-                        out.push((u32::from(px[c]) + (255 - a)).min(255) as u8);
+                    for &channel in &px[..3] {
+                        out.push((u32::from(channel) + (255 - a)).min(255) as u8);
                     }
                 }
                 std::fs::write(path, out).unwrap();

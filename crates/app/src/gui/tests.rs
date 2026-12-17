@@ -2935,7 +2935,7 @@ fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
             .plot_csv(crate::screens::plot_export::PlotKind::Residuals)
             .1
     );
-    assert!(lines.len() - 1 >= 39, "{}", lines.len());
+    assert!(lines.len() > 39, "{}", lines.len());
     assert!(lines[1].starts_with("1,1e0,1e0,5e-1"), "{}", lines[1]);
 
     // PNG: cropped to the residual plot.
@@ -2961,6 +2961,54 @@ fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
     let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     let reader = decoder.read_info().unwrap();
     assert!(reader.info().width > 100 && reader.info().height > 100);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// MON-04: the residual plot has a "Residual shown" switch between the initial and the final
+/// residual; each equals the solver log's value, which the CSV export shows for the chosen kind.
+#[test]
+fn test_mon_04_residual_plot_switches_between_initial_and_final() {
+    use crate::screens::plot_export::EXPORT_RESIDUALS_CSV_LABEL;
+    use crate::screens::plot_series::{ResidualKind, RESIDUAL_KIND_LABEL};
+    let (dir, _, _, mut app, ctx) = s04_app("s04-mon04");
+    let batches: Vec<Vec<String>> = (1..=12)
+        .map(|i| {
+            vec![
+                format!("Time = {i}"),
+                format!(
+                    "GAMG:  Solving for p, Initial residual = {}, Final residual = {}, No Iterations 3",
+                    0.5 / f64::from(i),
+                    0.004 / f64::from(i)
+                ),
+                format!("ExecutionTime = {i} s  ClockTime = {i} s"),
+            ]
+        })
+        .collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let mut output = frames_until_visible(&ctx, &mut app, &[RESIDUAL_KIND_LABEL]);
+    for _ in 0..40 {
+        if app.run_monitoring.samples().len() >= 11 {
+            break;
+        }
+        output = frame(&ctx, &mut app, vec![]);
+    }
+    assert_eq!(app.run_monitoring.residual_kind, ResidualKind::Initial);
+    let (initial, _) = app
+        .run_monitoring
+        .plot_csv(crate::screens::plot_export::PlotKind::Residuals);
+    app.run_monitoring.residual_kind = ResidualKind::Final;
+    let (finals, rows) = app
+        .run_monitoring
+        .plot_csv(crate::screens::plot_export::PlotKind::Residuals);
+    assert!(rows >= 11);
+    assert_eq!(initial.lines().nth(2), Some("2,2.5e-1"));
+    assert_eq!(finals.lines().nth(2), Some("2,2e-3"));
+    let _ = (output, EXPORT_RESIDUALS_CSV_LABEL);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
