@@ -166,12 +166,17 @@ fn csv_field(text: &str) -> String {
 }
 
 /// The cases table as CSV: a header `case,folder,<parameter names>`, then one line per case
-/// with its number, folder name and every parameter's value as a plain number.
+/// with its number, folder name and every parameter's value as a plain number. FAA-10: when any
+/// case is an envelope point, a last `point` column holds its label.
 pub fn cases_csv(set: &ParameterSet, cases: &[StudyCase]) -> String {
+    let points = cases.iter().any(|c| c.point.is_some());
     let mut out = String::from("case,folder");
     for p in &set.parameters {
         out.push(',');
         out.push_str(&csv_field(&p.name));
+    }
+    if points {
+        out.push_str(",point");
     }
     out.push('\n');
     for c in cases {
@@ -181,6 +186,10 @@ pub fn cases_csv(set: &ParameterSet, cases: &[StudyCase]) -> String {
             if let Some(v) = c.values.get(&p.name) {
                 out.push_str(&format_number(*v));
             }
+        }
+        if points {
+            out.push(',');
+            out.push_str(&csv_field(c.point.as_deref().unwrap_or("")));
         }
         out.push('\n');
     }
@@ -196,6 +205,11 @@ pub struct StudyMatrixEditor {
     pub kind: MatrixKind,
     pub factor_rows: Vec<FactorRow>,
     pub case_rows: Vec<String>,
+    /// FAA-10: each explicit case's envelope point label, parallel to `case_rows` (empty text
+    /// for a case with none).
+    pub case_labels: Vec<String>,
+    /// FAA-10: the Envelope load cases form.
+    pub envelope: crate::screens::study_envelope::EnvelopeForm,
     /// The Export button was pressed; the app asks where to save.
     pub export_request: bool,
     /// The last export's outcome: a success line or a problem with the next step.
@@ -219,6 +233,7 @@ impl StudyMatrixEditor {
         self.export_note = None;
         self.factor_rows.clear();
         self.case_rows.clear();
+        self.case_labels.clear();
         match matrix {
             Some(StudyMatrix::FullFactorial { factors })
             | Some(StudyMatrix::OneAtATime { factors }) => {
@@ -240,9 +255,12 @@ impl StudyMatrixEditor {
                     })
                     .collect();
             }
-            Some(StudyMatrix::Explicit { cases }) => {
+            Some(StudyMatrix::Explicit { cases, labels }) => {
                 self.kind = MatrixKind::Explicit;
                 self.case_rows = cases.iter().map(case_text).collect();
+                self.case_labels = (0..cases.len())
+                    .map(|i| labels.get(i).cloned().unwrap_or_default())
+                    .collect();
             }
             None => {}
         }
@@ -261,7 +279,15 @@ impl StudyMatrixEditor {
                     .iter()
                     .map(|t| parse_case(t))
                     .collect::<Result<Vec<_>, _>>()?;
-                Ok(Some(StudyMatrix::Explicit { cases }))
+                // The labels count only when some case has one.
+                let labels = if self.case_labels.iter().any(|l| !l.is_empty()) {
+                    (0..cases.len())
+                        .map(|i| self.case_labels.get(i).cloned().unwrap_or_default())
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                Ok(Some(StudyMatrix::Explicit { cases, labels }))
             }
             kind => {
                 if self.factor_rows.is_empty() {
@@ -327,14 +353,26 @@ impl StudyMatrixEditor {
 
     pub fn add_case(&mut self) {
         self.case_rows.push(String::new());
+        self.case_labels.resize(self.case_rows.len(), String::new());
         self.sync();
     }
 
     pub fn remove_case(&mut self, index: usize) {
         if index < self.case_rows.len() {
             self.case_rows.remove(index);
+            if index < self.case_labels.len() {
+                self.case_labels.remove(index);
+            }
             self.sync();
         }
+    }
+
+    /// FAA-10: replaces the explicit cases with the envelope's (rows and point labels).
+    pub fn set_envelope_cases(&mut self, rows: &[BTreeMap<String, f64>], labels: Vec<String>) {
+        self.kind = MatrixKind::Explicit;
+        self.case_rows = rows.iter().map(case_text).collect();
+        self.case_labels = labels;
+        self.sync();
     }
 
     /// The cases of the matrix, worked out again only when the matrix or the parameters changed.
@@ -411,6 +449,9 @@ impl StudyMatrixEditor {
             ui.label(EMPTY_TEXT);
         }
         if self.kind == MatrixKind::Explicit {
+            if let Some((rows, labels)) = self.envelope.render(ui, set) {
+                self.set_envelope_cases(&rows, labels);
+            }
             self.render_case_rows(ui, error);
         } else {
             self.render_factor_rows(ui, set, error);
@@ -481,7 +522,11 @@ impl StudyMatrixEditor {
         for (i, text) in self.case_rows.iter_mut().enumerate() {
             let n = i + 1;
             ui.horizontal_wrapped(|ui| {
-                let l = ui.label(format!("Case {n} settings"));
+                let point = self.case_labels.get(i).filter(|l| !l.is_empty());
+                let l = ui.label(match point {
+                    Some(point) => format!("Case {n} ({point}) settings"),
+                    None => format!("Case {n} settings"),
+                });
                 ui.add(
                     egui::TextEdit::singleline(text)
                         .desired_width(300.0)
@@ -674,5 +719,40 @@ mod tests {
         assert_eq!(case["flap"], 20.0);
         assert!(parse_case("alpha 4").unwrap_err().contains("no '='"));
         assert!(parse_case("").unwrap().is_empty());
+    }
+    /// FAA-10: Make load cases fills the editor's rows and point labels; the matrix keeps the
+    /// labels, they survive a restore (undo, reopen), and the cases CSV has a point column.
+    #[test]
+    fn test_faa_10_envelope_cases_keep_their_point_labels() {
+        use study::{Parameter, ParameterKind};
+        let mut set = ParameterSet::default();
+        let mut mach = Parameter::new("M", ParameterKind::Mach, 0.3);
+        mach.max = 1.0;
+        set.add(mach).unwrap();
+        set.add(Parameter::new("h", ParameterKind::Altitude, 0.0))
+            .unwrap();
+        let mut editor = StudyMatrixEditor::default();
+        editor.envelope.v_a = "90".into();
+        editor.envelope.v_c = "130".into();
+        editor.envelope.v_d = "160".into();
+        editor.envelope.gust = "C 130 0.8".into();
+        editor.envelope.altitudes = "0, 9000".into();
+        let (rows, labels) = editor.envelope.make(&set).unwrap();
+        editor.set_envelope_cases(&rows, labels);
+        let cases = editor.preview(&set).unwrap().clone().unwrap();
+        assert_eq!(cases.len(), 12);
+        assert_eq!(cases[0].point.as_deref(), Some("A at 0 m, n = 2.5"));
+        let saved = editor.matrix.clone();
+        let mut again = StudyMatrixEditor::default();
+        again.restore(&saved);
+        assert_eq!(again.case_labels, editor.case_labels);
+        assert_eq!(again.matrix, saved);
+        // Removing a case takes its label with it.
+        again.remove_case(0);
+        assert_eq!(again.case_labels.len(), 11);
+        assert_eq!(again.case_labels[0], "D at 0 m, n = 2.5");
+        let csv = cases_csv(&set, &cases);
+        assert!(csv.lines().next().unwrap().ends_with(",point"));
+        assert!(csv.contains(",\"A at 0 m, n = 2.5\""), "{csv}");
     }
 }

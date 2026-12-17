@@ -218,6 +218,20 @@ fn populated_project_state() -> ProjectState {
         rotation: meshing::rotor_zone::Rotation::Rpm(600.0),
         non_rotating_patches: vec!["shroud".to_string()],
     });
+    // MSH-28 / MSH-29: a rotating AMI zone (the `rotor_zone` above is the steady MRF one; the
+    // two never run together, which only the case writer checks).
+    settings.ami_zones = vec![meshing::ami::AmiZone {
+        zone: meshing::rotor_zone::RotorZone {
+            name: "rotor2".to_string(),
+            origin: [0.5, 0.0, 0.5],
+            axis: [0.0, 0.0, 1.0],
+            radius: 0.2,
+            extent: 0.4,
+            rotation: meshing::rotor_zone::Rotation::RadPerSecond(-15.7),
+            non_rotating_patches: vec!["hub".to_string()],
+        },
+        interface_level: 3,
+    }];
     settings.zones = vec![
         RefinementZone {
             shape: ZoneShape::Box {
@@ -342,6 +356,7 @@ fn variant_states() -> Vec<ProjectState> {
                     "alpha".to_string(),
                     4.0,
                 )])],
+                labels: vec!["A at 0 m, n = 2.5".to_string()],
             },
         ]
         .into_iter()
