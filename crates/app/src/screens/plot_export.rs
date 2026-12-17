@@ -2,7 +2,7 @@
 //! The CSV holds every stored point of the plotted series (not the decimated points drawn for a
 //! long run), one row per iteration; the image is the plot's own area cropped from a screenshot.
 
-use crate::screens::plot_series::ResidualSeries;
+use crate::screens::plot_series::{ResidualKind, ResidualSeries};
 use crate::screens::post_processing::{crop_color_image, encode_png, IMAGE_CAPTURE_TIMEOUT};
 use run_control::force_coeffs::ForceCoeffSample;
 use std::path::{Path, PathBuf};
@@ -49,10 +49,14 @@ pub enum PlotFormat {
 /// The CSV of the residual `fields` (every stored point): `iteration,<field>,...`, one row per
 /// iteration any of them has; a cell is empty where a field has no value that iteration.
 /// Returns the text and its row count (without the header).
-pub fn residuals_csv(series: &ResidualSeries, fields: &[String]) -> (String, usize) {
+pub fn residuals_csv(
+    series: &ResidualSeries,
+    fields: &[String],
+    kind: crate::screens::plot_series::ResidualKind,
+) -> (String, usize) {
     let mut iterations: Vec<u64> = fields
         .iter()
-        .flat_map(|f| series.full(f).iter().map(|p| p[0] as u64))
+        .flat_map(|f| series.full_kind(kind, f).iter().map(|p| p[0] as u64))
         .collect();
     iterations.sort_unstable();
     iterations.dedup();
@@ -61,7 +65,7 @@ pub fn residuals_csv(series: &ResidualSeries, fields: &[String]) -> (String, usi
         text.push_str(&iteration.to_string());
         for field in fields {
             text.push(',');
-            let points = series.full(field);
+            let points = series.full_kind(kind, field);
             // Series are in iteration order, so a binary search finds the point.
             if let Ok(at) = points.binary_search_by(|p| (p[0] as u64).cmp(&iteration)) {
                 text.push_str(&format!("{:e}", points[at][1]));
@@ -236,6 +240,7 @@ mod tests {
                 ResidualSample {
                     iteration: i,
                     fields,
+                    ..Default::default()
                 }
             })
             .collect()
@@ -245,7 +250,11 @@ mod tests {
     fn residual_csv_has_one_row_per_iteration_with_every_stored_point() {
         let mut series = ResidualSeries::default();
         series.sync(&samples());
-        let (text, rows) = residuals_csv(&series, &["p".to_string(), "k".to_string()]);
+        let (text, rows) = residuals_csv(
+            &series,
+            &["p".to_string(), "k".to_string()],
+            ResidualKind::Initial,
+        );
         assert_eq!(rows, 5);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 6);
@@ -264,12 +273,13 @@ mod tests {
             .map(|i| ResidualSample {
                 iteration: i,
                 fields: [("p".to_string(), 1.0 / f64::from(i))].into(),
+                ..Default::default()
             })
             .collect();
         let mut series = ResidualSeries::default();
         series.sync(&many);
         assert!(series.plotted("p").len() < 5000, "the plot is decimated");
-        let (text, rows) = residuals_csv(&series, &["p".to_string()]);
+        let (text, rows) = residuals_csv(&series, &["p".to_string()], ResidualKind::Initial);
         assert_eq!(rows, 5000);
         assert_eq!(text.lines().count(), 5001);
     }

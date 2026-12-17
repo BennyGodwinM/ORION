@@ -3495,6 +3495,7 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         let sample = |iteration: u32| ResidualSample {
             iteration,
             fields: [("p".to_string(), 1.0 / f64::from(iteration))].into(),
+            ..Default::default()
         };
         let coeff = |iteration: u32| ForceCoeffSample {
             iteration,

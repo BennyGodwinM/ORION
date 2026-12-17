@@ -579,6 +579,8 @@ pub struct RunMonitoring {
     residual_series: std::cell::RefCell<crate::screens::plot_series::ResidualSeries>,
     /// MON-12: the plot export buttons' request, plot areas and result.
     pub plot_export: crate::screens::plot_export::PlotExporter,
+    /// MON-04: whether the residual plot shows initial or final residuals.
+    pub residual_kind: crate::screens::plot_series::ResidualKind,
     /// REL-11: the current run's solver process is in the Run History.
     recorded_process: bool,
     /// RUN-09: the restart option, the time picked for `Selected`, and whether results written
@@ -665,6 +667,7 @@ impl Default for RunMonitoring {
             case_targets: Default::default(),
             residual_series: Default::default(),
             plot_export: Default::default(),
+            residual_kind: Default::default(),
             recorded_process: false,
             restart_choice: RestartChoice::Latest,
             restart_time: String::new(),
@@ -1416,7 +1419,11 @@ impl RunMonitoring {
         match kind {
             PlotKind::Residuals => {
                 let fields = self.plotted_residual_fields();
-                crate::screens::plot_export::residuals_csv(&self.residual_series.borrow(), &fields)
+                crate::screens::plot_export::residuals_csv(
+                    &self.residual_series.borrow(),
+                    &fields,
+                    self.residual_kind,
+                )
             }
             PlotKind::ForceCoefficients => {
                 crate::screens::plot_export::force_coeffs_csv(self.force_coeff_samples())
@@ -2440,6 +2447,16 @@ impl RunMonitoring {
         // MON-08: each plotted value's state against the criterion set for it.
         self.render_value_states(ui);
         let plotted = self.plotted_residual_fields();
+        // MON-04: the switch between the initial and the final residual.
+        let mut kind = self.residual_kind;
+        egui::ComboBox::from_label(crate::screens::plot_series::RESIDUAL_KIND_LABEL)
+            .selected_text(kind.label())
+            .show_ui(ui, |ui| {
+                for k in crate::screens::plot_series::ResidualKind::ALL {
+                    crate::widgets::selectable::selectable_value(ui, &mut kind, k, k.label());
+                }
+            });
+        self.residual_kind = kind;
         let series = self.residual_series.borrow();
         // MON-11: drag pans, Ctrl+scroll zooms, double-click or this button resets.
         let reset_residuals = ui
@@ -2455,7 +2472,7 @@ impl RunMonitoring {
         }
         let residual_response = residual_plot
             .height(220.0)
-            .y_axis_label("Residual (log scale)")
+            .y_axis_label(format!("{} (log scale)", kind.label()))
             .x_axis_label("Iteration")
             .y_grid_spacer(|input| {
                 crate::screens::plot_series::log_decade_marks(input.bounds.0, input.bounds.1)
@@ -2465,9 +2482,21 @@ impl RunMonitoring {
             })
             .label_formatter(|name, point| {
                 // MON-11: on a line, the stored residual at that iteration, exactly.
-                match crate::screens::plot_series::nearest_sample(series.full(name), point.x) {
+                match crate::screens::plot_series::nearest_sample(
+                    series.full_kind(kind, name),
+                    point.x,
+                ) {
                     Some(sample) if !name.is_empty() => {
-                        crate::screens::plot_series::exact_cursor_label(name, "Residual", sample)
+                        crate::screens::plot_series::exact_cursor_label(
+                            name,
+                            match kind {
+                                crate::screens::plot_series::ResidualKind::Initial => "Residual",
+                                crate::screens::plot_series::ResidualKind::Final => {
+                                    "Final residual"
+                                }
+                            },
+                            sample,
+                        )
                     }
                     _ => crate::screens::plot_series::residual_cursor_label(name, point.x, point.y),
                 }
@@ -2475,7 +2504,7 @@ impl RunMonitoring {
             .show(ui, |plot_ui| {
                 for field in &plotted {
                     let points = egui_plot::PlotPoints::from(
-                        crate::screens::plot_series::to_log10(series.plotted(field)),
+                        crate::screens::plot_series::to_log10(series.plotted_kind(kind, field)),
                     );
                     plot_ui.line(egui_plot::Line::new(points).name(field));
                 }
@@ -4891,6 +4920,7 @@ mod value_state_tests {
                 ResidualSample {
                     iteration: i,
                     fields: [("p".to_string(), p), ("Ux".to_string(), ux)].into(),
+                    ..Default::default()
                 }
             })
             .collect()

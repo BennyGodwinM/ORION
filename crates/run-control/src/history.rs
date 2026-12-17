@@ -415,10 +415,12 @@ mod tests {
                 fields: [("Ux".to_string(), 1.0), ("p".to_string(), 0.5)]
                     .into_iter()
                     .collect(),
+                ..Default::default()
             },
             ResidualSample {
                 iteration: 2,
                 fields: [("Ux".to_string(), 2.5e-6)].into_iter().collect(),
+                ..Default::default()
             },
         ];
         let summary = RunSummary {

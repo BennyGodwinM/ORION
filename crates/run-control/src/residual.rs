@@ -25,6 +25,8 @@ pub struct ResidualSample {
     /// Field name (`Ux`, `Uy`, `Uz`, `p`, `k`, `epsilon`, ...) to its Initial residual this
     /// iteration (from the field's first solve, when it is solved more than once).
     pub fields: BTreeMap<String, f64>,
+    /// MON-04: the same fields' Final residual of that first solve, as the log prints it.
+    pub final_fields: BTreeMap<String, f64>,
 }
 
 /// Accumulates output lines across calls (a real run streams them a few at a time), finalizing
@@ -33,6 +35,7 @@ pub struct ResidualSample {
 pub struct ResidualAccumulator {
     current_iteration: Option<u32>,
     current_fields: BTreeMap<String, f64>,
+    current_finals: BTreeMap<String, f64>,
     /// Epic 5VCJdAl review: the first `Time = …` value that could not be read as an iteration
     /// (e.g. `Time = 12 CAD`, `Time = 0.5s`), kept so the run can say so instead of silently
     /// recording nothing.
@@ -66,10 +69,16 @@ impl ResidualAccumulator {
                 if let Some(sample) = self.finalize() {
                     finished.push(sample);
                 }
-            } else if let Some((field, residual)) = parse_residual_line(line) {
+            } else if let Some((field, residual, last)) = parse_residual_line(line) {
                 // A field solved more than once per iteration (pressure correctors) keeps its
-                // first solve's Initial residual — the one `residualControl` checks.
-                self.current_fields.entry(field).or_insert(residual);
+                // first solve's Initial residual — the one `residualControl` checks — and that
+                // solve's Final residual.
+                if !self.current_fields.contains_key(&field) {
+                    if let Some(last) = last {
+                        self.current_finals.insert(field.clone(), last);
+                    }
+                    self.current_fields.insert(field, residual);
+                }
             }
         }
         finished
@@ -94,7 +103,13 @@ impl ResidualAccumulator {
     fn finalize(&mut self) -> Option<ResidualSample> {
         let iteration = self.current_iteration.take()?;
         let fields = std::mem::take(&mut self.current_fields);
-        Some(ResidualSample { iteration, fields })
+        let final_fields = std::mem::take(&mut self.current_finals);
+        Some(ResidualSample {
+            iteration,
+            fields,
+            final_fields,
+            ..Default::default()
+        })
     }
 }
 
@@ -118,14 +133,18 @@ fn parse_time_line(line: &str) -> Option<u32> {
 
 /// Matches `"<solver>:  Solving for <field>, Initial residual = X, Final residual = Y, ..."` and
 /// returns `X`.
-fn parse_residual_line(line: &str) -> Option<(String, f64)> {
+fn parse_residual_line(line: &str) -> Option<(String, f64, Option<f64>)> {
     let after_for = line.split_once("Solving for ")?.1;
     let (field, rest) = after_for.split_once(',')?;
     let field = field.trim().to_string();
     let after_initial = rest.split_once("Initial residual = ")?.1;
     let value_text = after_initial.split(',').next()?;
     let value: f64 = value_text.trim().parse().ok()?;
-    Some((field, value))
+    let last = after_initial
+        .split_once("Final residual = ")
+        .and_then(|(_, rest)| rest.split(',').next())
+        .and_then(|v| v.trim().parse().ok());
+    Some((field, value, last))
 }
 
 /// The residual targets a run is judged "Converged" against: the user's values from the Case
@@ -305,6 +324,66 @@ mod tests {
         );
     }
 
+    /// MON-04: each sample carries the Final residual of the same (first) solve as the Initial
+    /// residual, exactly as the log prints it; a second solve of the field is ignored.
+    #[test]
+    fn test_mon_04_samples_carry_initial_and_final_residuals_of_the_first_solve() {
+        let mut acc = ResidualAccumulator::default();
+        let mut samples = acc.feed(&lines(
+            "Time = 7\n\
+             smoothSolver:  Solving for Ux, Initial residual = 0.0123, Final residual = 4.5e-05, No Iterations 2\n\
+             GAMG:  Solving for p, Initial residual = 0.5, Final residual = 0.0042, No Iterations 9\n\
+             GAMG:  Solving for p, Initial residual = 0.02, Final residual = 1e-07, No Iterations 4\n\
+             ExecutionTime = 1 s  ClockTime = 1 s",
+        ));
+        samples.extend(acc.finish());
+        assert_eq!(samples.len(), 1);
+        assert_eq!(samples[0].fields["Ux"], 0.0123);
+        assert_eq!(samples[0].final_fields["Ux"], 4.5e-5);
+        assert_eq!(samples[0].fields["p"], 0.5);
+        assert_eq!(samples[0].final_fields["p"], 0.0042);
+    }
+
+    /// MON-04: against a real OpenFOAM 11 log, every iteration's initial and final residual for
+    /// every field equal the numbers in the log (found here by plain text search, not by the
+    /// parser).
+    #[test]
+    fn test_mon_04_initial_and_final_residuals_equal_the_real_log() {
+        let log = include_str!("fixtures_openfoam11_foamrun.log");
+        let all: Vec<String> = log.lines().map(str::to_string).collect();
+        let mut acc = ResidualAccumulator::default();
+        let mut samples = acc.feed(&all);
+        samples.extend(acc.finish());
+        let mut checked = 0;
+        for sample in &samples {
+            // The log's text of that iteration: from its `Time = N` line to the next one.
+            let start = all
+                .iter()
+                .position(|l| parse_time_line(l) == Some(sample.iteration))
+                .unwrap();
+            let block: Vec<&String> = all[start + 1..]
+                .iter()
+                .take_while(|l| parse_time_line(l).is_none())
+                .collect();
+            for (field, initial) in &sample.fields {
+                let marker = format!("Solving for {field}, Initial residual = ");
+                let line = block.iter().find(|l| l.contains(&marker)).unwrap();
+                let after = line.split(&marker).nth(1).unwrap();
+                let (init_text, rest) = after.split_once(", Final residual = ").unwrap();
+                let final_text = rest.split(',').next().unwrap();
+                assert_eq!(*initial, init_text.parse::<f64>().unwrap());
+                assert_eq!(
+                    sample.final_fields[field],
+                    final_text.parse::<f64>().unwrap(),
+                    "{field} at iteration {}",
+                    sample.iteration
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked >= 12, "{checked}");
+    }
+
     fn lines(text: &str) -> Vec<String> {
         text.lines().map(|l| l.to_string()).collect()
     }
@@ -316,6 +395,7 @@ mod tests {
         let sample = |fields: &[(&str, f64)]| ResidualSample {
             iteration: 1,
             fields: fields.iter().map(|(f, r)| (f.to_string(), *r)).collect(),
+            ..Default::default()
         };
         assert!(is_converged(&sample(&[
             ("Ux", 5e-6),
@@ -381,6 +461,7 @@ smoothSolver:  Solving for Ux, Initial residual = 0.01, Final residual = 0.0001,
         let mut sample = ResidualSample {
             iteration: 10,
             fields: BTreeMap::new(),
+            ..Default::default()
         };
         sample.fields.insert("p".to_string(), 0.00005);
         assert!(
