@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MON-18 (In progress): an audit test goes through every field the Post-Processing view can colour
+  by (p, U, k, nut, a dimensionless field, a field with no `dimensions` entry) and checks that
+  each has a colour bar whose title names the variable and a short unit and whose two ends carry
+  numbers. It found one fault, now fixed: a field with no `dimensions` entry put the whole
+  sentence about missing units in the bar's title. The bar now says "units unknown" and the long
+  explanation stays in the field list and the field summary.
 - MON-10 (In progress): a test draws a plot of a 5-million-point history for 120 frames from
   the cached thinned line, laying it out and tessellating it as the painter does: 6.2 ms a frame
   of CPU in a debug build (no GPU here, so the 60 frames per second check itself is still to do
