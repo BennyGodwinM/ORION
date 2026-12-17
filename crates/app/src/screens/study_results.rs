@@ -116,6 +116,8 @@ pub struct StudyResultsView {
     /// PST-15: the table's sort column and direction (case order, ascending, at first).
     pub sort: crate::study_results::SortKey,
     pub descending: bool,
+    /// MIL-08: the stability and control derivatives part.
+    pub derivatives: crate::screens::study_derivatives::DerivativePanel,
 }
 
 /// Reads `dir` the way the background read does; `base_case` (the case Case Setup writes) is
@@ -723,6 +725,36 @@ impl StudyResultsView {
                 r.cases.len() - TABLE_CAP
             ));
         }
+        self.derivatives.render(ui, r);
+    }
+
+    /// MIL-08: writes the derivatives to `path` (the reference values come from the first case
+    /// folder that records them), with a note saying what happened.
+    pub fn export_derivatives_to(&mut self, path: &Path) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let references = match (&self.state, &self.dir) {
+            (ResultsState::Populated(r), Some(dir)) => r.cases.iter().find_map(|c| {
+                run_control::polar::read_references(&dir.join(&c.folder))
+                    .ok()
+                    .map(|r| (r.a_ref_m2, r.l_ref_m, r.cof_r_m))
+            }),
+            _ => None,
+        };
+        self.export_note = Some(match self.derivatives.export_text(references) {
+            Some(text) => match project_store::atomic_write::atomic_write(path, text.as_bytes()) {
+                Ok(()) => Ok(format!("Exported the derivatives to {name}.")),
+                Err(e) => Err(format!(
+                    "Could not write {name} ({e}). Choose a folder you can write to, then \
+                         export again."
+                )),
+            },
+            None => Err(
+                "There are no derivatives to export. Press Compute derivatives first.".to_string(),
+            ),
+        });
     }
 }
 
@@ -769,8 +801,17 @@ mod tests {
         view.export_csv_to(&csv);
         assert!(matches!(view.export_note, Some(Ok(_))));
         let text = std::fs::read_to_string(&csv).unwrap();
+        // MIL-12: an uncertainty column per coefficient, `unquantified` without an estimate.
         assert!(
-            text.contains("case-001,alpha = 2,2,5,0.01,0.02,0.3,ok"),
+            text.contains(
+                "alpha,time,Cm,Cd,Cl,Cm uncertainty,Cd uncertainty,Cl uncertainty,status"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "case-001,alpha = 2,2,5,0.01,0.02,0.3,unquantified,unquantified,unquantified,ok"
+            ),
             "{text}"
         );
     }

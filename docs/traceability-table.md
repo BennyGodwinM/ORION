@@ -403,7 +403,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | In progress |
 | UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | In progress |
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
-| UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | Not started |
+| UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | In progress |
 | UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | Not started |
 | UIX-39 | P1  | 9   | S    | Example manifests, network trace of a full session                          | Not started |
 | UIX-40 | P1  | 7   | S    | Scripted monitor removal, scale-change test on 100 and 150 percent monitors | Not started |
@@ -554,7 +554,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Passing     |
 | MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | In progress |
 | MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | Passing     |
-| MIL-12 | P1  | 6   | U    | Exported study table                               | Not started |
+| MIL-12 | P1  | 6   | U    | Exported study table                               | In progress |
 | MIL-13 | P1  | 9   | A    | Hazard log review                                  | Not started |
 | MIL-14 | P1  | 9   | A    | Release package                                    | Not started |
 | MIL-15 | P2  | 9   | S    | Standard-user install, file-system monitor         | Not started |

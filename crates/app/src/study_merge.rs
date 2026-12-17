@@ -246,7 +246,22 @@ pub fn table_csv(table: &Table) -> String {
     let mut header = vec!["study".to_string(), "case".into(), "settings".into()];
     header.extend(table.parameters.iter().cloned());
     header.push("time".into());
-    header.extend(table.coefficients.iter().cloned());
+    // MIL-12: every coefficient has an uncertainty column; one from an older table that has none
+    // is added, and a coefficient with a value but no uncertainty reads `unquantified`.
+    let suffix = crate::study_results::UNCERTAINTY_SUFFIX;
+    let mut columns = table.coefficients.clone();
+    let plain: Vec<String> = columns
+        .iter()
+        .filter(|c| !c.ends_with(suffix))
+        .cloned()
+        .collect();
+    for c in plain {
+        let name = format!("{c}{suffix}");
+        if !columns.contains(&name) {
+            columns.push(name);
+        }
+    }
+    header.extend(columns.iter().cloned());
     header.push("status".into());
     let mut lines = vec![header];
     for r in &table.rows {
@@ -258,12 +273,15 @@ pub fn table_csv(table: &Table) -> String {
                 .map(|p| r.parameters.get(p).cloned().unwrap_or_default()),
         );
         line.push(r.time.clone());
-        line.extend(
-            table
-                .coefficients
-                .iter()
-                .map(|c| r.coefficients.get(c).cloned().unwrap_or_default()),
-        );
+        line.extend(columns.iter().map(|c| {
+            let value = r.coefficients.get(c).cloned().unwrap_or_default();
+            match c.strip_suffix(suffix) {
+                Some(base) if value.is_empty() && r.coefficients.contains_key(base) => {
+                    crate::study_results::UNQUANTIFIED.to_string()
+                }
+                _ => value,
+            }
+        }));
         line.push(r.status.clone());
         lines.push(line);
     }
@@ -395,8 +413,14 @@ mod tests {
             .collect();
         assert_eq!(keys.len(), t.rows.len(), "no two rows share settings");
         let csv = table_csv(t);
-        assert!(csv.starts_with("study,case,settings,alpha,flap,time,Cd,Cl,Cm,status\n"));
-        assert!(csv.contains("\nwing-a,case-001,alpha = 0,0,,500,0.0201,0.01,,ok\n"));
+        // MIL-12: each coefficient gets an uncertainty column, `unquantified` where it has a value.
+        assert!(csv.starts_with(
+            "study,case,settings,alpha,flap,time,Cd,Cl,Cm,Cd uncertainty,Cl uncertainty,\
+             Cm uncertainty,status\n"
+        ));
+        assert!(csv.contains(
+            "\nwing-a,case-001,alpha = 0,0,,500,0.0201,0.01,,unquantified,unquantified,,ok\n"
+        ));
         assert!(csv.contains("\nwing-b,case-001,\"alpha = 4, flap = 0\",4.0,0,600,"));
     }
 
@@ -441,7 +465,9 @@ mod tests {
     fn a_merged_table_merges_again_and_keeps_study_names() {
         let ab = merge(&parse_table(A).unwrap(), "a", &parse_table(B).unwrap(), "b");
         let again = parse_table(&table_csv(&ab.table)).unwrap();
-        assert_eq!(again, ab.table);
+        // The written table adds the MIL-12 uncertainty columns; writing it again changes nothing.
+        assert_eq!(table_csv(&again), table_csv(&ab.table));
+        assert_eq!(again.rows.len(), ab.table.rows.len());
         let m = merge(&again, "ab", &parse_table(B).unwrap(), "b2");
         assert_eq!(m.table.rows.len(), 6);
         assert_eq!(m.duplicates, 3);
