@@ -39,6 +39,10 @@ pub const ZONES_EMPTY_TEXT: &str =
 pub const BLADE_PRESET_LABEL: &str = "Apply blade preset";
 /// MSH-30: said when no patch is named like a blade.
 pub const BLADE_PRESET_NONE: &str = "No surface is named like a blade (blade, rotor, propeller, fan, impeller or turbine in its name), so nothing changed. Name the blade patches on the Geometry Workspace, then apply the preset again.";
+/// MSH-08: the switch that draws the base grid in the view.
+pub const BASE_GRID_SWITCH_LABEL: &str = "Preview the base grid in the view";
+/// MSH-08: the name of the base grid's outline group.
+pub const BASE_GRID_OUTLINE: &str = "Base grid";
 pub const DERIVED_LABEL: &str = "Derived from the geometry (default)";
 
 /// Which input a problem is shown next to (and which takes focus).
@@ -318,6 +322,8 @@ pub struct ResolutionAction {
 pub struct ResolutionPanel {
     pub base: String,
     pub base_derived: bool,
+    /// MSH-08: draw the base grid over the geometry and show what the surfaces' cells will be.
+    pub show_base_grid: bool,
     pub rows: Vec<LevelRow>,
     pub boxes: Vec<BoxLevelDraft>,
     pub zones: Vec<ZoneDraft>,
@@ -403,6 +409,7 @@ impl ResolutionPanel {
                 .map(format_length)
                 .unwrap_or_default(),
             base_derived: settings.base_cell_size.is_none() || settings.base_cell_size_derived,
+            show_base_grid: false,
             rows: settings
                 .surface_levels
                 .iter()
@@ -597,6 +604,47 @@ impl ResolutionPanel {
             .map(|(_, sizes)| sizes)
     }
 
+    /// MSH-08: the domain and the base grid the base cell size gives, once the geometry is
+    /// known and the base parses.
+    fn base_grid(&self) -> Option<([f64; 3], [f64; 3], meshing::preview::BaseGrid)> {
+        let context = self.context.as_ref()?;
+        let base: f64 = self.base.trim().parse().ok()?;
+        let grid =
+            meshing::preview::base_grid(context.domain_min, context.domain_max, base).ok()?;
+        Some((context.domain_min, context.domain_max, grid))
+    }
+
+    /// MSH-08: the base grid text (counts, cell size against the setting) and the surface cell
+    /// size of each named surface at its finest level, under a switch that draws the grid in
+    /// the view.
+    fn render_base_grid_preview(&mut self, ui: &mut egui::Ui, unit: &str) {
+        if self.context.is_none() {
+            return;
+        }
+        ui.checkbox(&mut self.show_base_grid, BASE_GRID_SWITCH_LABEL);
+        let Some((min, max, grid)) = self.base_grid() else {
+            return;
+        };
+        ui.label(grid.text(unit, min, max));
+        if !self.show_base_grid {
+            return;
+        }
+        let base = grid.setting;
+        for row in &self.rows {
+            if let Ok(level) = row.max.trim().parse::<u32>() {
+                ui.label(format!(
+                    "Surface {}: cells of {:.4} {unit} at level {level}",
+                    row.patch,
+                    meshing::preview::surface_cell_size(base, level)
+                ));
+            }
+        }
+        ui.weak(
+            "The grid lines are drawn on the three faces of the domain at its lowest corner; \
+             a finer grid draws every few lines. The geometry shown is the surface mesh.",
+        );
+    }
+
     /// MSH-18: the cell count and peak meshing memory expected before meshing, from the same
     /// geometry/domain/base/levels estimate the cell limit is checked with
     /// (`refinement_shells::estimate_cells`, which errs high). `None` until the geometry is
@@ -641,6 +689,12 @@ impl ResolutionPanel {
             if !lines.is_empty() {
                 out.push((self.zone_name(i), lines));
             }
+        }
+        if let Some((min, max, grid)) = self.base_grid().filter(|_| self.show_base_grid) {
+            out.push((
+                BASE_GRID_OUTLINE.to_string(),
+                meshing::preview::grid_outline(min, max, &grid),
+            ));
         }
         if let (true, Some(ctx)) = (self.shells_on, self.context.as_ref()) {
             let inner = num(&self.shell_inner).filter(|v| *v > 0.0);
@@ -1147,6 +1201,9 @@ impl ResolutionPanel {
                  {z:.1} {unit} along Z"
             ));
         }
+
+        // MSH-08: the base grid and the surface cell sizes, before meshing.
+        self.render_base_grid_preview(ui, unit);
 
         // MSH-18: cell count and memory, estimated before meshing.
         if let Some(estimate) = self.size_estimate() {

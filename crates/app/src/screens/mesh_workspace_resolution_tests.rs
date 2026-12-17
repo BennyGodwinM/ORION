@@ -656,3 +656,38 @@ fn test_geo_13_typed_shapes_are_drawn_at_their_size() {
     }
     let _ = std::fs::remove_dir_all(&ws.case_dir);
 }
+
+/// MSH-08: with the preview switch on, the base grid is drawn over the geometry: its lines
+/// span exactly the domain box, the cell size it reports is the achieved one (the grid never
+/// has a cell longer than the base size), and with the switch off nothing is drawn.
+#[test]
+fn test_msh_08_base_grid_preview_spans_the_domain_with_the_achieved_cells() {
+    use meshing::zone_outline::measured_extent;
+    let mut ws = wing_workspace("msh08", 120);
+    sync(&mut ws);
+    assert!(
+        ws.resolution
+            .outlines()
+            .iter()
+            .all(|(n, _)| n != "Base grid"),
+        "the grid is not drawn until it is asked for"
+    );
+    ws.resolution.show_base_grid = true;
+    let outlines = ws.resolution.outlines();
+    let (_, lines) = outlines
+        .iter()
+        .find(|(n, _)| n == "Base grid")
+        .expect("the base grid outline");
+    let (min, max) = ws.resolution.domain().unwrap();
+    let extent = measured_extent(lines);
+    for a in 0..3 {
+        assert!(
+            ((extent[a] - (max[a] - min[a])) / (max[a] - min[a])).abs() < 1e-9,
+            "{a}: {extent:?}"
+        );
+    }
+    let sizes = ws.resolution.achieved_cell_size().unwrap();
+    let base: f64 = ws.resolution.base.trim().parse().unwrap();
+    assert!(sizes.iter().all(|s| *s <= base * (1.0 + 1e-12)));
+    let _ = std::fs::remove_dir_all(&ws.case_dir);
+}
