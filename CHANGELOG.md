@@ -16,6 +16,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   under the on-screen note, and in the exported difference table, which now starts with the
   data set's name and pedigree as comment lines. The mark in the exported report (the V&V and
   validation reports do not use measured data yet) is not done.
+- MSH-17: the Run queue panel on Run & Monitoring has "Refine from result" with a "Cells to
+  refine (percent)" field (default 20). It splits the cells where the velocity changes most in
+  the case on the screen, maps that case's latest result onto the finer mesh with
+  `mapFields -mapMethod cellPointInterpolate`, writes the new case beside the original
+  (`<name>-refined`, never over an earlier one), queues it, and says "Refined the mesh from 100
+  to 160 cells". It runs on its own thread with a spinner and a Cancel button; a case with no
+  mesh or no result, or a mesh that is not hexahedral, gets the next action in words. Real
+  OpenFOAM v2406 (lid-driven cavity): 100 to 160 cells, `checkMesh` passes. The smooth map cuts
+  the second run's first Ux residual from 3.7e-1 to 4.3e-2, but MSH-17.1 (first residual below
+  10 times the first run's last) is still not met: the ratio is about 1e6, because the coarse
+  solution is not a solution on the finer mesh. MSH-17 stays In progress.
 - FAA-07 (In progress): the release notes classify their changes. Each version section has a
   `### Result-affecting changes` part that names the functions a result-affecting change
   touches (`docs/release-notes-classification.md`), and `cargo test -p spec-check` fails when a

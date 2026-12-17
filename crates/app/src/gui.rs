@@ -5840,6 +5840,32 @@ impl OrionApp {
     /// RUN-10: the run queue panel and its two actions: queue a case folder, run the queue.
     fn render_run_queue(&mut self, ui: &mut egui::Ui) {
         let action = self.run_queue.ui(ui);
+        self.run_queue.poll_refine();
+        if let Some(fraction) = action.refine {
+            let source = self.run_monitoring.case_dir.clone();
+            match self.openfoam.usable() {
+                Ok(installation) => {
+                    let backend = (self.queue_backend)(&installation);
+                    let ctx = ui.ctx().clone();
+                    self.run_queue.start_refine(
+                        source,
+                        installation,
+                        backend,
+                        fraction,
+                        std::sync::Arc::new(move || ctx.request_repaint()),
+                    );
+                }
+                Err(refusal) => {
+                    let banner = refusal.banner();
+                    self.run_queue.refine_problem =
+                        Some(format!("{} {}", banner.problem, banner.next_action));
+                }
+            }
+        }
+        if self.run_queue.refine_job.is_some() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(200));
+        }
         if action.add_case {
             if let Some(dir) = (self.queue_folder_dialog)() {
                 if dir.join("system/controlDict").is_file() {
