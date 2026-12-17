@@ -257,6 +257,23 @@ pub fn transient_analysis(
             significant(a.mean),
             significant(rms)
         ));
+        // MSH-42: how well the mean is known, from the samples after the start.
+        let after: Vec<f64> = times
+            .iter()
+            .zip(values.iter())
+            .filter(|(t, _)| **t >= from)
+            .map(|(_, v)| *v)
+            .collect();
+        lines.push(match run_control::stat_convergence::stat_convergence(&after) {
+            Ok(s) => format!(
+                "{name} statistical convergence: standard error {}, 95 % interval ± {}, {} independent samples of {}",
+                significant(s.standard_error),
+                significant(s.half_width),
+                significant(s.effective_sample_size),
+                s.samples
+            ),
+            Err(e) => format!("{name} statistical convergence: not available ({e})."),
+        });
     }
     let (t, v): (Vec<f64>, Vec<f64>) = times
         .iter()
@@ -1723,6 +1740,13 @@ impl RunMonitoring {
         self.session.as_ref().is_some_and(|s| s.is_stopping())
     }
 
+    /// REL-17: whether the window may close and leave the solver running: the solve is in
+    /// flight, detached, and its process is recorded in the Run History, so the next start of
+    /// the app reconnects to it (`reattach_run`).
+    pub fn can_leave_running(&self) -> bool {
+        self.is_running() && !self.is_stopping() && self.recorded_process
+    }
+
     /// Whether a solver run is in flight.
     pub fn is_running(&self) -> bool {
         self.run_status() == Some(RunStatus::Running)
@@ -3151,6 +3175,17 @@ mod tests {
         );
         let cm = lines.iter().find(|l| l.starts_with("Cm:")).unwrap();
         assert_eq!(cm, "Cm: mean -0.05, RMS 0");
+        // MSH-42: each coefficient also gets its standard error and independent sample count.
+        let stat = lines
+            .iter()
+            .find(|l| l.starts_with("CD statistical convergence"))
+            .unwrap();
+        assert!(stat.contains("standard error "), "{stat}");
+        assert!(stat.contains("95 % interval ± "), "{stat}");
+        assert!(stat.contains(" independent samples of "), "{stat}");
+        assert!(lines
+            .iter()
+            .any(|l| l.starts_with("Cm statistical convergence")));
         let peak = lines.iter().find(|l| l.starts_with("CL spectrum")).unwrap();
         assert!((number(peak, "peak at ") - 4.0).abs() < 0.04, "{peak}");
 

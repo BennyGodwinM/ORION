@@ -183,13 +183,13 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                  | Status      |
 |--------|-----|-----|------|---------------------------------|-------------|
-| MSH-19 | P0  | 4   | U    | One test per solver family      | Not started |
+| MSH-19 | P0  | 4   | U    | One test per solver family      | Passing     |
 | MSH-20 | P0  | 4   | V    | Mach 6 blunt body               | Not started |
 | MSH-21 | P0  | 4   | U    | Wall treatment switch           | Passing     |
 | MSH-22 | P0  | 4   | U    | Integral length scale input     | Passing     |
-| MSH-23 | P1  | 4   | U    | Dam break                       | Not started |
-| MSH-24 | P1  | 4   | U    | Fluid and solid interface sizes | Not started |
-| MSH-25 | P2  | 8b  | U    | Leading-edge size by chord      | Not started |
+| MSH-23 | P1  | 4   | U    | Dam break                       | Passing     |
+| MSH-24 | P1  | 4   | U    | Fluid and solid interface sizes | Passing     |
+| MSH-25 | P2  | 8b  | U    | Leading-edge size by chord      | Passing     |
 
 ### 3.5 Rotary Meshes (MSH-26 to MSH-30)
 
@@ -221,7 +221,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-39 | P0  | 6   | V    | Roache grid convergence data set     | In progress |
 | MSH-40 | P0  | 6   | U    | Roache grid convergence data set     | Passing     |
 | MSH-41 | P0  | 5   | U    | Skewed test mesh and motorBike mesh  | In progress |
-| MSH-42 | P1  | 6   | P    | Synthetic noisy signal, 1,000 trials | Not started |
+| MSH-42 | P1  | 6   | P    | Synthetic noisy signal, 1,000 trials | Passing |
 | MSH-43 | P0  | 6   | U    | Tolerance flip test                  | Passing     |
 | MSH-44 | P1  | 6   | S    | Project reopen with study            | In progress |
 

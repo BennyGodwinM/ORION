@@ -20,6 +20,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - MIL-11: the sectional loads are checked on a real finite wing (OpenFOAM v2406, 20 strips along
   the span add up to the `forces` lift and drag within 1e-5 %); opt-in test
   `real_mil_11_wing_sections_sum_to_the_forces_lift`.
+- MSH-25: the Mesh Workspace guidance asks for the chord and gives the leading-edge surface cell
+  size for icing and particle-tracking preparation (0.1 % of the chord), changing with the chord.
+- MSH-19 / MSH-23 / MSH-24: the Mesh Workspace's meshing guidance starts with the solver family
+  chosen in Case Setup's Physics questions: each of the seven families (incompressible,
+  compressible, hypersonic, multiphase, heat transfer, combustion, particles) gives its own
+  recommendations. For multiphase, a typed interface band thickness gives the cell size that
+  puts at least 10 cells across it and the Courant limit; for heat transfer, typed fluid and
+  solid cell sizes at the interface show their ratio and a warning, naming the side to change,
+  when it is over 2.
+- MSH-42: statistical convergence of a transient or LES run's coefficients: the running mean,
+  the standard error and the effective sample size from the autocorrelation (Geyer's initial
+  positive sequence). Time averages and spectrum on Run & Monitoring now also show each
+  coefficient's standard error, its 95 % interval (two standard errors) and the number of
+  independent samples. A synthetic AR(1) signal's true mean is inside the 95 % interval in at
+  least 950 of 1,000 trials; one standard error alone holds about two trials in three.
 - PHY-11 / PHY-12: Help Me Choose under the Physics questions: five questions (flow speed,
   geometry, steady or unsteady, what to learn, compute available) give a recommended physics
   type, time treatment and turbulence approach with a reason for each; Accept fills the Physics

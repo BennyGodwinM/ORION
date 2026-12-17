@@ -126,6 +126,15 @@ pub const NO_CELL_SET: &str = "None";
 /// MSH-21 / MSH-22: the guidance section's heading and the LES input's label.
 pub const GUIDANCE_HEADING: &str = "Meshing guidance";
 pub const LES_LENGTH_SCALE_LABEL: &str = "Integral length scale L11";
+/// MSH-23: the interface band field's caption.
+pub const INTERFACE_BAND_LABEL: &str = "Interface band thickness";
+/// MSH-24: the interface cell size fields' captions.
+pub const INTERFACE_FLUID_CELL_LABEL: &str = "Fluid cell size at the interface";
+pub const INTERFACE_SOLID_CELL_LABEL: &str = "Solid cell size at the interface";
+/// MSH-25: the chord field's caption.
+pub const CHORD_LABEL: &str = "Chord length";
+/// MSH-19: the heading of the solver family guidance.
+pub const SOLVER_FAMILY_HEADING: &str = "Solver family";
 
 pub struct MeshWorkspace {
     pub state: ScreenState,
@@ -270,6 +279,16 @@ pub struct MeshWorkspace {
     /// MSH-22: the LES estimator's integral length scale as typed, and its problem.
     pub les_length_scale: String,
     pub les_length_scale_error: Option<String>,
+    /// MSH-19: the solver family the guidance is for (Case Setup's physics type, kept in step
+    /// by the app).
+    pub physics: Option<case_writer::physics::PhysicsType>,
+    /// MSH-23: the interface band's thickness as typed.
+    pub interface_band: String,
+    /// MSH-24: the fluid and solid cell sizes at the interface as typed.
+    pub interface_fluid_cell: String,
+    pub interface_solid_cell: String,
+    /// MSH-25: the chord as typed, for the leading-edge cell size.
+    pub chord: String,
     /// UX Baseline "Forms": the invalid field (index into `YPLUS_FIELDS`) and its message.
     pub yplus_error: Option<(usize, String)>,
     /// The field that takes focus next frame after a rejected Calculate.
@@ -334,6 +353,11 @@ impl Default for MeshWorkspace {
             wall_treatment: None,
             les_length_scale: String::new(),
             les_length_scale_error: None,
+            physics: None,
+            interface_band: String::new(),
+            interface_fluid_cell: String::new(),
+            interface_solid_cell: String::new(),
+            chord: String::new(),
             yplus_result: None,
             yplus_error: None,
             yplus_focus: None,
@@ -1604,12 +1628,156 @@ impl MeshWorkspace {
             })
     }
 
+    /// MSH-19: follows the physics type chosen in Case Setup.
+    pub fn set_physics(&mut self, physics: Option<case_writer::physics::PhysicsType>) {
+        self.physics = physics;
+    }
+
+    /// A positive number typed into a guidance field, or what to fix.
+    fn typed_size(text: &str, what: &str) -> Result<Option<f64>, String> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Ok(None);
+        }
+        text.parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .map(Some)
+            .ok_or_else(|| format!("Enter the {what} as a number greater than 0, such as 0.05."))
+    }
+
+    /// MSH-23: the interface refinement lines for the typed band thickness (empty: nothing
+    /// typed), or the problem with it.
+    pub fn interface_band_lines(&self) -> Result<Vec<String>, String> {
+        let unit = self.length_unit.map_or("", |u| u.label());
+        Ok(
+            match Self::typed_size(&self.interface_band, "interface band thickness")? {
+                Some(band) => {
+                    meshing::guidance::interface_band_guidance(band, unit).unwrap_or_default()
+                }
+                None => Vec::new(),
+            },
+        )
+    }
+
+    /// MSH-25: the leading-edge cell size line for the typed chord (empty: nothing typed), or
+    /// the problem with it.
+    pub fn leading_edge_lines(&self) -> Result<Vec<String>, String> {
+        let unit = self.length_unit.map_or("", |u| u.label());
+        Ok(match Self::typed_size(&self.chord, "chord length")? {
+            Some(chord) => meshing::guidance::leading_edge_guidance(chord, unit)
+                .into_iter()
+                .collect(),
+            None => Vec::new(),
+        })
+    }
+
+    /// MSH-24: the fluid to solid size ratio line (and a warning when it is over the limit)
+    /// for the typed sizes (empty until both are typed), or the problem with one.
+    pub fn interface_size_lines(&self) -> Result<(Vec<String>, Option<String>), String> {
+        let fluid = Self::typed_size(&self.interface_fluid_cell, "fluid cell size")?;
+        let solid = Self::typed_size(&self.interface_solid_cell, "solid cell size")?;
+        let (Some(fluid), Some(solid)) = (fluid, solid) else {
+            return Ok((Vec::new(), None));
+        };
+        Ok(
+            match meshing::guidance::interface_size_check(fluid, solid) {
+                Some((ratio, warning)) => (
+                    vec![format!(
+                        "Fluid to solid cell size ratio at the interface: {ratio:.2} (at most {}).",
+                        meshing::guidance::MAX_INTERFACE_SIZE_RATIO
+                    )],
+                    warning,
+                ),
+                None => (Vec::new(), None),
+            },
+        )
+    }
+
+    /// One labelled single-line field with its error (UX Baseline "Forms").
+    fn guidance_field(ui: &mut egui::Ui, label: &str, text: &mut String, error: Option<&String>) {
+        ui.horizontal(|ui| {
+            let l = ui.label(label);
+            ui.add(egui::TextEdit::singleline(text).desired_width(80.0))
+                .labelled_by(l.id);
+            if let Some(error) = error {
+                ui.colored_label(ui.visuals().error_fg_color, error);
+            }
+        });
+    }
+
+    /// MSH-19 / MSH-23 / MSH-24: the guidance for the solver family chosen in Case Setup.
+    fn render_family_guidance(&mut self, ui: &mut egui::Ui) {
+        use case_writer::physics::PhysicsType;
+        ui.label(egui::RichText::new(SOLVER_FAMILY_HEADING).strong());
+        let Some(physics) = self.physics else {
+            ui.label(
+                "Answer the Physics questions on Case Setup to see the guidance for your solver \
+                 family here.",
+            );
+            ui.separator();
+            return;
+        };
+        for line in meshing::guidance::solver_family_guidance(physics) {
+            ui.label(line);
+        }
+        let error = self.leading_edge_lines().err();
+        Self::guidance_field(ui, CHORD_LABEL, &mut self.chord, error.as_ref());
+        if let Ok(lines) = self.leading_edge_lines() {
+            for line in lines {
+                ui.label(line);
+            }
+        }
+        match physics {
+            PhysicsType::Multiphase => {
+                let error = self.interface_band_lines().err();
+                Self::guidance_field(
+                    ui,
+                    INTERFACE_BAND_LABEL,
+                    &mut self.interface_band,
+                    error.as_ref(),
+                );
+                if let Ok(lines) = self.interface_band_lines() {
+                    for line in lines {
+                        ui.label(line);
+                    }
+                }
+            }
+            PhysicsType::HeatTransfer => {
+                let error = self.interface_size_lines().err();
+                Self::guidance_field(
+                    ui,
+                    INTERFACE_FLUID_CELL_LABEL,
+                    &mut self.interface_fluid_cell,
+                    error.as_ref(),
+                );
+                Self::guidance_field(
+                    ui,
+                    INTERFACE_SOLID_CELL_LABEL,
+                    &mut self.interface_solid_cell,
+                    error.as_ref(),
+                );
+                if let Ok((lines, warning)) = self.interface_size_lines() {
+                    for line in lines {
+                        ui.label(line);
+                    }
+                    if let Some(w) = warning {
+                        ui.colored_label(ui.visuals().warn_fg_color, w);
+                    }
+                }
+            }
+            _ => {}
+        }
+        ui.separator();
+    }
+
     /// MSH-21 / MSH-22: the meshing guidance for the turbulence approach, folded.
     pub fn render_guidance(&mut self, ui: &mut egui::Ui) {
         egui::CollapsingHeader::new(GUIDANCE_HEADING)
             .id_source("meshing_guidance")
             .default_open(false)
             .show(ui, |ui| {
+                self.render_family_guidance(ui);
                 ui.label(egui::RichText::new("RANS (incompressible)").strong());
                 match self.wall_treatment {
                     Some(treatment) => {
@@ -2315,6 +2483,57 @@ pub(crate) mod tests {
         screen.yplus_target_y_plus = "0.8".to_string();
         screen.set_wall_treatment(WallTreatment::ResolveWall);
         assert_eq!(screen.yplus_target_y_plus, "0.8");
+    }
+
+    /// MSH-19 / MSH-23 / MSH-24: the panel's data follows the typed band and cell sizes, and
+    /// names the fix for a bad one.
+    #[test]
+    fn test_msh_23_24_interface_guidance_follows_the_typed_sizes() {
+        let mut screen = MeshWorkspace::default();
+        assert_eq!(screen.interface_band_lines(), Ok(Vec::new()));
+        screen.length_unit = Some(meshing::case_writer::LengthUnit::Metre);
+        screen.interface_band = "0.05".to_string();
+        let lines = screen.interface_band_lines().unwrap().join(" ");
+        assert!(lines.contains("at least 10 cells"), "{lines}");
+        screen.interface_band = "thick".to_string();
+        assert!(screen
+            .interface_band_lines()
+            .unwrap_err()
+            .contains("greater than 0"));
+
+        screen.interface_fluid_cell = "0.001".to_string();
+        assert_eq!(screen.interface_size_lines(), Ok((Vec::new(), None)));
+        screen.interface_solid_cell = "0.002".to_string();
+        let (lines, warning) = screen.interface_size_lines().unwrap();
+        assert!(
+            lines[0].contains("ratio at the interface: 2.00"),
+            "{lines:?}"
+        );
+        assert!(warning.is_none());
+        screen.interface_solid_cell = "0.004".to_string();
+        let (_, warning) = screen.interface_size_lines().unwrap();
+        assert!(warning.unwrap().contains("solid cells"));
+        screen.interface_solid_cell = "-1".to_string();
+        assert!(screen.interface_size_lines().is_err());
+    }
+
+    /// MSH-25: the leading-edge cell size in the panel follows the typed chord.
+    #[test]
+    fn test_msh_25_leading_edge_line_follows_the_chord() {
+        let mut screen = MeshWorkspace::default();
+        assert_eq!(screen.leading_edge_lines(), Ok(Vec::new()));
+        screen.length_unit = Some(meshing::case_writer::LengthUnit::Metre);
+        screen.chord = "1".to_string();
+        let one = screen.leading_edge_lines().unwrap();
+        screen.chord = "2".to_string();
+        let two = screen.leading_edge_lines().unwrap();
+        assert_ne!(one, two);
+        assert!(two[0].contains("0.00200 m"), "{two:?}");
+        screen.chord = "wide".to_string();
+        assert!(screen
+            .leading_edge_lines()
+            .unwrap_err()
+            .contains("greater than 0"));
     }
 
     /// MSH-22: the LES estimator gives the cell size for 80 % resolved energy from the typed

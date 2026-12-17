@@ -6318,6 +6318,93 @@ fn test_pst_03_iso_surface_replaces_the_boundary_faces_and_reports_its_area() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-03 (volume rendering): ticking "Show volume rendering" replaces the boundary faces with
+/// a picture of the field through the mesh and reports its voxels and range; the picture is
+/// rendered once per change (an unchanged redraw renders nothing), again when the opacity
+/// mode changes, and unticking brings the boundary faces back.
+#[test]
+fn test_pst_03_volume_rendering_replaces_the_boundary_faces_and_renders_once_per_change() {
+    use crate::screens::post_processing::SHOW_VOLUME_LABEL;
+    use post_processing::volume_render::OpacityMode;
+    let (dir, case_dir, mut app, ctx) = s05_app("pst03-volume-gui");
+    write_reference_case(&case_dir);
+    let output = open_s05(&ctx, &mut app, &[SHOW_VOLUME_LABEL]);
+    assert!(!text_list(&output)
+        .iter()
+        .any(|t| t.starts_with("Volume rendering:")));
+    let boundary_triangles = app
+        .post_processing
+        .boundary_surface()
+        .expect("surface")
+        .0
+        .triangles
+        .len();
+    assert!(boundary_triangles > 0);
+    assert_eq!(app.post_processing.volume.renders, 0);
+
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, SHOW_VOLUME_LABEL);
+    let output = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &["Volume field", "Volume opacity", "Volume detail"],
+    );
+    assert!(app.post_processing.volume.show);
+    let line = text_list(&output)
+        .into_iter()
+        .find(|t| t.starts_with("Volume rendering:"))
+        .unwrap_or_default();
+    assert!(
+        line.starts_with("Volume rendering: p, ") && line.contains(" voxels, "),
+        "{line:?}"
+    );
+    // No boundary faces any more, and a picture was rendered.
+    assert!(app
+        .post_processing
+        .boundary_surface()
+        .expect("surface")
+        .0
+        .triangles
+        .is_empty());
+    assert!(app.post_processing.volume.renders >= 1);
+    assert!(app.post_processing.volume_picture_size().is_some());
+
+    // Redrawing with nothing changed renders nothing and rebuilds nothing.
+    let (renders, refreshes) = (
+        app.post_processing.volume.renders,
+        app.post_processing.view_refreshes,
+    );
+    for _ in 0..3 {
+        frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    }
+    assert_eq!(app.post_processing.volume.renders, renders);
+    assert_eq!(app.post_processing.view_refreshes, refreshes);
+
+    // A different opacity mode renders again without rebuilding the grid.
+    app.post_processing.volume.mode = OpacityMode::LowOpaque;
+    frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    assert_eq!(app.post_processing.volume.renders, renders + 1);
+    assert_eq!(app.post_processing.view_refreshes, refreshes);
+
+    // Unticking brings the boundary faces back and removes the line.
+    app.post_processing.volume.show = false;
+    app.post_processing.refresh_view();
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[SHOW_VOLUME_LABEL]);
+    assert!(!text_list(&output)
+        .iter()
+        .any(|t| t.starts_with("Volume rendering:")));
+    assert_eq!(
+        app.post_processing
+            .boundary_surface()
+            .unwrap()
+            .0
+            .triangles
+            .len(),
+        boundary_triangles
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PST-03: ticking Show streamlines adds speed-coloured tubes to the boundary surface and says
 /// how many seeds are inside; a seed text that is not three numbers, or a count out of range,
 /// is named next to its field.
@@ -15520,6 +15607,105 @@ fn test_arc_06_stub_backend_by_setting_runs_the_case() {
         app.run_monitoring.history.records.last().map(|r| r.status),
         Some(run_control::history::RunStatusRecord::Converged)
     );
+}
+
+/// REL-17: of the three choices closing during a solve offers, "Keep running and close" leaves
+/// the solver running and records it in the Run History so the next start reconnects to it; the
+/// close then asks only about unsaved changes.
+#[test]
+fn test_rel_17_keep_running_and_close_leaves_the_solver_running() {
+    let (dir, _, case_dir, mut app, ctx) = s04_app("close-keep-running");
+    let backend = StubBackend::new().with_keeps_running();
+    let alive = backend.running_flag();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    frames_until(&ctx, &mut app, "the solver being recorded", |app| {
+        app.run_monitoring.can_leave_running()
+    });
+
+    assert!(app.close_requested(), "close held during a solve");
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[CLOSE_CONFIRM_KEEP, CLOSE_CONFIRM_STOP_NOW],
+    );
+    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_KEEP);
+    assert!(!app.close_confirm_open);
+    assert!(!app.close_after_stop, "nothing is stopped");
+    // What is left to ask is the project's unsaved changes.
+    if app.has_unsaved_changes() {
+        assert!(app.close_requested());
+        let output = frames_until_visible(&ctx, &mut app, &[UNSAVED_DISCARD]);
+        press_and_release(&ctx, &mut app, &output, UNSAVED_DISCARD);
+    }
+    assert!(!app.close_requested(), "the window may close");
+    assert!(alive.load(Ordering::SeqCst), "the solver keeps running");
+    let record = app.run_monitoring.history.reattachable(&case_dir);
+    assert!(
+        record.is_some_and(|r| r.solver_process.is_some()),
+        "the Run History keeps what reconnects to the solver"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// REL-17: cancelling the "Save changes?" question that follows "Keep running and close"
+/// forgets that choice: the next close asks about the solve again.
+#[test]
+fn test_rel_17_cancelling_the_close_asks_about_the_solve_again() {
+    let (dir, _, _case_dir, mut app, ctx) = s04_app("close-keep-cancel");
+    let backend = StubBackend::new().with_keeps_running();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    frames_until(&ctx, &mut app, "the solver being recorded", |app| {
+        app.run_monitoring.can_leave_running()
+    });
+    assert!(app.close_requested());
+    let output = frames_until_visible(&ctx, &mut app, &[CLOSE_CONFIRM_KEEP]);
+    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_KEEP);
+    if app.has_unsaved_changes() {
+        assert!(app.close_requested());
+        frames_until_visible(&ctx, &mut app, &[UNSAVED_DISCARD]);
+        frame(
+            &ctx,
+            &mut app,
+            vec![key(egui::Key::Escape, egui::Modifiers::NONE)],
+        );
+        assert!(!app.close_leave_running, "the choice is forgotten");
+        assert!(app.close_requested());
+        assert!(app.close_confirm_open, "the solve is asked about again");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// REL-17: "Stop now and close" ends the solver at once, with no final write, and the window
+/// closes once it has ended; the case can restart.
+#[test]
+fn test_rel_17_stop_now_and_close_ends_the_solver_without_a_final_write() {
+    let (dir, _, case_dir, mut app, ctx) = s04_app("close-stop-now");
+    let backend = StubBackend::new()
+        .with_keeps_running()
+        .with_write_now_final_time("7");
+    let alive = backend.running_flag();
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    frame(&ctx, &mut app, vec![]);
+    assert!(app.run_monitoring.is_running());
+    assert!(app.close_requested());
+    let output = frames_until_visible(&ctx, &mut app, &[CLOSE_CONFIRM_STOP_NOW]);
+    press_and_release(&ctx, &mut app, &output, CLOSE_CONFIRM_STOP_NOW);
+    assert!(app.close_after_stop);
+    frames_until(&ctx, &mut app, "the solver stopping", |app| {
+        !app.run_monitoring.is_running()
+    });
+    assert!(!alive.load(Ordering::SeqCst), "the solver ended");
+    assert!(
+        !case_dir.join("7/U").is_file(),
+        "no final write was asked for"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// BAS-02 / RUN-07: closing the window while a solve runs holds the close and asks first.
