@@ -10,6 +10,7 @@ pub mod forces_reader;
 pub mod iso_surface;
 pub mod line_plot;
 pub mod nonphysical;
+pub mod pdf;
 pub mod poly_mesh;
 pub mod probes;
 pub mod provenance;

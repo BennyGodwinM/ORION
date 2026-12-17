@@ -2704,8 +2704,15 @@ fn write_runnable_case_files(case_dir: &std::path::Path) {
 }
 
 fn s04_app(label: &str) -> (PathBuf, &'static str, PathBuf, OrionApp, egui::Context) {
+    s04_app_named(label, "Run Study")
+}
+
+/// `s04_app` with the project's own name (UIX-41: names and folders with non-ASCII text).
+fn s04_app_named(
+    label: &str,
+    name: &'static str,
+) -> (PathBuf, &'static str, PathBuf, OrionApp, egui::Context) {
     let dir = unique_dir(label);
-    let name = "Run Study";
     let case_dir = dir.join("case");
     std::fs::create_dir_all(case_dir.join("system")).unwrap();
     std::fs::write(
@@ -3330,6 +3337,50 @@ fn test_tor_04_toxhzlq_converged_run_is_marked_and_opens_post_processing() {
         saved_runs(&dir, name).records[0].status,
         run_control::history::RunStatusRecord::Converged
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// UIX-41: a project whose folder and name hold 10 non-ASCII characters (accents, Greek, Cyrillic,
+/// Han) is saved, runs to convergence, and opens again with its run history, with 0 failures.
+#[test]
+fn test_uix_41_a_project_in_a_non_ascii_folder_saves_runs_and_reopens() {
+    let label = "Ünïcödé-项目-Жß-éñ";
+    let non_ascii = |s: &str| s.chars().filter(|c| !c.is_ascii()).count();
+    let name = "Étude Ωmega 翼";
+    let (dir, name, _case_dir, mut app, ctx) = s04_app_named(label, name);
+    assert!(
+        non_ascii(&dir.to_string_lossy()) + non_ascii(name) >= 10,
+        "{dir:?}"
+    );
+    let backend = StubBackend::new()
+        .with_output_per_poll(vec![
+            iteration_lines(1, 0.5, 0.5),
+            iteration_lines(2, 0.01, 0.05),
+            iteration_lines(3, 0.000005, 0.00005),
+        ])
+        .with_exit_code(0);
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    for _ in 0..20 {
+        frame(&ctx, &mut app, vec![]);
+        if app.active_tab == 4 {
+            break;
+        }
+    }
+    assert_eq!(app.active_tab, 4, "the run converged and opened results");
+    assert!(app.save_project(), "the project saves");
+    assert_eq!(
+        saved_runs(&dir, name).records[0].status,
+        run_control::history::RunStatusRecord::Converged
+    );
+    // The project file is in the folder, under the non-ASCII name.
+    assert!(project_store::project_file::project_file_path(&dir, name).is_file());
+
+    // A fresh launch opens it again and reads its run history.
+    let mut again = test_app();
+    again.open_project(dir.clone(), name.to_string());
+    assert_eq!(again.run_monitoring.history.records.len(), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -4136,7 +4187,7 @@ fn test_tor_05_7bqk6wh_export_report_writes_case_values_and_metadata() {
     let output = click_text_at(&ctx, &mut app, TALL_WINDOW, &output, EXPORT_REPORT_LABEL);
     assert_eq!(
         *asked.lock().unwrap(),
-        vec!["Post Study-report.txt".to_string()]
+        vec!["Post Study-report.pdf".to_string()]
     );
     let first = std::fs::read_to_string(dir.join("report-1.txt")).expect("the report exists");
     assert!(first.contains("Point readout: no point picked on the cut plane.\n"));
@@ -4180,6 +4231,54 @@ fn test_tor_05_7bqk6wh_export_report_writes_case_values_and_metadata() {
         std::fs::read_to_string(dir.join("report-3.txt")).unwrap(),
         report
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// PST-14: a report saved with a .pdf name is a PDF carrying the setup, the mesh statistics, the
+/// convergence history and the history state of the run, read from the case files.
+#[test]
+fn test_pst_14_report_as_pdf_has_setup_mesh_convergence_and_history_state() {
+    let (dir, case_dir, mut app, ctx) = s05_app("pst14-pdf");
+    write_reference_case(&case_dir);
+    record_run(
+        &mut app,
+        &case_dir,
+        run_control::history::RunStatusRecord::Converged,
+        Some(1204),
+    );
+    let owner = case_dir.join("constant/polyMesh/owner");
+    let text = std::fs::read_to_string(&owner).unwrap();
+    assert!(text.contains("FoamFile\n{"), "{text}");
+    std::fs::write(
+        &owner,
+        text.replacen(
+            "FoamFile\n{",
+            "FoamFile\n{\n    note \"nPoints:36 nCells:10 nFaces:50\";",
+            1,
+        ),
+    )
+    .unwrap();
+    let target = dir.join("report.pdf");
+    let t = target.clone();
+    app.report_save_dialog = Box::new(move |_| Some(t.clone()));
+    let output = open_s05(&ctx, &mut app, &[EXPORT_REPORT_LABEL]);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, EXPORT_REPORT_LABEL);
+    let bytes = std::fs::read(&target).expect("the PDF exists");
+    assert!(bytes.starts_with(b"%PDF-1.4"), "a PDF, not text");
+    let pdf = String::from_utf8_lossy(&bytes).into_owned();
+    for want in [
+        "(ORION post-processing report)",
+        "(Setup)",
+        "(Mesh statistics)",
+        "(Convergence history)",
+        "(History state of the run)",
+        "application: rhoSimpleFoam",
+        "cells: 10",
+        "final iteration: 1204",
+        "History state: not recorded",
+    ] {
+        assert!(pdf.contains(want), "{want} missing from the PDF");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -17021,6 +17120,115 @@ fn test_uix_32_workflow_tab_shortcuts() {
         );
         assert_eq!(app.active_tab, i, "{}", WORKFLOW_SHORTCUTS[i]);
     }
+}
+
+/// UIX-28: Ctrl+Shift+P opens the command palette; typing a command's name and pressing Enter
+/// runs it; a command that cannot run now says why and leaves the palette open; Escape closes it
+/// and gives focus back.
+#[test]
+fn test_uix_28_palette_opens_with_one_shortcut_and_runs_a_command_by_name() {
+    let mut app = test_app();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    app.active_tab = 1;
+    let shift_command = egui::Modifiers {
+        command: true,
+        ctrl: true,
+        shift: true,
+        ..Default::default()
+    };
+    let started = std::time::Instant::now();
+    step_with(
+        &mut app,
+        &ctx,
+        shift_command,
+        vec![key(egui::Key::P, shift_command)],
+    );
+    assert!(app.palette.open, "Ctrl+Shift+P did not open the palette");
+    assert!(started.elapsed() < std::time::Duration::from_millis(500));
+    let shown = text_list(&frame(&ctx, &mut app, vec![]));
+    assert!(shown.iter().any(|t| t == "Command palette"), "{shown:?}");
+
+    // Typing "geometry" and Enter goes to Geometry; the palette closes.
+    frame(
+        &ctx,
+        &mut app,
+        vec![egui::Event::Text("go to geometry".into())],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Enter, egui::Modifiers::NONE)],
+    );
+    assert_eq!(app.active_tab, 0);
+    assert!(!app.palette.open);
+
+    // Stop with no solver running: refused, with the reason, palette still open.
+    step_with(
+        &mut app,
+        &ctx,
+        shift_command,
+        vec![key(egui::Key::P, shift_command)],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![egui::Event::Text("stop solver".into())],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Enter, egui::Modifiers::NONE)],
+    );
+    let shown = text_list(&frame(&ctx, &mut app, vec![]));
+    assert!(app.palette.open);
+    assert!(
+        shown.iter().any(|t| t == "No solver is running."),
+        "{shown:?}"
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Escape, egui::Modifiers::NONE)],
+    );
+    assert!(!app.palette.open);
+
+    // View commands: Compact Toolbar toggles, About opens.
+    let before = app.compact_toolbar;
+    step_with(
+        &mut app,
+        &ctx,
+        shift_command,
+        vec![key(egui::Key::P, shift_command)],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![egui::Event::Text("compact toolbar".into())],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Enter, egui::Modifiers::NONE)],
+    );
+    assert_eq!(app.compact_toolbar, !before);
+    step_with(
+        &mut app,
+        &ctx,
+        shift_command,
+        vec![key(egui::Key::P, shift_command)],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![egui::Event::Text("about orion".into())],
+    );
+    frame(
+        &ctx,
+        &mut app,
+        vec![key(egui::Key::Enter, egui::Modifiers::NONE)],
+    );
+    assert!(app.show_about);
 }
 
 /// UIX-31: every icon is drawn with the one stroke width.

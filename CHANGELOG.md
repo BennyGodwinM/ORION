@@ -28,6 +28,29 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   check (MSH-17.1) is not met: the mapped solution is piecewise constant in each split cell and
   `mapFields` does not map the flux `phi`. MSH-17 stays In progress; there is no screen for it
   yet.
+- FAA-05: an opt-in test (`crates/case-writer/tests/real_faa05_pitzdaily.rs`) writes a real
+  blockMesh'd OpenFOAM v2406 pitzDaily case through ORION's case writer ten times; all ten
+  trees are byte-identical (same SHA-256 hashes). Running `simpleFoam` on two of them gives
+  byte-identical force coefficients (Cd 3.471357000501e-02 at iteration 1000) and fields. Not yet
+  run on OpenFOAM 11 or on Windows/WSL2.
+- PST-14: File > Export Report… now offers PDF first (a name ending in .pdf writes a PDF; .txt
+  still writes the text report). The report gains four sections read from the case files and
+  the run's record: Setup (solver, time controls, turbulence model), Mesh statistics (cells,
+  points, faces), Convergence history (status, final iteration, final residuals and the initial
+  residuals at up to nine iterations of the solver log) and History state of the run (the
+  change-history entry and input SHA-256 the run started from, or a plain statement that it was
+  not recorded). The PDF is written by ORION itself (A4, fixed-pitch text, no library) and read
+  back with pdftotext. Charts and figures are not in the report yet.
+- UIX-41 (non-ASCII part): a test saves a project whose folder and name hold 10 non-ASCII
+  characters (accents, Greek, Cyrillic, Han), runs it to convergence, and reopens it with its run
+  history. The text-in-resource-files and 40 %-longer-language parts are not done.
+- UIX-28: Ctrl+Shift+P opens a command palette. Typing part of a command's name lists the
+  matching commands, best match first (name, workflow group, shortcut); Up/Down and Enter, or a
+  click, runs one; Escape closes it and returns focus. A command that cannot run now (Stop with
+  no solver running) stays listed, says "not available now" and gives the reason when chosen.
+  It lists 24 commands (File, Geometry, Mesh, Run, Results, View, Help and the six workflow
+  tabs); a search for each by its exact name puts it in the first 3 results. The target is 50
+  menu commands, so UIX-28 stays in progress.
 - FAA-02: the Study results section has a "Validation ranges" part. Record the Mach number,
   Reynolds number, angle of attack, sideslip and configuration each validation comparison covers
   (type them, or fill them from the loaded measured data's columns); the ranges are saved in
