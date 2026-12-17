@@ -179,6 +179,8 @@ fn populated_project_state() -> ProjectState {
     use meshing::layer_coverage::LayerCoverage;
     use meshing::refinement_zone::{RefinementZone, ZoneShape};
     let mut state = non_trivial_state();
+    // PHY-33: the study's warm-start switch (not written while off).
+    state.parameters.warm_start = true;
     let mesh = &mut state.mesh;
     let outcome = mesh.last_outcome.as_mut().unwrap();
     outcome.stage_failed = Some(meshing::runner::MeshStage::SnappyHexMesh);

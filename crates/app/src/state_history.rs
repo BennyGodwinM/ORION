@@ -323,6 +323,16 @@ fn parameter_changes(
     timestamp: &str,
 ) -> Vec<ChangeEntry> {
     let mut out = Vec::new();
+    // PHY-33: the warm-start switch.
+    if before.warm_start != after.warm_start {
+        let on_off = |on: bool| if on { "on" } else { "off" }.to_string();
+        out.push(entry(
+            "Study warm start".to_string(),
+            on_off(before.warm_start),
+            on_off(after.warm_start),
+            timestamp,
+        ));
+    }
     let mut names: Vec<&str> = after.parameters.iter().map(|p| p.name.as_str()).collect();
     for p in &before.parameters {
         if after.get(&p.name).is_none() {

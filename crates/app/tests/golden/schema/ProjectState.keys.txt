@@ -230,6 +230,7 @@ parameters.parameters[].max: float
 parameters.parameters[].min: float
 parameters.parameters[].name: string
 parameters.parameters[].value: float
+parameters.warm_start: bool
 project: object
 project.name: string
 project.units: string
