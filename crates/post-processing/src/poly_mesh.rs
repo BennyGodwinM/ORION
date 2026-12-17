@@ -4,7 +4,7 @@
 //! against a real mesh this session — the same disclaimer `meshing::quality_parser` carries for
 //! `checkMesh` output; real-mesh confirmation is the nightly/weekly validation gate's job.
 
-use crate::compact_mesh::{CellAdjacency, CompactFaces, Index};
+use crate::compact_mesh::{CellAdjacency, CompactFaces, FaceChunk, FaceSet, Index, SparseFaces};
 use crate::foam_files;
 use crate::PostProcessingError;
 use std::path::Path;
@@ -304,7 +304,7 @@ fn cell_count_of(owner: &[u32], neighbour: &[u32]) -> usize {
 }
 
 /// An out-of-range vertex index is a malformed `faces`/`points` pair — `Incomplete`, never a
-/// silently partial average (the same error load_poly_mesh's own `validate_mesh_consistency`
+/// silently partial average (the same error load_poly_mesh's own `validate_mesh_lists`/`FacePass`
 /// already rejects this against before either of these is called; this is strictly belt and
 /// braces, since a caller may one day reach it without going through that validation first).
 pub(crate) fn face_center<I: Index>(
@@ -437,9 +437,9 @@ pub fn parse_boundary(text: &str) -> Result<Vec<BoundaryPatchDef>, PostProcessin
 /// `load_poly_mesh`'s own `validate_mesh_consistency`/`validate_boundary_consistency` already
 /// reject before this runs; this is strictly belt and braces for a caller that reaches it
 /// without going through that validation first.
-pub fn build_wall_faces(
+pub fn build_wall_faces<F: FaceSet>(
     points: &[[f64; 3]],
-    faces: &CompactFaces,
+    faces: &F,
     owner: &[u32],
     cell_centers: &[[f64; 3]],
     boundary: &[BoundaryPatchDef],
@@ -462,7 +462,9 @@ pub fn build_wall_faces(
             .take(face_range.end)
             .skip(face_range.start)
         {
-            let face = faces.get(face_idx).ok_or(PostProcessingError::Incomplete)?;
+            let face = faces
+                .face(face_idx)
+                .ok_or(PostProcessingError::Incomplete)?;
             let owner_cell = owner_cell as usize;
             let cc = cell_centers
                 .get(owner_cell)
@@ -487,18 +489,15 @@ pub fn build_wall_faces(
 /// A malformed or still-being-written mesh (an out-of-range vertex/owner index, a count
 /// mismatch, or a boundary face range past the end of `faces`) is `Incomplete`, the same error
 /// TOR-05-NdYX1ws already covers for a partial time-directory write — never silently dropped or
-/// clamped. `load_poly_mesh` calls this before building anything downstream from the raw
-/// indices, so the screen's Error state (with Retry) is what the user sees, not a quietly wrong
-/// or partial derived field.
-fn validate_mesh_consistency(
+/// clamped. `load_poly_mesh` checks the lists it holds before building anything downstream from
+/// the raw indices (this function), and every face as the faces file streams past
+/// (`FacePass::take`), so the screen's Error state (with Retry) is what the user sees, not a
+/// quietly wrong or partial derived field.
+fn validate_mesh_lists(
     points: &[[f64; 3]],
-    faces: &CompactFaces,
     owner: &[u32],
     neighbour: &[u32],
 ) -> Result<(), PostProcessingError> {
-    if owner.len() != faces.len() {
-        return Err(PostProcessingError::Incomplete); // every face needs exactly one owner.
-    }
     if neighbour.len() > owner.len() {
         return Err(PostProcessingError::Incomplete); // internal faces can't outnumber all faces.
     }
@@ -507,20 +506,14 @@ fn validate_mesh_consistency(
     if points.iter().flatten().any(|c| !c.is_finite()) {
         return Err(PostProcessingError::Incomplete);
     }
-    for face in faces.iter() {
-        // A face needs at least 3 points: an empty one (accepted by the binary reader when two
-        // offsets are equal) would divide by zero in `compute_cell_centers` and spread NaN.
-        if face.len() < 3 || face.iter().any(|&idx| idx as usize >= points.len()) {
-            return Err(PostProcessingError::Incomplete);
-        }
-    }
-    // Every cell owns at least one face, so a valid cell index is always below the face count.
-    // Bounding it here keeps `compute_cell_centers`/`compute_cell_neighbours` from sizing their
-    // per-cell buffers (or overflowing `max + 1`) from a hostile or corrupt `owner`/`neighbour`.
+    // Every cell owns at least one face, so a valid cell index is always below the face count
+    // (`owner.len()`, which the faces file must then match). Bounding it here keeps
+    // `compute_cell_centers`/`compute_cell_neighbours` from sizing their per-cell buffers (or
+    // overflowing `max + 1`) from a hostile or corrupt `owner`/`neighbour`.
     if owner
         .iter()
         .chain(neighbour.iter())
-        .any(|&cell| cell as usize >= faces.len())
+        .any(|&cell| cell as usize >= owner.len())
     {
         return Err(PostProcessingError::Incomplete);
     }
@@ -542,35 +535,120 @@ fn validate_boundary_consistency(
     Ok(())
 }
 
+/// The sums that become the cell centres: each cell's face centres added up, and how many.
+/// Held as the one array the centres are then divided into place in (PST-16: no second
+/// 24-bytes-a-cell array while a mesh of millions of cells loads).
+struct CentreSums {
+    sums: Vec<[f64; 3]>,
+    counts: Vec<u32>,
+}
+
+impl CentreSums {
+    fn new(cells: usize) -> Self {
+        Self {
+            sums: vec![[0.0; 3]; cells],
+            counts: vec![0; cells],
+        }
+    }
+
+    fn add(&mut self, cell: u32, centre: [f64; 3]) {
+        let cell = cell as usize;
+        let sum = &mut self.sums[cell];
+        sum[0] += centre[0];
+        sum[1] += centre[1];
+        sum[2] += centre[2];
+        self.counts[cell] += 1;
+    }
+
+    fn into_centres(self) -> Vec<[f64; 3]> {
+        let Self {
+            mut sums, counts, ..
+        } = self;
+        for (sum, &count) in sums.iter_mut().zip(&counts) {
+            let n = f64::from(count.max(1));
+            *sum = [sum[0] / n, sum[1] / n, sum[2] / n];
+        }
+        sums
+    }
+}
+
+/// PST-16: what one pass over the `faces` file takes from it, so the whole list is never held:
+/// each face is checked, its centre added to the cells either side of it, the boundary faces
+/// kept for the viewport, and the faces the wall computations need kept for them.
+struct FacePass<'a> {
+    points: &'a [[f64; 3]],
+    owner: &'a [u32],
+    neighbour: &'a [u32],
+    wanted: &'a [u32],
+    centres: CentreSums,
+    boundary_faces: Vec<BoundaryFace>,
+    wall_faces: SparseFaces,
+    /// Set when `take` found a face the other mesh files do not agree with.
+    inconsistent: bool,
+}
+
+impl FacePass<'_> {
+    /// `Incomplete` when a face has fewer than three points, names a point the mesh does not
+    /// have, or has no owner.
+    fn take(&mut self, chunk: FaceChunk<'_>) -> Result<(), foam_files::FileProblem> {
+        let result = self.take_faces(chunk);
+        self.inconsistent |= result.is_err();
+        result
+    }
+
+    fn take_faces(&mut self, chunk: FaceChunk<'_>) -> Result<(), foam_files::FileProblem> {
+        let inconsistent = || {
+            foam_files::FileProblem::new(
+                foam_files::FileErrorKind::Damaged,
+                "the points, faces, owner and neighbour files do not agree (a face names a point that does not exist, or an owner list does not match the faces)",
+            )
+        };
+        for (index, face) in chunk.iter() {
+            if face.len() < 3 || face.iter().any(|&p| p as usize >= self.points.len()) {
+                return Err(inconsistent());
+            }
+            let owner = *self.owner.get(index).ok_or_else(inconsistent)?;
+            let centre = face_center(self.points, face).map_err(|_| inconsistent())?;
+            self.centres.add(owner, centre);
+            if let Some(&neighbour) = self.neighbour.get(index) {
+                self.centres.add(neighbour, centre);
+            } else {
+                self.boundary_faces.push(BoundaryFace {
+                    vertices: face.iter().map(|&p| p as usize).collect(),
+                    owner_cell: owner as usize,
+                });
+            }
+        }
+        self.wall_faces.offer(self.wanted, &chunk);
+        Ok(())
+    }
+}
+
 pub fn load_poly_mesh(case_dir: &Path) -> Result<PolyMesh, PostProcessingError> {
     let dir = case_dir.join("constant").join("polyMesh");
     // Issue #153: the format-aware readers (ascii and binary), shared with the meshing crate.
-    // The four files are independent, so they are read side by side (PST-16: the open time).
-    let (points, faces, owner, neighbour) = std::thread::scope(|scope| {
+    // The three files are independent, so they are read side by side (PST-16: the open time).
+    let (points, owner, neighbour) = std::thread::scope(|scope| {
         let points = scope.spawn(|| foam_files::read_points(&dir.join("points")));
-        let faces = scope.spawn(|| foam_files::read_faces_compact(&dir.join("faces")));
         let owner = scope.spawn(|| foam_files::read_labels_u32(&dir.join("owner")));
         let neighbour = foam_files::read_labels_u32(&dir.join("neighbour"));
-        (points.join(), faces.join(), owner.join(), neighbour)
+        (points.join(), owner.join(), neighbour)
     });
     // A panic in a reader is a bug, not a file problem: it is propagated, not reworded.
     let points = points.unwrap_or_else(|p| std::panic::resume_unwind(p))?;
-    let faces = faces.unwrap_or_else(|p| std::panic::resume_unwind(p))?;
     let owner = owner.unwrap_or_else(|p| std::panic::resume_unwind(p))?;
     let neighbour = neighbour?;
-    validate_mesh_consistency(&points, &faces, &owner, &neighbour).map_err(|_| {
+    let damaged_mesh = |_| {
         foam_files::FileProblem::new(
             foam_files::FileErrorKind::Damaged,
             "the points, faces, owner and neighbour files do not agree (a face names a point that does not exist, or an owner list does not match the faces)",
         )
         .for_file(&dir)
-    })?;
-
-    let cell_centers = compute_cell_centers(&points, &faces, &owner, &neighbour);
-    let cell_neighbours = compute_cell_neighbours(&owner, &neighbour);
+    };
+    validate_mesh_lists(&points, &owner, &neighbour).map_err(damaged_mesh)?;
 
     let boundary_path = dir.join("boundary");
-    let (wall_faces, wall_geometry) = if boundary_path.exists() {
+    let boundary = if boundary_path.exists() {
         let damaged = |_| {
             foam_files::FileProblem::new(
                 foam_files::FileErrorKind::Damaged,
@@ -580,24 +658,58 @@ pub fn load_poly_mesh(case_dir: &Path) -> Result<PolyMesh, PostProcessingError> 
         };
         let boundary =
             parse_boundary(&foam_files::read_checked_text(&boundary_path)?).map_err(damaged)?;
-        validate_boundary_consistency(&boundary, faces.len()).map_err(damaged)?;
-        let walls =
-            build_wall_faces(&points, &faces, &owner, &cell_centers, &boundary).map_err(damaged)?;
-        let geometry = crate::y_plus::wall_geometry(&points, &faces, &owner, &neighbour, &boundary);
-        (walls, geometry)
+        validate_boundary_consistency(&boundary, owner.len()).map_err(damaged)?;
+        boundary
     } else {
-        Default::default()
+        Vec::new()
     };
 
-    let boundary_faces = faces
-        .iter()
-        .zip(owner.iter())
-        .skip(neighbour.len())
-        .map(|(face, &owner_cell)| BoundaryFace {
-            vertices: face.iter().map(|&p| p as usize).collect(),
-            owner_cell: owner_cell as usize,
-        })
-        .collect();
+    // PST-16: one pass over the faces file, in runs, instead of holding every face.
+    let wanted = crate::y_plus::wall_faces_needed(&owner, &neighbour, &boundary);
+    let mut pass = FacePass {
+        points: &points,
+        owner: &owner,
+        neighbour: &neighbour,
+        wanted: &wanted,
+        centres: CentreSums::new(cell_count_of(&owner, &neighbour)),
+        boundary_faces: Vec::new(),
+        wall_faces: SparseFaces::with_capacity(wanted.len()),
+        inconsistent: false,
+    };
+    let streamed = foam_files::stream_faces(&dir.join("faces"), |chunk| pass.take(chunk));
+    // A face that disagrees with the other files is a mesh problem, named at the mesh folder.
+    if pass.inconsistent {
+        return Err(damaged_mesh(PostProcessingError::Incomplete).into());
+    }
+    let face_count = streamed?;
+    if face_count != owner.len() {
+        return Err(damaged_mesh(PostProcessingError::Incomplete).into());
+    }
+    let FacePass {
+        centres,
+        boundary_faces,
+        wall_faces: sparse_walls,
+        ..
+    } = pass;
+    drop(wanted);
+    let cell_centers = centres.into_centres();
+    let (wall_faces, wall_geometry) = if boundary.is_empty() {
+        Default::default()
+    } else {
+        let damaged = |_| {
+            foam_files::FileProblem::new(
+                foam_files::FileErrorKind::Damaged,
+                "a patch entry is missing, or names faces the mesh does not have",
+            )
+            .for_file(&boundary_path)
+        };
+        let walls = build_wall_faces(&points, &sparse_walls, &owner, &cell_centers, &boundary)
+            .map_err(damaged)?;
+        let geometry =
+            crate::y_plus::wall_geometry(&points, &sparse_walls, &owner, &neighbour, &boundary);
+        (walls, geometry)
+    };
+    let cell_neighbours = compute_cell_neighbours(&owner, &neighbour);
 
     Ok(PolyMesh {
         points,
@@ -869,6 +981,33 @@ FoamFile
         ))
     }
 
+    /// What `load_poly_mesh` checks of a mesh: the lists it holds, then every face as the
+    /// faces file streams past, then that there is one owner a face.
+    fn validate_mesh_consistency(
+        points: &[[f64; 3]],
+        faces: &CompactFaces,
+        owner: &[u32],
+        neighbour: &[u32],
+    ) -> Result<(), PostProcessingError> {
+        validate_mesh_lists(points, owner, neighbour)?;
+        let mut pass = FacePass {
+            points,
+            owner,
+            neighbour,
+            wanted: &[],
+            centres: CentreSums::new(cell_count_of(owner, neighbour)),
+            boundary_faces: Vec::new(),
+            wall_faces: SparseFaces::with_capacity(0),
+            inconsistent: false,
+        };
+        pass.take(faces.as_chunk())
+            .map_err(|_| PostProcessingError::Incomplete)?;
+        if faces.len() != owner.len() {
+            return Err(PostProcessingError::Incomplete);
+        }
+        Ok(())
+    }
+
     #[test]
     fn test_validate_mesh_consistency_rejects_an_owner_count_that_does_not_match_faces() {
         let points = vec![[0.0, 0.0, 0.0]];
@@ -1025,6 +1164,221 @@ FoamFile
             }
             other => panic!("a named mesh error, got {other:?}"),
         }
+        let _ = std::fs::remove_dir_all(&case_dir);
+    }
+
+    /// An n x n x n unit hexahedral mesh in OpenFOAM's face order: the internal faces cell by
+    /// cell, then the six sides (x-, x+, y-, y+, z-, z+), each as one patch.
+    #[allow(clippy::type_complexity)]
+    fn hex_mesh(n: usize) -> (Vec<[f64; 3]>, Vec<Vec<usize>>, Vec<u32>, Vec<u32>) {
+        let np = n + 1;
+        let pid = |i: usize, j: usize, k: usize| i + np * (j + np * k);
+        let cid = |i: usize, j: usize, k: usize| (i + n * (j + n * k)) as u32;
+        let h = 1.0 / n as f64;
+        let mut points = Vec::new();
+        for k in 0..np {
+            for j in 0..np {
+                for i in 0..np {
+                    points.push([i as f64 * h, j as f64 * h, k as f64 * h]);
+                }
+            }
+        }
+        let (mut faces, mut owner, mut neighbour) = (Vec::new(), Vec::new(), Vec::new());
+        for k in 0..n {
+            for j in 0..n {
+                for i in 0..n {
+                    if i + 1 < n {
+                        faces.push(vec![
+                            pid(i + 1, j, k),
+                            pid(i + 1, j + 1, k),
+                            pid(i + 1, j + 1, k + 1),
+                            pid(i + 1, j, k + 1),
+                        ]);
+                        owner.push(cid(i, j, k));
+                        neighbour.push(cid(i + 1, j, k));
+                    }
+                    if j + 1 < n {
+                        faces.push(vec![
+                            pid(i, j + 1, k),
+                            pid(i, j + 1, k + 1),
+                            pid(i + 1, j + 1, k + 1),
+                            pid(i + 1, j + 1, k),
+                        ]);
+                        owner.push(cid(i, j, k));
+                        neighbour.push(cid(i, j + 1, k));
+                    }
+                    if k + 1 < n {
+                        faces.push(vec![
+                            pid(i, j, k + 1),
+                            pid(i + 1, j, k + 1),
+                            pid(i + 1, j + 1, k + 1),
+                            pid(i, j + 1, k + 1),
+                        ]);
+                        owner.push(cid(i, j, k));
+                        neighbour.push(cid(i, j, k + 1));
+                    }
+                }
+            }
+        }
+        for a in 0..n {
+            for b in 0..n {
+                faces.push(vec![
+                    pid(0, a, b),
+                    pid(0, a, b + 1),
+                    pid(0, a + 1, b + 1),
+                    pid(0, a + 1, b),
+                ]);
+                owner.push(cid(0, a, b));
+            }
+        }
+        for a in 0..n {
+            for b in 0..n {
+                faces.push(vec![
+                    pid(n, a, b),
+                    pid(n, a + 1, b),
+                    pid(n, a + 1, b + 1),
+                    pid(n, a, b + 1),
+                ]);
+                owner.push(cid(n - 1, a, b));
+            }
+        }
+        for a in 0..n {
+            for b in 0..n {
+                faces.push(vec![
+                    pid(a, 0, b),
+                    pid(a + 1, 0, b),
+                    pid(a + 1, 0, b + 1),
+                    pid(a, 0, b + 1),
+                ]);
+                owner.push(cid(a, 0, b));
+            }
+        }
+        for a in 0..n {
+            for b in 0..n {
+                faces.push(vec![
+                    pid(a, n, b),
+                    pid(a, n, b + 1),
+                    pid(a + 1, n, b + 1),
+                    pid(a + 1, n, b),
+                ]);
+                owner.push(cid(a, n - 1, b));
+            }
+        }
+        for a in 0..n {
+            for b in 0..n {
+                faces.push(vec![
+                    pid(a, b, 0),
+                    pid(a, b + 1, 0),
+                    pid(a + 1, b + 1, 0),
+                    pid(a + 1, b, 0),
+                ]);
+                owner.push(cid(a, b, 0));
+            }
+        }
+        for a in 0..n {
+            for b in 0..n {
+                faces.push(vec![
+                    pid(a, b, n),
+                    pid(a + 1, b, n),
+                    pid(a + 1, b + 1, n),
+                    pid(a, b + 1, n),
+                ]);
+                owner.push(cid(a, b, n - 1));
+            }
+        }
+        (points, faces, owner, neighbour)
+    }
+
+    /// PST-16: a mesh opened from binary files that are streamed in many runs gives what
+    /// the whole lists give: cell centres, adjacency, boundary faces, wall faces and wall
+    /// geometry (the walls are two of the six sides, so the wall cells' other faces are needed
+    /// too and are the ones kept from the stream).
+    #[test]
+    fn test_pst_16_streamed_binary_mesh_equals_the_whole_list_results() {
+        let n = 8;
+        let (points, faces, owner, neighbour) = hex_mesh(n);
+        let internal = neighbour.len();
+        let side = n * n;
+        let boundary_text = format!(
+            "FoamFile\n{{\n    format ascii;\n    class polyBoundaryMesh;\n    object boundary;\n}}\n4\n(\n    left\n    {{\n        type patch;\n        nFaces {side};\n        startFace {internal};\n    }}\n    right\n    {{\n        type wall;\n        nFaces {side};\n        startFace {};\n    }}\n    sides\n    {{\n        type patch;\n        nFaces {};\n        startFace {};\n    }}\n    floor\n    {{\n        type wall;\n        nFaces {side};\n        startFace {};\n    }}\n)\n",
+            internal + side,
+            2 * side,
+            internal + 2 * side,
+            internal + 4 * side,
+        );
+        let boundary = parse_boundary(&boundary_text).unwrap();
+
+        let case_dir = unique_mesh_dir("streamed-binary");
+        let dir = case_dir.join("constant").join("polyMesh");
+        std::fs::create_dir_all(&dir).unwrap();
+        let header = |class: &str| {
+            format!(
+                "FoamFile\n{{\n    version 2.0;\n    format binary;\n    arch \"LSB;label=32;scalar=64\";\n    class {class};\n    object x;\n}}\n"
+            )
+            .into_bytes()
+        };
+        let labels = |values: &[u32]| {
+            let mut out = format!("{}\n(", values.len()).into_bytes();
+            for v in values {
+                out.extend_from_slice(&v.to_le_bytes());
+            }
+            out.extend_from_slice(b")\n");
+            out
+        };
+        let mut bytes = header("vectorField");
+        bytes.extend(format!("{}\n(", points.len()).into_bytes());
+        for p in &points {
+            for c in p {
+                bytes.extend_from_slice(&c.to_le_bytes());
+            }
+        }
+        bytes.extend_from_slice(b")\n");
+        std::fs::write(dir.join("points"), bytes).unwrap();
+        let compact = CompactFaces::from_small(&faces);
+        let mut offsets = vec![0u32];
+        let mut all_labels = Vec::new();
+        for f in &faces {
+            all_labels.extend(f.iter().map(|&p| p as u32));
+            offsets.push(all_labels.len() as u32);
+        }
+        let mut bytes = header("faceCompactList");
+        bytes.extend(labels(&offsets));
+        bytes.extend(labels(&all_labels));
+        std::fs::write(dir.join("faces"), bytes).unwrap();
+        for (name, list) in [("owner", &owner), ("neighbour", &neighbour)] {
+            let mut bytes = header("labelList");
+            bytes.extend(labels(list));
+            std::fs::write(dir.join(name), bytes).unwrap();
+        }
+        std::fs::write(dir.join("boundary"), boundary_text).unwrap();
+        assert!(
+            std::fs::metadata(dir.join("faces")).unwrap().len() > 8192,
+            "the faces file is streamed in several runs"
+        );
+
+        let mesh = load_poly_mesh(&case_dir).unwrap();
+        let centres = compute_cell_centers(&points, &compact, &owner, &neighbour);
+        assert_eq!(mesh.cell_centers, centres);
+        assert_eq!(
+            mesh.cell_neighbours,
+            compute_cell_neighbours(&owner, &neighbour)
+        );
+        assert_eq!(mesh.points, points);
+        assert_eq!(mesh.boundary_faces.len(), faces.len() - internal);
+        for (i, bf) in mesh.boundary_faces.iter().enumerate() {
+            assert_eq!(bf.vertices, faces[internal + i]);
+            assert_eq!(bf.owner_cell, owner[internal + i] as usize);
+        }
+        let walls = build_wall_faces(&points, &compact, &owner, &centres, &boundary).unwrap();
+        assert_eq!(mesh.wall_faces, walls);
+        assert_eq!(
+            mesh.wall_faces.keys().collect::<Vec<_>>(),
+            ["floor", "right"]
+        );
+        let geometry =
+            crate::y_plus::wall_geometry(&points, &compact, &owner, &neighbour, &boundary);
+        assert_eq!(mesh.wall_geometry, geometry);
+        assert_eq!(geometry["right"].len(), side);
         let _ = std::fs::remove_dir_all(&case_dir);
     }
 }

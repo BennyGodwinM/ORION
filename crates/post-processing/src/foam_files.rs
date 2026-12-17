@@ -821,6 +821,77 @@ pub fn read_field_text(path: &Path) -> Result<String, FileError> {
     field_text(&bytes).map_err(|p| p.for_file(path))
 }
 
+/// PST-16: a field file as ASCII text, without the cells' values: for a file too big to hold as
+/// text comfortably, the header and the `boundaryField` block (what the boundary-condition and
+/// patch-value readers want); a smaller file whole, as `read_field_text`. A multi-million-cell
+/// binary `U` written out as text is several times the file's size, and only its patches were
+/// ever read from it.
+pub fn read_boundary_field_text(path: &Path) -> Result<String, FileError> {
+    /// A file up to this size is read whole.
+    const WHOLE_BYTES: u64 = if cfg!(test) { 8192 } else { 8 << 20 };
+    let whole = || read_field_text(path);
+    let Ok((head, len)) = read_head(path) else {
+        return whole();
+    };
+    if len <= WHOLE_BYTES {
+        return whole();
+    }
+    let Ok(header) = parse_header(&head) else {
+        return whole();
+    };
+    let Some(at) = last_position_of(path, len, b"boundaryField") else {
+        return whole();
+    };
+    let tail = read_from(path, at).map_err(|e| {
+        FileProblem::new(
+            FileErrorKind::Unreadable,
+            format!("it could not be read ({e})"),
+        )
+        .for_file(path)
+    })?;
+    let mut bytes = head[..header.end.min(head.len())].to_vec();
+    bytes.push(b'\n');
+    bytes.extend_from_slice(&tail);
+    field_text(&bytes).map_err(|p| p.for_file(path))
+}
+
+/// Where `needle` last starts in the file at `path` (of `len` bytes), searched from the end in
+/// windows, so only the file's tail is read when the needle is near it.
+fn last_position_of(path: &Path, len: u64, needle: &[u8]) -> Option<u64> {
+    use std::io::{Read, Seek};
+    const WINDOW: u64 = 1 << 20;
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut buffer = Vec::new();
+    let mut end = len;
+    loop {
+        let start = end.saturating_sub(WINDOW);
+        file.seek(std::io::SeekFrom::Start(start)).ok()?;
+        buffer.clear();
+        std::io::Read::by_ref(&mut file)
+            .take(end - start)
+            .read_to_end(&mut buffer)
+            .ok()?;
+        if let Some(i) = buffer.windows(needle.len()).rposition(|w| w == needle) {
+            return Some(start + i as u64);
+        }
+        if start == 0 {
+            return None;
+        }
+        // The next window ends where this one's first needle-length-minus-one bytes begin.
+        end = start + needle.len() as u64 - 1;
+    }
+}
+
+/// The bytes of `path` from `at` to its end.
+fn read_from(path: &Path, at: u64) -> std::io::Result<Vec<u8>> {
+    use std::io::{Read, Seek};
+    let mut file = std::fs::File::open(path)?;
+    file.seek(std::io::SeekFrom::Start(at))?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 pub(crate) fn field_text(bytes: &[u8]) -> Result<String, FileProblem> {
     let header = parse_header(bytes)?;
     let (scalar_bytes, big_endian) = match header.format {
@@ -1175,6 +1246,105 @@ fn read_faces_compact_inner(path: &Path) -> Result<crate::compact_mesh::CompactF
             compact_faces_from_parts(offsets, labels)
         }
     }
+}
+
+/// PST-16: the labels of a streamed `faces` file handed out about this many at a time.
+const FACE_CHUNK_LABELS: usize = if cfg!(test) { 16 } else { 1 << 20 };
+
+/// PST-16: `faces` read as runs of whole faces, each handed to `each` in face order, so a mesh
+/// of many millions of faces never has all its point labels in memory at once (only the
+/// offsets, 4 bytes a face, and one run). A binary file is streamed from disk; an ascii or small
+/// one is read whole and handed over as one run. The result is the face count.
+///
+/// An error from `each` stops the read and is returned.
+pub fn stream_faces(
+    path: &Path,
+    mut each: impl FnMut(crate::compact_mesh::FaceChunk<'_>) -> Result<(), FileProblem>,
+) -> Result<usize, FileError> {
+    stream_faces_inner(path, &mut each).map_err(|p| p.for_file(path))
+}
+
+fn stream_faces_inner(
+    path: &Path,
+    each: &mut dyn FnMut(crate::compact_mesh::FaceChunk<'_>) -> Result<(), FileProblem>,
+) -> Result<usize, FileProblem> {
+    use crate::compact_mesh::FaceChunk;
+    let header = match open_for_lists(path)? {
+        Opened::Stream(header) => header,
+        Opened::Whole(..) => {
+            let faces = read_faces_compact_inner(path)?;
+            each(faces.as_chunk())?;
+            return Ok(faces.len());
+        }
+    };
+    let Format::Binary {
+        label_bytes,
+        big_endian,
+        ..
+    } = header.format
+    else {
+        unreachable!("only binary files are streamed")
+    };
+    if header.class != "faceCompactList" {
+        return Err(not_compact_list(&header.class));
+    }
+    let mut stream = ListStream::open(path, header.end)?;
+    let offsets = stream_label_list(&mut stream, label_bytes, big_endian, &mut |l| {
+        u32::try_from(l).map_err(|_| too_big())
+    })?;
+    let label_count = stream.list_start(label_bytes)?;
+    if offsets.first() != Some(&0)
+        || offsets.last().map(|o| *o as usize) != Some(label_count)
+        || offsets.windows(2).any(|w| w[0] > w[1])
+    {
+        return Err(FileProblem::new(
+            FileErrorKind::Damaged,
+            "its face offsets do not match its point list or are out of order",
+        ));
+    }
+    let faces = offsets.len() - 1;
+    // The labels read so far and not yet handed out: `buffer[0]` is label `base`; the next face
+    // to hand out is `next`.
+    let mut buffer: Vec<u32> = Vec::with_capacity(FACE_CHUNK_LABELS + 64);
+    let mut base = 0u32;
+    let mut next = 0usize;
+    let mut hand_out = |buffer: &mut Vec<u32>,
+                        base: &mut u32,
+                        next: &mut usize,
+                        all: bool|
+     -> Result<(), FileProblem> {
+        let have_to = *base as usize + buffer.len();
+        // Faces from `next` whose last label is already in the buffer.
+        let ready = if all {
+            faces - *next
+        } else {
+            offsets[*next + 1..].partition_point(|&o| (o as usize) <= have_to)
+        };
+        if ready == 0 {
+            return Ok(());
+        }
+        let end = *next + ready;
+        each(FaceChunk {
+            first: *next,
+            offsets: &offsets[*next..=end],
+            labels: buffer,
+            label_base: *base,
+        })?;
+        let used = (offsets[end] - *base) as usize;
+        buffer.drain(..used);
+        *base = offsets[end];
+        *next = end;
+        Ok(())
+    };
+    stream.entries(label_count, label_bytes, |c| {
+        buffer.push(u32::try_from(decode_label(c, big_endian)?).map_err(|_| too_big())?);
+        if buffer.len() >= FACE_CHUNK_LABELS {
+            hand_out(&mut buffer, &mut base, &mut next, false)?;
+        }
+        Ok(())
+    })?;
+    hand_out(&mut buffer, &mut base, &mut next, true)?;
+    Ok(faces)
 }
 
 fn not_compact_list(class: &str) -> FileProblem {
@@ -1575,6 +1745,132 @@ mod tests {
             vec![23_996 % 9000, 23_997 % 9000, 23_998 % 9000, 23_999 % 9000]
         );
         assert_eq!(read_faces(&path).unwrap()[1], vec![4, 5, 6, 7]);
+    }
+
+    /// PST-16: a big field file's boundary text is its header and `boundaryField` block with
+    /// the binary patch lists written out, and does not carry the cells' values; a small file
+    /// reads whole.
+    #[test]
+    fn test_pst_16_boundary_field_text_leaves_out_the_cell_values() {
+        let build = |cells: usize| {
+            let mut bytes = b"FoamFile\n{\n    version     2.0;\n    format      binary;\n    arch        \"LSB;label=32;scalar=64\";\n    class       volVectorField;\n    object      U;\n}\ndimensions [0 1 -1 0 0 0 0];\ninternalField nonuniform List<vector>\n".to_vec();
+            bytes.extend(format!("{cells}\n(").into_bytes());
+            for c in 0..cells {
+                for k in 0..3 {
+                    bytes.extend(((c * 3 + k) as f64).to_le_bytes());
+                }
+            }
+            bytes.extend_from_slice(b")\n;\nboundaryField\n{\n    wall\n    {\n        type fixedValue;\n        value nonuniform List<vector> 2(");
+            for v in [1.5f64, 2.5, 3.5, 4.5, 5.5, 6.5] {
+                bytes.extend(v.to_le_bytes());
+            }
+            bytes.extend_from_slice(b");\n    }\n}\n");
+            bytes
+        };
+        // 3,000 cells: 72 kB, well past the (test) whole-file size.
+        let big = file("boundary-text-big", &build(3000));
+        let text = read_boundary_field_text(&big).unwrap();
+        assert!(text.contains("class       volVectorField"), "{text}");
+        assert!(text.contains("boundaryField"), "{text}");
+        assert!(text.contains("(1.5 2.5 3.5)"), "{text}");
+        assert!(text.contains("(4.5 5.5 6.5)"), "{text}");
+        assert!(
+            !text.contains("internalField"),
+            "the cell values are left out"
+        );
+        assert!(text.len() < 1000, "{} bytes", text.len());
+        // A small file is the whole text.
+        let small = file("boundary-text-small", &build(2));
+        let text = read_boundary_field_text(&small).unwrap();
+        assert!(text.contains("internalField"), "{text}");
+        assert!(text.contains("(4.5 5.5 6.5)"), "{text}");
+        // The needle straddling a window edge is still found: the search reads in windows.
+        let path = file("boundary-text-window", &build(3000));
+        let len = std::fs::metadata(&path).unwrap().len();
+        assert!(last_position_of(&path, len, b"boundaryField").is_some());
+        assert_eq!(last_position_of(&path, len, b"no such words"), None);
+    }
+
+    /// PST-16: `stream_faces` hands out whole faces in runs (a run is cut where a face ends, so a
+    /// face whose labels straddle the read buffer comes out whole), in order, and every face
+    /// comes out as `read_faces_compact` gives it. Triangles, quads and a 5-gon are mixed.
+    #[test]
+    fn test_pst_16_stream_faces_hands_out_whole_faces_in_order() {
+        let mut offsets = vec![0i32];
+        let mut labels: Vec<i32> = Vec::new();
+        for f in 0..4000 {
+            let size = [3, 4, 5, 4][f % 4];
+            for k in 0..size {
+                labels.push(((f * 11 + k * 3) % 9000) as i32);
+            }
+            offsets.push(labels.len() as i32);
+        }
+        let mut bytes = header("faceCompactList", None);
+        bytes.extend(labels32(&offsets));
+        bytes.extend(labels32(&labels));
+        let path = file("stream-faces-runs", &bytes);
+        assert!(matches!(open_for_lists(&path), Ok(Opened::Stream(_))));
+        let whole = read_faces_compact(&path).unwrap();
+        let mut seen = 0usize;
+        let mut runs = 0usize;
+        let count = stream_faces(&path, |chunk| {
+            assert_eq!(chunk.first, seen, "runs come in face order");
+            for (index, face) in chunk.iter() {
+                assert_eq!(Some(face), whole.get(index), "face {index}");
+                seen += 1;
+            }
+            runs += 1;
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!((count, seen), (4000, 4000));
+        assert!(
+            runs > 100,
+            "{runs} runs: the labels were read in many pieces"
+        );
+
+        // An error from the receiver stops the read and comes back.
+        let err = stream_faces(&path, |_| {
+            Err(FileProblem::new(FileErrorKind::Damaged, "stop here"))
+        })
+        .unwrap_err();
+        assert_eq!(err.kind, FileErrorKind::Damaged);
+
+        // Offsets that run backwards, or do not end at the label count, are damaged.
+        let mut bad = offsets.clone();
+        bad.swap(10, 11);
+        let mut bytes = header("faceCompactList", None);
+        bytes.extend(labels32(&bad));
+        bytes.extend(labels32(&labels));
+        let err = stream_faces(&file("stream-faces-bad", &bytes), |_| Ok(())).unwrap_err();
+        assert_eq!(err.kind, FileErrorKind::Damaged, "{err}");
+        let mut short = offsets;
+        *short.last_mut().unwrap() -= 1;
+        let mut bytes = header("faceCompactList", None);
+        bytes.extend(labels32(&short));
+        bytes.extend(labels32(&labels));
+        let err = stream_faces(&file("stream-faces-short", &bytes), |_| Ok(())).unwrap_err();
+        assert_eq!(err.kind, FileErrorKind::Damaged, "{err}");
+    }
+
+    /// PST-16: an ascii `faces` file comes out as one run holding every face.
+    #[test]
+    fn test_pst_16_stream_faces_reads_an_ascii_file_as_one_run() {
+        let text = "FoamFile\n{\n    format ascii;\n    class faceList;\n}\n2\n(\n4(0 1 2 3)\n3(0 1 2)\n)\n";
+        let path = file("stream-faces-ascii", text.as_bytes());
+        let mut runs = Vec::new();
+        let count = stream_faces(&path, |chunk| {
+            runs.push(
+                chunk
+                    .iter()
+                    .map(|(i, f)| (i, f.to_vec()))
+                    .collect::<Vec<_>>(),
+            );
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(count, 2);
+        assert_eq!(runs, vec![vec![(0, vec![0, 1, 2, 3]), (1, vec![0, 1, 2])]]);
     }
 
     /// PST-16: a streamed list that is cut off, or has no closing `)`, is named as such.
