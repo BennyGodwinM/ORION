@@ -1,0 +1,303 @@
+//! UIX-24: an automated contrast scan of the main screens in both themes. It paints each screen
+//! through the real app, then reads the shapes egui produced: every text is compared with the
+//! opaque fill painted under it (the last filled rectangle before it that contains its centre,
+//! else the panel fill), and the text must clear 4.5:1 (3:1 for large text). Text drawn faded
+//! (a disabled control) is exempt, as WCAG 2.2 SC 1.4.3 exempts inactive components: egui gives a
+//! disabled button the visuals' fade colour as its fill, so text on that fill is not checked.
+//! (Weak text on the ordinary fills is checked, and `theme::egui_visuals` keeps it at `mid`.)
+
+use super::*;
+use crate::theme::{contrast_ratio, Mode, Rgb};
+
+/// A fill this opaque counts as opaque (a window fading in at the start of its animation is
+/// painted at alpha 252 for a frame or so).
+const OPAQUE: u8 = 240;
+
+/// Large text under WCAG: 18 pt (24 px) or 14 pt (18.7 px) bold. egui's heading is 19 pt.
+const LARGE_TEXT_PX: f32 = 24.0;
+
+/// `over` is premultiplied (egui's `Color32`), so it adds to the part of `under` it lets through.
+fn blend(over: egui::Color32, under: Rgb) -> Rgb {
+    let a = over.a() as f32 / 255.0;
+    let mix = |o: u8, u: u8| (o as f32 + u as f32 * (1.0 - a)).round().min(255.0) as u8;
+    (
+        mix(over.r(), under.0),
+        mix(over.g(), under.1),
+        mix(over.b(), under.2),
+    )
+}
+
+/// One text and the pair it is drawn in.
+struct Pair {
+    /// How many fills had been painted when this text was (a later translucent fill covering it
+    /// is a modal backdrop: the text is blocked and inactive).
+    seen: usize,
+    centre: egui::Pos2,
+    text: String,
+    ratio: f64,
+    large: bool,
+    colour: Rgb,
+    bg: Rgb,
+}
+
+fn collect(
+    shape: &egui::Shape,
+    fills: &mut Vec<(egui::Rect, egui::Color32)>,
+    panel: Rgb,
+    disabled_fill: Rgb,
+    out: &mut Vec<Pair>,
+) {
+    match shape {
+        egui::Shape::Vec(shapes) => shapes
+            .iter()
+            .for_each(|s| collect(s, fills, panel, disabled_fill, out)),
+        egui::Shape::Rect(r) if r.fill.a() > 0 => fills.push((r.rect, r.fill)),
+        egui::Shape::Text(t) => {
+            let text = t.galley.text();
+            if text.trim().is_empty() || t.opacity_factor < 1.0 {
+                return;
+            }
+            let rect = t.galley.rect.translate(t.pos.to_vec2());
+            let centre = rect.center();
+            let bg = fills
+                .iter()
+                .rev()
+                .find(|(r, c)| c.a() >= OPAQUE && r.contains(centre))
+                .map(|(_, c)| (c.r(), c.g(), c.b()))
+                .unwrap_or(panel);
+            let near = |a: u8, b: u8| a.abs_diff(b) <= 2;
+            if near(bg.0, disabled_fill.0)
+                && near(bg.1, disabled_fill.1)
+                && near(bg.2, disabled_fill.2)
+            {
+                return;
+            }
+            for section in &t.galley.job.sections {
+                let colour = t.override_text_color.unwrap_or_else(|| {
+                    if section.format.color == egui::Color32::PLACEHOLDER {
+                        t.fallback_color
+                    } else {
+                        section.format.color
+                    }
+                });
+                if colour.a() == 0 {
+                    continue;
+                }
+                out.push(Pair {
+                    seen: fills.len(),
+                    centre,
+                    text: text.chars().take(40).collect(),
+                    ratio: contrast_ratio(blend(colour, bg), bg),
+                    large: section.format.font_id.size >= LARGE_TEXT_PX,
+                    colour: (colour.r(), colour.g(), colour.b()),
+                    bg,
+                });
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Every text pair of one frame's output.
+fn scan(output: &egui::FullOutput, panel: Rgb, disabled_fill: Rgb) -> Vec<Pair> {
+    let mut fills = Vec::new();
+    let mut out = Vec::new();
+    for clipped in &output.shapes {
+        collect(&clipped.shape, &mut fills, panel, disabled_fill, &mut out);
+    }
+    // A translucent fill painted over a text that covers its centre is a modal backdrop (or a
+    // tint): the text under it is blocked, so it is not scanned.
+    out.retain(|p| {
+        !fills[p.seen..]
+            .iter()
+            .any(|(r, c)| c.a() < OPAQUE && c.a() >= 64 && r.contains(p.centre))
+    });
+    out
+}
+
+fn failures(output: &egui::FullOutput, panel: Rgb, disabled_fill: Rgb) -> Vec<String> {
+    failures_within(output, panel, disabled_fill, None)
+}
+
+/// As `failures`, counting only the texts inside `within` (a dialog's own window: the screen
+/// under a dialog that does not dim it is disabled, so its colours are not checked).
+fn failures_within(
+    output: &egui::FullOutput,
+    panel: Rgb,
+    disabled_fill: Rgb,
+    within: Option<egui::Rect>,
+) -> Vec<String> {
+    scan(output, panel, disabled_fill)
+        .into_iter()
+        .filter(|p| within.is_none_or(|r| r.contains(p.centre)))
+        .filter(|p| p.ratio < if p.large { 3.0 } else { 4.5 })
+        .map(|p| {
+            format!(
+                "{:?} {:.2}:1 text #{:02X}{:02X}{:02X} on #{:02X}{:02X}{:02X}",
+                p.text, p.ratio, p.colour.0, p.colour.1, p.colour.2, p.bg.0, p.bg.1, p.bg.2
+            )
+        })
+        .collect()
+}
+
+/// The scan itself catches a pair that is too faint and passes one that is not.
+#[test]
+fn test_uix_24_scan_finds_a_faint_text() {
+    let ctx = egui::Context::default();
+    let run = |colour: egui::Color32| {
+        ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::none().fill(egui::Color32::WHITE))
+                .show(ctx, |ui| {
+                    ui.painter().rect_filled(
+                        egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 200.0)),
+                        0.0,
+                        egui::Color32::WHITE,
+                    );
+                    ui.label(egui::RichText::new("faint words").color(colour));
+                });
+        })
+    };
+    let faint = run(egui::Color32::from_rgb(200, 200, 200));
+    assert!(!failures(&faint, (255, 255, 255), (0, 0, 0)).is_empty());
+    let dark = run(egui::Color32::from_rgb(20, 20, 20));
+    assert!(failures(&dark, (255, 255, 255), (0, 0, 0)).is_empty());
+}
+
+fn scan_screens(mode: Mode) -> Vec<String> {
+    let dir = unique_dir("contrast-scan");
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, "Contrast Scan");
+    app.general.saved.theme = match mode {
+        Mode::Dark => crate::screens::general_settings::ThemeChoice::Dark,
+        Mode::Light => crate::screens::general_settings::ThemeChoice::Light,
+    };
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(app.mode, mode);
+    let panel = mode.tokens().fill;
+    let fade = ctx.style().visuals.fade_out_to_color();
+    let disabled_fill = (fade.r(), fade.g(), fade.b());
+    let mut bad = Vec::new();
+    // The second pass has every panel's advanced options on, so those controls are scanned too.
+    for (pass, tab) in (0..2).flat_map(|pass| (0..6).map(move |tab| (pass, tab))) {
+        app.active_tab = tab;
+        if pass == 1 {
+            if let Some(view) = app.active_options_view() {
+                view.show_advanced = true;
+            }
+        }
+        let mut out = frame(&ctx, &mut app, vec![]);
+        for _ in 0..3 {
+            out = frame(&ctx, &mut app, vec![]);
+        }
+        for f in failures(&out, panel, disabled_fill) {
+            bad.push(format!("tab {tab} (pass {pass}): {f}"));
+        }
+    }
+    force_stop_launch(app);
+    let _ = std::fs::remove_dir_all(dir);
+    bad
+}
+
+#[test]
+fn test_uix_24_main_tabs_have_no_text_under_4_5_in_the_dark_theme() {
+    let bad = scan_screens(Mode::Dark);
+    assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
+}
+
+#[test]
+fn test_uix_24_main_tabs_have_no_text_under_4_5_in_the_light_theme() {
+    let bad = scan_screens(Mode::Light);
+    assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
+}
+
+/// The rectangle of the window whose heading text is `heading`: the smallest filled rectangle
+/// that contains the heading and is bigger than it.
+fn window_of(output: &egui::FullOutput, heading: &str) -> egui::Rect {
+    fn walk(
+        shape: &egui::Shape,
+        heading: &str,
+        rects: &mut Vec<egui::Rect>,
+        at: &mut Option<egui::Pos2>,
+    ) {
+        match shape {
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, heading, rects, at)),
+            egui::Shape::Rect(r) if r.fill.a() > 0 => rects.push(r.rect),
+            egui::Shape::Text(t) if t.galley.text() == heading => {
+                *at = Some(t.galley.rect.translate(t.pos.to_vec2()).center())
+            }
+            _ => {}
+        }
+    }
+    let (mut rects, mut at) = (Vec::new(), None);
+    for c in &output.shapes {
+        walk(&c.shape, heading, &mut rects, &mut at);
+    }
+    let at = at.expect("the heading is painted");
+    rects
+        .into_iter()
+        .filter(|r| r.contains(at) && r.height() > 40.0)
+        .min_by(|a, b| a.area().total_cmp(&b.area()))
+        .expect("the window has a fill")
+}
+
+/// Every dialog and settings screen, in both themes: each is opened on a fresh app and scanned.
+fn scan_dialogs(mode: Mode) -> Vec<String> {
+    type Opener = fn(&mut OrionApp, &egui::Context);
+    let openers: [(&str, Opener); 9] = [
+        ("Settings > OpenFOAM", |a, _| a.openfoam.open_screen(None)),
+        ("Settings > General", |a, _| a.general.open_screen(None)),
+        ("Settings > Shortcuts", |a, _| a.open_shortcuts_screen(None)),
+        ("Settings > All settings", |a, _| {
+            a.open_all_settings_screen(None)
+        }),
+        ("Settings > Theme", |a, _| a.open_theme_screen(None)),
+        ("Command palette", |a, ctx| a.palette.open(ctx)),
+        ("About", |a, _| a.show_about = true),
+        ("Layouts", |a, _| a.layouts_window.open()),
+        ("New project", |a, _| a.open_new_project_dialog()),
+    ];
+    let mut bad = Vec::new();
+    for (name, open) in openers {
+        let dir = unique_dir("contrast-dialogs");
+        let mut app = test_app();
+        open_test_project(&mut app, &dir, "Contrast Scan");
+        app.general.saved.theme = match mode {
+            Mode::Dark => crate::screens::general_settings::ThemeChoice::Dark,
+            Mode::Light => crate::screens::general_settings::ThemeChoice::Light,
+        };
+        let ctx = egui::Context::default();
+        frame(&ctx, &mut app, vec![]);
+        frame(&ctx, &mut app, vec![]);
+        open(&mut app, &ctx);
+        let mut out = frame(&ctx, &mut app, vec![]);
+        for _ in 0..4 {
+            out = frame(&ctx, &mut app, vec![]);
+        }
+        let fade = ctx.style().visuals.fade_out_to_color();
+        let disabled_fill = (fade.r(), fade.g(), fade.b());
+        let texts = scan(&out, mode.tokens().fill, disabled_fill).len();
+        assert!(texts > 0, "{name} painted no text");
+        let within = (name == "Command palette").then(|| window_of(&out, name));
+        for f in failures_within(&out, mode.tokens().fill, disabled_fill, within) {
+            bad.push(format!("{name}: {f}"));
+        }
+        force_stop_launch(app);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    bad
+}
+
+#[test]
+fn test_uix_24_dialogs_have_no_text_under_4_5_in_the_dark_theme() {
+    let bad = scan_dialogs(Mode::Dark);
+    assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
+}
+
+#[test]
+fn test_uix_24_dialogs_have_no_text_under_4_5_in_the_light_theme() {
+    let bad = scan_dialogs(Mode::Light);
+    assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
+}

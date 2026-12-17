@@ -1,7 +1,10 @@
 //! PST-16 (opt-in, `ORION_LARGE_CELLS=<n>`): builds an n x n x n hexahedral case on disk (ASCII
 //! polyMesh, `U` and `p` at one time, a wall patch around it), opens it with `load_case`, and
 //! prints the open time and the process's peak memory (`VmHWM`). `ORION_LARGE_DIR=<dir>` keeps
-//! the case between runs (it is built only when absent).
+//! the case between runs (it is built only when absent). `ORION_LARGE_TIMES=<n>` adds n more time
+//! directories (200, 300, ...) holding hard links to `U`, `p` and three copies of `p` named `k`,
+//! `epsilon` and `nut`, so the case is as big as a long run's: about 0.9 GB a time directory at
+//! 15.6 million cells, 55 of them make a 50 GB case that takes no more disk.
 use post_processing::case_loader::load_case;
 use std::fmt::Write as _;
 use std::io::{BufWriter, Write};
@@ -187,6 +190,12 @@ fn build(dir: &Path, n: usize) {
         .unwrap();
         f.flush().unwrap();
     }
+    // A kinematic viscosity, as a real case has: the wall y+ then needs the wall fields too.
+    std::fs::write(
+        dir.join("constant/transportProperties"),
+        format!("{HEADER}transportModel Newtonian;\nnu 1e-05;\n"),
+    )
+    .unwrap();
     let sys = dir.join("system");
     std::fs::create_dir_all(&sys).unwrap();
     std::fs::write(
@@ -215,6 +224,38 @@ fn vm_hwm_mb() -> f64 {
         .map_or(f64::NAN, |kb| kb / 1024.0)
 }
 
+/// Hard-links the time directory `100` into `times` more (`200`, `300`, ...), with `k`, `epsilon`
+/// and `nut` linked to `p`: the case grows by the files' sizes (`apparent_size_gb`) with no
+/// extra disk. A directory that exists already is left as it is.
+fn add_linked_times(dir: &Path, times: u32) {
+    let first = dir.join("100");
+    for extra in ["k", "epsilon", "nut"] {
+        let _ = std::fs::hard_link(first.join("p"), first.join(extra));
+    }
+    for t in 2..2 + times {
+        let target = dir.join((t * 100).to_string());
+        if target.exists() {
+            continue;
+        }
+        std::fs::create_dir_all(&target).unwrap();
+        for name in ["U", "p", "k", "epsilon", "nut"] {
+            std::fs::hard_link(first.join(name), target.join(name)).unwrap();
+        }
+    }
+    let mut bytes = 0u64;
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        if entry.path().is_dir() {
+            for file in std::fs::read_dir(entry.path()).unwrap().flatten() {
+                bytes += file.metadata().map_or(0, |m| m.len());
+            }
+        }
+    }
+    eprintln!(
+        "the case's time directories hold {:.1} GB (hard links counted each time)",
+        bytes as f64 / 1e9
+    );
+}
+
 #[test]
 #[ignore = "needs ORION_LARGE_CELLS (cube edge length); builds a case on disk"]
 fn open_a_large_generated_case() {
@@ -233,6 +274,12 @@ fn open_a_large_generated_case() {
             n * n * n,
             started.elapsed().as_secs_f64()
         );
+    }
+    if let Some(times) = std::env::var("ORION_LARGE_TIMES")
+        .ok()
+        .and_then(|t| t.parse::<u32>().ok())
+    {
+        add_linked_times(&dir, times);
     }
     let before = vm_hwm_mb();
     let started = std::time::Instant::now();

@@ -47,6 +47,81 @@ pub fn decimate(points: &[[f64; 2]], max: usize) -> Vec<[f64; 2]> {
     out
 }
 
+/// MON-10: what says a series is the one a cached line was made from: its length, first and last
+/// points. A history only ever grows at its end, so a series that changes changes these (a run
+/// that starts over has other first and last points).
+pub type SeriesMark = (usize, [f64; 2], [f64; 2]);
+
+/// The mark of `points`.
+pub fn series_mark(points: &[[f64; 2]]) -> SeriesMark {
+    (
+        points.len(),
+        points.first().copied().unwrap_or([f64::NAN; 2]),
+        points.last().copied().unwrap_or([f64::NAN; 2]),
+    )
+}
+
+/// MON-10: the decimated form of each plotted history, kept from frame to frame. Thinning a
+/// history of millions of points reads every one of them; a plot that did it on each frame could
+/// not draw at 60 frames per second, so a line is thinned again only when its series has changed
+/// (new points at its end, another run, or another read of its file).
+#[derive(Default)]
+pub struct DecimationCache {
+    lines: std::collections::HashMap<String, CachedLine>,
+    /// How many times a line was thinned (tests read it).
+    thinned: usize,
+}
+
+struct CachedLine {
+    salt: u64,
+    mark: SeriesMark,
+    points: Vec<[f64; 2]>,
+}
+
+impl DecimationCache {
+    /// The line named `key`, thinned to `MAX_PLOTTED_POINTS`. `salt` and `mark` say which series
+    /// it is; `series` produces the full series and is called only when they differ from the
+    /// cached line's.
+    pub fn line(
+        &mut self,
+        key: &str,
+        salt: u64,
+        mark: SeriesMark,
+        series: impl FnOnce() -> Vec<[f64; 2]>,
+    ) -> Vec<[f64; 2]> {
+        let same_mark = |a: &SeriesMark, b: &SeriesMark| {
+            // NaN marks (an empty series) are the same mark as each other.
+            let eq = |x: f64, y: f64| x == y || (x.is_nan() && y.is_nan());
+            a.0 == b.0
+                && eq(a.1[0], b.1[0])
+                && eq(a.1[1], b.1[1])
+                && eq(a.2[0], b.2[0])
+                && eq(a.2[1], b.2[1])
+        };
+        if let Some(line) = self.lines.get(key) {
+            if line.salt == salt && same_mark(&line.mark, &mark) {
+                return line.points.clone();
+            }
+        }
+        let points = decimate(&series(), MAX_PLOTTED_POINTS);
+        self.thinned += 1;
+        self.lines.insert(
+            key.to_string(),
+            CachedLine {
+                salt,
+                mark,
+                points: points.clone(),
+            },
+        );
+        points
+    }
+
+    /// How many lines have been thinned so far.
+    pub fn thinned(&self) -> usize {
+        self.thinned
+    }
+}
+
 /// MON-02: the residual plot's vertical axis is logarithmic. egui_plot has no log axis, so the
 /// plot draws `log10(residual)` and labels the axis and the cursor with the real values.
 /// A residual that is zero, negative or not finite has no place on a log axis and is left out.
@@ -90,14 +165,62 @@ pub fn log_decade_marks(min: f64, max: f64) -> Vec<egui_plot::GridMark> {
         .collect()
 }
 
-/// MON-02/MON-11: the hover read-out of a residual-plot point: the field, the iteration and the
-/// residual itself (not its logarithm).
-pub fn residual_cursor_label(field: &str, iteration: f64, log_value: f64) -> String {
+/// MON-02: what a run-monitoring plot's x axis counts. A steady run's samples are iterations;
+/// a transient run's residuals are numbered by time step and its log quantities and
+/// coefficients are read at the physical time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum XAxis {
+    Iteration,
+    TimeStep,
+    Time,
+}
+
+impl XAxis {
+    /// The axis title, and the word that leads the hover read-out's x line.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Iteration => "Iteration",
+            Self::TimeStep => "Time step",
+            Self::Time => "Time (s)",
+        }
+    }
+
+    /// The x value as the read-out gives it: a whole number for a count, the time as stored.
+    pub fn value_text(self, x: f64) -> String {
+        match self {
+            Self::Iteration | Self::TimeStep => format!("{x:.0}"),
+            Self::Time => format!("{x}"),
+        }
+    }
+
+    /// The axis of a plot of the run's residuals.
+    pub fn residuals(transient: bool) -> Self {
+        if transient {
+            Self::TimeStep
+        } else {
+            Self::Iteration
+        }
+    }
+
+    /// The axis of a plot of what is read at the solver's time (log quantities, coefficients).
+    pub fn at_time(transient: bool) -> Self {
+        if transient {
+            Self::Time
+        } else {
+            Self::Iteration
+        }
+    }
+}
+
+/// MON-02/MON-11: the hover read-out of a residual-plot point: the field, the iteration (or
+/// time step) and the residual itself (not its logarithm).
+pub fn residual_cursor_label(field: &str, x_axis: XAxis, x: f64, log_value: f64) -> String {
     let value = from_log10(log_value);
+    let at = format!("{} {}", x_axis.label(), x_axis.value_text(x));
     if field.is_empty() {
-        format!("Iteration {iteration:.0}\nResidual {value:.4e}")
+        format!("{at}\nResidual {value:.4e}")
     } else {
-        format!("{field}\nIteration {iteration:.0}\nResidual {value:.4e}")
+        format!("{field}\n{at}\nResidual {value:.4e}")
     }
 }
 
@@ -114,12 +237,13 @@ pub fn nearest_sample(series: &[[f64; 2]], at: f64) -> Option<[f64; 2]> {
         .copied()
 }
 
-/// MON-11: the hover read-out of a stored sample: the line's name, the iteration and the value
-/// in full (Rust's shortest round-trip form, so it reads back as the stored number).
-pub fn exact_cursor_label(name: &str, quantity: &str, sample: [f64; 2]) -> String {
+/// MON-11: the hover read-out of a stored sample: the line's name, the iteration (or time) and
+/// the value in full (Rust's shortest round-trip form, so it reads back as the stored number).
+pub fn exact_cursor_label(name: &str, quantity: &str, x_axis: XAxis, sample: [f64; 2]) -> String {
     format!(
-        "{name}\nIteration {}\n{quantity} {:e}",
-        sample[0].round() as i64,
+        "{name}\n{} {}\n{quantity} {:e}",
+        x_axis.label(),
+        x_axis.value_text(sample[0]),
         sample[1]
     )
 }
@@ -319,6 +443,79 @@ mod tests {
         }
     }
 
+    /// MON-02: a transient run's residual plot counts time steps and the plots read at the
+    /// solver's time say "Time (s)", with the time as stored (not rounded to a whole number).
+    #[test]
+    fn test_mon_02_transient_plots_name_their_x_axis() {
+        assert_eq!(XAxis::residuals(false).label(), "Iteration");
+        assert_eq!(XAxis::residuals(true).label(), "Time step");
+        assert_eq!(XAxis::at_time(false), XAxis::Iteration);
+        assert_eq!(XAxis::at_time(true).label(), "Time (s)");
+        assert_eq!(
+            residual_cursor_label("Ux", XAxis::TimeStep, 12.0, (3.25e-5f64).log10()),
+            "Ux\nTime step 12\nResidual 3.2500e-5"
+        );
+        assert_eq!(
+            exact_cursor_label("Cd", "Cd", XAxis::Time, [0.005, 0.25]),
+            "Cd\nTime (s) 0.005\nCd 2.5e-1"
+        );
+        assert_eq!(
+            exact_cursor_label("Cd", "Cd", XAxis::Iteration, [41.6, 0.25]),
+            "Cd\nIteration 42\nCd 2.5e-1"
+        );
+    }
+
+    /// MON-10: a plotted history is thinned once and again only when its series changes: a
+    /// 5-million-point history costs its full read once, not on every frame.
+    #[test]
+    fn test_mon_10_a_long_history_is_thinned_only_when_it_changes() {
+        let mut points: Vec<[f64; 2]> = (0..5_000_000)
+            .map(|i| [i as f64, ((i % 1000) as f64 * 0.37).sin()])
+            .collect();
+        points[2_500_000][1] = 9.0; // the one peak
+        let mut cache = DecimationCache::default();
+        let built = std::cell::Cell::new(0);
+        let started = std::time::Instant::now();
+        let frame = |cache: &mut DecimationCache, series: &[[f64; 2]], salt: u64| {
+            cache.line("Cd", salt, series_mark(series), || {
+                built.set(built.get() + 1);
+                series.to_vec()
+            })
+        };
+        let first = frame(&mut cache, &points, 0);
+        let first_ms = started.elapsed().as_secs_f64() * 1e3;
+        assert!(first.len() <= MAX_PLOTTED_POINTS);
+        assert!(first.iter().any(|p| p[1] == 9.0), "the peak is kept");
+        assert_eq!(
+            (first[0], *first.last().unwrap()),
+            (points[0], points[4_999_999])
+        );
+        // 120 more frames of an unchanged history: no more thinning, and each is far cheaper.
+        let again = std::time::Instant::now();
+        for _ in 0..120 {
+            assert_eq!(frame(&mut cache, &points, 0), first);
+        }
+        assert_eq!((built.get(), cache.thinned()), (1, 1));
+        assert!(
+            again.elapsed().as_secs_f64() * 1e3 < first_ms + 50.0,
+            "120 cached frames take {:?}, the thinning {first_ms:.0} ms",
+            again.elapsed()
+        );
+        // A point added at the end, another read of the same file, or a new run thins again.
+        points.push([5_000_000.0, 0.0]);
+        let longer = frame(&mut cache, &points, 0);
+        assert_eq!(longer.last(), points.last());
+        assert_eq!(cache.thinned(), 2);
+        frame(&mut cache, &points, 1);
+        assert_eq!(cache.thinned(), 3);
+        // An empty series has a mark of its own and is cached too.
+        let mut empty = DecimationCache::default();
+        for _ in 0..3 {
+            assert!(empty.line("none", 0, series_mark(&[]), Vec::new).is_empty());
+        }
+        assert_eq!(empty.thinned(), 1);
+    }
+
     #[test]
     fn test_mon_02_log_axis_labels_whole_decades_only() {
         assert_eq!(log_tick_label(-3.0), "1e-3");
@@ -348,7 +545,7 @@ mod tests {
             for offset in [-0.49, 0.0, 0.3] {
                 let hit = nearest_sample(&series, stored[0] + offset).unwrap();
                 assert_eq!(hit, stored);
-                let label = exact_cursor_label("p", "Residual", hit);
+                let label = exact_cursor_label("p", "Residual", XAxis::Iteration, hit);
                 let shown: f64 = label.rsplit(' ').next().unwrap().parse().unwrap();
                 assert_eq!(shown, stored[1], "{label}");
                 assert!(label.starts_with(&format!("p\nIteration {}\n", stored[0] as i64)));
@@ -361,7 +558,7 @@ mod tests {
 
     #[test]
     fn test_mon_11_cursor_label_shows_the_stored_residual() {
-        let label = residual_cursor_label("Ux", 42.0, (3.25e-5f64).log10());
+        let label = residual_cursor_label("Ux", XAxis::Iteration, 42.0, (3.25e-5f64).log10());
         assert_eq!(label, "Ux\nIteration 42\nResidual 3.2500e-5");
     }
 

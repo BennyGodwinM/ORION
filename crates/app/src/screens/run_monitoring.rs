@@ -596,6 +596,8 @@ pub struct RunMonitoring {
     /// MON-06: the probe field plotted (`p` or `U`), and the probes output read for it.
     probe_field: ProbeField,
     probe_cache: std::cell::RefCell<Option<ProbeCache>>,
+    /// MON-10: each plotted history thinned once, not on every frame.
+    decimated: std::cell::RefCell<crate::screens::plot_series::DecimationCache>,
     /// MON-06: the surface-averaged values section.
     surface_averages: crate::screens::surface_averages::SurfaceAverages,
     /// REL-11: the current run's solver process is in the Run History.
@@ -693,6 +695,7 @@ impl Default for RunMonitoring {
             probe_error: None,
             probe_field: ProbeField::Pressure,
             probe_cache: Default::default(),
+            decimated: Default::default(),
             surface_averages: Default::default(),
             recorded_process: false,
             restart_choice: RestartChoice::Latest,
@@ -1483,12 +1486,17 @@ impl RunMonitoring {
             let response = egui_plot::Plot::new(format!("log_quantity_plot_{}", kind.name()))
                 .height(160.0)
                 .y_axis_label(axis)
-                .x_axis_label("Iteration")
+                .x_axis_label(
+                    crate::screens::plot_series::XAxis::at_time(self.is_transient()).label(),
+                )
                 .show(ui, |plot_ui| {
                     for name in &names {
-                        let points = crate::screens::plot_series::decimate(
-                            &quantities[*name],
-                            crate::screens::plot_series::MAX_PLOTTED_POINTS,
+                        let series = &quantities[*name];
+                        let points = self.decimated.borrow_mut().line(
+                            &format!("quantity {name}"),
+                            0,
+                            crate::screens::plot_series::series_mark(series),
+                            || series.clone(),
                         );
                         plot_ui.line(
                             egui_plot::Line::new(egui_plot::PlotPoints::from(points))
@@ -1519,7 +1527,7 @@ impl RunMonitoring {
 
     /// MON-06: the probes output for the plotted field, re-read when older than `PROBE_REFRESH`
     /// (or at once for another field or case).
-    fn probe_history(&self) -> Result<post_processing::probes::ProbeHistory, String> {
+    fn probe_history(&self) -> std::rc::Rc<Result<post_processing::probes::ProbeHistory, String>> {
         let mut cache = self.probe_cache.borrow_mut();
         let fresh = cache.as_ref().is_some_and(|c| {
             c.case_dir == self.case_dir
@@ -1538,17 +1546,25 @@ impl RunMonitoring {
                     "no probes output for {file} yet. Add a probe below and run the case"
                 )),
             };
+            static READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
             *cache = Some(ProbeCache {
                 case_dir: self.case_dir.clone(),
                 field: self.probe_field,
                 read_at: Instant::now(),
-                history,
+                history: std::rc::Rc::new(history),
+                read: READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             });
         }
-        cache
-            .as_ref()
-            .map(|c| c.history.clone())
-            .unwrap_or_else(|| Err(String::new()))
+        cache.as_ref().map_or_else(
+            || std::rc::Rc::new(Err(String::new())),
+            |c| std::rc::Rc::clone(&c.history),
+        )
+    }
+
+    /// MON-10: which read of the probes output the plot is showing (it thins a probe's line again
+    /// only when this changes or the line has grown).
+    fn probe_read(&self) -> u64 {
+        self.probe_cache.borrow().as_ref().map_or(0, |c| c.read)
     }
 
     /// MON-06 (tests): the pressure surface-average series as the plot reads them.
@@ -1561,7 +1577,8 @@ impl RunMonitoring {
     /// MON-06 (tests): each probe's pressure values as the plot reads them.
     #[cfg(test)]
     pub fn probe_values_for_test(&self) -> Option<Vec<Vec<f64>>> {
-        let history = self.probe_history().ok()?;
+        let history = self.probe_history();
+        let history = history.as_ref().as_ref().ok()?;
         (0..history.probes.len())
             .map(|i| history.signal(i, None))
             .collect()
@@ -1784,7 +1801,9 @@ impl RunMonitoring {
             ui.radio_value(&mut self.probe_field, ProbeField::Velocity, "U (magnitude)");
         });
         let current = points.clone();
-        match self.probe_history() {
+        let probe_history = self.probe_history();
+        let probe_read = self.probe_read();
+        match probe_history.as_ref() {
             Ok(history) => {
                 egui_plot::Plot::new("probe_plot")
                     .height(160.0)
@@ -1802,21 +1821,41 @@ impl RunMonitoring {
                             } else {
                                 current.get(i).copied().unwrap_or(series.location)
                             };
-                            let Some(values) = history.signal(i, None) else {
-                                continue;
-                            };
                             // A probe removed mid-run has no value from then on.
-                            let removed = values.last().is_some_and(|v| v.is_nan());
-                            let all: Vec<[f64; 2]> = history
-                                .times
-                                .iter()
-                                .zip(values)
-                                .filter(|(_, v)| v.is_finite() && v.abs() < 1e30)
-                                .map(|(t, v)| [*t, v])
-                                .collect();
-                            let points = crate::screens::plot_series::decimate(
-                                &all,
-                                crate::screens::plot_series::MAX_PLOTTED_POINTS,
+                            let removed = series
+                                .values
+                                .last()
+                                .is_some_and(|v| v.iter().any(|x| x.is_nan()));
+                            // The line is thinned again only when the file has been read again
+                            // or has grown (its signal is built from the rows on that frame only).
+                            let end = |at: Option<&Vec<f64>>| {
+                                at.and_then(|v| v.first()).copied().unwrap_or(f64::NAN)
+                            };
+                            let mark = (
+                                series.values.len(),
+                                [
+                                    history.times.first().copied().unwrap_or(f64::NAN),
+                                    end(series.values.first()),
+                                ],
+                                [
+                                    history.times.last().copied().unwrap_or(f64::NAN),
+                                    end(series.values.last()),
+                                ],
+                            );
+                            let points = self.decimated.borrow_mut().line(
+                                &format!("probe {i}"),
+                                probe_read,
+                                mark,
+                                || {
+                                    let values = history.signal(i, None).unwrap_or_default();
+                                    history
+                                        .times
+                                        .iter()
+                                        .zip(&values)
+                                        .filter(|(_, v)| v.is_finite() && v.abs() < 1e30)
+                                        .map(|(t, v)| [*t, *v])
+                                        .collect()
+                                },
                             );
                             plot_ui.line(
                                 egui_plot::Line::new(egui_plot::PlotPoints::from(points)).name(
@@ -2522,6 +2561,12 @@ impl RunMonitoring {
         )
     }
 
+    /// MON-02: whether the run is transient, so its plots' x axes are time steps and times
+    /// rather than iterations.
+    pub fn is_transient(&self) -> bool {
+        self.session.as_ref().is_some_and(|s| s.is_transient())
+    }
+
     pub fn samples(&self) -> &[run_control::residual::ResidualSample] {
         self.session.as_ref().map(|s| s.samples()).unwrap_or(&[])
     }
@@ -2953,10 +2998,11 @@ impl RunMonitoring {
         if reset_residuals {
             residual_plot = residual_plot.reset();
         }
+        let residual_axis = crate::screens::plot_series::XAxis::residuals(self.is_transient());
         let residual_response = residual_plot
             .height(220.0)
             .y_axis_label(format!("{} (log scale)", kind.label()))
-            .x_axis_label("Iteration")
+            .x_axis_label(residual_axis.label())
             .y_grid_spacer(|input| {
                 crate::screens::plot_series::log_decade_marks(input.bounds.0, input.bounds.1)
             })
@@ -2978,10 +3024,16 @@ impl RunMonitoring {
                                     "Final residual"
                                 }
                             },
+                            residual_axis,
                             sample,
                         )
                     }
-                    _ => crate::screens::plot_series::residual_cursor_label(name, point.x, point.y),
+                    _ => crate::screens::plot_series::residual_cursor_label(
+                        name,
+                        residual_axis,
+                        point.x,
+                        point.y,
+                    ),
                 }
             })
             .show(ui, |plot_ui| {
@@ -3024,17 +3076,26 @@ impl RunMonitoring {
         if reset_coeffs {
             coeffs_plot = coeffs_plot.reset();
         }
+        let coeffs_axis = crate::screens::plot_series::XAxis::at_time(self.is_transient());
         let coeffs_response = coeffs_plot
             .height(220.0)
             .y_axis_label("Coefficient")
-            .x_axis_label("Iteration")
+            .x_axis_label(coeffs_axis.label())
             .label_formatter(|name, point| {
                 // MON-11: on a line, the stored coefficient at that iteration, exactly.
                 match crate::screens::plot_series::nearest_sample(&coeff_series(name), point.x) {
-                    Some(sample) => {
-                        crate::screens::plot_series::exact_cursor_label(name, name, sample)
-                    }
-                    None => format!("Iteration {:.0}\nValue {:.4e}", point.x, point.y),
+                    Some(sample) => crate::screens::plot_series::exact_cursor_label(
+                        name,
+                        name,
+                        coeffs_axis,
+                        sample,
+                    ),
+                    None => format!(
+                        "{} {}\nValue {:.4e}",
+                        coeffs_axis.label(),
+                        coeffs_axis.value_text(point.x),
+                        point.y
+                    ),
                 }
             })
             .show(ui, |plot_ui| {
@@ -3047,17 +3108,25 @@ impl RunMonitoring {
                     ("Cd", |s| s.cd),
                     ("Cm", |s| s.cm),
                 ] {
-                    // MON-09: a long run's coefficients are drawn decimated too.
-                    let all: Vec<[f64; 2]> = force_coeffs
-                        .iter()
-                        .map(|s| [s.iteration as f64, pick(s)])
-                        .collect();
-                    let points =
-                        egui_plot::PlotPoints::from(crate::screens::plot_series::decimate(
-                            &all,
-                            crate::screens::plot_series::MAX_PLOTTED_POINTS,
-                        ));
-                    plot_ui.line(egui_plot::Line::new(points).name(label));
+                    // MON-09/MON-10: a long run's coefficients are drawn decimated too, thinned
+                    // again only when a sample has been added.
+                    let at = |s: &run_control::force_coeffs::ForceCoeffSample| {
+                        [s.iteration as f64, pick(s)]
+                    };
+                    let mark = (
+                        force_coeffs.len(),
+                        force_coeffs.first().map_or([f64::NAN; 2], at),
+                        force_coeffs.last().map_or([f64::NAN; 2], at),
+                    );
+                    let points = self.decimated.borrow_mut().line(
+                        &format!("coefficient {label}"),
+                        0,
+                        mark,
+                        || force_coeffs.iter().map(at).collect(),
+                    );
+                    plot_ui.line(
+                        egui_plot::Line::new(egui_plot::PlotPoints::from(points)).name(label),
+                    );
                 }
             });
         self.plot_export
@@ -3552,7 +3621,9 @@ pub struct ProbeCache {
     case_dir: PathBuf,
     field: ProbeField,
     read_at: Instant,
-    history: Result<post_processing::probes::ProbeHistory, String>,
+    history: std::rc::Rc<Result<post_processing::probes::ProbeHistory, String>>,
+    /// Which read this is (counted up from 1); a thinned line is kept until it changes.
+    read: u64,
 }
 
 /// MON-06: how often the probes output is read again during a run.

@@ -17,6 +17,78 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   functions). On real OpenFOAM v2406 water in a 50 mm pipe gave a friction factor within 0.14
   percent at Re 1000 and 3.2 and 2.3 percent below the chart at Re 50000 and 500000 (opt-in test
   `real_adv_36_pipe`; `docs/pipe-flow.md`). No GUI panel yet.
+- MON-10 and MON-09 (In progress): the monitoring plots no longer read a whole history on each
+  frame. Force coefficients, the continuity and bounding quantities and each probe's line are
+  thinned once (`plot_series::DecimationCache`, keyed by the series' length, first and last
+  points and the file read) and drawn from the cached 2,000 points until the series changes; the
+  probes output is held as one shared read instead of being copied for every frame. A test thins a
+  5-million-point history once and then serves 120 frames from the cache. No frame rate was
+  measured (no GPU here), and the surface averages (a point per write) are still rebuilt per frame.
+- MSH-09 / MSH-10 / MSH-12 checked on real OpenFOAM v2406 and OpenFOAM 11 (the existing
+  `real_solver_wing_box` suite, run on Linux with a `wsl.exe` shim): wing surface cells at
+  level 5 are base/32 within 1 percent, box and sphere zones refine to their own levels,
+  and distance shells set the levels at 0.1, 0.5 and 1.0 chord. 12 of the 13 tests pass on both
+  versions; the one that fails (`kill_now` of a parallel mesher, issue 101) leaves
+  `snappyHexMesh -parallel` processes running under the Linux shim, which has no process
+  tree of its own, and needs a run on Windows. MSH-09, MSH-10 and MSH-12 are now Passing.
+- UIX-13 (Passing): a test types 20 sample words a user would use ("open", "report", "repair",
+  "zoom fit", "dark", "import" and so on) into the command search and checks that the right
+  command is in the first 3 results each time. The search itself (Ctrl+Shift+P) was UIX-28.
+- UIX-02 and UIX-18 (In progress): the workflow bar has a second line that says, in words, how
+  each of the five steps stands: Geometry, Mesh, Case Setup, Run & Monitor and Post-Processing
+  are each "not started", "in progress", "complete" or "has errors" (never colour alone).
+  Geometry has errors when the imported surface has open edges; Mesh when its last stage failed;
+  Run when the solver failed (a stopped run stays in progress). `app::workflow_state` holds the
+  rule with a 10-condition test, and a window test checks the line. History & Trust has no
+  state. The tab names are the app's own, not the spec's Setup, Run and Results.
+- UIX-24 (In progress): an automated contrast scan. It paints the six workflow tabs (advanced
+  options off and on) and nine dialogs (OpenFOAM settings, General settings, Shortcuts, All
+  settings, Theme, the command palette, About, Layouts, New project) in each theme, reads every
+  text and the opaque fill under it, and fails any pair under 4.5:1 (3:1 for large text). Text on
+  a disabled control's fill and text behind a modal backdrop are exempt (inactive components).
+  It found one real fault, which is fixed: egui's weak text (helper notes, hints, "Default: ..."
+  lines) was 3.3 to 3.5:1 on the light theme; the fade colour is now set so weak text is the
+  `mid` token, 4.5:1 or more on every fill (new theme test). Not yet scanned: icons and control
+  borders (3:1), plots and populated states of each screen.
+- PST-16 (In progress): a mesh opens without holding its `faces` list. `foam_files::stream_faces`
+  hands out whole faces in runs of about a million labels (only the 4-byte face offsets stay in
+  memory); `poly_mesh::load_poly_mesh` takes each face's centre into its cells, keeps the boundary
+  faces and just the faces the wall computations need (`compact_mesh::SparseFaces`), and divides
+  the centre sums into the centres in place. The cell adjacency has 32-bit offsets. The y+ and
+  wall-treatment readers read a big field file's header and `boundaryField` block only
+  (`foam_files::read_boundary_field_text`) instead of the whole file written out as text, and
+  field checks borrow (`ResultFields::vector_slice`/`scalar_slice`) instead of copying. Real
+  OpenFOAM v2406 binary mesh, 15.6 million cells, with a kinematic viscosity: open 20.1 s and
+  3.85 GB peak before, 7.3 s and 1.85 GB after. A 50 GB case of that mesh (55 time directories of
+  U, p, k, epsilon and nut, hard-linked by `ORION_LARGE_TIMES=54` in the opt-in
+  `real_large_case` test; 28.4 s and 4.34 GB before) opens in 6.1 s with a 2.2 GB peak, so both
+  PST-16 limits hold for that shape. Stays In progress: no real 50 GB run (motorBike) has been
+  opened, and the 4 GB limit holds to about 30 million cells at the open.
+- MON-02: a transient run's residual plot is labelled "Time step" (its samples are numbered by
+  time step) and the plots read at the solver's time (force coefficients, continuity and
+  bounding quantities) are labelled "Time (s)", with the time shown as stored in the hover
+  read-out (it was rounded to a whole number).
+- UIX-28 (In progress): the command palette lists 50 commands (was 29). New: New Project, Import
+  Geometry, Zoom to Fit, Zoom to Selection, Reset View, Clear Selection, Copy Coordinates (the
+  open tab's 3D view), Use Dark Theme, Use Light Theme, Follow System Theme, General Settings,
+  Re-run Interrupted Mesh, Cancel Mesh Run, Export Study Results, Open Latest Run Log, Toggle
+  Notification Sound, Toggle Advanced Options (the open tab's), Next and Previous Workflow Tab,
+  Reload Settings File and Reload Theme File. A command that cannot run now says what is missing
+  inside the palette. Every command is also in Settings > Shortcuts for rebinding. Also: a
+  `path-ok` mark on the droplet target folder field that the no-absolute-paths test flagged.
+- UIX-37 (In progress): Case Setup marks its advanced options (A.3). The three custom scheme
+  entries (divergence, gradient, laplacian) on the Numerics step and the function objects beyond
+  forces, probes and residuals (field averaging, surface sampling, field minimum and maximum,
+  surface averages) are hidden until the user turns on "Show advanced options", with the toggle
+  on each step. Schemes that are already custom, a scheme with a problem, and a function object
+  that is already checked stay in view so they cannot be forgotten. options.csv lists 9 more
+  Case Setup rows, 5 of them advanced.
+- UIX-30 (In progress): the 3D view's canvas now follows the theme. The light theme has a light
+  canvas (the dark theme keeps its dark one) with its own text, cut-plane, pick-marker, vector
+  arrow and contour-line colours, and the mesh surface and failed-check colours are one set that
+  clears 3:1 on both canvases. Plots already use the theme's panel colours, and the colour bar's
+  text and outline use the theme's ink. Tests check the canvas colour on each theme switch and
+  the legend text contrast. Still open: the help wiki (does not exist yet) and the 20-screen scan.
 - ADV-32 and ADV-33 (both Passing): the Study panel has a Droplet tracking section (`crates/app/src/screens/droplet_tracking.rs`).
   The user sets the icing envelope, liquid water content, median volume diameter, temperature and
   exposure time, the free-stream speed, direction and pressure, the release window, and the droplet

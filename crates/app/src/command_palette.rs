@@ -36,6 +36,27 @@ pub enum CommandId {
     Layouts,
     CompactToolbar,
     About,
+    NewProject,
+    ImportGeometry,
+    ZoomToFit,
+    ZoomToSelection,
+    ResetView,
+    ClearSelection,
+    CopyCoordinates,
+    UseDarkTheme,
+    UseLightTheme,
+    FollowSystemTheme,
+    GeneralSettings,
+    RerunMesh,
+    CancelMesh,
+    ExportStudy,
+    OpenLatestRunLog,
+    ToggleSound,
+    ToggleAdvanced,
+    NextTab,
+    PreviousTab,
+    ReloadSettings,
+    ReloadTheme,
 }
 
 /// One registry row.
@@ -144,6 +165,82 @@ pub const COMMANDS: &[PaletteCommand] = &[
     c(CommandId::CompactToolbar, "Compact Toolbar", "View", None),
     c(CommandId::About, "About ORION", "Help", None),
     c(CommandId::Quit, "Quit", "Project", None),
+    c(CommandId::NewProject, "New Project…", "Project", None),
+    c(
+        CommandId::ImportGeometry,
+        "Import Geometry…",
+        "Geometry",
+        None,
+    ),
+    c(CommandId::ZoomToFit, "Zoom to Fit", "View", None),
+    c(
+        CommandId::ZoomToSelection,
+        "Zoom to Selection",
+        "View",
+        None,
+    ),
+    c(CommandId::ResetView, "Reset View", "View", None),
+    c(CommandId::ClearSelection, "Clear Selection", "View", None),
+    c(CommandId::CopyCoordinates, "Copy Coordinates", "View", None),
+    c(CommandId::UseDarkTheme, "Use Dark Theme", "View", None),
+    c(CommandId::UseLightTheme, "Use Light Theme", "View", None),
+    c(
+        CommandId::FollowSystemTheme,
+        "Follow System Theme",
+        "View",
+        None,
+    ),
+    c(
+        CommandId::GeneralSettings,
+        "General Settings…",
+        "Project",
+        None,
+    ),
+    c(
+        CommandId::RerunMesh,
+        "Re-run Interrupted Mesh",
+        "Mesh",
+        None,
+    ),
+    c(CommandId::CancelMesh, "Cancel Mesh Run", "Mesh", None),
+    c(
+        CommandId::ExportStudy,
+        "Export Study Results…",
+        "Results",
+        None,
+    ),
+    c(
+        CommandId::OpenLatestRunLog,
+        "Open Latest Run Log",
+        "Run",
+        None,
+    ),
+    c(
+        CommandId::ToggleSound,
+        "Toggle Notification Sound",
+        "Run",
+        None,
+    ),
+    c(
+        CommandId::ToggleAdvanced,
+        "Toggle Advanced Options",
+        "View",
+        None,
+    ),
+    c(CommandId::NextTab, "Next Workflow Tab", "View", None),
+    c(
+        CommandId::PreviousTab,
+        "Previous Workflow Tab",
+        "View",
+        None,
+    ),
+    c(
+        CommandId::ReloadSettings,
+        "Reload Settings File",
+        "Project",
+        None,
+    ),
+    c(CommandId::ReloadTheme, "Reload Theme File", "Project", None),
 ];
 
 /// How well `query` matches `name`: lower is better, `None` is no match. An empty query matches
@@ -333,7 +430,7 @@ mod tests {
 
     #[test]
     fn test_uix_28_every_command_is_in_the_first_3_results_of_a_search_for_its_name() {
-        assert!(COMMANDS.len() >= 20);
+        assert!(COMMANDS.len() >= 50, "UIX-28: 50 menu commands");
         for cmd in COMMANDS {
             let started = std::time::Instant::now();
             let results = search(cmd.name);
@@ -357,6 +454,38 @@ mod tests {
         assert_eq!(first("genmesh"), Some("Generate Mesh"));
         assert!(search("zzzz").is_empty());
         assert_eq!(search("").len(), COMMANDS.len());
+    }
+
+    /// UIX-13: a command search finds the right command for 20 sample words (what a user would
+    /// type, not whole names): the command is among the top 3 results.
+    #[test]
+    fn test_uix_13_twenty_sample_words_find_their_command() {
+        let samples: [(&str, CommandId); 20] = [
+            ("open", CommandId::OpenProject),
+            ("save", CommandId::Save),
+            ("undo", CommandId::Undo),
+            ("redo", CommandId::Redo),
+            ("quit", CommandId::Quit),
+            ("shortcuts", CommandId::Shortcuts),
+            ("theme", CommandId::Theme),
+            ("export case", CommandId::ExportCase),
+            ("report", CommandId::ExportReport),
+            ("repair", CommandId::RepairOpenEdges),
+            ("refinement", CommandId::AddRefinementBox),
+            ("check mesh", CommandId::CheckMeshOnly),
+            ("mesh log", CommandId::OpenMeshLog),
+            ("solver", CommandId::Run),
+            ("stop", CommandId::Stop),
+            ("layout", CommandId::ResetLayout),
+            ("about", CommandId::About),
+            ("zoom fit", CommandId::ZoomToFit),
+            ("dark", CommandId::UseDarkTheme),
+            ("import", CommandId::ImportGeometry),
+        ];
+        for (word, expected) in samples {
+            let top: Vec<CommandId> = search(word).iter().take(3).map(|c| c.id).collect();
+            assert!(top.contains(&expected), "'{word}' found {top:?}");
+        }
     }
 
     #[test]

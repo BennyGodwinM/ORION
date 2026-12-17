@@ -180,3 +180,35 @@ fn real_diverging_log_raises_both_warnings_before_the_blowup() {
         "no residual-growth warning before the blow-up at {blowup_time} (first at {growth_iteration})"
     );
 }
+
+/// MON-02, opt-in: a real transient log whose times are fractions (`ORION_REAL_TRANSIENT_LOG`,
+/// e.g. icoFoam cavity at its default deltaT 0.005) gives one residual sample per `Time = `
+/// block, numbered 1, 2, 3 …, with the Initial residual the log prints for the first solve.
+#[test]
+#[ignore = "needs a real transient solver log (ORION_REAL_TRANSIENT_LOG)"]
+fn real_transient_log_gives_one_residual_sample_per_time_step() {
+    let text = std::fs::read_to_string(
+        std::env::var("ORION_REAL_TRANSIENT_LOG").expect("set ORION_REAL_TRANSIENT_LOG"),
+    )
+    .expect("the log is readable");
+    let steps = text.lines().filter(|l| l.starts_with("Time = ")).count();
+    assert!(steps > 10, "the log has {steps} time steps");
+    let lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let mut acc = ResidualAccumulator::default();
+    let mut samples = acc.feed(&lines);
+    samples.extend(acc.finish());
+    assert_eq!(samples.len(), steps);
+    for (i, sample) in samples.iter().enumerate() {
+        assert_eq!(sample.iteration as usize, i + 1);
+    }
+    // Independent: the first `Solving for p` line after the last `Time =` is that step's value.
+    let last_block = text.rsplit("\nTime = ").next().unwrap();
+    let first_p: f64 = last_block
+        .lines()
+        .find(|l| l.contains("Solving for p,"))
+        .and_then(|l| l.split("Initial residual = ").nth(1))
+        .and_then(|r| r.split(',').next())
+        .and_then(|v| v.trim().parse().ok())
+        .expect("the last step solves p");
+    assert_eq!(samples.last().unwrap().fields["p"], first_p);
+}
