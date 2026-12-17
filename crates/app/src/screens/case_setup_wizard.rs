@@ -158,6 +158,8 @@ pub struct CaseSetupWizard {
     unsaved_history: Vec<ChangeEntry>,
     /// PHY-22: the Review step's generated-file preview and raw editor.
     pub raw_editor: crate::screens::raw_file_editor::RawFileEditor,
+    /// UIX-37: the Case Setup panel's advanced toggle (manual dictionary edits are advanced).
+    pub options_view: crate::option_panel::PanelView,
     /// PHY-24 / PHY-27: the study parameters section (its parameters are saved with the project).
     pub study: crate::screens::study_parameters::StudyParameters,
 }
@@ -1742,7 +1744,19 @@ impl CaseSetupWizard {
 
         ui.separator();
         use crate::screens::raw_file_editor::RawEditAction;
-        match self.raw_editor.ui(ui, &self.wizard, self.length_unit) {
+        // UIX-37: manual dictionary edits are advanced options, hidden until the toggle is on.
+        // Edits already saved keep the editor in view so they cannot be forgotten.
+        ui.checkbox(
+            &mut self.options_view.show_advanced,
+            "Show advanced options (manual dictionary edits)",
+        );
+        let raw_action = if self.options_view.show_advanced || !self.wizard.raw_overrides.is_empty()
+        {
+            self.raw_editor.ui(ui, &self.wizard, self.length_unit)
+        } else {
+            RawEditAction::None
+        };
+        match raw_action {
             RawEditAction::None => {}
             RawEditAction::Save { path, text } => {
                 tracing::info!("case setup: saved a raw edit of {path}");
@@ -2713,6 +2727,9 @@ mod tests {
         assert_eq!(h.wizard.current_step(), WizardStep::Review);
         h.wizard.take_all_history();
 
+        // UIX-37: the editor is an advanced option, hidden until the toggle is on.
+        assert!(!text_list(&h.settle()).contains(&"Generated files (preview and edit)".to_string()));
+        h.click_text("Show advanced options (manual dictionary edits)");
         h.click_text("Generated files (preview and edit)");
         let output = h.click_text("system/fvSchemes");
         assert!(text_list(&output).contains(&"Raw text of system/fvSchemes".to_string()));

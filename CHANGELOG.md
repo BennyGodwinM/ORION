@@ -17,6 +17,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- UIX-37 (first part): `crates/app/options.csv` lists the options the app shows (id, panel,
+  section, label, `basic` or `advanced` flag; a row without a flag fails a test). The Mesh
+  Workspace settings are now in six collapsible sections (Parallel run, Mesh resolution,
+  snappyHexMesh stages, Rotor zone, Boundary layers, Feature edges) under a search box that finds
+  an option by name, shows only the sections that hold a match and says what it found. Case
+  Setup's manual dictionary editor (an advanced option) is hidden until "Show advanced options
+  (manual dictionary edits)" is on; it stays in view when edits are already saved. The other
+  panels are not yet in the list.
 - MSH-44: every mesh of a convergence study records its mesh version (a SHA-256 over the
   mesh's points, faces, owner and neighbour files) when its run starts. After the project is
   reopened the study shows all three meshes, each with its version and whether the mesh on disk

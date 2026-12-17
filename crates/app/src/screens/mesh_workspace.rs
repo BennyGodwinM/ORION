@@ -337,6 +337,8 @@ pub struct MeshWorkspace {
     /// MSH-26 / MSH-27: the rotating zone switch, its fields as typed, the problem with one
     /// (field index) and the field that takes focus next frame after a refused Mesh.
     pub rotor_enabled: bool,
+    /// UIX-37: the settings panel's search box and advanced toggle.
+    pub options_view: crate::option_panel::PanelView,
     pub rotor_fields: super::rotor_fields::RotorFields,
     pub rotor_error: Option<(usize, String)>,
     pub rotor_focus: Option<usize>,
@@ -412,6 +414,7 @@ impl Default for MeshWorkspace {
             interface_solid_cell: String::new(),
             chord: String::new(),
             rotor_enabled: false,
+            options_view: Default::default(),
             rotor_fields: Default::default(),
             rotor_error: None,
             rotor_focus: None,
@@ -1628,6 +1631,39 @@ impl MeshWorkspace {
         action
     }
 
+    /// UIX-37: the settings of the Mesh Workspace in collapsible sections, under a search box
+    /// that finds an option by name. Returns the refinement zone whose Browse button was pressed.
+    pub fn render_settings(&mut self, ui: &mut egui::Ui) -> Option<usize> {
+        const PANEL: &str = "Mesh Workspace";
+        let mut view = std::mem::take(&mut self.options_view);
+        view.header(ui, PANEL);
+        let mut browse_zone = None;
+        view.section(ui, PANEL, "Parallel run", |ui| {
+            self.render_core_count_field(ui);
+        });
+        view.section(ui, PANEL, "Mesh resolution", |ui| {
+            browse_zone = self.render_resolution(ui).browse_zone;
+        });
+        view.section(ui, PANEL, "snappyHexMesh stages", |ui| {
+            self.render_stage_switches(ui);
+        });
+        view.section(ui, PANEL, "Rotor zone", |ui| {
+            self.render_rotor_zone(ui);
+        });
+        view.section(ui, PANEL, "Boundary layers", |ui| {
+            if self.mesh_settings.stages.add_layers {
+                self.render_boundary_layers(ui);
+            } else {
+                ui.weak("Boundary layers are off. Turn on Add boundary layers to set them.");
+            }
+        });
+        view.section(ui, PANEL, "Feature edges", |ui| {
+            self.render_feature_angle(ui);
+        });
+        self.options_view = view;
+        browse_zone
+    }
+
     /// The settings a project save records: the resolution fields as they stand (if they
     /// parse; otherwise the last run's), with the layer settings.
     pub fn settings_for_save(&self) -> MeshSettings {
@@ -1687,6 +1723,12 @@ impl MeshWorkspace {
     /// MSH-03: one switch per snappyHexMesh stage. The layer fields below are shown only while
     /// layer addition is on.
     pub fn render_stage_settings(&mut self, ui: &mut egui::Ui) {
+        self.render_stage_switches(ui);
+        self.render_rotor_zone(ui);
+    }
+
+    /// The stage switches and the polyhedral switch (without the rotor zone).
+    fn render_stage_switches(&mut self, ui: &mut egui::Ui) {
         let before = self.mesh_settings.stages;
         let stages = &mut self.mesh_settings.stages;
         ui.label("snappyHexMesh stages");
@@ -1711,11 +1753,15 @@ impl MeshWorkspace {
         if self.mesh_settings.polyhedral {
             ui.weak(POLYHEDRAL_NOTE);
         }
-        self.render_rotor_zone(ui);
     }
 
     pub fn render_layer_settings(&mut self, ui: &mut egui::Ui) {
         self.render_stage_settings(ui);
+        self.render_boundary_layers(ui);
+    }
+
+    /// The boundary-layer fields, shown only while layer addition is on.
+    fn render_boundary_layers(&mut self, ui: &mut egui::Ui) {
         if !self.mesh_settings.stages.add_layers {
             return;
         }
@@ -2677,10 +2723,7 @@ impl MeshWorkspace {
                 if ui.button(IMPORT_MESH_LABEL).clicked() {
                     action.import_mesh = true;
                 }
-                self.render_core_count_field(ui);
-                action.browse_zone = self.render_resolution(ui).browse_zone;
-                self.render_layer_settings(ui);
-                self.render_feature_angle(ui);
+                action.browse_zone = self.render_settings(ui);
             }
             ScreenState::Loading => {
                 if !self.poll_mesh() {
@@ -2706,10 +2749,7 @@ impl MeshWorkspace {
                     action.import_mesh = true;
                 }
                 // Re-mesh uses these settings, so they stay editable here.
-                self.render_core_count_field(ui);
-                action.browse_zone = self.render_resolution(ui).browse_zone;
-                self.render_layer_settings(ui);
-                self.render_feature_angle(ui);
+                action.browse_zone = self.render_settings(ui);
             }
             ScreenState::Populated => {
                 if self.render_populated_state(ui).apply_fix {
@@ -2732,10 +2772,7 @@ impl MeshWorkspace {
                         if ui.button(IMPORT_MESH_LABEL).clicked() {
                             action.import_mesh = true;
                         }
-                        self.render_core_count_field(ui);
-                        action.browse_zone = self.render_resolution(ui).browse_zone;
-                        self.render_layer_settings(ui);
-                        self.render_feature_angle(ui);
+                        action.browse_zone = self.render_settings(ui);
                     },
                 );
             }
@@ -2951,6 +2988,59 @@ pub(crate) mod tests {
         let mut reopened = MeshWorkspace::default();
         reopened.restore_settings(&saved);
         assert_eq!(reopened.mesh_settings.feature_angle(), 45.0);
+    }
+
+    /// UIX-37: the settings are in collapsible sections; a search for an option shows only the
+    /// sections that hold a match, names what it found, and says so when nothing matches.
+    #[test]
+    fn test_uix_37_mesh_settings_are_grouped_and_searchable() {
+        let mut screen = MeshWorkspace::default();
+        let ctx = egui::Context::default();
+        let frame = |screen: &mut MeshWorkspace| {
+            let output = ctx.run(raw_input(vec![]), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    screen.render_settings(ui);
+                });
+            });
+            text_list(&output)
+        };
+        let shown = frame(&mut screen);
+        for section in [
+            "Parallel run",
+            "Mesh resolution",
+            "snappyHexMesh stages",
+            "Rotor zone",
+            "Boundary layers",
+            "Feature edges",
+        ] {
+            assert!(shown.iter().any(|t| t == section), "{section}: {shown:?}");
+        }
+        // No advanced toggle on this panel: it has no advanced option.
+        assert!(
+            !shown.iter().any(|t| t == "Show advanced options"),
+            "{shown:?}"
+        );
+
+        screen.options_view.query = "expansion".into();
+        let shown = frame(&mut screen);
+        assert!(shown.iter().any(|t| t == "Boundary layers"), "{shown:?}");
+        assert!(!shown.iter().any(|t| t == "Rotor zone"), "{shown:?}");
+        assert!(!shown.iter().any(|t| t == "Parallel run"), "{shown:?}");
+        assert!(
+            shown
+                .iter()
+                .any(|t| t == "Found: Expansion ratio (Boundary layers)."),
+            "{shown:?}"
+        );
+
+        screen.options_view.query = "no such option".into();
+        let shown = frame(&mut screen);
+        assert!(
+            shown
+                .iter()
+                .any(|t| t == "No option is named like 'no such option'."),
+            "{shown:?}"
+        );
     }
 
     /// MSH-04: the stage settings show the polyhedral switch (off by default, and off for a
