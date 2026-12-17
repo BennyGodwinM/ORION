@@ -301,7 +301,16 @@ impl StudyResultsView {
             .unwrap_or_default();
         self.export_note = Some(match &self.state {
             ResultsState::Populated(r) => {
-                match project_store::atomic_write::atomic_write(path, results_csv(r).as_bytes()) {
+                // MIL-12: with measured data loaded, its comparison error is in the table too.
+                let compare = match &self.measured {
+                    Some(Ok(t)) => Some(crate::study_results::MeasuredCompare {
+                        table: t,
+                        x_param: self.x.as_str(),
+                    }),
+                    _ => None,
+                };
+                let csv = crate::study_results::results_csv_with(r, compare.as_ref());
+                match project_store::atomic_write::atomic_write(path, csv.as_bytes()) {
                     Ok(()) => Ok(format!(
                         "Exported {} to {name}.",
                         crate::screens::study_matrix::cases_text(r.cases.len())
@@ -1142,6 +1151,61 @@ mod tests {
             );
             assert!(csv.contains("# source: tunnel"), "{csv}");
         }
+    }
+
+    /// MIL-12: with measured data loaded, the table export has a `<coefficient> comparison
+    /// error` column for each coefficient the measured file names: the case's value minus the
+    /// measured value at the case's parameter. A case outside the measured range has none.
+    #[test]
+    fn test_mil_12_table_export_carries_the_comparison_error() {
+        let tmp = crate::study_results::TestDir::new();
+        let dir = tmp.path().join("p.study");
+        for (n, alpha) in [(1, 2.0), (2, 9.0)] {
+            let case = dir.join(format!("case-{n:03}"));
+            std::fs::create_dir_all(case.join("postProcessing/fc/0")).unwrap();
+            std::fs::write(
+                case.join(crate::study_run::CASE_RECORD),
+                format!(r#"{{"label":"alpha = {alpha}","parameters":{{"alpha":{alpha}}}}}"#),
+            )
+            .unwrap();
+            std::fs::write(
+                case.join("postProcessing/fc/0/forceCoeffs.dat"),
+                "# Time Cm Cd Cl\n5 0.01 0.02 0.3\n",
+            )
+            .unwrap();
+        }
+        let mut view = StudyResultsView::default();
+        view.refresh(&dir, None);
+        while view.state == ResultsState::Loading {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            view.poll();
+        }
+        let measured = tmp.path().join("m.csv");
+        std::fs::write(&measured, "alpha,Cl\n0,0.2\n4,0.38\n").unwrap();
+        view.x = "alpha".into();
+        view.load_measured(&measured);
+        let out = tmp.path().join("table.csv");
+        view.export_csv_to(&out);
+        let csv = std::fs::read_to_string(&out).unwrap();
+        let mut lines = csv.lines();
+        let header: Vec<&str> = lines.next().unwrap().split(',').collect();
+        let col = header
+            .iter()
+            .position(|h| *h == "Cl comparison error")
+            .unwrap();
+        assert!(!header.contains(&"Cd comparison error"), "{header:?}");
+        let row = |l: &str| l.split(',').nth(col).unwrap().to_string();
+        // alpha 2: measured 0.29 by interpolation, so CFD 0.3 is 0.01 above.
+        let first: f64 = row(lines.next().unwrap()).parse().unwrap();
+        assert!((first - 0.01).abs() < 1e-9, "{first}");
+        // alpha 9 is outside the measured range: no comparison.
+        assert_eq!(row(lines.next().unwrap()), "");
+        // Without measured data there is no such column.
+        view.measured = None;
+        view.export_csv_to(&out);
+        assert!(!std::fs::read_to_string(&out)
+            .unwrap()
+            .contains("comparison error"));
     }
 
     /// FAA-03: the uncertainty fields give the parts (blank is 0, all blank is none), and a bad
