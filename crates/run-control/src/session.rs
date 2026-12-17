@@ -2512,6 +2512,12 @@ impl RunSession {
         }
     }
 
+    /// MON-02: whether the run is transient (its `Time =` lines are fractional), so its residual
+    /// samples are numbered by time step and the plots' x axis is a time, not an iteration.
+    pub fn is_transient(&self) -> bool {
+        self.accumulator.counts_time_steps()
+    }
+
     /// MON-07: the continuity errors and the bounded fields' minima and maxima read from the log
     /// so far, by name, each as `[time, value]` points.
     pub fn log_quantities(&self) -> &std::collections::BTreeMap<String, Vec<[f64; 2]>> {

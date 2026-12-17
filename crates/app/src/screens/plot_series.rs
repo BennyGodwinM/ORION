@@ -90,14 +90,62 @@ pub fn log_decade_marks(min: f64, max: f64) -> Vec<egui_plot::GridMark> {
         .collect()
 }
 
-/// MON-02/MON-11: the hover read-out of a residual-plot point: the field, the iteration and the
-/// residual itself (not its logarithm).
-pub fn residual_cursor_label(field: &str, iteration: f64, log_value: f64) -> String {
+/// MON-02: what a run-monitoring plot's x axis counts. A steady run's samples are iterations;
+/// a transient run's residuals are numbered by time step and its log quantities and
+/// coefficients are read at the physical time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum XAxis {
+    Iteration,
+    TimeStep,
+    Time,
+}
+
+impl XAxis {
+    /// The axis title, and the word that leads the hover read-out's x line.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Iteration => "Iteration",
+            Self::TimeStep => "Time step",
+            Self::Time => "Time (s)",
+        }
+    }
+
+    /// The x value as the read-out gives it: a whole number for a count, the time as stored.
+    pub fn value_text(self, x: f64) -> String {
+        match self {
+            Self::Iteration | Self::TimeStep => format!("{x:.0}"),
+            Self::Time => format!("{x}"),
+        }
+    }
+
+    /// The axis of a plot of the run's residuals.
+    pub fn residuals(transient: bool) -> Self {
+        if transient {
+            Self::TimeStep
+        } else {
+            Self::Iteration
+        }
+    }
+
+    /// The axis of a plot of what is read at the solver's time (log quantities, coefficients).
+    pub fn at_time(transient: bool) -> Self {
+        if transient {
+            Self::Time
+        } else {
+            Self::Iteration
+        }
+    }
+}
+
+/// MON-02/MON-11: the hover read-out of a residual-plot point: the field, the iteration (or
+/// time step) and the residual itself (not its logarithm).
+pub fn residual_cursor_label(field: &str, x_axis: XAxis, x: f64, log_value: f64) -> String {
     let value = from_log10(log_value);
+    let at = format!("{} {}", x_axis.label(), x_axis.value_text(x));
     if field.is_empty() {
-        format!("Iteration {iteration:.0}\nResidual {value:.4e}")
+        format!("{at}\nResidual {value:.4e}")
     } else {
-        format!("{field}\nIteration {iteration:.0}\nResidual {value:.4e}")
+        format!("{field}\n{at}\nResidual {value:.4e}")
     }
 }
 
@@ -114,12 +162,13 @@ pub fn nearest_sample(series: &[[f64; 2]], at: f64) -> Option<[f64; 2]> {
         .copied()
 }
 
-/// MON-11: the hover read-out of a stored sample: the line's name, the iteration and the value
-/// in full (Rust's shortest round-trip form, so it reads back as the stored number).
-pub fn exact_cursor_label(name: &str, quantity: &str, sample: [f64; 2]) -> String {
+/// MON-11: the hover read-out of a stored sample: the line's name, the iteration (or time) and
+/// the value in full (Rust's shortest round-trip form, so it reads back as the stored number).
+pub fn exact_cursor_label(name: &str, quantity: &str, x_axis: XAxis, sample: [f64; 2]) -> String {
     format!(
-        "{name}\nIteration {}\n{quantity} {:e}",
-        sample[0].round() as i64,
+        "{name}\n{} {}\n{quantity} {:e}",
+        x_axis.label(),
+        x_axis.value_text(sample[0]),
         sample[1]
     )
 }
@@ -319,6 +368,28 @@ mod tests {
         }
     }
 
+    /// MON-02: a transient run's residual plot counts time steps and the plots read at the
+    /// solver's time say "Time (s)", with the time as stored (not rounded to a whole number).
+    #[test]
+    fn test_mon_02_transient_plots_name_their_x_axis() {
+        assert_eq!(XAxis::residuals(false).label(), "Iteration");
+        assert_eq!(XAxis::residuals(true).label(), "Time step");
+        assert_eq!(XAxis::at_time(false), XAxis::Iteration);
+        assert_eq!(XAxis::at_time(true).label(), "Time (s)");
+        assert_eq!(
+            residual_cursor_label("Ux", XAxis::TimeStep, 12.0, (3.25e-5f64).log10()),
+            "Ux\nTime step 12\nResidual 3.2500e-5"
+        );
+        assert_eq!(
+            exact_cursor_label("Cd", "Cd", XAxis::Time, [0.005, 0.25]),
+            "Cd\nTime (s) 0.005\nCd 2.5e-1"
+        );
+        assert_eq!(
+            exact_cursor_label("Cd", "Cd", XAxis::Iteration, [41.6, 0.25]),
+            "Cd\nIteration 42\nCd 2.5e-1"
+        );
+    }
+
     #[test]
     fn test_mon_02_log_axis_labels_whole_decades_only() {
         assert_eq!(log_tick_label(-3.0), "1e-3");
@@ -348,7 +419,7 @@ mod tests {
             for offset in [-0.49, 0.0, 0.3] {
                 let hit = nearest_sample(&series, stored[0] + offset).unwrap();
                 assert_eq!(hit, stored);
-                let label = exact_cursor_label("p", "Residual", hit);
+                let label = exact_cursor_label("p", "Residual", XAxis::Iteration, hit);
                 let shown: f64 = label.rsplit(' ').next().unwrap().parse().unwrap();
                 assert_eq!(shown, stored[1], "{label}");
                 assert!(label.starts_with(&format!("p\nIteration {}\n", stored[0] as i64)));
@@ -361,7 +432,7 @@ mod tests {
 
     #[test]
     fn test_mon_11_cursor_label_shows_the_stored_residual() {
-        let label = residual_cursor_label("Ux", 42.0, (3.25e-5f64).log10());
+        let label = residual_cursor_label("Ux", XAxis::Iteration, 42.0, (3.25e-5f64).log10());
         assert_eq!(label, "Ux\nIteration 42\nResidual 3.2500e-5");
     }
 

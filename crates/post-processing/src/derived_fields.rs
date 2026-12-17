@@ -381,7 +381,7 @@ pub fn compute_cell_field(
     let n = poly_mesh.cell_centers.len();
     let u = || {
         fields
-            .vector_values("U", n)
+            .vector_slice("U", n)
             .ok_or_else(|| NO_U_CELL_VALUES.to_string())
     };
     match field {
@@ -398,13 +398,13 @@ pub fn compute_cell_field(
                 ));
             }
             let u = u()?;
-            let p = fields.scalar_values("p", n).ok_or_else(|| {
+            let p = fields.scalar_slice("p", n).ok_or_else(|| {
                 "unavailable: the final time directory has no per-cell scalar field p. Re-run \
                  the solver to completion, then click Reload Results."
                     .to_string()
             })?;
             Ok(p.iter()
-                .zip(&u)
+                .zip(u.iter())
                 .map(|(p, u)| total_pressure(*p, *u))
                 .collect())
         }
@@ -538,11 +538,11 @@ pub fn mach_numbers(
     n: usize,
     gas: Option<Result<IdealGas, String>>,
 ) -> Result<Vec<f64>, String> {
-    let t = fields.scalar_values("T", n);
+    let t = fields.scalar_slice("T", n);
     match (t, gas) {
         (Some(t), Some(Ok(gas))) => u
             .iter()
-            .zip(&t)
+            .zip(t.iter())
             .enumerate()
             .map(|(cell, (u, t))| {
                 if *t > 0.0 && t.is_finite() {
