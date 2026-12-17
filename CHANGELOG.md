@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-17 (In progress): a scan (`gui/tests/accessibility_scan.rs`) turns AccessKit on, walks the
+  same 30+ screen states as the hover audit and reads the tree egui builds for the Windows screen
+  reader interface: 943 controls (buttons, checkboxes, radio buttons, combo boxes, text fields,
+  sliders, spin buttons, links, tabs) each carry a role, and each must carry a name. It found three
+  unnamed: the New Project name field and unit list and the Material point X, Y, Z fields; all
+  now labelled. Not yet checked: the real Windows screen reader (Narrator), custom-painted
+  controls (the 3D view, plots) that egui does not describe, and the state of each control.
 - UIX-16 (In progress): a scan (`gui/tests/tooltip_audit.rs`) multiplies every font size by 2 and
   walks all screen states on the 1920 x 1080 window (6 tabs with advanced options on and off,
   populated Geometry and Case Setup steps, 9 dialogs, a running and a converged run, 30+ states).

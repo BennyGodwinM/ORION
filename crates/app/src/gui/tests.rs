@@ -20793,3 +20793,5 @@ fn test_pst_11_compare_with_another_run_in_post_processing() {
 }
 // UIX-06 / UIX-32 / BAS-13: scripted hover audit — every control shows a tooltip.
 mod tooltip_audit;
+// UIX-17: the screen-reader tree has a name on every control.
+mod accessibility_scan;

@@ -15,7 +15,7 @@ struct Control {
 }
 
 /// A frame at a given time (seconds), so a test can let the tooltip delay pass.
-fn frame_at(
+pub(super) fn frame_at(
     ctx: &egui::Context,
     app: &mut OrionApp,
     events: Vec<egui::Event>,
