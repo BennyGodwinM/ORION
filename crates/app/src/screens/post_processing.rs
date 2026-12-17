@@ -924,6 +924,8 @@ pub struct PostProcessing {
     iso_range: Option<(f64, f64)>,
     /// PST-03: volume rendering of a scalar.
     pub volume: VolumeState,
+    /// UIX-37: the field-view option sections' search box and advanced toggle.
+    pub options_view: crate::option_panel::PanelView,
     /// PST-03: draw streamlines of a vector field.
     pub show_streamlines: bool,
     /// PST-03: the streamline field (empty: `U` if present, else the first vector field).
@@ -1085,6 +1087,7 @@ impl Default for PostProcessing {
             iso_key: None,
             iso_range: None,
             volume: VolumeState::default(),
+            options_view: Default::default(),
             show_streamlines: false,
             streamline_field: String::new(),
             seed_start_text: String::new(),
@@ -3888,15 +3891,8 @@ impl PostProcessing {
         }
     }
 
-    /// The field view proper: colour field and range, the viewport (boundary surface and cut
-    /// plane, click to pick), colour bar, legend and the cut plane's inputs. Shared by the
-    /// Post-Processing screen and the Run & Monitoring live field view (MON-13).
-    pub fn render_field_view(
-        &mut self,
-        ui: &mut egui::Ui,
-        viewport: &mut MeshViewport,
-        render_state: Option<&egui_wgpu::RenderState>,
-    ) {
+    /// The colour field selector and the colour range controls (UIX-37 section "Colour").
+    fn render_colour_controls(&mut self, ui: &mut egui::Ui) {
         let mut color_field = self.color_field.clone();
         let selected_text = self
             .view
@@ -3926,6 +3922,23 @@ impl PostProcessing {
             ui.label(note);
         }
         self.render_colour_range(ui);
+    }
+
+    /// The field view proper: colour field and range, the viewport (boundary surface and cut
+    /// plane, click to pick), colour bar, legend and the cut plane's inputs. Shared by the
+    /// Post-Processing screen and the Run & Monitoring live field view (MON-13).
+    pub fn render_field_view(
+        &mut self,
+        ui: &mut egui::Ui,
+        viewport: &mut MeshViewport,
+        render_state: Option<&egui_wgpu::RenderState>,
+    ) {
+        // UIX-37: the view controls are grouped in collapsible sections with a search box;
+        // each option is listed in options.csv.
+        const PANEL: &str = "Post-Processing";
+        let mut view = std::mem::take(&mut self.options_view);
+        view.header(ui, PANEL);
+        view.section(ui, PANEL, "Colour", |ui| self.render_colour_controls(ui));
 
         let response = viewport.ui_with_response(ui, render_state);
         let rect = response.rect;
@@ -3951,23 +3964,36 @@ impl PostProcessing {
         if let Some(text) = self.cut_plane_text() {
             ui.label(format!("Cut plane: {text}"));
         }
-        if self.cut_plane.is_some() {
-            self.render_plane_inputs(ui);
-            self.render_vector_inputs(ui);
-            self.render_contour_inputs(ui);
-        }
-        self.render_iso_inputs(ui);
-        if let Some(line) = &self.view.iso_line {
-            ui.label(line);
-        }
-        self.render_volume_inputs(ui);
-        if let Some(line) = &self.view.volume_line {
-            ui.label(line);
-        }
-        self.render_streamline_inputs(ui);
-        if let Some(line) = &self.view.streamlines_line {
-            ui.label(line);
-        }
+        view.section(ui, PANEL, "Cut plane", |ui| {
+            if self.cut_plane.is_some() {
+                self.render_plane_inputs(ui);
+                self.render_vector_inputs(ui);
+                self.render_contour_inputs(ui);
+            } else {
+                ui.label(
+                    "No cut plane yet. Click Add Cut Plane to set its position and show vectors \
+                     or contours on it.",
+                );
+            }
+        });
+        view.section(ui, PANEL, "Iso-surface", |ui| {
+            self.render_iso_inputs(ui);
+            if let Some(line) = &self.view.iso_line {
+                ui.label(line);
+            }
+        });
+        view.section(ui, PANEL, "Volume rendering", |ui| {
+            self.render_volume_inputs(ui);
+            if let Some(line) = &self.view.volume_line {
+                ui.label(line);
+            }
+        });
+        view.section(ui, PANEL, "Streamlines", |ui| {
+            self.render_streamline_inputs(ui);
+            if let Some(line) = &self.view.streamlines_line {
+                ui.label(line);
+            }
+        });
         if let Some(line) = &self.view.slice_line {
             ui.label(line);
         }
@@ -3980,6 +4006,7 @@ impl PostProcessing {
         if let Some(line) = &self.view.contours_line {
             ui.label(line);
         }
+        self.options_view = view;
     }
 
     /// TOR-05-jOrfkkV / TOR-05-z7SkUGs / TOR-05-7Bqk6Wh: the Populated state — actions, run
