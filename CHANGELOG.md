@@ -23,6 +23,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   and starts cold, saying why in its `study_case.json`, when none has completed or the mesh is not
   shared. On real OpenFOAM v2406 (pitzDaily at inlet speeds 10 to 14 m/s, tutorial tolerances)
   the five cases took 1426 iterations cold and 319 warm.
+- MIL-10: the Case Setup flow condition calculator names its atmosphere model and offers the
+  MIL-HDBK-310 hot and cold atmospheres (1-percent high and low temperature values, 0 to 80 km)
+  next to the 1976 standard atmosphere. The handbook has no tropical or polar atmosphere, so
+  those two are not offered.
 - MIL-09: the Force Breakdown reports forces and moments in body, stability or wind axes (an
   Axis system choice with the angle of attack and sideslip); the table names the axis system, the
   reference area and length and the moment point. A known vector at alpha 10 and beta 5 degrees
