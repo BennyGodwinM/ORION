@@ -45,8 +45,8 @@ mod live;
 pub use live::{LiveFieldView, LIVE_POLL_INTERVAL};
 mod animation;
 pub use animation::{
-    frame_file_name, Animation, ANIMATION_CANCEL_LABEL, ANIMATION_EXPORT_LABEL,
-    ANIMATION_NEEDS_TIMES,
+    frame_file_name, Animation, CaseStep, ANIMATION_CANCEL_LABEL, ANIMATION_EXPORT_LABEL,
+    ANIMATION_NEEDS_TIMES, STUDY_ANIMATION_EXPORT_LABEL, STUDY_ANIMATION_NEEDS_CASES,
 };
 mod volume;
 pub use volume::{
@@ -989,6 +989,9 @@ pub struct PostProcessing {
     /// PST-12: "Export animation…" was clicked; the app asks for a folder, then calls
     /// `begin_animation`.
     pub animation_request: bool,
+    /// PST-12: "Export study animation…" was clicked; the app gathers the study's cases and asks
+    /// for a folder, then calls `begin_study_animation`.
+    pub study_animation_request: bool,
     /// PST-12: the animation being made, if any.
     pub animation: Option<Animation>,
     /// PST-13: the outcome of the last VTK or cell-values export, shown beside the buttons.
@@ -1114,6 +1117,7 @@ impl Default for PostProcessing {
             image_export_request: false,
             pending_image: None,
             animation_request: false,
+            study_animation_request: false,
             animation: None,
             report_sections: String::new(),
             report_charts: Vec::new(),
@@ -1306,6 +1310,9 @@ impl PostProcessing {
             .as_ref()
             .is_some_and(|(dir, s)| dir == case_dir && *s == signal);
         if decided && !(entered && self.state == ScreenState::Empty) {
+            return;
+        }
+        if self.study_animation_running() {
             return;
         }
         let should_open = match &signal {
@@ -4031,6 +4038,15 @@ impl PostProcessing {
             .clicked()
             {
                 self.animation_request = true;
+            }
+            if add_enabled_skippable(
+                ui,
+                self.animation.is_none(),
+                egui::Button::new(STUDY_ANIMATION_EXPORT_LABEL),
+            )
+            .clicked()
+            {
+                self.study_animation_request = true;
             }
             if ui.button(RELOAD_LABEL).clicked() {
                 action.reload = true;

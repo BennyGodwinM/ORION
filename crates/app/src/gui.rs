@@ -6178,6 +6178,11 @@ impl OrionApp {
         self.sync_out_of_date_flags();
         crate::widgets::out_of_date_notice::show(ui, self.mesh.out_of_date.as_ref());
 
+        // PST-12: a study animation moves on past a case that did not load (its Populated
+        // frames are ticked below, after the view is drawn).
+        if self.post_processing.state != PostProcessingScreenState::Populated {
+            self.post_processing.tick_animation(ui.ctx(), now);
+        }
         match self.post_processing.state {
             PostProcessingScreenState::Empty => {
                 if PostProcessing::render_empty_state(ui) {
@@ -6249,6 +6254,19 @@ impl OrionApp {
                 if std::mem::take(&mut self.post_processing.animation_request) {
                     if let Some(folder) = (self.animation_dialog)("") {
                         self.post_processing.begin_animation(ui.ctx(), folder, now);
+                    }
+                }
+                // PST-12: Export study animation… shows each study case in turn.
+                if std::mem::take(&mut self.post_processing.study_animation_request) {
+                    let steps = self.study_animation_steps();
+                    if steps.len() < 2 {
+                        self.post_processing.data_export_note = Some(Err(
+                            crate::screens::post_processing::STUDY_ANIMATION_NEEDS_CASES
+                                .to_string(),
+                        ));
+                    } else if let Some(folder) = (self.animation_dialog)("") {
+                        self.post_processing
+                            .begin_study_animation(ui.ctx(), folder, steps, now);
                     }
                 }
                 self.post_processing.tick_animation(ui.ctx(), now);
@@ -6689,6 +6707,27 @@ impl OrionApp {
     /// The directory and name the project's own files (change history, run history) are
     /// written under — the open project's folder/name once one is open, or a temp fallback
     /// otherwise (so a headless run with no project still has somewhere to write).
+    /// PST-12: the study's cases that have results, in case order, for a study animation. Reads
+    /// the study folder now (the user just clicked), so it does not depend on the Case Setup
+    /// results table having been opened.
+    fn study_animation_steps(&self) -> Vec<crate::screens::post_processing::CaseStep> {
+        let (project_dir, name) = self.project_dir_and_name();
+        let study_dir = crate::study_run::study_dir(&project_dir, &name);
+        let Ok(results) = crate::study_results::read_study(&study_dir) else {
+            return Vec::new();
+        };
+        results
+            .cases
+            .iter()
+            .map(|c| crate::screens::post_processing::CaseStep {
+                dir: study_dir.join(&c.folder),
+                name: c.folder.clone(),
+                label: c.label.clone(),
+            })
+            .filter(|step| post_processing::case_loader::has_results_on_disk(&step.dir))
+            .collect()
+    }
+
     fn project_dir_and_name(&self) -> (std::path::PathBuf, String) {
         if let (Some(dir), Some(name)) = (&self.open_project_dir, &self.open_project_name) {
             return (dir.clone(), name.clone());
