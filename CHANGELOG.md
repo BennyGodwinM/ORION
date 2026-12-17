@@ -10,6 +10,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-06 and BAS-13 (In progress): a scripted hover test (`gui/tests/tooltip_audit.rs`) lists every
+  control egui drew, moves the pointer onto each, waits past the tooltip delay and fails the build
+  for any that shows no tooltip (or that the pointer cannot reach on a main screen). It covers the
+  six tabs (advanced options off and on), a project with geometry imported and Case Setup started
+  (each step), a run in progress, a converged run with its result, and the nine dialogs: more than 500
+  controls. It found over 100 controls with no tooltip; each now has one that says what the
+  control does. Not covered yet: states that need a real solver or mesh result (mesh check
+  table, field views), disabled controls, and the compact toolbar (UIX-32 keeps its own test).
+  The workflow tabs now show their name and shortcut in the normal mode too, not only compact.
+- UIX-24 (In progress): the contrast scan now also paints the populated screens in both themes:
+  geometry imported, Case Setup started (each step), a run under way and a converged run with its
+  result. No pair is under 4.5:1. Icons and control borders (3:1) are still not scanned.
 - UIX-13 (Passing): a test types 20 sample words a user would use ("open", "report", "repair",
   "zoom fit", "dark", "import" and so on) into the command search and checks that the right
   command is in the first 3 results each time. The search itself (Ctrl+Shift+P) was UIX-28.

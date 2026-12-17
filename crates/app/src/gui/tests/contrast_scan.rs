@@ -301,3 +301,136 @@ fn test_uix_24_dialogs_have_no_text_under_4_5_in_the_light_theme() {
     let bad = scan_dialogs(Mode::Light);
     assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
 }
+
+/// The screens with something on them: geometry imported, Case Setup started (each of its steps),
+/// a run under way, and a converged run with its result in Post-Processing.
+fn scan_populated(mode: Mode) -> Vec<String> {
+    let theme = match mode {
+        Mode::Dark => crate::screens::general_settings::ThemeChoice::Dark,
+        Mode::Light => crate::screens::general_settings::ThemeChoice::Light,
+    };
+    let mut bad = Vec::new();
+    let mut check = |ctx: &egui::Context, app: &mut OrionApp, what: &str| -> Vec<String> {
+        let mut out = frame(ctx, app, vec![]);
+        for _ in 0..4 {
+            out = frame(ctx, app, vec![]);
+        }
+        let fade = ctx.style().visuals.fade_out_to_color();
+        let disabled_fill = (fade.r(), fade.g(), fade.b());
+        let texts = scan(&out, mode.tokens().fill, disabled_fill).len();
+        assert!(texts > 0, "{what} painted no text");
+        for f in failures(&out, mode.tokens().fill, disabled_fill) {
+            bad.push(format!("{what}: {f}"));
+        }
+        super::text_list(&out)
+    };
+
+    // Geometry imported and Case Setup started.
+    let dir = unique_dir("contrast-populated");
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, "Contrast Scan");
+    app.general.saved.theme = theme;
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    let stl = dir.join("two_parts.stl");
+    std::fs::write(
+        &stl,
+        geometry::fixtures::two_overlapping_parts_with_gaps_stl(),
+    )
+    .unwrap();
+    app.geometry.import_from_path(&stl);
+    for _ in 0..30 {
+        frame(&ctx, &mut app, vec![]);
+    }
+    assert_eq!(app.mode, mode);
+    app.case_setup.start(
+        SolverFamily::SteadyIncompressibleRans,
+        &[MeshPatch {
+            name: "domain".to_string(),
+            patch_type: Some("patch".to_string()),
+        }],
+    );
+    for tab in 0..6 {
+        app.active_tab = tab;
+        let steps = if tab == 2 { 0..4 } else { 0..1 };
+        for step in steps {
+            app.case_setup.step_index = step;
+            let shown = check(
+                &ctx,
+                &mut app,
+                &format!("geometry imported, tab {tab} step {step}"),
+            );
+            if tab == 0 {
+                assert!(shown.iter().any(|t| t == "Wrap Surface"), "{shown:?}");
+            }
+        }
+    }
+    force_stop_launch(app);
+    let _ = std::fs::remove_dir_all(dir);
+
+    // A run under way, then a converged one.
+    for converge in [false, true] {
+        let (dir, _, _, mut app, ctx) = s04_app("contrast-run");
+        app.general.saved.theme = theme;
+        let backend = if converge {
+            StubBackend::new()
+                .with_output_per_poll(vec![
+                    iteration_lines(1, 0.5, 0.5),
+                    iteration_lines(2, 0.01, 0.05),
+                    iteration_lines(3, 0.000005, 0.00005),
+                ])
+                .with_exit_code(0)
+        } else {
+            StubBackend::new()
+                .with_output_per_poll(vec![
+                    iteration_lines(1, 0.5, 0.6),
+                    iteration_lines(2, 0.2, 0.3),
+                ])
+                .with_keeps_running()
+        };
+        queue_stub_backends(&mut app, vec![backend]);
+        frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+        frame(
+            &ctx,
+            &mut app,
+            vec![key(egui::Key::F5, egui::Modifiers::NONE)],
+        );
+        for _ in 0..12 {
+            frame(&ctx, &mut app, vec![]);
+        }
+        let tabs: &[usize] = if converge { &[3, 4] } else { &[3] };
+        for &tab in tabs {
+            app.active_tab = tab;
+            let shown = check(
+                &ctx,
+                &mut app,
+                &format!(
+                    "{} run, tab {tab}",
+                    if converge { "converged" } else { "running" }
+                ),
+            );
+            assert!(
+                !shown.iter().any(|t| t == "Go to Run & Monitor"),
+                "no result is on screen: {shown:?}"
+            );
+            if tab == 3 && !converge {
+                assert!(shown.iter().any(|t| t == "Stop"), "{shown:?}");
+            }
+        }
+        force_stop_launch(app);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    bad
+}
+
+#[test]
+fn test_uix_24_populated_screens_have_no_text_under_4_5_in_the_dark_theme() {
+    let bad = scan_populated(Mode::Dark);
+    assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
+}
+
+#[test]
+fn test_uix_24_populated_screens_have_no_text_under_4_5_in_the_light_theme() {
+    let bad = scan_populated(Mode::Light);
+    assert!(bad.is_empty(), "{} pairs: {bad:#?}", bad.len());
+}

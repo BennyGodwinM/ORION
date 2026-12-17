@@ -112,8 +112,9 @@ pub fn tooltip(label: &str, shortcut: Option<&str>) -> String {
     }
 }
 
-/// A selectable tool button: the icon, then the label unless `compact`. In compact mode the
-/// hover tooltip names the command and its shortcut. The accessible name is `label` either way.
+/// A selectable tool button: the icon, then the label unless `compact`. Its hover tooltip names
+/// the command and its shortcut (BAS-13, UIX-06, UIX-32), in both modes.
+/// The accessible name is `label` either way.
 pub fn tool_button(
     ui: &mut egui::Ui,
     icon: Icon,
@@ -129,7 +130,8 @@ pub fn tool_button(
                 paint_icon(ui, icon, ui.visuals().widgets.inactive.fg_stroke.color);
                 crate::widgets::selectable::selectable_label(ui, selected, label)
             })
-            .inner;
+            .inner
+            .on_hover_text(tooltip(label, shortcut));
     }
     // Room for the icon inside the button: spaces in its own text, so it keeps the shared
     // selectable look, focus ring and keyboard behaviour.

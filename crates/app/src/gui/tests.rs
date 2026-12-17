@@ -20698,3 +20698,5 @@ fn test_pst_11_compare_with_another_run_in_post_processing() {
     assert!(app.post_processing.compare_lines().is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+// UIX-06 / UIX-32 / BAS-13: scripted hover audit — every control shows a tooltip.
+mod tooltip_audit;

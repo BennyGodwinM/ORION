@@ -422,9 +422,11 @@ impl MeshViewport {
         let mut mode = self.pick.mode;
         ui.horizontal_wrapped(|ui| {
             ui.label("Pick:");
-            crate::widgets::selectable::selectable_value(ui, &mut mode, None, "Off");
+            crate::widgets::selectable::selectable_value(ui, &mut mode, None, "Off")
+                .on_hover_text("Do not pick in the 3D view: clicking only moves the camera");
             for &m in modes {
-                crate::widgets::selectable::selectable_value(ui, &mut mode, Some(m), m.label());
+                crate::widgets::selectable::selectable_value(ui, &mut mode, Some(m), m.label())
+                    .on_hover_text(m.hint());
             }
         });
         self.set_pick_mode(mode);

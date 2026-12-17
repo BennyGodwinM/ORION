@@ -160,6 +160,8 @@ pub const RERUN_INTERRUPTED_LABEL: &str = "Re-run with the same dictionaries";
 pub const DISMISS_INTERRUPTED_LABEL: &str = "Dismiss";
 /// MSH-05: the control that imports a Gmsh or Fluent mesh file.
 pub const IMPORT_MESH_LABEL: &str = "Import mesh\u{2026}";
+/// The tooltip of every Import mesh button.
+const IMPORT_MESH_TIP: &str = "Use a mesh made elsewhere (a Fluent .msh file) instead of meshing";
 pub const COLOUR_BY_CHECK_LABEL: &str = "Colour failed cells by check";
 pub const CELL_SET_LABEL: &str = "Cell set";
 pub const NO_CELL_SET: &str = "None";
@@ -1629,6 +1631,7 @@ impl MeshWorkspace {
     pub fn render_empty_state(ui: &mut egui::Ui) -> egui::Response {
         ui.label("No mesh generated yet.");
         ui.button("Mesh")
+            .on_hover_text("Generate the mesh from the geometry with the settings below")
     }
 
     /// TOR-02-beIdTso: the project's parallel core count, used by both meshing and solving.
@@ -1743,6 +1746,10 @@ impl MeshWorkspace {
                         .range(1.0..=179.0)
                         .speed(0.5),
                 )
+                .on_hover_text(
+                    "The angle between two faces above which snappyHexMesh treats their shared \
+                     edge as a feature to follow",
+                )
                 .labelled_by(label.id)
                 .changed();
             if changed {
@@ -1772,9 +1779,15 @@ impl MeshWorkspace {
         let stages = &mut self.mesh_settings.stages;
         ui.label("snappyHexMesh stages");
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut stages.castellated, "Castellated mesh");
-            ui.checkbox(&mut stages.snap, "Snap to surface");
-            ui.checkbox(&mut stages.add_layers, "Add boundary layers");
+            ui.checkbox(&mut stages.castellated, "Castellated mesh")
+                .on_hover_text(
+                    "snappyHexMesh stage 1: refine the background mesh toward the surface and \
+                     remove the cells outside the flow",
+                );
+            ui.checkbox(&mut stages.snap, "Snap to surface")
+                .on_hover_text("snappyHexMesh stage 2: move the mesh points onto the surface");
+            ui.checkbox(&mut stages.add_layers, "Add boundary layers")
+                .on_hover_text("snappyHexMesh stage 3: add thin prism layers on the wall patches");
         });
         // Snapping and layers act on the castellated mesh: turning castellation off turns them
         // off, and turning either on turns castellation back on.
@@ -1788,7 +1801,11 @@ impl MeshWorkspace {
             ui.weak("Only the blockMesh background mesh is made.");
         }
         // MSH-04: polyDualMesh after meshing, before the quality check.
-        ui.checkbox(&mut self.mesh_settings.polyhedral, POLYHEDRAL_LABEL);
+        ui.checkbox(&mut self.mesh_settings.polyhedral, POLYHEDRAL_LABEL)
+            .on_hover_text(
+                "Convert the finished mesh to polyhedral cells with polyDualMesh: fewer cells, \
+                 smoother gradients, a longer meshing time",
+            );
         if self.mesh_settings.polyhedral {
             ui.weak(POLYHEDRAL_NOTE);
         }
@@ -1813,6 +1830,7 @@ impl MeshWorkspace {
                 egui::DragValue::new(&mut layers.n_surface_layers)
                     .range(1..=meshing::case_writer::MAX_SURFACE_LAYERS),
             )
+            .on_hover_text("How many prism layers to grow on each wall patch")
             .labelled_by(label.id);
             ui.end_row();
             let label = ui.label("Expansion ratio");
@@ -1821,6 +1839,7 @@ impl MeshWorkspace {
                     .range(1.0..=meshing::case_writer::MAX_EXPANSION_RATIO)
                     .speed(0.01),
             )
+            .on_hover_text("How much thicker each layer is than the one below it (1 = equal)")
             .labelled_by(label.id);
             ui.end_row();
             // MSH-13: an absolute first layer from the y-plus calculator replaces the relative
@@ -1834,6 +1853,7 @@ impl MeshWorkspace {
                     .range(0.01..=1.0)
                     .speed(0.01),
             )
+            .on_hover_text("Thickness of the outermost layer as a fraction of the cell next to it")
             .labelled_by(label.id);
             ui.end_row();
             let label = ui.label("Minimum thickness (relative to cell)");
@@ -1843,12 +1863,20 @@ impl MeshWorkspace {
                     .range(0.001..=max_min)
                     .speed(0.005),
             )
+            .on_hover_text(
+                "The thinnest a layer may become before the layer is dropped, as a fraction of \
+                 the cell next to it",
+            )
             .labelled_by(label.id);
             ui.end_row();
         });
         if let Some(t) = layers.first_layer_thickness_m {
             ui.label(first_layer_text(t));
-            if ui.button(RELATIVE_LAYERS_LABEL).clicked() {
+            if ui
+                .button(RELATIVE_LAYERS_LABEL)
+                .on_hover_text("Go back to the relative final and minimum layer thicknesses")
+                .clicked()
+            {
                 layers.first_layer_thickness_m = None;
             }
         }
@@ -1952,18 +1980,23 @@ impl MeshWorkspace {
         ui.label(egui::RichText::new(ADAPTIVE_HEADING).strong());
         let mut changed = ui
             .checkbox(&mut self.adaptive_fields.enabled, ADAPTIVE_SWITCH_LABEL)
+            .on_hover_text(
+                "Refine the mesh again while the solver runs, where the solution needs it",
+            )
             .changed();
         if self.adaptive_fields.enabled {
             for (i, caption) in FIELD_LABELS.iter().enumerate() {
                 if i == 7 && !self.adaptive_fields.unrefine {
                     changed |= ui
                         .checkbox(&mut self.adaptive_fields.unrefine, UNREFINE_LABEL)
+                        .on_hover_text("Also merge cells back where the solution is smooth")
                         .changed();
                     continue;
                 }
                 if i == 7 {
                     changed |= ui
                         .checkbox(&mut self.adaptive_fields.unrefine, UNREFINE_LABEL)
+                        .on_hover_text("Also merge cells back where the solution is smooth")
                         .changed();
                 }
                 ui.horizontal(|ui| {
@@ -1973,6 +2006,9 @@ impl MeshWorkspace {
                             egui::TextEdit::singleline(&mut self.adaptive_fields.text[i])
                                 .desired_width(90.0),
                         )
+                        .on_hover_text(format!(
+                            "{caption}: a number; a problem with it shows beside the field"
+                        ))
                         .labelled_by(label.id)
                         .changed();
                     if let Some((bad, message)) = &self.adaptive_error {
@@ -2044,7 +2080,7 @@ impl MeshWorkspace {
                         _ => caption.to_string(),
                     };
                     ui.horizontal(|ui| {
-                        let label = ui.label(caption);
+                        let label = ui.label(&caption);
                         changed |= ui
                             .add(
                                 egui::TextEdit::singleline(
@@ -2052,6 +2088,11 @@ impl MeshWorkspace {
                                 )
                                 .desired_width(90.0),
                             )
+                            .on_hover_text(format!(
+                                "{caption} of rotating zone {}; a problem with it shows beside \
+                                 the field",
+                                r + 1
+                            ))
                             .labelled_by(label.id)
                             .changed();
                         if i == 9 {
@@ -2067,7 +2108,9 @@ impl MeshWorkspace {
                                         )
                                         .changed();
                                     }
-                                });
+                                })
+                                .response
+                                .on_hover_text("The unit the rotation rate is typed in");
                         }
                         if let Some(p) = &self.ami_error {
                             if p.place == Some((r, i)) {
@@ -2083,6 +2126,7 @@ impl MeshWorkspace {
                             egui::TextEdit::singleline(&mut self.ami_fields.rows[r].level)
                                 .desired_width(40.0),
                         )
+                        .on_hover_text("The refinement level of the cells at this zone's interface")
                         .labelled_by(label.id)
                         .changed();
                     if let Some(p) = &self.ami_error {
@@ -2091,7 +2135,11 @@ impl MeshWorkspace {
                         }
                     }
                 });
-                if ui.button(format!("Remove zone {}", r + 1)).clicked() {
+                if ui
+                    .button(format!("Remove zone {}", r + 1))
+                    .on_hover_text("Remove this rotating zone from the mesh")
+                    .clicked()
+                {
                     remove = Some(r);
                 }
             });
@@ -2156,6 +2204,9 @@ impl MeshWorkspace {
         ui.label(egui::RichText::new(ROTOR_HEADING).strong());
         if ui
             .checkbox(&mut self.rotor_enabled, ROTOR_SWITCH_LABEL)
+            .on_hover_text(
+                "Mesh a cylindrical zone that spins at a fixed rate (a rotor or propeller disc)",
+            )
             .changed()
         {
             self.rotor_error = None;
@@ -2174,12 +2225,15 @@ impl MeshWorkspace {
                 _ => caption.to_string(),
             };
             ui.horizontal(|ui| {
-                let label = ui.label(caption);
+                let label = ui.label(&caption);
                 let response = ui
                     .add(
                         egui::TextEdit::singleline(&mut self.rotor_fields.text[i])
                             .desired_width(90.0),
                     )
+                    .on_hover_text(format!(
+                        "{caption} of the rotating zone; a problem with it shows beside the field"
+                    ))
                     .labelled_by(label.id);
                 if focus == Some(i) {
                     response.request_focus();
@@ -2198,7 +2252,9 @@ impl MeshWorkspace {
                                 )
                                 .changed();
                             }
-                        });
+                        })
+                        .response
+                        .on_hover_text("The unit the rotation rate is typed in");
                 }
                 if let Some((bad, message)) = &self.rotor_error {
                     if *bad == i {
@@ -2213,6 +2269,7 @@ impl MeshWorkspace {
                 .add(
                     egui::TextEdit::singleline(&mut self.rotor_fields.patches).desired_width(160.0),
                 )
+                .on_hover_text("The patches of the rotating zone, separated by spaces")
                 .labelled_by(label.id)
                 .changed();
         });
@@ -2452,6 +2509,10 @@ impl MeshWorkspace {
                 let label = ui.label(YPLUS_FIELDS[i].0);
                 let response = ui
                     .add(egui::TextEdit::singleline(value).id(yplus_field_id(i)))
+                    .on_hover_text(format!(
+                        "{}: a number; a problem with it shows beside the field",
+                        YPLUS_FIELDS[i].0
+                    ))
                     .labelled_by(label.id);
                 if focus == Some(i) {
                     response.request_focus();
@@ -2467,7 +2528,11 @@ impl MeshWorkspace {
                 ui.end_row();
             }
         });
-        if ui.button("Calculate").clicked() {
+        if ui
+            .button("Calculate")
+            .on_hover_text("Work out the first layer thickness that gives the target y-plus")
+            .clicked()
+        {
             self.calculate_yplus();
         }
         ui.label(yplus::CF_FORMULA_STATEMENT);
@@ -2476,7 +2541,11 @@ impl MeshWorkspace {
                 let value = *value;
                 ui.label(format!("First-layer thickness: {value:.3e} m"));
                 // MSH-13: the result feeds the boundary layers.
-                if ui.button(USE_FIRST_LAYER_LABEL).clicked() {
+                if ui
+                    .button(USE_FIRST_LAYER_LABEL)
+                    .on_hover_text("Use this thickness for the boundary layers and turn layers on")
+                    .clicked()
+                {
                     self.mesh_settings.layers.first_layer_thickness_m = Some(value);
                     self.mesh_settings.stages.add_layers = true;
                 }
@@ -2495,7 +2564,9 @@ impl MeshWorkspace {
         ui.label("Generating mesh…");
         ui.spinner();
         if elapsed >= CANCEL_AFTER {
-            ui.button("Cancel").clicked()
+            ui.button("Cancel")
+                .on_hover_text("Stop meshing; the geometry and settings stay as they are")
+                .clicked()
         } else {
             false
         }
@@ -2604,7 +2675,12 @@ impl MeshWorkspace {
             banner_clicked: banner.ui(ui).clicked() && !banner.opens_settings(),
             ..ErrorAction::default()
         };
-        if banner.action_label == VIEW_LOG_LABEL && ui.button(REMESH_LABEL).clicked() {
+        if banner.action_label == VIEW_LOG_LABEL
+            && ui
+                .button(REMESH_LABEL)
+                .on_hover_text("Run the mesh again with the current settings")
+                .clicked()
+        {
             action.remesh = true;
         }
         if let Some(problem) = &self.log_problem {
@@ -2631,7 +2707,11 @@ impl MeshWorkspace {
     /// count per colour), and the "Cell set" choice of any set under `constant/polyMesh/sets/`.
     fn render_cell_colour_controls(&mut self, ui: &mut egui::Ui) {
         let mut on = !self.highlight_layers.is_empty();
-        if ui.checkbox(&mut on, COLOUR_BY_CHECK_LABEL).changed() {
+        if ui
+            .checkbox(&mut on, COLOUR_BY_CHECK_LABEL)
+            .on_hover_text("Colour the cells that failed a mesh check in the 3D view")
+            .changed()
+        {
             self.set_colour_by_check(on);
         }
         for layer in &self.highlight_layers {
@@ -2984,7 +3064,11 @@ impl MeshWorkspace {
                 if mesh_button.clicked() {
                     action.start_mesh = true;
                 }
-                if ui.button(IMPORT_MESH_LABEL).clicked() {
+                if ui
+                    .button(IMPORT_MESH_LABEL)
+                    .on_hover_text(IMPORT_MESH_TIP)
+                    .clicked()
+                {
                     action.import_mesh = true;
                 }
                 action.browse_zone = self.render_settings(ui);
@@ -3009,7 +3093,11 @@ impl MeshWorkspace {
                         self.state = ScreenState::Empty;
                     }
                 }
-                if ui.button(IMPORT_MESH_LABEL).clicked() {
+                if ui
+                    .button(IMPORT_MESH_LABEL)
+                    .on_hover_text(IMPORT_MESH_TIP)
+                    .clicked()
+                {
                     action.import_mesh = true;
                 }
                 // Re-mesh uses these settings, so they stay editable here.
@@ -3025,15 +3113,27 @@ impl MeshWorkspace {
                     |ui| {
                         // Issue #55: the resolution is editable here, so a new run with it must be
                         // one click away (seen on screen: no way to mesh again otherwise).
-                        let remesh = ui.button(REMESH_LABEL);
+                        let remesh = ui
+                            .button(REMESH_LABEL)
+                            .on_hover_text("Run the mesh again with the current settings");
                         self.take_restored_focus(ui, &remesh);
                         if remesh.clicked() {
                             action.start_mesh = true;
                         }
-                        if ui.button(CHECK_ONLY_LABEL).clicked() {
+                        if ui
+                            .button(CHECK_ONLY_LABEL)
+                            .on_hover_text(
+                                "Run the mesh checks on the existing mesh without meshing again",
+                            )
+                            .clicked()
+                        {
                             action.check_only = true;
                         }
-                        if ui.button(IMPORT_MESH_LABEL).clicked() {
+                        if ui
+                            .button(IMPORT_MESH_LABEL)
+                            .on_hover_text(IMPORT_MESH_TIP)
+                            .clicked()
+                        {
                             action.import_mesh = true;
                         }
                         action.browse_zone = self.render_settings(ui);
@@ -3063,8 +3163,14 @@ impl MeshWorkspace {
                  dictionaries were kept. Re-run meshing with them, or dismiss this notice."
             ));
             ui.horizontal(|ui| {
-                rerun = ui.button(RERUN_INTERRUPTED_LABEL).clicked();
-                dismiss = ui.button(DISMISS_INTERRUPTED_LABEL).clicked();
+                rerun = ui
+                    .button(RERUN_INTERRUPTED_LABEL)
+                    .on_hover_text("Run meshing again with the dictionaries the cut-off run used")
+                    .clicked();
+                dismiss = ui
+                    .button(DISMISS_INTERRUPTED_LABEL)
+                    .on_hover_text("Hide this notice; the case's files are not changed")
+                    .clicked();
             });
         });
         if dismiss {

@@ -621,7 +621,8 @@ impl ResolutionPanel {
         if self.context.is_none() {
             return;
         }
-        ui.checkbox(&mut self.show_base_grid, BASE_GRID_SWITCH_LABEL);
+        ui.checkbox(&mut self.show_base_grid, BASE_GRID_SWITCH_LABEL)
+            .on_hover_text("Draw the blockMesh background grid in the 3D view before meshing");
         let Some((min, max, grid)) = self.base_grid() else {
             return;
         };
@@ -1118,6 +1119,7 @@ impl ResolutionPanel {
         focus: Option<ResolutionField>,
         width: f32,
     ) -> bool {
+        let caption = label;
         let label = ui.label(label);
         let response = ui
             .add(
@@ -1125,6 +1127,11 @@ impl ResolutionPanel {
                     .id(field.id())
                     .desired_width(width),
             )
+            .on_hover_text(if caption == "Level" {
+                "The refinement level here: each level halves the cell size".to_string()
+            } else {
+                format!("{caption}: a number; a problem with it shows beside the field")
+            })
             .labelled_by(label.id);
         if focus == Some(field) {
             response.request_focus();
@@ -1218,7 +1225,11 @@ impl ResolutionPanel {
         }
         if !self.rows.is_empty() {
             ui.horizontal(|ui| {
-                if ui.button(BLADE_PRESET_LABEL).clicked() {
+                if ui
+                    .button(BLADE_PRESET_LABEL)
+                    .on_hover_text("Set finer surface levels on the surfaces that look like blades")
+                    .clicked()
+                {
                     self.apply_blade_preset();
                 }
                 ui.weak("Rotor blades and their tips (surfaces named blade, rotor, propeller, fan, impeller or turbine; \"tip\" gets finer levels).");
@@ -1274,6 +1285,7 @@ impl ResolutionPanel {
         ui.label("Refinement shells");
         if ui
             .checkbox(&mut self.shells_on, "Use refinement shells")
+            .on_hover_text("Refine the cells near each surface in steps, out to a set distance")
             .changed()
         {
             self.error = None;
@@ -1436,7 +1448,11 @@ impl ResolutionPanel {
                     focus,
                     32.0,
                 );
-                if ui.button("Remove").clicked() {
+                if ui
+                    .button("Remove")
+                    .on_hover_text("Remove this refinement zone (asks first)")
+                    .clicked()
+                {
                     self.pending_remove = Some(i);
                     self.remove_needs_focus = true;
                 }
@@ -1446,7 +1462,7 @@ impl ResolutionPanel {
             if self.pending_remove == Some(i) {
                 ui.horizontal(|ui| {
                     ui.label(format!("Remove {name}? Its settings will be discarded."));
-                    let cancel = ui.button("Cancel");
+                    let cancel = ui.button("Cancel").on_hover_text("Keep the zone (Escape)");
                     if self.remove_needs_focus {
                         cancel.request_focus();
                         self.remove_needs_focus = false;
@@ -1454,7 +1470,11 @@ impl ResolutionPanel {
                     let escape = ui.input(|inp| inp.key_pressed(egui::Key::Escape));
                     if cancel.clicked() || escape {
                         self.pending_remove = None;
-                    } else if ui.button("Remove zone").clicked() {
+                    } else if ui
+                        .button("Remove zone")
+                        .on_hover_text("Discard this zone and its settings")
+                        .clicked()
+                    {
                         remove = Some(i);
                         self.pending_remove = None;
                     }
@@ -1473,14 +1493,21 @@ impl ResolutionPanel {
             self.zones.remove(i);
             self.error = None;
         }
-        ui.menu_button("Add Zone", |ui| {
+        let add_zone = ui.menu_button("Add Zone", |ui| {
             for kind in ZoneKind::ALL {
-                if ui.button(kind.label()).clicked() {
+                if ui
+                    .button(kind.label())
+                    .on_hover_text(format!("Add a {} refinement zone", kind.label()))
+                    .clicked()
+                {
                     self.add_zone(kind);
                     ui.close_menu();
                 }
             }
         });
+        add_zone
+            .response
+            .on_hover_text("Add a refinement zone: a box, sphere, cylinder or closed surface");
         action
     }
 }
