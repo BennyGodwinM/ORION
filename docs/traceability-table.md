@@ -450,9 +450,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-33 | P1  | 8b  | V    | Particle in uniform flow               | Passing |
 | ADV-34 | P2  | 8b  | V    | Reference flame                        | Not started |
 | ADV-35 | P1  | 4   | V    | Scalar in a pipe                       | Not started |
-| ADV-36 | P0  | 8a  | V    | Pipe flow at stated Reynolds number    | Not started |
+| ADV-36 | P0  | 8a  | V    | Pipe flow at stated Reynolds number    | In progress |
 | ADV-37 | P0  | 8a  | V    | Pipe with 90 degree bend               | Not started |
-| ADV-38 | P1  | 8a  | V    | Power-law fluid in a pipe              | Not started |
+| ADV-38 | P1  | 8a  | V    | Power-law fluid in a pipe              | Passing |
 | ADV-39 | P1  | 8a  | V    | Pipe exit profile                      | Not started |
 | ADV-40 | P2  | 8a  | V    | Venturi                                | Not started |
 

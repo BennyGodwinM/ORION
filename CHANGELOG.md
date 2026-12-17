@@ -25,6 +25,26 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   equal to the `cellLevel` counts, with the edge of each level within 1 percent.
 - MSH-39 (Passing): the Roache/Celik 2008 worked example test (order 1.53, extrapolated value
   6.1685, GCI 2.2 percent, each within 1 percent) already existed; the row is now marked Passing.
+- ADV-38 (Passing, command line only): a power-law (shear-thinning or shear-thickening) fluid in the
+  pipe template: `orion pipe-case ... --density D --power-law-consistency K --power-law-index N`
+  (laminar flow only; the command refuses a generalised Reynolds number of 2300 or more). On real
+  OpenFOAM v2406 the developed velocity profile of n = 0.6 and n = 1.4 pipes is within 0.18 and 0.16
+  percent of the analytic profile (opt-in test `real_adv_38_power_law_pipe_profile_is_within_2_percent_of_the_analytic_result`;
+  `docs/pipe-flow.md`). The fluid library is water, air and user-defined fluids.
+- ADV-36 (In progress): the pipe flow template. `orion pipe-case <case> --diameter --length
+  (--flow-rate | --pressure-drop) [--fluid water|air]` (`case_writer::pipe`) gives the Reynolds
+  number, the Moody chart friction factor (laminar `64 / Re`, turbulent Colebrook-White) and the
+  pressure drop, and writes an axisymmetric `simpleFoam` case (laminar, or k-epsilon with wall
+  functions). On real OpenFOAM v2406 water in a 50 mm pipe gave a friction factor within 0.14
+  percent at Re 1000 and 3.2 and 2.3 percent below the chart at Re 50000 and 500000 (opt-in test
+  `real_adv_36_pipe`; `docs/pipe-flow.md`). No GUI panel yet.
+- MON-10 and MON-09 (In progress): the monitoring plots no longer read a whole history on each
+  frame. Force coefficients, the continuity and bounding quantities and each probe's line are
+  thinned once (`plot_series::DecimationCache`, keyed by the series' length, first and last
+  points and the file read) and drawn from the cached 2,000 points until the series changes; the
+  probes output is held as one shared read instead of being copied for every frame. A test thins a
+  5-million-point history once and then serves 120 frames from the cache. No frame rate was
+  measured (no GPU here), and the surface averages (a point per write) are still rebuilt per frame.
 - MSH-09 / MSH-10 / MSH-12 checked on real OpenFOAM v2406 and OpenFOAM 11 (the existing
   `real_solver_wing_box` suite, run on Linux with a `wsl.exe` shim): wing surface cells at
   level 5 are base/32 within 1 percent, box and sphere zones refine to their own levels,
@@ -60,7 +80,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   (`foam_files::read_boundary_field_text`) instead of the whole file written out as text, and
   field checks borrow (`ResultFields::vector_slice`/`scalar_slice`) instead of copying. Real
   OpenFOAM v2406 binary mesh, 15.6 million cells, with a kinematic viscosity: open 20.1 s and
-  3.85 GB peak before, 7.3 s and 1.85 GB after. Still not met for a 50 GB case.
+  3.85 GB peak before, 7.3 s and 1.85 GB after. A 50 GB case of that mesh (55 time directories of
+  U, p, k, epsilon and nut, hard-linked by `ORION_LARGE_TIMES=54` in the opt-in
+  `real_large_case` test; 28.4 s and 4.34 GB before) opens in 6.1 s with a 2.2 GB peak, so both
+  PST-16 limits hold for that shape. Stays In progress: no real 50 GB run (motorBike) has been
+  opened, and the 4 GB limit holds to about 30 million cells at the open.
 - MON-02: a transient run's residual plot is labelled "Time step" (its samples are numbered by
   time step) and the plots read at the solver's time (force coefficients, continuity and
   bounding quantities) are labelled "Time (s)", with the time shown as stored in the hover
