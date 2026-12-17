@@ -28,6 +28,7 @@ pub mod study_results;
 pub mod study_run;
 pub mod test_support;
 pub mod theme;
+pub mod view_menu;
 pub mod viewport;
 pub mod widgets;
 pub mod window_close;
