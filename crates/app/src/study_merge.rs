@@ -383,6 +383,7 @@ mod tests {
             parameter_names: vec!["alpha".into(), "beta".into()],
             coefficient_names: vec!["Cd".into()],
             current_case_setup: None,
+            ..Default::default()
         };
         let t = parse_table(&crate::study_results::results_csv(&results)).unwrap();
         assert_eq!(t.rows[0].settings, "alpha = 2, beta = 0");
