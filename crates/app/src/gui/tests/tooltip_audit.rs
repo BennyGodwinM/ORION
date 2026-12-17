@@ -224,7 +224,7 @@ pub(super) fn walk_screens(
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
     type Opener = fn(&mut OrionApp, &egui::Context);
-    let openers: [(&str, Opener); 10] = [
+    let openers: [(&str, Opener); 11] = [
         ("Settings > OpenFOAM", |a, _| a.openfoam.open_screen(None)),
         ("Settings > General", |a, _| a.general.open_screen(None)),
         ("Settings > Shortcuts", |a, _| a.open_shortcuts_screen(None)),
@@ -236,6 +236,7 @@ pub(super) fn walk_screens(
         ("About", |a, _| a.show_about = true),
         ("Layouts", |a, _| a.layouts_window.open()),
         ("Help", |a, _| a.help_window.open()),
+        ("Tour", |a, _| a.tour.start()),
         ("New project", |a, _| a.open_new_project_dialog()),
     ];
     for (name, open) in openers {

@@ -373,7 +373,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-04 | P0  | 9   | A    | 100 marked hard options                                                     | Not started |
 | UIX-05 | P0  | 9   | S    | 10 sample search terms                                                      | In progress |
 | UIX-06 | P0  | 9   | S    | Scripted tooltip test                                                       | In progress |
-| UIX-07 | P1  | 9   | S    | First-start tour                                                            | Not started |
+| UIX-07 | P1  | 9   | S    | First-start tour                                                            | In progress |
 | UIX-08 | P1  | 9   | S    | Usability test, 5 new users                                                 | Not started |
 | UIX-09 | P0  | 5   | S    | Zone display size check                                                     | In progress |
 | UIX-10 | P1  | 9   | A    | Terminology audit                                                           | In progress |
