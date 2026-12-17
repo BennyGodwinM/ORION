@@ -554,7 +554,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Passing     |
 | MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | In progress |
 | MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | Passing     |
-| MIL-12 | P1  | 6   | U    | Exported study table                               | Not started |
+| MIL-12 | P1  | 6   | U    | Exported study table                               | In progress |
 | MIL-13 | P1  | 9   | A    | Hazard log review                                  | Not started |
 | MIL-14 | P1  | 9   | A    | Release package                                    | Not started |
 | MIL-15 | P2  | 9   | S    | Standard-user install, file-system monitor         | Not started |

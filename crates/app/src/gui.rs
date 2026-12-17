@@ -4881,6 +4881,12 @@ impl OrionApp {
                 self.study_results.export_csv_to(&path);
             }
         }
+        // MIL-08: Export derivatives (CSV)….
+        if std::mem::take(&mut self.study_results.derivatives.export_request) {
+            if let Some(path) = (self.study_csv_dialog)("stability-derivatives.csv") {
+                self.study_results.export_derivatives_to(&path);
+            }
+        }
         // NUM-12: Load measured data (CSV)… and Export differences (CSV)….
         if std::mem::take(&mut self.study_results.measured_request) {
             if let Some(path) = (self.study_csv_open_dialog)("Choose measured data (CSV)") {
