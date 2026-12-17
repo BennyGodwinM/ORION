@@ -2,6 +2,7 @@
 //! Pass/Fail verdict with an asymptotic-range check, the simulation credibility record, and
 //! the built-in validation reference library it cites.
 
+pub mod asme_vv20;
 pub mod assumptions;
 pub mod credibility;
 pub mod criteria;

@@ -17,6 +17,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   variables are still read (a `<name>.stokesfoam.json` project is renamed on first open).
 
 ### Added
+- FAA-03: the measured-data comparison on Study results takes the numerical, input and measurement
+  standard uncertainties (blank is 0) and applies ASME V&V 20: the validation uncertainty is
+  their root sum of squares, and each row says whether the comparison error is within it or
+  `no: larger than the validation uncertainty`. The differences CSV gets the two columns when
+  uncertainties are entered. The numerical part is typed in for now; NUM-09 will supply it.
 - FAA-05: an opt-in test (`crates/case-writer/tests/real_faa05_pitzdaily.rs`) writes a real
   blockMesh'd OpenFOAM v2406 pitzDaily case through ORION's case writer ten times; all ten
   trees are byte-identical (same SHA-256 hashes). Running `simpleFoam` on two of them gives

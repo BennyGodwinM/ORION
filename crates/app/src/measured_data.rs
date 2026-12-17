@@ -178,6 +178,27 @@ pub fn differences(series: &[Series], measured: &[[f64; 2]]) -> Vec<Difference> 
 /// The difference table as CSV: `series,<x>,measured <y>,CFD <y>,difference,difference %`
 /// (empty cells where there is no CFD value).
 pub fn differences_csv(rows: &[Difference], x: &str, y: &str) -> String {
+    differences_csv_with(rows, x, y, None)
+}
+
+/// FAA-03: the ASME V&V 20 verdict of one row: the validation uncertainty and whether the
+/// comparison error is within it. `None` when the row has no CFD value.
+pub fn validation_of(
+    row: &Difference,
+    parts: &numerical_trust::asme_vv20::UncertaintyParts,
+) -> Option<numerical_trust::asme_vv20::Comparison> {
+    row.cfd
+        .map(|c| numerical_trust::asme_vv20::compare(c, row.measured, parts))
+}
+
+/// The difference table as CSV; with `parts` (FAA-03) two more columns hold the validation
+/// uncertainty and `yes` or `no` for whether the comparison error is within it.
+pub fn differences_csv_with(
+    rows: &[Difference],
+    x: &str,
+    y: &str,
+    parts: Option<&numerical_trust::asme_vv20::UncertaintyParts>,
+) -> String {
     let field = |t: &str| {
         if t.contains([',', '"', '\n']) {
             format!("\"{}\"", t.replace('"', "\"\""))
@@ -187,14 +208,18 @@ pub fn differences_csv(rows: &[Difference], x: &str, y: &str) -> String {
     };
     let num = |v: Option<f64>| v.map(|v| format!("{v}")).unwrap_or_default();
     let mut out = format!(
-        "series,{},{},{},difference,difference %\n",
+        "series,{},{},{},difference,difference %",
         field(x),
         field(&format!("measured {y}")),
         field(&format!("CFD {y}"))
     );
+    if parts.is_some() {
+        out.push_str(",validation uncertainty,within validation uncertainty");
+    }
+    out.push('\n');
     for r in rows {
         out.push_str(&format!(
-            "{},{},{},{},{},{}\n",
+            "{},{},{},{},{},{}",
             field(&r.series),
             r.x,
             r.measured,
@@ -202,6 +227,17 @@ pub fn differences_csv(rows: &[Difference], x: &str, y: &str) -> String {
             num(r.difference),
             num(r.percent)
         ));
+        if let Some(parts) = parts {
+            match validation_of(r, parts) {
+                Some(c) => out.push_str(&format!(
+                    ",{},{}",
+                    c.validation_uncertainty,
+                    if c.within { "yes" } else { "no" }
+                )),
+                None => out.push_str(",,"),
+            }
+        }
+        out.push('\n');
     }
     out
 }
@@ -209,6 +245,50 @@ pub fn differences_csv(rows: &[Difference], x: &str, y: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// FAA-03: the difference CSV with uncertainty parts holds the validation uncertainty (the
+    /// root sum of squares, 0.013 here) and whether each error is within it.
+    #[test]
+    fn test_faa_03_difference_csv_has_the_validation_verdict() {
+        let rows = vec![
+            Difference {
+                series: "all cases".into(),
+                x: 4.0,
+                measured: 0.45,
+                cfd: Some(0.452),
+                difference: Some(0.002),
+                percent: Some(0.44),
+            },
+            Difference {
+                series: "all cases".into(),
+                x: 8.0,
+                measured: 0.88,
+                cfd: Some(0.93),
+                difference: Some(0.05),
+                percent: Some(5.7),
+            },
+            Difference {
+                series: "all cases".into(),
+                x: 20.0,
+                measured: 1.2,
+                cfd: None,
+                difference: None,
+                percent: None,
+            },
+        ];
+        let parts = numerical_trust::asme_vv20::UncertaintyParts {
+            numerical: 0.003,
+            input: 0.004,
+            measurement: 0.012,
+        };
+        let csv = differences_csv_with(&rows, "alpha", "CL", Some(&parts));
+        let lines: Vec<&str> = csv.lines().collect();
+        assert!(lines[0].ends_with(",validation uncertainty,within validation uncertainty"));
+        assert!(lines[1].ends_with(",0.013,yes"), "{}", lines[1]);
+        assert!(lines[2].ends_with(",0.013,no"), "{}", lines[2]);
+        assert!(lines[3].ends_with(",,,"), "{}", lines[3]);
+        assert!(!differences_csv(&rows, "alpha", "CL").contains("validation"));
+    }
 
     fn wind_tunnel_100() -> String {
         // 100 measured points, alpha -4 .. 15.8 deg in 0.2 steps, CL = 0.11 alpha + 0.02.
