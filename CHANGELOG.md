@@ -10,6 +10,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- PST-03 (Passing): every view tool now has an opt-in check against an independent VTK
+  calculation on the real v2406 pitzDaily result. New `post-processing --test real_iso_surface`
+  (iso-surface areas at 5 levels vs `vtkContourFilter`: largest difference 0.022 percent) and
+  `--test real_streamlines` (forward streamlines from 10 inlet seeds, crossing heights at 4
+  stations vs `vtkStreamTracer` RK45: largest difference 0.0016 percent of the channel height);
+  `real_volume` now compares every voxel of the 96-voxel grid with a `vtkProbeFilter` (0 of
+  1416 differ). Clip, slice and vectors re-checked or already matched to 1e-7 or better.
+  Contours still differ from VTK on planes that cut cells obliquely (VTK triangulates the cut
+  polygons its own way); along the extrusion they match exactly.
 - PST-08 (Passing): real flat-plate check of the Force Breakdown totals. Opt-in
   `case-writer --test real_pst_08_flat_plate_totals` solves plane Couette flow over a flat plate
   with OpenFOAM v2406 `simpleFoam`, with the `<patch>_forces` objects ORION's Solve step writes
