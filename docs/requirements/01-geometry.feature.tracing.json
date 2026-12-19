@@ -538,12 +538,12 @@
       }
     },
     {
-      "id": "TOR-01-fYqRRO5",
+      "id": "TOR-01-UcNx2Rb",
       "traces_to": {
         "vision": [
           {
             "section": "§6 — MVP Scope Summary",
-            "paraphrase": "STL import is the MVP geometry path, so a file the workspace cannot parse must be turned away rather than silently mishandled."
+            "paraphrase": "STL and STEP are the geometry paths, so a file the workspace cannot parse must be turned away rather than silently mishandled."
           }
         ],
         "conops": [
@@ -558,6 +558,31 @@
             "section": "Tool Hygiene & Operability",
             "line": "Error message standard",
             "paraphrase": "Applies the problem-plus-next-action wording to a rejected import, naming the format issue and offering a retry."
+          }
+        ]
+      }
+    },
+    {
+      "id": "TOR-01-Hq4vS8e",
+      "traces_to": {
+        "vision": [
+          {
+            "section": "§6 — MVP Scope Summary",
+            "paraphrase": "Engineers start from CAD, so the geometry step reads STEP assemblies directly at a tolerance they choose (GEO-02, Phase 8a)."
+          }
+        ],
+        "conops": [
+          {
+            "scenario": "S1",
+            "step": 2,
+            "paraphrase": "The engineer imports the CAD geometry on the Geometry Workspace and sees how faithfully it was tessellated before meshing."
+          }
+        ],
+        "claude_md": [
+          {
+            "section": "Tool Hygiene & Operability",
+            "line": "Error message standard",
+            "paraphrase": "A STEP file the reader cannot handle gives an error naming the problem and the next action."
           }
         ]
       }

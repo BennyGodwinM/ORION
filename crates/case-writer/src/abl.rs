@@ -177,7 +177,7 @@ pub fn write_abl_case(dir: &Path, spec: &AblCaseSpec) -> Result<(), Vec<String>>
         || spec.iterations == 0
     {
         problems.push(
-            "The domain must be taller than the reference height, with at least 2 by 10 cells, \
+            "The domain must be taller than the reference height. It needs at least 2 by 10 cells, \
              a grading of 1 or more and at least 1 iteration."
                 .into(),
         );

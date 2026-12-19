@@ -121,9 +121,9 @@ pub fn check_case_lengths_are_si(case_dir: &Path, unit: LengthUnit) -> Result<()
         // just "could not read".
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return Err(format!(
-                "this mesh has no system/blockMeshDict, so it cannot be confirmed to be in \
-                 metres, which a {} project needs to place it over the geometry (it is an \
-                 imported mesh, or ORION did not write it)",
+                "this mesh has no system/blockMeshDict, so it cannot be confirmed to be in metres. \
+                 A {} project needs metres to place it over the geometry. It is an imported mesh, \
+                 or ORION did not write it",
                 unit.label()
             ));
         }
@@ -1484,8 +1484,8 @@ mod tests {
                 message,
                 format!(
                     "this mesh has no system/blockMeshDict, so it cannot be confirmed to be in \
-                     metres, which a {label} project needs to place it over the geometry (it is \
-                     an imported mesh, or ORION did not write it)"
+                     metres. A {label} project needs metres to place it over the geometry. It is \
+                     an imported mesh, or ORION did not write it"
                 )
             );
             assert!(!message.contains("could not read"), "{message}");

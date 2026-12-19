@@ -226,7 +226,7 @@ fn test_import_one_million_triangle_binary_stl() {
     assert_eq!(lines[1], "Watertight check: 1 open-edge loop");
 }
 
-/// TOR-01-fYqRRO5: the unsupported-format error renders its exact message and a visible
+/// TOR-01-UcNx2Rb (supersedes TOR-01-fYqRRO5): the unsupported-format error renders its exact message and a visible
 /// "Retry" button through the real banner rendering path.
 #[test]
 fn test_unsupported_format_shows_message_and_retry() {
@@ -240,7 +240,7 @@ fn test_unsupported_format_shows_message_and_retry() {
     assert_eq!(screen.state, ScreenState::Error);
     assert_eq!(
         banner.display_text(),
-        "Could not import this file: unsupported format. Choose an STL file."
+        "Could not import this file: unsupported format. Choose an STL or STEP file."
     );
 
     let ctx = egui::Context::default();

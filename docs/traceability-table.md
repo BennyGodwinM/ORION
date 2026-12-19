@@ -75,7 +75,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | BAS-02 | P0  | 1   | S    | Scripted UI close prompt                   | Passing     |
 | BAS-03 | P0  | 1   | P    | 100 scripted edits, undo and redo          | Passing     |
 | BAS-04 | P0  | 1   | S    | Missing-file recent list                   | Passing     |
-| BAS-05 | P0  | 1   | S    | Scripted shortcut test                     | In progress |
+| BAS-05 | P0  | 1   | S    | Scripted shortcut test                     | Passing     |
 | BAS-06 | P0  | 1   | F    | 20 injected faults                         | Passing     |
 | BAS-07 | P0  | 1   | I    | Stub backend with long operations          | Passing     |
 | BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | In progress |
@@ -93,7 +93,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                                  | Status      |
 |--------|-----|-----|------|-------------------------------------------------|-------------|
 | REL-01 | P0  | 1   | F    | 1,000-trial stop test                           | Passing     |
-| REL-02 | P0  | 1   | F    | Hand-corrupted recovery file                    | In progress |
+| REL-02 | P0  | 1   | F    | Hand-corrupted recovery file                    | Passing     |
 | REL-03 | P0  | 1   | F    | 1,000 simulated power cuts                      | Passing     |
 | REL-04 | P0  | 1   | R    | 500 MB project autosave                         | In progress |
 | REL-05 | P0  | 1   | F+S  | Forced stop and relaunch                        | Passing     |
@@ -134,7 +134,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                                | Status      |
 |--------|-----|-----|------|-----------------------------------------------|-------------|
 | GEO-01 | P0  | 2   | U+R  | 1-million-triangle binary STL                 | In progress |
-| GEO-02 | P0  | 8a  | U+V  | Reference STEP assembly                       | Not started |
+| GEO-02 | P0  | 8a  | U+V  | Reference STEP assembly                       | Passing     |
 | GEO-03 | P1  | 8a  | U    | One file per format                           | Not started |
 | GEO-04 | P0  | 2   | U    | 1000 mm part, unit selection                  | Passing     |
 | GEO-05 | P0  | 2   | P    | Rotation and inverse rotation                 | Passing     |
@@ -380,7 +380,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-11 | P0  | 3   | S    | History panel rollback                                                      | Passing     |
 | UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | Passing     |
 | UIX-13 | P1  | 9   | S    | 20 sample command words                                                     | Passing |
-| UIX-14 | P2  | 9   | A    | Technical writer review                                                     | Not started |
+| UIX-14 | P2  | 9   | A    | Technical writer review                                                     | In progress |
 | UIX-15 | P1  | 9   | S    | Keyboard-only pitzDaily run and 100-screen focus audit                      | In progress |
 | UIX-16 | P1  | 9   | S    | 20 main screens at 200 percent text scaling                                 | In progress |
 | UIX-17 | P2  | 9   | A    | Accessibility scan of 20 main screens                                       | In progress |
@@ -394,7 +394,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-25 | P1  | 7   | S    | 10-token theme file, 20 invalid theme files                                 | In progress |
 | UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | In progress |
 | UIX-27 | P1  | 7   | S    | 20 settings, 20 rebound commands, 10 conflicts                              | In progress |
-| UIX-28 | P1  | 7   | S    | Palette timing, 50 menu commands                                            | In progress |
+| UIX-28 | P1  | 7   | S    | Palette timing, 50 menu commands                                            | Passing     |
 | UIX-29 | P0  | 1   | A    | 1920 by 1080 screenshot, brand and icon licence scan                        | In progress |
 | UIX-30 | P1  | 7   | A    | Theme switch on 3D view, plots, wiki; 20-screen scan                        | In progress |
 | UIX-31 | P1  | 1   | A    | Icon audit, 12 common icons, 5-user naming test                             | In progress |

@@ -17,6 +17,9 @@ pub const SHORTCUTS_FILE_NAME: &str = "shortcuts.txt";
 pub const PALETTE_NAME: &str = "Command Palette";
 const PALETTE_DEFAULT: &str = "Ctrl+Shift+P";
 
+/// BAS-05: the second Redo shortcut, kept while Redo has its default (Ctrl+Y).
+pub const REDO_ALTERNATE: &str = "Ctrl+Shift+Z";
+
 /// What a bound shortcut does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Bound {
@@ -278,6 +281,30 @@ impl Keymap {
                 taken.push(s);
                 fired.push(e.action);
             }
+        }
+        // BAS-05: Redo keeps Ctrl+Shift+Z as a second shortcut while it has its default (Ctrl+Y)
+        // and no command has taken Ctrl+Shift+Z.
+        let redo = Bound::Command(CommandId::Redo);
+        let alternate = Shortcut::parse(REDO_ALTERNATE).expect("valid");
+        let redo_default = entries()
+            .into_iter()
+            .find(|e| e.action == redo)
+            .and_then(|e| e.default)
+            .and_then(|d| Shortcut::parse(d).ok());
+        if !fired.contains(&redo)
+            && self.shortcut_of(redo) == redo_default
+            && entries()
+                .iter()
+                .all(|e| self.get(e.name) != Some(alternate))
+            && input.events.iter().any(|ev| {
+                matches!(
+                    ev,
+                    egui::Event::Key { key, pressed: true, modifiers, .. }
+                        if alternate.matches(*key, *modifiers)
+                )
+            })
+        {
+            fired.push(redo);
         }
         fired
     }

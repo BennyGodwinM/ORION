@@ -1473,8 +1473,8 @@ impl HistoryTrust {
             tracing::error!("snapshots could not be kept: {e}");
             return Some(ErrorBanner::new(
                 format!(
-                    "The change was recorded, but a snapshot of the case could not be kept ({e}), \
-                     so the newest change cannot be rolled back to or suppressed."
+                    "The change was recorded, but a snapshot of the case could not be kept ({e}). \
+                     The newest change cannot be rolled back to or suppressed."
                 ),
                 "Check the project folder is writable and the disk is not full; later changes \
                  keep their snapshots once it is.",

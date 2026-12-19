@@ -154,7 +154,7 @@ timestamp-first colorized line and was changed during rework (`crates/app/src/lo
 ## 13. Native Menu Uses Standard Roles; Undo Is Real as of Epic l44GpCB
 
 **Decision:** Edit menu items (Undo, Redo, Cut, Copy, Paste, Select All) use `muda`'s predefined
-roles so the OS handles them. Ctrl+Z/Ctrl+Shift+Z are handled by `egui`'s key handling against a
+roles so the OS handles them. Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) are handled by `egui`'s key handling against a
 real `project_store::undo::UndoStack<ProjectState>` (Epic l44GpCB) — not the walking skeleton's
 original in-memory demo stack, which only ever remembered "opened the New Project dialog."
 
