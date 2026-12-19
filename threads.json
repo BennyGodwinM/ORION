@@ -1,67 +1,72 @@
 [
   {
-    "title": "Advance ORION roadmap (part 2)",
+    "title": "Advance ORION validation and MIL/FAA",
     "state": "working",
-    "updated": "2026-12-17T01:25:42Z"
+    "updated": "2026-12-19T03:10:25Z"
   },
   {
-    "title": "Advance ORION roadmap",
+    "title": "Refresh ORION Gantt, README and contracts",
+    "state": "working",
+    "updated": "2026-12-19T03:10:19Z"
+  },
+  {
+    "title": "Audit ORION requirements traceability",
+    "state": "working",
+    "updated": "2026-12-19T03:10:15Z"
+  },
+  {
+    "title": "Fix ORION Linux test failures and clippy",
+    "state": "working",
+    "updated": "2026-12-19T03:10:10Z"
+  },
+  {
+    "title": "Close AVIDES geometry contracts in ORION",
+    "state": "working",
+    "updated": "2026-12-19T03:10:05Z"
+  },
+  {
+    "title": "Advance ORION reliability and UX",
+    "state": "working",
+    "updated": "2026-12-19T03:09:59Z"
+  },
+  {
+    "title": "Advance ORION study and meshing",
+    "state": "working",
+    "updated": "2026-12-19T03:09:56Z"
+  },
+  {
+    "title": "Advance ORION monitoring and post-processing",
+    "state": "working",
+    "updated": "2026-12-19T03:09:51Z"
+  },
+  {
+    "title": "Update contracts file for 18 Dec",
     "state": "done",
-    "updated": "2026-12-14T08:05:15Z"
+    "updated": "2026-12-18T08:01:40Z"
   },
   {
-    "title": "Continue ORION roadmap (part 8)",
+    "title": "Advance ORION roadmap (part 3)",
     "state": "done",
-    "updated": "2026-12-13T15:59:18Z"
+    "updated": "2026-12-17T12:01:29Z"
   },
   {
-    "title": "Continue ORION roadmap (part 7)",
+    "title": "Continue ORION validation and MIL/FAA (part 6)",
     "state": "done",
-    "updated": "2026-12-13T15:22:31Z"
+    "updated": "2026-12-17T11:58:04Z"
   },
   {
-    "title": "Rewrite README with status and schedule",
+    "title": "Continue ORION reliability and UX (part 7)",
     "state": "done",
-    "updated": "2026-12-13T15:20:30Z"
+    "updated": "2026-12-17T11:44:41Z"
   },
   {
-    "title": "Publish project Gantt chart on GitHub Pages",
+    "title": "Continue ORION monitoring and post-processing (part 8)",
     "state": "done",
-    "updated": "2026-12-13T15:20:06Z"
+    "updated": "2026-12-17T11:14:11Z"
   },
   {
-    "title": "Continue ORION roadmap (part 6)",
+    "title": "Continue ORION study and meshing (part 5)",
     "state": "done",
-    "updated": "2026-12-13T14:41:13Z"
-  },
-  {
-    "title": "Continue ORION roadmap overnight (part 5)",
-    "state": "done",
-    "updated": "2026-12-13T13:49:08Z"
-  },
-  {
-    "title": "Continue ORION roadmap overnight (part 4)",
-    "state": "done",
-    "updated": "2026-12-13T12:54:32Z"
-  },
-  {
-    "title": "Continue ORION roadmap overnight (part 3)",
-    "state": "done",
-    "updated": "2026-12-13T11:34:30Z"
-  },
-  {
-    "title": "Continue ORION roadmap overnight (part 2)",
-    "state": "done",
-    "updated": "2026-12-13T10:15:52Z"
-  },
-  {
-    "title": "Maintain cross-project contracts file",
-    "state": "review_ready",
-    "updated": "2026-12-13T08:04:56Z"
-  },
-  {
-    "title": "Verify develop on Windows",
-    "state": "review_ready",
-    "updated": "2026-12-13T05:09:49Z"
+    "updated": "2026-12-17T11:03:51Z"
   }
 ]
