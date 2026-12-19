@@ -155,3 +155,116 @@ fn test_bas_05_defaults_include_ctrl_y_and_ctrl_n() {
     assert_eq!(shown(C::Save).as_deref(), Some("Ctrl+S"));
     assert_eq!(shown(C::OpenProject).as_deref(), Some("Ctrl+O"));
 }
+
+/// Native menu items the palette does not run, and why: they act on the text field that has
+/// focus, and opening the palette moves focus to its own search field.
+const NOT_IN_PALETTE: [&str; 4] = ["Cut", "Copy", "Paste", "Select All"];
+
+/// Native menu items whose palette command has a longer name (a search for the menu's own
+/// label must still find it).
+const PALETTE_NAME_FOR: [(&str, &str); 6] = [
+    ("Save", "Save Project"),
+    ("Save As…", "Save Project As…"),
+    ("Run", "Run Solver"),
+    ("Stop", "Stop Solver"),
+    ("Close", "Close Window"),
+    ("Minimize", "Minimize Window"),
+];
+
+/// Every command item in the menu bar (submenus walked), by its label.
+fn menu_bar_items() -> Vec<String> {
+    fn walk(entries: Vec<(String, muda::MenuItemKind)>, out: &mut Vec<String>) {
+        for (label, item) in entries {
+            match &item {
+                muda::MenuItemKind::Submenu(sub) => walk(submenu_entries(sub), out),
+                _ => {
+                    let label = label
+                        .split('\t')
+                        .next()
+                        .unwrap_or_default()
+                        .replace('&', "");
+                    if !label.trim().is_empty() {
+                        out.push(label.trim().to_string());
+                    }
+                }
+            }
+        }
+    }
+    let _menu_lock = lock_native_menu();
+    let native = build_native_menu_unlocked();
+    let mut out = Vec::new();
+    walk(menu_entries(&native.menu), &mut out);
+    out
+}
+
+/// UIX-28 — every menu command runs from the palette by name: for each command in the menu
+/// bar, a search for its name shows it in the first 3 results in under 100 ms.
+#[test]
+fn test_uix_28_every_menu_bar_command_is_in_the_palette() {
+    use crate::command_palette::{search, COMMANDS};
+    let items = menu_bar_items();
+    assert!(items.len() >= 20, "the menu bar was read: {items:?}");
+    let mut missing = Vec::new();
+    for label in &items {
+        if NOT_IN_PALETTE.contains(&label.as_str()) {
+            continue;
+        }
+        let name = PALETTE_NAME_FOR
+            .iter()
+            .find(|(menu, _)| menu == label)
+            .map_or(label.as_str(), |(_, palette)| *palette);
+        let Some(command) = COMMANDS.iter().find(|c| c.name == name) else {
+            missing.push(label.clone());
+            continue;
+        };
+        let started = std::time::Instant::now();
+        // Searched by the name the menu shows.
+        let top: Vec<_> = search(label).into_iter().take(3).map(|c| c.id).collect();
+        assert!(started.elapsed() < std::time::Duration::from_millis(100));
+        assert!(
+            top.contains(&command.id),
+            "a search for {label:?} does not show {name:?} in the top 3"
+        );
+    }
+    assert!(
+        missing.is_empty(),
+        "menu commands not in the palette: {missing:?}"
+    );
+}
+
+/// UIX-28 — the palette opens in under 100 ms (from the frame that reads the shortcut to the
+/// frame that paints it), and the new Help and Minimize commands act.
+#[test]
+fn test_uix_28_palette_opens_in_under_100_ms_and_help_and_minimize_act() {
+    let mut app = test_app();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    frame(&ctx, &mut app, vec![]);
+    let open = CTRL | egui::Modifiers::SHIFT;
+    // Best of 5: a busy test machine can stall one frame; a slow palette is slow every time.
+    let mut best = std::time::Duration::MAX;
+    for _ in 0..5 {
+        let started = std::time::Instant::now();
+        press(&ctx, &mut app, egui::Key::P, open);
+        let output = frame(&ctx, &mut app, vec![]);
+        best = best.min(started.elapsed());
+        assert!(app.palette.open);
+        assert!(text_list(&output).iter().any(|t| t == "Command palette"));
+        press(&ctx, &mut app, egui::Key::Escape, egui::Modifiers::NONE);
+        assert!(!app.palette.open);
+    }
+    assert!(
+        best < std::time::Duration::from_millis(100),
+        "the palette took {best:?} to open"
+    );
+
+    app.run_palette_command(crate::command_palette::CommandId::Help, &ctx);
+    assert!(app.help_window.open, "ORION Help opens");
+    app.run_palette_command(crate::command_palette::CommandId::Minimize, &ctx);
+    let output = frame(&ctx, &mut app, vec![]);
+    let commands = &output.viewport_output[&egui::ViewportId::ROOT].commands;
+    assert!(
+        commands.contains(&egui::ViewportCommand::Minimized(true)),
+        "Minimize Window asks the window to minimize: {commands:?}"
+    );
+}
