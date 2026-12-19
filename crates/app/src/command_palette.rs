@@ -57,6 +57,12 @@ pub enum CommandId {
     PreviousTab,
     ReloadSettings,
     ReloadTheme,
+    /// Help > ORION Help (F1 opens it too).
+    Help,
+    /// Window > Minimize.
+    Minimize,
+    /// File > Close (closes the window, as Quit does).
+    CloseWindow,
 }
 
 /// One registry row.
@@ -247,6 +253,9 @@ pub const COMMANDS: &[PaletteCommand] = &[
         None,
     ),
     c(CommandId::ReloadTheme, "Reload Theme File", "Project", None),
+    c(CommandId::Help, "ORION Help", "Project", None),
+    c(CommandId::Minimize, "Minimize Window", "Project", None),
+    c(CommandId::CloseWindow, "Close Window", "Project", None),
 ];
 
 /// How well `query` matches `name`: lower is better, `None` is no match. An empty query matches

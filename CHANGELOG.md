@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-28 (Passing): the command palette now runs every menu-bar command. Added are File > New
+  Project… (Ctrl+N, now in the File menu too), ORION Help, Minimize Window and Close Window. A test
+  reads the real menu bar and checks that a search for each item's label shows its command in the
+  first 3 results in under 100 ms. Cut, Copy, Paste and Select All are left out on purpose: they act
+  on the focused text field, and the palette takes focus. A second test checks that the palette
+  opens in under 100 ms.
 - REL-02 (Passing): autosave now writes its recovery copies into a separate `recovery` folder
   beside the project file, never beside or over the saved project. Copies left beside the project
   file by older versions are still found for recovery and removed on a clean open. Tests change a
