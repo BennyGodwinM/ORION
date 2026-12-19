@@ -93,6 +93,7 @@ pub fn read_hits(case_dir: &Path, patch: &str) -> Result<Vec<Hit>, String> {
         format!(
             "The case has no droplet hits ({}). Write the droplet files with an ice-shape patch \
              and run uncoupledKinematicParcelFoam in the case first.",
+            // path-ok: relative to the case folder
             root.strip_prefix(case_dir).unwrap_or(&root).display()
         )
     })?;

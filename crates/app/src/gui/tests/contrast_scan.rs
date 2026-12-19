@@ -278,6 +278,19 @@ fn scan_dialogs(mode: Mode) -> Vec<String> {
         for _ in 0..4 {
             out = frame(&ctx, &mut app, vec![]);
         }
+        // Settings > OpenFOAM greys its buttons while installation detection runs on a
+        // background thread, which can outlast those frames when the whole suite runs at once:
+        // scan the settled dialog (up to 5 s).
+        for _ in 0..500 {
+            if !app.openfoam.is_busy() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            out = frame(&ctx, &mut app, vec![]);
+        }
+        for _ in 0..4 {
+            out = frame(&ctx, &mut app, vec![]);
+        }
         let fade = ctx.style().visuals.fade_out_to_color();
         let disabled_fill = (fade.r(), fade.g(), fade.b());
         let texts = scan(&out, mode.tokens().fill, disabled_fill).len();
@@ -572,7 +585,7 @@ fn test_uix_24_scan_finds_a_faint_border() {
                     let w = &mut ui.visuals_mut().widgets.inactive;
                     w.weak_bg_fill = panel_colour;
                     w.bg_fill = panel_colour;
-                    w.bg_stroke = egui::Stroke::new(1.0, stroke);
+                    w.bg_stroke = egui::Stroke::new(1.0_f32, stroke);
                     rect = ui.button("A button").rect;
                 });
         });
