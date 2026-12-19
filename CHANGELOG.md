@@ -10,6 +10,22 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- PHY-08 (Passing, command line only) and PHY-06 (In progress): compressible, transient
+  `rhoCentralFoam` cases. `orion forward-step-case <case> [--mach --pressure --temperature
+  --step-height --cells-per-step --flux kurganov|tadmor --limiter van-leer|van-albada|minmod
+  --mol-weight --cp --mu | --sutherland-as --sutherland-ts --prandtl --end-time --max-co | --delta-t
+  --write-interval --time-scheme euler|backward]` writes the OpenFOAM forward-facing step, scaled to
+  the step height, with the gas (`hePsiThermo`, `hConst`, `perfectGas`, const or Sutherland
+  transport), flux scheme, limiters and time controls entered (`case_writer::compressible`). On real
+  OpenFOAM v2406 the Mach 3 air case (16,128 cells, two flow-throughs, about a minute) runs to the
+  end, `thermophysicalProperties` has the values entered, no time step runs over the Courant limit
+  0.2 (largest 0.191) and the pressure peak at the step is 13.3 p_inf (opt-in test
+  `real_phy_08_forward_step`). FINDING: `rhoCentralFoam` sets each time step from the previous
+  step's Courant number, so steps ran up to 6.8 percent over `maxCo`; ORION writes `maxCo` as 90
+  percent of the user's limit (`COURANT_MARGIN`, stated in a controlDict comment). Also fixed:
+  the live panel and run warnings now read `rhoCentralFoam`'s "Mean and max Courant Numbers ="
+  line. PHY-06 stays In progress: its reference case (cylinder in cross flow) and the Case Setup
+  inputs are not done.
 - ADV-40 (Passing, command line only): cavitation in a venturi. `orion venturi-case <case>
   [--inlet-diameter --throat-diameter --converging-length --diverging-length --inlet-velocity
   --outlet-pressure]` writes an axisymmetric (5 degree wedge) `interPhaseChangeFoam` case of water at
