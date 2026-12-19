@@ -261,6 +261,17 @@ pub fn mesh_patches(case_dir: &Path, geometry: &PatchSet) -> Result<Vec<MeshPatc
     }
 }
 
+/// PHY-10: a transient family's Numerics-step time controls, in on-screen order.
+const TRANSIENT_CONTROL_FIELDS: [(FieldId, &str); 4] = [
+    (FieldId::EndTime, "End time (s)"),
+    (FieldId::TimeStep, "Time step (s)"),
+    (FieldId::MaxCourant, "Maximum Courant number"),
+    (FieldId::WriteInterval, "Write interval (s)"),
+];
+
+/// PHY-10: the adjustable time step checkbox.
+pub const ADJUST_TIME_STEP_LABEL: &str = "Adjust the time step to the maximum Courant number";
+
 /// PHY-07: the Numerics step's solver-control fields, in on-screen order.
 const SOLVER_CONTROL_FIELDS: [(FieldId, &str); 7] = [
     (FieldId::Iterations, "Number of iterations"),
@@ -516,12 +527,14 @@ impl CaseSetupWizard {
         egui::ComboBox::from_id_source("case_setup_solver_family")
             .selected_text("Select a solver family")
             .show_ui(ui, |ui| {
-                let family = SolverFamily::SteadyIncompressibleRans;
-                if crate::widgets::selectable::selectable_label(ui, false, family.label())
-                    .on_hover_text(format!("Set the case up for {}", family.label()))
-                    .clicked()
-                {
-                    chosen = Some(family);
+                // PHY-10: every family Case Setup writes a complete case for.
+                for family in SolverFamily::ALL {
+                    if crate::widgets::selectable::selectable_label(ui, false, family.label())
+                        .on_hover_text(format!("Set the case up for {}", family.label()))
+                        .clicked()
+                    {
+                        chosen = Some(family);
+                    }
                 }
             })
             .response
@@ -1004,6 +1017,34 @@ impl CaseSetupWizard {
             (FieldId::AngleOfAttack, "Angle of attack (deg)".to_string()),
             (FieldId::Sideslip, "Sideslip angle (deg)".to_string()),
         ];
+        // PHY-10: a compressible family's freestream state, after the fluid's viscosity.
+        let thermo = self
+            .wizard
+            .family()
+            .is_compressible()
+            .then(|| {
+                [
+                    (
+                        FieldId::FreestreamTemperature,
+                        "Freestream temperature (K)".to_string(),
+                    ),
+                    (
+                        FieldId::FreestreamPressure,
+                        format!(
+                            "Freestream pressure, absolute ({})",
+                            unit(FieldId::FreestreamPressure)
+                        ),
+                    ),
+                ]
+            })
+            .into_iter()
+            .flatten();
+        let fields: Vec<(FieldId, String)> = fields[..4]
+            .iter()
+            .cloned()
+            .chain(thermo)
+            .chain(fields[4..].iter().cloned())
+            .collect();
         for (id, label) in fields {
             let label = label.as_str();
             let location = ErrorLocation::Field(id);
@@ -1613,9 +1654,16 @@ impl CaseSetupWizard {
         }
 
         // PHY-07: the steady run's iteration count, convergence targets and relaxation.
+        // PHY-10: a transient run's end time, time step, Courant limit and write interval.
         ui.separator();
         ui.strong("Solver controls");
-        for (id, label) in SOLVER_CONTROL_FIELDS {
+        let transient = self.wizard.family().is_transient();
+        let control_fields: &[(FieldId, &str)] = if transient {
+            &TRANSIENT_CONTROL_FIELDS
+        } else {
+            &SOLVER_CONTROL_FIELDS
+        };
+        for &(id, label) in control_fields {
             let location = ErrorLocation::Field(id);
             let focus = self.take_focus(&errors, &location);
             let error = self
@@ -1630,13 +1678,26 @@ impl CaseSetupWizard {
                 focus,
             );
         }
-        self.commit_requested |= ui
-            .checkbox(
-                &mut self.wizard.controls.simplec,
-                "Use SIMPLEC (consistent) pressure-velocity coupling",
-            )
-            .on_hover_text("SIMPLEC takes larger relaxation steps for steady runs; leave it off if the run is unstable")
-            .changed();
+        if transient {
+            self.commit_requested |= ui
+                .checkbox(
+                    &mut self.wizard.controls.adjust_time_step,
+                    ADJUST_TIME_STEP_LABEL,
+                )
+                .on_hover_text(
+                    "Lets the solver grow or shrink the time step to keep the Courant number at \
+                     the maximum; off, every step is the time step above",
+                )
+                .changed();
+        } else {
+            self.commit_requested |= ui
+                .checkbox(
+                    &mut self.wizard.controls.simplec,
+                    "Use SIMPLEC (consistent) pressure-velocity coupling",
+                )
+                .on_hover_text("SIMPLEC takes larger relaxation steps for steady runs; leave it off if the run is unstable")
+                .changed();
+        }
         if ui
             .button("Reset solver controls to defaults")
             .on_hover_text("Put the iteration count, targets and relaxation back to the defaults")
@@ -1771,6 +1832,11 @@ impl CaseSetupWizard {
             {
                 Some("Default: air at 20 °C".to_string())
             }
+            FieldId::FreestreamTemperature
+                if text == case_writer::wizard_state::ISA_SEA_LEVEL_TEMPERATURE_TEXT =>
+            {
+                Some("Default: ISA sea level".to_string())
+            }
             FieldId::TurbulenceLengthScale => {
                 let chord = self.chord_m?;
                 (Some(text.to_string()) == self.wizard.length_scale_default_text_shown(Some(chord)))
@@ -1813,9 +1879,23 @@ impl CaseSetupWizard {
                 "",
             ),
             (FieldId::KinematicViscosity, "Kinematic viscosity", ""),
+            (
+                FieldId::FreestreamTemperature,
+                "Freestream temperature",
+                "K",
+            ),
+            (FieldId::FreestreamPressure, "Freestream pressure", ""),
             (FieldId::AngleOfAttack, "Angle of attack", "deg"),
             (FieldId::Sideslip, "Sideslip angle", "deg"),
         ] {
+            // PHY-10: the freestream state only for a compressible family.
+            if matches!(
+                id,
+                FieldId::FreestreamTemperature | FieldId::FreestreamPressure
+            ) && !self.wizard.family().is_compressible()
+            {
+                continue;
+            }
             let unit = self.wizard.unit_of(id).unwrap_or(unit);
             let text = self.text_of(id).trim();
             let text = if text.is_empty() { "—" } else { text };
@@ -1829,21 +1909,28 @@ impl CaseSetupWizard {
             ui.label(line);
         }
         ui.label(self.function_objects_review_line());
-        for (id, label) in SOLVER_CONTROL_FIELDS {
+        let transient = self.wizard.family().is_transient();
+        let control_fields: &[(FieldId, &str)] = if transient {
+            &TRANSIENT_CONTROL_FIELDS
+        } else {
+            &SOLVER_CONTROL_FIELDS
+        };
+        for &(id, label) in control_fields {
             let text = self.text_of(id).trim();
             ui.label(format!(
                 "{label}: {}",
                 if text.is_empty() { "—" } else { text }
             ));
         }
-        ui.label(format!(
-            "SIMPLEC: {}",
-            if self.wizard.controls.simplec {
-                "on"
-            } else {
-                "off"
-            }
-        ));
+        let (name, on) = if transient {
+            (
+                "Adjustable time step",
+                self.wizard.controls.adjust_time_step,
+            )
+        } else {
+            ("SIMPLEC", self.wizard.controls.simplec)
+        };
+        ui.label(format!("{name}: {}", if on { "on" } else { "off" }));
 
         ui.separator();
         use crate::screens::raw_file_editor::RawEditAction;
@@ -2443,6 +2530,68 @@ mod tests {
                 Some(PatchRole::Freestream)
             ]
         );
+    }
+
+    /// PHY-10: the selector offers every family Case Setup writes; a transient compressible
+    /// family asks for the freestream temperature and pressure (prefilled at ISA sea level) on
+    /// the Boundary Conditions step and for the time controls instead of the iteration count,
+    /// residual targets and relaxation on the Numerics step. A steady incompressible family
+    /// shows neither.
+    #[test]
+    fn test_phy_10_family_selector_and_family_controls() {
+        let dir = unique_dir("phy10-family");
+        let mut h = Harness::new(CaseSetupWizard::default(), dir.clone());
+        h.geometry = geometry_patches(&["wing"]);
+        h.size = egui::vec2(1600.0, 4000.0);
+        h.settle();
+        let output = h.click_text("Select a solver family");
+        let shown = text_list(&output);
+        for family in SolverFamily::ALL {
+            assert!(shown.contains(&family.label().to_string()), "{shown:?}");
+        }
+        h.click_text("Transient compressible RANS (rhoPimpleFoam)");
+        assert_eq!(
+            h.wizard.wizard.solver_family,
+            Some(SolverFamily::TransientCompressibleRans)
+        );
+        assert_eq!(h.wizard.wizard.freestream_temperature_text, "288.15");
+        assert_eq!(h.wizard.wizard.freestream_pressure_text, "101325");
+        h.wizard.step_index = 1;
+        let shown = text_list(&h.settle());
+        assert!(
+            shown.contains(&"Freestream temperature (K)".to_string()),
+            "{shown:?}"
+        );
+        assert!(shown.contains(&"Freestream pressure, absolute (Pa)".to_string()));
+        assert!(shown.contains(&"Default: ISA sea level".to_string()));
+        h.wizard.step_index = 2;
+        let shown = text_list(&h.settle());
+        for label in [
+            "End time (s)",
+            "Time step (s)",
+            "Maximum Courant number",
+            "Write interval (s)",
+            ADJUST_TIME_STEP_LABEL,
+        ] {
+            assert!(shown.contains(&label.to_string()), "{label}: {shown:?}");
+        }
+        assert!(!shown.contains(&"Number of iterations".to_string()));
+
+        let mut h = Harness::new(CaseSetupWizard::default(), dir);
+        h.geometry = geometry_patches(&["wing"]);
+        h.size = egui::vec2(1600.0, 4000.0);
+        h.settle();
+        h.click_text("Select a solver family");
+        h.click_text("Steady incompressible RANS (simpleFoam)");
+        h.wizard.step_index = 1;
+        let shown = text_list(&h.settle());
+        assert!(!shown
+            .iter()
+            .any(|t| t.starts_with("Freestream temperature")));
+        h.wizard.step_index = 2;
+        let shown = text_list(&h.settle());
+        assert!(shown.contains(&"Number of iterations".to_string()));
+        assert!(!shown.contains(&"End time (s)".to_string()));
     }
 
     // ---- TOR-03-tJKl1WO -----------------------------------------------------------------
@@ -3918,8 +4067,9 @@ pub fn physics_summary(choice: case_writer::physics::PhysicsChoice) -> Result<Ve
     lines.push(if s.orion_writes {
         "ORION writes this case: choose the solver family below.".to_string()
     } else {
-        "ORION does not write this kind of case yet. Today it writes steady incompressible \
-         RANS (simpleFoam); choose it below, or set this case up by hand."
+        "ORION does not write this kind of case yet. Today it writes RANS cases: steady or \
+         transient, incompressible or compressible; choose one below, or set this case up by \
+         hand."
             .to_string()
     });
     Ok(lines)
