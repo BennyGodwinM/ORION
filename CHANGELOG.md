@@ -10,6 +10,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- PST-08 (Passing): real flat-plate check of the Force Breakdown totals. Opt-in
+  `case-writer --test real_pst_08_flat_plate_totals` solves plane Couette flow over a flat plate
+  with OpenFOAM v2406 `simpleFoam`, with the `<patch>_forces` objects ORION's Solve step writes
+  (density 1.2, pRef 0.6 Pa), loads it with the Post-Processing loader, moves it to a user moment
+  centre and axes rotated 30 degrees, and compares plate, lid and Total forces, pressure/viscous
+  parts, moments, drag, lift and pitching moment with the exact solution: largest error 3e-11
+  percent (limit 1 percent). Traceability rows for MON-04/07/19 now read Passing and
+  MON-06/12/20, PST-12/14 In progress (they were built but still read Not started).
 - ADV-40 (Passing, command line only): cavitation in a venturi. `orion venturi-case <case>
   [--inlet-diameter --throat-diameter --converging-length --diverging-length --inlet-velocity
   --outlet-pressure]` writes an axisymmetric (5 degree wedge) `interPhaseChangeFoam` case of water at
