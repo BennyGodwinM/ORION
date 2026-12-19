@@ -680,6 +680,7 @@ mod tests {
     }
 
     /// No minimum window size — tests of placement alone.
+    #[cfg(windows)]
     const NO_MINIMUM: (f32, f32) = (0.0, 0.0);
 
     /// Issue #65 / UX Baseline "Layout floor": converting to a lower scale can shrink the

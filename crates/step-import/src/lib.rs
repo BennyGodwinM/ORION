@@ -166,6 +166,42 @@ pub struct StepReport {
     pub sampled_points: u64,
     /// The length unit the file states (OpenCASCADE's name for it, e.g. "MM", "M", "INCH").
     pub file_unit: Option<String>,
+    /// ORN-C-003: the surface's bodies (solids, else shells, else loose faces) in triangle
+    /// order: the first `triangles` triangles of the written surface are the first body's, and
+    /// so on. Reports from before this field have none.
+    #[serde(default)]
+    pub bodies: Vec<StepBody>,
+}
+
+/// ORN-C-003: one body of a STEP file (an OpenVSP component is one) and how many triangles of
+/// the written surface it has.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct StepBody {
+    /// The name the STEP file gives it, or `solid_N` / `shell_N` / `faces` when it gives none.
+    pub name: String,
+    pub triangles: u64,
+}
+
+/// ORN-C-003: the runs of triangles per body after welding. `triangle_body[i]` is the body of
+/// input triangle `i`; `kept` the input index of each kept triangle, in order. Bodies with no
+/// kept triangle are left out.
+pub fn body_runs(names: &[String], triangle_body: &[u32], kept: &[u32]) -> Vec<StepBody> {
+    let mut runs: Vec<StepBody> = Vec::new();
+    let mut last = None;
+    for &t in kept {
+        let b = triangle_body.get(t as usize).copied().unwrap_or(u32::MAX);
+        if last == Some(b) {
+            runs.last_mut().expect("a run is open").triangles += 1;
+        } else {
+            let name = names
+                .get(b as usize)
+                .cloned()
+                .unwrap_or_else(|| "faces".to_string());
+            runs.push(StepBody { name, triangles: 1 });
+            last = Some(b);
+        }
+    }
+    runs
 }
 
 impl StepReport {
@@ -367,6 +403,16 @@ pub fn run(
 /// become one vertex, and triangles that collapse to a line or a point (at a sphere's poles)
 /// are dropped. `nodes` holds x, y, z per node; `triangles` three node indices each.
 pub fn weld(nodes: &[f64], triangles: &[u32], eps: f64) -> geometry::mesh::TriangleMesh {
+    weld_tracked(nodes, triangles, eps).0
+}
+
+/// [`weld`], also giving the input index of each triangle kept (ORN-C-003 keeps each body's
+/// triangles together through it).
+pub fn weld_tracked(
+    nodes: &[f64],
+    triangles: &[u32],
+    eps: f64,
+) -> (geometry::mesh::TriangleMesh, Vec<u32>) {
     use std::collections::HashMap;
     let cell = |v: f64| (v / eps).floor() as i64;
     let mut grid: HashMap<[i64; 3], Vec<u32>> = HashMap::new();
@@ -402,18 +448,21 @@ pub fn weld(nodes: &[f64], triangles: &[u32], eps: f64) -> geometry::mesh::Trian
         });
         index_of.push(i);
     }
-    let triangles = triangles
+    let (triangles, kept_index): (Vec<[u32; 3]>, Vec<u32>) = triangles
         .chunks_exact(3)
         .map(|t| [t[0], t[1], t[2]].map(|n| index_of[n as usize]))
-        .filter(|t| t[0] != t[1] && t[1] != t[2] && t[2] != t[0])
-        .collect();
-    geometry::mesh::TriangleMesh {
+        .enumerate()
+        .filter(|(_, t)| t[0] != t[1] && t[1] != t[2] && t[2] != t[0])
+        .map(|(i, t)| (t, i as u32))
+        .unzip();
+    let mesh = geometry::mesh::TriangleMesh {
         vertices: kept
             .into_iter()
             .map(|p| [p[0] as f32, p[1] as f32, p[2] as f32])
             .collect(),
         triangles,
-    }
+    };
+    (mesh, kept_index)
 }
 
 #[cfg(test)]
@@ -541,5 +590,49 @@ mod tests {
             assert!(!e.to_string().is_empty());
             assert!(e.next_action().ends_with('.'), "{e:?}");
         }
+    }
+}
+
+/// ORN-C-003: body runs survive the weld's dropped triangles.
+#[cfg(test)]
+mod body_run_tests {
+    use super::*;
+
+    #[test]
+    fn runs_follow_the_kept_triangles() {
+        let names = vec!["wing".to_string(), "fuselage".to_string()];
+        // Five triangles: bodies 0,0,1,1,1; triangle 1 and 4 dropped by the weld.
+        let runs = body_runs(&names, &[0, 0, 1, 1, 1], &[0, 2, 3]);
+        assert_eq!(
+            runs,
+            vec![
+                StepBody {
+                    name: "wing".into(),
+                    triangles: 1
+                },
+                StepBody {
+                    name: "fuselage".into(),
+                    triangles: 2
+                },
+            ]
+        );
+        // A body whose triangles were all dropped is left out.
+        let runs = body_runs(&names, &[0, 1], &[1]);
+        assert_eq!(
+            runs,
+            vec![StepBody {
+                name: "fuselage".into(),
+                triangles: 1
+            }]
+        );
+    }
+
+    #[test]
+    fn weld_tracked_reports_the_kept_triangles() {
+        // Two triangles, the second degenerate (two equal corners).
+        let nodes = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0];
+        let (mesh, kept) = weld_tracked(&nodes, &[0, 1, 2, 1, 3, 2], 1e-6);
+        assert_eq!(mesh.triangles.len(), 1);
+        assert_eq!(kept, vec![0]);
     }
 }

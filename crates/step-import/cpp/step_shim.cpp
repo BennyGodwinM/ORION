@@ -27,7 +27,16 @@
 #include <Standard_Failure.hxx>
 #include <TColStd_SequenceOfAsciiString.hxx>
 #include <TopAbs_ShapeEnum.hxx>
+#include <StepRepr_RepresentationItem.hxx>
+#include <TCollection_HAsciiString.hxx>
 #include <TopExp.hxx>
+#include <TopTools_IndexedDataMapOfShapeListOfShape.hxx>
+#include <TopTools_ListOfShape.hxx>
+#include <Transfer_TransientProcess.hxx>
+#include <XSControl_TransferReader.hxx>
+#include <XSControl_WorkSession.hxx>
+#include <map>
+#include <vector>
 #include <TopLoc_Location.hxx>
 #include <TopTools_IndexedMapOfShape.hxx>
 #include <TopoDS.hxx>
@@ -93,6 +102,25 @@ double max_deviation_on_face(const TopoDS_Face& face,
 
 }  // namespace
 
+namespace {
+// ORN-C-003: the name the STEP file gives a solid or shell (its representation item's name),
+// or "" when it gives none. An instance placed by an assembly is looked up without its
+// placement too, since the reader records the name on the shape it read.
+std::string step_name(const Handle(XSControl_TransferReader) & tr, const TopoDS_Shape& body) {
+  if (tr.IsNull()) return "";
+  for (const TopoDS_Shape& s : {body, body.Located(TopLoc_Location())}) {
+    Handle(Standard_Transient) ent = tr->EntityFromShapeResult(s, 1);
+    if (ent.IsNull()) ent = tr->EntityFromShapeResult(s, -1);
+    Handle(StepRepr_RepresentationItem) item = Handle(StepRepr_RepresentationItem)::DownCast(ent);
+    if (!item.IsNull() && !item->Name().IsNull()) {
+      std::string name = item->Name()->ToCString();
+      if (!name.empty()) return name;
+    }
+  }
+  return "";
+}
+}  // namespace
+
 Tessellation tessellate_step(rust::Str path, double linear_tolerance_mm,
                              double angular_tolerance_rad) {
   Tessellation out{};
@@ -130,6 +158,45 @@ Tessellation tessellate_step(rust::Str path, double linear_tolerance_mm,
       out.error = "the file has no surfaces (no faces)";
       return out;
     }
+
+    // ORN-C-003: each face belongs to one body (its solid, else its shell, else the loose
+    // faces), so the surface can be split into one patch per body (an OpenVSP component). The
+    // faces are emitted body by body, so each body's triangles are one run.
+    TopTools_IndexedDataMapOfShapeListOfShape face_solids, face_shells;
+    TopExp::MapShapesAndAncestors(shape, TopAbs_FACE, TopAbs_SOLID, face_solids);
+    TopExp::MapShapesAndAncestors(shape, TopAbs_FACE, TopAbs_SHELL, face_shells);
+    TopTools_IndexedMapOfShape bodies;
+    std::vector<int> body_of_face(faces.Extent() + 1, 0);
+    bool loose = false;
+    for (Standard_Integer i = 1; i <= faces.Extent(); ++i) {
+      const TopoDS_Shape& f = faces(i);
+      const TopTools_ListOfShape* owners = nullptr;
+      if (face_solids.Contains(f) && !face_solids.FindFromKey(f).IsEmpty())
+        owners = &face_solids.FindFromKey(f);
+      else if (face_shells.Contains(f) && !face_shells.FindFromKey(f).IsEmpty())
+        owners = &face_shells.FindFromKey(f);
+      if (owners) {
+        body_of_face[i] = bodies.Add(owners->First());
+      } else {
+        loose = true;
+      }
+    }
+    Handle(XSControl_TransferReader) transfer = reader.WS()->TransferReader();
+    for (Standard_Integer b = 1; b <= bodies.Extent(); ++b) {
+      std::string name = step_name(transfer, bodies(b));
+      if (name.empty())
+        name = std::string(bodies(b).ShapeType() == TopAbs_SOLID ? "solid_" : "shell_") +
+               std::to_string(b);
+      out.body_names.push_back(rust::String(name));
+    }
+    const int loose_body = bodies.Extent() + 1;
+    if (loose) out.body_names.push_back(rust::String("faces"));
+    for (Standard_Integer i = 1; i <= faces.Extent(); ++i)
+      if (body_of_face[i] == 0) body_of_face[i] = loose_body;
+    std::vector<Standard_Integer> face_order;
+    for (int b = 1; b <= loose_body; ++b)
+      for (Standard_Integer i = 1; i <= faces.Extent(); ++i)
+        if (body_of_face[i] == b) face_order.push_back(i);
 
     // A tolerance far below the part's size makes more triangles than memory holds; refuse it
     // with the smallest tolerance that is safe instead of letting the helper run out of memory.
@@ -175,7 +242,7 @@ Tessellation tessellate_step(rust::Str path, double linear_tolerance_mm,
     }
 
     uint64_t samples = 0;
-    for (Standard_Integer i = 1; i <= faces.Extent(); ++i) {
+    for (Standard_Integer i : face_order) {
       const TopoDS_Face& face = TopoDS::Face(faces(i));
       TopLoc_Location loc;
       Handle(Poly_Triangulation) tri = BRep_Tool::Triangulation(face, loc);
@@ -201,6 +268,7 @@ Tessellation tessellate_step(rust::Str path, double linear_tolerance_mm,
         out.triangles.push_back(base + static_cast<uint32_t>(a - 1));
         out.triangles.push_back(base + static_cast<uint32_t>(b - 1));
         out.triangles.push_back(base + static_cast<uint32_t>(c - 1));
+        out.triangle_body.push_back(static_cast<uint32_t>(body_of_face[i] - 1));
       }
     }
     out.sampled_points = samples;

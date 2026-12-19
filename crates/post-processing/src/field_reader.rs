@@ -1219,7 +1219,8 @@ internalField   nonuniform List<vector>
             "U".to_string(),
             FieldData::Uniform(FieldValue::Vector([1.0, 0.0, 0.0])),
         );
-        let time = Path::new(r"C:\Users\someone\case\1000");
+        let time = Path::new(r"C:\Users\someone\case").join("1000");
+        let time = time.as_path();
         assert_eq!(fields.validate_against_cell_count(3, time), Ok(()));
         let named = |result: Result<(), PostProcessingError>| match result {
             Err(PostProcessingError::File(e)) => {

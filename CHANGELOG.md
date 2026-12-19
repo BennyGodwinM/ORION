@@ -14,6 +14,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   is set up below Mach 0.3, shows the low-Mach preconditioning guidance and offers the
   incompressible family with the same time treatment ("Use simpleFoam instead" switches the
   family and the Physics answer). `docs/low-mach.md`.
+- ORN-C-003 (ORION side): a STEP file with several solids (or shells), such as an OpenVSP
+  export with one per component, imports with one wall patch per body, named as the file names
+  it (made a valid, unique OpenFOAM word). The `orion-step` report lists the bodies in triangle
+  order (`bodies`).
 - ADV-03 / ADV-09 follow-up: one gas model for every compressible writer. The forward-step case
   (`case_writer::compressible`, PHY-08), the acoustic pulse and Case Setup's compressible
   families now all write `thermophysicalProperties` from `case_writer::gas_properties::GasModel`

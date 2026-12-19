@@ -1387,12 +1387,12 @@ pub fn gas_properties(
             .and_then(|_| std::fs::write(&path, text));
         if let Err(e) = written {
             eprintln!(
-                "Error: could not write {}: {e}. Choose a folder you can write to.",
-                path.display()
+                "Error: could not write constant/thermophysicalProperties: {e}. Choose a folder \
+                 you can write to."
             );
             return EXIT_OPERATIONAL_FAILURE;
         }
-        eprintln!("wrote {}", path.display());
+        eprintln!("wrote constant/thermophysicalProperties");
     }
     EXIT_SUCCESS
 }
@@ -3572,6 +3572,7 @@ mod tests {
     /// `run-script sweep.toml` (relative to the current folder) still hands the backend full
     /// case paths — the real WSL2 bridge refuses a relative one.
     #[test]
+    #[cfg_attr(not(windows), ignore = "uses Windows paths")]
     fn test_variants_dir_is_absolute_for_a_relative_sweep_path() {
         let dir = variants_dir_for(std::path::Path::new("sweep.toml"), "sweep").unwrap();
         assert!(dir.is_absolute(), "{}", dir.display());
