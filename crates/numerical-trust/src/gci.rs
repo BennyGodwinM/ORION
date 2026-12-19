@@ -123,10 +123,30 @@ pub fn compute_gci(input: &GciInput, safety_factor: f64) -> Result<GciResult, Gc
         return Err(GciError::NonFiniteValue);
     }
     let [n1, n2, n3] = input.cell_counts;
-    let [phi1, phi2, phi3] = input.values;
-    let h1 = cell_size(n1, input.dimension);
-    let h2 = cell_size(n2, input.dimension);
-    let h3 = cell_size(n3, input.dimension);
+    let h = [
+        cell_size(n1, input.dimension),
+        cell_size(n2, input.dimension),
+        cell_size(n3, input.dimension),
+    ];
+    compute_gci_from_spacings(h, input.values, safety_factor)
+}
+
+/// The same procedure on spacings given directly, fine → coarse: cell sizes, or the time steps
+/// of a time-step study (NUM-06), where `h` is the time step itself.
+pub fn compute_gci_from_spacings(
+    spacings: [f64; 3],
+    values: [f64; 3],
+    safety_factor: f64,
+) -> Result<GciResult, GciError> {
+    if spacings.iter().any(|h| !h.is_finite() || *h <= 0.0)
+        || values.iter().any(|v| !v.is_finite())
+        || !safety_factor.is_finite()
+        || safety_factor <= 0.0
+    {
+        return Err(GciError::NonFiniteValue);
+    }
+    let [h1, h2, h3] = spacings;
+    let [phi1, phi2, phi3] = values;
     let r21 = h2 / h1;
     let r32 = h3 / h2;
     if !(r21 > 1.0 && r32 > 1.0) {

@@ -10,8 +10,8 @@
 //!   relative `gci_fine21`) times the magnitude of the coefficient's value.
 //! - `u_iter` is the iterative error estimate of the coefficient's force-coefficient history
 //!   (NUM-02, `run_control::convergence_report::estimate_iterative_error`).
-//! - `u_dt` is the time-step uncertainty of a time-step study (NUM-06, not built yet), so it is
-//!   given in absolute units when a caller has one.
+//! - `u_dt` is the time-step uncertainty of a time-step study (NUM-06, `time_step_study`: its
+//!   fine time-step GCI times the value), given in absolute units when a caller has one.
 //!
 //! A part that was not estimated is *not provided*, never silently 0: the combined value is the
 //! root sum of the parts that were, and `explanation` names each missing part. A coefficient with

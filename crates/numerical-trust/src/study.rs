@@ -680,10 +680,16 @@ fn is_solver_output_dir(name: &str) -> bool {
     name.starts_with("processor")
         || name == "postProcessing"
         || name.starts_with(STUDY_FOLDER_PREFIX)
+        || name.starts_with(crate::time_step_study::TIME_STEP_STUDY_PREFIX)
         || name.parse::<f64>().map(|t| t != 0.0).unwrap_or(false)
 }
 
-fn copy_case(src: &Path, dst: &Path, keep_mesh: bool, cancelled: &AtomicBool) -> io::Result<()> {
+pub(crate) fn copy_case(
+    src: &Path,
+    dst: &Path,
+    keep_mesh: bool,
+    cancelled: &AtomicBool,
+) -> io::Result<()> {
     std::fs::create_dir_all(dst)?;
     for entry in std::fs::read_dir(src)? {
         check(cancelled)?;
@@ -852,7 +858,7 @@ fn read_mesh_labels(path: &Path) -> Option<Vec<usize>> {
     post_processing::poly_mesh::parse_owner_or_neighbour(&text).ok()
 }
 
-fn read_final_values(case_dir: &Path) -> Result<ForceValues, String> {
+pub(crate) fn read_final_values(case_dir: &Path) -> Result<ForceValues, String> {
     let path =
         find_force_coeffs_file(case_dir).ok_or_else(|| "wrote no forceCoeffs file".to_string())?;
     let samples = read_force_coeffs_samples(&path)

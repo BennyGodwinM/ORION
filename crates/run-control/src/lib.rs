@@ -26,5 +26,6 @@ pub mod stat_convergence;
 pub mod storage;
 pub mod sweep;
 pub mod time_average;
+pub mod time_step_report;
 pub mod value_state;
 pub mod warm_start;

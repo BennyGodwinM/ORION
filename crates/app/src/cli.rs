@@ -566,6 +566,40 @@ pub enum Command {
         #[arg(long, default_value = "cylinder")]
         body: String,
     },
+    /// NUM-06: a time-step convergence study of a transient CASE (already meshed): three copies
+    /// in a new `time-step-study-<n>` folder beside it, with time steps DT, RATIO x DT and
+    /// RATIO^2 x DT (adjustTimeStep off, same end time), each solved in turn; then the chosen
+    /// quantity at the end time gives the observed order of convergence, the extrapolated value
+    /// and the time-step GCI, checked against the order of the case's time scheme. stdout holds
+    /// the report; exit 0 when the study completes, 1 when a run fails or the quantity cannot
+    /// be read, 2 for an invalid input (a step or ratio that is not valid, an end time that is
+    /// not a whole number of the coarsest step, no quantity).
+    TimeStepStudy {
+        /// The transient case folder (with its mesh).
+        case: std::path::PathBuf,
+        /// The finest time step, s.
+        #[arg(long, value_name = "S")]
+        dt: f64,
+        /// The ratio between consecutive time steps.
+        #[arg(long, default_value_t = numerical_trust::time_step_study::DEFAULT_RATIO)]
+        ratio: f64,
+        /// The quantity: a probed field (`probes` function object), e.g. `--probe-field p`.
+        #[arg(long, value_name = "FIELD", conflicts_with = "coefficient")]
+        probe_field: Option<String>,
+        /// Which probe of the probes object (from 0).
+        #[arg(long, default_value_t = 0)]
+        probe: usize,
+        /// A vector field's component: x, y or z (default: its magnitude).
+        #[arg(long)]
+        component: Option<String>,
+        /// The quantity: a force coefficient, cd, cl or cm (`forceCoeffs` function object).
+        #[arg(long)]
+        coefficient: Option<String>,
+        /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
+        /// OpenFOAM).
+        #[arg(long, value_name = "DISTRIBUTION:VERSION")]
+        openfoam: Option<String>,
+    },
     /// ADV-09: write a 1D acoustic pulse case (`rhoCentralFoam`, still air, a 100 Pa pulse
     /// running toward the outlet) into CASE with the outlet condition under test. Run `blockMesh`
     /// and `rhoCentralFoam` in the folder, then `orion pulse-case CASE --report` (same options)
@@ -1615,6 +1649,110 @@ pub fn venturi_case(case: &std::path::Path, spec: &case_writer::venturi::Venturi
             for p in problems {
                 eprintln!("Error: {p}");
             }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// NUM-06: `orion time-step-study` — see `Command::TimeStepStudy`.
+#[allow(clippy::too_many_arguments)]
+pub fn time_step_study(
+    case: &std::path::Path,
+    dt: f64,
+    ratio: f64,
+    probe_field: Option<&str>,
+    probe: usize,
+    component: Option<&str>,
+    coefficient: Option<&str>,
+    openfoam: Option<&str>,
+) -> i32 {
+    use numerical_trust::study::OutputQuantity;
+    use numerical_trust::time_step_study::{
+        next_study_folder, prepare_time_step_study, run_time_step_study, time_step_result,
+        TimeStepQuantity,
+    };
+    let quantity = match (
+        probe_field,
+        coefficient.map(str::to_ascii_lowercase).as_deref(),
+    ) {
+        (Some(field), None) => {
+            let component = match component.map(str::to_ascii_lowercase).as_deref() {
+                None => None,
+                Some("x") => Some(0),
+                Some("y") => Some(1),
+                Some("z") => Some(2),
+                Some(other) => {
+                    eprintln!("Error: unknown component '{other}'. Use --component x, y or z.");
+                    return EXIT_INVALID_INVOCATION;
+                }
+            };
+            TimeStepQuantity::Probe {
+                field: field.to_string(),
+                index: probe,
+                component,
+            }
+        }
+        (None, Some("cd")) => TimeStepQuantity::Coefficient(OutputQuantity::Cd),
+        (None, Some("cl")) => TimeStepQuantity::Coefficient(OutputQuantity::Cl),
+        (None, Some("cm")) => TimeStepQuantity::Coefficient(OutputQuantity::Cm),
+        (None, Some(other)) => {
+            eprintln!("Error: unknown coefficient '{other}'. Use --coefficient cd, cl or cm.");
+            return EXIT_INVALID_INVOCATION;
+        }
+        _ => {
+            eprintln!(
+                "Error: no quantity was chosen. Pass --probe-field <FIELD> or --coefficient \
+                 cd|cl|cm."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let folder = next_study_folder(case);
+    let study = match prepare_time_step_study(case, &folder, dt, ratio) {
+        Ok(study) => study,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let saved: SavedState = crate::state_file::StateFile::in_app_data()
+        .and_then(|f| f.load())
+        .unwrap_or_default();
+    let installation = match resolve_installation(
+        openfoam,
+        &saved.openfoam,
+        &wsl2_bridge::installation::WslProbe,
+    ) {
+        Ok(installation) => installation,
+        Err(refusal) => {
+            eprintln!("{}", refusal.message);
+            return refusal.exit_code;
+        }
+    };
+    eprintln!(
+        "Time-step study: time steps {} s, {} s and {} s to end time {} s.",
+        study.time_steps[0], study.time_steps[1], study.time_steps[2], study.end_time
+    );
+    let bridge_installation = installation.clone();
+    let make_backend = move || -> Box<dyn wsl2_bridge::Backend + Send> {
+        Box::new(wsl2_bridge::Wsl2Bridge::for_installation(
+            &bridge_installation,
+        ))
+    };
+    let cancelled = std::sync::atomic::AtomicBool::new(false);
+    if let Err(why) = run_time_step_study(&study, &installation, 1, &make_backend, &cancelled) {
+        eprintln!("Error: {why}.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    match time_step_result(&study, &quantity) {
+        Ok(result) => {
+            for line in result.lines() {
+                println!("{line}");
+            }
+            0
+        }
+        Err(why) => {
+            eprintln!("Error: {why}.");
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -3267,6 +3405,66 @@ mod tests {
             shock_check(&missing, 0.8, 0.1, "sphere"),
             EXIT_OPERATIONAL_FAILURE
         );
+    }
+
+    /// NUM-06: `orion time-step-study` parses its options and refuses invalid inputs with exit
+    /// 2 before anything is copied or run.
+    #[test]
+    fn test_num_06_time_step_study_command_refuses_invalid_inputs() {
+        let root = std::env::temp_dir().join(format!("orion-num06-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let case = root.join("case");
+        std::fs::create_dir_all(case.join("system")).unwrap();
+        std::fs::write(
+            case.join("system/controlDict"),
+            "startTime       0;\nendTime         1;\ndeltaT          0.1;\n",
+        )
+        .unwrap();
+        std::fs::write(
+            case.join("system/fvSchemes"),
+            "ddtSchemes\n{\n    default         Euler;\n}\n",
+        )
+        .unwrap();
+        let cli = Cli::try_parse_from([
+            "orion",
+            "time-step-study",
+            case.to_str().unwrap(),
+            "--dt",
+            "0.05",
+            "--probe-field",
+            "U",
+            "--component",
+            "x",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::TimeStepStudy { ratio, probe: 0, .. }) if ratio == 2.0
+        ));
+        let run = |dt: f64, field: Option<&str>, component: Option<&str>, coef: Option<&str>| {
+            time_step_study(
+                &case,
+                dt,
+                2.0,
+                field,
+                0,
+                component,
+                coef,
+                Some("none:v2406"),
+            )
+        };
+        // No quantity, an unknown coefficient or component, a step off the end time.
+        assert_eq!(run(0.05, None, None, None), EXIT_INVALID_INVOCATION);
+        assert_eq!(run(0.05, None, None, Some("cx")), EXIT_INVALID_INVOCATION);
+        assert_eq!(
+            run(0.05, Some("U"), Some("w"), None),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(run(0.03, Some("T"), None, None), EXIT_INVALID_INVOCATION);
+        assert_eq!(run(-1.0, Some("T"), None, None), EXIT_INVALID_INVOCATION);
+        // Nothing was copied for a refused study.
+        assert!(!root.join("time-step-study-1").exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// PHY-08: `orion forward-step-case` writes the case with the gas entered, a bad gas exits

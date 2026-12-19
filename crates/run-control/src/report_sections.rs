@@ -170,6 +170,16 @@ pub fn convergence_lines(case_dir: &Path, record: Option<&RunRecord>) -> Vec<Str
                     lines.push(format!("    {}: {}", s.iteration, fields.join(", ")));
                 }
             }
+            // NUM-05: a transient run's Courant numbers and time step.
+            if let Some(report) = crate::time_step_report::TimeStepReport::from_log(
+                &text,
+                crate::run_warnings::DEFAULT_COURANT_LIMIT,
+                crate::time_step_report::PhysicalTimeScale::for_case(case_dir),
+            ) {
+                for line in report.lines() {
+                    lines.push(format!("  {line}"));
+                }
+            }
         }
         None => lines.push("  The solver log of this run is not available.".to_string()),
     }

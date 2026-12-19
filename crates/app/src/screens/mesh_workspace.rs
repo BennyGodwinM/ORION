@@ -34,8 +34,9 @@ pub fn vtk_export_text(case_dir: &std::path::Path, mesh_cells: Option<usize>) ->
     let shown = files
         .multiblock
         .strip_prefix(case_dir)
-        .unwrap_or(&files.multiblock)
-        .to_string_lossy()
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_else(|_| files.multiblock.file_name().unwrap_or_default().into())
+        .to_string_lossy() // path-ok: relative to the case, or the file name alone
         .replace('\\', "/");
     Some(
         match (

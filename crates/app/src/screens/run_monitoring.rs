@@ -503,6 +503,12 @@ pub struct RunMonitoring {
     /// PST-09 / PST-10: the last transient analysis and what it was computed from (coefficient
     /// sample count, start text, case folder).
     analysis_cache: Option<(AnalysisKey, Result<Vec<String>, String>)>,
+    /// NUM-05: the last time-step check and what it was computed from (log length, Courant
+    /// limit text, case folder).
+    time_step_cache: Option<(
+        (usize, String, std::path::PathBuf),
+        Option<run_control::time_step_report::TimeStepReport>,
+    )>,
     /// RUN-13: whether the divergence guard is on (it is by default), and its residual limit
     /// as typed, with the problem shown next to it when it is not a positive number.
     pub divergence_guard_enabled: bool,
@@ -648,6 +654,7 @@ impl Default for RunMonitoring {
             convergence_enabled: false,
             average_from_text: String::new(),
             analysis_cache: None,
+            time_step_cache: None,
             divergence_guard_enabled: true,
             divergence_limit_text: format!("{}", run_control::divergence::DEFAULT_RESIDUAL_LIMIT),
             divergence_limit_error: None,
@@ -2425,6 +2432,52 @@ impl RunMonitoring {
         }
     }
 
+    /// NUM-05: the time-step check of the run's log — maximum and mean Courant number and the
+    /// time step against the case's smallest physical time scale (`lRef / magUInf` of its
+    /// forceCoeffs object). `None` for a steady run or before any log arrived. Recomputed only
+    /// when the log grows, the Courant limit changes or the case changes.
+    pub fn time_step_report(&mut self) -> Option<run_control::time_step_report::TimeStepReport> {
+        let log_len = self.session.as_ref().map_or(0, |s| s.log_text().len());
+        let key = (
+            log_len,
+            self.courant_warning_text.clone(),
+            self.case_dir.clone(),
+        );
+        if let Some((k, report)) = &self.time_step_cache {
+            if *k == key {
+                return report.clone();
+            }
+        }
+        let report = self.session.as_ref().and_then(|s| {
+            run_control::time_step_report::TimeStepReport::from_log(
+                s.log_text(),
+                self.courant_warning_limit(),
+                run_control::time_step_report::PhysicalTimeScale::for_case(&self.case_dir),
+            )
+        });
+        self.time_step_cache = Some((key, report.clone()));
+        report
+    }
+
+    /// NUM-05: the time-step check, folded, with its warnings shown outside the fold.
+    fn render_time_step_report(&mut self, ui: &mut egui::Ui) {
+        let Some(report) = self.time_step_report() else {
+            return;
+        };
+        for warning in report.warnings() {
+            ui.colored_label(ui.visuals().warn_fg_color, warning);
+        }
+        let lines = report.lines();
+        egui::CollapsingHeader::new(&lines[0])
+            .id_source("run_time_step_report")
+            .default_open(false)
+            .show(ui, |ui| {
+                for line in lines.iter().skip(1) {
+                    ui.label(line.trim_start());
+                }
+            });
+    }
+
     /// PST-09 / PST-10: `transient_analysis`, recomputed only when the samples, the start or
     /// the case change; `None` for a steady case or fewer than two coefficient samples.
     pub fn cached_transient_analysis(&mut self) -> Option<Result<Vec<String>, String>> {
@@ -3014,6 +3067,7 @@ impl RunMonitoring {
                         ui.label(line);
                     }
                 });
+            self.render_time_step_report(ui);
             self.render_transient_analysis(ui);
         }
 
