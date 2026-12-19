@@ -11,6 +11,31 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 - MSH-18 (Passing): the cell count the Mesh Workspace estimates before meshing is within 25 percent of the real count on 5 reference geometries, checked on OpenFOAM v2406 (`real_msh18_estimate`, `ORION_REAL_MSH18=1`): cube +3.7 %, sphere +6.4 %, cylinder +19.1 %, NACA 0012 wing +6.2 %, elongated body +6.9 %. The first run found the estimate 43 percent too low on the wing (and it had been documented as erring high): snappyHexMesh keeps 3 cells of each level between levels, so each refinement band reaches further than the two cells the automatic bands ask for. `estimate_cells` now takes the larger of the two distances.
+- ADV-17 (Passing, command line only): atmospheric boundary layer inflow
+  (`case_writer::abl`: log-law U, k and epsilon as `atmBoundaryLayerInlet*`, rough ground with
+  `atmNutkWallFunction`) and `orion abl-case [--u-ref --z-ref --z0 --displacement]`, a 2D
+  flat-terrain case. Real v2406: inlet speed at 10 heights equals the log law (0.0000 percent,
+  limit 1); mid-domain after the solve within 1.4 percent. `docs/atmospheric-boundary-layer.md`.
+- ADV-30 (Passing, command line only): porous media and screens as Darcy-Forchheimer
+  `explicitPorositySource` fvOptions (`case_writer::porous`; a screen is a thin zone with
+  `f = K / t`), `orion porous-case [--darcy --forchheimer --zone-length --screen-k --velocity
+  --report]`. Real v2406 `simpleFoam` channel: a porous zone is 0.39 percent and a 3-cell screen
+  2.3 percent below the analytic drop (limit 5); a 1-cell zone is 36 percent low, so zones under 3
+  cells are refused. `docs/porous-media.md`.
+- UIX-03 (In progress): Case Setup offers a solver family only when the Physics answers call for
+  it. Before, the "Solver family" selector always offered steady incompressible RANS, so answering
+  Compressible or Transient still led to the incompressible steady controls. Now other answers show
+  "The Case Setup wizard has no solver family for ... yet" and what to choose instead. An audit
+  covers all 56 Physics answers and, for each wizard family, every Case Setup step with every
+  option shown, and finds no control of another family. The wizard has one family so far; the
+  audit grows with each family added.
+- ORN-C-013 (contracts ORN-C-002/004, ORION side): the design-point file
+  (`orion-design-point/1`, docs/contracts/design-point-format.md). A `<stem>.design-point.json`
+  next to an STL sets its length unit and turns it into ORION's axes on import; with none,
+  ORION assumes no axes and asks the user to check the orientation. Case Setup > Import design
+  point (JSON) fills the reference area, chord, moment centre, density, speed (or Mach at an
+  altitude, via the standard atmosphere), viscosity and angles, listing the file key each
+  value came from and keeping it as the change-history justification.
 - MSH-20 (Passing, command line only): the coarse-shock-zone warning. `meshing::shock_zone` finds
   the shock faces of a solved compressible case (neighbouring pressures differing by more than 50
   percent) and compares the spacing across them with the recommended size, Billig's bow-shock

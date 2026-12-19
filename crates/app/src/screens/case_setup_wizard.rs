@@ -87,6 +87,9 @@ pub const MAP_NOTE: &str = "Each run that starts from the beginning first maps t
 /// INT-06: the setup file buttons.
 pub const SETUP_EXPORT_LABEL: &str = "Export setup (text)…";
 pub const SETUP_IMPORT_LABEL: &str = "Import setup (text)…";
+/// ORN-C-002 / ORN-C-004: reads reference values and the flight condition from a design-point
+/// file (`orion-design-point/1`, e.g. written by AVIDES next to its geometry).
+pub const DESIGN_POINT_IMPORT_LABEL: &str = "Import design point (JSON)…";
 
 /// A path's file name for a note (never the whole path).
 fn file_name_of(path: &Path) -> String {
@@ -109,6 +112,10 @@ pub struct CaseSetupWizard {
     pub setup_export_request: bool,
     pub setup_import_request: bool,
     pub setup_note: Option<Result<String, String>>,
+    /// ORN-C-004: Import design point (JSON)… was pressed (the app asks for the file), and what
+    /// the last import set, one line per value with where it came from.
+    pub design_point_request: bool,
+    pub design_point_note: Option<Result<Vec<String>, String>>,
     /// PHY-11 / PHY-12: Help Me Choose (its answers and last recommendation).
     pub help: HelpMeChoose,
     /// The Case Setup files as ORION last left them (kept by `gui.rs`); a file that
@@ -261,6 +268,17 @@ pub fn mesh_patches(case_dir: &Path, geometry: &PatchSet) -> Result<Vec<MeshPatc
     }
 }
 
+/// PHY-10: a transient family's Numerics-step time controls, in on-screen order.
+const TRANSIENT_CONTROL_FIELDS: [(FieldId, &str); 4] = [
+    (FieldId::EndTime, "End time (s)"),
+    (FieldId::TimeStep, "Time step (s)"),
+    (FieldId::MaxCourant, "Maximum Courant number"),
+    (FieldId::WriteInterval, "Write interval (s)"),
+];
+
+/// PHY-10: the adjustable time step checkbox.
+pub const ADJUST_TIME_STEP_LABEL: &str = "Adjust the time step to the maximum Courant number";
+
 /// PHY-07: the Numerics step's solver-control fields, in on-screen order.
 const SOLVER_CONTROL_FIELDS: [(FieldId, &str); 7] = [
     (FieldId::Iterations, "Number of iterations"),
@@ -327,6 +345,12 @@ fn field_help(id: FieldId) -> Option<&'static str> {
         FieldId::RelaxationTurbulence => "case.relax_turbulence",
         FieldId::ProbeLocations => "case.probe_locations",
         FieldId::MomentCentreY | FieldId::MomentCentreZ => return None,
+        FieldId::EndTime => "case.end_time",
+        FieldId::TimeStep => "case.time_step",
+        FieldId::MaxCourant => "case.max_courant",
+        FieldId::WriteInterval => "case.write_interval",
+        FieldId::FreestreamTemperature => "case.freestream_temperature",
+        FieldId::FreestreamPressure => "case.freestream_pressure",
     })
 }
 
@@ -400,7 +424,8 @@ impl CaseSetupWizard {
                 let physics = self.wizard.physics.get_or_insert(DEFAULT_PHYSICS);
                 render_physics_wizard(ui, physics, &mut self.help);
                 ui.separator();
-                if let Some(family) = Self::render_empty_state(ui) {
+                let choice = *physics;
+                if let Some(family) = Self::render_empty_state(ui, choice) {
                     match mesh_patches(case_dir, geometry) {
                         Ok(patches) => {
                             self.chord_m = chord_m;
@@ -554,7 +579,17 @@ impl CaseSetupWizard {
 
     /// TOR-03-gpGbgWg: the Empty state's text and family selector. Choosing a family in the
     /// selector is what starts the wizard — nothing is pre-chosen.
-    pub fn render_empty_state(ui: &mut egui::Ui) -> Option<SolverFamily> {
+    pub fn render_empty_state(
+        ui: &mut egui::Ui,
+        physics: case_writer::physics::PhysicsChoice,
+    ) -> Option<SolverFamily> {
+        // UIX-03: only the families the Physics answers call for are offered, so no control of
+        // another family can appear.
+        let families = SolverFamily::fitting(physics);
+        if families.is_empty() {
+            ui.label(no_family_message(physics));
+            return None;
+        }
         ui.label("Choose a solver family to begin.");
         let mut chosen = None;
         let label = ui.label("Solver family");
@@ -562,12 +597,13 @@ impl CaseSetupWizard {
             egui::ComboBox::from_id_source("case_setup_solver_family")
                 .selected_text("Select a solver family")
                 .show_ui(ui, |ui| {
-                    let family = SolverFamily::SteadyIncompressibleRans;
-                    if crate::widgets::selectable::selectable_label(ui, false, family.label())
-                        .on_hover_text(format!("Set the case up for {}", family.label()))
-                        .clicked()
-                    {
-                        chosen = Some(family);
+                    for family in &families {
+                        if crate::widgets::selectable::selectable_label(ui, false, family.label())
+                            .on_hover_text(format!("Set the case up for {}", family.label()))
+                            .clicked()
+                        {
+                            chosen = Some(*family);
+                        }
                     }
                 })
                 .response
@@ -744,6 +780,18 @@ impl CaseSetupWizard {
             if import.clicked() {
                 self.setup_import_request = true;
             }
+            let design_point = crate::widgets::skippable::add_enabled_skippable(
+                ui,
+                can_import,
+                egui::Button::new(DESIGN_POINT_IMPORT_LABEL),
+            )
+            .on_hover_text(
+                "Fill the reference area, chord, moment centre, speed, density and angles from a \
+                 design-point file (for example one AVIDES writes next to its geometry)",
+            );
+            if design_point.clicked() {
+                self.design_point_request = true;
+            }
         });
         match &self.setup_note {
             Some(Ok(note)) => {
@@ -754,6 +802,121 @@ impl CaseSetupWizard {
             }
             None => {}
         }
+        match &self.design_point_note {
+            Some(Ok(lines)) => {
+                for line in lines {
+                    ui.label(line.as_str());
+                }
+            }
+            Some(Err(e)) => {
+                ui.colored_label(ui.visuals().error_fg_color, e.as_str());
+            }
+            None => {}
+        }
+    }
+
+    /// ORN-C-002 / ORN-C-004: fills Case Setup from the design-point file at `path`. Each value
+    /// set is listed with the file key it came from, and the change history keeps that source as
+    /// the edit's justification. A written case goes back to the wizard for review.
+    pub fn import_design_point_from(&mut self, path: &Path) {
+        use case_writer::design_point;
+        let name = file_name_of(path);
+        if self.state != ScreenState::Populated {
+            self.design_point_note = Some(Err(
+                "Generate the mesh first, then import the design point.".to_string(),
+            ));
+            return;
+        }
+        let parsed = std::fs::read_to_string(path)
+            .map_err(|e| format!("Could not read {name} ({e}). Choose a file you can open."))
+            .and_then(|text| {
+                design_point::parse(&text).map_err(|e| {
+                    format!(
+                        "Could not import {name}: {e}. Choose a file in the {} format.",
+                        design_point::SCHEMA
+                    )
+                })
+            });
+        let dp = match parsed {
+            Ok(dp) => dp,
+            Err(e) => {
+                self.design_point_note = Some(Err(e));
+                return;
+            }
+        };
+        let mut wizard = self.wizard.clone();
+        let applied = match design_point::apply(&dp, &mut wizard, self.length_unit, &name) {
+            Ok(a) => a,
+            Err(e) => {
+                self.design_point_note = Some(Err(format!("Could not import {name}: {e}.")));
+                return;
+            }
+        };
+        if self.committed_values.is_none() {
+            self.rebaseline_history();
+        }
+        self.wizard = wizard;
+        let first_new = self.pending_history.len();
+        self.commit_edits();
+        for entry in &mut self.pending_history[first_new..] {
+            let Some(field) = entry.field.as_deref() else {
+                continue;
+            };
+            let source = applied.values.iter().find(|v| {
+                case_writer::wizard_state::HISTORY_FIELDS
+                    .iter()
+                    .any(|(id, n)| *id == v.id && *n == field)
+            });
+            entry.justification = Some(match source {
+                Some(v) => format!("Imported from {}", v.source),
+                None => format!("Imported with design point {name}"),
+            });
+        }
+        if self.solved {
+            self.solved = false;
+            self.step_index = 0;
+            self.show_step_errors = false;
+        }
+        let producer = &dp.producer;
+        let mut lines = vec![format!(
+            "Imported {name} from {}{}{}. Review the setup, then press Solve to write the case.",
+            producer.tool.trim(),
+            producer
+                .tool_version
+                .as_deref()
+                .map(|v| format!(" {v}"))
+                .unwrap_or_default(),
+            producer
+                .project_name
+                .as_deref()
+                .map(|p| format!(" (project \"{p}\")"))
+                .unwrap_or_default(),
+        )];
+        for v in &applied.values {
+            lines.push(format!("{}: {} (from {})", v.field, v.value, v.source));
+        }
+        if !applied.shown_only.is_empty() {
+            lines.push(format!(
+                "Also in the file (not a Case Setup input): {}",
+                applied.shown_only.join(", ")
+            ));
+        }
+        if let Some(g) = &dp.geometry {
+            if let Ok(t) = design_point::geometry_transform(g) {
+                let unit_differs = self.length_unit.is_some_and(|u| u != t.length_unit);
+                if !t.is_identity_rotation() || unit_differs {
+                    lines.push(format!(
+                        "The file's geometry is in {} with x {}, y {}, z {}; ORION uses x aft, y \
+                         right, z up. Transform the geometry to match before meshing.",
+                        t.length_unit.label(),
+                        g.axes.x,
+                        g.axes.y,
+                        g.axes.z
+                    ));
+                }
+            }
+        }
+        self.design_point_note = Some(Ok(lines));
     }
 
     /// INT-06: writes the setup to `path` as text, with a note saying what happened.
@@ -1055,6 +1218,34 @@ impl CaseSetupWizard {
             (FieldId::AngleOfAttack, "Angle of attack (deg)".to_string()),
             (FieldId::Sideslip, "Sideslip angle (deg)".to_string()),
         ];
+        // PHY-10: a compressible family's freestream state, after the fluid's viscosity.
+        let thermo = self
+            .wizard
+            .family()
+            .is_compressible()
+            .then(|| {
+                [
+                    (
+                        FieldId::FreestreamTemperature,
+                        "Freestream temperature (K)".to_string(),
+                    ),
+                    (
+                        FieldId::FreestreamPressure,
+                        format!(
+                            "Freestream pressure, absolute ({})",
+                            unit(FieldId::FreestreamPressure)
+                        ),
+                    ),
+                ]
+            })
+            .into_iter()
+            .flatten();
+        let fields: Vec<(FieldId, String)> = fields[..4]
+            .iter()
+            .cloned()
+            .chain(thermo)
+            .chain(fields[4..].iter().cloned())
+            .collect();
         for (id, label) in fields {
             let label = label.as_str();
             let location = ErrorLocation::Field(id);
@@ -1709,9 +1900,16 @@ impl CaseSetupWizard {
         }
 
         // PHY-07: the steady run's iteration count, convergence targets and relaxation.
+        // PHY-10: a transient run's end time, time step, Courant limit and write interval.
         ui.separator();
         ui.strong("Solver controls");
-        for (id, label) in SOLVER_CONTROL_FIELDS {
+        let transient = self.wizard.family().is_transient();
+        let control_fields: &[(FieldId, &str)] = if transient {
+            &TRANSIENT_CONTROL_FIELDS
+        } else {
+            &SOLVER_CONTROL_FIELDS
+        };
+        for &(id, label) in control_fields {
             let location = ErrorLocation::Field(id);
             let focus = self.take_focus(&errors, &location);
             let error = self
@@ -1727,19 +1925,32 @@ impl CaseSetupWizard {
                 field_help(id),
             );
         }
-        self.commit_requested |= ui
-            .horizontal(|ui| {
-                let changed = ui
-            .checkbox(
-                &mut self.wizard.controls.simplec,
-                "Use SIMPLEC (consistent) pressure-velocity coupling",
-            )
-            .on_hover_text("SIMPLEC takes larger relaxation steps for steady runs; leave it off if the run is unstable")
-            .changed();
-                crate::option_help::button(ui, "case.simplec");
-                changed
-            })
-            .inner;
+        if transient {
+            self.commit_requested |= ui
+                .checkbox(
+                    &mut self.wizard.controls.adjust_time_step,
+                    ADJUST_TIME_STEP_LABEL,
+                )
+                .on_hover_text(
+                    "Lets the solver grow or shrink the time step to keep the Courant number at \
+                     the maximum; off, every step is the time step above",
+                )
+                .changed();
+        } else {
+            self.commit_requested |= ui
+                .horizontal(|ui| {
+                    let changed = ui
+                        .checkbox(
+                            &mut self.wizard.controls.simplec,
+                            "Use SIMPLEC (consistent) pressure-velocity coupling",
+                        )
+                        .on_hover_text("SIMPLEC takes larger relaxation steps for steady runs; leave it off if the run is unstable")
+                        .changed();
+                    crate::option_help::button(ui, "case.simplec");
+                    changed
+                })
+                .inner;
+        }
         if ui
             .button("Reset solver controls to defaults")
             .on_hover_text("Put the iteration count, targets and relaxation back to the defaults")
@@ -1875,6 +2086,11 @@ impl CaseSetupWizard {
             {
                 Some("Default: air at 20 °C".to_string())
             }
+            FieldId::FreestreamTemperature
+                if text == case_writer::wizard_state::ISA_SEA_LEVEL_TEMPERATURE_TEXT =>
+            {
+                Some("Default: ISA sea level".to_string())
+            }
             FieldId::TurbulenceLengthScale => {
                 let chord = self.chord_m?;
                 (Some(text.to_string()) == self.wizard.length_scale_default_text_shown(Some(chord)))
@@ -1917,9 +2133,23 @@ impl CaseSetupWizard {
                 "",
             ),
             (FieldId::KinematicViscosity, "Kinematic viscosity", ""),
+            (
+                FieldId::FreestreamTemperature,
+                "Freestream temperature",
+                "K",
+            ),
+            (FieldId::FreestreamPressure, "Freestream pressure", ""),
             (FieldId::AngleOfAttack, "Angle of attack", "deg"),
             (FieldId::Sideslip, "Sideslip angle", "deg"),
         ] {
+            // PHY-10: the freestream state only for a compressible family.
+            if matches!(
+                id,
+                FieldId::FreestreamTemperature | FieldId::FreestreamPressure
+            ) && !self.wizard.family().is_compressible()
+            {
+                continue;
+            }
             let unit = self.wizard.unit_of(id).unwrap_or(unit);
             let text = self.text_of(id).trim();
             let text = if text.is_empty() { "—" } else { text };
@@ -1933,21 +2163,28 @@ impl CaseSetupWizard {
             ui.label(line);
         }
         ui.label(self.function_objects_review_line());
-        for (id, label) in SOLVER_CONTROL_FIELDS {
+        let transient = self.wizard.family().is_transient();
+        let control_fields: &[(FieldId, &str)] = if transient {
+            &TRANSIENT_CONTROL_FIELDS
+        } else {
+            &SOLVER_CONTROL_FIELDS
+        };
+        for &(id, label) in control_fields {
             let text = self.text_of(id).trim();
             ui.label(format!(
                 "{label}: {}",
                 if text.is_empty() { "—" } else { text }
             ));
         }
-        ui.label(format!(
-            "SIMPLEC: {}",
-            if self.wizard.controls.simplec {
-                "on"
-            } else {
-                "off"
-            }
-        ));
+        let (name, on) = if transient {
+            (
+                "Adjustable time step",
+                self.wizard.controls.adjust_time_step,
+            )
+        } else {
+            ("SIMPLEC", self.wizard.controls.simplec)
+        };
+        ui.label(format!("{name}: {}", if on { "on" } else { "off" }));
 
         ui.separator();
         use crate::screens::raw_file_editor::RawEditAction;
@@ -2547,6 +2784,74 @@ mod tests {
                 Some(PatchRole::Freestream)
             ]
         );
+    }
+
+    /// PHY-10: the selector offers every family Case Setup writes; a transient compressible
+    /// family asks for the freestream temperature and pressure (prefilled at ISA sea level) on
+    /// the Boundary Conditions step and for the time controls instead of the iteration count,
+    /// residual targets and relaxation on the Numerics step. A steady incompressible family
+    /// shows neither.
+    #[test]
+    fn test_phy_10_family_selector_and_family_controls() {
+        let dir = unique_dir("phy10-family");
+        use case_writer::physics::{PhysicsChoice, PhysicsType, TimeTreatment, TurbulenceApproach};
+        let mut h = Harness::new(CaseSetupWizard::default(), dir.clone());
+        h.geometry = geometry_patches(&["wing"]);
+        h.size = egui::vec2(1600.0, 4000.0);
+        // UIX-03: the selector offers the family the Physics answers call for.
+        h.wizard.wizard.physics = Some(PhysicsChoice {
+            physics: PhysicsType::Compressible,
+            time: TimeTreatment::Transient,
+            turbulence: TurbulenceApproach::Rans,
+        });
+        h.settle();
+        let output = h.click_text("Select a solver family");
+        let shown = text_list(&output);
+        assert!(shown.contains(&SolverFamily::TransientCompressibleRans.label().to_string()));
+        assert!(!shown.contains(&SolverFamily::SteadyIncompressibleRans.label().to_string()));
+        h.click_text("Transient compressible RANS (rhoPimpleFoam)");
+        assert_eq!(
+            h.wizard.wizard.solver_family,
+            Some(SolverFamily::TransientCompressibleRans)
+        );
+        assert_eq!(h.wizard.wizard.freestream_temperature_text, "288.15");
+        assert_eq!(h.wizard.wizard.freestream_pressure_text, "101325");
+        h.wizard.step_index = 1;
+        let shown = text_list(&h.settle());
+        assert!(
+            shown.contains(&"Freestream temperature (K)".to_string()),
+            "{shown:?}"
+        );
+        assert!(shown.contains(&"Freestream pressure, absolute (Pa)".to_string()));
+        assert!(shown.contains(&"Default: ISA sea level".to_string()));
+        h.wizard.step_index = 2;
+        let shown = text_list(&h.settle());
+        for label in [
+            "End time (s)",
+            "Time step (s)",
+            "Maximum Courant number",
+            "Write interval (s)",
+            ADJUST_TIME_STEP_LABEL,
+        ] {
+            assert!(shown.contains(&label.to_string()), "{label}: {shown:?}");
+        }
+        assert!(!shown.contains(&"Number of iterations".to_string()));
+
+        let mut h = Harness::new(CaseSetupWizard::default(), dir);
+        h.geometry = geometry_patches(&["wing"]);
+        h.size = egui::vec2(1600.0, 4000.0);
+        h.settle();
+        h.click_text("Select a solver family");
+        h.click_text("Steady incompressible RANS (simpleFoam)");
+        h.wizard.step_index = 1;
+        let shown = text_list(&h.settle());
+        assert!(!shown
+            .iter()
+            .any(|t| t.starts_with("Freestream temperature")));
+        h.wizard.step_index = 2;
+        let shown = text_list(&h.settle());
+        assert!(shown.contains(&"Number of iterations".to_string()));
+        assert!(!shown.contains(&"End time (s)".to_string()));
     }
 
     // ---- TOR-03-tJKl1WO -----------------------------------------------------------------
@@ -4005,6 +4310,18 @@ pub const DEFAULT_PHYSICS: case_writer::physics::PhysicsChoice =
         time: case_writer::physics::TimeTreatment::Steady,
         turbulence: case_writer::physics::TurbulenceApproach::Rans,
     };
+/// UIX-03: what the empty Case Setup screen says when no solver family of the wizard fits the
+/// Physics answers: the problem and what to choose instead.
+pub fn no_family_message(physics: case_writer::physics::PhysicsChoice) -> String {
+    format!(
+        "The Case Setup wizard has no solver family for {}, {}, {} yet. Choose Incompressible \
+         or Compressible, and RANS, under Physics to set up a case here.",
+        physics.physics.label(),
+        physics.time.label(),
+        physics.turbulence.label()
+    )
+}
+
 /// PHY-01: the physics wizard's heading.
 pub const PHYSICS_HEADING: &str = "Physics";
 
@@ -4022,8 +4339,9 @@ pub fn physics_summary(choice: case_writer::physics::PhysicsChoice) -> Result<Ve
     lines.push(if s.orion_writes {
         "ORION writes this case: choose the solver family below.".to_string()
     } else {
-        "ORION does not write this kind of case yet. Today it writes steady incompressible \
-         RANS (simpleFoam); choose it below, or set this case up by hand."
+        "ORION does not write this kind of case yet. Today it writes RANS cases: steady or \
+         transient, incompressible or compressible; choose one below, or set this case up by \
+         hand."
             .to_string()
     });
     Ok(lines)

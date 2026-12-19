@@ -94,7 +94,11 @@ impl PulseSpec {
                     .into(),
             );
         }
-        if !pos(self.pressure_pa) || !pos(self.temperature_k) || self.gamma.is_nan() || self.gamma <= 1.0 {
+        if !pos(self.pressure_pa)
+            || !pos(self.temperature_k)
+            || self.gamma.is_nan()
+            || self.gamma <= 1.0
+        {
             out.push(
                 "Pressure and temperature must be positive and gamma above 1. Enter, for \
                       air, 101325 Pa, 300 K and 1.4."
