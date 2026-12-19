@@ -126,6 +126,28 @@ pub enum Command {
         /// The new folder to write the clean copy to.
         dest: std::path::PathBuf,
     },
+    /// PRJ-03: branch a case — copy CASE to the new folder OUT with one parameter changed.
+    ///
+    /// The mesh (`constant/polyMesh`, `constant/triSurface`) is hard-linked to CASE's, so a
+    /// large case branches in seconds; where links are not possible (another drive) it is
+    /// copied. Everything else is copied. `--set name=value` changes one parameter in the
+    /// branch only: `speed` (inlet speed, m/s), `alpha`, `beta` (degrees), or `end_time`,
+    /// `delta_t`, `write_interval`, `kinematic_viscosity`. The branch keeps `branch_case.json`
+    /// naming its parent case and the change. Re-meshing a branch first makes its mesh private,
+    /// so the two cases never affect each other. OUT must not exist or be an empty folder.
+    /// stdout gets one line (`branched case <name>: …`); exit code 0 on success, 1 when the
+    /// case cannot be branched (no controlDict, no room, the change does not apply), 2 for an
+    /// invalid invocation.
+    BranchCase {
+        /// The case folder to branch.
+        case: std::path::PathBuf,
+        /// The new case folder to write.
+        #[arg(long)]
+        out: std::path::PathBuf,
+        /// The one change, as name=value (for example speed=40).
+        #[arg(long = "set", value_name = "NAME=VALUE")]
+        set: String,
+    },
     /// MIL-06: read an evidence package (a folder exported from the credibility record), check
     /// the SHA-256 of every file against its manifest, and write its case to DEST, ready to run
     /// again with ./Allrun.
@@ -993,6 +1015,34 @@ pub fn export_case(case: &std::path::Path, dest: &std::path::Path) -> i32 {
         }
         Err(e) => {
             tracing::error!("export-case: {e}");
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// PRJ-03: `orion branch-case <CASE> --out <DIR> --set name=value`. Returns the exit code.
+pub fn branch_case(case: &std::path::Path, out: &std::path::Path, set: &str) -> i32 {
+    if let Err(e) = crate::branch_case::parse_change(set) {
+        eprintln!("Error: {e}");
+        return EXIT_INVALID_INVOCATION;
+    }
+    match crate::branch_case::branch_case(case, out, set) {
+        Ok(report) => {
+            let name = out
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned()) // path-ok: the folder name only
+                .unwrap_or_default();
+            tracing::info!(
+                "branch-case: {} linked, {} copied",
+                report.copy.linked_files,
+                report.copy.copied_files
+            );
+            println!("{}", report.summary(&name));
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            tracing::error!("branch-case: {e}");
             eprintln!("Error: {e}");
             EXIT_OPERATIONAL_FAILURE
         }

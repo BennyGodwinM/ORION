@@ -28,6 +28,10 @@ fn main() {
             logging::init();
             std::process::exit(cli::export_case(&case, &dest));
         }
+        Some(Command::BranchCase { case, out, set }) => {
+            logging::init();
+            std::process::exit(cli::branch_case(&case, &out, &set));
+        }
         Some(Command::ImportEvidence { package, dest }) => {
             logging::init();
             std::process::exit(cli::import_evidence(&package, &dest));
