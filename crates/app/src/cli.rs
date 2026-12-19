@@ -566,6 +566,33 @@ pub enum Command {
         #[arg(long)]
         report: bool,
     },
+    /// ADV-30: write a 1D channel (`simpleFoam`, laminar air) with a Darcy-Forchheimer porous
+    /// zone, or with `--screen-k` a screen of that loss coefficient, into CASE and print the
+    /// analytic pressure drop. After `blockMesh` and `simpleFoam`, the same command with
+    /// `--report` prints the measured drop and its difference. Exit 0 on success, 1 when an input
+    /// is invalid or the run is missing (stderr names the fix).
+    PorousCase {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Darcy coefficient d, 1/m^2.
+        #[arg(long, value_name = "PER_M2", default_value_t = 1.0e6)]
+        darcy: f64,
+        /// Forchheimer coefficient f, 1/m.
+        #[arg(long, value_name = "PER_M", default_value_t = 100.0)]
+        forchheimer: f64,
+        /// Zone length along the flow, m (at least 3 cells of 5 mm).
+        #[arg(long, value_name = "M", default_value_t = 0.2)]
+        zone_length: f64,
+        /// Model a screen of this loss coefficient K instead (d 0, f K / zone length).
+        #[arg(long, value_name = "K")]
+        screen_k: Option<f64>,
+        /// Velocity through the channel, m/s.
+        #[arg(long, value_name = "M_S", default_value_t = 1.0)]
+        velocity: f64,
+        /// Read the solved case's probes and print the measured drop.
+        #[arg(long)]
+        report: bool,
+    },
     /// ADV-35: the scalar flow into and out of a solved pipe case with a passive scalar
     /// (`orion pipe-case --tracer-core`): both flows and their balance error in percent. Exit 0
     /// when it can be read, 1 when the case has no solved scalar (stderr names the next step).
@@ -1366,6 +1393,61 @@ pub fn pulse_case(
                 spec.reflection_arrival_s(),
                 spec.end_time_s()
             );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-30: `orion porous-case` — see `Command::PorousCase`.
+pub fn porous_case(
+    case: &std::path::Path,
+    darcy: f64,
+    forchheimer: f64,
+    zone_length_m: f64,
+    screen_k: Option<f64>,
+    velocity_m_s: f64,
+    report: bool,
+) -> i32 {
+    use case_writer::porous::{
+        measured_drop_pa, write_porous_channel, PorousChannelSpec, PorousZone,
+    };
+    let base = PorousChannelSpec::default();
+    let zone = match screen_k {
+        Some(k) => PorousZone::screen("porousZone", k, zone_length_m),
+        None => PorousZone::isotropic("porousZone", darcy, forchheimer),
+    };
+    let spec = PorousChannelSpec {
+        zone_start_m: 0.5 - 0.5 * zone_length_m,
+        zone_length_m,
+        velocity_m_s,
+        zone,
+        ..base
+    };
+    let expected = spec.expected_drop_pa();
+    if report {
+        return match measured_drop_pa(case, &spec) {
+            Ok(m) => {
+                println!(
+                    "porous-case: measured {m:.4} Pa, Darcy-Forchheimer {expected:.4} Pa, {:+.3} percent",
+                    (m - expected) / expected * 100.0
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_porous_channel(case, &spec) {
+        Ok(()) => {
+            println!("porous-case: Darcy-Forchheimer pressure drop {expected:.4} Pa");
             EXIT_SUCCESS
         }
         Err(problems) => {
@@ -3008,6 +3090,29 @@ mod tests {
         );
         assert_eq!(
             pulse_case(&dir, "non-reflecting", -1.0, false),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-30: `orion porous-case` writes the case, refuses a 1-cell zone and reports a missing
+    /// run as 1.
+    #[test]
+    fn test_adv_30_porous_case_command() {
+        let dir = std::env::temp_dir().join(format!("orion-porous-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(
+            porous_case(&dir, 1e6, 100.0, 0.2, None, 1.0, false),
+            EXIT_SUCCESS
+        );
+        assert!(dir.join("system/fvOptions").exists());
+        assert_eq!(
+            porous_case(&dir, 1e6, 100.0, 0.2, None, 1.0, true),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        let thin = dir.join("thin");
+        assert_eq!(
+            porous_case(&thin, 0.0, 0.0, 0.005, Some(2.0), 3.0, false),
             EXIT_OPERATIONAL_FAILURE
         );
         std::fs::remove_dir_all(&dir).ok();

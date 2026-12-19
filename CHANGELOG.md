@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-30 (Passing, command line only): porous media and screens as Darcy-Forchheimer
+  `explicitPorositySource` fvOptions (`case_writer::porous`; a screen is a thin zone with
+  `f = K / t`), `orion porous-case [--darcy --forchheimer --zone-length --screen-k --velocity
+  --report]`. Real v2406 `simpleFoam` channel: a porous zone is 0.39 percent and a 3-cell screen
+  2.3 percent below the analytic drop (limit 5); a 1-cell zone is 36 percent low, so zones under 3
+  cells are refused. `docs/porous-media.md`.
 - ADV-09 (Passing, command line only): compressible inlets and outlets
   (`case_writer::compressible_bc`: supersonic and subsonic total-pressure inlets; supersonic,
   fixed-pressure and non-reflecting outlets, the last `waveTransmissive` on p, U and T) and a 1D
