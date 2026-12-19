@@ -3992,6 +3992,7 @@ name = "run-control"
 version = "0.1.0"
 dependencies = [
  "case-writer",
+ "meshing",
  "post-processing",
  "project-store",
  "serde",
