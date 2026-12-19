@@ -14,6 +14,24 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   export with one per component, imports with one wall patch per body, named as the file names
   it (made a valid, unique OpenFOAM word). The `orion-step` report lists the bodies in triangle
   order (`bodies`).
+- UIX-14 (In progress): no sentence in the app's text has more than 25 words. A new scan
+  (`app/tests/sentence_length.rs`) reads every shipped string in every crate, plus the help files,
+  and lists each prose sentence over 25 words. It found 47; each was split into shorter sentences
+  with the same meaning. The scan skips dictionaries and code. It also skips the export-control
+  statements, which must be quoted exactly. Two messages also showed long runs of spaces in the
+  middle of a sentence (a missing line continuation); both are fixed. The technical writer's
+  review is still to do.
+- UIX-28 (Passing): the command palette now runs every menu-bar command. Added are File > New
+  Project… (Ctrl+N, now in the File menu too), ORION Help, Minimize Window and Close Window. A test
+  reads the real menu bar and checks that a search for each item's label shows its command in the
+  first 3 results in under 100 ms. Cut, Copy, Paste and Select All are left out on purpose: they act
+  on the focused text field, and the palette takes focus. A second test checks that the palette
+  opens in under 100 ms.
+- REL-02 (Passing): autosave now writes its recovery copies into a separate `recovery` folder
+  beside the project file, never beside or over the saved project. Copies left beside the project
+  file by older versions are still found for recovery and removed on a clean open. Tests change a
+  recovery file by hand to make it bad, then check that the saved project stays byte-identical
+  and opens, both in the store and through a crash and relaunch of the app.
 - GEO-02: STEP import (AP203, AP214, AP242) through OpenCASCADE 7.8.1. The Geometry Workspace
   reads `.step`/`.stp` files with a user-set "STEP tolerance" (default 0.1 mm), converts the
   file's own length unit to the project's, and reports the schema, CAD face count, solids and the

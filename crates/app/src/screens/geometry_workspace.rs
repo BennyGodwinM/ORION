@@ -1022,8 +1022,8 @@ impl GeometryWorkspace {
             }
             None => {
                 self.frame_note = Some(format!(
-                    "{name} states no axes: check that x points downstream, y along the span \
-                     and z up (use Transform if not), or put a design-point file next to it."
+                    "{name} states no axes. Check that x points downstream, y along the span and z \
+                     up (use Transform if not), or put a design-point file next to it."
                 ));
                 declared_unit
             }

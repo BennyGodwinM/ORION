@@ -26,8 +26,8 @@ pub const EXPORT_LABEL: &str = "Export ice shape";
 pub const NO_ICE_PATCH_TEXT: &str = "Enter the wall patch the ice grows on (the name from the \
     mesh's boundary file) before writing the droplet files or exporting the ice shape.";
 pub const INTRO_TEXT: &str = "Droplets are tracked through the solved flow of the case folder. \
-    Set the icing condition, the flow and the release window, then write the droplet files into \
-    a copy of the solved case and run the solver there.";
+    Set the icing condition, the flow and the release window. Then write the droplet files into a \
+    copy of the solved case and run the solver there.";
 
 const ENVELOPES: [IcingEnvelope; 4] = [
     IcingEnvelope::AppendixCContinuousMaximum,
@@ -495,8 +495,8 @@ impl DropletForm {
             if ui
                 .button(EXPORT_LABEL)
                 .on_hover_text(
-                    "After the solver has run in the case folder, grow the rime ice shape from \
-                     the droplet hits and write it as CSV, STL and JSON",
+                    "After the solver has run in the case folder, grow the rime ice shape from the \
+                     droplet hits. Write it as CSV, STL and JSON",
                 )
                 .clicked()
             {

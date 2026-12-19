@@ -16,9 +16,9 @@ pub const HEADING: &str = "Pipe flow";
 pub const WRITE_LABEL: &str = "Write pipe case";
 pub const BALANCE_LABEL: &str = "Read flow balance";
 pub const CHOOSE_LABEL: &str = "Choose case folder…";
-pub const INTRO_TEXT: &str = "Set up a pipe or a 90 degree bend at a stated flow, write the \
-    case into a new folder, run blockMesh and simpleFoam there, then read the flow balance and \
-    the pressure loss of the solved case.";
+pub const INTRO_TEXT: &str = "Set up a pipe or a 90 degree bend at a stated flow and write the \
+    case into a new folder. Run blockMesh and simpleFoam there, then read the flow balance and the \
+    pressure loss of the solved case.";
 pub const NO_TARGET_TEXT: &str = "Choose the folder for the pipe case (a new or empty folder), \
     then press Write pipe case.";
 pub const SAME_CASE_TEXT: &str = "That is the project's own case. Writing a pipe case there would \

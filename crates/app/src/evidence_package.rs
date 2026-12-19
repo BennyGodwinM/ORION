@@ -213,7 +213,7 @@ pub fn export_package(
         &inputs.marking.mark_text(
             "ORION evidence package. Read manifest.json for the SHA-256 of every file.\n\
              case/ holds the case: copy it to a Linux or WSL folder with OpenFOAM loaded and run \
-             ./Allrun, or import the package with `orion import-evidence <package> <folder>`, \
+             ./Allrun. Or import the package with `orion import-evidence <package> <folder>`, \
              which checks every hash first.\n\n\
              Files and their formats (all open, documented formats):\n\
              - manifest.json: JSON, the run, the ORION version, and the path, size and SHA-256 of \

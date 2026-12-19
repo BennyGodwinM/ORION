@@ -335,15 +335,15 @@ impl PipeSpec {
         if self.length_m < self.entrance_length_m() {
             out.push(format!(
                 "The pipe is shorter than the {:.1} m the flow needs to develop from a uniform \
-                 inlet, so the pressure drop of the case includes the entrance and is higher \
-                 than the Moody chart value.",
+                 inlet. The pressure drop of the case includes the entrance, so it is higher than \
+                 the Moody chart value.",
                 self.entrance_length_m()
             ));
         }
         if let Some(y) = self.first_cell_y_plus().filter(|y| *y < 30.0) {
             out.push(format!(
                 "The first cell of the wall mesh sits at y+ {y:.0}, below the 30 the wall \
-                 functions need, so the friction factor of the case is unreliable. Use a larger \
+                 functions need. The friction factor of the case is unreliable. Use a larger \
                  diameter or a higher Reynolds number (above about 30000)."
             ));
         }

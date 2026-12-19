@@ -42,6 +42,8 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 /// Desktop conventions: File > Open Project… and its standard Windows shortcut.
+/// BAS-05/UIX-28: File > New Project… (Ctrl+N), the first File item.
+const NEW_PROJECT_MENU_TEXT: &str = "New Project…";
 const OPEN_PROJECT_MENU_TEXT: &str = "Open Project…";
 const OPEN_PROJECT_ACCELERATOR: (Modifiers, Code) = (Modifiers::CONTROL, Code::KeyO);
 
@@ -85,6 +87,7 @@ struct NativeMenu {
     menu: std::mem::ManuallyDrop<Menu>,
     about_id: muda::MenuId,
     help_id: muda::MenuId,
+    new_project_id: muda::MenuId,
     open_project_id: muda::MenuId,
     save_id: muda::MenuId,
     save_as_id: muda::MenuId,
@@ -111,7 +114,8 @@ impl NativeMenu {
     /// one shows none). The key presses are read from egui's input, not from the menu.
     fn set_accelerators(&self, keymap: &crate::keymap::Keymap) {
         use crate::command_palette::CommandId as C;
-        let pairs: [(&muda::MenuId, C); 6] = [
+        let pairs: [(&muda::MenuId, C); 7] = [
+            (&self.new_project_id, C::NewProject),
             (&self.open_project_id, C::OpenProject),
             (&self.save_id, C::Save),
             (&self.save_as_id, C::SaveAs),
@@ -245,6 +249,12 @@ fn build_native_menu_unlocked() -> NativeMenu {
     let menu = Menu::new();
 
     let file_menu = Submenu::new("File", true);
+    let new_project_item = MenuItem::new(
+        NEW_PROJECT_MENU_TEXT,
+        true,
+        Some(Accelerator::new(Some(Modifiers::CONTROL), Code::KeyN)),
+    );
+    let _ = file_menu.append(&new_project_item);
     let (modifiers, code) = OPEN_PROJECT_ACCELERATOR;
     let open_project_item = MenuItem::new(
         OPEN_PROJECT_MENU_TEXT,
@@ -336,6 +346,7 @@ fn build_native_menu_unlocked() -> NativeMenu {
         menu: std::mem::ManuallyDrop::new(menu),
         about_id: about_item.id().clone(),
         help_id: help_item.id().clone(),
+        new_project_id: new_project_item.id().clone(),
         open_project_id: open_project_item.id().clone(),
         save_id: save_item.id().clone(),
         save_as_id: save_as_item.id().clone(),
@@ -2499,9 +2510,11 @@ impl OrionApp {
         tracing::error!("snapshots could not be kept: {error}");
         self.project_banner = Some(ErrorBanner::new(
             format!(
-                "The change history was written, but a snapshot of the case could not be kept                  ({error}), so the newest change cannot be rolled back to or suppressed."
+                "The change history was written, but a snapshot of the case could not be kept \
+                    ({error}). The newest change cannot be rolled back to or suppressed."
             ),
-            "Check the project folder is writable and the disk is not full; later changes keep              their snapshots once it is.",
+            "Check the project folder is writable and the disk is not full; later changes keep \
+             their snapshots once it is.",
             "Dismiss",
         ));
     }
@@ -2631,8 +2644,8 @@ impl OrionApp {
                         }
                     ),
                     format!(
-                        "They are kept beside the project and added to the history as soon as it \
-                         can be written, or when the project is next opened.{unreadable_note}"
+                        "They are kept beside the project. They are added to the history as soon \
+                         as it can be written, or when the project is next opened.{unreadable_note}"
                     ),
                     "Dismiss",
                 ));
@@ -3107,8 +3120,8 @@ impl OrionApp {
                     self.marker_from_earlier_session = true;
                     ErrorBanner::new(
                         format!(
-                        "This project was saved while its change history could not be written, \
-                         and the edits the history is missing could not be added to it now ({e})."
+                        "This project was saved while its change history could not be written. The \
+                         edits the history is missing could not be added to it now ({e})."
                     ),
                         "Make the project folder writable and reopen the project; the list of \
                      missing edits is kept next to the project until then.",
@@ -3396,21 +3409,22 @@ impl OrionApp {
         Ok(())
     }
 
-    /// REL-02: removes the open project's recovery segments (both generations); a failure is
+    /// REL-02: removes the open project's recovery segments (both generations, in the recovery
+    /// folder and at the legacy place beside the project file); a failure is
     /// only logged — a stale segment is older than the next one written.
     fn remove_recovery_segments(&mut self, dir: &Path, name: &str) {
-        use project_store::autosave::{segment_path, Generation};
         // A segment still queued on the writer would otherwise land after the removal.
         self.writer.flush();
         let _ = self.writer.drain_reports();
-        for generation in [Generation::A, Generation::B] {
-            let path = segment_path(dir, name, generation);
+        for path in project_store::autosave::all_segment_paths(dir, name) {
             if let Err(e) = std::fs::remove_file(&path) {
                 if e.kind() != std::io::ErrorKind::NotFound {
                     tracing::warn!("an old recovery copy could not be removed: {e}");
                 }
             }
         }
+        // The recovery folder goes once no project in this folder has a segment in it.
+        let _ = std::fs::remove_dir(dir.join(project_store::autosave::RECOVERY_FOLDER));
         self.autosaved_fingerprint = None;
     }
 
@@ -4371,9 +4385,10 @@ const ABOUT_OPENFOAM_NOTICE: [&str; 4] = [
 
 /// GEO-02: the STEP reader (`orion-step.exe`) links OpenCASCADE; its licence lets a user relink
 /// that helper with a changed OpenCASCADE, which a separate executable makes possible.
-const ABOUT_OPENCASCADE_NOTICE: &str = "STEP files are read by orion-step, a separate program \
-     that uses Open CASCADE Technology 7.8.1, licensed under the GNU Lesser General Public \
-     License, version 2.1, with the Open CASCADE exception (LGPL-2.1).";
+const ABOUT_OPENCASCADE_NOTICE: &str =
+    "STEP files are read by orion-step, a separate program that \
+     uses Open CASCADE Technology 7.8.1. Open CASCADE Technology is licensed under the GNU Lesser \
+     General Public License, version 2.1, with the Open CASCADE exception (LGPL-2.1).";
 
 /// TOR-01-x9cOO3y: the single page heading shown in the central panel for a given workflow-bar
 /// tab — the window title (below) contains this same text, and exactly one `ui.heading` call
@@ -8145,7 +8160,9 @@ impl OrionApp {
             {
                 tracing::warn!("shortcuts.txt could not be written ({e})");
                 self.shortcuts.notice = Some(
-                    "The shortcuts apply now, but shortcuts.txt could not be written, so they                      will be lost when ORION closes. Check that the ORION app-data folder is                      writable, then Save again."
+                    "The shortcuts apply now, but shortcuts.txt could not be written, so they \
+                     will be lost when ORION closes. Check that the ORION app-data folder is \
+                     writable, then Save again."
                         .to_string(),
                 );
             }
@@ -8518,7 +8535,7 @@ impl OrionApp {
             C::ExportCase => self.export_case_command(),
             C::ExportReport => self.export_report_command(),
             C::Settings => self.openfoam.open_screen(None),
-            C::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            C::Quit | C::CloseWindow => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             C::GoToTab(tab) => self.run_tree_command(TreeCommand::OpenTab(tab)),
             C::AddRefinementBox => self.run_tree_command(TreeCommand::AddRefinementBox),
             C::RepairOpenEdges => self.run_tree_command(TreeCommand::RepairGeometry),
@@ -8537,6 +8554,8 @@ impl OrionApp {
             C::Layouts => self.layouts_window.open(),
             C::CompactToolbar => self.compact_toolbar = !self.compact_toolbar,
             C::About => self.show_about = true,
+            C::Help => self.help_window.open(),
+            C::Minimize => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
             C::NewProject => self.new_project_command(),
             C::ImportGeometry => {
                 self.active_tab = 0;
@@ -8637,6 +8656,8 @@ impl OrionApp {
             self.help_window.open();
         } else if *id == self.native_menu.about_id {
             self.show_about = true;
+        } else if *id == self.native_menu.new_project_id && !modal_open {
+            self.new_project_command();
         } else if *id == self.native_menu.open_project_id && !modal_open {
             self.open_existing_project();
         } else if *id == self.native_menu.save_id && !modal_open {

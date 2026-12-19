@@ -1,25 +1,25 @@
 # Getting started
 module: Overview
 keywords: workflow, steps, tabs, first run, pitzDaily, begin, new project
-ORION takes a case from geometry to a result you can check in six steps, one tab each: Geometry, Mesh, Case Setup, Run & Monitor, Post-Processing, and History & Trust. The workflow bar at the top shows the state of every step in words: not started, in progress, or done.
+ORION takes a case from geometry to a result you can check in six steps. Each step has a tab: Geometry, Mesh, Case Setup, Run & Monitor, Post-Processing, and History & Trust. The workflow bar at the top shows the state of every step in words: not started, in progress, or done.
 
-Start with File > New Project, then import a surface on the Geometry tab. Each tab tells you what it needs before the next step can start, and says so in text next to the control that is waiting for it.
+Start with File > New Project, then import a surface on the Geometry tab. Each tab tells you what it needs before the next step can start. It says so in text next to the control that is waiting for it.
 
 Ctrl+1 to Ctrl+6 open the six tabs. Ctrl+Shift+P opens the command palette, where every menu command can be found by typing part of its name. F1 opens this help.
 
 # Importing geometry
 module: Geometry
 keywords: stl, import, units, binary, ascii, surface, geometry
-On the Geometry tab, choose Import Geometry and pick an ASCII or binary STL file. ORION asks for the unit the file was written in (metres, millimetres, inches and so on) and keeps the project's length unit separate, so a wrong unit is shown in the size of the part and can be corrected before you mesh.
+On the Geometry tab, choose Import Geometry and pick an ASCII or binary STL file. ORION asks for the unit the file was written in (metres, millimetres, inches and so on). It keeps the project's length unit separate. A wrong unit then shows in the size of the part, and you can correct it before you mesh.
 
 After the import ORION lists the parts it found, with their size and triangle count. Use Transform to move, rotate or scale the surface, and Pick to select faces, edges and patches in the 3D view.
 
 # Repairing and wrapping a surface
 module: Geometry
 keywords: watertight, repair, wrap, open edge, holes, gaps, leak
-The mesher needs a closed (watertight) surface. ORION counts open-edge loops after an import and shows the number. Repair closes small holes and removes duplicate faces. Wrap Surface builds a new closed surface around parts that overlap or leave gaps, at a resolution you set: a finer wrap keeps more detail but takes longer.
+The mesher needs a closed (watertight) surface. ORION counts open-edge loops after an import and shows the number. Repair closes small holes and removes duplicate faces. Wrap Surface builds a new closed surface around parts that overlap or leave gaps, at a resolution you set. A finer wrap keeps more detail but takes longer.
 
-If the count is not zero, the Mesh tab warns you before a mesh is started, because a leak lets the background mesh fill the inside of the body.
+If the count is not zero, the Mesh tab warns you before a mesh is started. A leak lets the background mesh fill the inside of the body.
 
 # Naming patches
 module: Geometry
@@ -69,7 +69,7 @@ An optional divergence guard stops a run that blows up and keeps the last good t
 # Looking at results
 module: Post-Processing
 keywords: results, colour map, cut plane, slice, iso-surface, streamlines, field, pressure, velocity, vtk
-Post-Processing loads the written times and shows any scalar or vector field the solver wrote on the surface or on a cut plane. A time slider steps through the times, the colour range can be automatic, fixed or follow the latest time, and the colour bar names the variable and its unit. Click a point, face or cell for a query panel with its coordinates and field values.
+Post-Processing loads the written times and shows any scalar or vector field the solver wrote on the surface or on a cut plane. A time slider steps through the times. The colour range can be automatic, fixed or follow the latest time, and the colour bar names the variable and its unit. Click a point, face or cell for a query panel with its coordinates and field values.
 
 Cut planes, vectors, contour lines, iso-surfaces and streamlines are shown in the 3D view. Results export to VTK for ParaView, a per-cell CSV, and a PNG of the 3D view.
 
@@ -88,12 +88,12 @@ Results can be plotted, sorted and exported, and measured data from a wind tunne
 # Mesh convergence and GCI
 module: Trust
 keywords: gci, grid convergence, mesh convergence, richardson, uncertainty, refinement ratio, error bar
-A mesh-convergence study runs the same case on three or more meshes and computes the Grid Convergence Index for each quantity, with a pass or fail verdict. ORION first checks that the cell counts match the refinement ratio to within 5 percent. The plot shows each quantity against cell size with GCI error bars and the extrapolated value.
+A mesh-convergence study runs the same case on three or more meshes. It computes the Grid Convergence Index for each quantity, with a pass or fail verdict. ORION first checks that the cell counts match the refinement ratio to within 5 percent. The plot shows each quantity against cell size with GCI error bars and the extrapolated value.
 
 # Change history, undo and rollback
 module: History
 keywords: undo, redo, history, rollback, suppress, replay, snapshot, journal, change
-Every edit is logged with the field, the old value, the new value and the time. Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z) step through the history, any change can be rolled back to, and a change can be suppressed and replayed. Each run is linked to the exact inputs that made it, and those inputs can be rebuilt from the saved snapshots.
+Every edit is logged with the field, the old value, the new value and the time. Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z) step through the history. Any change can be rolled back to, and a change can be suppressed and replayed. Each run is linked to the exact inputs that made it, and those inputs can be rebuilt from the saved snapshots.
 
 # Credibility record
 module: Trust
@@ -108,9 +108,9 @@ Save is explicit: an unsaved marker shows, and the status bar says when changes 
 # Settings, themes and shortcuts
 module: Settings
 keywords: settings, theme, dark, light, shortcut, keyboard, openfoam, wsl2, distribution, palette
-Settings > OpenFOAM chooses the WSL2 distribution and the OpenFOAM version. Settings > General holds the default unit for new projects, the theme (dark, light or follow the system), the autosave interval, the notification sound and the compact toolbar. All settings lists every setting and can be edited as a text file. Keyboard shortcuts can be rebound, and a theme file changes any colour. The command palette (Ctrl+Shift+P) runs any command by name.
+Settings > OpenFOAM chooses the WSL2 distribution and the OpenFOAM version. Settings > General holds the default unit for new projects and the theme (dark, light or follow the system). It also holds the autosave interval, the notification sound and the compact toolbar. All settings lists every setting and can be edited as a text file. Keyboard shortcuts can be rebound, and a theme file changes any colour. The command palette (Ctrl+Shift+P) runs any command by name.
 
 # Running without the window
 module: Headless
 keywords: headless, command line, cli, script, sweep, export, orion check, automation
-ORION also runs from the command line with no window, for scripted sweeps and exports. Run orion --help for the list of commands. Results go to standard output in a form scripts can read, messages go to standard error, and the exit code is 0 for success, 1 for a failed run and 2 for a wrong command.
+ORION also runs from the command line with no window, for scripted sweeps and exports. Run orion --help for the list of commands. Results go to standard output in a form scripts can read, and messages go to standard error. The exit code is 0 for success, 1 for a failed run and 2 for a wrong command.

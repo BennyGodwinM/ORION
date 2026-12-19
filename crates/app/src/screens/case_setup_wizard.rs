@@ -81,9 +81,10 @@ pub const LINEAR_SOLVERS_LABEL: &str = "Linear solvers";
 /// PHY-17: the button that picks the previous case to map from.
 pub const CHOOSE_MAP_SOURCE_LABEL: &str = "Choose previous case…";
 /// PHY-17: what a mapped start does, under the choice.
-pub const MAP_NOTE: &str = "Each run that starts from the beginning first maps the latest \
-    solution of the previous case (the same domain and patches, any mesh) onto this mesh with \
-    mapFields. A resumed run keeps the fields it reached.";
+pub const MAP_NOTE: &str =
+    "Each run that starts from the beginning first maps the latest solution \
+    of the previous case onto this mesh with mapFields. The previous case needs the same domain \
+    and patches, on any mesh. A resumed run keeps the fields it reached.";
 /// INT-06: the setup file buttons.
 pub const SETUP_EXPORT_LABEL: &str = "Export setup (text)…";
 pub const SETUP_IMPORT_LABEL: &str = "Import setup (text)…";

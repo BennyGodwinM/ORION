@@ -617,7 +617,8 @@ impl FacePass<'_> {
         let inconsistent = || {
             foam_files::FileProblem::new(
                 foam_files::FileErrorKind::Damaged,
-                "the points, faces, owner and neighbour files do not agree (a face names a point that does not exist, or an owner list does not match the faces)",
+                "the points, faces, owner and neighbour files do not agree. A face names a point \
+                 that does not exist, or an owner list does not match the faces",
             )
         };
         for (index, face) in chunk.iter() {
@@ -658,7 +659,8 @@ pub fn load_poly_mesh(case_dir: &Path) -> Result<PolyMesh, PostProcessingError> 
     let damaged_mesh = |_| {
         foam_files::FileProblem::new(
             foam_files::FileErrorKind::Damaged,
-            "the points, faces, owner and neighbour files do not agree (a face names a point that does not exist, or an owner list does not match the faces)",
+            "the points, faces, owner and neighbour files do not agree. A face names a point \
+             that does not exist, or an owner list does not match the faces",
         )
         .for_file(&dir)
     };

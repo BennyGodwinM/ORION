@@ -345,9 +345,9 @@ impl RunQueuePanel {
             }
         });
         ui.weak(
-            "Splits the cells where the velocity changes most in the case on this screen, maps \
-             its latest result onto the finer mesh and queues the new case (beside the original) \
-             to run from that start. The original case is not changed.",
+            "Splits the cells where the velocity changes most in the case on this screen. Maps its \
+             latest result onto the finer mesh and queues the new case (beside the original) to \
+             run from that start. The original case is not changed.",
         );
         if let Some(problem) = &self.refine_problem {
             ui.colored_label(ui.visuals().error_fg_color, problem);
