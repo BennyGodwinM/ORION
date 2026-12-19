@@ -218,7 +218,7 @@ The specification and the reference cases give the limits. Where the specificati
 | MSH-16.1 | Time steps in which the cell count goes above the maximum | equal to 0 of 1,000 | steps | 1,000-step run | \[ \] |
 | MSH-16.2 | Cell count change after the field smooths, with unrefine on | less than 0 (a decrease) | cells | Compare counts | \[ \] |
 | MSH-17.1 | Initial residual of the second run, relative to the final residual of the first | less than 10 | times | Compare residuals | \[ \] |
-| MSH-18.1 | Cell count estimate error | less than 25 | percent | 5 reference geometries | \[ \] |
+| MSH-18.1 | Cell count estimate error | less than 25 | percent | 5 reference geometries | \[x\] |
 
 ### 3.4 Solver-Aware Guidance (MSH-19 to MSH-25)
 
