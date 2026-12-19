@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-29 (Passing, command line only): conjugate heat transfer with a solid region
+  (`case_writer::heated_plate`: a heated plate under still air for `chtMultiRegionSimpleFoam`,
+  coupled interface, heat-flux bottom), `orion heated-plate [--heat-flux --solid-thickness
+  --solid-conductivity --fluid-thickness --report]`. Real v2406: plate surface temperature 0.26
+  percent of the rise (0.05 percent absolute) below the analytic conduction value (limit 3).
+  `docs/conjugate-heat-transfer.md`.
 - ADV-17 (Passing, command line only): atmospheric boundary layer inflow
   (`case_writer::abl`: log-law U, k and epsilon as `atmBoundaryLayerInlet*`, rough ground with
   `atmNutkWallFunction`) and `orion abl-case [--u-ref --z-ref --z0 --displacement]`, a 2D
