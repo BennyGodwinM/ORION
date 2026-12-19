@@ -548,6 +548,24 @@ pub enum Command {
     /// afterwards. Exit 0 when written, 1 when an input is invalid (stderr names each problem and
     /// the fix; nothing is written), 2 for an unknown scheme or limiter name.
     ForwardStepCase(ForwardStepArgs),
+    /// MSH-20: checks the shock zone of a solved compressible blunt-body case (its latest `p`)
+    /// against the recommended cell size (Billig's standoff distance over 10) and prints the
+    /// shock faces, the largest spacing across the shock and, when it is too coarse, the
+    /// warning and the fix. Exit 0 when checked (warning or not), 1 when the case cannot be read
+    /// or an input is invalid, 2 for an unknown body.
+    ShockCheck {
+        /// The solved case folder.
+        case: std::path::PathBuf,
+        /// Freestream Mach number (above 1).
+        #[arg(long)]
+        mach: f64,
+        /// Nose radius of the body, m.
+        #[arg(long, value_name = "M")]
+        nose_radius: f64,
+        /// Body shape: cylinder (2D, or a blunt leading edge) or sphere.
+        #[arg(long, default_value = "cylinder")]
+        body: String,
+    },
     /// ADV-09: write a 1D acoustic pulse case (`rhoCentralFoam`, still air, a 100 Pa pulse
     /// running toward the outlet) into CASE with the outlet condition under test. Run `blockMesh`
     /// and `rhoCentralFoam` in the folder, then `orion pulse-case CASE --report` (same options)
@@ -563,6 +581,33 @@ pub enum Command {
         #[arg(long, value_name = "M", default_value_t = 1.0)]
         relaxation_length: f64,
         /// Read the solved case's probe and print the reflection instead of writing the case.
+        #[arg(long)]
+        report: bool,
+    },
+    /// ADV-30: write a 1D channel (`simpleFoam`, laminar air) with a Darcy-Forchheimer porous
+    /// zone, or with `--screen-k` a screen of that loss coefficient, into CASE and print the
+    /// analytic pressure drop. After `blockMesh` and `simpleFoam`, the same command with
+    /// `--report` prints the measured drop and its difference. Exit 0 on success, 1 when an input
+    /// is invalid or the run is missing (stderr names the fix).
+    PorousCase {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Darcy coefficient d, 1/m^2.
+        #[arg(long, value_name = "PER_M2", default_value_t = 1.0e6)]
+        darcy: f64,
+        /// Forchheimer coefficient f, 1/m.
+        #[arg(long, value_name = "PER_M", default_value_t = 100.0)]
+        forchheimer: f64,
+        /// Zone length along the flow, m (at least 3 cells of 5 mm).
+        #[arg(long, value_name = "M", default_value_t = 0.2)]
+        zone_length: f64,
+        /// Model a screen of this loss coefficient K instead (d 0, f K / zone length).
+        #[arg(long, value_name = "K")]
+        screen_k: Option<f64>,
+        /// Velocity through the channel, m/s.
+        #[arg(long, value_name = "M_S", default_value_t = 1.0)]
+        velocity: f64,
+        /// Read the solved case's probes and print the measured drop.
         #[arg(long)]
         report: bool,
     },
@@ -1377,6 +1422,61 @@ pub fn pulse_case(
     }
 }
 
+/// ADV-30: `orion porous-case` — see `Command::PorousCase`.
+pub fn porous_case(
+    case: &std::path::Path,
+    darcy: f64,
+    forchheimer: f64,
+    zone_length_m: f64,
+    screen_k: Option<f64>,
+    velocity_m_s: f64,
+    report: bool,
+) -> i32 {
+    use case_writer::porous::{
+        measured_drop_pa, write_porous_channel, PorousChannelSpec, PorousZone,
+    };
+    let base = PorousChannelSpec::default();
+    let zone = match screen_k {
+        Some(k) => PorousZone::screen("porousZone", k, zone_length_m),
+        None => PorousZone::isotropic("porousZone", darcy, forchheimer),
+    };
+    let spec = PorousChannelSpec {
+        zone_start_m: 0.5 - 0.5 * zone_length_m,
+        zone_length_m,
+        velocity_m_s,
+        zone,
+        ..base
+    };
+    let expected = spec.expected_drop_pa();
+    if report {
+        return match measured_drop_pa(case, &spec) {
+            Ok(m) => {
+                println!(
+                    "porous-case: measured {m:.4} Pa, Darcy-Forchheimer {expected:.4} Pa, {:+.3} percent",
+                    (m - expected) / expected * 100.0
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_porous_channel(case, &spec) {
+        Ok(()) => {
+            println!("porous-case: Darcy-Forchheimer pressure drop {expected:.4} Pa");
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
 /// ADV-40: `orion venturi-case` — see `Command::VenturiCase`.
 pub fn venturi_case(case: &std::path::Path, spec: &case_writer::venturi::VenturiSpec) -> i32 {
     match case_writer::venturi::write_venturi_case(case, spec) {
@@ -1400,6 +1500,43 @@ pub fn venturi_case(case: &std::path::Path, spec: &case_writer::venturi::Venturi
             for p in problems {
                 eprintln!("Error: {p}");
             }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// MSH-20: `orion shock-check` — see `Command::ShockCheck`.
+pub fn shock_check(case: &std::path::Path, mach: f64, nose_radius: f64, body: &str) -> i32 {
+    use meshing::shock_zone::{check_case, standoff_distance, BluntBody};
+    let body = match body.to_ascii_lowercase().as_str() {
+        "cylinder" => BluntBody::Cylinder,
+        "sphere" => BluntBody::Sphere,
+        other => {
+            eprintln!("Error: unknown body '{other}'. Use --body cylinder or --body sphere.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    match check_case(case, body, mach, nose_radius) {
+        Ok(zone) => {
+            println!(
+                "shock-check: {} standoff {:.5} m, recommended size {:.5} m; {} shock faces, \
+                 {} shock cells, largest spacing across the shock {:.5} m",
+                body.label(),
+                standoff_distance(body, mach, nose_radius),
+                zone.recommended,
+                zone.faces,
+                zone.cells.len(),
+                zone.largest_spacing
+            );
+            match zone.warning() {
+                Some(w) => println!("warning: {w}"),
+                None if zone.faces == 0 => println!("no shock found in p"),
+                None => println!("shock zone OK"),
+            }
+            EXIT_SUCCESS
+        }
+        Err(problem) => {
+            eprintln!("Error: {problem}");
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -2958,6 +3095,25 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// MSH-20: `orion shock-check` exits 2 for an unknown body and 1 for a case it cannot
+    /// read or a Mach number with no shock.
+    #[test]
+    fn test_msh_20_shock_check_exit_codes() {
+        let missing = std::env::temp_dir().join("orion-shock-check-missing-case");
+        assert_eq!(
+            shock_check(&missing, 6.0, 0.1, "cone"),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            shock_check(&missing, 6.0, 0.1, "cylinder"),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            shock_check(&missing, 0.8, 0.1, "sphere"),
+            EXIT_OPERATIONAL_FAILURE
+        );
+    }
+
     /// PHY-08: `orion forward-step-case` writes the case with the gas entered, a bad gas exits
     /// 1 and an unknown limiter exits 2.
     #[test]
@@ -3008,6 +3164,29 @@ mod tests {
         );
         assert_eq!(
             pulse_case(&dir, "non-reflecting", -1.0, false),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-30: `orion porous-case` writes the case, refuses a 1-cell zone and reports a missing
+    /// run as 1.
+    #[test]
+    fn test_adv_30_porous_case_command() {
+        let dir = std::env::temp_dir().join(format!("orion-porous-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(
+            porous_case(&dir, 1e6, 100.0, 0.2, None, 1.0, false),
+            EXIT_SUCCESS
+        );
+        assert!(dir.join("system/fvOptions").exists());
+        assert_eq!(
+            porous_case(&dir, 1e6, 100.0, 0.2, None, 1.0, true),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        let thin = dir.join("thin");
+        assert_eq!(
+            porous_case(&thin, 0.0, 0.0, 0.005, Some(2.0), 3.0, false),
             EXIT_OPERATIONAL_FAILURE
         );
         std::fs::remove_dir_all(&dir).ok();

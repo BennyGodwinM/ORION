@@ -136,6 +136,15 @@ fn main() {
                 write.as_deref(),
             ));
         }
+        Some(Command::ShockCheck {
+            case,
+            mach,
+            nose_radius,
+            body,
+        }) => {
+            logging::init();
+            std::process::exit(cli::shock_check(&case, mach, nose_radius, &body));
+        }
         Some(Command::ForwardStepCase(args)) => {
             logging::init();
             std::process::exit(cli::forward_step_case(&args));
@@ -148,6 +157,26 @@ fn main() {
         }) => {
             logging::init();
             std::process::exit(cli::pulse_case(&case, &outlet, relaxation_length, report));
+        }
+        Some(Command::PorousCase {
+            case,
+            darcy,
+            forchheimer,
+            zone_length,
+            screen_k,
+            velocity,
+            report,
+        }) => {
+            logging::init();
+            std::process::exit(cli::porous_case(
+                &case,
+                darcy,
+                forchheimer,
+                zone_length,
+                screen_k,
+                velocity,
+                report,
+            ));
         }
         Some(Command::VenturiCase {
             case,

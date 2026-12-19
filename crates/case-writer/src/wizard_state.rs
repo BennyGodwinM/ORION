@@ -32,6 +32,17 @@ impl SolverFamily {
         SolverFamily::TransientCompressibleRans,
     ];
 
+    /// UIX-03: whether this family is the one the physics wizard's answers call for, so the
+    /// Case Setup screen offers it (and its controls) only for those answers.
+    pub fn fits(self, choice: crate::physics::PhysicsChoice) -> bool {
+        SolverFamily::for_physics(choice) == Some(self)
+    }
+
+    /// The families that fit `choice`, in list order.
+    pub fn fitting(choice: crate::physics::PhysicsChoice) -> Vec<SolverFamily> {
+        Self::ALL.into_iter().filter(|f| f.fits(choice)).collect()
+    }
+
     pub fn label(&self) -> &'static str {
         match self {
             SolverFamily::SteadyIncompressibleRans => "Steady incompressible RANS (simpleFoam)",
