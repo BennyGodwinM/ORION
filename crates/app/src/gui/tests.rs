@@ -1887,7 +1887,9 @@ fn click_pos(
 }
 
 /// Runs frames at `size` until every text in `wanted` is painted and the layout has stopped
-/// moving (same rects two frames running), returning that frame.
+/// moving (the same texts, each within half a pixel of where it was the frame before: egui's
+/// smooth scroll only approaches its target, so exact equality may never come), returning that
+/// frame.
 fn settled_with(
     ctx: &egui::Context,
     app: &mut OrionApp,
@@ -1895,11 +1897,22 @@ fn settled_with(
     wanted: &[&str],
 ) -> egui::FullOutput {
     let mut previous: Option<Vec<(String, egui::Rect)>> = None;
-    for _ in 0..60 {
+    // Up to 60 quick frames, then up to 5 s more: a result loaded on a background thread can
+    // take longer than 60 frames when the whole suite runs in parallel.
+    for n in 0..560 {
+        if n >= 60 {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
         let output = frame_at(ctx, app, size, vec![]);
         let painted = texts(&output);
         let all_there = wanted.iter().all(|w| painted.iter().any(|(p, _)| p == w));
-        if all_there && previous.as_ref() == Some(&painted) {
+        let still = previous.as_ref().is_some_and(|before| {
+            before.len() == painted.len()
+                && before.iter().zip(&painted).all(|((a, ra), (b, rb))| {
+                    a == b && (ra.min - rb.min).length() < 0.5 && (ra.max - rb.max).length() < 0.5
+                })
+        });
+        if all_there && still {
             return output;
         }
         previous = Some(painted);
@@ -6530,8 +6543,30 @@ fn test_s05_force_breakdown_columns_reachable_at_minimum_window() {
         delta: egui::vec2(0.0, -60.0),
         modifiers: egui::Modifiers::NONE,
     };
+    // The status bar covers the window's bottom strip: text painted there is clipped away and
+    // a click on it hits the bar, so "on screen" ends above it.
+    let status_bar_top = MIN_WINDOW.y - 30.0;
     let on_screen = |rect: egui::Rect| {
-        rect.min.y > 0.0 && rect.max.y < MIN_WINDOW.y - 4.0 && rect.max.x <= MIN_WINDOW.x
+        rect.min.y > 0.0 && rect.max.y < status_bar_top && rect.max.x <= MIN_WINDOW.x
+    };
+    // The wheel's smooth scrolling approaches its target asymptotically, so rects keep
+    // changing in the last sub-pixel: "still" means every text moved less than 0.5 px.
+    let settle = |ctx: &egui::Context, app: &mut OrionApp, wanted: &[&str]| {
+        let mut previous: Vec<(String, egui::Rect)> = Vec::new();
+        for _ in 0..120 {
+            let output = frame_at(ctx, app, MIN_WINDOW, vec![]);
+            let now = texts(&output);
+            let still = now.len() == previous.len()
+                && now
+                    .iter()
+                    .zip(&previous)
+                    .all(|((t, r), (pt, pr))| t == pt && (r.min - pr.min).abs().max_elem() < 0.5);
+            if still && wanted.iter().all(|w| now.iter().any(|(t, _)| t == w)) {
+                return output;
+            }
+            previous = now;
+        }
+        panic!("{wanted:?} never became visible and still");
     };
     let mut opened = false;
     let mut found = None;
@@ -6544,12 +6579,18 @@ fn test_s05_force_breakdown_columns_reachable_at_minimum_window() {
         );
         let all = texts(&output);
         if !opened {
-            if let Some((_, rect)) = all
+            if all
                 .iter()
-                .find(|(t, r)| t == FORCE_BREAKDOWN_TITLE && on_screen(*r))
+                .any(|(t, r)| t == FORCE_BREAKDOWN_TITLE && on_screen(*r))
             {
-                click_pos(&ctx, &mut app, MIN_WINDOW, rect.center());
-                opened = true;
+                // The wheel's smooth scrolling is still moving the page: let it settle, then
+                // click the title where it really is.
+                let settled = settle(&ctx, &mut app, &[FORCE_BREAKDOWN_TITLE]);
+                let rect = rect_of(&settled, FORCE_BREAKDOWN_TITLE);
+                if on_screen(rect) {
+                    click_pos(&ctx, &mut app, MIN_WINDOW, rect.center());
+                    opened = true;
+                }
                 continue;
             }
         } else {
@@ -6558,12 +6599,7 @@ fn test_s05_force_breakdown_columns_reachable_at_minimum_window() {
                 .filter_map(|h| all.iter().find(|(t, _)| t == h).map(|(_, r)| *r))
                 .collect();
             if headers.len() == FORCE_TABLE_HEADERS.len() && headers.iter().all(|r| on_screen(*r)) {
-                found = Some(settled_with(
-                    &ctx,
-                    &mut app,
-                    MIN_WINDOW,
-                    &FORCE_TABLE_HEADERS,
-                ));
+                found = Some(settle(&ctx, &mut app, &FORCE_TABLE_HEADERS));
                 break;
             }
         }
