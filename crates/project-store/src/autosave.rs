@@ -124,6 +124,13 @@ pub fn save_stamped<T: Serialize>(path: &Path, state: &T, saved_at_unix_ns: u64)
     };
     let mut value =
         serde_json::to_value(&doc).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    if let Some(object) = value.as_object_mut() {
+        // VER-18: the format version is part of the checksummed document.
+        object.insert(
+            crate::format_backup::FORMAT_VERSION_KEY.to_string(),
+            serde_json::Value::from(crate::format_backup::CURRENT_FORMAT_VERSION),
+        );
+    }
     let checksum = checksum_of(&value)?;
     if let Some(object) = value.as_object_mut() {
         object.insert(

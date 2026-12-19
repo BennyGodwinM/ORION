@@ -11,6 +11,7 @@
 pub mod atomic_write;
 pub mod autosave;
 pub mod disk_space;
+pub mod format_backup;
 pub mod lock;
 pub mod marking;
 pub mod project_file;
