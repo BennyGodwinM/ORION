@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- REL-02 (Passing): autosave now writes its recovery copies into a separate `recovery` folder
+  beside the project file, never beside or over the saved project. Copies left beside the project
+  file by older versions are still found for recovery and removed on a clean open. Tests change a
+  recovery file by hand to make it bad, then check that the saved project stays byte-identical
+  and opens, both in the store and through a crash and relaunch of the app.
 - GEO-02: STEP import (AP203, AP214, AP242) through OpenCASCADE 7.8.1. The Geometry Workspace
   reads `.step`/`.stp` files with a user-set "STEP tolerance" (default 0.1 mm), converts the
   file's own length unit to the project's, and reports the schema, CAD face count, solids and the
