@@ -1636,11 +1636,14 @@ impl MeshWorkspace {
 
     /// TOR-02-beIdTso: the project's parallel core count, used by both meshing and solving.
     pub fn render_core_count_field(&mut self, ui: &mut egui::Ui) {
-        self.cores.ui(
-            ui,
-            "Parallel core count",
-            egui::Id::new("mesh_core_count_field"),
-        );
+        ui.horizontal(|ui| {
+            self.cores.ui(
+                ui,
+                "Parallel core count",
+                egui::Id::new("mesh_core_count_field"),
+            );
+            crate::option_help::button(ui, "mesh.parallel_cores");
+        });
     }
 
     /// Issue #55: the "Mesh resolution" panel (base cell size, surface levels, zones), in the
@@ -1752,6 +1755,7 @@ impl MeshWorkspace {
                 )
                 .labelled_by(label.id)
                 .changed();
+            crate::option_help::button(ui, "mesh.feature_angle");
             if changed {
                 self.mesh_settings.feature_angle_deg = Some(angle);
             }
@@ -1784,10 +1788,13 @@ impl MeshWorkspace {
                     "snappyHexMesh stage 1: refine the background mesh toward the surface and \
                      remove the cells outside the flow",
                 );
+            crate::option_help::button(ui, "mesh.castellated");
             ui.checkbox(&mut stages.snap, "Snap to surface")
                 .on_hover_text("snappyHexMesh stage 2: move the mesh points onto the surface");
+            crate::option_help::button(ui, "mesh.snap");
             ui.checkbox(&mut stages.add_layers, "Add boundary layers")
                 .on_hover_text("snappyHexMesh stage 3: add thin prism layers on the wall patches");
+            crate::option_help::button(ui, "mesh.add_layers");
         });
         // Snapping and layers act on the castellated mesh: turning castellation off turns them
         // off, and turning either on turns castellation back on.
@@ -1801,11 +1808,14 @@ impl MeshWorkspace {
             ui.weak("Only the blockMesh background mesh is made.");
         }
         // MSH-04: polyDualMesh after meshing, before the quality check.
-        ui.checkbox(&mut self.mesh_settings.polyhedral, POLYHEDRAL_LABEL)
-            .on_hover_text(
-                "Convert the finished mesh to polyhedral cells with polyDualMesh: fewer cells, \
-                 smoother gradients, a longer meshing time",
-            );
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut self.mesh_settings.polyhedral, POLYHEDRAL_LABEL)
+                .on_hover_text(
+                    "Convert the finished mesh to polyhedral cells with polyDualMesh: fewer \
+                     cells, smoother gradients, a longer meshing time",
+                );
+            crate::option_help::button(ui, "mesh.polyhedral");
+        });
         if self.mesh_settings.polyhedral {
             ui.weak(POLYHEDRAL_NOTE);
         }
@@ -1826,21 +1836,27 @@ impl MeshWorkspace {
         ui.label("Boundary layers (every wall patch)");
         egui::Grid::new("layer_settings_grid").show(ui, |ui| {
             let label = ui.label("Layers per wall patch");
-            ui.add(
-                egui::DragValue::new(&mut layers.n_surface_layers)
-                    .range(1..=meshing::case_writer::MAX_SURFACE_LAYERS),
-            )
-            .on_hover_text("How many prism layers to grow on each wall patch")
-            .labelled_by(label.id);
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::DragValue::new(&mut layers.n_surface_layers)
+                        .range(1..=meshing::case_writer::MAX_SURFACE_LAYERS),
+                )
+                .on_hover_text("How many prism layers to grow on each wall patch")
+                .labelled_by(label.id);
+                crate::option_help::button(ui, "mesh.layer_count");
+            });
             ui.end_row();
             let label = ui.label("Expansion ratio");
-            ui.add(
-                egui::DragValue::new(&mut layers.expansion_ratio)
-                    .range(1.0..=meshing::case_writer::MAX_EXPANSION_RATIO)
-                    .speed(0.01),
-            )
-            .on_hover_text("How much thicker each layer is than the one below it (1 = equal)")
-            .labelled_by(label.id);
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::DragValue::new(&mut layers.expansion_ratio)
+                        .range(1.0..=meshing::case_writer::MAX_EXPANSION_RATIO)
+                        .speed(0.01),
+                )
+                .on_hover_text("How much thicker each layer is than the one below it (1 = equal)")
+                .labelled_by(label.id);
+                crate::option_help::button(ui, "mesh.layer_expansion");
+            });
             ui.end_row();
             // MSH-13: an absolute first layer from the y-plus calculator replaces the relative
             // final/minimum thicknesses.
@@ -1848,26 +1864,34 @@ impl MeshWorkspace {
                 return;
             }
             let label = ui.label("Final layer thickness (relative to cell)");
-            ui.add(
-                egui::DragValue::new(&mut layers.final_layer_thickness)
-                    .range(0.01..=1.0)
-                    .speed(0.01),
-            )
-            .on_hover_text("Thickness of the outermost layer as a fraction of the cell next to it")
-            .labelled_by(label.id);
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::DragValue::new(&mut layers.final_layer_thickness)
+                        .range(0.01..=1.0)
+                        .speed(0.01),
+                )
+                .on_hover_text(
+                    "Thickness of the outermost layer as a fraction of the cell next to it",
+                )
+                .labelled_by(label.id);
+                crate::option_help::button(ui, "mesh.layer_final");
+            });
             ui.end_row();
             let label = ui.label("Minimum thickness (relative to cell)");
             let max_min = layers.final_layer_thickness;
-            ui.add(
-                egui::DragValue::new(&mut layers.min_thickness)
-                    .range(0.001..=max_min)
-                    .speed(0.005),
-            )
-            .on_hover_text(
-                "The thinnest a layer may become before the layer is dropped, as a fraction of \
-                 the cell next to it",
-            )
-            .labelled_by(label.id);
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::DragValue::new(&mut layers.min_thickness)
+                        .range(0.001..=max_min)
+                        .speed(0.005),
+                )
+                .on_hover_text(
+                    "The thinnest a layer may become before the layer is dropped, as a \
+                     fraction of the cell next to it",
+                )
+                .labelled_by(label.id);
+                crate::option_help::button(ui, "mesh.layer_min");
+            });
             ui.end_row();
         });
         if let Some(t) = layers.first_layer_thickness_m {
@@ -2202,13 +2226,20 @@ impl MeshWorkspace {
         };
         ui.separator();
         ui.label(egui::RichText::new(ROTOR_HEADING).strong());
-        if ui
-            .checkbox(&mut self.rotor_enabled, ROTOR_SWITCH_LABEL)
-            .on_hover_text(
-                "Mesh a cylindrical zone that spins at a fixed rate (a rotor or propeller disc)",
-            )
-            .changed()
-        {
+        let switched = ui
+            .horizontal(|ui| {
+                let changed = ui
+                    .checkbox(&mut self.rotor_enabled, ROTOR_SWITCH_LABEL)
+                    .on_hover_text(
+                        "Mesh a cylindrical zone that spins at a fixed rate (a rotor or \
+                         propeller disc)",
+                    )
+                    .changed();
+                crate::option_help::button(ui, "mesh.rotor_zone");
+                changed
+            })
+            .inner;
+        if switched {
             self.rotor_error = None;
             self.mesh_settings.rotor_zone = self.rotor_for_save();
         }
@@ -2239,6 +2270,9 @@ impl MeshWorkspace {
                     response.request_focus();
                 }
                 changed |= response.changed();
+                if i == 1 {
+                    crate::option_help::button(ui, "mesh.rotor_fields");
+                }
                 if i == 9 {
                     egui::ComboBox::from_id_source("rotor_rate_unit")
                         .selected_text(self.rotor_fields.unit.label())
@@ -2255,6 +2289,7 @@ impl MeshWorkspace {
                         })
                         .response
                         .on_hover_text("The unit the rotation rate is typed in");
+                    crate::option_help::button(ui, "mesh.rotor_rate");
                 }
                 if let Some((bad, message)) = &self.rotor_error {
                     if *bad == i {

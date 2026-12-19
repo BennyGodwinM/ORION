@@ -20799,3 +20799,5 @@ fn test_pst_11_compare_with_another_run_in_post_processing() {
 mod tooltip_audit;
 // UIX-17: the screen-reader tree has a name on every control.
 mod accessibility_scan;
+// UIX-04: every marked hard option shows its help button.
+mod option_help_audit;
