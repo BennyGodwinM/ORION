@@ -275,8 +275,23 @@ pub fn estimate_cells(
     let domain_volume: f64 = (0..3).map(|a| domain_max[a] - domain_min[a]).product();
     let mut cells = domain_volume / base.powi(3);
     let mut inner = volume_within(0.0);
+    // MSH-18 (found by `real_msh18_estimate` on a NACA 0012 wing, 43 % under the real count):
+    // snappyHexMesh keeps `N_CELLS_BETWEEN_LEVELS` cells of each level between that level and the
+    // next coarser one, so a level's region reaches at least that many of its own cells, plus the
+    // same for every finer level inside it, from the surface — further than the distance asked
+    // for, which for the automatic bands is only two cells. Each band's outer distance is the
+    // larger of the two (and never nearer than the band inside it).
+    let deepest = levels.iter().map(|(_, l)| *l).max().unwrap_or(0);
+    let buffer = |level: u32| {
+        f64::from(crate::case_writer::N_CELLS_BETWEEN_LEVELS)
+            * (level..=deepest)
+                .map(|j| base / f64::from(1u32 << j))
+                .sum::<f64>()
+    };
+    let mut reach = 0.0f64;
     for (distance, level) in levels {
-        let outer = volume_within(*distance);
+        reach = reach.max(distance.max(buffer(*level)));
+        let outer = volume_within(reach);
         cells += (outer - inner).max(0.0) / cell_volume(*level);
         inner = outer;
     }

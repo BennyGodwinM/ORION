@@ -158,6 +158,66 @@ fn main() {
             logging::init();
             std::process::exit(cli::pulse_case(&case, &outlet, relaxation_length, report));
         }
+        Some(Command::PorousCase {
+            case,
+            darcy,
+            forchheimer,
+            zone_length,
+            screen_k,
+            velocity,
+            report,
+        }) => {
+            logging::init();
+            std::process::exit(cli::porous_case(
+                &case,
+                darcy,
+                forchheimer,
+                zone_length,
+                screen_k,
+                velocity,
+                report,
+            ));
+        }
+        Some(Command::AblCase {
+            case,
+            u_ref,
+            z_ref,
+            z0,
+            displacement,
+        }) => {
+            logging::init();
+            std::process::exit(cli::abl_case(
+                &case,
+                case_writer::abl::AblSpec {
+                    u_ref_m_s: u_ref,
+                    z_ref_m: z_ref,
+                    z0_m: z0,
+                    d_m: displacement,
+                    ..case_writer::abl::AblSpec::default()
+                },
+            ));
+        }
+        Some(Command::HeatedPlate {
+            case,
+            heat_flux,
+            solid_thickness,
+            solid_conductivity,
+            fluid_thickness,
+            report,
+        }) => {
+            logging::init();
+            std::process::exit(cli::heated_plate(
+                &case,
+                &case_writer::heated_plate::HeatedPlateSpec {
+                    heat_flux_w_m2: heat_flux,
+                    solid_thickness_m: solid_thickness,
+                    solid_conductivity,
+                    fluid_thickness_m: fluid_thickness,
+                    ..case_writer::heated_plate::HeatedPlateSpec::default()
+                },
+                report,
+            ));
+        }
         Some(Command::VenturiCase {
             case,
             inlet_diameter,

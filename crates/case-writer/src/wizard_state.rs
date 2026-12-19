@@ -8,28 +8,34 @@
 use crate::is_valid_openfoam_word;
 use crate::units::{LengthUnit, Quantity, UnitSystem};
 
-/// The MVP's single solver family. An enum of one — the wireframe's selector lists a second
-/// ("Transient incompressible") as wireframe content only; no TOR requires it to work, so it
-/// isn't offered as a real choice (see this epic's Context in the implementation plan).
+/// PHY-10 / PHY-02: the solver families Case Setup writes a complete case for. The first was the
+/// MVP's only family; the transient and compressible families each write their own case
+/// (`dict_writer::write_case`), runnable unedited by OpenFOAM v2406 (the application named
+/// here) and OpenFOAM 11 (`foamRun -solver <module>`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SolverFamily {
     SteadyIncompressibleRans,
+    /// `pimpleFoam` / OpenFOAM 11 `incompressibleFluid`, marched in time (PIMPLE).
+    TransientIncompressibleRans,
+    /// `rhoSimpleFoam` / OpenFOAM 11 `fluid`, steady, perfect gas.
+    SteadyCompressibleRans,
+    /// `rhoPimpleFoam` / OpenFOAM 11 `fluid`, marched in time, perfect gas.
+    TransientCompressibleRans,
 }
 
 impl SolverFamily {
-    pub const ALL: [SolverFamily; 1] = [SolverFamily::SteadyIncompressibleRans];
+    /// Every family, in the order the selector lists them.
+    pub const ALL: [SolverFamily; 4] = [
+        SolverFamily::SteadyIncompressibleRans,
+        SolverFamily::TransientIncompressibleRans,
+        SolverFamily::SteadyCompressibleRans,
+        SolverFamily::TransientCompressibleRans,
+    ];
 
     /// UIX-03: whether this family is the one the physics wizard's answers call for, so the
     /// Case Setup screen offers it (and its controls) only for those answers.
     pub fn fits(self, choice: crate::physics::PhysicsChoice) -> bool {
-        use crate::physics::{PhysicsType, TimeTreatment, TurbulenceApproach};
-        match self {
-            SolverFamily::SteadyIncompressibleRans => {
-                choice.physics == PhysicsType::Incompressible
-                    && choice.time == TimeTreatment::Steady
-                    && choice.turbulence == TurbulenceApproach::Rans
-            }
-        }
+        SolverFamily::for_physics(choice) == Some(self)
     }
 
     /// The families that fit `choice`, in list order.
@@ -40,7 +46,66 @@ impl SolverFamily {
     pub fn label(&self) -> &'static str {
         match self {
             SolverFamily::SteadyIncompressibleRans => "Steady incompressible RANS (simpleFoam)",
+            SolverFamily::TransientIncompressibleRans => {
+                "Transient incompressible RANS (pimpleFoam)"
+            }
+            SolverFamily::SteadyCompressibleRans => "Steady compressible RANS (rhoSimpleFoam)",
+            SolverFamily::TransientCompressibleRans => {
+                "Transient compressible RANS (rhoPimpleFoam)"
+            }
         }
+    }
+
+    /// Marched in time: `Euler` time derivative, a time step and a Courant limit, no
+    /// relaxation or residual stop.
+    pub fn is_transient(self) -> bool {
+        matches!(
+            self,
+            SolverFamily::TransientIncompressibleRans | SolverFamily::TransientCompressibleRans
+        )
+    }
+
+    /// Solves for density and energy (perfect gas); `p` is the absolute static pressure in Pa,
+    /// not the kinematic pressure.
+    pub fn is_compressible(self) -> bool {
+        matches!(
+            self,
+            SolverFamily::SteadyCompressibleRans | SolverFamily::TransientCompressibleRans
+        )
+    }
+
+    /// The OpenFOAM v2406 application (`controlDict` `application`).
+    pub fn v2406_application(self) -> &'static str {
+        match self {
+            SolverFamily::SteadyIncompressibleRans => "simpleFoam",
+            SolverFamily::TransientIncompressibleRans => "pimpleFoam",
+            SolverFamily::SteadyCompressibleRans => "rhoSimpleFoam",
+            SolverFamily::TransientCompressibleRans => "rhoPimpleFoam",
+        }
+    }
+
+    /// The OpenFOAM 11 `foamRun` solver module (`controlDict` `solver`).
+    pub fn of11_module(self) -> &'static str {
+        if self.is_compressible() {
+            "fluid"
+        } else {
+            "incompressibleFluid"
+        }
+    }
+
+    /// PHY-01: the family a physics-wizard answer maps to, when Case Setup writes it.
+    pub fn for_physics(choice: crate::physics::PhysicsChoice) -> Option<SolverFamily> {
+        use crate::physics::{PhysicsType as P, TimeTreatment as T, TurbulenceApproach as Tu};
+        if choice.turbulence != Tu::Rans {
+            return None;
+        }
+        Some(match (choice.physics, choice.time) {
+            (P::Incompressible, T::Steady) => SolverFamily::SteadyIncompressibleRans,
+            (P::Incompressible, T::Transient) => SolverFamily::TransientIncompressibleRans,
+            (P::Compressible, T::Steady) => SolverFamily::SteadyCompressibleRans,
+            (P::Compressible, T::Transient) => SolverFamily::TransientCompressibleRans,
+            _ => return None,
+        })
     }
 }
 
@@ -184,10 +249,12 @@ impl BoundaryField {
         }
     }
 
-    /// The types this field may use with `family`'s physics (incompressible, kinematic `p`).
+    /// The types this field may use with `family`'s physics. PHY-10: a compressible family's
+    /// `p` is the absolute static pressure, whose total-pressure condition needs the gas's
+    /// ratio of specific heats, so it is not offered there.
     pub fn valid_conditions(self, family: SolverFamily) -> &'static [FieldCondition] {
-        match (family, self) {
-            (SolverFamily::SteadyIncompressibleRans, BoundaryField::Velocity) => &[
+        match self {
+            BoundaryField::Velocity => &[
                 FieldCondition::FixedValue,
                 FieldCondition::ZeroGradient,
                 FieldCondition::NoSlip,
@@ -195,7 +262,12 @@ impl BoundaryField {
                 FieldCondition::PressureInletOutletVelocity,
                 FieldCondition::FreestreamVelocity,
             ],
-            (SolverFamily::SteadyIncompressibleRans, BoundaryField::Pressure) => &[
+            BoundaryField::Pressure if family.is_compressible() => &[
+                FieldCondition::FixedValue,
+                FieldCondition::ZeroGradient,
+                FieldCondition::FreestreamPressure,
+            ],
+            BoundaryField::Pressure => &[
                 FieldCondition::FixedValue,
                 FieldCondition::ZeroGradient,
                 FieldCondition::TotalPressure,
@@ -390,18 +462,18 @@ impl SchemePreset {
         }
     }
 
-    /// `(divergence, gradient, laplacian)` scheme text for `family`.
+    /// `(divergence, gradient, laplacian)` scheme text for `family`. PHY-10: the same three
+    /// presets serve every family; a steady family's convection is written `bounded`.
     pub fn schemes(&self, family: SolverFamily) -> (&'static str, &'static str, &'static str) {
-        match (family, self) {
-            (SolverFamily::SteadyIncompressibleRans, SchemePreset::Robust) => {
-                ("Gauss upwind", "Gauss linear", "Gauss linear corrected")
-            }
-            (SolverFamily::SteadyIncompressibleRans, SchemePreset::Balanced) => (
+        let _ = family;
+        match self {
+            SchemePreset::Robust => ("Gauss upwind", "Gauss linear", "Gauss linear corrected"),
+            SchemePreset::Balanced => (
                 "Gauss linearUpwind grad(U)",
                 "cellLimited Gauss linear 1",
                 "Gauss linear limited corrected 0.5",
             ),
-            (SolverFamily::SteadyIncompressibleRans, SchemePreset::Accurate) => (
+            SchemePreset::Accurate => (
                 "Gauss limitedLinear 1",
                 "Gauss linear",
                 "Gauss linear corrected",
@@ -486,6 +558,14 @@ pub enum FieldId {
     /// PHY-21: the probe points, `(x, y, z)` triples separated by `;`, in the project's length
     /// unit (written in metres).
     ProbeLocations,
+    /// PHY-10: a transient family's end time, time step, Courant limit and write interval.
+    EndTime,
+    TimeStep,
+    MaxCourant,
+    WriteInterval,
+    /// PHY-10: a compressible family's freestream temperature (K) and pressure.
+    FreestreamTemperature,
+    FreestreamPressure,
 }
 
 /// What a `FieldError` is about.
@@ -674,6 +754,14 @@ pub struct WizardState {
         skip_serializing_if = "crate::linear_solvers::LinearSolverPreset::is_standard"
     )]
     pub linear_solvers: crate::linear_solvers::LinearSolverPreset,
+    /// PHY-10: a compressible family's freestream static temperature as typed, K. Not saved
+    /// while empty, so files of incompressible projects are unchanged.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub freestream_temperature_text: String,
+    /// PHY-10: a compressible family's freestream absolute static pressure as typed, in the
+    /// unit system's pressure unit.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub freestream_pressure_text: String,
 }
 
 /// PHY-21: the optional function objects, each off until the user picks it.
@@ -749,6 +837,17 @@ pub struct SolverControls {
     pub relaxation_turbulence_text: String,
     /// PHY-07: use the SIMPLEC (`consistent yes;`) pressure-velocity coupling.
     pub simplec: bool,
+    /// PHY-10: a transient family's end time, s (`controlDict` `endTime`).
+    pub end_time_text: String,
+    /// PHY-10: a transient family's (first) time step, s (`deltaT`).
+    pub time_step_text: String,
+    /// PHY-10: the largest Courant number the adjustable time step allows (`maxCo`).
+    pub max_courant_text: String,
+    /// PHY-10: the simulated time between written results, s (`writeInterval`).
+    pub write_interval_text: String,
+    /// PHY-10: let the solver adjust the time step to keep the Courant number at `maxCo`
+    /// (`adjustTimeStep yes`). Off: every step is `deltaT`.
+    pub adjust_time_step: bool,
 }
 
 impl Default for SolverControls {
@@ -764,9 +863,59 @@ impl Default for SolverControls {
             relaxation_u_text: "0.7".into(),
             relaxation_turbulence_text: "0.7".into(),
             simplec: false,
+            end_time_text: "1".into(),
+            time_step_text: "1e-4".into(),
+            max_courant_text: "1".into(),
+            write_interval_text: "0.01".into(),
+            adjust_time_step: true,
         }
     }
 }
+
+/// PHY-10: a transient family's validated time controls.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TransientSettings {
+    pub end_time_s: f64,
+    pub time_step_s: f64,
+    pub max_courant: f64,
+    pub write_interval_s: f64,
+    pub adjust_time_step: bool,
+}
+
+/// PHY-10: a compressible family's validated freestream state (perfect gas, air).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ThermoInputs {
+    /// Freestream static temperature, K.
+    pub temperature_k: f64,
+    /// Freestream absolute static pressure, Pa.
+    pub pressure_pa: f64,
+}
+
+/// PHY-10: air as a perfect gas with constant properties (the OpenFOAM tutorials' air:
+/// molar mass 28.9 kg/kmol, Cp 1005 J/(kg K), Prandtl number 0.71).
+pub const AIR_MOLAR_MASS: f64 = 28.9;
+pub const AIR_CP: f64 = 1005.0;
+pub const AIR_PRANDTL: f64 = 0.71;
+/// The universal gas constant, J/(kmol K) (OpenFOAM's `RR`).
+pub const UNIVERSAL_GAS_CONSTANT: f64 = 8314.47;
+
+impl ThermoInputs {
+    /// The freestream density of the perfect gas, `p / (R T)`, kg/m^3.
+    pub fn density(&self) -> f64 {
+        self.pressure_pa / (UNIVERSAL_GAS_CONSTANT / AIR_MOLAR_MASS * self.temperature_k)
+    }
+
+    /// The speed of sound, `sqrt(gamma R T)` with `gamma = Cp / (Cp - R)`, m/s.
+    pub fn speed_of_sound(&self) -> f64 {
+        let r = UNIVERSAL_GAS_CONSTANT / AIR_MOLAR_MASS;
+        let gamma = AIR_CP / (AIR_CP - r);
+        (gamma * r * self.temperature_k).sqrt()
+    }
+}
+
+/// PHY-10 declared defaults: the ISA sea-level freestream (288.15 K, 101325 Pa).
+pub const ISA_SEA_LEVEL_TEMPERATURE_TEXT: &str = "288.15";
+pub const ISA_SEA_LEVEL_PRESSURE_TEXT: &str = "101325";
 
 /// PHY-07 / PHY-16: the validated flow direction and steady solver controls.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -811,6 +960,10 @@ pub fn wind_axes(alpha_deg: f64, beta_deg: f64) -> ([f64; 3], [f64; 3], [f64; 3]
 pub const MAX_FLOW_ANGLE_DEG: f64 = 90.0;
 /// The most steady iterations the wizard accepts.
 pub const MAX_ITERATIONS: u64 = 10_000_000;
+
+/// PHY-10: the largest Courant number a transient family accepts. PIMPLE stays stable above 1
+/// with outer correctors, but beyond this the time accuracy is gone.
+pub const MAX_COURANT: f64 = 50.0;
 
 /// TOR-03-hwXMIep: a drag or lift direction shorter than this cannot define a coefficient.
 pub const MIN_DIRECTION_LENGTH: f64 = 1e-9;
@@ -1258,12 +1411,13 @@ impl WizardState {
     }
 
     /// BAS-09: the fields whose unit follows the project's unit system.
-    pub const UNIT_SYSTEM_FIELDS: [(FieldId, Quantity); 5] = [
+    pub const UNIT_SYSTEM_FIELDS: [(FieldId, Quantity); 6] = [
         (FieldId::InletVelocity, Quantity::Velocity),
         (FieldId::TurbulenceLengthScale, Quantity::Length),
         (FieldId::KinematicViscosity, Quantity::KinematicViscosity),
         (FieldId::FreestreamDensity, Quantity::Density),
         (FieldId::ReferencePressure, Quantity::Pressure),
+        (FieldId::FreestreamPressure, Quantity::Pressure),
     ];
 
     /// BAS-09: switches the project's unit system, converting every typed value of
@@ -1300,6 +1454,12 @@ impl WizardState {
             .length_scale_default_text_shown(chord_m)
             .unwrap_or_default();
         self.reference_lengths_in_project_unit = true;
+        // PHY-10: a compressible family starts from the ISA sea-level freestream.
+        if self.family().is_compressible() {
+            self.freestream_temperature_text = ISA_SEA_LEVEL_TEMPERATURE_TEXT.to_string();
+            self.freestream_pressure_text =
+                significant_text(self.unit_system.from_si(Quantity::Pressure, 101_325.0));
+        }
     }
 
     /// Project files written before Epic KkBQccl kept `lRef`/`Aref` in metres. Converts those
@@ -1411,7 +1571,126 @@ impl WizardState {
         errors.extend(self.force_references(unit).err().unwrap_or_default());
         errors.extend(self.function_objects_config(unit).err().unwrap_or_default());
         errors.extend(self.wall_treatment_error());
+        errors.extend(self.thermo_inputs().err().unwrap_or_default());
         errors
+    }
+
+    /// The solver family, or the steady incompressible one for a wizard not started yet.
+    pub fn family(&self) -> SolverFamily {
+        self.solver_family
+            .unwrap_or(SolverFamily::SteadyIncompressibleRans)
+    }
+
+    /// PHY-10: a transient family's validated time controls (`Ok(None)` for a steady family,
+    /// whose time controls are not used and so never block it); every failure is reported.
+    pub fn transient_settings(&self) -> Result<Option<TransientSettings>, Vec<FieldError>> {
+        if !self.family().is_transient() {
+            return Ok(None);
+        }
+        let c = &self.controls;
+        let end = parse_positive(
+            &c.end_time_text,
+            FieldId::EndTime,
+            "End time",
+            "s",
+            "1",
+            None,
+        );
+        let dt = parse_positive(
+            &c.time_step_text,
+            FieldId::TimeStep,
+            "Time step",
+            "s",
+            "1e-4",
+            None,
+        );
+        let co = parse_positive(
+            &c.max_courant_text,
+            FieldId::MaxCourant,
+            "Maximum Courant number",
+            "(no unit)",
+            "1",
+            Some(MAX_COURANT),
+        );
+        let write = parse_positive(
+            &c.write_interval_text,
+            FieldId::WriteInterval,
+            "Write interval",
+            "s",
+            "0.01",
+            None,
+        );
+        match (end, dt, co, write) {
+            (Ok(end), Ok(dt), Ok(co), Ok(write)) => {
+                let mut errors = Vec::new();
+                if dt > end {
+                    errors.push(FieldError::field(
+                        FieldId::TimeStep,
+                        format!(
+                            "Time step ({dt} s) is longer than the end time ({end} s). Enter a \
+                             time step shorter than the end time, e.g. {}.",
+                            default_text(end / 1000.0)
+                        ),
+                    ));
+                }
+                if write > end {
+                    errors.push(FieldError::field(
+                        FieldId::WriteInterval,
+                        format!(
+                            "Write interval ({write} s) is longer than the end time ({end} s), so \
+                             no result would be written. Enter at most {end} s."
+                        ),
+                    ));
+                }
+                if !errors.is_empty() {
+                    return Err(errors);
+                }
+                Ok(Some(TransientSettings {
+                    end_time_s: end,
+                    time_step_s: dt,
+                    max_courant: co,
+                    write_interval_s: write,
+                    adjust_time_step: c.adjust_time_step,
+                }))
+            }
+            (end, dt, co, write) => Err([end.err(), dt.err(), co.err(), write.err()]
+                .into_iter()
+                .flatten()
+                .collect()),
+        }
+    }
+
+    /// PHY-10: a compressible family's validated freestream temperature and pressure (`Ok(None)`
+    /// for an incompressible family); every failure is reported.
+    pub fn thermo_inputs(&self) -> Result<Option<ThermoInputs>, Vec<FieldError>> {
+        if !self.family().is_compressible() {
+            return Ok(None);
+        }
+        let sys = self.unit_system;
+        let t = parse_positive(
+            &self.freestream_temperature_text,
+            FieldId::FreestreamTemperature,
+            "Freestream temperature",
+            "K",
+            ISA_SEA_LEVEL_TEMPERATURE_TEXT,
+            None,
+        );
+        let p = parse_positive(
+            &self.freestream_pressure_text,
+            FieldId::FreestreamPressure,
+            "Freestream pressure",
+            sys.unit(Quantity::Pressure),
+            &example_in(sys, Quantity::Pressure, 101_325.0),
+            None,
+        )
+        .map(|v| sys.to_si(Quantity::Pressure, v));
+        match (t, p) {
+            (Ok(t), Ok(p)) => Ok(Some(ThermoInputs {
+                temperature_k: t,
+                pressure_pa: p,
+            })),
+            (t, p) => Err([t.err(), p.err()].into_iter().flatten().collect()),
+        }
     }
 
     /// PHY-05: standard k-epsilon is a high-Reynolds model, so it cannot resolve the wall.
@@ -1811,6 +2090,7 @@ impl WizardState {
         .into_iter()
         .flatten()
         .chain(self.solver_control_errors())
+        .chain(self.transient_settings().err().unwrap_or_default())
         .chain(self.initial_conditions_error())
         .collect()
     }
@@ -1825,6 +2105,19 @@ impl WizardState {
 
     /// PHY-17: a mapped start needs the previous case to map from.
     pub fn initial_conditions_error(&self) -> Option<FieldError> {
+        // PHY-10: potentialFoam solves for an incompressible (kinematic) pressure, which would
+        // overwrite a compressible case's absolute pressure.
+        if self.family().is_compressible()
+            && self.initial_condition == crate::initial_conditions::InitialCondition::PotentialFlow
+        {
+            return Some(FieldError {
+                location: ErrorLocation::InitialConditions,
+                message: "A potential-flow start is for incompressible cases only: it would \
+                          overwrite the compressible pressure field. Choose a uniform start or \
+                          map from a previous case."
+                    .to_string(),
+            });
+        }
         (self.initial_condition == crate::initial_conditions::InitialCondition::MapFromPrevious
             && self.map_source.is_none())
         .then(|| FieldError {
@@ -1950,6 +2243,25 @@ pub const PHYSICAL_HISTORY_FIELDS: usize = 4;
 pub const SCHEME_HISTORY_FIELDS_START: usize = 13;
 /// Where the PHY-07 / PHY-16 flow-angle and solver-control entries start in `HISTORY_FIELDS`.
 pub const SOLVER_CONTROL_HISTORY_FIELDS_START: usize = 16;
+
+/// PHY-10: the change-history names of a transient family's time controls, recorded only
+/// while the family is transient.
+pub const TRANSIENT_HISTORY_FIELDS: [(FieldId, &str); 4] = [
+    (FieldId::EndTime, "End time (s)"),
+    (FieldId::TimeStep, "Time step (s)"),
+    (FieldId::MaxCourant, "Maximum Courant number"),
+    (FieldId::WriteInterval, "Write interval (s)"),
+];
+
+/// PHY-10: the change-history names of a compressible family's freestream state, recorded
+/// only while the family is compressible.
+pub const THERMO_HISTORY_FIELDS: [(FieldId, &str); 2] = [
+    (FieldId::FreestreamTemperature, "Freestream temperature (K)"),
+    (FieldId::FreestreamPressure, "Freestream pressure"),
+];
+
+/// PHY-10: the change-history name of the adjustable time step choice.
+pub const ADJUST_TIME_STEP_FIELD: &str = "Adjust time step to the Courant limit";
 
 /// PHY-07: the change-history name of the SIMPLEC choice.
 pub const SIMPLEC_FIELD: &str = "SIMPLEC";
@@ -2106,6 +2418,25 @@ impl WizardState {
             }
             .to_string(),
         ));
+        if self.family().is_transient() {
+            for (id, name) in &TRANSIENT_HISTORY_FIELDS {
+                values.push((name.to_string(), self.field_text(*id).to_string()));
+            }
+            values.push((
+                ADJUST_TIME_STEP_FIELD.to_string(),
+                if self.controls.adjust_time_step {
+                    FORCE_MONITORING_ON
+                } else {
+                    FORCE_MONITORING_OFF
+                }
+                .to_string(),
+            ));
+        }
+        if self.family().is_compressible() {
+            for (id, name) in &THERMO_HISTORY_FIELDS {
+                values.push((name.to_string(), self.field_text(*id).to_string()));
+            }
+        }
         for (i, name) in FUNCTION_OBJECT_FIELDS.iter().enumerate() {
             values.push((
                 name.to_string(),
@@ -2140,6 +2471,26 @@ impl WizardState {
     pub fn apply_history_field(&mut self, field: &str, value: &str) -> Result<bool, String> {
         if let Some((id, _)) = HISTORY_FIELDS.iter().find(|(_, name)| *name == field) {
             *self.field_text_mut(*id) = value.to_string();
+            return Ok(true);
+        }
+        if let Some((id, _)) = TRANSIENT_HISTORY_FIELDS
+            .iter()
+            .chain(THERMO_HISTORY_FIELDS.iter())
+            .find(|(_, name)| *name == field)
+        {
+            *self.field_text_mut(*id) = value.to_string();
+            return Ok(true);
+        }
+        if field == ADJUST_TIME_STEP_FIELD {
+            self.controls.adjust_time_step = match value {
+                FORCE_MONITORING_ON => true,
+                FORCE_MONITORING_OFF => false,
+                _ => {
+                    return Err(format!(
+                        "'{value}' is not an adjustable time step choice (expected On or Off)"
+                    ))
+                }
+            };
             return Ok(true);
         }
         if let Some((id, _)) = LEGACY_REFERENCE_FIELDS
@@ -2307,6 +2658,12 @@ impl WizardState {
             FieldId::RelaxationU => &self.controls.relaxation_u_text,
             FieldId::RelaxationTurbulence => &self.controls.relaxation_turbulence_text,
             FieldId::ProbeLocations => &self.function_objects.probe_locations_text,
+            FieldId::EndTime => &self.controls.end_time_text,
+            FieldId::TimeStep => &self.controls.time_step_text,
+            FieldId::MaxCourant => &self.controls.max_courant_text,
+            FieldId::WriteInterval => &self.controls.write_interval_text,
+            FieldId::FreestreamTemperature => &self.freestream_temperature_text,
+            FieldId::FreestreamPressure => &self.freestream_pressure_text,
         }
     }
 
@@ -2339,6 +2696,12 @@ impl WizardState {
             FieldId::RelaxationU => &mut self.controls.relaxation_u_text,
             FieldId::RelaxationTurbulence => &mut self.controls.relaxation_turbulence_text,
             FieldId::ProbeLocations => &mut self.function_objects.probe_locations_text,
+            FieldId::EndTime => &mut self.controls.end_time_text,
+            FieldId::TimeStep => &mut self.controls.time_step_text,
+            FieldId::MaxCourant => &mut self.controls.max_courant_text,
+            FieldId::WriteInterval => &mut self.controls.write_interval_text,
+            FieldId::FreestreamTemperature => &mut self.freestream_temperature_text,
+            FieldId::FreestreamPressure => &mut self.freestream_pressure_text,
         }
     }
 }

@@ -605,3 +605,39 @@ what: What drives the pipe flow: a set flow rate or a set pressure drop.
 does: The other value is the result of the run.
 normal: Flow rate when you know the system's flow; pressure drop to find the flow a pump gives.
 risk: A pressure drop far from the real one gives a Reynolds number in the wrong regime.
+
+[case.end_time] End time
+what: The simulated time a transient run stops at, in seconds.
+does: Sets controlDict endTime; the run marches in time steps until it reaches it.
+normal: Several flow-through times of the domain (domain length / freestream speed), more to average a periodic flow.
+risk: Too short ends before the start-up has washed out; too long spends hours on a settled flow.
+
+[case.time_step] Time step
+what: The first (or, with the adjustable step off, every) time step, in seconds.
+does: Sets controlDict deltaT.
+normal: About cell size / speed in the smallest cells (Courant number near 1); the adjustable step corrects a poor guess.
+risk: Too large with a fixed step makes the run unstable or inaccurate; too small makes it slow.
+
+[case.max_courant] Maximum Courant number
+what: The largest Courant number (speed x time step / cell size) the adjustable time step allows.
+does: Sets controlDict maxCo; the solver resizes each step to stay near it.
+normal: 0.5 to 1 for accurate unsteady flow; up to about 5 with outer correctors for a rough start-up.
+risk: Too high loses time accuracy or diverges; too low makes the run slow. A step can overshoot the limit by a few percent.
+
+[case.write_interval] Write interval
+what: The simulated time between written results, in seconds.
+does: Sets controlDict writeInterval; every write is kept, since the history is the result.
+normal: Enough writes to animate or average the flow, e.g. 20 to 100 over the run.
+risk: Too small fills the disk; too large misses the unsteady behaviour.
+
+[case.freestream_temperature] Freestream temperature
+what: The static temperature of the oncoming air, in kelvin.
+does: Sets the temperature field T, and with the pressure the freestream density and speed of sound.
+normal: 288.15 K at ISA sea level, about 216.65 K in the stratosphere.
+risk: A wrong value changes the density, so the forces, the Mach number and the Reynolds number.
+
+[case.freestream_pressure] Freestream pressure
+what: The absolute static pressure of the oncoming air (not a gauge pressure).
+does: Sets the pressure field p of a compressible case and the reference pressure the forces subtract.
+normal: 101325 Pa at ISA sea level, about 26500 Pa at 10 km.
+risk: Entering a gauge pressure (0) gives zero density and the run fails at once.

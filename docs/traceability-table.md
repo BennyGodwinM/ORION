@@ -177,7 +177,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-15 | P1  | 5   | V    | Bow-shock case              | Passing     |
 | MSH-16 | P1  | 5   | S    | 1,000-step cell-limit test  | Passing     |
 | MSH-17 | P2  | 5   | S    | Remesh from previous result | In progress |
-| MSH-18 | P0  | 2   | U    | 5 reference geometries      | In progress |
+| MSH-18 | P0  | 2   | U    | 5 reference geometries      | Passing |
 
 ### 3.4 Solver-Aware Guidance (MSH-19 to MSH-25)
 
@@ -240,7 +240,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-07 | P0  | 2   | G    | motorBike fvSolution                | Passing     |
 | PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Passing     |
 | PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Not started |
-| PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | Not started |
+| PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | In progress |
 | PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Passing     |
 | PHY-12 | P0  | 4   | S    | Accepted recommendation             | Passing     |
 | PHY-13 | P1  | 4   | S    | RANS to LES switch                  | Not started |
@@ -431,7 +431,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-14 | P1  | 8a  | V    | Flat plate transition                  | Not started |
 | ADV-15 | P1  | 8a  | S    | Stalled airfoil                        | Not started |
 | ADV-16 | P2  | 8a  | U    | Moving ground wall                     | Not started |
-| ADV-17 | P1  | 8a  | U    | Log-law profile at 10 heights          | Not started |
+| ADV-17 | P1  | 8a  | U    | Log-law profile at 10 heights          | Passing     |
 | ADV-18 | P0  | 5   | V    | Reference propeller                    | Not started |
 | ADV-19 | P1  | 8a  | V    | Actuator disk                          | Not started |
 | ADV-20 | P1  | 8a  | V    | Wind turbine wake                      | Not started |
@@ -443,8 +443,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-26 | P2  | 8b  | V    | Reference store separation             | Not started |
 | ADV-27 | P1  | 8b  | I    | Exported surface loads                 | Passing     |
 | ADV-28 | P2  | 8b  | V    | Flexible flap                          | Not started |
-| ADV-29 | P1  | 4   | V    | Heated plate                           | Not started |
-| ADV-30 | P1  | 8b  | V    | Porous zone                            | Not started |
+| ADV-29 | P1  | 4   | V    | Heated plate                           | Passing     |
+| ADV-30 | P1  | 8b  | V    | Porous zone                            | Passing     |
 | ADV-31 | P2  | 8b  | V    | Pulsating sphere                       | Not started |
 | ADV-32 | P1  | 8b  | V    | Cylinder collection efficiency         | Passing |
 | ADV-33 | P1  | 8b  | V    | Particle in uniform flow               | Passing |
