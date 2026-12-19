@@ -21105,3 +21105,5 @@ mod icon_label_audit;
 // UIX-03: Case Setup shows only the chosen solver family's controls.
 mod family_audit;
 mod shortcut_audit;
+// REL-04: frame times while a 500 MB project autosaves (ignored; run in release).
+mod autosave_load;
