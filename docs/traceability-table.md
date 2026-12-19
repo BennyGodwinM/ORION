@@ -431,7 +431,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-14 | P1  | 8a  | V    | Flat plate transition                  | Not started |
 | ADV-15 | P1  | 8a  | S    | Stalled airfoil                        | Not started |
 | ADV-16 | P2  | 8a  | U    | Moving ground wall                     | Not started |
-| ADV-17 | P1  | 8a  | U    | Log-law profile at 10 heights          | Not started |
+| ADV-17 | P1  | 8a  | U    | Log-law profile at 10 heights          | Passing     |
 | ADV-18 | P0  | 5   | V    | Reference propeller                    | Not started |
 | ADV-19 | P1  | 8a  | V    | Actuator disk                          | Not started |
 | ADV-20 | P1  | 8a  | V    | Wind turbine wake                      | Not started |

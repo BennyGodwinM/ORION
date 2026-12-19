@@ -611,6 +611,26 @@ pub enum Command {
         #[arg(long)]
         report: bool,
     },
+    /// ADV-17: write a 2D flat-terrain case (`simpleFoam`, k-epsilon, rough ground) with an
+    /// atmospheric boundary layer (log-law) inlet into CASE, and print the friction velocity and
+    /// the log-law speed at 10 heights. Run `blockMesh` and `simpleFoam` in the folder afterwards.
+    /// Exit 0 when written, 1 when an input is invalid (stderr names each problem and the fix).
+    AblCase {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Reference speed, m/s.
+        #[arg(long, value_name = "M_S", default_value_t = 10.0)]
+        u_ref: f64,
+        /// Height of the reference speed, m.
+        #[arg(long, value_name = "M", default_value_t = 20.0)]
+        z_ref: f64,
+        /// Aerodynamic roughness length, m (open grass 0.03, farmland 0.1, suburbs 0.5).
+        #[arg(long, value_name = "M", default_value_t = 0.1)]
+        z0: f64,
+        /// Displacement height, m.
+        #[arg(long, value_name = "M", default_value_t = 0.0)]
+        displacement: f64,
+    },
     /// ADV-35: the scalar flow into and out of a solved pipe case with a passive scalar
     /// (`orion pipe-case --tracer-core`): both flows and their balance error in percent. Exit 0
     /// when it can be read, 1 when the case has no solved scalar (stderr names the next step).
@@ -1466,6 +1486,35 @@ pub fn porous_case(
     match write_porous_channel(case, &spec) {
         Ok(()) => {
             println!("porous-case: Darcy-Forchheimer pressure drop {expected:.4} Pa");
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-17: `orion abl-case` — see `Command::AblCase`.
+pub fn abl_case(case: &std::path::Path, abl: case_writer::abl::AblSpec) -> i32 {
+    use case_writer::abl::{write_abl_case, AblCaseSpec};
+    let spec = AblCaseSpec {
+        abl,
+        ..AblCaseSpec::default()
+    };
+    match write_abl_case(case, &spec) {
+        Ok(()) => {
+            println!(
+                "abl-case: friction velocity {:.4} m/s, k {:.4} m^2/s^2",
+                abl.u_star(),
+                abl.k()
+            );
+            println!("z_m,U_m_s,epsilon_m2_s3");
+            for z in [2.0, 5.0, 10.0, 20.0, 40.0, 70.0, 100.0, 150.0, 250.0, 400.0] {
+                println!("{z},{:.4},{:.5e}", abl.velocity(z), abl.epsilon(z));
+            }
             EXIT_SUCCESS
         }
         Err(problems) => {
@@ -3100,9 +3149,18 @@ mod tests {
     #[test]
     fn test_msh_20_shock_check_exit_codes() {
         let missing = std::env::temp_dir().join("orion-shock-check-missing-case");
-        assert_eq!(shock_check(&missing, 6.0, 0.1, "cone"), EXIT_INVALID_INVOCATION);
-        assert_eq!(shock_check(&missing, 6.0, 0.1, "cylinder"), EXIT_OPERATIONAL_FAILURE);
-        assert_eq!(shock_check(&missing, 0.8, 0.1, "sphere"), EXIT_OPERATIONAL_FAILURE);
+        assert_eq!(
+            shock_check(&missing, 6.0, 0.1, "cone"),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            shock_check(&missing, 6.0, 0.1, "cylinder"),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            shock_check(&missing, 0.8, 0.1, "sphere"),
+            EXIT_OPERATIONAL_FAILURE
+        );
     }
 
     /// PHY-08: `orion forward-step-case` writes the case with the gas entered, a bad gas exits
@@ -3180,6 +3238,24 @@ mod tests {
             porous_case(&thin, 0.0, 0.0, 0.005, Some(2.0), 3.0, false),
             EXIT_OPERATIONAL_FAILURE
         );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-17: `orion abl-case` writes the case and refuses a zero roughness.
+    #[test]
+    fn test_adv_17_abl_case_command() {
+        use case_writer::abl::AblSpec;
+        let dir = std::env::temp_dir().join(format!("orion-abl-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(abl_case(&dir, AblSpec::default()), EXIT_SUCCESS);
+        assert!(dir.join("0/U").exists());
+        let bad = dir.join("bad");
+        let zero = AblSpec {
+            z0_m: 0.0,
+            ..AblSpec::default()
+        };
+        assert_eq!(abl_case(&bad, zero), EXIT_OPERATIONAL_FAILURE);
+        assert!(!bad.exists());
         std::fs::remove_dir_all(&dir).ok();
     }
 
