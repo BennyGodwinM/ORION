@@ -548,6 +548,24 @@ pub enum Command {
     /// afterwards. Exit 0 when written, 1 when an input is invalid (stderr names each problem and
     /// the fix; nothing is written), 2 for an unknown scheme or limiter name.
     ForwardStepCase(ForwardStepArgs),
+    /// MSH-20: checks the shock zone of a solved compressible blunt-body case (its latest `p`)
+    /// against the recommended cell size (Billig's standoff distance over 10) and prints the
+    /// shock faces, the largest spacing across the shock and, when it is too coarse, the
+    /// warning and the fix. Exit 0 when checked (warning or not), 1 when the case cannot be read
+    /// or an input is invalid, 2 for an unknown body.
+    ShockCheck {
+        /// The solved case folder.
+        case: std::path::PathBuf,
+        /// Freestream Mach number (above 1).
+        #[arg(long)]
+        mach: f64,
+        /// Nose radius of the body, m.
+        #[arg(long, value_name = "M")]
+        nose_radius: f64,
+        /// Body shape: cylinder (2D, or a blunt leading edge) or sphere.
+        #[arg(long, default_value = "cylinder")]
+        body: String,
+    },
     /// ADV-09: write a 1D acoustic pulse case (`rhoCentralFoam`, still air, a 100 Pa pulse
     /// running toward the outlet) into CASE with the outlet condition under test. Run `blockMesh`
     /// and `rhoCentralFoam` in the folder, then `orion pulse-case CASE --report` (same options)
@@ -1482,6 +1500,43 @@ pub fn venturi_case(case: &std::path::Path, spec: &case_writer::venturi::Venturi
             for p in problems {
                 eprintln!("Error: {p}");
             }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// MSH-20: `orion shock-check` — see `Command::ShockCheck`.
+pub fn shock_check(case: &std::path::Path, mach: f64, nose_radius: f64, body: &str) -> i32 {
+    use meshing::shock_zone::{check_case, standoff_distance, BluntBody};
+    let body = match body.to_ascii_lowercase().as_str() {
+        "cylinder" => BluntBody::Cylinder,
+        "sphere" => BluntBody::Sphere,
+        other => {
+            eprintln!("Error: unknown body '{other}'. Use --body cylinder or --body sphere.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    match check_case(case, body, mach, nose_radius) {
+        Ok(zone) => {
+            println!(
+                "shock-check: {} standoff {:.5} m, recommended size {:.5} m; {} shock faces, \
+                 {} shock cells, largest spacing across the shock {:.5} m",
+                body.label(),
+                standoff_distance(body, mach, nose_radius),
+                zone.recommended,
+                zone.faces,
+                zone.cells.len(),
+                zone.largest_spacing
+            );
+            match zone.warning() {
+                Some(w) => println!("warning: {w}"),
+                None if zone.faces == 0 => println!("no shock found in p"),
+                None => println!("shock zone OK"),
+            }
+            EXIT_SUCCESS
+        }
+        Err(problem) => {
+            eprintln!("Error: {problem}");
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -3038,6 +3093,16 @@ mod tests {
             EXIT_INVALID_INVOCATION
         );
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// MSH-20: `orion shock-check` exits 2 for an unknown body and 1 for a case it cannot
+    /// read or a Mach number with no shock.
+    #[test]
+    fn test_msh_20_shock_check_exit_codes() {
+        let missing = std::env::temp_dir().join("orion-shock-check-missing-case");
+        assert_eq!(shock_check(&missing, 6.0, 0.1, "cone"), EXIT_INVALID_INVOCATION);
+        assert_eq!(shock_check(&missing, 6.0, 0.1, "cylinder"), EXIT_OPERATIONAL_FAILURE);
+        assert_eq!(shock_check(&missing, 0.8, 0.1, "sphere"), EXIT_OPERATIONAL_FAILURE);
     }
 
     /// PHY-08: `orion forward-step-case` writes the case with the gas entered, a bad gas exits

@@ -184,7 +184,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                  | Status      |
 |--------|-----|-----|------|---------------------------------|-------------|
 | MSH-19 | P0  | 4   | U    | One test per solver family      | Passing     |
-| MSH-20 | P0  | 4   | V    | Mach 6 blunt body               | In progress |
+| MSH-20 | P0  | 4   | V    | Mach 6 blunt body               | Passing     |
 | MSH-21 | P0  | 4   | U    | Wall treatment switch           | Passing     |
 | MSH-22 | P0  | 4   | U    | Integral length scale input     | Passing     |
 | MSH-23 | P1  | 4   | U    | Dam break                       | Passing     |
@@ -367,7 +367,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                                              | Status      |
 |--------|-----|-----|------|-----------------------------------------------------------------------------|-------------|
-| UIX-01 | P0  | 9   | A    | Toolbar and tree icon audit                                                 | In progress |
+| UIX-01 | P0  | 9   | A    | Toolbar and tree icon audit                                                 | Passing     |
 | UIX-02 | P0  | 9   | S    | 10 scripted project conditions                                              | Passing     |
 | UIX-03 | P0  | 4   | S    | UI control audit per family                                                 | Not started |
 | UIX-04 | P0  | 9   | A    | 100 marked hard options                                                     | Passing     |
