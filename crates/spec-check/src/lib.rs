@@ -6,6 +6,7 @@
 //! A development tool (`cargo run -p spec-check`, and `cargo test -p spec-check` in CI); it is
 //! not part of the shipped application.
 
+pub mod dependency_scan;
 pub mod hazard_log;
 pub mod install_size;
 pub mod qualification_kit;

@@ -193,7 +193,14 @@ impl StudyParameters {
                             if h == "Expression" && !advanced {
                                 continue;
                             }
-                            ui.strong(h);
+                            if h == "Lowest" {
+                                ui.horizontal(|ui| {
+                                    ui.strong(h);
+                                    crate::option_help::button(ui, "study.param_range");
+                                });
+                            } else {
+                                ui.strong(h);
+                            }
                         }
                         ui.end_row();
                         for (i, p) in self.set.parameters.iter().enumerate() {
@@ -306,6 +313,7 @@ impl StudyParameters {
                 .response
                 .on_hover_text("What the parameter is: an angle, a speed, a deflection, …")
                 .labelled_by(l.id);
+            crate::option_help::button(ui, "study.param_kind");
 
             let l = ui.label("Parameter value");
             let r = ui
@@ -325,6 +333,7 @@ impl StudyParameters {
                     )
                     .on_hover_text("Work the value out from other parameters, such as 2 * alpha")
                     .labelled_by(l.id);
+                crate::option_help::button(ui, "study.param_expression");
                 submit |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             }
             if ui
@@ -366,7 +375,13 @@ fn render_hinge_row(
     unit: Option<case_writer::units::LengthUnit>,
 ) {
     let unit = unit.unwrap_or(case_writer::units::LengthUnit::Metre);
-    let hinge_label = ui.label(format!("Hinge of {}", p.name));
+    let hinge_label = ui
+        .horizontal(|ui| {
+            let l = ui.label(format!("Hinge of {}", p.name));
+            crate::option_help::button(ui, "study.param_hinge");
+            l
+        })
+        .inner;
     let name = p.name.clone();
     ui.horizontal(|ui| match &mut p.hinge {
         None if patches.is_empty() => {

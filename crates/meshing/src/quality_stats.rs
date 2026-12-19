@@ -2,14 +2,21 @@
 //! non-orthogonality, skewness, aspect ratio and volume ratio, each as a histogram (whose
 //! counts add up to the cell count) and a percentile table.
 //!
-//! Each cell's value is the worst over its faces, measured as OpenFOAM's `checkMesh` does:
-//! - non-orthogonality: the angle between a face's area vector and the line joining the two
-//!   cell centres (owner centre to face centre for a boundary face);
-//! - skewness: the distance from the face centre to where that line crosses the face, over the
-//!   line's length (for a boundary face, over the owner centre's distance to the face plane);
-//! - aspect ratio: `(1/6) Σ|S_f| / V^(2/3)` (1 for a cube);
+//! Each cell's value is computed as OpenFOAM v2406's `checkMesh -writeFields` computes it
+//! (`polyMeshTools::faceOrthogonality`, `primitiveMeshTools::faceSkewness`,
+//! `boundaryFaceSkewness` and `cellClosedness`), so the percentiles equal those of checkMesh's
+//! own per-cell fields (MSH-41.2, checked on a real skewed mesh in `real_mesh_statistics`):
+//! - non-orthogonality: the largest, over the cell's internal faces, angle between the face's
+//!   area vector and the line joining the two cell centres (boundary faces count as 0);
+//! - skewness: the largest, over all the cell's faces, distance from the face centre to where
+//!   the centre-to-centre line crosses the face, over the face's extent in that direction (at
+//!   least 0.2 of the line's length; for a boundary face the line is the owner centre's normal
+//!   to the face and the floor 0.4 of it);
+//! - aspect ratio: the larger of the ratio of the largest to the smallest component sum of the
+//!   face areas over the mesh's geometric directions and, in 3D, `(1/6) Σ(|S_x|+|S_y|+|S_z|) /
+//!   V^(2/3)` (1 for a cube);
 //! - volume ratio: the largest ratio of the volumes on either side of one of its faces (1 for a
-//!   cell with no neighbour).
+//!   cell with no neighbour; checkMesh writes the inverse, min over max).
 
 use crate::poly_topology::PolyTopology;
 
@@ -109,8 +116,37 @@ pub fn size_groups(volumes: &[f64]) -> Vec<SizeGroup> {
     groups
 }
 
-/// Every cell's value of each measure (in `Measure::ALL` order), and every cell's volume.
+/// The mesh's geometric directions, as OpenFOAM's `polyMesh::geometricD`: a direction is out
+/// (`false`) when the faces of the `empty` patches have area in it (a 2D mesh's normal).
+pub fn geometric_directions(
+    topology: &PolyTopology,
+    boundary: &[crate::patch_faces::BoundaryPatch],
+) -> [bool; 3] {
+    let mut sum = [0.0f64; 3];
+    for patch in boundary.iter().filter(|p| p.patch_type == "empty") {
+        for f in patch.start_face..(patch.start_face + patch.n_faces).min(topology.faces.len()) {
+            let (_, s) = topology.face_centre_and_area(f);
+            for a in 0..3 {
+                sum[a] += s[a].abs();
+            }
+        }
+    }
+    let mag = norm(sum);
+    if mag > 0.0 {
+        sum.map(|v| v / mag <= 1e-6)
+    } else {
+        [true; 3]
+    }
+}
+
+/// Every cell's value of each measure (in `Measure::ALL` order), and every cell's volume, for
+/// a 3D mesh.
 pub fn per_cell(topology: &PolyTopology) -> ([Vec<f64>; 4], Vec<f64>) {
+    per_cell_in(topology, [true; 3])
+}
+
+/// `per_cell` for a mesh whose geometric directions are `directions` (`geometric_directions`).
+pub fn per_cell_in(topology: &PolyTopology, directions: [bool; 3]) -> ([Vec<f64>; 4], Vec<f64>) {
     let n_cells = topology.n_cells();
     let n_faces = topology.faces.len();
     // Recomputed in each pass rather than kept: a 10-million-cell mesh has some 30 million
@@ -119,20 +155,19 @@ pub fn per_cell(topology: &PolyTopology) -> ([Vec<f64>; 4], Vec<f64>) {
     // Cell centres and volumes: pyramids from an inside point (the mean of the face centres).
     let mut inside = vec![[0.0f64; 3]; n_cells];
     let mut count = vec![0usize; n_cells];
-    let mut area_sum = vec![0.0f64; n_cells];
+    let mut area_sum = vec![[0.0f64; 3]; n_cells];
     // Each face's cells and the sign of its area vector seen from them (out of the owner).
     let sides = |f: usize| {
         std::iter::once((topology.owner[f], 1.0))
             .chain(topology.neighbour.get(f).map(|&n| (n, -1.0)))
     };
     for (f, (c, s)) in faces().enumerate() {
-        let mag = norm(s);
         for (cell, _) in sides(f) {
             for a in 0..3 {
                 inside[cell][a] += c[a];
+                area_sum[cell][a] += s[a].abs();
             }
             count[cell] += 1;
-            area_sum[cell] += mag;
         }
     }
     for (p, n) in inside.iter_mut().zip(&count) {
@@ -165,42 +200,79 @@ pub fn per_cell(topology: &PolyTopology) -> ([Vec<f64>; 4], Vec<f64>) {
     let mut ratio = vec![1.0f64; n_cells];
     for (f, (fc, s)) in faces().enumerate() {
         let o = topology.owner[f];
-        let (angle, skewness) = match topology.neighbour.get(f) {
+        let points = &topology.faces[f];
+        // `primitiveMeshTools::faceSkewness`: the skewness vector over the face's extent in its
+        // direction, at least `floor` times the length of `d`.
+        let skewness_of = |d: [f64; 3], floor: f64| {
+            let cpf = sub(fc, centre[o]);
+            let k = dot(s, cpf) / (dot(s, d) + ROOT_VSMALL);
+            let sv = [0, 1, 2].map(|a| cpf[a] - k * d[a]);
+            let sv_mag = norm(sv);
+            let sv_hat = sv.map(|v| v / (sv_mag + ROOT_VSMALL));
+            let fd = points.iter().fold(floor * norm(d) + ROOT_VSMALL, |fd, &p| {
+                fd.max(dot(sv_hat, sub(topology.points[p], fc)).abs())
+            });
+            sv_mag / fd
+        };
+        match topology.neighbour.get(f) {
             Some(&n) => {
                 let d = sub(centre[n], centre[o]);
-                let d_own = norm(sub(fc, centre[o]));
-                let d_nei = norm(sub(centre[n], fc));
-                let w = d_own / (d_own + d_nei).max(f64::MIN_POSITIVE);
-                let cross = [0, 1, 2].map(|a| centre[o][a] + w * d[a]);
-                let skewness = norm(sub(fc, cross)) / norm(d).max(f64::MIN_POSITIVE);
                 let r = volume[o].max(volume[n]) / volume[o].min(volume[n]).max(f64::MIN_POSITIVE);
                 ratio[o] = ratio[o].max(r);
                 ratio[n] = ratio[n].max(r);
-                (angle_deg(d, s), skewness)
+                let angle = angle_deg(d, s);
+                let skewness = skewness_of(d, 0.2);
+                for cell in [o, n] {
+                    non_orth[cell] = non_orth[cell].max(angle);
+                    skew[cell] = skew[cell].max(skewness);
+                }
             }
             None => {
-                let d = sub(fc, centre[o]);
+                let cpf = sub(fc, centre[o]);
                 let unit = s.map(|v| v / norm(s).max(f64::MIN_POSITIVE));
-                let along = dot(d, unit);
-                let cross = [0, 1, 2].map(|a| centre[o][a] + along * unit[a]);
-                let skewness = norm(sub(fc, cross)) / along.abs().max(f64::MIN_POSITIVE);
-                (angle_deg(d, s), skewness)
+                let d = unit.map(|v| v * dot(unit, cpf));
+                skew[o] = skew[o].max(skewness_of(d, 0.4));
             }
-        };
-        for cell in std::iter::once(o).chain(topology.neighbour.get(f).copied()) {
-            non_orth[cell] = non_orth[cell].max(angle);
-            skew[cell] = skew[cell].max(skewness);
         }
     }
+    let n_dims = directions.iter().filter(|d| **d).count();
     let aspect: Vec<f64> = (0..n_cells)
-        .map(|i| area_sum[i] / 6.0 / volume[i].powf(2.0 / 3.0).max(f64::MIN_POSITIVE))
+        .map(|i| {
+            let used = (0..3).filter(|&a| directions[a]).map(|a| area_sum[i][a]);
+            let (lo, hi) = used.fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+            let mut ratio = if n_dims > 0 {
+                hi / (lo + ROOT_VSMALL)
+            } else {
+                1.0
+            };
+            if n_dims == 3 {
+                let v = volume[i].max(ROOT_VSMALL);
+                let sum: f64 = area_sum[i].iter().sum();
+                ratio = ratio.max(sum / 6.0 / v.powf(2.0 / 3.0));
+            }
+            ratio
+        })
         .collect();
     ([non_orth, skew, aspect, ratio], volume)
 }
 
-/// The full analysis of `topology`.
+/// The full analysis of `topology`, a 3D mesh.
 pub fn analyse(topology: &PolyTopology) -> QualityStats {
-    let (values, volume) = per_cell(topology);
+    analyse_in(topology, [true; 3])
+}
+
+/// The full analysis of the mesh of `case_dir`, in its geometric directions (a 2D mesh's
+/// `empty` direction left out of the aspect ratio, as checkMesh does).
+pub fn analyse_case(topology: &PolyTopology, case_dir: &std::path::Path) -> QualityStats {
+    let directions = crate::patch_faces::read_boundary(case_dir)
+        .map(|b| geometric_directions(topology, &b))
+        .unwrap_or([true; 3]);
+    analyse_in(topology, directions)
+}
+
+/// `analyse` in the geometric directions `directions`.
+pub fn analyse_in(topology: &PolyTopology, directions: [bool; 3]) -> QualityStats {
+    let (values, volume) = per_cell_in(topology, directions);
     let cells = topology.n_cells();
     let measures = Measure::ALL
         .iter()
@@ -259,6 +331,9 @@ pub fn stats_of(measure: Measure, mut values: Vec<f64>) -> MeasureStats {
         mean,
     }
 }
+
+/// OpenFOAM's `ROOTVSMALL` (double precision).
+const ROOT_VSMALL: f64 = 1e-150;
 
 fn angle_deg(d: [f64; 3], s: [f64; 3]) -> f64 {
     let cos = dot(d, s) / (norm(d) * norm(s));
@@ -351,7 +426,9 @@ mod tests {
         assert!((values[3][4] - 2.0).abs() < 1e-9, "{:?}", values[3]);
         assert!((values[3][3] - 2.0).abs() < 1e-9 && (values[3][5] - 2.0).abs() < 1e-9);
         assert!((values[3][0] - 1.0).abs() < 1e-9);
-        let expected_aspect = (2.0 * 1.0 + 4.0 * 2.0) / 6.0 / 2f64.powf(2.0 / 3.0);
+        // checkMesh's aspect ratio: the component sums of |S| are 2 (x), 4 (y), 4 (z), so the
+        // component ratio 4 / 2 = 2 beats the hydraulic one, (2 + 4 + 4) / 6 / 2^(2/3) = 1.05.
+        let expected_aspect = 2.0;
         assert!(
             (values[2][4] - expected_aspect).abs() < 1e-9,
             "{:?}",
