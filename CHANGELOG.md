@@ -10,6 +10,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ORN-C-003 (ORION side): a STEP file with several solids (or shells), such as an OpenVSP
+  export with one per component, imports with one wall patch per body, named as the file names
+  it (made a valid, unique OpenFOAM word). The `orion-step` report lists the bodies in triangle
+  order (`bodies`).
 - GEO-02: STEP import (AP203, AP214, AP242) through OpenCASCADE 7.8.1. The Geometry Workspace
   reads `.step`/`.stp` files with a user-set "STEP tolerance" (default 0.1 mm), converts the
   file's own length unit to the project's, and reports the schema, CAD face count, solids and the
