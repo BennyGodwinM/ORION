@@ -238,13 +238,21 @@ impl PostProcessing {
                 changed = true;
             }
             let mut mode = self.volume.mode;
-            egui::ComboBox::from_label(VOLUME_OPACITY_LABEL)
-                .selected_text(mode.label())
-                .show_ui(ui, |ui| {
-                    for m in OpacityMode::ALL {
-                        crate::widgets::selectable::selectable_value(ui, &mut mode, m, m.label());
-                    }
-                });
+            ui.horizontal(|ui| {
+                egui::ComboBox::from_label(VOLUME_OPACITY_LABEL)
+                    .selected_text(mode.label())
+                    .show_ui(ui, |ui| {
+                        for m in OpacityMode::ALL {
+                            crate::widgets::selectable::selectable_value(
+                                ui,
+                                &mut mode,
+                                m,
+                                m.label(),
+                            );
+                        }
+                    });
+                crate::option_help::button(ui, "post.volume_opacity");
+            });
             // Opacity only changes the picture, not the grid: no `refresh_view` needed.
             self.volume.mode = mode;
             ui.add(
@@ -256,13 +264,21 @@ impl PostProcessing {
                 .text(VOLUME_STRENGTH_LABEL),
             );
             let mut detail = self.volume.detail;
-            egui::ComboBox::from_label(VOLUME_DETAIL_LABEL)
-                .selected_text(detail.label())
-                .show_ui(ui, |ui| {
-                    for d in VolumeDetail::ALL {
-                        crate::widgets::selectable::selectable_value(ui, &mut detail, d, d.label());
-                    }
-                });
+            ui.horizontal(|ui| {
+                egui::ComboBox::from_label(VOLUME_DETAIL_LABEL)
+                    .selected_text(detail.label())
+                    .show_ui(ui, |ui| {
+                        for d in VolumeDetail::ALL {
+                            crate::widgets::selectable::selectable_value(
+                                ui,
+                                &mut detail,
+                                d,
+                                d.label(),
+                            );
+                        }
+                    });
+                crate::option_help::button(ui, "post.volume_detail");
+            });
             if detail != self.volume.detail {
                 self.volume.detail = detail;
                 changed = true;

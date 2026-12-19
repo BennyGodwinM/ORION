@@ -968,6 +968,8 @@ struct OrionApp {
     /// INT-06: the native Save / Open dialogs for a case setup text file.
     setup_file_save_dialog: ReportPathPicker,
     setup_file_open_dialog: ReportPathPicker,
+    /// ORN-C-004: asks for a design-point file to import (a native picker; tests substitute one).
+    design_point_dialog: ReportPathPicker,
     /// PRJ-07: asks where to export the case — given the default folder name, returns the new
     /// folder to create (a native folder picker; tests substitute a scratch folder).
     case_export_dialog: ReportPathPicker,
@@ -1573,6 +1575,13 @@ impl OrionApp {
             }),
             setup_file_save_dialog: Box::new(|name| setup_file_dialog(name, true)),
             setup_file_open_dialog: Box::new(|name| setup_file_dialog(name, false)),
+            design_point_dialog: Box::new(|name| {
+                rfd::FileDialog::new()
+                    .add_filter("Design point (JSON)", &["json"])
+                    .set_file_name(name)
+                    .set_title("Import design point")
+                    .pick_file()
+            }),
             marking: Default::default(),
             versions: Default::default(),
             case_export_dialog: Box::new(export_case_dialog),
@@ -5004,7 +5013,8 @@ impl OrionApp {
                     .mesh
                     .pick_topology()
                     .ok_or_else(|| "no mesh is loaded".to_string());
-                self.mesh_statistics.start(topology);
+                let directions = self.mesh.geometric_directions();
+                self.mesh_statistics.start_in(topology, directions);
             }
             if !outlines.is_empty() {
                 let names: Vec<&str> = outlines.iter().map(|(n, _)| n.as_str()).collect();
@@ -5108,6 +5118,11 @@ impl OrionApp {
                 self.case_setup.import_setup_from(&path);
             }
         }
+        if std::mem::take(&mut self.case_setup.design_point_request) {
+            if let Some(path) = (self.design_point_dialog)("model.design-point.json") {
+                self.case_setup.import_design_point_from(&path);
+            }
+        }
         // PHY-17: Choose previous case… asks for the folder a mapped start maps from.
         if std::mem::take(&mut self.case_setup.map_source_request) {
             if let Some(dir) = (self.map_source_dialog)() {
@@ -5151,11 +5166,14 @@ impl OrionApp {
             crate::screens::study_parameters::PANEL,
             crate::screens::study_matrix::HEADING,
         ) {
-            ui.checkbox(&mut study.set.warm_start, WARM_START_LABEL)
-                .on_hover_text(
-                    "Start each case from the result of the closest finished case: faster, but \
-                     the cases then depend on each other",
-                );
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut study.set.warm_start, WARM_START_LABEL)
+                    .on_hover_text(
+                        "Start each case from the result of the closest finished case: faster, \
+                         but the cases then depend on each other",
+                    );
+                crate::option_help::button(ui, "study.warm_start");
+            });
             if study.set.warm_start {
                 ui.weak(WARM_START_NOTE);
             }
@@ -5616,16 +5634,13 @@ impl OrionApp {
     /// patches are the mesh's own (its boundary file) once it exists, else the ones meshing
     /// will create; a boundary that cannot be read lists no patches.
     pub(crate) fn setup_facts(&self) -> numerical_trust::assumptions::SetupFacts {
-        use case_writer::wizard_state::{SolverFamily, TurbulenceModel, WallTreatment};
+        use case_writer::wizard_state::{TurbulenceModel, WallTreatment};
         let wizard = &self.case_setup.wizard;
         let mut facts = numerical_trust::assumptions::SetupFacts::default();
         if let Some(family) = wizard.solver_family {
-            match family {
-                SolverFamily::SteadyIncompressibleRans => {
-                    facts.steady = Some(true);
-                    facts.compressible = Some(false);
-                }
-            }
+            // PHY-10: what the chosen family assumes.
+            facts.steady = Some(!family.is_transient());
+            facts.compressible = Some(family.is_compressible());
             facts.turbulence_model = Some(
                 match wizard.schemes.turbulence_model {
                     TurbulenceModel::KEpsilon => "k-epsilon",

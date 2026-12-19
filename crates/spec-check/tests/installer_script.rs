@@ -1,0 +1,202 @@
+//! VER-08, INT-20, MIL-15, ARC-01, MIL-14: static checks of the Windows installer definition
+//! (`installer/orion.iss`) and of the workflow that builds it
+//! (`.github/workflows/installer.yml`). The installer itself is built, installed, scanned and
+//! uninstalled by that workflow on a Windows runner; these checks run everywhere.
+
+use std::path::{Path, PathBuf};
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn read(rel: &str) -> String {
+    std::fs::read_to_string(root().join(rel))
+        .unwrap_or_else(|e| panic!("could not read {rel}: {e}"))
+        .replace("\r\n", "\n")
+}
+
+fn iss() -> String {
+    read("installer/orion.iss")
+}
+
+/// The `Key=Value` lines of one `[Section]`, comments dropped.
+fn section(text: &str, name: &str) -> Vec<String> {
+    let header = format!("[{name}]");
+    let mut inside = false;
+    let mut out = Vec::new();
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') && line.ends_with(']') {
+            inside = line.eq_ignore_ascii_case(&header);
+            continue;
+        }
+        if inside && !line.is_empty() && !line.starts_with(';') {
+            out.push(line.to_string());
+        }
+    }
+    out
+}
+
+fn setup_value(key: &str) -> Option<String> {
+    section(&iss(), "Setup").into_iter().find_map(|l| {
+        let (k, v) = l.split_once('=')?;
+        k.trim()
+            .eq_ignore_ascii_case(key)
+            .then(|| v.trim().to_string())
+    })
+}
+
+/// The sentences of the About window's OpenFOAM notice, read from the GUI source so the two can
+/// never drift apart.
+fn about_notice_sentences() -> Vec<String> {
+    let gui = read("crates/app/src/gui.rs");
+    let start = gui
+        .find("const ABOUT_OPENFOAM_NOTICE")
+        .expect("ABOUT_OPENFOAM_NOTICE in gui.rs");
+    let body = &gui[start..start + gui[start..].find("];").unwrap()];
+    // Rust string continuation: a backslash at the end of a line drops the newline and the
+    // next line's leading spaces.
+    let mut joined = String::new();
+    let mut lines = body.lines().peekable();
+    while let Some(line) = lines.next() {
+        if let Some(cut) = line.strip_suffix('\\') {
+            joined.push_str(cut);
+            if let Some(next) = lines.peek_mut() {
+                *next = next.trim_start();
+            }
+        } else {
+            joined.push_str(line);
+            joined.push('\n');
+        }
+    }
+    let after_eq = &joined[joined.find('=').unwrap()..];
+    after_eq
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn test_int_20_installer_shows_the_about_window_openfoam_notice() {
+    assert_eq!(
+        setup_value("InfoBeforeFile").as_deref(),
+        Some("openfoam-notice.txt")
+    );
+    let raw = std::fs::read(root().join("installer/openfoam-notice.txt")).unwrap();
+    assert!(
+        raw.starts_with(&[0xEF, 0xBB, 0xBF]),
+        "Inno Setup reads a text file without a UTF-8 byte-order mark as ANSI, which garbles ®"
+    );
+    let notice = String::from_utf8(raw[3..].to_vec())
+        .unwrap()
+        .replace("\r\n", "\n");
+    let sentences = about_notice_sentences();
+    assert_eq!(sentences.len(), 4, "{sentences:?}");
+    for s in &sentences {
+        assert!(notice.contains(s.as_str()), "installer notice lacks: {s}");
+    }
+    // The notice is also installed next to orion.exe.
+    assert!(section(&iss(), "Files")
+        .iter()
+        .any(|l| l.contains("\"openfoam-notice.txt\"") && l.contains("DestDir: \"{app}\"")));
+}
+
+#[test]
+fn test_mil_15_installer_needs_no_administrator_rights() {
+    assert_eq!(setup_value("PrivilegesRequired").as_deref(), Some("lowest"));
+    // {autopf} is %LOCALAPPDATA%\Programs for a per-user install.
+    assert_eq!(
+        setup_value("DefaultDirName").as_deref(),
+        Some("{autopf}\\ORION")
+    );
+    let text = iss().to_ascii_lowercase();
+    for forbidden in ["admin", "{commonappdata}", "{sys}", "{win}", "hklm"] {
+        let uses = text
+            .lines()
+            .filter(|l| !l.trim_start().starts_with(';'))
+            .any(|l| l.contains(forbidden) && !l.contains("privilegesrequired"));
+        assert!(!uses, "installer/orion.iss uses {forbidden}");
+    }
+}
+
+#[test]
+fn test_ver_08_uninstaller_keeps_user_projects_and_settings() {
+    let text = iss();
+    for s in ["UninstallDelete", "UninstallRun"] {
+        assert!(
+            section(&text, s).is_empty(),
+            "[{s}] could delete user data; the uninstaller must remove only installed files"
+        );
+    }
+    let code = section(&text, "Code").join("\n").to_ascii_lowercase();
+    assert!(!code.contains("deltree") && !code.contains("deletefile"));
+    // Every installed file goes to the program folder, never to a user-data folder.
+    for line in section(&text, "Files") {
+        assert!(line.contains("DestDir: \"{app}\""), "{line}");
+    }
+}
+
+#[test]
+fn test_ver_08_installer_sources_icon_and_version_resolve() {
+    let text = iss();
+    let dir = root().join("installer");
+    let icon = setup_value("SetupIconFile").unwrap();
+    assert!(dir.join(icon.replace('\\', "/")).is_file(), "{icon}");
+    assert_eq!(
+        setup_value("UninstallDisplayIcon").as_deref(),
+        Some("{app}\\orion.exe")
+    );
+    let files = section(&text, "Files");
+    assert!(files
+        .iter()
+        .any(|l| l.starts_with("Source: \"{#SourceExe}\"")));
+    for line in &files {
+        let source = line
+            .strip_prefix("Source: \"")
+            .and_then(|r| r.split('"').next())
+            .unwrap();
+        if source.starts_with("{#") {
+            continue;
+        }
+        assert!(
+            dir.join(source.replace('\\', "/")).is_file(),
+            "installer source {source} does not exist"
+        );
+    }
+    assert!(text.contains("#define SourceExe \"..\\target\\release\\orion.exe\""));
+    // The version is never typed into the script: it comes from the build.
+    assert_eq!(setup_value("AppVersion").as_deref(), Some("{#AppVersion}"));
+    assert!(text.contains("#error Pass /DAppVersion"));
+    // A fixed AppId: upgrades replace the old install instead of adding a second one.
+    let app_id = setup_value("AppId").unwrap();
+    assert_eq!(app_id.len(), 39, "{app_id}");
+    assert!(app_id.starts_with("{{") && app_id.ends_with('}'));
+    assert_eq!(
+        setup_value("OutputBaseFilename").as_deref(),
+        Some("orion-{#AppVersion}-setup")
+    );
+}
+
+#[test]
+fn test_installer_workflow_builds_scans_installs_and_uninstalls() {
+    let wf = read(".github/workflows/installer.yml");
+    for needle in [
+        "runs-on: windows-latest",
+        "cargo build --release",
+        "/DAppVersion=",
+        "installer\\orion.iss",
+        // ARC-01 / ARC-02 on the installed folder.
+        "spec-check -- dependency-scan",
+        "spec-check -- install-size",
+        // VER-08: silent per-user install, run, uninstall, user data kept.
+        "/CURRENTUSER",
+        "unins000.exe",
+        "--version",
+        // MIL-14: the release package holds the software version description.
+        "version-description",
+        "actions/upload-artifact",
+    ] {
+        assert!(wf.contains(needle), "installer.yml lacks {needle}");
+    }
+}

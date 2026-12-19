@@ -52,6 +52,50 @@ pub struct ImportOutcome {
     pub declared_unit: Option<Units>,
     /// GEO-06: non-manifold edges and self-intersecting triangle pairs found on import.
     pub defects: Option<GeometryDefects>,
+    /// ORN-C-002: what the design-point file next to the geometry says about its unit and axes
+    /// (`None`: there is no such file).
+    pub frame: Option<Result<SidecarFrame, String>>,
+}
+
+/// ORN-C-002: the unit and axes a design-point file (`<stem>.design-point.json`) states for the
+/// geometry beside it.
+#[derive(Clone, Debug)]
+pub struct SidecarFrame {
+    pub sidecar_name: String,
+    pub producer: String,
+    pub unit: Units,
+    /// `x ..., y ..., z ...` as the file words it.
+    pub axes_text: String,
+    pub transform: case_writer::design_point::GeometryTransform,
+}
+
+/// ORN-C-002: reads the design-point file next to `path`, if there is one. A file without a
+/// `geometry` block states no frame (`None`).
+pub fn read_sidecar_frame(path: &std::path::Path) -> Option<Result<SidecarFrame, String>> {
+    use case_writer::design_point;
+    let stem = path.file_stem()?.to_string_lossy().into_owned();
+    let name = design_point::sidecar_name(&stem);
+    let text = std::fs::read_to_string(path.with_file_name(&name)).ok()?;
+    let dp = match design_point::parse(&text) {
+        Ok(dp) => dp,
+        Err(e) => {
+            return Some(Err(format!(
+                "{name} next to the geometry was not used: {e}"
+            )))
+        }
+    };
+    let g = dp.geometry?;
+    Some(
+        design_point::geometry_transform(&g)
+            .map(|transform| SidecarFrame {
+                sidecar_name: name.clone(),
+                producer: dp.producer.tool.trim().to_string(),
+                unit: transform.length_unit.into(),
+                axes_text: format!("x {}, y {}, z {}", g.axes.x, g.axes.y, g.axes.z),
+                transform,
+            })
+            .map_err(|e| format!("{name} next to the geometry was not used: {e}")),
+    )
 }
 
 /// GEO-17: what the Repair confirmation says. A repair is one change in the project, so Edit >
@@ -295,6 +339,8 @@ pub struct GeometryWorkspace {
     pub import_unit: Option<Units>,
     /// GEO-04: how the last import's unit was converted, if it was.
     pub import_note: Option<String>,
+    /// ORN-C-002: what the last import found about the geometry's unit and axes.
+    pub frame_note: Option<String>,
     /// GEO-04: the last import's wrong-unit warning (an implausible part size).
     pub size_warning: Option<String>,
     /// The folder the "New Project" dialog creates project files in (the user's Documents
@@ -435,6 +481,7 @@ impl Default for GeometryWorkspace {
             new_project_units: Units::Millimeters,
             import_unit: None,
             import_note: None,
+            frame_note: None,
             size_warning: None,
             project_dir: Self::default_project_dir(),
             project_just_created: false,
@@ -629,12 +676,14 @@ impl GeometryWorkspace {
             let declared_unit = read_head(&path)
                 .as_deref()
                 .and_then(crate::screens::import_units::declared_unit);
+            let frame = read_sidecar_frame(&path);
             // The receiver is gone if the user cancelled; nothing to report then.
             let _ = tx.send(ImportOutcome {
                 file_name,
                 result,
                 declared_unit,
                 defects,
+                frame,
             });
         });
         self.pending_import = Some(rx);
@@ -704,7 +753,13 @@ impl GeometryWorkspace {
                     format_count(mesh.triangles.len()),
                     open_edge_loops_text(loops)
                 );
-                self.apply_import_unit(&mut mesh, outcome.declared_unit);
+                let declared = self.apply_import_frame(
+                    &mut mesh,
+                    outcome.file_name.as_deref(),
+                    &outcome.frame,
+                    outcome.declared_unit,
+                );
+                self.apply_import_unit(&mut mesh, declared);
                 self.watertight_loop_count = loops;
                 self.geometry_defects = outcome.defects;
                 self.imported_mesh = Some(mesh);
@@ -727,6 +782,59 @@ impl GeometryWorkspace {
                     RETRY_LABEL,
                 ));
                 self.state = ScreenState::Error;
+            }
+        }
+    }
+
+    /// ORN-C-002: applies the axes a design-point file next to the geometry states (rotating
+    /// the mesh into ORION's x aft, y right, z up) and returns the unit to read it in: the
+    /// file's, else the one the header declares. With no such file ORION assumes no axes and
+    /// says so, so the user checks the orientation (Benny's decision, 2026-12-19).
+    fn apply_import_frame(
+        &mut self,
+        mesh: &mut TriangleMesh,
+        file_name: Option<&str>,
+        frame: &Option<Result<SidecarFrame, String>>,
+        declared_unit: Option<Units>,
+    ) -> Option<Units> {
+        let name = file_name.unwrap_or("The geometry");
+        self.frame_note = None;
+        match frame {
+            Some(Ok(frame)) => {
+                if !frame.transform.is_identity_rotation() {
+                    let r = frame.transform.rotation;
+                    for v in &mut mesh.vertices {
+                        let p = [v[0] as f64, v[1] as f64, v[2] as f64];
+                        *v = [0, 1, 2]
+                            .map(|i| (r[i][0] * p[0] + r[i][1] * p[1] + r[i][2] * p[2]) as f32);
+                    }
+                }
+                let turned = if frame.transform.is_identity_rotation() {
+                    "matching ORION's axes"
+                } else {
+                    "turned to ORION's x aft, y right, z up"
+                };
+                self.frame_note = Some(format!(
+                    "{name}: {} ({}) states {} and {}, {turned}.",
+                    frame.sidecar_name, frame.producer, frame.unit, frame.axes_text
+                ));
+                tracing::info!("geometry: {}", self.frame_note.as_deref().unwrap_or(""));
+                Some(frame.unit)
+            }
+            Some(Err(e)) => {
+                tracing::warn!("geometry: {e}");
+                self.frame_note = Some(format!(
+                    "{e}. ORION assumed no axes: check that x points downstream, y along the \
+                     span and z up, and fix the file or use Transform."
+                ));
+                declared_unit
+            }
+            None => {
+                self.frame_note = Some(format!(
+                    "{name} states no axes: check that x points downstream, y along the span \
+                     and z up (use Transform if not), or put a design-point file next to it."
+                ));
+                declared_unit
             }
         }
     }
@@ -1202,6 +1310,10 @@ impl GeometryWorkspace {
         ui.label("Geometry tree");
         for line in self.geometry_tree_lines() {
             ui.label(line);
+        }
+        // ORN-C-002: the unit and axes the geometry came with (or that it states none).
+        if let Some(note) = &self.frame_note {
+            ui.label(note);
         }
     }
 
@@ -1777,13 +1889,19 @@ impl GeometryWorkspace {
                 self.wrap_resolution_error = None;
             }
         } else {
-            let label = ui.label("Wrap resolution (mm)");
             let field = ui
-                .add(
-                    egui::TextEdit::singleline(&mut self.wrap_resolution_mm)
-                        .id(wrap_resolution_field_id()),
-                )
-                .labelled_by(label.id);
+                .horizontal(|ui| {
+                    let label = ui.label("Wrap resolution (mm)");
+                    let field = ui
+                        .add(
+                            egui::TextEdit::singleline(&mut self.wrap_resolution_mm)
+                                .id(wrap_resolution_field_id()),
+                        )
+                        .labelled_by(label.id);
+                    crate::option_help::button(ui, "geo.wrap_resolution");
+                    field
+                })
+                .inner;
             if self.wrap_focus_resolution_field {
                 field.request_focus();
                 self.wrap_focus_resolution_field = false;
@@ -2026,6 +2144,9 @@ impl GeometryWorkspace {
                         .response
                         .on_hover_text("Patch type")
                         .labelled_by(label.id);
+                    if index == 0 {
+                        crate::option_help::button(ui, "geo.patch_kind");
+                    }
                 });
             }
         });
@@ -2041,6 +2162,7 @@ impl GeometryWorkspace {
                 let response = ui
                     .add(egui::DragValue::new(&mut self.domain.upstream_chords))
                     .labelled_by(label.id);
+                crate::option_help::button(ui, "geo.upstream");
                 if self.focus_request == Some(S01Field::Upstream) && self.can_take_focus(ui) {
                     response.request_focus();
                     self.focus_request = None;
@@ -2054,6 +2176,7 @@ impl GeometryWorkspace {
                 let response = ui
                     .add(egui::DragValue::new(&mut self.domain.downstream_chords))
                     .labelled_by(label.id);
+                crate::option_help::button(ui, "geo.downstream");
                 if self.focus_request == Some(S01Field::Downstream) && self.can_take_focus(ui) {
                     response.request_focus();
                     self.focus_request = None;
@@ -2079,7 +2202,14 @@ impl GeometryWorkspace {
                 }
                 _ => {}
             }
-            if ui.button("Add Refinement Box").clicked() {
+            let add_box = ui
+                .horizontal(|ui| {
+                    let clicked = ui.button("Add Refinement Box").clicked();
+                    crate::option_help::button(ui, "geo.refinement_box");
+                    clicked
+                })
+                .inner;
+            if add_box {
                 self.add_refinement_box();
             }
             if let Some(problem) = &self.add_box_problem {
@@ -2092,7 +2222,10 @@ impl GeometryWorkspace {
 
         ui.separator();
         view.section(ui, PANEL, "Material point", |ui| {
-            ui.label("Material point (checked before meshing)");
+            ui.horizontal(|ui| {
+                ui.label("Material point (checked before meshing)");
+                crate::option_help::button(ui, "geo.material_point");
+            });
             ui.horizontal(|ui| {
                 // Each field is named for a screen reader (UIX-17), not just "X".
                 for (axis, name) in ["X", "Y", "Z"].into_iter().enumerate() {
@@ -3435,5 +3568,74 @@ endsolid cube
         assert!(screen.transform_panel.parse().is_err());
         assert_eq!(screen.imported_mesh, original);
         assert!(screen.transforms.is_empty());
+    }
+}
+
+/// ORN-C-002: the design-point file beside an STL sets its unit and turns it into ORION's axes;
+/// without one ORION assumes no axes and asks the user to check the orientation.
+#[cfg(test)]
+mod design_point_frame_tests {
+    use super::*;
+
+    const TRI: &str = "solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1000 0 0\n\
+        vertex 0 2000 3000\nendloop\nendfacet\nendsolid t\n";
+
+    fn dir(label: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("orion-{label}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn sidecar_sets_unit_and_rotates_body_axes() {
+        let d = dir("orn-c-002-sidecar");
+        let stl = d.join("model.stl");
+        std::fs::write(&stl, TRI).unwrap();
+        std::fs::write(
+            d.join("model.design-point.json"),
+            r#"{"schema":"orion-design-point/1","producer":{"tool":"AVIDES"},
+               "geometry":{"length_unit":"mm","axes":{"x":"forward","y":"right","z":"down"}}}"#,
+        )
+        .unwrap();
+        let frame = read_sidecar_frame(&stl).unwrap().unwrap();
+        assert_eq!(frame.unit, Units::Millimeters);
+        let mut ws = GeometryWorkspace::default();
+        ws.import_from_path(&stl);
+        let note = ws.frame_note.clone().unwrap();
+        assert_eq!(
+            note,
+            "model.stl: model.design-point.json (AVIDES) states mm and x forward, y right, \
+             z down, turned to ORION's x aft, y right, z up."
+        );
+        let mesh = ws.imported_mesh.as_ref().unwrap();
+        let has = |p: [f32; 3]| mesh.vertices.contains(&p);
+        // Rotated (x and z flip); the scale to the project unit is GEO-04's job.
+        assert!(
+            has([-1000.0, 0.0, 0.0]) && has([0.0, 2000.0, -3000.0]),
+            "{:?}",
+            mesh.vertices
+        );
+    }
+
+    #[test]
+    fn no_sidecar_assumes_no_axes_and_says_so() {
+        let d = dir("orn-c-002-none");
+        let stl = d.join("model.stl");
+        std::fs::write(&stl, TRI).unwrap();
+        assert!(read_sidecar_frame(&stl).is_none());
+        let mut ws = GeometryWorkspace::default();
+        ws.import_from_path(&stl);
+        assert!(ws
+            .frame_note
+            .as_deref()
+            .unwrap()
+            .starts_with("model.stl states no axes"));
+        std::fs::write(d.join("model.design-point.json"), "{}").unwrap();
+        let e = read_sidecar_frame(&stl).unwrap().unwrap_err();
+        assert!(
+            e.starts_with("model.design-point.json next to the geometry was not used"),
+            "{e}"
+        );
     }
 }

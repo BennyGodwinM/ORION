@@ -1072,7 +1072,7 @@ impl RunSession {
         let field_min_max_tail = crate::field_min_max::FieldMinMaxTail::ignoring_existing(case_dir);
         let num_cores = num_cores.max(1);
         let distribution = installation.distribution.as_str();
-        let solver = installation.version.solver_command();
+        let solver = solver_command_for_case(installation, case_dir);
         // Defense in depth (shared with `meshing::runner` via `wsl2_bridge`): a case path
         // carrying shell metacharacters is refused before anything starts.
         let raw = case_dir.to_string_lossy(); // path-ok: a character check; the message names no path
@@ -1334,7 +1334,7 @@ impl RunSession {
             backend,
             distribution: installation.distribution.clone(),
             installation: installation.clone(),
-            solver: installation.version.solver_command(),
+            solver: solver_command_for_case(installation, case_dir),
             case_dir: case_dir.to_path_buf(),
             case_dir_arg,
             num_cores,
@@ -2602,6 +2602,42 @@ impl RunSession {
         log.push_str(&self.log_text);
         self.log_text = log;
     }
+}
+
+/// PHY-10: the solver that runs `case_dir`: the application its `controlDict` names (Case
+/// Setup writes `simpleFoam`, `pimpleFoam`, `rhoSimpleFoam` or `rhoPimpleFoam` by solver
+/// family), as the installation's version runs it. A case with no readable application runs
+/// the steady incompressible solver, as before solver families existed.
+pub fn solver_command_for_case(
+    installation: &OpenFoamInstallation,
+    case_dir: &Path,
+) -> SolverCommand {
+    let application = std::fs::read_to_string(case_dir.join("system/controlDict"))
+        .ok()
+        .and_then(|text| control_dict_application(&text));
+    installation
+        .version
+        .solver_command_for(application.as_deref())
+}
+
+/// The top-level `application <name>;` of a `controlDict`'s text.
+fn control_dict_application(text: &str) -> Option<String> {
+    let mut depth = 0i32;
+    for line in text.lines() {
+        let line = line.split("//").next().unwrap_or("");
+        if depth == 0 {
+            if let Some(rest) = line.trim().strip_prefix("application") {
+                if rest.starts_with(char::is_whitespace) {
+                    let value = rest.trim().trim_end_matches(';').trim();
+                    if !value.is_empty() {
+                        return Some(value.to_string());
+                    }
+                }
+            }
+        }
+        depth += line.matches('{').count() as i32 - line.matches('}').count() as i32;
+    }
+    None
 }
 
 #[cfg(test)]

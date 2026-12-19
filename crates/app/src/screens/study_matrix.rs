@@ -449,6 +449,7 @@ impl StudyMatrixEditor {
                 .response
 .on_hover_text("How the cases are chosen: every combination of factors (full factorial), or a list of cases")
                 .labelled_by(l.id);
+            crate::option_help::button(ui, "study.matrix_kind");
         });
         if let Some(kind) = new_kind {
             self.set_kind(kind);

@@ -7413,6 +7413,82 @@ fn test_pst_12_animation_writes_every_frame_in_time_order() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-12.1 — Given a case with 100 stored times whose names have 2, 3 and 4 digits (10, 20,
+/// ..., 1000, so text order is not time order), When the user exports the animation, Then
+/// exactly 100 frames are written, `frame_00001.png` to `frame_00100.png`, and `frames.csv`
+/// lists them in increasing time: none missing, none out of order.
+#[test]
+fn test_pst_12_1_a_100_frame_animation_has_every_frame_in_time_order() {
+    use crate::screens::post_processing::ANIMATION_EXPORT_LABEL;
+    let (dir, case_dir, mut app, ctx) = s05_app("pst12-100");
+    write_reference_case(&case_dir);
+    for t in (10..1000).step_by(10) {
+        let target = case_dir.join(t.to_string());
+        std::fs::create_dir_all(&target).unwrap();
+        for entry in std::fs::read_dir(case_dir.join("1000")).unwrap().flatten() {
+            std::fs::copy(entry.path(), target.join(entry.file_name())).unwrap();
+        }
+    }
+    open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL]);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[ANIMATION_EXPORT_LABEL]);
+    let out = dir.join("frames");
+    let folder = out.clone();
+    app.animation_dialog = Box::new(move |_| Some(folder.clone()));
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ANIMATION_EXPORT_LABEL);
+    assert!(app.post_processing.animation.is_some());
+    let shot = std::sync::Arc::new(egui::ColorImage::new(
+        [TALL_WINDOW.x as usize, TALL_WINDOW.y as usize],
+        egui::Color32::from_rgb(10, 20, 30),
+    ));
+    for _ in 0..6000 {
+        let _ = frame_at(
+            &ctx,
+            &mut app,
+            TALL_WINDOW,
+            vec![egui::Event::Screenshot {
+                viewport_id: egui::ViewportId::ROOT,
+                image: shot.clone(),
+            }],
+        );
+        if app.post_processing.animation.is_none() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert!(
+        app.post_processing.animation.is_none(),
+        "the animation never ended"
+    );
+    let mut names: Vec<String> = std::fs::read_dir(&out)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".png"))
+        .collect();
+    names.sort();
+    let expected: Vec<String> = (1..=100).map(|n| format!("frame_{n:05}.png")).collect();
+    assert_eq!(names, expected, "100 frames, none missing");
+    let csv = std::fs::read_to_string(out.join("frames.csv")).unwrap();
+    let rows: Vec<(String, String)> = csv
+        .lines()
+        .skip(1)
+        .map(|l| {
+            let mut cols = l.split(',');
+            let frame = cols.next().unwrap().to_string();
+            let time = cols.next().unwrap().to_string();
+            (frame, time)
+        })
+        .collect();
+    assert_eq!(rows.len(), 100, "one row per frame");
+    let want: Vec<String> = (1..=100).map(|n| (n * 10).to_string()).collect();
+    let times: Vec<String> = rows.iter().map(|r| r.1.clone()).collect();
+    assert_eq!(times, want, "frames in increasing time");
+    let frames: Vec<String> = rows.iter().map(|r| r.0.clone()).collect();
+    let numbers: Vec<String> = (1..=100).map(|n| n.to_string()).collect();
+    assert_eq!(frames, numbers, "frame numbers in order");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PST-12: Cancel stops the animation, keeps the frames written and says how many; a case with
 /// one stored time is refused with the next action.
 #[test]
@@ -20842,3 +20918,96 @@ fn test_pst_11_compare_with_another_run_in_post_processing() {
 mod tooltip_audit;
 // UIX-17: the screen-reader tree has a name on every control.
 mod accessibility_scan;
+
+/// ORN-C-002 / ORN-C-004: a design-point file (as AVIDES would write next to its geometry)
+/// fills the reference values and inflow, lists where each value came from, and the change
+/// history keeps that source as each edit's justification.
+#[test]
+fn test_orn_c_004_import_design_point_fills_references_with_sources() {
+    let (dir, name, mut app) = project_with_case_setup("orn-c-004-design-point");
+    app.case_setup.rebaseline_history();
+    let ctx = egui::Context::default();
+    let file = dir.join("model.design-point.json");
+    std::fs::write(
+        &file,
+        r#"{
+          "schema": "orion-design-point/1",
+          "producer": {"tool": "AVIDES", "tool_version": "0.9.0", "project_name": "Light twin"},
+          "geometry": {"file": "model.stl", "length_unit": "m",
+                       "axes": {"x": "aft", "y": "right", "z": "up"}},
+          "reference": {"area_m2": 16.2, "chord_m": 1.5, "span_m": 11.0,
+                        "moment_centre_m": [2.1, 0.0, 0.3]},
+          "flight_condition": {"speed_m_s": 60.0, "density_kg_m3": 1.1, "alpha_deg": 3.0}
+        }"#,
+    )
+    .unwrap();
+    let f = file.clone();
+    app.design_point_dialog = Box::new(move |n| {
+        assert_eq!(n, "model.design-point.json");
+        Some(f.clone())
+    });
+    let label = crate::screens::case_setup_wizard::DESIGN_POINT_IMPORT_LABEL;
+    let output = frames_until_visible(&ctx, &mut app, &[label]);
+    click(&ctx, &mut app, &output, label);
+    frame(&ctx, &mut app, vec![]);
+    let Some(Ok(lines)) = app.case_setup.design_point_note.clone() else {
+        panic!("{:?}", app.case_setup.design_point_note);
+    };
+    assert_eq!(
+        lines[0],
+        "Imported model.design-point.json from AVIDES 0.9.0 (project \"Light twin\"). Review \
+         the setup, then press Solve to write the case."
+    );
+    assert!(lines
+        .iter()
+        .any(|l| l
+            .ends_with("(from AVIDES design point model.design-point.json: reference.area_m2)")));
+    assert!(lines.iter().any(|l| l.contains("Span: 11 m")));
+    let w = &app.case_setup.wizard;
+    assert!(w.force_monitoring);
+    assert_eq!(w.inlet_velocity_text, "60");
+    assert_eq!(w.freestream_density_text, "1.1");
+    assert_eq!(w.controls.angle_of_attack_text, "3");
+    let unit = app
+        .case_setup
+        .length_unit
+        .expect("the test project has a length unit");
+    let area: f64 = w.reference_area_text.parse().unwrap();
+    let m = unit.metres_per_unit();
+    assert!((area * m * m - 16.2).abs() < 1e-9, "{area}");
+    frame(&ctx, &mut app, vec![]);
+    let log = change_history::ChangeLog::load(&dir, name).unwrap();
+    let speed = log
+        .entries()
+        .iter()
+        .find(|e| e.field.as_deref() == Some("Inlet velocity (m/s)"))
+        .expect("the import is in the change history");
+    assert_eq!(
+        speed.justification.as_deref(),
+        Some(
+            "Imported from AVIDES design point model.design-point.json: flight_condition.speed_m_s"
+        )
+    );
+    // A file in another format is refused, naming the file and the fix; nothing changes.
+    std::fs::write(&file, r#"{"schema": "acd-solution/1"}"#).unwrap();
+    // (The longer form now pushes the button below the test window, so call it directly.)
+    app.case_setup.import_design_point_from(&file);
+    let Some(Err(e)) = &app.case_setup.design_point_note else {
+        panic!("{:?}", app.case_setup.design_point_note);
+    };
+    assert!(
+        e.starts_with("Could not import model.design-point.json: "),
+        "{e}"
+    );
+    assert!(
+        e.ends_with("Choose a file in the orion-design-point/1 format."),
+        "{e}"
+    );
+    assert_eq!(app.case_setup.wizard.inlet_velocity_text, "60");
+}
+// UIX-04: every marked hard option shows its help button.
+mod option_help_audit;
+// UIX-01: every icon has its text label in the default setting.
+mod icon_label_audit;
+// UIX-03: Case Setup shows only the chosen solver family's controls.
+mod family_audit;

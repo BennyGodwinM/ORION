@@ -20,6 +20,7 @@ pub mod remesh;
 pub mod resolution_defaults;
 pub mod rotor_zone;
 pub mod runner;
+pub mod shock_zone;
 pub mod suggested_fix;
 pub mod yplus;
 pub mod zone_outline;

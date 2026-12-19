@@ -15,6 +15,7 @@ pub mod known_problems;
 pub mod logging;
 pub mod measured_data;
 pub mod mesh_currency;
+pub mod option_help;
 pub mod option_panel;
 pub mod picking;
 pub mod project;
