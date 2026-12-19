@@ -972,6 +972,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   part, box region), with the selection highlighted on the frame of the click; a "Pick"
   button beside every entity input (material point, refinement boxes, transform pivot and
   mirror plane, refinement zone coordinates, cell set).
+- PHY-33 / PRJ-04 evidence (tests only, no behaviour change): `real_study_phy33` runs one
+  sweep of 5 angles of attack cold and warm through the study and queue code the GUI uses and
+  asserts warm iterations <= 0.7 x cold; `study_prj04` compares the files of a 5-angle study
+  with its base case.
 
 ### Changed
 ### Fixed

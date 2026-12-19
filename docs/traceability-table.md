@@ -117,7 +117,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PRJ-01 | P0  | 1   | S    | Zip, move, open on clean machine         | In progress |
 | PRJ-02 | P0  | 4   | S    | One template per solver family           | In progress |
 | PRJ-03 | P1  | 6   | R    | 2 GB case copy                           | Not started |
-| PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | In progress |
+| PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | Passing     |
 | PRJ-05 | P0  | 3   | I    | Three runs, history vs logs              | Passing     |
 | PRJ-06 | P1  | 8a  | S    | motorBike import                         | Not started |
 | PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | In progress |
@@ -273,7 +273,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-30 | P1  | 6   | S    | 6-angle sweep with rotated inflow        | Passing     |
 | PHY-31 | P0  | 6   | I    | 8 cases, limit of 2, one failing case    | Passing     |
 | PHY-32 | P0  | 6   | S    | 24-case parametric study                 | Passing     |
-| PHY-33 | P1  | 6   | V    | Warm-started sweep                       | In progress |
+| PHY-33 | P1  | 6   | V    | Warm-started sweep                       | Passing     |
 | PHY-34 | P1  | 6   | S    | One added alpha value                    | Passing     |
 
 ### 4.4 Change History and Rollback (PHY-35 to PHY-42)
