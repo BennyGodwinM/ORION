@@ -532,7 +532,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | VER-16 | P0  | 9   | A    | Windows signature check on installer and executables (certificate ordered in Phase 0) | Not started |
 | VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | Not started |
 | VER-18 | P0  | 9   | S    | One project per earlier released version, backup check                                | In progress |
-| VER-19 | P1  | 0   | A    | Two builds on two machines, checksum compare                                          | Not started |
+| VER-19 | P1  | 0   | A    | Two builds on two machines, checksum compare                                          | In progress |
 | VER-20 | P1  | 9   | A    | Release check of example results per solver type and application                      | Not started |
 | VER-21 | P1  | 9   | S    | Release script run on a clean runner from one tag                                     | Not started |
 | VER-22 | P1  | 9   | S    | 24-hour network trace with each of the 3 update sources                               | Not started |
