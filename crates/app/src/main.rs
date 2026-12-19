@@ -162,6 +162,24 @@ fn main() {
                 openfoam.as_deref(),
             ));
         }
+        Some(Command::CompareStudy {
+            case,
+            setup,
+            vary,
+            length_unit,
+            parallel,
+            openfoam,
+        }) => {
+            logging::init();
+            std::process::exit(cli::compare_study(
+                &case,
+                &setup,
+                &vary,
+                &length_unit,
+                parallel,
+                openfoam.as_deref(),
+            ));
+        }
         Some(Command::ShockCheck {
             case,
             mach,

@@ -467,9 +467,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-05 | P0  | 6   | I    | Cylinder in cross flow log                                                                                             | Passing     |
 | NUM-06 | P1  | 6   | V    | Three time steps, ratio 2                                                                                              | Passing     |
 | NUM-07 | P1  | 6   | U    | Synthetic transient of 2 s                                                                                             | Passing     |
-| NUM-08 | P1  | 6   | S    | Three-scheme study                                                                                                     | Not started |
+| NUM-08 | P1  | 6   | S    | Three-scheme study                                                                                                     | Passing     |
 | NUM-09 | P1  | 6   | U    | Reference case with known errors                                                                                       | Passing     |
-| NUM-10 | P1  | 6   | S    | Three-turbulence-model study                                                                                           | Not started |
+| NUM-10 | P1  | 6   | S    | Three-turbulence-model study                                                                                           | Passing     |
 | NUM-11 | P2  | 6   | U    | Linear test function                                                                                                   | Not started |
 | NUM-12 | P0  | 6   | S    | CSV of 100 measured points                                                                                             | Passing     |
 | NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Not started |
