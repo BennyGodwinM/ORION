@@ -15,6 +15,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   Setup step, dialog and run state finds a label beside every icon in the default setting. A fresh
   install starts with labels on, View > Compact toolbar hides them, and the choice survives a
   restart. A source scan keeps icons from being drawn anywhere else (the project tree has none).
+- ADV-09 (Passing, command line only): compressible inlets and outlets
+  (`case_writer::compressible_bc`: supersonic and subsonic total-pressure inlets; supersonic,
+  fixed-pressure and non-reflecting outlets, the last `waveTransmissive` on p, U and T) and a 1D
+  acoustic pulse check (`case_writer::acoustic_pulse`, `orion pulse-case [--outlet --report]`).
+  Real v2406 `rhoCentralFoam`: the non-reflecting outlet reflects 0.10 percent of a 100 Pa pulse
+  (limit 5), a fixed-pressure outlet 102 percent. `docs/compressible-boundaries.md`.
 - UIX-04 (Passing): a help button ("?") beside each of 100 hard options on the Geometry, Mesh,
   Case Setup, Run & Monitor, Post-Processing and Study screens. It opens a short text in four
   parts: what the option is, what it does, normal values, and the risk of a wrong value. The

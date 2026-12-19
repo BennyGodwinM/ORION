@@ -140,6 +140,15 @@ fn main() {
             logging::init();
             std::process::exit(cli::forward_step_case(&args));
         }
+        Some(Command::PulseCase {
+            case,
+            outlet,
+            relaxation_length,
+            report,
+        }) => {
+            logging::init();
+            std::process::exit(cli::pulse_case(&case, &outlet, relaxation_length, report));
+        }
         Some(Command::VenturiCase {
             case,
             inlet_diameter,

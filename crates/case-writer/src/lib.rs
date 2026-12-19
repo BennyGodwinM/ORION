@@ -1,6 +1,8 @@
+pub mod acoustic_pulse;
 pub mod atmosphere;
 pub mod atmosphere_310;
 pub mod compressible;
+pub mod compressible_bc;
 pub mod dict_syntax;
 pub mod dict_writer;
 pub mod forces_function_object;
