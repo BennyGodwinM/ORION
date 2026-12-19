@@ -176,11 +176,22 @@ Scenario: [TOR-01-Qok6h54] The Geometry Workspace shall repair open-edge loops a
     Then the watertight-check result should read "0 open-edge loops"
     And the panel should report the count fixed and the volume change as a percentage
 
-Scenario: [TOR-01-fYqRRO5] The Geometry Workspace shall reject an unsupported file format with a named problem and a retry action
+Scenario: [TOR-01-UcNx2Rb] The Geometry Workspace shall reject an unsupported file format with a named problem and a retry action
     Given a file with an extension the Geometry Workspace does not parse
     When the user attempts to import it
-    Then the Geometry Workspace (S-01) should show "Could not import this file: unsupported format. Choose an STL file."
+    Then the Geometry Workspace (S-01) should show "Could not import this file: unsupported format. Choose an STL or STEP file."
     And a "Retry" button should be visible
+
+Scenario: [TOR-01-Hq4vS8e] The Geometry Workspace shall import STEP files (AP203, AP214, AP242) through OpenCASCADE, tessellated at a tolerance the user sets (GEO-02)
+    Given a reference STEP assembly of 16 faces written in each of AP203, AP214 and AP242
+    And the "STEP tolerance" field on the Geometry Workspace (S-01) is set to 0.1 mm
+    When the user imports each file
+    Then the panel should report "16 CAD faces", the face count of the CAD source
+    And the largest distance of the imported triangles from the CAD surfaces should be less than 0.1 mm
+    And the surface should be read in the file's own length unit and converted to the project's unit
+    Given a STEP file and no STEP reader installed beside ORION, or a ".step" file that is not STEP data
+    When the user imports it
+    Then the Geometry Workspace (S-01) should show an error that names the problem and the fix
 
 
 # --------------------------------------------------------------------------------------------------

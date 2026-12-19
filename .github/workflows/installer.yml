@@ -34,7 +34,8 @@ jobs:
   installer:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: windows-latest
-    timeout-minutes: 45
+    # The first build of orion-step compiles OpenCASCADE (30-60 minutes; cached after).
+    timeout-minutes: 120
     permissions:
       contents: write # publish the release for a tag
     env:
@@ -51,6 +52,12 @@ jobs:
         env:
           ORION_BUILD_ID: ${{ github.sha }}
         run: cargo build --release -p app --bin orion
+
+      - name: Build orion-step.exe (GEO-02 STEP reader, OpenCASCADE)
+        run: |
+          cargo build --release -p step-import --features occt --bin orion-step
+          $line = (& target\release\orion-step.exe --version | Out-String).Trim()
+          if ($line -notmatch '^orion-step v') { throw "orion-step --version printed '$line'" }
 
       - name: Read the version
         id: version
@@ -71,7 +78,7 @@ jobs:
         run: |
           [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\cert.pfx", [Convert]::FromBase64String($env:CERT_PFX))
           $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
-          & $signtool.FullName sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 target\release\orion.exe
+          & $signtool.FullName sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 target\release\orion.exe target\release\orion-step.exe
           if ($LASTEXITCODE) { throw "signtool failed" }
 
       - name: Install Inno Setup
@@ -110,7 +117,7 @@ jobs:
           if ($p.ExitCode) { throw "setup exited $($p.ExitCode)" }
           $dir = "$env:LOCALAPPDATA\Programs\ORION"
           "ORION_DIR=$dir" >> $env:GITHUB_ENV
-          foreach ($f in 'orion.exe','OPENFOAM-NOTICE.txt','THIRD-PARTY-LICENCES.txt','RELEASE-NOTES.md','unins000.exe') {
+          foreach ($f in 'orion.exe','orion-step.exe','OPENFOAM-NOTICE.txt','THIRD-PARTY-LICENCES.txt','RELEASE-NOTES.md','unins000.exe') {
             if (-not (Test-Path "$dir\$f")) { throw "$f was not installed in $dir" }
           }
           if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\ORION.lnk")) { throw "no Start menu shortcut" }
@@ -154,8 +161,8 @@ jobs:
           $v = '${{ steps.version.outputs.version }}'
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target\installer\orion-$v-setup.exe dist\
-          # orion.exe is delivered inside the installer; its hash is listed too.
-          & target\release\orion.exe version-description dist\orion-$v-setup.exe target\release\orion.exe --out dist\ORION-$v-version-description.md
+          # orion.exe and orion-step.exe are delivered inside the installer; their hashes are listed too.
+          & target\release\orion.exe version-description dist\orion-$v-setup.exe target\release\orion.exe target\release\orion-step.exe --out dist\ORION-$v-version-description.md
           if ($LASTEXITCODE) { throw "version-description failed" }
           Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"

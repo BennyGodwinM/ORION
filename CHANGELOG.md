@@ -15,6 +15,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   file by older versions are still found for recovery and removed on a clean open. Tests change a
   recovery file by hand to make it bad, then check that the saved project stays byte-identical
   and opens, both in the store and through a crash and relaunch of the app.
+- GEO-02: STEP import (AP203, AP214, AP242) through OpenCASCADE 7.8.1. The Geometry Workspace
+  reads `.step`/`.stp` files with a user-set "STEP tolerance" (default 0.1 mm), converts the
+  file's own length unit to the project's, and reports the schema, CAD face count, solids and the
+  largest measured deviation from the CAD surfaces. OpenCASCADE runs in a separate helper,
+  `orion-step.exe` (crate `step-import`, `--features occt`), so a crash on a bad file cannot take
+  the GUI down, Cancel kills it at once, and the CAD kernel stays out of the GUI's start path. The
+  About window carries the OpenCASCADE LGPL-2.1 notice. The unsupported-format message names STEP
+  again (TOR-01-UcNx2Rb supersedes TOR-01-fYqRRO5); new TOR-01-Hq4vS8e. CI builds and tests the
+  helper only when started by hand (workflow_dispatch), because OpenCASCADE takes long to compile.
 - BAS-05 (Passing): the seven standard shortcuts all work. Ctrl+N now opens New Project and
   Ctrl+Y redoes (Ctrl+Shift+Z still redoes too). The Delete key asks to delete the focused Run
   History run, and removes a focused probe or queued case in the Model Tree. A scripted test

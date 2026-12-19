@@ -4111,6 +4111,8 @@ impl OrionApp {
                     for line in ABOUT_OPENFOAM_NOTICE {
                         ui.add(egui::Label::new(line).wrap());
                     }
+                    // GEO-02: the STEP reader's OpenCASCADE notice (LGPL-2.1).
+                    ui.add(egui::Label::new(ABOUT_OPENCASCADE_NOTICE).wrap());
                     // INT-19: every library the build uses, with its licence.
                     let libraries = third_party_libraries();
                     egui::CollapsingHeader::new(format!(
@@ -4367,6 +4369,12 @@ const ABOUT_OPENFOAM_NOTICE: [&str; 4] = [
     "ORION is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation.",
     "OpenFOAM® is a registered trademark of OpenCFD Ltd.",
 ];
+
+/// GEO-02: the STEP reader (`orion-step.exe`) links OpenCASCADE; its licence lets a user relink
+/// that helper with a changed OpenCASCADE, which a separate executable makes possible.
+const ABOUT_OPENCASCADE_NOTICE: &str = "STEP files are read by orion-step, a separate program \
+     that uses Open CASCADE Technology 7.8.1, licensed under the GNU Lesser General Public \
+     License, version 2.1, with the Open CASCADE exception (LGPL-2.1).";
 
 /// TOR-01-x9cOO3y: the single page heading shown in the central panel for a given workflow-bar
 /// tab — the window title (below) contains this same text, and exactly one `ui.heading` call
@@ -4722,6 +4730,7 @@ impl OrionApp {
                     self.open_import_dialog();
                 }
                 self.geometry.render_import_unit(ui);
+                self.geometry.render_step_tolerance(ui);
                 match crate::recent_projects::render(ui, &self.recent_projects) {
                     Some(RecentAction::Open(entry)) => {
                         self.project_banner = self.load_project(&entry.dir, &entry.name).err();

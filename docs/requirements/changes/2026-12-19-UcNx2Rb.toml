@@ -1,0 +1,27 @@
+id = "CR-UcNx2Rb"
+date = 2026-12-19
+kind = "supersede"
+title = "Unsupported-format message names STEP again, now that STEP import (GEO-02) works"
+reason = """
+CR-9oIJVxO removed STEP from the unsupported-format fix because STEP import was not built. GEO-02
+now reads STEP (AP203, AP214, AP242) through OpenCASCADE in the orion-step helper, so the fix
+"Choose an STL or STEP file." is true and points the user at both formats the importer reads.
+The new TOR-01-Hq4vS8e states the STEP import itself (face count, tolerance, errors). Merged under
+Benny's standing permission to merge PRs (2026-12-13); not separately reviewed."""
+approved_via = "epic-branch"
+approved_by = "BennyGodwinM"
+refs = ["GEO-02", "CR-9oIJVxO"]
+keywords = ["unsupported format", "STEP import", "retry", "import error message", "tessellation tolerance"]
+
+[[changes]]
+tor = "TOR-01-fYqRRO5"
+feature_file = "01-geometry.feature.md"
+fingerprint = "50f251041394"
+successors = ["TOR-01-UcNx2Rb"]
+traced_to = ["vision §6 — MVP Scope Summary", "conops S1.2"]
+text = """
+Scenario: [TOR-01-fYqRRO5] The Geometry Workspace shall reject an unsupported file format with a named problem and a retry action
+    Given a file with an extension the Geometry Workspace does not parse
+    When the user attempts to import it
+    Then the Geometry Workspace (S-01) should show "Could not import this file: unsupported format. Choose an STL file."
+    And a "Retry" button should be visible"""

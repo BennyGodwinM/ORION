@@ -17,11 +17,16 @@ dependency graph (`cargo metadata`), so a dependency under a licence not listed 
 OpenFOAM is GPL-licensed and is only driven as an external process; the About window shows its
 notice (INT-20).
 
+## C++ libraries
+
+| Library | Use | Licence |
+| --- | --- | --- |
+| OpenCASCADE 7.8.1 | STEP import (GEO-02): read, tessellate, deviation check. Linked statically into the separate `orion-step.exe` helper only, never into `orion.exe`, so the LGPL part can be relinked on its own; source from the `occt-sys` crate | LGPL-2.1 with the OCCT exception |
+
 ## Planned C++ libraries (not linked by the current build)
 
 | Library | Planned use | Licence |
 | --- | --- | --- |
-| OpenCASCADE | geometry kernel (STEP import, repair) | LGPL-2.1 with the OCCT exception |
 | VTK | mesh/field data and rendering interop | BSD-3-Clause |
 | Gmsh | alternative surface/volume meshing | GPL-2.0-or-later |
 
@@ -46,6 +51,7 @@ as `MIT OR Apache-2.0` lists alternatives; each identifier in it must be here):
 | `BSL-1.0` | Boost Software License 1.0 |
 | `CC0-1.0` | Creative Commons Zero 1.0 |
 | `ISC` | ISC |
+| `LGPL-2.1` | GNU LGPL 2.1 (`occt-sys`, the OpenCASCADE source built into the `orion-step` helper only) |
 | `LGPL-2.1-or-later` | GNU LGPL 2.1 or later (only offered as an alternative to MIT/Apache) |
 | `LLVM-exception` | LLVM exception to Apache-2.0 |
 | `LicenseRef-UFL-1.0` | Ubuntu Font Licence 1.0 (egui's bundled font) |
