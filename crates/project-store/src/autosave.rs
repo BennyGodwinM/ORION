@@ -220,16 +220,49 @@ pub enum WriteTarget {
 pub struct WriteReport {
     pub target: WriteTarget,
     pub error: Option<String>,
+    /// REL-09: set when the write went ahead with less than 5 GB free — a sentence naming the
+    /// free space, never a path.
+    pub low_disk: Option<String>,
+}
+
+/// REL-09: how the background writer asks for the free space of the volume a write goes to.
+pub type DiskProbe = fn(&Path) -> io::Result<u64>;
+
+/// REL-09: the free-space check made before each background write. Below 1 GB the write is not
+/// made at all (the file on disk stays as it was) and an error says why; below 5 GB it is made
+/// and a warning comes back. A disk that cannot be asked never blocks a save.
+fn check_free_space(probe: DiskProbe, path: &Path) -> Result<Option<String>, io::Error> {
+    use crate::disk_space::{format_gb, level, DiskLevel};
+    let Ok(free) = probe(path) else {
+        return Ok(None);
+    };
+    match level(free) {
+        DiskLevel::Ok => Ok(None),
+        DiskLevel::Low => Ok(Some(format!(
+            "only {} is free on the disk, and ORION stops saving below 1 GB",
+            format_gb(free)
+        ))),
+        DiskLevel::Critical => Err(io::Error::new(
+            io::ErrorKind::StorageFull,
+            format!(
+                "only {} is free on the disk, so ORION did not write it and the file on disk is \
+                 unchanged",
+                format_gb(free)
+            ),
+        )),
+    }
 }
 
 enum Job {
     Write {
         target: WriteTarget,
+        path: PathBuf,
         write: Box<dyn FnOnce(u64) -> io::Result<()> + Send>,
     },
     Flush(mpsc::Sender<()>),
     Hold(mpsc::Receiver<()>),
     OnFailure(Box<dyn Fn() + Send>),
+    DiskProbe(DiskProbe),
 }
 
 /// TOR-08-EV9wIAO: the one background thread every project save and autosave goes through.
@@ -251,15 +284,29 @@ impl BackgroundWriter {
             .spawn(move || {
                 let mut last_stamp = 0u64;
                 let mut on_failure: Option<Box<dyn Fn() + Send>> = None;
+                let mut probe: DiskProbe = crate::disk_space::free_bytes;
                 for job in rx {
                     match job {
-                        Job::Write { target, write } => {
+                        Job::Write {
+                            target,
+                            path,
+                            write,
+                        } => {
                             // Strictly increasing, so recovery can always order two writes.
                             let stamp = unix_ns(SystemTime::now()).max(last_stamp + 1);
                             last_stamp = stamp;
-                            let error = write(stamp).err().map(|e| e.to_string());
+                            let (error, low_disk) = match check_free_space(probe, &path) {
+                                Ok(low_disk) => {
+                                    (write(stamp).err().map(|e| e.to_string()), low_disk)
+                                }
+                                Err(e) => (Some(e.to_string()), None),
+                            };
                             let failed = error.is_some();
-                            let _ = report_tx.send(WriteReport { target, error });
+                            let _ = report_tx.send(WriteReport {
+                                target,
+                                error,
+                                low_disk,
+                            });
                             if failed {
                                 if let Some(wake) = &on_failure {
                                     wake();
@@ -267,6 +314,7 @@ impl BackgroundWriter {
                             }
                         }
                         Job::OnFailure(wake) => on_failure = Some(wake),
+                        Job::DiskProbe(new_probe) => probe = new_probe,
                         Job::Flush(done) => {
                             let _ = done.send(());
                         }
@@ -300,6 +348,7 @@ impl BackgroundWriter {
     ) {
         self.submit(Job::Write {
             target,
+            path: path.clone(),
             write: Box::new(move |stamp| save_stamped(&path, &state, stamp)),
         });
     }
@@ -316,6 +365,7 @@ impl BackgroundWriter {
     ) {
         self.submit(Job::Write {
             target,
+            path: path.clone(),
             write: Box::new(move |stamp| {
                 // REL-02: the recovery folder is made on the first autosave, inside the project
                 // folder only (a missing project folder still fails the write).
@@ -380,6 +430,11 @@ impl BackgroundWriter {
     /// callback.
     pub fn on_failure(&self, wake: impl Fn() + Send + 'static) {
         self.submit(Job::OnFailure(Box::new(wake)));
+    }
+
+    /// REL-09: replaces how later writes ask for free disk space (tests stand in a full disk).
+    pub fn set_disk_probe(&self, probe: DiskProbe) {
+        self.submit(Job::DiskProbe(probe));
     }
 
     /// Every write that has finished since the last call.
@@ -523,6 +578,208 @@ mod tests {
         assert_eq!((a.edit_count, b.edit_count), (1, 2));
         assert!(stamp_b > stamp_a, "stamps must be strictly increasing");
         assert_eq!(writer.drain_reports().len(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// REL-09: the disk fills while the project is open. Under 5 GB free every save still
+    /// goes ahead and says the disk is low; under 1 GB no save or autosave writes anything, so
+    /// every project file keeps the exact bytes it had (REL-09.3: zero damaged files).
+    #[test]
+    fn test_rel_09_a_filling_disk_warns_then_stops_writes_and_damages_nothing() {
+        use crate::disk_space::GB;
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static FREE: AtomicU64 = AtomicU64::new(0);
+        fn probe(_: &Path) -> io::Result<u64> {
+            Ok(FREE.load(Ordering::SeqCst))
+        }
+        fn checksums(dir: &Path) -> Vec<(PathBuf, String)> {
+            let mut files: Vec<_> = std::fs::read_dir(dir)
+                .unwrap()
+                .map(|e| e.unwrap().path())
+                .filter(|p| p.is_file())
+                .map(|p| {
+                    let sum = crate::snapshots::sha256_hex(&std::fs::read(&p).unwrap());
+                    (p, sum)
+                })
+                .collect();
+            files.sort();
+            files
+        }
+        let dir = unique_dir("rel-09");
+        let project = dir.join("demo.orion.json");
+        let writer = BackgroundWriter::new().unwrap();
+        writer.set_disk_probe(probe);
+
+        FREE.store(20 * GB, Ordering::SeqCst);
+        writer.save(
+            WriteTarget::ProjectFile,
+            project.clone(),
+            DemoState { edit_count: 1 },
+        );
+        writer.write_recovery_segment(&dir, "demo", DemoState { edit_count: 1 }, Generation::A);
+        writer.flush();
+        let reports = writer.drain_reports();
+        assert!(reports
+            .iter()
+            .all(|r| r.error.is_none() && r.low_disk.is_none()));
+
+        // REL-09.1: 4.9 GB free warns, and the save is still made.
+        FREE.store(5 * GB - 1, Ordering::SeqCst);
+        writer.save(
+            WriteTarget::ProjectFile,
+            project.clone(),
+            DemoState { edit_count: 2 },
+        );
+        writer.flush();
+        let report = writer.drain_reports().pop().unwrap();
+        assert_eq!(report.error, None);
+        assert_eq!(
+            report.low_disk.as_deref(),
+            Some("only 5.0 GB is free on the disk, and ORION stops saving below 1 GB")
+        );
+        assert_eq!(load_stamped::<DemoState>(&project).unwrap().0.edit_count, 2);
+
+        // REL-09.2: just under 1 GB free, nothing is written at all.
+        let before = checksums(&dir);
+        FREE.store(GB - 1, Ordering::SeqCst);
+        writer.save(
+            WriteTarget::ProjectFile,
+            project.clone(),
+            DemoState { edit_count: 3 },
+        );
+        writer.write_recovery_segment(&dir, "demo", DemoState { edit_count: 3 }, Generation::B);
+        writer.flush();
+        let reports = writer.drain_reports();
+        assert_eq!(reports.len(), 2);
+        for report in &reports {
+            let error = report.error.as_deref().expect("refused");
+            assert_eq!(
+                error,
+                "only 1.0 GB is free on the disk, so ORION did not write it and the file on \
+                 disk is unchanged"
+            );
+            assert!(
+                !error.contains(dir.to_str().unwrap()),
+                "no path in the message"
+            );
+        }
+        // REL-09.3: every project file is byte-identical, and no half-written file appeared.
+        assert_eq!(checksums(&dir), before);
+        assert!(!segment_path(&dir, "demo", Generation::B).exists());
+
+        // The disk recovers: saving works again.
+        FREE.store(20 * GB, Ordering::SeqCst);
+        writer.save(
+            WriteTarget::ProjectFile,
+            project.clone(),
+            DemoState { edit_count: 4 },
+        );
+        writer.flush();
+        assert_eq!(writer.drain_reports().pop().unwrap().error, None);
+        assert_eq!(load_stamped::<DemoState>(&project).unwrap().0.edit_count, 4);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// REL-09 on a real disk that really fills (not a stand-in probe). Needs a small, empty
+    /// volume of 1.1 to 5 GB named by `ORION_REL09_DISK`, e.g. on Linux as root:
+    /// `mount -t tmpfs -o size=1300M tmpfs /tmp/rel09disk`.
+    #[test]
+    #[ignore = "needs ORION_REL09_DISK: an empty volume of 1.1 to 5 GB"]
+    fn test_rel_09_real_disk_fill_warns_then_stops_and_damages_nothing() {
+        use crate::disk_space::{free_bytes, GB, STOP_BELOW_BYTES};
+        use std::io::Write;
+        let disk = PathBuf::from(std::env::var("ORION_REL09_DISK").expect("ORION_REL09_DISK"));
+        let free = free_bytes(&disk).unwrap();
+        assert!(
+            (GB + GB / 10..5 * GB).contains(&free),
+            "volume has {free} bytes free"
+        );
+        let dir = disk.join(format!("rel09-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join(RECOVERY_FOLDER)).unwrap();
+        let project = dir.join("demo.orion.json");
+        let writer = BackgroundWriter::new().unwrap();
+
+        writer.save(
+            WriteTarget::ProjectFile,
+            project.clone(),
+            DemoState { edit_count: 1 },
+        );
+        writer.write_recovery_segment(&dir, "demo", DemoState { edit_count: 1 }, Generation::A);
+        writer.flush();
+        let reports = writer.drain_reports();
+        assert!(reports
+            .iter()
+            .all(|r| r.error.is_none() && r.low_disk.is_some()));
+
+        // Fill the disk until under 1 GB is left.
+        let ballast = disk.join("ballast.bin");
+        {
+            let mut file = std::fs::File::create(&ballast).unwrap();
+            let chunk = vec![0xA5u8; 1 << 20];
+            while free_bytes(&disk).unwrap() >= STOP_BELOW_BYTES - (1 << 20) {
+                file.write_all(&chunk).unwrap();
+                file.sync_all().unwrap();
+            }
+        }
+        let before: Vec<(PathBuf, Vec<u8>)> =
+            [project.clone(), segment_path(&dir, "demo", Generation::A)]
+                .into_iter()
+                .map(|p| {
+                    let bytes = std::fs::read(&p).unwrap();
+                    (p, bytes)
+                })
+                .collect();
+        writer.save(
+            WriteTarget::ProjectFile,
+            project.clone(),
+            DemoState { edit_count: 2 },
+        );
+        writer.write_recovery_segment(&dir, "demo", DemoState { edit_count: 2 }, Generation::B);
+        writer.flush();
+        let reports = writer.drain_reports();
+        assert_eq!(reports.len(), 2);
+        assert!(reports.iter().all(|r| r
+            .error
+            .as_deref()
+            .is_some_and(|e| e.contains("the file on disk is unchanged"))));
+        for (path, bytes) in &before {
+            assert_eq!(&std::fs::read(path).unwrap(), bytes, "REL-09.3");
+        }
+        assert!(!segment_path(&dir, "demo", Generation::B).exists());
+        assert_eq!(load_stamped::<DemoState>(&project).unwrap().0.edit_count, 1);
+
+        // Space freed: the next save goes through.
+        std::fs::remove_file(&ballast).unwrap();
+        writer.save(
+            WriteTarget::ProjectFile,
+            project.clone(),
+            DemoState { edit_count: 3 },
+        );
+        writer.flush();
+        assert_eq!(writer.drain_reports().pop().unwrap().error, None);
+        assert_eq!(load_stamped::<DemoState>(&project).unwrap().0.edit_count, 3);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A disk that cannot be asked for its free space never blocks a save.
+    #[test]
+    fn test_rel_09_an_unreadable_free_space_does_not_block_saving() {
+        fn probe(_: &Path) -> io::Result<u64> {
+            Err(io::Error::other("cannot ask"))
+        }
+        let dir = unique_dir("rel-09-probe");
+        let project = dir.join("demo.orion.json");
+        let writer = BackgroundWriter::new().unwrap();
+        writer.set_disk_probe(probe);
+        writer.save(
+            WriteTarget::ProjectFile,
+            project.clone(),
+            DemoState { edit_count: 1 },
+        );
+        writer.flush();
+        let report = writer.drain_reports().pop().unwrap();
+        assert_eq!((report.error, report.low_disk), (None, None));
+        assert!(project.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

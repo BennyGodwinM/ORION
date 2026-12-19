@@ -116,9 +116,9 @@ The specification and the reference cases give the limits. Where the specificati
 | REL-07.2 | Explicit saves kept | equal to 5 | saves | Count after 7 saves | \[ \] |
 | REL-07.3 | State differences when restoring any kept version | equal to 0 | differences | Restore all 15 and compare | \[ \] |
 | REL-08.1 | Setups restored after stop during meshing | equal to 1 | setups | Kill during motorBike meshing | \[ \] |
-| REL-09.1 | Free space that triggers the warning | equal to 5 | GB | Fill a test disk | \[ \] |
-| REL-09.2 | Free space that triggers the safe pause | equal to 1 | GB | Fill a test disk | \[ \] |
-| REL-09.3 | Damaged files after the disk fills | equal to 0 | files | Checksum all project files | \[ \] |
+| REL-09.1 | Free space that triggers the warning | equal to 5 | GB | Fill a test disk | \[x\] |
+| REL-09.2 | Free space that triggers the safe pause | equal to 1 | GB | Fill a test disk | \[x\] |
+| REL-09.3 | Damaged files after the disk fills | equal to 0 | files | Checksum all project files | \[x\] |
 | REL-10.1 | Single flipped bits found on open | equal to 1 of 1 | faults | Flip one bit, open the file | \[ \] |
 | REL-11.1 | Time for live residuals to resume after the GUI restarts | less than 5 | s | Kill GUI mid-solve, relaunch, time it | \[ \] |
 | REL-11.2 | Missing points in the residual history | equal to 0 | points | Compare with the solver log | \[ \] |

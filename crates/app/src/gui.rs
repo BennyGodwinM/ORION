@@ -752,6 +752,9 @@ struct OrionApp {
     recovery_banner: Option<ErrorBanner>,
     /// A failed open/save/autosave/lock: the problem and the next action.
     project_banner: Option<ErrorBanner>,
+    /// REL-09: the low-disk warning was shown and the disk has not recovered since, so the
+    /// next autosave does not raise it again after it was dismissed.
+    low_disk_warned: bool,
     /// Issue #49 / TOR-06-euXu5ZG: edits outside Case Setup not yet written to the change
     /// history, and when the last one was made (they are written once edits pause).
     pending_state_edits: crate::state_history::PendingEdits,
@@ -1469,6 +1472,7 @@ impl OrionApp {
             writer,
             recovery_banner: None,
             project_banner: None,
+            low_disk_warned: false,
             pending_state_edits: Default::default(),
             pending_state_before: None,
             pending_state_after: None,
@@ -3561,6 +3565,24 @@ impl OrionApp {
     /// Names each failed background write on the project banner.
     fn show_write_reports(&mut self, reports: Vec<project_store::autosave::WriteReport>) {
         for report in reports {
+            if report.error.is_none() {
+                match report.low_disk {
+                    // REL-09.1: under 5 GB free, warn once until the disk recovers.
+                    Some(low) if !self.low_disk_warned => {
+                        self.low_disk_warned = true;
+                        tracing::warn!("disk space is low: {low}");
+                        self.project_banner = Some(ErrorBanner::new(
+                            format!("Disk space is low: {low}."),
+                            "Free some space on the disk that holds the project, or Save As \
+                             to another disk.",
+                            "Dismiss",
+                        ));
+                    }
+                    Some(_) => {}
+                    None => self.low_disk_warned = false,
+                }
+                continue;
+            }
             let Some(error) = report.error else {
                 continue;
             };
