@@ -543,7 +543,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                     | Status      |
 |--------|-----|-----|------|----------------------------------------------------|-------------|
-| MIL-01 | P1  | 6   | S    | pitzDaily mesh study V&V report                    | In progress |
+| MIL-01 | P1  | 6   | S    | pitzDaily mesh study V&V report                    | Passing     |
 | MIL-02 | P1  | 6   | S    | Study with 3 criteria, 1 set to fail               | Passing     |
 | MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | In progress |
 | MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | In progress |
@@ -570,7 +570,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | FAA-05 | P1  | 3   | G    | pitzDaily case written 10 times                    | Passing     |
 | FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Passing     |
 | FAA-07 | P1  | 9   | A    | Release notes review                               | Passing     |
-| FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | In progress |
+| FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | Passing     |
 | FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | In progress |
 | FAA-10 | P2  | 6   | S    | Envelope with 6 corner points at 2 altitudes       | Passing     |
 | FAA-11 | P2  | 8b  | I    | Ice-accretion case record and exported shape       | Passing     |
