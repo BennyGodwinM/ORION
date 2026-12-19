@@ -964,6 +964,8 @@ struct OrionApp {
     /// INT-06: the native Save / Open dialogs for a case setup text file.
     setup_file_save_dialog: ReportPathPicker,
     setup_file_open_dialog: ReportPathPicker,
+    /// ORN-C-004: asks for a design-point file to import (a native picker; tests substitute one).
+    design_point_dialog: ReportPathPicker,
     /// PRJ-07: asks where to export the case — given the default folder name, returns the new
     /// folder to create (a native folder picker; tests substitute a scratch folder).
     case_export_dialog: ReportPathPicker,
@@ -1569,6 +1571,13 @@ impl OrionApp {
             }),
             setup_file_save_dialog: Box::new(|name| setup_file_dialog(name, true)),
             setup_file_open_dialog: Box::new(|name| setup_file_dialog(name, false)),
+            design_point_dialog: Box::new(|name| {
+                rfd::FileDialog::new()
+                    .add_filter("Design point (JSON)", &["json"])
+                    .set_file_name(name)
+                    .set_title("Import design point")
+                    .pick_file()
+            }),
             marking: Default::default(),
             versions: Default::default(),
             case_export_dialog: Box::new(export_case_dialog),
@@ -5101,6 +5110,11 @@ impl OrionApp {
         if std::mem::take(&mut self.case_setup.setup_import_request) {
             if let Some(path) = (self.setup_file_open_dialog)("case-setup.toml") {
                 self.case_setup.import_setup_from(&path);
+            }
+        }
+        if std::mem::take(&mut self.case_setup.design_point_request) {
+            if let Some(path) = (self.design_point_dialog)("model.design-point.json") {
+                self.case_setup.import_design_point_from(&path);
             }
         }
         // PHY-17: Choose previous case… asks for the folder a mapped start maps from.
