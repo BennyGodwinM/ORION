@@ -238,8 +238,8 @@ The specification and the reference cases give the limits. Where the specificati
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
 | MSH-26.1 | Rotor zone cell count difference from an independent count | less than 1 | percent | Independent count | \[ \] |
-| MSH-27.1 | MRFProperties origin, axis, and omega that differ from the input | equal to 0 | values | Read the file | \[ \] |
-| MSH-27.2 | Fan tutorial runs that reach convergence | equal to 1 | runs | Run the fan tutorial | \[ \] |
+| MSH-27.1 | MRFProperties origin, axis, and omega that differ from the input | equal to 0 | values | Read the file | \[x\] |
+| MSH-27.2 | Fan tutorial runs that reach convergence | equal to 1 | runs | Run the fan tutorial | \[x\] |
 | MSH-28.1 | Lowest AMI weight over one revolution | at least 0.99 | weight | Read the log | \[ \] |
 | MSH-28.2 | Highest AMI weight over one revolution | at most 1.01 | weight | Read the log | \[ \] |
 | MSH-29.1 | Quality metrics outside the thresholds over one revolution | equal to 0 | metrics | Two counter-rotating zones | \[ \] |
