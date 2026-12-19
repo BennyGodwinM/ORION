@@ -370,7 +370,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-01 | P0  | 9   | A    | Toolbar and tree icon audit                                                 | In progress |
 | UIX-02 | P0  | 9   | S    | 10 scripted project conditions                                              | Passing     |
 | UIX-03 | P0  | 4   | S    | UI control audit per family                                                 | Not started |
-| UIX-04 | P0  | 9   | A    | 100 marked hard options                                                     | Not started |
+| UIX-04 | P0  | 9   | A    | 100 marked hard options                                                     | Passing     |
 | UIX-05 | P0  | 9   | S    | 10 sample search terms                                                      | In progress |
 | UIX-06 | P0  | 9   | S    | Scripted tooltip test                                                       | In progress |
 | UIX-07 | P1  | 9   | S    | First-start tour                                                            | Passing     |

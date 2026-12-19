@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-04 (Passing): a help button ("?") beside each of 100 hard options on the Geometry, Mesh,
+  Case Setup, Run & Monitor, Post-Processing and Study screens. It opens a short text in four
+  parts: what the option is, what it does, normal values, and the risk of a wrong value. The
+  texts live in `crates/app/option_help.txt` (the list of marked hard options); a GUI audit drives
+  every screen state and finds all 100 buttons, and a source scan keeps the list and the screens
+  in step.
 - MSH-41 (Passing): the mesh statistics now equal OpenFOAM's own per-cell values. On real v2406
   meshes they disagreed with `checkMesh -writeFields`: non-orthogonality counted boundary faces
   (checkMesh counts internal faces only; 61.6 vs 60.3 degrees), skewness used another formula

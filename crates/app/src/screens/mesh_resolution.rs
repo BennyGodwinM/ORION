@@ -1197,6 +1197,7 @@ impl ResolutionPanel {
             ) {
                 self.base_derived = false;
             }
+            crate::option_help::button(ui, "mesh.base_cell_size");
             if self.base_derived {
                 ui.weak(DERIVED_LABEL);
             }
@@ -1219,7 +1220,10 @@ impl ResolutionPanel {
 
         // TOR-02-lPT1Yub: per-surface levels.
         ui.add_space(4.0);
-        ui.label("Surface refinement");
+        ui.horizontal(|ui| {
+            ui.label("Surface refinement");
+            crate::option_help::button(ui, "mesh.surface_levels");
+        });
         if self.rows.is_empty() {
             ui.weak("Import a geometry on the Geometry Workspace (S-01) to set surface levels.");
         }
@@ -1272,16 +1276,22 @@ impl ResolutionPanel {
         // (`case_writer::near_surface_refinement`): shown, never applied unseen.
         let shell = self.near_surface_refinement();
         if !shell.is_empty() {
-            ui.label(format!(
-                "{NEAR_SURFACE_LABEL}: {}",
-                shell_text(&shell, unit)
-            ));
+            ui.horizontal_wrapped(|ui| {
+                ui.label(format!(
+                    "{NEAR_SURFACE_LABEL}: {}",
+                    shell_text(&shell, unit)
+                ));
+                crate::option_help::button(ui, "mesh.near_surface");
+            });
         }
 
         // Epic hjPfSiw: distance refinement shells (TOR-02-ejYjM26, TOR-02-YpaSDLh), per
         // surface, off by default, merged with the automatic block above.
         ui.add_space(4.0);
-        ui.label("Refinement shells");
+        ui.horizontal(|ui| {
+            ui.label("Refinement shells");
+            crate::option_help::button(ui, "mesh.shells");
+        });
         if ui
             .checkbox(&mut self.shells_on, "Use refinement shells")
             .on_hover_text("Refine the cells near each surface in steps, out to a set distance")
@@ -1344,7 +1354,10 @@ impl ResolutionPanel {
 
         // TOR-02-MJCfHfs / TOR-02-5mrbAla: refinement zones.
         ui.add_space(4.0);
-        ui.label("Refinement zones");
+        ui.horizontal(|ui| {
+            ui.label("Refinement zones");
+            crate::option_help::button(ui, "mesh.zones");
+        });
         if self.boxes.is_empty() && self.zones.is_empty() {
             ui.weak(ZONES_EMPTY_TEXT);
         }
