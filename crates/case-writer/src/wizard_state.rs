@@ -892,8 +892,9 @@ pub struct ThermoInputs {
 }
 
 /// PHY-10: air as a perfect gas with constant properties (the OpenFOAM tutorials' air:
-/// molar mass 28.9 kg/kmol, Cp 1005 J/(kg K), Prandtl number 0.71).
-pub const AIR_MOLAR_MASS: f64 = 28.9;
+/// molar mass 28.96586 kg/kmol (ADV-03's shared air value), Cp 1005 J/(kg K), Prandtl
+/// number 0.71).
+pub const AIR_MOLAR_MASS: f64 = crate::gas_properties::AIR_MOL_WEIGHT;
 pub const AIR_CP: f64 = 1005.0;
 pub const AIR_PRANDTL: f64 = 0.71;
 /// The universal gas constant, J/(kmol K) (OpenFOAM's `RR`).

@@ -39,5 +39,9 @@ for 2 steps, and reads `thermo:mu` and `thermo:alpha`. Result on v2406:
 | Sutherland fitted | 300 K | 0.0000 percent | -0.463 percent | 0.000 percent |
 | Sutherland fitted | 1000 K | 0.0000 percent | -0.463 percent | 0.000 percent |
 
-Not covered: a GUI for the gas model (PHY-08's compressible inputs will call this module), species
+The forward-step case (`orion forward-step-case --gas ...`), the acoustic pulse and Case Setup's
+compressible families all write their `thermophysicalProperties` through this module, so the
+same gas gives the same text everywhere.
+
+Not covered: a GUI for the gas model, species
 other than air, and JANAF Cp.

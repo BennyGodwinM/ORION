@@ -257,6 +257,7 @@ pub fn write_heated_plate(dir: &Path, spec: &HeatedPlateSpec) -> Result<(), Vec<
         let object = path.file_name().unwrap().to_string_lossy().into_owned();
         let location = Path::new(rel)
             .parent()
+            // path-ok: the relative location written in the file header
             .map(|p| p.to_string_lossy().into_owned())
             .unwrap_or_default();
         std::fs::create_dir_all(path.parent().unwrap())
@@ -281,8 +282,7 @@ pub fn plate_temperatures(dir: &Path, time: &str) -> Result<(f64, f64), String> 
     let path = dir.join(time).join("solid").join("T");
     let text = std::fs::read_to_string(&path).map_err(|e| {
         format!(
-            "Could not read {} ({e}). Run chtMultiRegionSimpleFoam in the case first.",
-            path.display()
+            "Could not read {time}/solid/T ({e}). Run chtMultiRegionSimpleFoam in the case first."
         )
     })?;
     let patch_value = |name: &str| -> Result<f64, String> {

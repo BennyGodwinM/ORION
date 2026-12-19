@@ -292,10 +292,7 @@ pub fn write_porous_channel(dir: &Path, spec: &PorousChannelSpec) -> Result<(), 
 pub fn measured_drop_pa(dir: &Path, spec: &PorousChannelSpec) -> Result<f64, String> {
     let path = dir.join("postProcessing/probes/0/p");
     let text = std::fs::read_to_string(&path).map_err(|e| {
-        format!(
-            "Could not read {} ({e}). Run simpleFoam in the case first.",
-            path.display()
-        )
+        format!("Could not read postProcessing/probes/0/p ({e}). Run simpleFoam in the case first.")
     })?;
     let h = post_processing::probes::parse_probes("p", &text)?;
     let last = |i: usize| -> Result<f64, String> {

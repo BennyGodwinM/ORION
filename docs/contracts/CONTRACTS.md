@@ -57,9 +57,9 @@ This file is read by the session that manages contracts and requirements across 
 
 - Direction: needs (AVIDES → ORION)
 - Status: open  ·  Priority: P1
-- Why: STEP keeps exact surfaces and named parts (wing, fuselage, tail), which ORION needs to name patches and tessellate at the user's tolerance. ORION has no STEP reader yet (GEO-02 waits on the OpenCASCADE FFI), so the ORION side is the gap; STL (ORN-C-001) covers the meantime.
+- Why: STEP keeps exact surfaces and named parts (wing, fuselage, tail), which ORION needs to name patches and tessellate at the user's tolerance. ORION's side is done: STEP import (GEO-02, PR 512) runs OpenCASCADE in the orion-step helper, which now reports each solid (else shell) with the name the file gives it, and ORION makes one wall patch per body (checked with a real OpenCASCADE-written STEP whose solids are named ACD_Wing, ACD_Fuselage, ACD_HTail). It stays open only because no real AVIDES/OpenVSP model.stp has been opened yet (OpenVSP cannot be installed in ORION's cloud sessions, and AVIDES's OpenVSP hook is itself unexecuted), so whether OpenVSP names its bodies is unconfirmed.
 - Done when: An AVIDES model.stp opens in ORION with one patch per OpenVSP component.
-- Evidence: `AVIDES/crates/acd-tools/src/tools/openvsp.rs`, `crates/geometry/src/lib.rs`
+- Evidence: `AVIDES/crates/acd-tools/src/tools/openvsp.rs`, `crates/step-import/cpp/step_shim.cpp`, `crates/app/src/screens/geometry_workspace.rs`, `crates/app/tests/step_import_real.rs`
 - ORION requirements: GEO-02
 
 ### ORN-C-004
@@ -176,10 +176,10 @@ This file is read by the session that manages contracts and requirements across 
 
 Every added or removed contract states why.
 
+- 2026-12-19: **update** ORN-C-003. Why: ORION side done after STEP import landed (PR 512): the STEP helper reports one body per solid/shell with its STEP name and ORION makes one patch per body, tested with a real named multi-solid STEP. Kept open until a real AVIDES/OpenVSP model.stp is opened (no OpenVSP available to ORION sessions).
 - 2026-12-19: **add** ORN-C-013. Why: ORION now defines and reads the design-point file (orion-design-point/1) that ORN-C-002 and ORN-C-004 ask AVIDES for, so AVIDES only has to write it. Added as complete: the reader, the geometry-import axes/unit step and the Case Setup import are on develop with tests.
 - 2026-12-19: **update** ORN-C-002, ORN-C-004. Why: ORION's side is done (ORN-C-013). Still open: AVIDES writes no such file yet (checked AVIDES main df4ee5d; solution.json carries only the wing area). Benny decided 2026-12-19 that ORION assumes no default frame for AVIDES geometry and asks the user when no file states it.
 - 2026-12-19: **none** ORN-C-001. Why: Still open: OpenVSP could not be installed in ORION's cloud session (download blocked), so no real AVIDES model.stl exists to check against; AVIDES's own OpenVSP hook is also marked unexecuted.
-- 2026-12-19: **none** ORN-C-003. Why: Still open: ORION has no STEP reader until the OpenCASCADE FFI (GEO-02, Phase 8a).
 - 2026-12-17: **none** . Why: Nightly check, no contracts added, removed or changed. ORION's work since the last refresh (PRs 351-408: mesh import, iso-surfaces, streamlines, volume rendering, rotating zones, run warnings, MIL-08 derivatives, MIL-09 axes, PDF report, command palette and more) is internal to ORION and no counterpart states a need for it. ALDER's changes (alder-contract schema 0.7-0.18 under its CR-06: gyroscopic, rolling, gust, control surface and wing box inputs) are designer inputs to ALDER's own contract, not ORION's orion-to-alder exchange. AVIDES's only change was its own nightly refresh.
 - 2026-12-17: **none** ORN-C-009. Why: Stays complete. PR 370 added a real finite-wing check of the sectional loads (MIL-11) on OpenFOAM v2406, which strengthens the evidence; ALDER's tracker still lists ORN-2 'in progress' from a source-only read.
 - 2026-12-17: **none** ORN-C-001, ORN-C-002, ORN-C-003, ORN-C-004. Why: Still open, all waiting on AVIDES (geometry frame/units item 6 still blocked on Benny).

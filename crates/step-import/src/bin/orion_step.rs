@@ -23,6 +23,11 @@ mod ffi {
         nodes: Vec<f64>,
         /// Three node indices per triangle, outward-facing.
         triangles: Vec<u32>,
+        /// ORN-C-003: the body (solid, shell or loose faces) of each triangle, an index into
+        /// `body_names`; triangles of one body are one run.
+        triangle_body: Vec<u32>,
+        /// The name the STEP file gives each body, or `solid_N` / `shell_N` / `faces`.
+        body_names: Vec<String>,
         face_count: u32,
         solid_count: u32,
         untessellated_faces: u32,
@@ -119,7 +124,9 @@ fn tessellate(args: &[String]) -> ExitCode {
     // Nodes closer than a millionth of the part's size are one point (shared face edges, the
     // seams of closed surfaces); far below any tolerance the reader accepts.
     let size_mm = bounding_diagonal(&t.nodes);
-    let mesh = step_import::weld(&t.nodes, &t.triangles, (size_mm * 1e-6).max(1e-9));
+    let (mesh, kept) =
+        step_import::weld_tracked(&t.nodes, &t.triangles, (size_mm * 1e-6).max(1e-9));
+    let bodies = step_import::body_runs(&t.body_names, &t.triangle_body, &kept);
     if mesh.triangles.is_empty() {
         return fail("OpenCASCADE made no triangles for this file");
     }
@@ -137,6 +144,7 @@ fn tessellate(args: &[String]) -> ExitCode {
         mesh_deflection_mm: t.mesh_deflection_mm,
         sampled_points: t.sampled_points,
         file_unit: (!t.length_unit.is_empty()).then(|| t.length_unit.clone()),
+        bodies,
     };
     println!(
         "{}",

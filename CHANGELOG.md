@@ -15,6 +15,22 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   an optimized build on a 4-core Linux container, the slowest of 252 frames took 38 ms, under the
   50 ms limit. The test is ignored by default; run it with
   `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true cargo test -p app --release --lib -- --ignored test_rel_04`.
+- ORN-C-003 (ORION side): a STEP file with several solids (or shells), such as an OpenVSP
+  export with one per component, imports with one wall patch per body, named as the file names
+  it (made a valid, unique OpenFOAM word). The `orion-step` report lists the bodies in triangle
+  order (`bodies`).
+- ADV-03 / ADV-09 follow-up: one gas model for every compressible writer. The forward-step case
+  (`case_writer::compressible`, PHY-08), the acoustic pulse and Case Setup's compressible
+  families now all write `thermophysicalProperties` from `case_writer::gas_properties::GasModel`
+  (the separate Sutherland-only `GasProperties` is gone; air is 28.96586 kg/kmol everywhere).
+  `orion forward-step-case --gas air-sutherland|air-sutherland-fitted|air-constant` uses the
+  presets of `orion gas-properties`; the polynomial preset is refused with the reason
+  (rhoCentralFoam needs internal energy). The forward step now takes an outlet choice
+  (`--outlet auto|supersonic|non-reflecting|fixed-pressure`; a supersonic outlet below Mach 1 is
+  refused) and, below Mach 1, a total-pressure/total-temperature inlet. Real v2406: Mach 3
+  unchanged (peak 13.3 p_inf, Courant below 0.2); Mach 0.5 with the non-reflecting outlet runs
+  two flow-throughs with the step face at the total pressure within 1.7 percent (a fixed p, U and
+  T inlet had reached 45 p_inf).
 - UIX-14 (In progress): no sentence in the app's text has more than 25 words. A new scan
   (`app/tests/sentence_length.rs`) reads every shipped string in every crate, plus the help files,
   and lists each prose sentence over 25 words. It found 47; each was split into shorter sentences

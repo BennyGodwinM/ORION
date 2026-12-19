@@ -35,5 +35,12 @@ Real OpenFOAM v2406 (`cargo test -p case-writer --test real_adv_09_pulse -- --ig
 Finding: at maxCo 0.2 (the tutorials' value) the explicit scheme let this smooth small pulse
 grow by 28 percent in 0.8 ms; maxCo 0.1 keeps it within 0.1 percent.
 
+The forward-step case takes the outlet kind too (`orion forward-step-case --outlet
+auto|supersonic|non-reflecting|fixed-pressure`). Below Mach 1 it uses the total-pressure inlet:
+on OpenFOAM v2406 at Mach 0.5, fixing p, U and T at the inlet trapped the waves the step sends
+upstream (45 times the freestream pressure in the inlet cells), and fixing U and T alone let the
+inlet pressure ratchet to 3.3 times. With the total-pressure inlet and the non-reflecting outlet
+the step face reaches the total pressure within 1.7 percent.
+
 Not covered: oblique waves (the outlet is one-dimensional), a pulse in the forward-step case, the
 GUI.

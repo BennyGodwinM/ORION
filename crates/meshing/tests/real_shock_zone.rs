@@ -15,9 +15,7 @@
 //! Needs OpenFOAM v2406 on PATH (source its `etc/bashrc`). Run with
 //! `cargo test -p meshing --test real_shock_zone -- --ignored --nocapture`.
 
-use case_writer::compressible::{
-    write_forward_step_case, ForwardStepSpec, GasProperties, Viscosity,
-};
+use case_writer::compressible::{write_forward_step_case, ForwardStepSpec, TransportLaw};
 use meshing::poly_topology::PolyTopology;
 use meshing::shock_zone::{check_case, recommended_cell_size, BluntBody};
 use std::path::Path;
@@ -104,9 +102,12 @@ fn real_msh_20_mach_6_blunt_body_shock_zone_warning() {
         mach: MACH,
         pressure_pa: 1000.0,
         temperature_k: 220.0,
-        gas: GasProperties {
-            viscosity: Viscosity::Constant { mu_pa_s: 0.0 },
-            ..GasProperties::air()
+        gas: case_writer::compressible::GasModel {
+            transport: TransportLaw::Constant {
+                mu_pa_s: 0.0,
+                prandtl: 0.72,
+            },
+            ..case_writer::compressible::GasModel::air_sutherland()
         },
         ..ForwardStepSpec::default()
     };
