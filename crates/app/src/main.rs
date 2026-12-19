@@ -136,6 +136,28 @@ fn main() {
                 write.as_deref(),
             ));
         }
+        Some(Command::TimeStepStudy {
+            case,
+            dt,
+            ratio,
+            probe_field,
+            probe,
+            component,
+            coefficient,
+            openfoam,
+        }) => {
+            logging::init();
+            std::process::exit(cli::time_step_study(
+                &case,
+                dt,
+                ratio,
+                probe_field.as_deref(),
+                probe,
+                component.as_deref(),
+                coefficient.as_deref(),
+                openfoam.as_deref(),
+            ));
+        }
         Some(Command::ShockCheck {
             case,
             mach,

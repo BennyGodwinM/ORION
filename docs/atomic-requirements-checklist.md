@@ -661,9 +661,9 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-03.1 | Duct mass imbalance | less than 0.1 | percent | Closed-form duct | \[ \] |
 | NUM-03.2 | Report difference from an independent calculation | equal to 0 | percent | Independent script | \[ \] |
 | NUM-04.1 | Out-of-range wall face percentage error | less than 1 | percentage points | Mesh with a known region | \[ \] |
-| NUM-05.1 | Courant number difference from the solver log | equal to 0 | Courant number | Compare | \[ \] |
-| NUM-05.2 | Warnings missing for a time step that is too large | equal to 0 | warnings | Run an oversize step | \[ \] |
-| NUM-06.1 | Observed order difference from the scheme order | within 10 | percent | Three time steps, ratio 2 | \[ \] |
+| NUM-05.1 | Courant number difference from the solver log | equal to 0 | Courant number | Compare | \[x\] |
+| NUM-05.2 | Warnings missing for a time step that is too large | equal to 0 | warnings | Run an oversize step | \[x\] |
+| NUM-06.1 | Observed order difference from the scheme order | within 10 | percent | Three time steps, ratio 2 | \[x\] |
 | NUM-07.1 | Suggested averaging start outside 2 to 3 s | equal to 0 | suggestions | Synthetic 2 s transient | \[ \] |
 | NUM-08.1 | Cases made by a three-scheme study | equal to 3 | cases | Count | \[ \] |
 | NUM-09.1 | Combined uncertainty difference from a hand calculation | less than 1 | percent | Known-error case | \[ \] |

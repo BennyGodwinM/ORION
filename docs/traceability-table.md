@@ -464,8 +464,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-02 | P1  | 6   | U    | Synthetic signal with known drift                                                                                      | Passing     |
 | NUM-03 | P0  | 6   | V    | Closed-form duct                                                                                                       | In progress |
 | NUM-04 | P0  | 5   | U    | Mesh with out-of-range region                                                                                          | Passing     |
-| NUM-05 | P0  | 6   | I    | Cylinder in cross flow log                                                                                             | In progress |
-| NUM-06 | P1  | 6   | V    | Three time steps, ratio 2                                                                                              | Not started |
+| NUM-05 | P0  | 6   | I    | Cylinder in cross flow log                                                                                             | Passing     |
+| NUM-06 | P1  | 6   | V    | Three time steps, ratio 2                                                                                              | Passing     |
 | NUM-07 | P1  | 6   | U    | Synthetic transient of 2 s                                                                                             | Passing     |
 | NUM-08 | P1  | 6   | S    | Three-scheme study                                                                                                     | Not started |
 | NUM-09 | P1  | 6   | U    | Reference case with known errors                                                                                       | Passing     |
