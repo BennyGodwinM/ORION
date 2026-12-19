@@ -10,6 +10,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-13 (Passing): Case Setup warns when a compressible family (rhoSimpleFoam, rhoPimpleFoam)
+  is set up below Mach 0.3, shows the low-Mach preconditioning guidance and offers the
+  incompressible family with the same time treatment ("Use simpleFoam instead" switches the
+  family and the Physics answer). `docs/low-mach.md`.
 - REL-04 (Passing): a measurement shows that autosave of a 500 MB project does not freeze the UI. A new test builds a project with
   a 13-million-triangle surface (752 MB as a file) and autosaves it while frames keep running. In
   an optimized build on a 4-core Linux container, the slowest of 252 frames took 38 ms, under the
