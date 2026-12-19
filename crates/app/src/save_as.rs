@@ -51,6 +51,20 @@ pub fn destination_problem(dir: &Path, name: &str) -> Option<String> {
     })
 }
 
+/// REL-09: why a copy of `needed` bytes must not start on a disk with `free` bytes free (it
+/// would leave less than 1 GB), naming the fix; `None` when it fits.
+pub fn space_problem(free: u64, needed: u64) -> Option<String> {
+    use project_store::disk_space::{format_gb, STOP_BELOW_BYTES};
+    (free < needed.saturating_add(STOP_BELOW_BYTES)).then(|| {
+        format!(
+            "Only {} is free on that disk, and the copy needs {} plus 1 GB to spare. Free some \
+             space or choose another disk in File > Save As….",
+            format_gb(free),
+            format_gb(needed)
+        )
+    })
+}
+
 /// One file or folder the copy makes, and where it comes from.
 #[derive(Clone, Debug)]
 pub struct CopyItem {
@@ -107,7 +121,17 @@ impl CopyJob {
         let (tx, done) = mpsc::channel();
         {
             let (copied, cancel) = (copied.clone(), cancel.clone());
+            let probe_dir = dir.clone();
             std::thread::spawn(move || {
+                // REL-09: nothing is copied when the copy would leave under 1 GB free.
+                let space = project_store::disk_space::free_bytes(&probe_dir)
+                    .ok()
+                    .and_then(|free| space_problem(free, total));
+                if let Some(problem) = space {
+                    let _ = tx.send(CopyOutcome::Failed(problem));
+                    wake();
+                    return;
+                }
                 let mut outcome = copy_all(&items, &copied, &cancel);
                 if matches!(outcome, CopyOutcome::Done) {
                     if let Err(problem) = after() {
@@ -328,6 +352,20 @@ mod tests {
 
     /// BAS-01: Save As refuses a name already used in the folder — by a project file, a case
     /// folder, or its records — and an unusable name, naming the fix.
+    #[test]
+    fn test_rel_09_a_copy_that_would_leave_under_1_gb_is_refused() {
+        use project_store::disk_space::GB;
+        assert_eq!(space_problem(10 * GB, 2 * GB), None);
+        assert_eq!(space_problem(3 * GB, 2 * GB), None);
+        let problem = space_problem(3 * GB, 2 * GB + 1).expect("refused");
+        assert!(
+            problem.starts_with("Only 3.0 GB is free on that disk"),
+            "{problem}"
+        );
+        assert!(problem.contains("choose another disk"), "{problem}");
+        assert!(space_problem(GB / 2, 0).is_some());
+    }
+
     #[test]
     fn a_name_in_use_is_refused() {
         let dir = unique_dir("taken");

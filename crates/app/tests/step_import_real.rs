@@ -110,12 +110,14 @@ fn test_orn_c_003_named_step_solids_become_one_patch_each() {
     }
     std::fs::write(&path, text).unwrap();
 
-    let mut screen = GeometryWorkspace::default();
-    screen.project = Some(Project {
-        name: "step".into(),
-        units: Units::Millimeters,
-    });
-    screen.step_tolerance_mm = 0.5;
+    let mut screen = GeometryWorkspace {
+        project: Some(Project {
+            name: "step".into(),
+            units: Units::Millimeters,
+        }),
+        step_tolerance_mm: 0.5,
+        ..GeometryWorkspace::default()
+    };
     screen.import_from_path(&path);
     assert_eq!(screen.state, ScreenState::Populated);
     let mesh = screen.imported_mesh.as_ref().unwrap();

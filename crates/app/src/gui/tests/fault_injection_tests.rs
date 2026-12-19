@@ -455,3 +455,53 @@ fn test_bas_06_twenty_injected_faults_each_show_a_clear_message_with_a_suggested
         let _ = std::fs::remove_dir_all(d);
     }
 }
+
+/// REL-09: a filling disk shows a low-disk warning once (not again on every save after it is
+/// dismissed); under 1 GB the save names the problem and the project file keeps its bytes.
+#[test]
+fn test_rel_09_low_and_full_disk_banners_on_save() {
+    use project_store::disk_space::GB;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static FREE: AtomicU64 = AtomicU64::new(20 << 30);
+    fn probe(_: &std::path::Path) -> std::io::Result<u64> {
+        Ok(FREE.load(Ordering::SeqCst))
+    }
+    let dir = unique_dir("rel09-banners");
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, "disk");
+    app.writer.set_disk_probe(probe);
+    app.save_project();
+    assert_eq!(app.project_banner, None);
+
+    FREE.store(3 * GB, Ordering::SeqCst);
+    app.save_project();
+    let banner = app.project_banner.take().expect("low-disk warning");
+    assert_eq!(
+        banner.problem,
+        "Disk space is low: only 3.0 GB is free on the disk, and ORION stops saving below 1 GB."
+    );
+    assert!(banner.next_action.contains("Free some space"), "{banner:?}");
+    // Dismissed: the next save on the same low disk does not raise it again.
+    app.save_project();
+    assert_eq!(app.project_banner, None);
+
+    let file = project_store::project_file::project_file_path(&dir, "disk");
+    let before = std::fs::read(&file).unwrap();
+    FREE.store(GB / 2, Ordering::SeqCst);
+    app.save_project();
+    let banner = app.project_banner.take().expect("full-disk error");
+    assert_eq!(
+        banner.problem,
+        "The project could not be saved: only 0.5 GB is free on the disk, so ORION did not \
+         write it and the file on disk is unchanged."
+    );
+    assert_eq!(std::fs::read(&file).unwrap(), before, "REL-09.3");
+
+    // The disk recovers, then fills again: the warning shows again.
+    FREE.store(20 * GB, Ordering::SeqCst);
+    app.save_project();
+    FREE.store(4 * GB, Ordering::SeqCst);
+    app.save_project();
+    assert!(app.project_banner.is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+}
