@@ -197,6 +197,27 @@ fn main() {
                 },
             ));
         }
+        Some(Command::HeatedPlate {
+            case,
+            heat_flux,
+            solid_thickness,
+            solid_conductivity,
+            fluid_thickness,
+            report,
+        }) => {
+            logging::init();
+            std::process::exit(cli::heated_plate(
+                &case,
+                &case_writer::heated_plate::HeatedPlateSpec {
+                    heat_flux_w_m2: heat_flux,
+                    solid_thickness_m: solid_thickness,
+                    solid_conductivity,
+                    fluid_thickness_m: fluid_thickness,
+                    ..case_writer::heated_plate::HeatedPlateSpec::default()
+                },
+                report,
+            ));
+        }
         Some(Command::VenturiCase {
             case,
             inlet_diameter,

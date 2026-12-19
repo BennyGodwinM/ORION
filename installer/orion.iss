@@ -22,6 +22,10 @@
 #ifndef SourceExe
   #define SourceExe "..\target\release\orion.exe"
 #endif
+; GEO-02: the STEP reader, built with `cargo build --release -p step-import --features occt`.
+#ifndef SourceStepExe
+  #define SourceStepExe "..\target\release\orion-step.exe"
+#endif
 #ifndef OutputDir
   #define OutputDir "..\target\installer"
 #endif
@@ -65,6 +69,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; Flags: ignoreversion
+; GEO-02: the STEP reader (OpenCASCADE, LGPL-2.1), a separate program orion.exe starts.
+Source: "{#SourceStepExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "openfoam-notice.txt"; DestDir: "{app}"; DestName: "OPENFOAM-NOTICE.txt"; Flags: ignoreversion
 Source: "..\crates\app\src\third_party_licences.txt"; DestDir: "{app}"; DestName: "THIRD-PARTY-LICENCES.txt"; Flags: ignoreversion
 Source: "..\CHANGELOG.md"; DestDir: "{app}"; DestName: "RELEASE-NOTES.md"; Flags: ignoreversion

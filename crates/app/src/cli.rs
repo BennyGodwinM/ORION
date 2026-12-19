@@ -631,6 +631,30 @@ pub enum Command {
         #[arg(long, value_name = "M", default_value_t = 0.0)]
         displacement: f64,
     },
+    /// ADV-29: write a conjugate heat transfer case, a heated plate (solid) under a layer of
+    /// still air, into CASE and print the analytic surface and heated-face temperatures. Run
+    /// `blockMesh`, `splitMeshRegions -cellZones -overwrite` and `chtMultiRegionSimpleFoam`,
+    /// then the same command with `--report` prints the solved temperatures against them. Exit 0
+    /// on success, 1 when an input is invalid or the run is missing (stderr names the fix).
+    HeatedPlate {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Heat flux into the plate's bottom, W/m^2.
+        #[arg(long, value_name = "W_M2", default_value_t = 1000.0)]
+        heat_flux: f64,
+        /// Plate thickness, m.
+        #[arg(long, value_name = "M", default_value_t = 0.01)]
+        solid_thickness: f64,
+        /// Plate conductivity, W/(m K).
+        #[arg(long, value_name = "W_MK", default_value_t = 1.0)]
+        solid_conductivity: f64,
+        /// Air layer thickness, m.
+        #[arg(long, value_name = "M", default_value_t = 0.002)]
+        fluid_thickness: f64,
+        /// Read the solved case and print the temperatures.
+        #[arg(long)]
+        report: bool,
+    },
     /// ADV-35: the scalar flow into and out of a solved pipe case with a passive scalar
     /// (`orion pipe-case --tracer-core`): both flows and their balance error in percent. Exit 0
     /// when it can be read, 1 when the case has no solved scalar (stderr names the next step).
@@ -1515,6 +1539,48 @@ pub fn abl_case(case: &std::path::Path, abl: case_writer::abl::AblSpec) -> i32 {
             for z in [2.0, 5.0, 10.0, 20.0, 40.0, 70.0, 100.0, 150.0, 250.0, 400.0] {
                 println!("{z},{:.4},{:.5e}", abl.velocity(z), abl.epsilon(z));
             }
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-29: `orion heated-plate` — see `Command::HeatedPlate`.
+pub fn heated_plate(
+    case: &std::path::Path,
+    spec: &case_writer::heated_plate::HeatedPlateSpec,
+    report: bool,
+) -> i32 {
+    use case_writer::heated_plate::{plate_temperatures, write_heated_plate};
+    let (sa, ba) = (
+        spec.surface_temperature_k(),
+        spec.heated_face_temperature_k(),
+    );
+    if report {
+        return match plate_temperatures(case, &spec.iterations.to_string()) {
+            Ok((s, b)) => {
+                let tc = spec.cold_temperature_k;
+                println!(
+                    "heated-plate: surface {s:.3} K (analytic {sa:.3} K, {:+.3} percent of the rise), heated face {b:.3} K (analytic {ba:.3} K, {:+.3} percent of the rise)",
+                    (s - sa) / (sa - tc) * 100.0,
+                    (b - ba) / (ba - tc) * 100.0
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_heated_plate(case, spec) {
+        Ok(()) => {
+            println!("heated-plate: analytic surface {sa:.3} K, heated face {ba:.3} K");
             EXIT_SUCCESS
         }
         Err(problems) => {
@@ -3256,6 +3322,28 @@ mod tests {
         };
         assert_eq!(abl_case(&bad, zero), EXIT_OPERATIONAL_FAILURE);
         assert!(!bad.exists());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-29: `orion heated-plate` writes the case, refuses a zero conductivity and reports a
+    /// missing run as 1.
+    #[test]
+    fn test_adv_29_heated_plate_command() {
+        use case_writer::heated_plate::HeatedPlateSpec;
+        let dir = std::env::temp_dir().join(format!("orion-plate-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = HeatedPlateSpec::default();
+        assert_eq!(heated_plate(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("0/solid/T").exists());
+        assert_eq!(heated_plate(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let bad = HeatedPlateSpec {
+            solid_conductivity: 0.0,
+            ..spec
+        };
+        assert_eq!(
+            heated_plate(&dir.join("bad"), &bad, false),
+            EXIT_OPERATIONAL_FAILURE
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 

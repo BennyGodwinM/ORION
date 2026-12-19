@@ -15,6 +15,7 @@ members = [
     "crates/spec-check",
     "crates/readme-status",
     "crates/study",
+    "crates/step-import",
 ]
 
 [workspace.package]

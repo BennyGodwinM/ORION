@@ -648,7 +648,7 @@ impl ResolutionPanel {
 
     /// MSH-18: the cell count and peak meshing memory expected before meshing, from the same
     /// geometry/domain/base/levels estimate the cell limit is checked with
-    /// (`refinement_shells::estimate_cells`, which errs high). `None` until the geometry is
+    /// (`refinement_shells::estimate_cells`, checked against real meshes within 25 percent). `None` until the geometry is
     /// known and every field parses.
     pub fn size_estimate(&self) -> Option<MeshSizeEstimate> {
         let context = self.context.as_ref()?;

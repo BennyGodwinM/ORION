@@ -17699,6 +17699,83 @@ fn test_tor_08_fgp7jsf_autosave_writes_only_unsaved_changes_and_never_the_projec
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// REL-02 — Autosave writes to a separate recovery folder and never over the saved project.
+/// When the recovery file is changed by hand to make it bad, the saved project stays
+/// byte-identical and opens.
+#[test]
+fn test_rel_02_a_damaged_recovery_file_leaves_the_saved_project_byte_identical() {
+    let dir = unique_dir("rel02-recovery-folder");
+    let name = "Recovery Study";
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, name);
+    app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 25.0);
+    assert!(app.save_project());
+    app.writer.flush();
+    let project = project_file_path(&dir, name);
+    let saved = std::fs::read(&project).unwrap();
+
+    // An unsaved edit is autosaved into the recovery folder, not beside the project file.
+    app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 40.0);
+    autosave_now(&mut app);
+    let folder = dir.join(project_store::autosave::RECOVERY_FOLDER);
+    let written: Vec<PathBuf> = project_store::autosave::all_segment_paths(&dir, name)
+        .into_iter()
+        .filter(|p| p.exists())
+        .collect();
+    assert_eq!(written.len(), 1, "one recovery copy: {written:?}");
+    assert_eq!(
+        written[0].parent(),
+        Some(folder.as_path()),
+        "in the recovery folder"
+    );
+    assert_eq!(
+        std::fs::read(&project).unwrap(),
+        saved,
+        "autosave left the project alone"
+    );
+    let persisted = force_stop(app);
+
+    // The recovery file is changed by hand to make it bad.
+    let mut bad = std::fs::read(&written[0]).unwrap();
+    let mid = bad.len() / 2;
+    bad.truncate(mid);
+    bad.extend_from_slice(b"#hand edit#");
+    std::fs::write(&written[0], &bad).unwrap();
+
+    // Relaunched after the crash: recovering falls back to the saved project, which opens.
+    let mut app = relaunch(persisted);
+    let ctx = egui::Context::default();
+    let shown = frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE, "Recover"]);
+    click(&ctx, &mut app, &shown, "Recover");
+    frame(&ctx, &mut app, vec![]);
+    assert!(!app.geometry.recover_dialog_open);
+    assert_eq!(
+        app.open_project_name.as_deref(),
+        Some(name),
+        "the project opens"
+    );
+    assert_eq!(
+        app.geometry.domain.downstream_chords, 25.0,
+        "the saved project's state"
+    );
+    assert_eq!(
+        std::fs::read(&project).unwrap(),
+        saved,
+        "the saved project is byte-identical"
+    );
+    eframe::App::on_exit(&mut app, None);
+    drop(app);
+
+    // And it opens normally afterwards, still unchanged.
+    let mut app = test_app();
+    app.open_project_file(&project);
+    assert_eq!(app.open_project_name.as_deref(), Some(name));
+    assert!(app.project_banner.is_none());
+    assert_eq!(std::fs::read(&project).unwrap(), saved);
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Runs a Save As to `new_name` in `dir` to its end.
 fn save_as_to(app: &mut OrionApp, dir: &Path, new_name: &str) {
     let picked = dir.join(format!("{new_name}.orion.json"));
@@ -21027,3 +21104,4 @@ mod option_help_audit;
 mod icon_label_audit;
 // UIX-03: Case Setup shows only the chosen solver family's controls.
 mod family_audit;
+mod shortcut_audit;

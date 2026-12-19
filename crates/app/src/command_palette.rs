@@ -57,6 +57,12 @@ pub enum CommandId {
     PreviousTab,
     ReloadSettings,
     ReloadTheme,
+    /// Help > ORION Help (F1 opens it too).
+    Help,
+    /// Window > Minimize.
+    Minimize,
+    /// File > Close (closes the window, as Quit does).
+    CloseWindow,
 }
 
 /// One registry row.
@@ -100,7 +106,8 @@ pub const COMMANDS: &[PaletteCommand] = &[
         Some("Ctrl+Shift+S"),
     ),
     c(CommandId::Undo, "Undo", "Project", Some("Ctrl+Z")),
-    c(CommandId::Redo, "Redo", "Project", Some("Ctrl+Shift+Z")),
+    // BAS-05: Ctrl+Y is the Windows Redo; Ctrl+Shift+Z also redoes (keymap::REDO_ALTERNATE).
+    c(CommandId::Redo, "Redo", "Project", Some("Ctrl+Y")),
     c(CommandId::Shortcuts, "Keyboard Shortcuts…", "Project", None),
     c(CommandId::AllSettings, "All Settings…", "Project", None),
     c(CommandId::Theme, "Theme File…", "Project", None),
@@ -165,7 +172,12 @@ pub const COMMANDS: &[PaletteCommand] = &[
     c(CommandId::CompactToolbar, "Compact Toolbar", "View", None),
     c(CommandId::About, "About ORION", "Help", None),
     c(CommandId::Quit, "Quit", "Project", None),
-    c(CommandId::NewProject, "New Project…", "Project", None),
+    c(
+        CommandId::NewProject,
+        "New Project…",
+        "Project",
+        Some("Ctrl+N"),
+    ),
     c(
         CommandId::ImportGeometry,
         "Import Geometry…",
@@ -241,6 +253,9 @@ pub const COMMANDS: &[PaletteCommand] = &[
         None,
     ),
     c(CommandId::ReloadTheme, "Reload Theme File", "Project", None),
+    c(CommandId::Help, "ORION Help", "Project", None),
+    c(CommandId::Minimize, "Minimize Window", "Project", None),
+    c(CommandId::CloseWindow, "Close Window", "Project", None),
 ];
 
 /// How well `query` matches `name`: lower is better, `None` is no match. An empty query matches
