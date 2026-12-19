@@ -15,11 +15,11 @@
 schema_version: "1.0"
 owner_repo: BennyGodwinM/ORION
 orion_version: "0.1.0"
-last_updated: "2026-12-17"
+last_updated: "2026-12-19"
 update_cadence: "nightly, midnight US Pacific"
 sources_checked:
-  ORION: "develop @ 4e1e8c8"
-  AVIDES: "main @ 7607e4d (read-only)"
+  ORION: "develop @ 5569674"
+  AVIDES: "main @ df4ee5d (read-only)"
   ALDER: "main @ 08a2b0c (read-only)"
   interface-contracts: "not readable from ORION sessions (see ORN-C-012)"
 
@@ -51,10 +51,15 @@ contracts:
       STL carries no units or axes. ORION meshes in metres and sets lift/drag directions from
       the model axes, so a wrong guess silently scales or rotates every force. A unit and axis
       statement (sidecar file or manifest next to model.stl/model.stp) removes the guess.
+      Benny decided (2026-12-19) that ORION assumes no default frame for AVIDES geometry: it
+      uses the unit and axes only when a file states them, and otherwise asks the user to
+      check. ORION's side is done (ORN-C-013: it reads `<stem>.design-point.json` next to the
+      geometry and turns the mesh into its axes); this stays open until AVIDES writes the file.
     acceptance: >-
       Each AVIDES geometry export names its length unit and +x/+y/+z directions in a
-      machine-readable file ORION can read.
-    evidence: [AVIDES/crates/acd-tools/src/tools/openvsp.rs, crates/case-writer/src/units.rs]
+      machine-readable file ORION can read (format: docs/contracts/design-point-format.md,
+      `geometry` block).
+    evidence: [AVIDES/crates/acd-tools/src/tools/openvsp.rs, crates/case-writer/src/units.rs, crates/case-writer/src/design_point.rs, docs/contracts/design-point-format.md]
     orion_reqs: [GEO-01, GEO-02, PHY-16]
 
   - id: ORN-C-003
@@ -83,11 +88,16 @@ contracts:
       ORION's force coefficients need Sref, reference chord, span, moment reference point,
       speed, density, Mach and angle of attack (case-writer ForceReferences). AVIDES already
       computes these for its sizing point; taking them from a file avoids retyping numbers
-      and keeps CFD coefficients on the same reference as the sizing.
+      and keeps CFD coefficients on the same reference as the sizing. ORION's side is done
+      (ORN-C-013: Case Setup > Import design point fills these fields, lists the file key
+      each value came from and keeps it in the change history). AVIDES has no export holding
+      them yet (its solution.json, avides-solution/1, carries only the wing area), so this
+      stays open until AVIDES writes the file.
     acceptance: >-
       An AVIDES export (JSON or TOML, SI units) holds these values; ORION fills its
-      reference and inflow fields from it and shows where each value came from.
-    evidence: [crates/case-writer/src/wizard_state.rs, AVIDES/README.md]
+      reference and inflow fields from it and shows where each value came from (format:
+      docs/contracts/design-point-format.md, `reference` and `flight_condition` blocks).
+    evidence: [crates/case-writer/src/wizard_state.rs, crates/case-writer/src/design_point.rs, docs/contracts/design-point-format.md, AVIDES/schemas/solution.schema.json]
     orion_reqs: [PHY-16, PHY-22, PRJ-09]
 
   - id: ORN-C-005
@@ -218,7 +228,34 @@ contracts:
     evidence: [ALDER/contracts/README.md, ALDER/contracts/orion-to-alder/schema.json]
     orion_reqs: []
 
+  - id: ORN-C-013
+    title: ORION reads a design-point file (unit, axes, reference values, flight condition)
+    direction: provides
+    counterpart: any
+    status: complete
+    priority: P1
+    rationale: >-
+      ORN-C-002 and ORN-C-004 need AVIDES to state the geometry frame and reference values,
+      but ORION never edits AVIDES. Publishing the exact file ORION reads (and reading it now)
+      means AVIDES only has to write it; until then a user can write it by hand.
+    acceptance: >-
+      A `<stem>.design-point.json` next to an STL sets its unit and turns it into ORION's
+      axes on import; Case Setup > Import design point (JSON) fills the reference and inflow
+      fields and shows the file key each value came from.
+    evidence: [docs/contracts/design-point-format.md, crates/case-writer/src/design_point.rs, crates/app/src/screens/geometry_workspace.rs, crates/app/src/screens/case_setup_wizard.rs]
+    orion_reqs: [GEO-01, GEO-04, PHY-16, PRJ-09]
+
 changelog:
+  - date: "2026-12-19"
+    changes:
+      - {action: add, ids: [ORN-C-013],
+         why: "ORION now defines and reads the design-point file (orion-design-point/1) that ORN-C-002 and ORN-C-004 ask AVIDES for, so AVIDES only has to write it. Added as complete: the reader, the geometry-import axes/unit step and the Case Setup import are on develop with tests."}
+      - {action: update, ids: [ORN-C-002, ORN-C-004],
+         why: "ORION's side is done (ORN-C-013). Still open: AVIDES writes no such file yet (checked AVIDES main df4ee5d; solution.json carries only the wing area). Benny decided 2026-12-19 that ORION assumes no default frame for AVIDES geometry and asks the user when no file states it."}
+      - {action: none, ids: [ORN-C-001],
+         why: "Still open: OpenVSP could not be installed in ORION's cloud session (download blocked), so no real AVIDES model.stl exists to check against; AVIDES's own OpenVSP hook is also marked unexecuted."}
+      - {action: none, ids: [ORN-C-003],
+         why: "Still open: ORION has no STEP reader until the OpenCASCADE FFI (GEO-02, Phase 8a)."}
   - date: "2026-12-17"
     changes:
       - {action: none, ids: [],

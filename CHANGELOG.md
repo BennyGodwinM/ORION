@@ -17,6 +17,24 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   covers all 56 Physics answers and, for each wizard family, every Case Setup step with every
   option shown, and finds no control of another family. The wizard has one family so far; the
   audit grows with each family added.
+- ORN-C-013 (contracts ORN-C-002/004, ORION side): the design-point file
+  (`orion-design-point/1`, docs/contracts/design-point-format.md). A `<stem>.design-point.json`
+  next to an STL sets its length unit and turns it into ORION's axes on import; with none,
+  ORION assumes no axes and asks the user to check the orientation. Case Setup > Import design
+  point (JSON) fills the reference area, chord, moment centre, density, speed (or Mach at an
+  altitude, via the standard atmosphere), viscosity and angles, listing the file key each
+  value came from and keeping it as the change-history justification.
+- MSH-20 (Passing, command line only): the coarse-shock-zone warning. `meshing::shock_zone` finds
+  the shock faces of a solved compressible case (neighbouring pressures differing by more than 50
+  percent) and compares the spacing across them with the recommended size, Billig's bow-shock
+  standoff distance (cylinder or sphere) over 10. `orion shock-check <case> --mach --nose-radius
+  [--body cylinder|sphere]` prints the result and the warning with its fix. Opt-in
+  `real_shock_zone` (v2406, about 1 minute): a Mach 6 inviscid cylinder (radius 0.1 m) on a coarse
+  O-grid gives exactly one warning (spacing 0.0177 m vs 0.0044 m); refined to 16,000 cells the
+  warning is gone (0.0033 m). FINDING: `refineMesh` of the shock cells on this O-grid (global
+  tan1/tan2 directions) made 70 degree non-orthogonal cells and the Mach 6 start failed; the test
+  refines globally. Guidance text for compressible/hypersonic meshing already existed
+  (`guidance::solver_family_guidance`). Not covered: a GUI panel, wall-normal grading for heat flux.
 - UIX-01 (Passing): icon label audit. Every icon the app draws goes through the tool-button
   widget, which records whether its text label is shown; a GUI walk of every main screen, Case
   Setup step, dialog and run state finds a label beside every icon in the default setting. A fresh

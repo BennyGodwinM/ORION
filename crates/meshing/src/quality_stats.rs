@@ -139,14 +139,9 @@ pub fn geometric_directions(
     }
 }
 
-/// Every cell's value of each measure (in `Measure::ALL` order), and every cell's volume, for
-/// a 3D mesh.
-pub fn per_cell(topology: &PolyTopology) -> ([Vec<f64>; 4], Vec<f64>) {
-    per_cell_in(topology, [true; 3])
-}
-
-/// `per_cell` for a mesh whose geometric directions are `directions` (`geometric_directions`).
-pub fn per_cell_in(topology: &PolyTopology, directions: [bool; 3]) -> ([Vec<f64>; 4], Vec<f64>) {
+/// Every cell's centre (OpenFOAM's: pyramids from the mean of its face centres) and volume,
+/// and the component sums of its faces' |area| (for the aspect ratio).
+fn cell_geometry(topology: &PolyTopology) -> CellGeometry {
     let n_cells = topology.n_cells();
     let n_faces = topology.faces.len();
     // Recomputed in each pass rather than kept: a 10-million-cell mesh has some 30 million
@@ -194,6 +189,41 @@ pub fn per_cell_in(topology: &PolyTopology, directions: [bool; 3]) -> ([Vec<f64>
         })
         .collect();
     let volume: Vec<f64> = volume.iter().map(|v| v.abs()).collect();
+    CellGeometry {
+        centre,
+        volume,
+        area_sum,
+    }
+}
+
+struct CellGeometry {
+    centre: Vec<[f64; 3]>,
+    volume: Vec<f64>,
+    area_sum: Vec<[f64; 3]>,
+}
+
+/// Every cell's centre, as OpenFOAM computes it (MSH-20 uses it for the spacing across a
+/// shock).
+pub fn cell_centres(topology: &PolyTopology) -> Vec<[f64; 3]> {
+    cell_geometry(topology).centre
+}
+
+/// Every cell's value of each measure (in `Measure::ALL` order), and every cell's volume, for
+/// a 3D mesh.
+pub fn per_cell(topology: &PolyTopology) -> ([Vec<f64>; 4], Vec<f64>) {
+    per_cell_in(topology, [true; 3])
+}
+
+/// `per_cell` for a mesh whose geometric directions are `directions` (`geometric_directions`).
+pub fn per_cell_in(topology: &PolyTopology, directions: [bool; 3]) -> ([Vec<f64>; 4], Vec<f64>) {
+    let n_cells = topology.n_cells();
+    let n_faces = topology.faces.len();
+    let faces = || (0..n_faces).map(|f| topology.face_centre_and_area(f));
+    let CellGeometry {
+        centre,
+        volume,
+        area_sum,
+    } = cell_geometry(topology);
 
     let mut non_orth = vec![0.0f64; n_cells];
     let mut skew = vec![0.0f64; n_cells];
