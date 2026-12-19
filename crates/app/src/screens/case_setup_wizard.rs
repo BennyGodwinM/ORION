@@ -407,7 +407,8 @@ impl CaseSetupWizard {
                 let physics = self.wizard.physics.get_or_insert(DEFAULT_PHYSICS);
                 render_physics_wizard(ui, physics, &mut self.help);
                 ui.separator();
-                if let Some(family) = Self::render_empty_state(ui) {
+                let choice = *physics;
+                if let Some(family) = Self::render_empty_state(ui, choice) {
                     match mesh_patches(case_dir, geometry) {
                         Ok(patches) => {
                             self.chord_m = chord_m;
@@ -561,7 +562,17 @@ impl CaseSetupWizard {
 
     /// TOR-03-gpGbgWg: the Empty state's text and family selector. Choosing a family in the
     /// selector is what starts the wizard — nothing is pre-chosen.
-    pub fn render_empty_state(ui: &mut egui::Ui) -> Option<SolverFamily> {
+    pub fn render_empty_state(
+        ui: &mut egui::Ui,
+        physics: case_writer::physics::PhysicsChoice,
+    ) -> Option<SolverFamily> {
+        // UIX-03: only the families the Physics answers call for are offered, so no control of
+        // another family can appear.
+        let families = SolverFamily::fitting(physics);
+        if families.is_empty() {
+            ui.label(no_family_message(physics));
+            return None;
+        }
         ui.label("Choose a solver family to begin.");
         let mut chosen = None;
         let label = ui.label("Solver family");
@@ -569,12 +580,13 @@ impl CaseSetupWizard {
             egui::ComboBox::from_id_source("case_setup_solver_family")
                 .selected_text("Select a solver family")
                 .show_ui(ui, |ui| {
-                    let family = SolverFamily::SteadyIncompressibleRans;
-                    if crate::widgets::selectable::selectable_label(ui, false, family.label())
-                        .on_hover_text(format!("Set the case up for {}", family.label()))
-                        .clicked()
-                    {
-                        chosen = Some(family);
+                    for family in &families {
+                        if crate::widgets::selectable::selectable_label(ui, false, family.label())
+                            .on_hover_text(format!("Set the case up for {}", family.label()))
+                            .clicked()
+                        {
+                            chosen = Some(*family);
+                        }
                     }
                 })
                 .response
@@ -4139,6 +4151,18 @@ pub const DEFAULT_PHYSICS: case_writer::physics::PhysicsChoice =
         time: case_writer::physics::TimeTreatment::Steady,
         turbulence: case_writer::physics::TurbulenceApproach::Rans,
     };
+/// UIX-03: what the empty Case Setup screen says when no solver family of the wizard fits the
+/// Physics answers: the problem and what to choose instead.
+pub fn no_family_message(physics: case_writer::physics::PhysicsChoice) -> String {
+    format!(
+        "The Case Setup wizard has no solver family for {}, {}, {} yet. Choose Incompressible, \
+         Steady and RANS under Physics to set up a case here.",
+        physics.physics.label(),
+        physics.time.label(),
+        physics.turbulence.label()
+    )
+}
+
 /// PHY-01: the physics wizard's heading.
 pub const PHYSICS_HEADING: &str = "Physics";
 

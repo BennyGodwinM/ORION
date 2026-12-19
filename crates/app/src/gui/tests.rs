@@ -20966,3 +20966,5 @@ fn test_orn_c_004_import_design_point_fills_references_with_sources() {
 mod option_help_audit;
 // UIX-01: every icon has its text label in the default setting.
 mod icon_label_audit;
+// UIX-03: Case Setup shows only the chosen solver family's controls.
+mod family_audit;
