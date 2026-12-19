@@ -95,7 +95,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | REL-01 | P0  | 1   | F    | 1,000-trial stop test                           | Passing     |
 | REL-02 | P0  | 1   | F    | Hand-corrupted recovery file                    | Passing     |
 | REL-03 | P0  | 1   | F    | 1,000 simulated power cuts                      | Passing     |
-| REL-04 | P0  | 1   | R    | 500 MB project autosave                         | In progress |
+| REL-04 | P0  | 1   | R    | 500 MB project autosave                         | Passing     |
 | REL-05 | P0  | 1   | F+S  | Forced stop and relaunch                        | Passing     |
 | REL-06 | P0  | 3   | F    | Forced Windows shutdown during solve            | In progress |
 | REL-07 | P1  | 1   | S    | 10-version restore comparison                   | Passing     |

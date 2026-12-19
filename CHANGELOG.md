@@ -14,6 +14,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   is set up below Mach 0.3, shows the low-Mach preconditioning guidance and offers the
   incompressible family with the same time treatment ("Use simpleFoam instead" switches the
   family and the Physics answer). `docs/low-mach.md`.
+- REL-04 (Passing): a measurement shows that autosave of a 500 MB project does not freeze the UI. A new test builds a project with
+  a 13-million-triangle surface (752 MB as a file) and autosaves it while frames keep running. In
+  an optimized build on a 4-core Linux container, the slowest of 252 frames took 38 ms, under the
+  50 ms limit. The test is ignored by default; run it with
+  `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true cargo test -p app --release --lib -- --ignored test_rel_04`.
 - ORN-C-003 (ORION side): a STEP file with several solids (or shells), such as an OpenVSP
   export with one per component, imports with one wall patch per body, named as the file names
   it (made a valid, unique OpenFOAM word). The `orion-step` report lists the bodies in triangle
