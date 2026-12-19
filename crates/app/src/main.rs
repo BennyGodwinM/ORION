@@ -136,6 +136,10 @@ fn main() {
                 write.as_deref(),
             ));
         }
+        Some(Command::ForwardStepCase(args)) => {
+            logging::init();
+            std::process::exit(cli::forward_step_case(&args));
+        }
         Some(Command::VenturiCase {
             case,
             inlet_diameter,

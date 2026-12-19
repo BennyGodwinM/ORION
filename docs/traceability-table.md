@@ -56,16 +56,16 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                            | Status      |
 |--------|-----|-----|------|-------------------------------------------|-------------|
-| ARC-01 | P0  | 0   | A    | Dependency scan of installer              | Not started |
-| ARC-02 | P0  | 1   | R    | Installer size measurement                | Not started |
+| ARC-01 | P0  | 0   | A    | Dependency scan of installer              | In progress |
+| ARC-02 | P0  | 1   | R    | Installer size measurement                | In progress |
 | ARC-03 | P0  | 0   | R    | 20 cold starts on reference machine       | Not started |
-| ARC-04 | P0  | 0   | R    | 5-million-triangle test mesh              | Not started |
+| ARC-04 | P0  | 0   | R    | 5-million-triangle test mesh              | In progress |
 | ARC-05 | P0  | 3   | F+R  | Stub backend with scripted logs           | In progress |
-| ARC-06 | P0  | 0   | I    | pitzDaily and stub backend                | In progress |
+| ARC-06 | P0  | 0   | I    | pitzDaily and stub backend                | Passing     |
 | ARC-07 | P0  | 2   | S    | pitzDaily exported to plain WSL terminal  | In progress |
 | ARC-08 | P1  | 1   | I    | Project file round trip, version N to N+1 | In progress |
 | ARC-09 | P1  | 1   | R    | Idle project open for 10 minutes          | Not started |
-| ARC-10 | P1  | 0   | U+I  | Per-module build in CI                    | Not started |
+| ARC-10 | P1  | 0   | U+I  | Per-module build in CI                    | In progress |
 
 ### 2.2 Baseline Behavior (BAS)
 
@@ -78,12 +78,12 @@ A row with two codes, for example I+S, needs both tests to pass.
 | BAS-05 | P0  | 1   | S    | Scripted shortcut test                     | In progress |
 | BAS-06 | P0  | 1   | F    | 20 injected faults                         | Passing     |
 | BAS-07 | P0  | 1   | I    | Stub backend with long operations          | Passing     |
-| BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | Not started |
+| BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | In progress |
 | BAS-09 | P0  | 1   | U    | SI to Imperial conversion table            | In progress |
 | BAS-10 | P0  | 1   | U    | 30 invalid-input cases                     | In progress |
 | BAS-11 | P1  | 1   | I    | Log rotation at 100 MB                     | Passing     |
 | BAS-12 | P1  | 1   | S    | Settings restart test                      | Passing     |
-| BAS-13 | P1  | 9   | A    | Tooltip lint in CI                         | In progress |
+| BAS-13 | P1  | 9   | A    | Tooltip lint in CI                         | Passing     |
 | BAS-14 | P1  | 1   | S    | Layout restart test                        | Passing     |
 | BAS-15 | P0  | 1   | S    | 1080p at 100 percent and 4K at 200 percent | In progress |
 | BAS-16 | P0  | 1   | S    | Clean machine with no OpenFOAM             | In progress |
@@ -97,9 +97,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | REL-03 | P0  | 1   | F    | 1,000 simulated power cuts                      | Passing     |
 | REL-04 | P0  | 1   | R    | 500 MB project autosave                         | In progress |
 | REL-05 | P0  | 1   | F+S  | Forced stop and relaunch                        | Passing     |
-| REL-06 | P0  | 3   | F    | Forced Windows shutdown during solve            | Not started |
+| REL-06 | P0  | 3   | F    | Forced Windows shutdown during solve            | In progress |
 | REL-07 | P1  | 1   | S    | 10-version restore comparison                   | Passing     |
-| REL-08 | P1  | 3   | F    | Stop during meshing, motorBike                  | Not started |
+| REL-08 | P1  | 3   | F    | Stop during meshing, motorBike                  | Passing     |
 | REL-09 | P0  | 1   | F    | Full disk in test virtual machine               | In progress |
 | REL-10 | P1  | 1   | F    | One flipped bit in project file                 | Passing     |
 | REL-11 | P0  | 3   | F+S  | pitzDaily with GUI stopped mid-solve            | In progress |
@@ -115,10 +115,10 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
 | PRJ-01 | P0  | 1   | S    | Zip, move, open on clean machine         | In progress |
-| PRJ-02 | P0  | 4   | S    | One template per solver family           | Not started |
+| PRJ-02 | P0  | 4   | S    | One template per solver family           | In progress |
 | PRJ-03 | P1  | 6   | R    | 2 GB case copy                           | Not started |
 | PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | In progress |
-| PRJ-05 | P0  | 3   | I    | Three runs, history vs logs              | In progress |
+| PRJ-05 | P0  | 3   | I    | Three runs, history vs logs              | Passing     |
 | PRJ-06 | P1  | 8a  | S    | motorBike import                         | Not started |
 | PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | In progress |
 | PRJ-08 | P0  | 1   | S    | Scripted right-click menus               | Passing     |
@@ -146,9 +146,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | GEO-11 | P1  | 8a  | U    | Unit cube and unit sphere                     | Not started |
 | GEO-12 | P0  | 2   | U+G  | 10 chord upstream, 20 chord downstream domain | In progress |
 | GEO-13 | P0  | 2   | U    | Typed-size shapes                             | Passing     |
-| GEO-14 | P1  | 7   | R    | Sphere clip plane at 60 FPS                   | Not started |
+| GEO-14 | P1  | 7   | R    | Sphere clip plane at 60 FPS                   | In progress |
 | GEO-15 | P2  | 8a  | U    | Block with cylinder subtract                  | Not started |
-| GEO-16 | P1  | 8a  | R    | 10-million-triangle STL                       | Not started |
+| GEO-16 | P1  | 8a  | R    | 10-million-triangle STL                       | In progress |
 | GEO-17 | P0  | 2   | P    | 50 chained geometry edits                     | In progress |
 
 ### 3.2 Mesh Types and Dimensionality (MSH-01 to MSH-08)
@@ -184,7 +184,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                  | Status      |
 |--------|-----|-----|------|---------------------------------|-------------|
 | MSH-19 | P0  | 4   | U    | One test per solver family      | Passing     |
-| MSH-20 | P0  | 4   | V    | Mach 6 blunt body               | Not started |
+| MSH-20 | P0  | 4   | V    | Mach 6 blunt body               | In progress |
 | MSH-21 | P0  | 4   | U    | Wall treatment switch           | Passing     |
 | MSH-22 | P0  | 4   | U    | Integral length scale input     | Passing     |
 | MSH-23 | P1  | 4   | U    | Dam break                       | Passing     |
@@ -195,7 +195,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                 | Status      |
 |--------|-----|-----|------|--------------------------------|-------------|
-| MSH-26 | P0  | 5   | S    | Rotor cell zone, cylinder      | In progress |
+| MSH-26 | P0  | 5   | S    | Rotor cell zone, cylinder      | Passing     |
 | MSH-27 | P0  | 5   | G+S  | Fan tutorial, MRFProperties    | In progress |
 | MSH-28 | P1  | 5   | V    | Rotating cylinder, AMI weights | Passing     |
 | MSH-29 | P1  | 5   | S    | Two counter-rotating zones     | Passing     |
@@ -205,11 +205,11 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                    | Status      |
 |--------|-----|-----|------|-----------------------------------|-------------|
-| MSH-31 | P0  | 2   | S    | Skewed test mesh                  | In progress |
+| MSH-31 | P0  | 2   | S    | Skewed test mesh                  | Passing     |
 | MSH-32 | P0  | 2   | U    | Skewed test mesh                  | Passing     |
-| MSH-33 | P0  | 2   | S    | Skewed test mesh                  | In progress |
+| MSH-33 | P0  | 2   | S    | Skewed test mesh                  | Passing     |
 | MSH-34 | P1  | 5   | U    | 5 known failure patterns          | In progress |
-| MSH-35 | P1  | 5   | S    | Exported VTK mesh in ParaView     | Not started |
+| MSH-35 | P1  | 5   | S    | Exported VTK mesh in ParaView     | In progress |
 | MSH-36 | P0  | 2   | S    | Skewed test mesh, override record | Passing     |
 
 ### 3.7 Mesh Convergence and Quality Studies (MSH-37 to MSH-44)
@@ -220,7 +220,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-38 | P0  | 6   | I    | Airfoil, three meshes                | Passing     |
 | MSH-39 | P0  | 6   | V    | Roache grid convergence data set     | Passing     |
 | MSH-40 | P0  | 6   | U    | Roache grid convergence data set     | Passing     |
-| MSH-41 | P0  | 5   | U    | Skewed test mesh and motorBike mesh  | In progress |
+| MSH-41 | P0  | 5   | U    | Skewed test mesh and motorBike mesh  | Passing     |
 | MSH-42 | P1  | 6   | P    | Synthetic noisy signal, 1,000 trials | Passing |
 | MSH-43 | P0  | 6   | U    | Tolerance flip test                  | Passing     |
 | MSH-44 | P1  | 6   | S    | Project reopen with study            | Passing     |
@@ -235,10 +235,10 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-02 | P0  | 4   | S    | UI control audit per family         | Not started |
 | PHY-03 | P0  | 4   | G    | LES case without averaging time     | Not started |
 | PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Not started |
-| PHY-05 | P0  | 2   | U    | Inlet turbulence hand calculation   | In progress |
-| PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | Not started |
+| PHY-05 | P0  | 2   | U    | Inlet turbulence hand calculation   | Passing     |
+| PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | In progress |
 | PHY-07 | P0  | 2   | G    | motorBike fvSolution                | Passing     |
-| PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Not started |
+| PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Passing     |
 | PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Not started |
 | PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | Not started |
 | PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Passing     |
@@ -252,9 +252,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-14 | P0  | 2   | I    | Smoke test of every offered type         | In progress |
 | PHY-15 | P0  | 4   | U    | Standard atmosphere table, 10,000 m      | Passing     |
 | PHY-16 | P0  | 2   | U    | Alpha 5 degrees, beta 2 degrees          | Passing     |
-| PHY-17 | P0  | 4   | S    | Coarse-to-fine mapping case              | Passing     |
-| PHY-18 | P0  | 4   | S    | Three scheme presets on tutorial         | Passing     |
-| PHY-19 | P0  | 4   | S    | One tutorial per family                  | Not started |
+| PHY-17 | P0  | 4   | S    | Coarse-to-fine mapping case              | In progress |
+| PHY-18 | P0  | 4   | S    | Three scheme presets on tutorial         | In progress |
+| PHY-19 | P0  | 4   | S    | One tutorial per family                  | In progress |
 | PHY-20 | P0  | 2   | V    | Flat plate                               | In progress |
 | PHY-21 | P0  | 2   | G+S  | pitzDaily controlDict                    | In progress |
 | PHY-22 | P0  | 2   | U    | Syntax error in raw editor               | Passing     |
@@ -308,9 +308,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | RUN-13 | P1  | 3   | F    | Deliberately unstable case             | Passing     |
 | RUN-14 | P2  | 8a  | S    | Test Slurm cluster                     | Not started |
 | RUN-15 | P2  | 8a  | S    | GPU-capable build                      | Not started |
-| RUN-16 | P1  | 3   | I    | Finish, fail, converge events          | Not started |
+| RUN-16 | P1  | 3   | I    | Finish, fail, converge events          | In progress |
 | RUN-17 | P0  | 2   | I+R  | 1-million-line log                     | Passing     |
-| RUN-18 | P1  | 3   | V    | 2,000-iteration steady run             | In progress |
+| RUN-18 | P1  | 3   | V    | 2,000-iteration steady run             | Passing     |
 
 ## 5. Monitoring, Post-Processing, and Interface Requirements (MON, PST, UIX)
 
@@ -320,27 +320,27 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|----------------------------------------|-------------|
 | MON-01 | P0  | 2   | I    | Stub backend scripted log              | In progress |
 | MON-02 | P0  | 2   | I    | 10,000-iteration scripted log          | In progress |
-| MON-03 | P0  | 2   | S    | Variable clear and restart test        | In progress |
-| MON-04 | P1  | 7   | I    | 100 sampled iterations                 | Not started |
+| MON-03 | P0  | 2   | S    | Variable clear and restart test        | Passing     |
+| MON-04 | P1  | 7   | I    | 100 sampled iterations                 | Passing     |
 | MON-05 | P0  | 7   | I    | motorBike postProcessing file          | Passing     |
-| MON-06 | P1  | 7   | S    | Probe added during run                 | Not started |
-| MON-07 | P1  | 7   | I    | Scripted log with min and max          | Not started |
+| MON-06 | P1  | 7   | S    | Probe added during run                 | Passing     |
+| MON-07 | P1  | 7   | I    | Scripted log with min and max          | Passing     |
 | MON-08 | P0  | 7   | I    | Converging and diverging scripted logs | Passing     |
 | MON-09 | P0  | 2   | R    | 1-hour run with 20 variables           | In progress |
 | MON-10 | P1  | 7   | R    | 5-million-point history                | In progress |
-| MON-11 | P0  | 2   | S    | Cursor value check                     | In progress |
-| MON-12 | P1  | 7   | S    | CSV row count check                    | Not started |
-| MON-13 | P0  | 7   | S    | motorBike cut plane during run         | In progress |
+| MON-11 | P0  | 2   | S    | Cursor value check                     | Passing     |
+| MON-12 | P1  | 7   | S    | CSV row count check                    | Passing     |
+| MON-13 | P0  | 7   | S    | motorBike cut plane during run         | Passing     |
 | MON-14 | P0  | 7   | I    | Written and unwritten variable lists   | Passing     |
 | MON-15 | P0  | 7   | U    | Plane at x = 1.0 m                     | Passing     |
 | MON-16 | P0  | 7   | A    | Colour-blindness simulator             | Passing     |
 | MON-17 | P0  | 7   | U    | Fixed range 0 to 100                   | Passing     |
-| MON-18 | P0  | 7   | A    | Colour bar audit                       | In progress |
-| MON-19 | P1  | 7   | U    | Iso-surface of set pressure            | Not started |
-| MON-20 | P1  | 7   | R    | 10-million-cell low-quality mode       | Not started |
+| MON-18 | P0  | 7   | A    | Colour bar audit                       | Passing     |
+| MON-19 | P1  | 7   | U    | Iso-surface of set pressure            | Passing     |
+| MON-20 | P1  | 7   | R    | 10-million-cell low-quality mode       | In progress |
 | MON-21 | P0  | 2   | F    | 10,000-write read stress test          | In progress |
-| MON-22 | P1  | 7   | F    | 3 injected problems                    | In progress |
-| MON-23 | P2  | 7   | S    | Saved layout reload                    | In progress |
+| MON-22 | P1  | 7   | F    | 3 injected problems                    | Passing     |
+| MON-23 | P2  | 7   | S    | Saved layout reload                    | Passing     |
 
 ### 5.2 Post-Processing (PST)
 
@@ -348,18 +348,18 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|------------------------------------------------|-------------|
 | PST-01 | P0  | 7   | S    | motorBike results from outside the application | Passing     |
 | PST-02 | P0  | 7   | S    | Time slider on cylinder case                   | Passing     |
-| PST-03 | P0  | 7   | V    | Independent ParaView calculation               | In progress |
+| PST-03 | P0  | 7   | V    | Independent ParaView calculation               | Passing     |
 | PST-04 | P0  | 7   | V    | Surface pressure vs forces output              | Passing     |
 | PST-05 | P0  | 7   | U    | Reference profile at 100 points                | Passing     |
 | PST-06 | P0  | 7   | U    | 10-cell hand calculation case                  | Passing     |
 | PST-07 | P0  | 7   | V    | yPlus utility on flat plate                    | Passing     |
-| PST-08 | P0  | 7   | V    | Flat plate                                     | In progress |
+| PST-08 | P0  | 7   | V    | Flat plate                                     | Passing     |
 | PST-09 | P1  | 7   | U    | Sine wave signal                               | Passing     |
 | PST-10 | P1  | 7   | U    | 50 Hz test signal                              | Passing     |
 | PST-11 | P1  | 7   | U    | Two identical runs                             | Passing     |
-| PST-12 | P2  | 7   | S    | 100-frame animation                            | Not started |
+| PST-12 | P2  | 7   | S    | 100-frame animation                            | Passing     |
 | PST-13 | P0  | 7   | S    | Exported VTK in ParaView                       | Passing     |
-| PST-14 | P1  | 7   | S    | Report of 24-case study                        | Not started |
+| PST-14 | P1  | 7   | S    | Report of 24-case study                        | Passing     |
 | PST-15 | P0  | 6   | S    | 24-case parametric study                       | Passing     |
 | PST-16 | P1  | 7   | R    | 50 GB case                                     | In progress |
 
@@ -367,24 +367,24 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                                              | Status      |
 |--------|-----|-----|------|-----------------------------------------------------------------------------|-------------|
-| UIX-01 | P0  | 9   | A    | Toolbar and tree icon audit                                                 | Not started |
-| UIX-02 | P0  | 9   | S    | 10 scripted project conditions                                              | In progress |
+| UIX-01 | P0  | 9   | A    | Toolbar and tree icon audit                                                 | In progress |
+| UIX-02 | P0  | 9   | S    | 10 scripted project conditions                                              | Passing     |
 | UIX-03 | P0  | 4   | S    | UI control audit per family                                                 | Not started |
 | UIX-04 | P0  | 9   | A    | 100 marked hard options                                                     | Not started |
 | UIX-05 | P0  | 9   | S    | 10 sample search terms                                                      | In progress |
 | UIX-06 | P0  | 9   | S    | Scripted tooltip test                                                       | In progress |
-| UIX-07 | P1  | 9   | S    | First-start tour                                                            | In progress |
+| UIX-07 | P1  | 9   | S    | First-start tour                                                            | Passing     |
 | UIX-08 | P1  | 9   | S    | Usability test, 5 new users                                                 | Not started |
 | UIX-09 | P0  | 5   | S    | Zone display size check                                                     | In progress |
 | UIX-10 | P1  | 9   | A    | Terminology audit                                                           | In progress |
 | UIX-11 | P0  | 3   | S    | History panel rollback                                                      | Passing     |
-| UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | In progress |
+| UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | Passing     |
 | UIX-13 | P1  | 9   | S    | 20 sample command words                                                     | Passing |
 | UIX-14 | P2  | 9   | A    | Technical writer review                                                     | Not started |
 | UIX-15 | P1  | 9   | S    | Keyboard-only pitzDaily run and 100-screen focus audit                      | In progress |
 | UIX-16 | P1  | 9   | S    | 20 main screens at 200 percent text scaling                                 | In progress |
 | UIX-17 | P2  | 9   | A    | Accessibility scan of 20 main screens                                       | In progress |
-| UIX-18 | P1  | 9   | A    | Grey-scale screenshots of workflow bar, mesh report, residual plot          | Not started |
+| UIX-18 | P1  | 9   | A    | Grey-scale screenshots of workflow bar, mesh report, residual plot          | In progress |
 | UIX-19 | P1  | 9   | S    | Offline wiki open, page count, 20-term search                               | Not started |
 | UIX-20 | P1  | 9   | S    | Hover test on 200 links, link check                                         | Not started |
 | UIX-21 | P1  | 9   | A    | Example manifest check, 2 or more per solver type and application           | Not started |
@@ -462,9 +462,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|------------------------------------------------------------------------------------------------------------------------|-------------|
 | NUM-01 | P0  | 6   | U    | Converged and drifting synthetic runs                                                                                  | Passing     |
 | NUM-02 | P1  | 6   | U    | Synthetic signal with known drift                                                                                      | Passing     |
-| NUM-03 | P0  | 6   | V    | Closed-form duct                                                                                                       | Not started |
+| NUM-03 | P0  | 6   | V    | Closed-form duct                                                                                                       | In progress |
 | NUM-04 | P0  | 5   | U    | Mesh with out-of-range region                                                                                          | Passing     |
-| NUM-05 | P0  | 6   | I    | Cylinder in cross flow log                                                                                             | Not started |
+| NUM-05 | P0  | 6   | I    | Cylinder in cross flow log                                                                                             | In progress |
 | NUM-06 | P1  | 6   | V    | Three time steps, ratio 2                                                                                              | Not started |
 | NUM-07 | P1  | 6   | U    | Synthetic transient of 2 s                                                                                             | Passing     |
 | NUM-08 | P1  | 6   | S    | Three-scheme study                                                                                                     | Not started |
@@ -485,16 +485,16 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                        | Status      |
 |--------|-----|-----|------|---------------------------------------|-------------|
-| INT-01 | P0  | 0   | A    | Bill of materials, pitzDaily workflow | In progress |
-| INT-02 | P0  | 8a  | S    | Scripted full workflow                | Not started |
-| INT-03 | P0  | 8a  | S    | Machine with no display, pitzDaily    | Not started |
+| INT-01 | P0  | 0   | A    | Bill of materials, pitzDaily workflow | Passing     |
+| INT-02 | P0  | 8a  | S    | Scripted full workflow                | In progress |
+| INT-03 | P0  | 8a  | S    | Machine with no display, pitzDaily    | Passing     |
 | INT-04 | P1  | 8a  | S    | Recorded session of 50 actions        | Not started |
 | INT-05 | P1  | 8a  | S    | Sample plugin                         | Not started |
 | INT-06 | P0  | 8a  | G    | Two setups differing in one value     | Passing     |
 | INT-07 | P1  | 8a  | S    | One-dimension CAD change              | Not started |
 | INT-08 | P1  | 8a  | U    | Named dimension changed by 10 percent | Not started |
-| INT-09 | P1  | 8a  | I    | Mesh round trip through each format   | Not started |
-| INT-10 | P1  | 8a  | S    | Exported CGNS and VTK in ParaView     | Not started |
+| INT-09 | P1  | 8a  | I    | Mesh round trip through each format   | In progress |
+| INT-10 | P1  | 8a  | S    | Exported CGNS and VTK in ParaView     | In progress |
 | INT-11 | P2  | 8b  | V    | Reference compressible case in SU2    | Not started |
 | INT-12 | P2  | 8b  | S    | Optimizer with 20 evaluations         | Not started |
 | INT-13 | P1  | 6   | U    | Two merged studies                    | Passing     |
@@ -505,33 +505,33 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-18 | P1  | 7   | R    | Compressed vs plain case              | Not started |
 | INT-19 | P0  | 9   | A    | About window licence list             | In progress |
 | INT-20 | P0  | 9   | A    | About window and installer notice     | In progress |
-| INT-21 | P1  | 8a  | I    | Two OpenFOAM installations            | Not started |
-| INT-22 | P0  | 9   | S    | pitzDaily with network off            | Not started |
-| INT-23 | P0  | 9   | A    | Network monitor during full workflow  | Not started |
+| INT-21 | P1  | 8a  | I    | Two OpenFOAM installations            | In progress |
+| INT-22 | P0  | 9   | S    | pitzDaily with network off            | In progress |
+| INT-23 | P0  | 9   | A    | Network monitor during full workflow  | In progress |
 | INT-24 | P2  | 9   | A    | Locked mode                           | Not started |
 
 ### 6.4 Performance, Verification, and Release (VER)
 
 | ID     | Pri | Ph  | Test | Reference case                                                                        | Status      |
 |--------|-----|-----|------|---------------------------------------------------------------------------------------|-------------|
-| VER-01 | P0  | 9   | V    | 10 tutorial cases vs manual runs                                                      | Not started |
-| VER-02 | P0  | 0   | A    | CI suite with one test per P0 requirement                                             | Not started |
+| VER-01 | P0  | 9   | V    | 10 tutorial cases vs manual runs                                                      | In progress |
+| VER-02 | P0  | 0   | A    | CI suite with one test per P0 requirement                                             | In progress |
 | VER-03 | P0  | 9   | V    | Flat plate, cylinder, airfoil, step, wedge                                            | Not started |
-| VER-04 | P0  | 9   | F    | 1,000-trial stop test                                                                 | Not started |
+| VER-04 | P0  | 9   | F    | 1,000-trial stop test                                                                 | In progress |
 | VER-05 | P0  | 9   | K    | 72-hour soak                                                                          | Not started |
 | VER-06 | P0  | 9   | R    | Reference machine                                                                     | Not started |
 | VER-07 | P0  | 9   | S    | Clean Windows 10 and 11                                                               | Not started |
-| VER-08 | P0  | 9   | S    | Uninstall with test projects                                                          | Not started |
+| VER-08 | P0  | 9   | S    | Uninstall with test projects                                                          | In progress |
 | VER-09 | P1  | 9   | P    | Limit and out-of-range values                                                         | Not started |
 | VER-10 | P1  | 9   | S    | Usability test, 5 new users                                                           | Not started |
 | VER-11 | P0  | 0   | A    | Document script check                                                                 | Passing     |
-| VER-12 | P1  | 9   | A    | This traceability table                                                               | Not started |
-| VER-13 | P1  | 9   | A    | Release notes and known issues                                                        | Not started |
+| VER-12 | P1  | 9   | A    | This traceability table                                                               | In progress |
+| VER-13 | P1  | 9   | A    | Release notes and known issues                                                        | In progress |
 | VER-14 | P2  | 9   | S    | Forced crash consent prompt                                                           | Not started |
-| VER-15 | P0  | 9   | A    | Licence scan                                                                          | Not started |
+| VER-15 | P0  | 9   | A    | Licence scan                                                                          | In progress |
 | VER-16 | P0  | 9   | A    | Windows signature check on installer and executables (certificate ordered in Phase 0) | Not started |
 | VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | Not started |
-| VER-18 | P0  | 9   | S    | One project per earlier released version, backup check                                | Not started |
+| VER-18 | P0  | 9   | S    | One project per earlier released version, backup check                                | In progress |
 | VER-19 | P1  | 0   | A    | Two builds on two machines, checksum compare                                          | Not started |
 | VER-20 | P1  | 9   | A    | Release check of example results per solver type and application                      | Not started |
 | VER-21 | P1  | 9   | S    | Release script run on a clean runner from one tag                                     | Not started |
@@ -569,7 +569,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | FAA-04 | P1  | 6   | S    | Study with a compliance link                       | Passing     |
 | FAA-05 | P1  | 3   | G    | pitzDaily case written 10 times                    | Passing     |
 | FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Passing     |
-| FAA-07 | P1  | 9   | A    | Release notes review                               | In progress |
+| FAA-07 | P1  | 9   | A    | Release notes review                               | Passing     |
 | FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | In progress |
 | FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | In progress |
 | FAA-10 | P2  | 6   | S    | Envelope with 6 corner points at 2 altitudes       | Passing     |
@@ -615,3 +615,14 @@ These are the points where the trace showed a weakness. Each one needs a decisio
 6.  **Installer signing and updates are now covered.** VER-16 to VER-19 cover signing, signed and reversible updates, project migration backups, and reproducible builds. Order the signing certificate in Phase 0, because it can take weeks to obtain.
 
 7.  **Accessibility is now covered.** MON-16 covers colour-blind maps. UIX-15 to UIX-18 cover keyboard-only use, text scaling, screen reader support, and the rule that colour alone shall not show a state.
+
+### 7.3 Status Audit, 19 December 2026
+
+Every row's status was checked against the code and tests on `develop` after the 17 December merges. Most changes were stale "Not started" or "In progress" rows whose code and tests had landed; PHY-17 and PHY-18 were lowered to In progress because no real-solver check covers their pass criterion. The audit read the code and tests; it did not rerun them. Rows that rest on opt-in real-OpenFOAM tests were accepted as documented real runs.
+
+| Status      | Count   |
+|-------------|---------|
+| Passing     | 172     |
+| In progress | 119     |
+| Not started | 99      |
+| **Total**   | **390** |

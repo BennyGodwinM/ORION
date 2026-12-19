@@ -541,6 +541,13 @@ pub enum Command {
         #[arg(long, value_name = "CASE")]
         write: Option<std::path::PathBuf>,
     },
+    /// PHY-08 / PHY-06: write a compressible, transient `rhoCentralFoam` case of the
+    /// forward-facing step (the OpenFOAM `forwardStep` geometry, scaled to the step height) into
+    /// CASE with the gas, flux scheme, limiter and time controls given, and print the freestream
+    /// speed and the first time step. Run `blockMesh` and `rhoCentralFoam` in the folder
+    /// afterwards. Exit 0 when written, 1 when an input is invalid (stderr names each problem and
+    /// the fix; nothing is written), 2 for an unknown scheme or limiter name.
+    ForwardStepCase(ForwardStepArgs),
     /// ADV-35: the scalar flow into and out of a solved pipe case with a passive scalar
     /// (`orion pipe-case --tracer-core`): both flows and their balance error in percent. Exit 0
     /// when it can be read, 1 when the case has no solved scalar (stderr names the next step).
@@ -1299,6 +1306,162 @@ pub fn venturi_case(case: &std::path::Path, spec: &case_writer::venturi::Venturi
                 },
                 s.cells,
                 s.end_time_s
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// PHY-08 / PHY-06: the inputs of `orion forward-step-case`.
+#[derive(clap::Args, Debug, Clone)]
+pub struct ForwardStepArgs {
+    /// The case folder to write into.
+    pub case: std::path::PathBuf,
+    /// Freestream Mach number.
+    #[arg(long, default_value_t = 3.0)]
+    pub mach: f64,
+    /// Freestream static pressure, Pa.
+    #[arg(long, value_name = "PA", default_value_t = 100000.0)]
+    pub pressure: f64,
+    /// Freestream static temperature, K.
+    #[arg(long, value_name = "K", default_value_t = 300.0)]
+    pub temperature: f64,
+    /// Step height, m (the channel is 15 step heights long, 5 high).
+    #[arg(long, value_name = "M", default_value_t = 0.2)]
+    pub step_height: f64,
+    /// Cells across one step height (4 to 200).
+    #[arg(long, value_name = "N", default_value_t = 16)]
+    pub cells_per_step: usize,
+    /// Flux scheme: kurganov or tadmor.
+    #[arg(long, default_value = "kurganov")]
+    pub flux: String,
+    /// Shock-capturing limiter: van-leer, van-albada or minmod.
+    #[arg(long, default_value = "van-leer")]
+    pub limiter: String,
+    /// Molar mass, kg/kmol (air 28.9596).
+    #[arg(long, value_name = "KG_KMOL", default_value_t = 28.9596)]
+    pub mol_weight: f64,
+    /// Specific heat at constant pressure, J/(kg K) (air 1004.5).
+    #[arg(long, value_name = "J_KG_K", default_value_t = 1004.5)]
+    pub cp: f64,
+    /// A constant dynamic viscosity, Pa s (0 for an inviscid gas). Without it the gas follows
+    /// Sutherland's law with --sutherland-as and --sutherland-ts.
+    #[arg(long, value_name = "PA_S")]
+    pub mu: Option<f64>,
+    /// Sutherland's coefficient As (air 1.458e-6).
+    #[arg(long, default_value_t = 1.458e-6)]
+    pub sutherland_as: f64,
+    /// Sutherland's temperature Ts, K (air 110.4).
+    #[arg(long, value_name = "K", default_value_t = 110.4)]
+    pub sutherland_ts: f64,
+    /// Prandtl number.
+    #[arg(long, default_value_t = 0.72)]
+    pub prandtl: f64,
+    /// End time, s (default: two flow-through times).
+    #[arg(long, value_name = "S")]
+    pub end_time: Option<f64>,
+    /// Courant limit of the adjustable time step.
+    #[arg(long, default_value_t = 0.2)]
+    pub max_co: f64,
+    /// A fixed time step, s, instead of the adjustable one.
+    #[arg(long, value_name = "S")]
+    pub delta_t: Option<f64>,
+    /// Write interval, s (default: a tenth of the end time).
+    #[arg(long, value_name = "S")]
+    pub write_interval: Option<f64>,
+    /// Time scheme: euler or backward.
+    #[arg(long, default_value = "euler")]
+    pub time_scheme: String,
+}
+
+/// The case `ForwardStepArgs` describe, or the message for an unknown name.
+pub fn forward_step_spec(
+    args: &ForwardStepArgs,
+) -> Result<case_writer::compressible::ForwardStepSpec, String> {
+    use case_writer::compressible::*;
+    let flux = match args.flux.to_ascii_lowercase().as_str() {
+        "kurganov" => FluxScheme::Kurganov,
+        "tadmor" => FluxScheme::Tadmor,
+        other => {
+            return Err(format!(
+                "Error: unknown flux scheme '{other}'. Use --flux kurganov or --flux tadmor."
+            ))
+        }
+    };
+    let limiter = match args.limiter.to_ascii_lowercase().as_str() {
+        "van-leer" | "vanleer" => Limiter::VanLeer,
+        "van-albada" | "vanalbada" => Limiter::VanAlbada,
+        "minmod" => Limiter::Minmod,
+        other => {
+            return Err(format!(
+                "Error: unknown limiter '{other}'. Use --limiter van-leer, van-albada or minmod."
+            ))
+        }
+    };
+    let scheme = match args.time_scheme.to_ascii_lowercase().as_str() {
+        "euler" => TimeScheme::Euler,
+        "backward" => TimeScheme::Backward,
+        other => {
+            return Err(format!(
+                "Error: unknown time scheme '{other}'. Use --time-scheme euler or backward."
+            ))
+        }
+    };
+    let mut spec = ForwardStepSpec {
+        step_height_m: args.step_height,
+        cells_per_step_height: args.cells_per_step,
+        mach: args.mach,
+        pressure_pa: args.pressure,
+        temperature_k: args.temperature,
+        gas: GasProperties {
+            mol_weight: args.mol_weight,
+            cp: args.cp,
+            hf: 0.0,
+            viscosity: match args.mu {
+                Some(mu_pa_s) => Viscosity::Constant { mu_pa_s },
+                None => Viscosity::Sutherland {
+                    as_coefficient: args.sutherland_as,
+                    ts_k: args.sutherland_ts,
+                },
+            },
+            prandtl: args.prandtl,
+        },
+        flux,
+        limiter,
+        time: TimeControls {
+            end_time_s: 0.0,
+            adjustable: args.delta_t.is_none(),
+            max_courant: args.max_co,
+            delta_t_s: args.delta_t.unwrap_or(0.0),
+            write_interval_s: 0.0,
+            scheme,
+        },
+    };
+    spec.time.end_time_s = args.end_time.unwrap_or_else(|| spec.default_end_time_s());
+    spec.time.write_interval_s = args.write_interval.unwrap_or(spec.time.end_time_s / 10.0);
+    Ok(spec)
+}
+
+/// PHY-08 / PHY-06: `orion forward-step-case` — see `Command::ForwardStepCase`.
+pub fn forward_step_case(args: &ForwardStepArgs) -> i32 {
+    let spec = match forward_step_spec(args) {
+        Ok(spec) => spec,
+        Err(message) => {
+            eprintln!("{message}");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    match case_writer::compressible::write_forward_step_case(&args.case, &spec) {
+        Ok(s) => {
+            println!(
+                "forward-step-case: U {:.2} m/s, rho {:.4} kg/m3, gamma {:.4}; {} cells, first time step {:.3e} s, run to {:.4e} s",
+                s.velocity_m_s, s.density_kg_m3, s.gamma, s.cells, s.first_time_step_s, s.end_time_s
             );
             EXIT_SUCCESS
         }
@@ -2706,6 +2869,38 @@ mod tests {
             EXIT_INVALID_INVOCATION
         );
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// PHY-08: `orion forward-step-case` writes the case with the gas entered, a bad gas exits
+    /// 1 and an unknown limiter exits 2.
+    #[test]
+    fn test_phy_08_forward_step_case_command() {
+        let dir = std::env::temp_dir().join(format!("orion-fwdstep-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let args = |extra: &[&str]| {
+            let mut argv = vec!["orion", "forward-step-case", dir.to_str().unwrap()];
+            argv.extend_from_slice(extra);
+            match Cli::try_parse_from(argv).unwrap().command {
+                Some(Command::ForwardStepCase(a)) => a,
+                other => panic!("{other:?}"),
+            }
+        };
+        let ok = args(&["--cp", "1005", "--mu", "0", "--flux", "tadmor"]);
+        assert_eq!(forward_step_case(&ok), EXIT_SUCCESS);
+        let thermo =
+            std::fs::read_to_string(dir.join("constant/thermophysicalProperties")).unwrap();
+        assert!(thermo.contains("Cp              1005;"));
+        assert!(thermo.contains("transport       const;"));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            forward_step_case(&args(&["--cp", "100"])),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert!(!dir.exists());
+        assert_eq!(
+            forward_step_case(&args(&["--limiter", "superbee"])),
+            EXIT_INVALID_INVOCATION
+        );
     }
 
     /// ADV-40: `orion venturi-case` writes the case, and a throat wider than the inlet exits 1

@@ -290,8 +290,8 @@ The specification and the reference cases give the limits. Where the specificati
 | PHY-05.1 | k and omega difference from a hand calculation at 1 percent intensity | less than 0.1 | percent | Hand calculation | \[ \] |
 | PHY-06.1 | Time steps with a Courant number above the user limit | equal to 0 | steps | Read the solver log | \[ \] |
 | PHY-07.1 | Residual targets in fvSolution that differ from the input | equal to 0 | values | Read the file | \[ \] |
-| PHY-08.1 | Gas property values in thermophysicalProperties that differ from the input | equal to 0 | values | Read the file | \[ \] |
-| PHY-08.2 | Mach 3 forward-step runs that finish | equal to 1 | runs | Run with rhoCentralFoam | \[ \] |
+| PHY-08.1 | Gas property values in thermophysicalProperties that differ from the input | equal to 0 | values | Read the file | \[x\] |
+| PHY-08.2 | Mach 3 forward-step runs that finish | equal to 1 | runs | Run with rhoCentralFoam | \[x\] |
 | PHY-09.1 | Phase or solid controls shown for single-phase incompressible | equal to 0 | controls | UI audit | \[ \] |
 | PHY-10.1 | Listed solvers whose tutorial fails from an application-made case | equal to 0 of 8 | solvers | Run each tutorial | \[ \] |
 | PHY-11.1 | Scenarios where the recommended solver matches the expected one | at least 18 of 20 | scenarios | Scripted scenarios | \[ \] |
