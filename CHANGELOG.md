@@ -10,6 +10,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-13 (Passing): Case Setup warns when a compressible family (rhoSimpleFoam, rhoPimpleFoam)
+  is set up below Mach 0.3, shows the low-Mach preconditioning guidance and offers the
+  incompressible family with the same time treatment ("Use simpleFoam instead" switches the
+  family and the Physics answer). `docs/low-mach.md`.
 - ADV-03 / ADV-09 follow-up: one gas model for every compressible writer. The forward-step case
   (`case_writer::compressible`, PHY-08), the acoustic pulse and Case Setup's compressible
   families now all write `thermophysicalProperties` from `case_writer::gas_properties::GasModel`
