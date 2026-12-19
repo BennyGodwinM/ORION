@@ -3396,21 +3396,22 @@ impl OrionApp {
         Ok(())
     }
 
-    /// REL-02: removes the open project's recovery segments (both generations); a failure is
+    /// REL-02: removes the open project's recovery segments (both generations, in the recovery
+    /// folder and at the legacy place beside the project file); a failure is
     /// only logged — a stale segment is older than the next one written.
     fn remove_recovery_segments(&mut self, dir: &Path, name: &str) {
-        use project_store::autosave::{segment_path, Generation};
         // A segment still queued on the writer would otherwise land after the removal.
         self.writer.flush();
         let _ = self.writer.drain_reports();
-        for generation in [Generation::A, Generation::B] {
-            let path = segment_path(dir, name, generation);
+        for path in project_store::autosave::all_segment_paths(dir, name) {
             if let Err(e) = std::fs::remove_file(&path) {
                 if e.kind() != std::io::ErrorKind::NotFound {
                     tracing::warn!("an old recovery copy could not be removed: {e}");
                 }
             }
         }
+        // The recovery folder goes once no project in this folder has a segment in it.
+        let _ = std::fs::remove_dir(dir.join(project_store::autosave::RECOVERY_FOLDER));
         self.autosaved_fingerprint = None;
     }
 

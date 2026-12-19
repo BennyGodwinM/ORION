@@ -187,7 +187,6 @@ pub fn unsaved_case_dir() -> PathBuf {
 /// project of that name left behind (its lock, recovery data, change history, run history,
 /// convergence studies, credibility record).
 pub fn leftover_files(dir: &Path, name: &str) -> Vec<PathBuf> {
-    use project_store::autosave::{segment_path, Generation};
     if name_problem(name).is_some() {
         return Vec::new();
     }
@@ -197,16 +196,12 @@ pub fn leftover_files(dir: &Path, name: &str) -> Vec<PathBuf> {
         return Vec::new();
     }
     let project_file = dir.join(format!("{name}.orion.json"));
-    [
-        project_store::lock::lock_path(&project_file),
-        segment_path(dir, name, Generation::A),
-        segment_path(dir, name, Generation::B),
-    ]
-    .into_iter()
-    .chain(record_files(dir, name))
-    .chain(record_folders(dir, name))
-    .filter(|path| path.exists())
-    .collect()
+    std::iter::once(project_store::lock::lock_path(&project_file))
+        .chain(project_store::autosave::all_segment_paths(dir, name))
+        .chain(record_files(dir, name))
+        .chain(record_folders(dir, name))
+        .filter(|path| path.exists())
+        .collect()
 }
 
 /// The folders beside a project file that are keyed on its name: the snapshot store (change
@@ -456,6 +451,10 @@ mod tests {
         let leftovers = [
             (project_store::lock::lock_path(&project_file), "lock file"),
             (segment_path(&dir, name, Generation::B), "recovery data"),
+            (
+                project_store::autosave::legacy_segment_path(&dir, name, Generation::A),
+                "recovery data",
+            ),
             (change_history::history_path(&dir, name), "change history"),
             (
                 run_control::history::history_file_for_project(&dir, name),
@@ -471,6 +470,7 @@ mod tests {
             ),
         ];
         for (path, kind) in &leftovers {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, "x").unwrap();
             let err = create(&dir, name, Units::Meters).unwrap_err();
             let text = err.to_string();

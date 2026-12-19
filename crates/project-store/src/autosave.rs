@@ -48,8 +48,31 @@ impl Generation {
     }
 }
 
+/// REL-02: the folder beside the project file that autosave writes to. Autosave never writes
+/// the project file itself; only File > Save does.
+pub const RECOVERY_FOLDER: &str = "recovery";
+
+/// Where autosave writes `generation`'s recovery segment: in the [`RECOVERY_FOLDER`].
 pub fn segment_path(dir: &Path, name: &str, generation: Generation) -> PathBuf {
+    dir.join(RECOVERY_FOLDER)
+        .join(format!("{name}.{}.json", generation.suffix()))
+}
+
+/// Where versions before REL-02's separate folder wrote the segment: beside the project file.
+/// Still read (and removed) so a crash before an update stays recoverable.
+pub fn legacy_segment_path(dir: &Path, name: &str, generation: Generation) -> PathBuf {
     dir.join(format!("{name}.{}.json", generation.suffix()))
+}
+
+/// Every recovery segment a project can have: both generations in the recovery folder, then
+/// both at the legacy place.
+pub fn all_segment_paths(dir: &Path, name: &str) -> [PathBuf; 4] {
+    [
+        segment_path(dir, name, Generation::A),
+        segment_path(dir, name, Generation::B),
+        legacy_segment_path(dir, name, Generation::A),
+        legacy_segment_path(dir, name, Generation::B),
+    ]
 }
 
 /// A saved state plus when it was written.
@@ -161,8 +184,7 @@ pub fn newest_backup<T: DeserializeOwned>(dir: &Path, name: &str) -> Option<(Pat
         .into_iter()
         .map(|v| v.path)
         .collect();
-    candidates.push(segment_path(dir, name, Generation::A));
-    candidates.push(segment_path(dir, name, Generation::B));
+    candidates.extend(all_segment_paths(dir, name));
     candidates
         .into_iter()
         .filter_map(|path| {
@@ -295,6 +317,17 @@ impl BackgroundWriter {
         self.submit(Job::Write {
             target,
             write: Box::new(move |stamp| {
+                // REL-02: the recovery folder is made on the first autosave, inside the project
+                // folder only (a missing project folder still fails the write).
+                if target == WriteTarget::RecoverySegment {
+                    if let Some(folder) = path.parent() {
+                        match std::fs::create_dir(folder) {
+                            Ok(()) => {}
+                            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+                            Err(e) => return Err(e),
+                        }
+                    }
+                }
                 save_stamped(&path, &state, stamp)?;
                 let (dir, name, kind) = version;
                 if let Err(e) = crate::versions::keep(&dir, &name, kind, &path, stamp) {
@@ -383,11 +416,8 @@ pub fn recover<T: DeserializeOwned>(
     name: &str,
     project_file: &Path,
 ) -> RecoveryOutcome<T> {
-    let candidates = [
-        segment_path(dir, name, Generation::A),
-        segment_path(dir, name, Generation::B),
-        project_file.to_path_buf(),
-    ];
+    let [a, b, legacy_a, legacy_b] = all_segment_paths(dir, name);
+    let candidates = [a, b, legacy_a, legacy_b, project_file.to_path_buf()];
     let mut readable: Vec<(T, u64)> = Vec::new();
     let mut damaged_mtimes: Vec<Option<u64>> = Vec::new();
     for path in candidates.iter().filter(|p| p.exists()) {
@@ -458,7 +488,9 @@ mod tests {
             "orion-autosave-test-{label}-{}-{n}",
             std::process::id()
         ));
-        std::fs::create_dir_all(&dir).unwrap();
+        // The recovery folder too, so a test can write a segment directly; the writer makes
+        // it itself (test_rel_02_autosave_makes_the_recovery_folder_and_reads_the_old_place).
+        std::fs::create_dir_all(dir.join(RECOVERY_FOLDER)).unwrap();
         dir
     }
 
@@ -515,6 +547,64 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 2);
         let reports = writer.drain_reports();
         assert_eq!(reports.iter().filter(|r| r.error.is_some()).count(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// REL-02: the first autosave makes the recovery folder beside the project file and writes
+    /// only there; a segment an older version left beside the project file is still recovered.
+    #[test]
+    fn test_rel_02_autosave_makes_the_recovery_folder_and_reads_the_old_place() {
+        let dir = unique_dir("rel02-folder");
+        std::fs::remove_dir(dir.join(RECOVERY_FOLDER)).unwrap();
+        let project = dir.join("demo.orion.json");
+        save_stamped(&project, &DemoState { edit_count: 1 }, 10).unwrap();
+        let saved = std::fs::read(&project).unwrap();
+        let writer = BackgroundWriter::new().unwrap();
+        writer.write_recovery_segment(&dir, "demo", DemoState { edit_count: 2 }, Generation::A);
+        writer.flush();
+        assert!(writer.drain_reports().iter().all(|r| r.error.is_none()));
+        let segment = segment_path(&dir, "demo", Generation::A);
+        assert_eq!(segment.parent(), Some(dir.join(RECOVERY_FOLDER).as_path()));
+        assert!(segment.exists());
+        assert!(!legacy_segment_path(&dir, "demo", Generation::A).exists());
+        assert_eq!(std::fs::read(&project).unwrap(), saved);
+        drop(writer);
+
+        // An old version's segment beside the project file, newer than everything else.
+        save_stamped(
+            &legacy_segment_path(&dir, "demo", Generation::B),
+            &DemoState { edit_count: 3 },
+            u64::MAX / 2,
+        )
+        .unwrap();
+        let outcome = recover::<DemoState>(&dir, "demo", &project);
+        assert_eq!(outcome.state, Some(DemoState { edit_count: 3 }));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// REL-02: a recovery file changed by hand to make it bad leaves the saved project
+    /// byte-identical, and recovery opens the saved project.
+    #[test]
+    fn test_rel_02_a_hand_damaged_recovery_file_falls_back_to_the_untouched_project() {
+        let dir = unique_dir("rel02-damaged");
+        let project = dir.join("demo.orion.json");
+        save_stamped(&project, &DemoState { edit_count: 1 }, 10).unwrap();
+        let saved = std::fs::read(&project).unwrap();
+        let writer = BackgroundWriter::new().unwrap();
+        writer.write_recovery_segment(&dir, "demo", DemoState { edit_count: 2 }, Generation::A);
+        writer.flush();
+        drop(writer);
+        let segment = segment_path(&dir, "demo", Generation::A);
+        let text = std::fs::read_to_string(&segment).unwrap();
+        std::fs::write(
+            &segment,
+            text.replace("\"edit_count\":2", "\"edit_count\":7"),
+        )
+        .unwrap();
+        let outcome = recover::<DemoState>(&dir, "demo", &project);
+        assert_eq!(outcome.state, Some(DemoState { edit_count: 1 }));
+        assert!(outcome.unrecoverable.is_some(), "the loss is named");
+        assert_eq!(std::fs::read(&project).unwrap(), saved, "byte-identical");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -674,6 +764,7 @@ mod tests {
         assert!(error.to_string().contains("checksum does not match"));
 
         assert_eq!(newest_backup::<Project>(&dir, "P"), None);
+        std::fs::create_dir_all(dir.join(RECOVERY_FOLDER)).unwrap();
         save_stamped(&segment_path(&dir, "P", Generation::A), &project(), 7).unwrap();
         save_stamped(&segment_path(&dir, "P", Generation::B), &project(), 9).unwrap();
         // The newer segment is itself damaged: the older one is offered.

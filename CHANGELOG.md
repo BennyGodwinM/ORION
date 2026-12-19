@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- REL-02 (Passing): autosave now writes its recovery copies into a separate `recovery` folder
+  beside the project file, never beside or over the saved project. Copies left beside the project
+  file by older versions are still found for recovery and removed on a clean open. Tests change a
+  recovery file by hand to make it bad, then check that the saved project stays byte-identical
+  and opens, both in the store and through a crash and relaunch of the app.
 - BAS-05 (Passing): the seven standard shortcuts all work. Ctrl+N now opens New Project and
   Ctrl+Y redoes (Ctrl+Shift+Z still redoes too). The Delete key asks to delete the focused Run
   History run, and removes a focused probe or queued case in the Model Tree. A scripted test
