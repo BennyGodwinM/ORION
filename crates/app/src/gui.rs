@@ -4999,7 +4999,8 @@ impl OrionApp {
                     .mesh
                     .pick_topology()
                     .ok_or_else(|| "no mesh is loaded".to_string());
-                self.mesh_statistics.start(topology);
+                let directions = self.mesh.geometric_directions();
+                self.mesh_statistics.start_in(topology, directions);
             }
             if !outlines.is_empty() {
                 let names: Vec<&str> = outlines.iter().map(|(n, _)| n.as_str()).collect();
@@ -5146,11 +5147,14 @@ impl OrionApp {
             crate::screens::study_parameters::PANEL,
             crate::screens::study_matrix::HEADING,
         ) {
-            ui.checkbox(&mut study.set.warm_start, WARM_START_LABEL)
-                .on_hover_text(
-                    "Start each case from the result of the closest finished case: faster, but \
-                     the cases then depend on each other",
-                );
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut study.set.warm_start, WARM_START_LABEL)
+                    .on_hover_text(
+                        "Start each case from the result of the closest finished case: faster, \
+                         but the cases then depend on each other",
+                    );
+                crate::option_help::button(ui, "study.warm_start");
+            });
             if study.set.warm_start {
                 ui.weak(WARM_START_NOTE);
             }

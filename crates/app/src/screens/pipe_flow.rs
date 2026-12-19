@@ -481,6 +481,7 @@ impl PipeForm {
             ui.horizontal_wrapped(|ui| {
                 field(ui, "Diameter (m)", &mut self.diameter, "0.05", 60.0);
                 field(ui, "Roughness (m)", &mut self.roughness, "0", 60.0);
+                crate::option_help::button(ui, "study.pipe_roughness");
                 if self.shape == Shape::Straight {
                     field(ui, "Length (m)", &mut self.length, "2", 60.0);
                 } else {
@@ -518,13 +519,17 @@ impl PipeForm {
                     })
                     .response
                     .labelled_by(l.id);
+                crate::option_help::button(ui, "study.pipe_drive");
                 field(ui, "Value", &mut self.drive_value, "0.002", 70.0);
             });
             if self.shape == Shape::Straight {
-                ui.checkbox(
-                    &mut self.developed_inlet,
-                    "Fully developed inlet (copies the profile 90 percent along the pipe)",
-                );
+                ui.horizontal(|ui| {
+                    ui.checkbox(
+                        &mut self.developed_inlet,
+                        "Fully developed inlet (copies the profile 90 percent along the pipe)",
+                    );
+                    crate::option_help::button(ui, "study.pipe_developed");
+                });
             }
             ui.add_space(4.0);
             ui.strong("What the Moody chart predicts");
