@@ -208,8 +208,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-31 | P0  | 2   | S    | Skewed test mesh                  | Passing     |
 | MSH-32 | P0  | 2   | U    | Skewed test mesh                  | Passing     |
 | MSH-33 | P0  | 2   | S    | Skewed test mesh                  | Passing     |
-| MSH-34 | P1  | 5   | U    | 5 known failure patterns          | In progress |
-| MSH-35 | P1  | 5   | S    | Exported VTK mesh in ParaView     | In progress |
+| MSH-34 | P1  | 5   | U    | 5 known failure patterns          | In progress (5 patterns in the rule table; 4 reproduced on real v2406, surface skewness only from fixtures) |
+| MSH-35 | P1  | 5   | S    | Exported VTK mesh in ParaView     | Passing |
 | MSH-36 | P0  | 2   | S    | Skewed test mesh, override record | Passing     |
 
 ### 3.7 Mesh Convergence and Quality Studies (MSH-37 to MSH-44)

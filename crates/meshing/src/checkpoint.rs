@@ -27,6 +27,9 @@ pub struct MeshCheckpoint {
     /// MSH-28: the run makes the rotating zones' AMI patches (a checkpoint written before this
     /// existed reads as off).
     pub create_baffles: bool,
+    /// MSH-35: the run ends with `foamToVTK` (a checkpoint written before this existed reads
+    /// as off).
+    pub export_vtk: bool,
     /// The program of the stage the run had reached (`blockMesh`, `snappyHexMesh`, ...).
     pub stage: Option<String>,
 }
@@ -44,6 +47,7 @@ impl MeshCheckpoint {
         text.push_str(&format!("polyhedral={}\n", self.polyhedral));
         text.push_str(&format!("topo_set={}\n", self.topo_set));
         text.push_str(&format!("create_baffles={}\n", self.create_baffles));
+        text.push_str(&format!("export_vtk={}\n", self.export_vtk));
         if let Some(stage) = &self.stage {
             text.push_str(&format!("stage={stage}\n"));
         }
@@ -58,6 +62,7 @@ impl MeshCheckpoint {
             polyhedral: false,
             topo_set: false,
             create_baffles: false,
+            export_vtk: false,
             stage: None,
         };
         for line in text.lines() {
@@ -66,6 +71,7 @@ impl MeshCheckpoint {
                 Some(("polyhedral", v)) => checkpoint.polyhedral = v.trim() == "true",
                 Some(("topo_set", v)) => checkpoint.topo_set = v.trim() == "true",
                 Some(("create_baffles", v)) => checkpoint.create_baffles = v.trim() == "true",
+                Some(("export_vtk", v)) => checkpoint.export_vtk = v.trim() == "true",
                 Some(("stage", v)) if !v.trim().is_empty() => {
                     checkpoint.stage = Some(v.trim().to_string());
                 }
@@ -125,6 +131,7 @@ mod tests {
             polyhedral: true,
             topo_set: false,
             create_baffles: true,
+            export_vtk: true,
             stage: None,
         };
         checkpoint.write(&dir).unwrap();

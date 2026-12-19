@@ -916,6 +916,9 @@ impl ResolutionPanel {
             adaptive: None,
             legacy_level_min: None,
             legacy_level_max: None,
+            // MSH-35 / MSH-34: kept by the Mesh Workspace, set by its callers.
+            export_vtk: false,
+            tuning: Default::default(),
         })
     }
 
