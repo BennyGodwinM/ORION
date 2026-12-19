@@ -178,6 +178,25 @@ fn main() {
                 report,
             ));
         }
+        Some(Command::AblCase {
+            case,
+            u_ref,
+            z_ref,
+            z0,
+            displacement,
+        }) => {
+            logging::init();
+            std::process::exit(cli::abl_case(
+                &case,
+                case_writer::abl::AblSpec {
+                    u_ref_m_s: u_ref,
+                    z_ref_m: z_ref,
+                    z0_m: z0,
+                    d_m: displacement,
+                    ..case_writer::abl::AblSpec::default()
+                },
+            ));
+        }
         Some(Command::VenturiCase {
             case,
             inlet_diameter,

@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-17 (Passing, command line only): atmospheric boundary layer inflow
+  (`case_writer::abl`: log-law U, k and epsilon as `atmBoundaryLayerInlet*`, rough ground with
+  `atmNutkWallFunction`) and `orion abl-case [--u-ref --z-ref --z0 --displacement]`, a 2D
+  flat-terrain case. Real v2406: inlet speed at 10 heights equals the log law (0.0000 percent,
+  limit 1); mid-domain after the solve within 1.4 percent. `docs/atmospheric-boundary-layer.md`.
 - ADV-30 (Passing, command line only): porous media and screens as Darcy-Forchheimer
   `explicitPorositySource` fvOptions (`case_writer::porous`; a screen is a thin zone with
   `f = K / t`), `orion porous-case [--darcy --forchheimer --zone-length --screen-k --velocity
