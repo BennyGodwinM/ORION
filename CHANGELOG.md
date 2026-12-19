@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-03 (In progress): Case Setup offers a solver family only when the Physics answers call for
+  it. Before, the "Solver family" selector always offered steady incompressible RANS, so answering
+  Compressible or Transient still led to the incompressible steady controls. Now other answers show
+  "The Case Setup wizard has no solver family for ... yet" and what to choose instead. An audit
+  covers all 56 Physics answers and, for each wizard family, every Case Setup step with every
+  option shown, and finds no control of another family. The wizard has one family so far; the
+  audit grows with each family added.
 - UIX-01 (Passing): icon label audit. Every icon the app draws goes through the tool-button
   widget, which records whether its text label is shown; a GUI walk of every main screen, Case
   Setup step, dialog and run state finds a label beside every icon in the default setting. A fresh
