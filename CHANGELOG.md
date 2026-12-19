@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ORN-C-013 (contracts ORN-C-002/004, ORION side): the design-point file
+  (`orion-design-point/1`, docs/contracts/design-point-format.md). A `<stem>.design-point.json`
+  next to an STL sets its length unit and turns it into ORION's axes on import; with none,
+  ORION assumes no axes and asks the user to check the orientation. Case Setup > Import design
+  point (JSON) fills the reference area, chord, moment centre, density, speed (or Mach at an
+  altitude, via the standard atmosphere), viscosity and angles, listing the file key each
+  value came from and keeping it as the change-history justification.
 - MSH-20 (Passing, command line only): the coarse-shock-zone warning. `meshing::shock_zone` finds
   the shock faces of a solved compressible case (neighbouring pressures differing by more than 50
   percent) and compares the spacing across them with the recommended size, Billig's bow-shock
