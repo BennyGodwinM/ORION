@@ -443,7 +443,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-26 | P2  | 8b  | V    | Reference store separation             | Not started |
 | ADV-27 | P1  | 8b  | I    | Exported surface loads                 | Passing     |
 | ADV-28 | P2  | 8b  | V    | Flexible flap                          | Not started |
-| ADV-29 | P1  | 4   | V    | Heated plate                           | Not started |
+| ADV-29 | P1  | 4   | V    | Heated plate                           | Passing     |
 | ADV-30 | P1  | 8b  | V    | Porous zone                            | Passing     |
 | ADV-31 | P2  | 8b  | V    | Pulsating sphere                       | Not started |
 | ADV-32 | P1  | 8b  | V    | Cylinder collection efficiency         | Passing |

@@ -11,6 +11,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 - MSH-18 (Passing): the cell count the Mesh Workspace estimates before meshing is within 25 percent of the real count on 5 reference geometries, checked on OpenFOAM v2406 (`real_msh18_estimate`, `ORION_REAL_MSH18=1`): cube +3.7 %, sphere +6.4 %, cylinder +19.1 %, NACA 0012 wing +6.2 %, elongated body +6.9 %. The first run found the estimate 43 percent too low on the wing (and it had been documented as erring high): snappyHexMesh keeps 3 cells of each level between levels, so each refinement band reaches further than the two cells the automatic bands ask for. `estimate_cells` now takes the larger of the two distances.
+- ADV-29 (Passing, command line only): conjugate heat transfer with a solid region
+  (`case_writer::heated_plate`: a heated plate under still air for `chtMultiRegionSimpleFoam`,
+  coupled interface, heat-flux bottom), `orion heated-plate [--heat-flux --solid-thickness
+  --solid-conductivity --fluid-thickness --report]`. Real v2406: plate surface temperature 0.26
+  percent of the rise (0.05 percent absolute) below the analytic conduction value (limit 3).
+  `docs/conjugate-heat-transfer.md`.
 - ADV-17 (Passing, command line only): atmospheric boundary layer inflow
   (`case_writer::abl`: log-law U, k and epsilon as `atmBoundaryLayerInlet*`, rough ground with
   `atmNutkWallFunction`) and `orion abl-case [--u-ref --z-ref --z0 --displacement]`, a 2D
