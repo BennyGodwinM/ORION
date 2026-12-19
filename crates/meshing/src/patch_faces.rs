@@ -11,6 +11,8 @@ pub struct BoundaryPatch {
     pub name: String,
     pub n_faces: usize,
     pub start_face: usize,
+    /// The patch's `type` (`wall`, `patch`, `empty`, ...); empty when the file has none.
+    pub patch_type: String,
 }
 
 /// Strips `//` line comments, `/* */` block comments, and the `FoamFile { … }` header.
@@ -69,11 +71,13 @@ pub fn parse_boundary(text: &str) -> Result<Vec<BoundaryPatch>, String> {
         rest = &r[close + 1..];
         let mut n_faces = None;
         let mut start_face = None;
+        let mut patch_type = String::new();
         for entry in dict.split(';') {
             let mut words = entry.split_whitespace();
             match (words.next(), words.next()) {
                 (Some("nFaces"), Some(v)) => n_faces = v.parse::<usize>().ok(),
                 (Some("startFace"), Some(v)) => start_face = v.parse::<usize>().ok(),
+                (Some("type"), Some(v)) => patch_type = v.to_string(),
                 _ => {}
             }
         }
@@ -82,6 +86,7 @@ pub fn parse_boundary(text: &str) -> Result<Vec<BoundaryPatch>, String> {
             start_face: start_face
                 .ok_or_else(|| format!("boundary patch '{name}' has no startFace"))?,
             name,
+            patch_type,
         });
     }
 }
@@ -272,12 +277,14 @@ mod tests {
                 BoundaryPatch {
                     name: "domain".to_string(),
                     n_faces: 2400,
-                    start_face: 22800
+                    start_face: 22800,
+                    patch_type: "patch".to_string(),
                 },
                 BoundaryPatch {
                     name: "wing".to_string(),
                     n_faces: 4416,
-                    start_face: 25200
+                    start_face: 25200,
+                    patch_type: "wall".to_string(),
                 },
             ]
         );

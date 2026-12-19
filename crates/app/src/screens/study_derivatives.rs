@@ -247,9 +247,12 @@ impl DerivativePanel {
             ui.checkbox(&mut self.stability, "Stability");
             ui.checkbox(&mut self.wind, "Wind");
         });
-        if ui.button(COMPUTE_LABEL).clicked() {
-            self.compute(r);
-        }
+        ui.horizontal(|ui| {
+            if ui.button(COMPUTE_LABEL).clicked() {
+                self.compute(r);
+            }
+            crate::option_help::button(ui, "study.derivatives");
+        });
     }
 
     fn render_groups(ui: &mut Ui, groups: &[DerivativeGroup]) {

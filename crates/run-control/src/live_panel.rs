@@ -55,12 +55,10 @@ impl LiveValues {
                 }
             }
             if out.courant_mean.is_none() {
-                if let Some(rest) = line.strip_prefix("Courant Number mean: ") {
-                    let mut parts = rest.split_whitespace();
-                    out.courant_mean = parts.next().and_then(|v| v.parse().ok());
-                    if parts.next() == Some("max:") {
-                        out.courant_max = parts.next().and_then(|v| v.parse().ok());
-                    }
+                // PHY-06: both forms, `rhoCentralFoam` prints `Mean and max Courant Numbers =`.
+                if let Some((mean, max)) = case_writer::compressible::courant_from_line(line) {
+                    out.courant_mean = Some(mean);
+                    out.courant_max = Some(max);
                     continue;
                 }
             }
@@ -125,6 +123,16 @@ mod tests {
             v.panel_text(),
             "Time 0.00325 · Time step 0.00125 · Courant mean 0.0153, max 0.912 · Clock time 1:02:05"
         );
+    }
+
+    /// PHY-06: `rhoCentralFoam` prints `Mean and max Courant Numbers = A B`.
+    #[test]
+    fn test_phy_06_rho_central_foam_courant_line() {
+        let log =
+            "deltaT = 1.07e-06\nMean and max Courant Numbers = 0.104 0.105\nTime = 1.07e-06\n";
+        let v = LiveValues::from_log(log);
+        assert_eq!(v.courant_mean, Some(0.104));
+        assert_eq!(v.courant_max, Some(0.105));
     }
 
     #[test]

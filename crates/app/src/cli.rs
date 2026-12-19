@@ -522,6 +522,50 @@ pub enum Command {
         #[arg(long, value_name = "PA", default_value_t = 100000.0)]
         outlet_pressure: f64,
     },
+    /// ADV-03: print a gas model's viscosity, conductivity and Cp at each temperature, with the
+    /// published air values (Lemmon and Jacobsen 2004) and the difference in percent, and with
+    /// `--write CASE` write its `constant/thermophysicalProperties` into CASE. Exit 0 on success,
+    /// 1 when the model cannot be written for the energy variable (stderr names the fix).
+    GasProperties {
+        /// air-polynomial (default; sensible enthalpy only), air-sutherland-fitted,
+        /// air-sutherland (OpenFOAM's usual constants) or air-constant.
+        #[arg(long, default_value = "air-polynomial")]
+        model: String,
+        /// Temperatures to print, K (repeatable).
+        #[arg(long = "temperature", value_name = "K", default_values_t = vec![300.0, 1000.0])]
+        temperatures: Vec<f64>,
+        /// The energy variable: enthalpy (sensibleEnthalpy) or internal (sensibleInternalEnergy).
+        #[arg(long, default_value = "enthalpy")]
+        energy: String,
+        /// Write `constant/thermophysicalProperties` into this case folder.
+        #[arg(long, value_name = "CASE")]
+        write: Option<std::path::PathBuf>,
+    },
+    /// PHY-08 / PHY-06: write a compressible, transient `rhoCentralFoam` case of the
+    /// forward-facing step (the OpenFOAM `forwardStep` geometry, scaled to the step height) into
+    /// CASE with the gas, flux scheme, limiter and time controls given, and print the freestream
+    /// speed and the first time step. Run `blockMesh` and `rhoCentralFoam` in the folder
+    /// afterwards. Exit 0 when written, 1 when an input is invalid (stderr names each problem and
+    /// the fix; nothing is written), 2 for an unknown scheme or limiter name.
+    ForwardStepCase(ForwardStepArgs),
+    /// ADV-09: write a 1D acoustic pulse case (`rhoCentralFoam`, still air, a 100 Pa pulse
+    /// running toward the outlet) into CASE with the outlet condition under test. Run `blockMesh`
+    /// and `rhoCentralFoam` in the folder, then `orion pulse-case CASE --report` (same options)
+    /// prints the outgoing and reflected amplitudes. Exit 0 on success, 1 when an input is
+    /// invalid or the run is missing (stderr names the fix), 2 for an unknown outlet name.
+    PulseCase {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// non-reflecting (waveTransmissive on p, U and T), fixed-pressure or supersonic.
+        #[arg(long, default_value = "non-reflecting")]
+        outlet: String,
+        /// Relaxation length of the non-reflecting outlet, m.
+        #[arg(long, value_name = "M", default_value_t = 1.0)]
+        relaxation_length: f64,
+        /// Read the solved case's probe and print the reflection instead of writing the case.
+        #[arg(long)]
+        report: bool,
+    },
     /// ADV-35: the scalar flow into and out of a solved pipe case with a passive scalar
     /// (`orion pipe-case --tracer-core`): both flows and their balance error in percent. Exit 0
     /// when it can be read, 1 when the case has no solved scalar (stderr names the next step).
@@ -1189,6 +1233,150 @@ pub fn pipe_case(
     }
 }
 
+/// ADV-03: `orion gas-properties` — see `Command::GasProperties`.
+pub fn gas_properties(
+    model: &str,
+    temperatures: &[f64],
+    energy: &str,
+    write: Option<&std::path::Path>,
+) -> i32 {
+    use case_writer::gas_properties::{air_reference, percent_difference, Energy, GasModel};
+    let gas = match model {
+        "air-polynomial" => GasModel::air_polynomial(),
+        "air-sutherland-fitted" => GasModel::air_sutherland_fitted(),
+        "air-sutherland" => GasModel::air_sutherland(),
+        "air-constant" => GasModel::air_constant(),
+        other => {
+            eprintln!(
+                "Error: unknown gas model '{other}'. Use air-polynomial, air-sutherland-fitted, \
+                 air-sutherland or air-constant."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let energy = match energy {
+        "enthalpy" => Energy::SensibleEnthalpy,
+        "internal" => Energy::SensibleInternalEnergy,
+        other => {
+            eprintln!("Error: unknown energy variable '{other}'. Use enthalpy or internal.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    println!("model: {}", gas.name);
+    println!("T_K,mu_Pa_s,kappa_W_mK,cp_J_kgK,published_mu_Pa_s,mu_diff_percent,published_kappa_W_mK,kappa_diff_percent");
+    for &t in temperatures {
+        let (lo, hi) = case_writer::gas_properties::AIR_FIT_RANGE_K;
+        if !(lo..=hi).contains(&t) {
+            eprintln!(
+                "warning: {t} K is outside {lo}-{hi} K, where the air fits and the published \
+                 values hold; the value is extrapolated."
+            );
+        }
+        let (mu, kappa) = (gas.viscosity(t), gas.conductivity(t));
+        let reference = air_reference(t);
+        let cell = |v: Option<f64>| v.map(|x| format!("{x:.5e}")).unwrap_or_default();
+        let diff = |v: Option<f64>| v.map(|x| format!("{x:+.3}")).unwrap_or_default();
+        println!(
+            "{t},{mu:.5e},{kappa:.5e},{:.2},{},{},{},{}",
+            gas.cp(t),
+            cell(reference.map(|r| r.0)),
+            diff(reference.map(|r| percent_difference(mu, r.0))),
+            cell(reference.map(|r| r.1)),
+            diff(reference.map(|r| percent_difference(kappa, r.1))),
+        );
+    }
+    let text = match gas.thermophysical_properties(energy) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    if let Some(case) = write {
+        let path = case.join("constant").join("thermophysicalProperties");
+        let written = std::fs::create_dir_all(case.join("constant"))
+            .and_then(|_| std::fs::write(&path, text));
+        if let Err(e) = written {
+            eprintln!(
+                "Error: could not write {}: {e}. Choose a folder you can write to.",
+                path.display()
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+        eprintln!("wrote {}", path.display());
+    }
+    EXIT_SUCCESS
+}
+
+/// ADV-09: `orion pulse-case` — see `Command::PulseCase`.
+pub fn pulse_case(
+    case: &std::path::Path,
+    outlet: &str,
+    relaxation_length_m: f64,
+    report: bool,
+) -> i32 {
+    use case_writer::acoustic_pulse::{reflection_report, write_pulse_case, PulseSpec};
+    use case_writer::compressible_bc::OutletKind;
+    let base = PulseSpec::default();
+    let outlet = match outlet {
+        "non-reflecting" => OutletKind::NonReflecting {
+            far_field_pressure_pa: base.pressure_pa,
+            far_field_velocity_m_s: [0.0; 3],
+            far_field_temperature_k: base.temperature_k,
+            relaxation_length_m,
+            gamma: base.gamma,
+        },
+        "fixed-pressure" => OutletKind::FixedPressure {
+            pressure_pa: base.pressure_pa,
+        },
+        "supersonic" => OutletKind::Supersonic,
+        other => {
+            eprintln!(
+                "Error: unknown outlet '{other}'. Use non-reflecting, fixed-pressure or supersonic."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let spec = PulseSpec { outlet, ..base };
+    if report {
+        return match reflection_report(case, &spec) {
+            Ok(r) => {
+                println!(
+                    "pulse-case: outlet {}, outgoing {:.3} Pa, reflected {:.4} Pa, reflection {:.3} percent",
+                    spec.outlet.label(),
+                    r.incident_pa,
+                    r.reflected_pa,
+                    r.reflection_percent
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_pulse_case(case, &spec) {
+        Ok(()) => {
+            println!(
+                "pulse-case: outlet {}, speed of sound {:.1} m/s, pulse reaches the probe at {:.3e} s, a reflection at {:.3e} s, end time {:.3e} s",
+                spec.outlet.label(),
+                spec.speed_of_sound(),
+                spec.incident_arrival_s(),
+                spec.reflection_arrival_s(),
+                spec.end_time_s()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
 /// ADV-40: `orion venturi-case` — see `Command::VenturiCase`.
 pub fn venturi_case(case: &std::path::Path, spec: &case_writer::venturi::VenturiSpec) -> i32 {
     match case_writer::venturi::write_venturi_case(case, spec) {
@@ -1205,6 +1393,162 @@ pub fn venturi_case(case: &std::path::Path, spec: &case_writer::venturi::Venturi
                 },
                 s.cells,
                 s.end_time_s
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// PHY-08 / PHY-06: the inputs of `orion forward-step-case`.
+#[derive(clap::Args, Debug, Clone)]
+pub struct ForwardStepArgs {
+    /// The case folder to write into.
+    pub case: std::path::PathBuf,
+    /// Freestream Mach number.
+    #[arg(long, default_value_t = 3.0)]
+    pub mach: f64,
+    /// Freestream static pressure, Pa.
+    #[arg(long, value_name = "PA", default_value_t = 100000.0)]
+    pub pressure: f64,
+    /// Freestream static temperature, K.
+    #[arg(long, value_name = "K", default_value_t = 300.0)]
+    pub temperature: f64,
+    /// Step height, m (the channel is 15 step heights long, 5 high).
+    #[arg(long, value_name = "M", default_value_t = 0.2)]
+    pub step_height: f64,
+    /// Cells across one step height (4 to 200).
+    #[arg(long, value_name = "N", default_value_t = 16)]
+    pub cells_per_step: usize,
+    /// Flux scheme: kurganov or tadmor.
+    #[arg(long, default_value = "kurganov")]
+    pub flux: String,
+    /// Shock-capturing limiter: van-leer, van-albada or minmod.
+    #[arg(long, default_value = "van-leer")]
+    pub limiter: String,
+    /// Molar mass, kg/kmol (air 28.9596).
+    #[arg(long, value_name = "KG_KMOL", default_value_t = 28.9596)]
+    pub mol_weight: f64,
+    /// Specific heat at constant pressure, J/(kg K) (air 1004.5).
+    #[arg(long, value_name = "J_KG_K", default_value_t = 1004.5)]
+    pub cp: f64,
+    /// A constant dynamic viscosity, Pa s (0 for an inviscid gas). Without it the gas follows
+    /// Sutherland's law with --sutherland-as and --sutherland-ts.
+    #[arg(long, value_name = "PA_S")]
+    pub mu: Option<f64>,
+    /// Sutherland's coefficient As (air 1.458e-6).
+    #[arg(long, default_value_t = 1.458e-6)]
+    pub sutherland_as: f64,
+    /// Sutherland's temperature Ts, K (air 110.4).
+    #[arg(long, value_name = "K", default_value_t = 110.4)]
+    pub sutherland_ts: f64,
+    /// Prandtl number.
+    #[arg(long, default_value_t = 0.72)]
+    pub prandtl: f64,
+    /// End time, s (default: two flow-through times).
+    #[arg(long, value_name = "S")]
+    pub end_time: Option<f64>,
+    /// Courant limit of the adjustable time step.
+    #[arg(long, default_value_t = 0.2)]
+    pub max_co: f64,
+    /// A fixed time step, s, instead of the adjustable one.
+    #[arg(long, value_name = "S")]
+    pub delta_t: Option<f64>,
+    /// Write interval, s (default: a tenth of the end time).
+    #[arg(long, value_name = "S")]
+    pub write_interval: Option<f64>,
+    /// Time scheme: euler or backward.
+    #[arg(long, default_value = "euler")]
+    pub time_scheme: String,
+}
+
+/// The case `ForwardStepArgs` describe, or the message for an unknown name.
+pub fn forward_step_spec(
+    args: &ForwardStepArgs,
+) -> Result<case_writer::compressible::ForwardStepSpec, String> {
+    use case_writer::compressible::*;
+    let flux = match args.flux.to_ascii_lowercase().as_str() {
+        "kurganov" => FluxScheme::Kurganov,
+        "tadmor" => FluxScheme::Tadmor,
+        other => {
+            return Err(format!(
+                "Error: unknown flux scheme '{other}'. Use --flux kurganov or --flux tadmor."
+            ))
+        }
+    };
+    let limiter = match args.limiter.to_ascii_lowercase().as_str() {
+        "van-leer" | "vanleer" => Limiter::VanLeer,
+        "van-albada" | "vanalbada" => Limiter::VanAlbada,
+        "minmod" => Limiter::Minmod,
+        other => {
+            return Err(format!(
+                "Error: unknown limiter '{other}'. Use --limiter van-leer, van-albada or minmod."
+            ))
+        }
+    };
+    let scheme = match args.time_scheme.to_ascii_lowercase().as_str() {
+        "euler" => TimeScheme::Euler,
+        "backward" => TimeScheme::Backward,
+        other => {
+            return Err(format!(
+                "Error: unknown time scheme '{other}'. Use --time-scheme euler or backward."
+            ))
+        }
+    };
+    let mut spec = ForwardStepSpec {
+        step_height_m: args.step_height,
+        cells_per_step_height: args.cells_per_step,
+        mach: args.mach,
+        pressure_pa: args.pressure,
+        temperature_k: args.temperature,
+        gas: GasProperties {
+            mol_weight: args.mol_weight,
+            cp: args.cp,
+            hf: 0.0,
+            viscosity: match args.mu {
+                Some(mu_pa_s) => Viscosity::Constant { mu_pa_s },
+                None => Viscosity::Sutherland {
+                    as_coefficient: args.sutherland_as,
+                    ts_k: args.sutherland_ts,
+                },
+            },
+            prandtl: args.prandtl,
+        },
+        flux,
+        limiter,
+        time: TimeControls {
+            end_time_s: 0.0,
+            adjustable: args.delta_t.is_none(),
+            max_courant: args.max_co,
+            delta_t_s: args.delta_t.unwrap_or(0.0),
+            write_interval_s: 0.0,
+            scheme,
+        },
+    };
+    spec.time.end_time_s = args.end_time.unwrap_or_else(|| spec.default_end_time_s());
+    spec.time.write_interval_s = args.write_interval.unwrap_or(spec.time.end_time_s / 10.0);
+    Ok(spec)
+}
+
+/// PHY-08 / PHY-06: `orion forward-step-case` — see `Command::ForwardStepCase`.
+pub fn forward_step_case(args: &ForwardStepArgs) -> i32 {
+    let spec = match forward_step_spec(args) {
+        Ok(spec) => spec,
+        Err(message) => {
+            eprintln!("{message}");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    match case_writer::compressible::write_forward_step_case(&args.case, &spec) {
+        Ok(s) => {
+            println!(
+                "forward-step-case: U {:.2} m/s, rho {:.4} kg/m3, gamma {:.4}; {} cells, first time step {:.3e} s, run to {:.4e} s",
+                s.velocity_m_s, s.density_kg_m3, s.gamma, s.cells, s.first_time_step_s, s.end_time_s
             );
             EXIT_SUCCESS
         }
@@ -2585,6 +2929,88 @@ mod tests {
         );
         assert!(!bad.exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// ADV-03: `orion gas-properties` writes the polynomial air file for enthalpy, refuses it
+    /// for internal energy, and refuses an unknown model as an invalid invocation.
+    #[test]
+    fn test_adv_03_gas_properties_command() {
+        let dir = std::env::temp_dir().join(format!("orion-gasprops-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(
+            gas_properties("air-polynomial", &[300.0, 1000.0], "enthalpy", Some(&dir)),
+            EXIT_SUCCESS
+        );
+        let text = std::fs::read_to_string(dir.join("constant/thermophysicalProperties")).unwrap();
+        assert!(text.contains("transport       polynomial;"));
+        assert_eq!(
+            gas_properties("air-polynomial", &[300.0], "internal", None),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            gas_properties("air-sutherland-fitted", &[300.0], "internal", None),
+            EXIT_SUCCESS
+        );
+        assert_eq!(
+            gas_properties("helium", &[300.0], "enthalpy", None),
+            EXIT_INVALID_INVOCATION
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// PHY-08: `orion forward-step-case` writes the case with the gas entered, a bad gas exits
+    /// 1 and an unknown limiter exits 2.
+    #[test]
+    fn test_phy_08_forward_step_case_command() {
+        let dir = std::env::temp_dir().join(format!("orion-fwdstep-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let args = |extra: &[&str]| {
+            let mut argv = vec!["orion", "forward-step-case", dir.to_str().unwrap()];
+            argv.extend_from_slice(extra);
+            match Cli::try_parse_from(argv).unwrap().command {
+                Some(Command::ForwardStepCase(a)) => a,
+                other => panic!("{other:?}"),
+            }
+        };
+        let ok = args(&["--cp", "1005", "--mu", "0", "--flux", "tadmor"]);
+        assert_eq!(forward_step_case(&ok), EXIT_SUCCESS);
+        let thermo =
+            std::fs::read_to_string(dir.join("constant/thermophysicalProperties")).unwrap();
+        assert!(thermo.contains("Cp              1005;"));
+        assert!(thermo.contains("transport       const;"));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            forward_step_case(&args(&["--cp", "100"])),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert!(!dir.exists());
+        assert_eq!(
+            forward_step_case(&args(&["--limiter", "superbee"])),
+            EXIT_INVALID_INVOCATION
+        );
+    }
+
+    /// ADV-09: `orion pulse-case` writes the case, reports a missing run as 1 and an unknown
+    /// outlet as 2.
+    #[test]
+    fn test_adv_09_pulse_case_command() {
+        let dir = std::env::temp_dir().join(format!("orion-pulse-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(pulse_case(&dir, "non-reflecting", 1.0, false), EXIT_SUCCESS);
+        assert!(dir.join("0/p").exists());
+        assert_eq!(
+            pulse_case(&dir, "non-reflecting", 1.0, true),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            pulse_case(&dir, "open", 1.0, false),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            pulse_case(&dir, "non-reflecting", -1.0, false),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// ADV-40: `orion venturi-case` writes the case, and a throat wider than the inlet exits 1

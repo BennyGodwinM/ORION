@@ -310,6 +310,43 @@ fn six_significant(value: f64) -> String {
         .unwrap_or_else(|_| value.to_string())
 }
 
+/// UIX-04: the help (option_help.txt id) of a wizard field that is a marked hard option.
+fn field_help(id: FieldId) -> Option<&'static str> {
+    Some(match id {
+        FieldId::InletVelocity => "case.inlet_velocity",
+        FieldId::TurbulenceIntensity => "case.turbulence_intensity",
+        FieldId::TurbulenceLengthScale => "case.turbulence_length_scale",
+        FieldId::KinematicViscosity => "case.kinematic_viscosity",
+        FieldId::ReferenceLength => "case.reference_length",
+        FieldId::ReferenceArea => "case.reference_area",
+        FieldId::MomentCentreX => "case.moment_centre",
+        FieldId::FreestreamDensity => "case.freestream_density",
+        FieldId::DragDirection => "case.drag_direction",
+        FieldId::LiftDirection => "case.lift_direction",
+        FieldId::ReferencePressure => "case.reference_pressure",
+        FieldId::DivScheme => "case.div_scheme",
+        FieldId::GradScheme => "case.grad_scheme",
+        FieldId::LaplacianScheme => "case.laplacian_scheme",
+        FieldId::AngleOfAttack => "case.angle_of_attack",
+        FieldId::Sideslip => "case.sideslip",
+        FieldId::Iterations => "case.iterations",
+        FieldId::ResidualTargetP => "case.residual_p",
+        FieldId::ResidualTargetU => "case.residual_u",
+        FieldId::ResidualTargetTurbulence => "case.residual_turbulence",
+        FieldId::RelaxationP => "case.relax_p",
+        FieldId::RelaxationU => "case.relax_u",
+        FieldId::RelaxationTurbulence => "case.relax_turbulence",
+        FieldId::ProbeLocations => "case.probe_locations",
+        FieldId::MomentCentreY | FieldId::MomentCentreZ => return None,
+        FieldId::EndTime => "case.end_time",
+        FieldId::TimeStep => "case.time_step",
+        FieldId::MaxCourant => "case.max_courant",
+        FieldId::WriteInterval => "case.write_interval",
+        FieldId::FreestreamTemperature => "case.freestream_temperature",
+        FieldId::FreestreamPressure => "case.freestream_pressure",
+    })
+}
+
 /// A labelled single-line text field with its validation error (if any) directly beneath it.
 /// Returns `true` when the edit was completed this frame (the field lost focus — which Enter
 /// also does on a single-line field).
@@ -320,15 +357,29 @@ fn text_field(
     id: egui::Id,
     error: Option<&str>,
     focus: bool,
+    help: Option<&str>,
 ) -> bool {
     let caption = label;
     let label = ui.label(label);
-    let response = ui
-        .add(egui::TextEdit::singleline(text).id(id))
-        .on_hover_text(format!(
-            "{caption}: a value; a problem with it shows beside the field"
-        ))
-        .labelled_by(label.id);
+    let mut add_field = |ui: &mut egui::Ui| {
+        ui.add(egui::TextEdit::singleline(text).id(id))
+            .on_hover_text(format!(
+                "{caption}: a value; a problem with it shows beside the field"
+            ))
+            .labelled_by(label.id)
+    };
+    // UIX-04: a hard option has its help button beside the field.
+    let response = match help {
+        Some(help) => {
+            ui.horizontal(|ui| {
+                let response = add_field(ui);
+                crate::option_help::button(ui, help);
+                response
+            })
+            .inner
+        }
+        None => add_field(ui),
+    };
     if focus {
         response.request_focus();
     }
@@ -524,22 +575,25 @@ impl CaseSetupWizard {
         ui.label("Choose a solver family to begin.");
         let mut chosen = None;
         let label = ui.label("Solver family");
-        egui::ComboBox::from_id_source("case_setup_solver_family")
-            .selected_text("Select a solver family")
-            .show_ui(ui, |ui| {
-                // PHY-10: every family Case Setup writes a complete case for.
-                for family in SolverFamily::ALL {
-                    if crate::widgets::selectable::selectable_label(ui, false, family.label())
-                        .on_hover_text(format!("Set the case up for {}", family.label()))
-                        .clicked()
-                    {
-                        chosen = Some(family);
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_source("case_setup_solver_family")
+                .selected_text("Select a solver family")
+                .show_ui(ui, |ui| {
+                    // PHY-10: every family Case Setup writes a complete case for.
+                    for family in SolverFamily::ALL {
+                        if crate::widgets::selectable::selectable_label(ui, false, family.label())
+                            .on_hover_text(format!("Set the case up for {}", family.label()))
+                            .clicked()
+                        {
+                            chosen = Some(family);
+                        }
                     }
-                }
-            })
-            .response
-            .on_hover_text("The solver family the case is set up for")
-            .labelled_by(label.id);
+                })
+                .response
+                .on_hover_text("The solver family the case is set up for")
+                .labelled_by(label.id);
+            crate::option_help::button(ui, "case.solver_family");
+        });
         chosen
     }
 
@@ -918,7 +972,10 @@ impl CaseSetupWizard {
             .collect();
         egui::Grid::new("case_setup_patch_roles").show(ui, |ui| {
             ui.label("Patch");
-            ui.label("Role");
+            ui.horizontal(|ui| {
+                ui.label("Role");
+                crate::option_help::button(ui, "case.patch_role");
+            });
             // PHY-14: the condition type per field, from the types valid for that field.
             for field in BoundaryField::ALL {
                 ui.label(field.label());
@@ -1060,6 +1117,7 @@ impl CaseSetupWizard {
                 field_id(id),
                 error.as_deref(),
                 focus,
+                field_help(id),
             );
             // TOR-03-IKDRVS2: a prefilled declared default says so while it is unchanged.
             if let Some(hint) = self.default_hint(id) {
@@ -1074,44 +1132,55 @@ impl CaseSetupWizard {
         let label = ui.label("Turbulence model");
         let model = &mut self.wizard.schemes.turbulence_model;
         let mut selected = false;
-        egui::ComboBox::from_id_source("case_setup_turbulence_model")
-            .selected_text(model.name())
-            .show_ui(ui, |ui| {
-                for candidate in TurbulenceModel::ALL {
-                    selected |= crate::widgets::selectable::selectable_value(
-                        ui,
-                        model,
-                        candidate,
-                        candidate.name(),
-                    )
-                    .changed();
-                }
-            })
-            .response
-            .on_hover_text("The turbulence model the solver uses")
-            .labelled_by(label.id);
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_source("case_setup_turbulence_model")
+                .selected_text(model.name())
+                .show_ui(ui, |ui| {
+                    for candidate in TurbulenceModel::ALL {
+                        selected |= crate::widgets::selectable::selectable_value(
+                            ui,
+                            model,
+                            candidate,
+                            candidate.name(),
+                        )
+                        .changed();
+                    }
+                })
+                .response
+                .on_hover_text("The turbulence model the solver uses")
+                .labelled_by(label.id);
+            crate::option_help::button(ui, "case.turbulence_model");
+        });
         self.commit_requested |= selected;
 
         // PHY-05: the wall treatment, with its error (k-epsilon cannot resolve the wall).
         let label = ui.label(WALL_TREATMENT_FIELD);
         let treatment = &mut self.wizard.wall_treatment;
         let mut selected = false;
-        let response = egui::ComboBox::from_id_source("case_setup_wall_treatment")
-            .selected_text(treatment.label())
-            .show_ui(ui, |ui| {
-                for candidate in WallTreatment::ALL {
-                    selected |= crate::widgets::selectable::selectable_value(
-                        ui,
-                        treatment,
-                        candidate,
-                        candidate.label(),
+        let response = ui
+            .horizontal(|ui| {
+                let r = egui::ComboBox::from_id_source("case_setup_wall_treatment")
+                    .selected_text(treatment.label())
+                    .show_ui(ui, |ui| {
+                        for candidate in WallTreatment::ALL {
+                            selected |= crate::widgets::selectable::selectable_value(
+                                ui,
+                                treatment,
+                                candidate,
+                                candidate.label(),
+                            )
+                            .changed();
+                        }
+                    })
+                    .response
+                    .on_hover_text(
+                        "How the flow is modelled next to walls: wall functions or resolved",
                     )
-                    .changed();
-                }
+                    .labelled_by(label.id);
+                crate::option_help::button(ui, "case.wall_treatment");
+                r
             })
-            .response
-            .on_hover_text("How the flow is modelled next to walls: wall functions or resolved")
-            .labelled_by(label.id);
+            .inner;
         self.commit_requested |= selected;
         let location = ErrorLocation::WallTreatment;
         if self.take_focus(&errors, &location) {
@@ -1165,6 +1234,7 @@ impl CaseSetupWizard {
                 field_id(id),
                 error.as_deref(),
                 focus,
+                field_help(id),
             );
         }
         changed |= ui
@@ -1187,19 +1257,37 @@ impl CaseSetupWizard {
         if self.options_view.show_advanced || any_checked {
             let f = &mut self.wizard.function_objects;
             changed |= ui
-                .checkbox(&mut f.field_average, FIELD_AVERAGE_LABEL)
-                .on_hover_text("Write the time-averaged U and p")
-                .changed();
+                .horizontal(|ui| {
+                    let r = ui
+                        .checkbox(&mut f.field_average, FIELD_AVERAGE_LABEL)
+                        .on_hover_text("Write the time-averaged U and p")
+                        .changed();
+                    crate::option_help::button(ui, "case.fo_field_average");
+                    r
+                })
+                .inner;
             changed |= ui
-                .checkbox(&mut f.surface_sampling, SURFACE_SAMPLING_LABEL)
-                .on_hover_text("Write p and U on the wall surfaces as VTK files")
-                .changed();
+                .horizontal(|ui| {
+                    let r = ui
+                        .checkbox(&mut f.surface_sampling, SURFACE_SAMPLING_LABEL)
+                        .on_hover_text("Write p and U on the wall surfaces as VTK files")
+                        .changed();
+                    crate::option_help::button(ui, "case.fo_surface_sampling");
+                    r
+                })
+                .inner;
             changed |= ui
+                .horizontal(|ui| {
+                    let r = ui
                 .checkbox(&mut f.field_min_max, FIELD_MIN_MAX_LABEL)
                 .on_hover_text(
                     "Write the smallest and largest value of each field, to plot while running",
                 )
                 .changed();
+                    crate::option_help::button(ui, "case.fo_field_min_max");
+                    r
+                })
+                .inner;
             changed |= ui
                 .checkbox(&mut f.surface_averages, SURFACE_AVERAGES_LABEL)
                 .on_hover_text("Write the average p and U over the inlet and outlet surfaces")
@@ -1273,24 +1361,27 @@ impl CaseSetupWizard {
             }
             let calc = &mut self.flow_calculator;
             let model_label = ui.label("Atmosphere model");
-            egui::ComboBox::from_id_source("flow_calculator_model")
-                .selected_text(calc.model.label())
-                .show_ui(ui, |ui| {
-                    for model in AtmosphereModel::ALL {
-                        if crate::widgets::selectable::selectable_label(
-                            ui,
-                            calc.model == model,
-                            model.label(),
-                        )
-                        .clicked()
-                        {
-                            calc.model = model;
+            ui.horizontal(|ui| {
+                egui::ComboBox::from_id_source("flow_calculator_model")
+                    .selected_text(calc.model.label())
+                    .show_ui(ui, |ui| {
+                        for model in AtmosphereModel::ALL {
+                            if crate::widgets::selectable::selectable_label(
+                                ui,
+                                calc.model == model,
+                                model.label(),
+                            )
+                            .clicked()
+                            {
+                                calc.model = model;
+                            }
                         }
-                    }
-                })
-                .response
-                .on_hover_text("The standard atmosphere the flight conditions come from")
-                .labelled_by(model_label.id);
+                    })
+                    .response
+                    .on_hover_text("The standard atmosphere the flight conditions come from")
+                    .labelled_by(model_label.id);
+                crate::option_help::button(ui, "case.atmosphere_model");
+            });
             text_field(
                 ui,
                 &format!("Altitude ({length})"),
@@ -1298,10 +1389,12 @@ impl CaseSetupWizard {
                 egui::Id::new("flow_calculator_altitude"),
                 None,
                 false,
+                Some("case.altitude"),
             );
             let current = calc.speed_input.unwrap_or(SpeedInput::Mach);
             let label = ui.label("Speed given as");
-            egui::ComboBox::from_id_source("flow_calculator_speed_input")
+            ui.horizontal(|ui| {
+                egui::ComboBox::from_id_source("flow_calculator_speed_input")
                 .selected_text(current.label())
                 .show_ui(ui, |ui| {
                     for input in SpeedInput::ALL {
@@ -1319,6 +1412,8 @@ impl CaseSetupWizard {
                 .response
 .on_hover_text("Whether the speed is typed as a Mach number, a true airspeed or a calibrated one")
                 .labelled_by(label.id);
+                crate::option_help::button(ui, "case.speed_given_as");
+            });
             let current = calc.speed_input.unwrap_or(SpeedInput::Mach);
             let value_label = match current {
                 SpeedInput::Velocity => {
@@ -1333,6 +1428,7 @@ impl CaseSetupWizard {
                 egui::Id::new("flow_calculator_value"),
                 None,
                 false,
+                None,
             );
             text_field(
                 ui,
@@ -1341,6 +1437,7 @@ impl CaseSetupWizard {
                 egui::Id::new("flow_calculator_length"),
                 None,
                 false,
+                Some("case.reynolds_length"),
             );
             match self.flow_calculator_result() {
                 None => {
@@ -1507,6 +1604,7 @@ impl CaseSetupWizard {
                     field_id(id),
                     error.as_deref(),
                     focus,
+                    field_help(id),
                 );
             }
             ui.weak(format!(
@@ -1577,24 +1675,27 @@ impl CaseSetupWizard {
         let current = self.wizard.schemes.preset(family);
         let label = ui.label("Scheme preset");
         let mut picked = None;
-        egui::ComboBox::from_id_source("case_setup_scheme_preset")
-            .selected_text(current.map(|p| p.label()).unwrap_or("Custom"))
-            .show_ui(ui, |ui| {
-                for preset in SchemePreset::ALL {
-                    if crate::widgets::selectable::selectable_label(
-                        ui,
-                        current == Some(preset),
-                        preset.label(),
-                    )
-                    .clicked()
-                    {
-                        picked = Some(preset);
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_source("case_setup_scheme_preset")
+                .selected_text(current.map(|p| p.label()).unwrap_or("Custom"))
+                .show_ui(ui, |ui| {
+                    for preset in SchemePreset::ALL {
+                        if crate::widgets::selectable::selectable_label(
+                            ui,
+                            current == Some(preset),
+                            preset.label(),
+                        )
+                        .clicked()
+                        {
+                            picked = Some(preset);
+                        }
                     }
-                }
-            })
-            .response
-            .on_hover_text("A set of numerical schemes: pick one to fill the scheme entries")
-            .labelled_by(label.id);
+                })
+                .response
+                .on_hover_text("A set of numerical schemes: pick one to fill the scheme entries")
+                .labelled_by(label.id);
+            crate::option_help::button(ui, "case.scheme_preset");
+        });
         ui.label(
             current
                 .map(|p| p.description())
@@ -1642,6 +1743,7 @@ impl CaseSetupWizard {
                 field_id(id),
                 error.as_deref(),
                 focus,
+                field_help(id),
             );
         }
         if ui
@@ -1676,6 +1778,7 @@ impl CaseSetupWizard {
                 field_id(id),
                 error.as_deref(),
                 focus,
+                field_help(id),
             );
         }
         if transient {
@@ -1691,12 +1794,18 @@ impl CaseSetupWizard {
                 .changed();
         } else {
             self.commit_requested |= ui
-                .checkbox(
-                    &mut self.wizard.controls.simplec,
-                    "Use SIMPLEC (consistent) pressure-velocity coupling",
-                )
-                .on_hover_text("SIMPLEC takes larger relaxation steps for steady runs; leave it off if the run is unstable")
-                .changed();
+                .horizontal(|ui| {
+                    let changed = ui
+                        .checkbox(
+                            &mut self.wizard.controls.simplec,
+                            "Use SIMPLEC (consistent) pressure-velocity coupling",
+                        )
+                        .on_hover_text("SIMPLEC takes larger relaxation steps for steady runs; leave it off if the run is unstable")
+                        .changed();
+                    crate::option_help::button(ui, "case.simplec");
+                    changed
+                })
+                .inner;
         }
         if ui
             .button("Reset solver controls to defaults")
@@ -1820,6 +1929,7 @@ impl CaseSetupWizard {
                     self.commit_requested = true;
                 }
             }
+            crate::option_help::button(ui, "case.unit_system");
         });
     }
 
@@ -4086,38 +4196,46 @@ fn render_physics_wizard(
     ui.strong(PHYSICS_HEADING);
     egui::Grid::new("case_setup_physics_grid").show(ui, |ui| {
         let l = ui.label("Physics type");
-        egui::ComboBox::from_id_source("case_setup_physics_type")
-            .selected_text(choice.physics.label())
-            .show_ui(ui, |ui| {
-                for p in PhysicsType::ALL {
-                    crate::widgets::selectable::selectable_value(
-                        ui,
-                        &mut choice.physics,
-                        p,
-                        p.label(),
-                    );
-                }
-            })
-            .response
-            .on_hover_text("What is being modelled: incompressible, compressible, multiphase, …")
-            .labelled_by(l.id);
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_source("case_setup_physics_type")
+                .selected_text(choice.physics.label())
+                .show_ui(ui, |ui| {
+                    for p in PhysicsType::ALL {
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut choice.physics,
+                            p,
+                            p.label(),
+                        );
+                    }
+                })
+                .response
+                .on_hover_text(
+                    "What is being modelled: incompressible, compressible, multiphase, …",
+                )
+                .labelled_by(l.id);
+            crate::option_help::button(ui, "case.physics_type");
+        });
         ui.end_row();
         let l = ui.label("Time treatment");
-        egui::ComboBox::from_id_source("case_setup_time_treatment")
-            .selected_text(choice.time.label())
-            .show_ui(ui, |ui| {
-                for t in TimeTreatment::ALL {
-                    crate::widgets::selectable::selectable_value(
-                        ui,
-                        &mut choice.time,
-                        t,
-                        t.label(),
-                    );
-                }
-            })
-            .response
-            .on_hover_text("Steady (iterate to a solution) or transient (step through time)")
-            .labelled_by(l.id);
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_source("case_setup_time_treatment")
+                .selected_text(choice.time.label())
+                .show_ui(ui, |ui| {
+                    for t in TimeTreatment::ALL {
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut choice.time,
+                            t,
+                            t.label(),
+                        );
+                    }
+                })
+                .response
+                .on_hover_text("Steady (iterate to a solution) or transient (step through time)")
+                .labelled_by(l.id);
+            crate::option_help::button(ui, "case.time_treatment");
+        });
         ui.end_row();
         let l = ui.label("Turbulence");
         egui::ComboBox::from_id_source("case_setup_turbulence_approach")

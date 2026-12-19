@@ -1,0 +1,77 @@
+; ORION Windows installer (VER-08), built with Inno Setup 6 by .github/workflows/installer.yml.
+;
+;   iscc /DAppVersion=0.1.0 installer\orion.iss
+;
+; AppVersion must be the workspace version (Cargo.toml [workspace.package] version); the
+; workflow reads it from `orion --version`, so the installer and the binary always agree.
+;
+; - Per-user install by default (MIL-15): no administrator rights, installs to
+;   %LOCALAPPDATA%\Programs\ORION. An administrator may choose an all-users install in the
+;   first dialog.
+; - The OpenFOAM licence and non-endorsement notice is shown before installing and installed
+;   next to orion.exe (INT-20).
+; - The uninstaller removes only the files this installer wrote: projects, cases and
+;   %APPDATA%\ORION (settings, logs, recovery files) stay (VER-08). Keep it that way: there is
+;   deliberately no [UninstallDelete] section.
+; - Only orion.exe and text files are installed; every resource is compiled into orion.exe, so
+;   there is no runtime, interpreter or framework to ship (ARC-01).
+
+#ifndef AppVersion
+  #error Pass /DAppVersion=<x.y.z>: the version that `orion --version` prints.
+#endif
+#ifndef SourceExe
+  #define SourceExe "..\target\release\orion.exe"
+#endif
+#ifndef OutputDir
+  #define OutputDir "..\target\installer"
+#endif
+
+[Setup]
+; AppId must never change: Windows uses it to find an existing install to upgrade or remove.
+AppId={{7A4FF2D6-25C8-4019-9D8F-4CD8DABDFA7F}
+AppName=ORION
+AppVersion={#AppVersion}
+AppVerName=ORION v{#AppVersion}
+AppPublisher=ORION
+AppComments=OpenFOAM Research and Integrated Optimization Navigator
+VersionInfoVersion={#AppVersion}
+VersionInfoProductName=ORION
+VersionInfoDescription=ORION v{#AppVersion} Setup
+DefaultDirName={autopf}\ORION
+DefaultGroupName=ORION
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+; WSL2 needs Windows 10 version 2004 (build 19041) or later.
+MinVersion=10.0.19041
+SetupIconFile=..\assets\brand\icons\orion.ico
+UninstallDisplayIcon={app}\orion.exe
+UninstallDisplayName=ORION v{#AppVersion}
+InfoBeforeFile=openfoam-notice.txt
+OutputDir={#OutputDir}
+OutputBaseFilename=orion-{#AppVersion}-setup
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+CloseApplications=yes
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Files]
+Source: "{#SourceExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "openfoam-notice.txt"; DestDir: "{app}"; DestName: "OPENFOAM-NOTICE.txt"; Flags: ignoreversion
+Source: "..\crates\app\src\third_party_licences.txt"; DestDir: "{app}"; DestName: "THIRD-PARTY-LICENCES.txt"; Flags: ignoreversion
+Source: "..\CHANGELOG.md"; DestDir: "{app}"; DestName: "RELEASE-NOTES.md"; Flags: ignoreversion
+
+[Icons]
+Name: "{autoprograms}\ORION"; Filename: "{app}\orion.exe"; Comment: "OpenFOAM Research and Integrated Optimization Navigator"
+Name: "{autodesktop}\ORION"; Filename: "{app}\orion.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\orion.exe"; Description: "{cm:LaunchProgram,ORION}"; Flags: nowait postinstall skipifsilent

@@ -340,6 +340,7 @@ impl ValidationPanel {
                 {
                     self.add_from_form();
                 }
+                crate::option_help::button(ui, "study.validation");
                 if let Some(table) = measured {
                     if ui
                         .button(FILL_LABEL)

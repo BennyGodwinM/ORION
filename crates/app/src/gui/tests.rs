@@ -7374,6 +7374,82 @@ fn test_pst_12_animation_writes_every_frame_in_time_order() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// PST-12.1 — Given a case with 100 stored times whose names have 2, 3 and 4 digits (10, 20,
+/// ..., 1000, so text order is not time order), When the user exports the animation, Then
+/// exactly 100 frames are written, `frame_00001.png` to `frame_00100.png`, and `frames.csv`
+/// lists them in increasing time: none missing, none out of order.
+#[test]
+fn test_pst_12_1_a_100_frame_animation_has_every_frame_in_time_order() {
+    use crate::screens::post_processing::ANIMATION_EXPORT_LABEL;
+    let (dir, case_dir, mut app, ctx) = s05_app("pst12-100");
+    write_reference_case(&case_dir);
+    for t in (10..1000).step_by(10) {
+        let target = case_dir.join(t.to_string());
+        std::fs::create_dir_all(&target).unwrap();
+        for entry in std::fs::read_dir(case_dir.join("1000")).unwrap().flatten() {
+            std::fs::copy(entry.path(), target.join(entry.file_name())).unwrap();
+        }
+    }
+    open_s05(&ctx, &mut app, &[ANIMATION_EXPORT_LABEL]);
+    let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[ANIMATION_EXPORT_LABEL]);
+    let out = dir.join("frames");
+    let folder = out.clone();
+    app.animation_dialog = Box::new(move |_| Some(folder.clone()));
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, ANIMATION_EXPORT_LABEL);
+    assert!(app.post_processing.animation.is_some());
+    let shot = std::sync::Arc::new(egui::ColorImage::new(
+        [TALL_WINDOW.x as usize, TALL_WINDOW.y as usize],
+        egui::Color32::from_rgb(10, 20, 30),
+    ));
+    for _ in 0..6000 {
+        let _ = frame_at(
+            &ctx,
+            &mut app,
+            TALL_WINDOW,
+            vec![egui::Event::Screenshot {
+                viewport_id: egui::ViewportId::ROOT,
+                image: shot.clone(),
+            }],
+        );
+        if app.post_processing.animation.is_none() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert!(
+        app.post_processing.animation.is_none(),
+        "the animation never ended"
+    );
+    let mut names: Vec<String> = std::fs::read_dir(&out)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".png"))
+        .collect();
+    names.sort();
+    let expected: Vec<String> = (1..=100).map(|n| format!("frame_{n:05}.png")).collect();
+    assert_eq!(names, expected, "100 frames, none missing");
+    let csv = std::fs::read_to_string(out.join("frames.csv")).unwrap();
+    let rows: Vec<(String, String)> = csv
+        .lines()
+        .skip(1)
+        .map(|l| {
+            let mut cols = l.split(',');
+            let frame = cols.next().unwrap().to_string();
+            let time = cols.next().unwrap().to_string();
+            (frame, time)
+        })
+        .collect();
+    assert_eq!(rows.len(), 100, "one row per frame");
+    let want: Vec<String> = (1..=100).map(|n| (n * 10).to_string()).collect();
+    let times: Vec<String> = rows.iter().map(|r| r.1.clone()).collect();
+    assert_eq!(times, want, "frames in increasing time");
+    let frames: Vec<String> = rows.iter().map(|r| r.0.clone()).collect();
+    let numbers: Vec<String> = (1..=100).map(|n| n.to_string()).collect();
+    assert_eq!(frames, numbers, "frame numbers in order");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PST-12: Cancel stops the animation, keeps the frames written and says how many; a case with
 /// one stored time is refused with the next action.
 #[test]
@@ -20799,3 +20875,5 @@ fn test_pst_11_compare_with_another_run_in_post_processing() {
 mod tooltip_audit;
 // UIX-17: the screen-reader tree has a name on every control.
 mod accessibility_scan;
+// UIX-04: every marked hard option shows its help button.
+mod option_help_audit;
