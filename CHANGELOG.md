@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- REL-04 (Passing): a measurement shows that autosave of a 500 MB project does not freeze the UI. A new test builds a project with
+  a 13-million-triangle surface (752 MB as a file) and autosaves it while frames keep running. In
+  an optimized build on a 4-core Linux container, the slowest of 252 frames took 38 ms, under the
+  50 ms limit. The test is ignored by default; run it with
+  `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true cargo test -p app --release --lib -- --ignored test_rel_04`.
 - UIX-14 (In progress): no sentence in the app's text has more than 25 words. A new scan
   (`app/tests/sentence_length.rs`) reads every shipped string in every crate, plus the help files,
   and lists each prose sentence over 25 words. It found 47; each was split into shorter sentences
