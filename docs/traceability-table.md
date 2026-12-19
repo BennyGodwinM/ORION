@@ -323,13 +323,13 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MON-03 | P0  | 2   | S    | Variable clear and restart test        | Passing     |
 | MON-04 | P1  | 7   | I    | 100 sampled iterations                 | Passing     |
 | MON-05 | P0  | 7   | I    | motorBike postProcessing file          | Passing     |
-| MON-06 | P1  | 7   | S    | Probe added during run                 | In progress |
+| MON-06 | P1  | 7   | S    | Probe added during run                 | Passing     |
 | MON-07 | P1  | 7   | I    | Scripted log with min and max          | Passing     |
 | MON-08 | P0  | 7   | I    | Converging and diverging scripted logs | Passing     |
 | MON-09 | P0  | 2   | R    | 1-hour run with 20 variables           | In progress |
 | MON-10 | P1  | 7   | R    | 5-million-point history                | In progress |
 | MON-11 | P0  | 2   | S    | Cursor value check                     | Passing     |
-| MON-12 | P1  | 7   | S    | CSV row count check                    | In progress |
+| MON-12 | P1  | 7   | S    | CSV row count check                    | Passing     |
 | MON-13 | P0  | 7   | S    | motorBike cut plane during run         | Passing     |
 | MON-14 | P0  | 7   | I    | Written and unwritten variable lists   | Passing     |
 | MON-15 | P0  | 7   | U    | Plane at x = 1.0 m                     | Passing     |
@@ -359,7 +359,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PST-11 | P1  | 7   | U    | Two identical runs                             | Passing     |
 | PST-12 | P2  | 7   | S    | 100-frame animation                            | In progress |
 | PST-13 | P0  | 7   | S    | Exported VTK in ParaView                       | Passing     |
-| PST-14 | P1  | 7   | S    | Report of 24-case study                        | In progress |
+| PST-14 | P1  | 7   | S    | Report of 24-case study                        | Passing     |
 | PST-15 | P0  | 6   | S    | 24-case parametric study                       | Passing     |
 | PST-16 | P1  | 7   | R    | 50 GB case                                     | In progress |
 
@@ -622,7 +622,7 @@ Every row's status was checked against the code and tests on `develop` after the
 
 | Status      | Count   |
 |-------------|---------|
-| Passing     | 169     |
-| In progress | 122     |
+| Passing     | 172     |
+| In progress | 119     |
 | Not started | 99      |
 | **Total**   | **390** |
