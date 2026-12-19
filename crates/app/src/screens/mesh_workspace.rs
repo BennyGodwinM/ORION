@@ -5202,9 +5202,9 @@ pub(crate) mod tests {
                 "an imported mesh with no blockMeshDict",
                 None,
                 "No Suggested Fix could be worked out: the mesh could not be read: this mesh has \
-                 no system/blockMeshDict, so it cannot be confirmed to be in metres, which a mm \
-                 project needs to place it over the geometry (it is an imported mesh, or \
-                 ORION did not write it). Re-mesh, then try again.",
+                 no system/blockMeshDict, so it cannot be confirmed to be in metres. A mm \
+                 project needs metres to place it over the geometry. It is an imported mesh, \
+                 or ORION did not write it. Re-mesh, then try again.",
             ),
         ] {
             match case {
