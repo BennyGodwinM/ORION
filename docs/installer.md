@@ -1,0 +1,58 @@
+# Windows installer (VER-08)
+
+ORION ships as a per-user Inno Setup 6 installer, `orion-<version>-setup.exe`, built from
+[`installer/orion.iss`](../installer/orion.iss) by the
+[Windows installer workflow](../.github/workflows/installer.yml).
+
+## What it installs
+
+`%LOCALAPPDATA%\Programs\ORION` (no administrator rights, MIL-15; an administrator can pick an
+all-users install in the first dialog):
+
+| File | What |
+| --- | --- |
+| `orion.exe` | the application (every resource, help page and icon is compiled into it, ARC-01) |
+| `OPENFOAM-NOTICE.txt` | the OpenFOAM licence and non-endorsement notice, also shown before installing (INT-20) |
+| `THIRD-PARTY-LICENCES.txt` | the licence list the About window shows |
+| `RELEASE-NOTES.md` | `CHANGELOG.md` |
+| `unins000.exe`, `unins000.dat` | the uninstaller |
+
+plus a Start menu shortcut (and a desktop shortcut when chosen) and a per-user Apps & features
+entry. OpenFOAM and WSL2 are not installed (ARC-02 excludes them); the notice page says how to get
+them.
+
+The uninstaller removes exactly those files. Projects, cases and `%APPDATA%\ORION` (settings,
+logs, recovery files) stay on the disk (VER-08).
+
+## Building it
+
+- **On GitHub:** run the "Windows installer" workflow (Actions > Windows installer > Run
+  workflow), or push a tag `v<version>` matching `Cargo.toml`. A tag also publishes a GitHub
+  release. The workflow also runs for non-draft pull requests that change `installer/`.
+- **Locally on Windows:**
+  `cargo build --release -p app --bin orion`, then
+  `iscc /DAppVersion=0.1.0 installer\orion.iss` (the version `orion --version` prints). The
+  installer is written to `target\installer`.
+
+## What the workflow checks
+
+| Requirement | Check |
+| --- | --- |
+| ARC-01 | `spec-check dependency-scan` on the setup folder and on the installed folder: no Python, .NET, Java or Electron file, no managed (.NET) executable, no executable importing a runtime DLL |
+| ARC-02, UIX-38 | `spec-check install-size` on the installed folder |
+| MIL-15 | silent `/CURRENTUSER` install with no elevation; per-user uninstall entry |
+| VER-08 | the installed `orion.exe --version` matches; the installed ORION writes a real pipe case into Documents; silent uninstall leaves no program file, shortcut or uninstall entry, and the case and `%APPDATA%\ORION` are unchanged |
+| MIL-14 | `orion version-description` of the installer and `orion.exe`, plus `SHA256SUMS.txt`, in the `orion-installer` artifact |
+| VER-16 | signs `orion.exe` and the installer when the `WINDOWS_CERT_PFX` (base64 PFX) and `WINDOWS_CERT_PASSWORD` repository secrets are set; no certificate exists yet, so builds are unsigned and SmartScreen will warn |
+
+`cargo test -p spec-check --test installer_script` checks the script and the workflow on every
+platform (notice text equals the About window's, no administrator-only paths, no
+`[UninstallDelete]`, every source file exists, the version is never typed into the script).
+
+## Not done yet
+
+- Code signing (VER-16): needs a certificate.
+- The uninstaller (`unins000.exe`) is not signed even with a certificate; that needs Inno's
+  `SignTool` setting.
+- An update package and signed manifest (VER-17, VER-21).
+- The clean-machine MIL-15 run with a file-system monitor.

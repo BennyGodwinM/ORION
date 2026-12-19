@@ -521,7 +521,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | VER-05 | P0  | 9   | K    | 72-hour soak                                                                          | Not started |
 | VER-06 | P0  | 9   | R    | Reference machine                                                                     | Not started |
 | VER-07 | P0  | 9   | S    | Clean Windows 10 and 11                                                               | Not started |
-| VER-08 | P0  | 9   | S    | Uninstall with test projects                                                          | Not started |
+| VER-08 | P0  | 9   | S    | Uninstall with test projects                                                          | In progress |
 | VER-09 | P1  | 9   | P    | Limit and out-of-range values                                                         | Not started |
 | VER-10 | P1  | 9   | S    | Usability test, 5 new users                                                           | Not started |
 | VER-11 | P0  | 0   | A    | Document script check                                                                 | Passing     |

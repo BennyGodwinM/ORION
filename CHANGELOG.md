@@ -10,6 +10,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- VER-08 (In progress): Windows installer. `installer/orion.iss` (Inno Setup 6) builds a
+  per-user `orion-<version>-setup.exe` that needs no administrator rights (MIL-15), shows and
+  installs the OpenFOAM licence and non-endorsement notice (INT-20), and whose uninstaller
+  removes only program files, keeping projects and `%APPDATA%\ORION`. The new "Windows installer"
+  workflow builds it on `windows-latest` (on demand, for `v*` tags, and for PRs that change
+  `installer/`), installs and uninstalls it silently with a real case in Documents, runs the
+  ARC-01 dependency scan and the UIX-38 size check on the installed folder, and uploads the
+  installer with its MIL-14 version description and `SHA256SUMS.txt`. Signing (VER-16) runs
+  when a certificate secret is set. See `docs/installer.md`.
+- ARC-01: `spec-check dependency-scan <folder>` reports Python, .NET, Java and Electron files by
+  name, and reads the PE headers of every executable and DLL for a .NET runtime header or an
+  import of a runtime DLL.
 - PST-08 (Passing): real flat-plate check of the Force Breakdown totals. Opt-in
   `case-writer --test real_pst_08_flat_plate_totals` solves plane Couette flow over a flat plate
   with OpenFOAM v2406 `simpleFoam`, with the `<patch>_forces` objects ORION's Solve step writes
