@@ -39,11 +39,13 @@ fn test_geo_02_real_step_assembly_imports_through_the_workspace() {
     let written: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     let source_faces = written["faces"].as_u64().unwrap();
 
-    let mut screen = GeometryWorkspace::default();
-    screen.project = Some(Project {
-        name: "step".into(),
-        units: Units::Meters,
-    });
+    let mut screen = GeometryWorkspace {
+        project: Some(Project {
+            name: "step".into(),
+            units: Units::Meters,
+        }),
+        ..GeometryWorkspace::default()
+    };
     // A "File unit" choice is for unitless STL; it must not rescale a STEP file.
     screen.import_unit = Some(Units::Inches);
     screen.step_tolerance_mm = 0.05;
