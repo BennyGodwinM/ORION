@@ -190,6 +190,51 @@ fn import_step(
     result
 }
 
+/// ORN-C-003: one wall patch per STEP body, in triangle order. Each name becomes an OpenFOAM
+/// word (letters, digits, `_`; not starting with a digit; not the outer boundary's name) and is
+/// made unique. A single body, or counts that do not add up to the surface's triangles, give no
+/// patches: the user names patches as for an STL.
+pub fn body_patches(bodies: &[step_import::StepBody], triangle_count: usize) -> PatchSet {
+    let mut set = PatchSet::default();
+    let total: u64 = bodies.iter().map(|b| b.triangles).sum();
+    if bodies.len() < 2 || total != triangle_count as u64 {
+        if !bodies.is_empty() && total != triangle_count as u64 {
+            tracing::warn!(
+                "geometry: STEP bodies cover {total} of {triangle_count} triangles; no patches made"
+            );
+        }
+        return set;
+    }
+    let mut start = 0u32;
+    for body in bodies {
+        let mut word: String = body
+            .name
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect();
+        word = word.trim_matches('_').to_string();
+        if word.is_empty() || word.starts_with(|c: char| c.is_ascii_digit()) {
+            word = format!("body_{word}");
+        }
+        if meshing::case_writer::is_domain_patch(&word)
+            || word == meshing::case_writer::UNNAMED_REGION
+        {
+            word.push_str("_body");
+        }
+        let base = word.clone();
+        let mut n = 2;
+        while set.patches.iter().any(|p| p.name == word) {
+            word = format!("{base}_{n}");
+            n += 1;
+        }
+        let end = start + body.triangles as u32;
+        let faces: Vec<u32> = (start..end).collect();
+        set.name_patch(&faces, &word);
+        start = end;
+    }
+    set
+}
+
 /// GEO-17: what the Repair confirmation says. A repair is one change in the project, so Edit >
 /// Undo restores the unrepaired surface (it used to say it could not be undone).
 pub const REPAIR_CONFIRM_TEXT: &str = "Repair closes every open-edge loop by filling it with \
@@ -894,6 +939,11 @@ impl GeometryWorkspace {
                 self.imported_file_name = outcome.file_name;
                 self.repair_report = None;
                 self.patches = PatchSet::default();
+                // ORN-C-003: a STEP file with several bodies (an OpenVSP export has one per
+                // component) gets one patch per body, named as the file names it.
+                if let (Some(step), Some(mesh)) = (&self.step_summary, &self.imported_mesh) {
+                    self.patches = body_patches(&step.report.bodies, mesh.triangles.len());
+                }
                 self.selected_faces.clear();
                 self.refinement_boxes.clear();
                 self.add_box_problem = None;
@@ -3815,5 +3865,66 @@ mod design_point_frame_tests {
             e.starts_with("model.design-point.json next to the geometry was not used"),
             "{e}"
         );
+    }
+}
+
+/// ORN-C-003: one patch per STEP body.
+#[cfg(test)]
+mod step_body_patch_tests {
+    use super::*;
+    use step_import::StepBody;
+
+    fn body(name: &str, triangles: u64) -> StepBody {
+        StepBody {
+            name: name.into(),
+            triangles,
+        }
+    }
+
+    #[test]
+    fn each_body_becomes_a_named_wall_patch_over_its_run() {
+        let set = body_patches(
+            &[
+                body("ACD_Wing", 4),
+                body("ACD Fuselage", 2),
+                body("ACD_Wing", 1),
+                body("3d-part", 1),
+                body("inlet", 1),
+                body("", 1),
+            ],
+            10,
+        );
+        let names: Vec<&str> = set.patches.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "ACD_Wing",
+                "ACD_Fuselage",
+                "ACD_Wing_2",
+                "body_3d_part",
+                "inlet",
+                "body_"
+            ]
+        );
+        assert_eq!(set.patches[0].face_indices, [0, 1, 2, 3]);
+        assert_eq!(set.patches[1].face_indices, [4, 5]);
+        assert_eq!(set.patches[5].face_indices, [9]);
+        assert!(set
+            .patches
+            .iter()
+            .all(|p| p.kind == geometry::patch::PatchKind::Wall));
+        assert!(set
+            .patches
+            .iter()
+            .all(|p| meshing::case_writer::is_valid_openfoam_word(&p.name)));
+    }
+
+    #[test]
+    fn one_body_or_a_count_mismatch_makes_no_patches() {
+        assert!(body_patches(&[body("only", 5)], 5).patches.is_empty());
+        assert!(body_patches(&[body("a", 2), body("b", 2)], 5)
+            .patches
+            .is_empty());
+        assert!(body_patches(&[], 5).patches.is_empty());
     }
 }
