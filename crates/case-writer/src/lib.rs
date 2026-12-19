@@ -5,6 +5,7 @@ pub mod dict_writer;
 pub mod forces_function_object;
 pub mod function_objects;
 mod functions_block;
+pub mod gas_properties;
 pub mod ice_shape;
 pub mod icing;
 pub mod initial_conditions;

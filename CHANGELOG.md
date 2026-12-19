@@ -10,6 +10,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-03 (Passing, command line only): gas viscosity and conductivity laws for compressible cases.
+  `case_writer::gas_properties::GasModel` holds constant, Sutherland or polynomial viscosity with
+  temperature-dependent conductivity (Eucken for Sutherland, a polynomial otherwise) and writes the
+  matching `constant/thermophysicalProperties` (`hePsiThermo`). Presets: air polynomial (fitted to
+  Lemmon and Jacobsen 2004 from 200 to 2000 K, within 0.2 percent; OpenFOAM builds it only with
+  Peng-Robinson and sensible enthalpy), air Sutherland fitted to the same data from 300 to 1000 K
+  (within 0.47 percent, for internal energy), air Sutherland with OpenFOAM's usual constants (4
+  percent low at 1000 K) and constant air. `orion gas-properties [--model --temperature --energy
+  --write CASE]` prints the values against the published ones and writes the file. Real v2406
+  `rhoCentralFoam` (opt-in `tests/real_adv_03_gas_properties.rs`): the solver's `thermo:mu` equals
+  ORION's value, and is 0.10 percent (300 K) and 0.05 percent (1000 K) from the published viscosity
+  for the polynomial model (limit 0.5). `docs/gas-properties.md`.
 - ADV-40 (Passing, command line only): cavitation in a venturi. `orion venturi-case <case>
   [--inlet-diameter --throat-diameter --converging-length --diverging-length --inlet-velocity
   --outlet-pressure]` writes an axisymmetric (5 degree wedge) `interPhaseChangeFoam` case of water at
