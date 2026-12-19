@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-01 (Passing): icon label audit. Every icon the app draws goes through the tool-button
+  widget, which records whether its text label is shown; a GUI walk of every main screen, Case
+  Setup step, dialog and run state finds a label beside every icon in the default setting. A fresh
+  install starts with labels on, View > Compact toolbar hides them, and the choice survives a
+  restart. A source scan keeps icons from being drawn anywhere else (the project tree has none).
 - UIX-04 (Passing): a help button ("?") beside each of 100 hard options on the Geometry, Mesh,
   Case Setup, Run & Monitor, Post-Processing and Study screens. It opens a short text in four
   parts: what the option is, what it does, normal values, and the risk of a wrong value. The

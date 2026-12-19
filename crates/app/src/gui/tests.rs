@@ -20877,3 +20877,5 @@ mod tooltip_audit;
 mod accessibility_scan;
 // UIX-04: every marked hard option shows its help button.
 mod option_help_audit;
+// UIX-01: every icon has its text label in the default setting.
+mod icon_label_audit;
