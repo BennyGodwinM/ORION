@@ -236,9 +236,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-03 | P0  | 4   | G    | LES case without averaging time     | Not started |
 | PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Not started |
 | PHY-05 | P0  | 2   | U    | Inlet turbulence hand calculation   | Passing     |
-| PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | Not started |
+| PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | In progress |
 | PHY-07 | P0  | 2   | G    | motorBike fvSolution                | Passing     |
-| PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Not started |
+| PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Passing     |
 | PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Not started |
 | PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | Not started |
 | PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Passing     |
@@ -348,7 +348,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|------------------------------------------------|-------------|
 | PST-01 | P0  | 7   | S    | motorBike results from outside the application | Passing     |
 | PST-02 | P0  | 7   | S    | Time slider on cylinder case                   | Passing     |
-| PST-03 | P0  | 7   | V    | Independent ParaView calculation               | In progress |
+| PST-03 | P0  | 7   | V    | Independent ParaView calculation               | Passing     |
 | PST-04 | P0  | 7   | V    | Surface pressure vs forces output              | Passing     |
 | PST-05 | P0  | 7   | U    | Reference profile at 100 points                | Passing     |
 | PST-06 | P0  | 7   | U    | 10-cell hand calculation case                  | Passing     |
@@ -357,7 +357,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PST-09 | P1  | 7   | U    | Sine wave signal                               | Passing     |
 | PST-10 | P1  | 7   | U    | 50 Hz test signal                              | Passing     |
 | PST-11 | P1  | 7   | U    | Two identical runs                             | Passing     |
-| PST-12 | P2  | 7   | S    | 100-frame animation                            | In progress |
+| PST-12 | P2  | 7   | S    | 100-frame animation                            | Passing     |
 | PST-13 | P0  | 7   | S    | Exported VTK in ParaView                       | Passing     |
 | PST-14 | P1  | 7   | S    | Report of 24-case study                        | Passing     |
 | PST-15 | P0  | 6   | S    | 24-case parametric study                       | Passing     |
