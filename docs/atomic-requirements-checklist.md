@@ -524,7 +524,7 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-29.1 | Regions missing from the default layout (tree, 3D view, properties, bottom panel) | equal to 0 | regions | Screenshot test at 1920 by 1080 | \[ \] |
 | UIX-29.2 | Share of the window area used by the 3D view at 1920 by 1080 | at least 50 | percent | Screenshot measure | \[ \] |
 | UIX-29.3 | Tools with an icon and no text label | equal to 0 | tools | Tool audit | \[ \] |
-| UIX-29.4 | Third-party brand names, logos, or icon sets not in the licence list | equal to 0 | items | Scan of text, icons, and installer files | \[ \] |
+| UIX-29.4 | Third-party brand names, logos, or icon sets not in the licence list | equal to 0 | items | Scan of text, icons, and installer files | \[x\] |
 | UIX-30.1 | Time for the 3D view, the plots, and the wiki to change after a theme switch | less than 1 | s | Timer on each of the 3 | \[ \] |
 | UIX-30.2 | Elements that keep the old theme, 20 screens | equal to 0 | elements | Screenshot scan | \[ \] |
 | UIX-30.3 | Colour map legends under 4.5 to 1 contrast in either theme | equal to 0 | legends | Contrast scan of every colour map | \[ \] |

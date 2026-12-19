@@ -4176,6 +4176,24 @@ impl OrionApp {
                                 );
                             });
                     });
+                    // UIX-29: the fonts and pictures the build carries, with their licences.
+                    let assets = bundled_assets();
+                    egui::CollapsingHeader::new(format!(
+                        "{ABOUT_ASSETS_HEADING} ({})",
+                        assets.len()
+                    ))
+                    .id_source("about_assets")
+                    .show(ui, |ui| {
+                        egui::Grid::new("about_assets_grid")
+                            .striped(true)
+                            .show(ui, |ui| {
+                                for (asset, source, licence) in &assets {
+                                    ui.label(*asset).on_hover_text(format!("From {source}"));
+                                    ui.label(*licence);
+                                    ui.end_row();
+                                }
+                            });
+                    });
                     let close = ui
                         .button("Close")
                         .on_hover_text("Close the About window (Escape)");
@@ -4382,6 +4400,25 @@ const ABOUT_LIBRARIES_HEADING: &str = "Open-source libraries and their licences"
 /// INT-19: the libraries the shipped build uses (name, version, SPDX licence), generated from
 /// the dependency graph and checked by `spec-check`'s `third_party_licences` test.
 const THIRD_PARTY_LICENCES: &str = include_str!("third_party_licences.txt");
+
+/// UIX-29: the About window's heading for fonts and pictures.
+const ABOUT_ASSETS_HEADING: &str = "Fonts and pictures and their licences";
+
+/// UIX-29 / INT-19: fonts, icon sets and pictures the build carries (asset, source, licence),
+/// checked against what is shipped by `tests/brand_scan.rs`.
+const BUNDLED_ASSETS: &str = include_str!("bundled_assets.txt");
+
+fn bundled_assets() -> Vec<(&'static str, &'static str, &'static str)> {
+    BUNDLED_ASSETS
+        .lines()
+        .map(|l| l.trim_end_matches('\r'))
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter_map(|l| {
+            let mut parts = l.split('\t');
+            Some((parts.next()?, parts.next()?, parts.next()?))
+        })
+        .collect()
+}
 
 fn third_party_libraries() -> Vec<(&'static str, &'static str, &'static str)> {
     THIRD_PARTY_LICENCES

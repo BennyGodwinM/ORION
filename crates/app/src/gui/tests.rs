@@ -12577,6 +12577,26 @@ fn test_int_19_about_lists_every_library_and_licence() {
     assert!(app.show_about, "opening the list keeps the dialog open");
 }
 
+/// UIX-29: Help > About lists the fonts and pictures the build carries, with their licences
+/// (the egui default fonts, ORION's own artwork).
+#[test]
+fn test_uix_29_about_lists_fonts_and_pictures_with_licences() {
+    let assets = bundled_assets();
+    assert_eq!(assets.len(), 6, "{assets:?}");
+    assert!(assets
+        .iter()
+        .any(|(a, _, l)| *a == "Noto Emoji font" && *l == "OFL-1.1"));
+    let mut app = test_app();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    open_about(&ctx, &mut app);
+    let heading = format!("{ABOUT_ASSETS_HEADING} ({})", assets.len());
+    let output = frames_until_visible(&ctx, &mut app, &[heading.as_str()]);
+    click(&ctx, &mut app, &output, &heading);
+    let output = frames_until_visible(&ctx, &mut app, &["Ubuntu Light font"]);
+    assert!(painted(&output, "LicenseRef-Ubuntu-Font-Licence-1.0"));
+}
+
 /// Issue #52 (UX Baseline "Keyboard & focus") — Given the About dialog is open, Then focus is on
 /// "Close"; When the user presses Escape, Then the dialog closes; And with the dialog opened
 /// again, "Close" closes it.
