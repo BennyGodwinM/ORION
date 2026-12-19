@@ -522,6 +522,25 @@ pub enum Command {
         #[arg(long, value_name = "PA", default_value_t = 100000.0)]
         outlet_pressure: f64,
     },
+    /// ADV-03: print a gas model's viscosity, conductivity and Cp at each temperature, with the
+    /// published air values (Lemmon and Jacobsen 2004) and the difference in percent, and with
+    /// `--write CASE` write its `constant/thermophysicalProperties` into CASE. Exit 0 on success,
+    /// 1 when the model cannot be written for the energy variable (stderr names the fix).
+    GasProperties {
+        /// air-polynomial (default; sensible enthalpy only), air-sutherland-fitted,
+        /// air-sutherland (OpenFOAM's usual constants) or air-constant.
+        #[arg(long, default_value = "air-polynomial")]
+        model: String,
+        /// Temperatures to print, K (repeatable).
+        #[arg(long = "temperature", value_name = "K", default_values_t = vec![300.0, 1000.0])]
+        temperatures: Vec<f64>,
+        /// The energy variable: enthalpy (sensibleEnthalpy) or internal (sensibleInternalEnergy).
+        #[arg(long, default_value = "enthalpy")]
+        energy: String,
+        /// Write `constant/thermophysicalProperties` into this case folder.
+        #[arg(long, value_name = "CASE")]
+        write: Option<std::path::PathBuf>,
+    },
     /// PHY-08 / PHY-06: write a compressible, transient `rhoCentralFoam` case of the
     /// forward-facing step (the OpenFOAM `forwardStep` geometry, scaled to the step height) into
     /// CASE with the gas, flux scheme, limiter and time controls given, and print the freestream
@@ -1194,6 +1213,81 @@ pub fn pipe_case(
             EXIT_OPERATIONAL_FAILURE
         }
     }
+}
+
+/// ADV-03: `orion gas-properties` — see `Command::GasProperties`.
+pub fn gas_properties(
+    model: &str,
+    temperatures: &[f64],
+    energy: &str,
+    write: Option<&std::path::Path>,
+) -> i32 {
+    use case_writer::gas_properties::{air_reference, percent_difference, Energy, GasModel};
+    let gas = match model {
+        "air-polynomial" => GasModel::air_polynomial(),
+        "air-sutherland-fitted" => GasModel::air_sutherland_fitted(),
+        "air-sutherland" => GasModel::air_sutherland(),
+        "air-constant" => GasModel::air_constant(),
+        other => {
+            eprintln!(
+                "Error: unknown gas model '{other}'. Use air-polynomial, air-sutherland-fitted, \
+                 air-sutherland or air-constant."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let energy = match energy {
+        "enthalpy" => Energy::SensibleEnthalpy,
+        "internal" => Energy::SensibleInternalEnergy,
+        other => {
+            eprintln!("Error: unknown energy variable '{other}'. Use enthalpy or internal.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    println!("model: {}", gas.name);
+    println!("T_K,mu_Pa_s,kappa_W_mK,cp_J_kgK,published_mu_Pa_s,mu_diff_percent,published_kappa_W_mK,kappa_diff_percent");
+    for &t in temperatures {
+        let (lo, hi) = case_writer::gas_properties::AIR_FIT_RANGE_K;
+        if !(lo..=hi).contains(&t) {
+            eprintln!(
+                "warning: {t} K is outside {lo}-{hi} K, where the air fits and the published \
+                 values hold; the value is extrapolated."
+            );
+        }
+        let (mu, kappa) = (gas.viscosity(t), gas.conductivity(t));
+        let reference = air_reference(t);
+        let cell = |v: Option<f64>| v.map(|x| format!("{x:.5e}")).unwrap_or_default();
+        let diff = |v: Option<f64>| v.map(|x| format!("{x:+.3}")).unwrap_or_default();
+        println!(
+            "{t},{mu:.5e},{kappa:.5e},{:.2},{},{},{},{}",
+            gas.cp(t),
+            cell(reference.map(|r| r.0)),
+            diff(reference.map(|r| percent_difference(mu, r.0))),
+            cell(reference.map(|r| r.1)),
+            diff(reference.map(|r| percent_difference(kappa, r.1))),
+        );
+    }
+    let text = match gas.thermophysical_properties(energy) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    if let Some(case) = write {
+        let path = case.join("constant").join("thermophysicalProperties");
+        let written = std::fs::create_dir_all(case.join("constant"))
+            .and_then(|_| std::fs::write(&path, text));
+        if let Err(e) = written {
+            eprintln!(
+                "Error: could not write {}: {e}. Choose a folder you can write to.",
+                path.display()
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+        eprintln!("wrote {}", path.display());
+    }
+    EXIT_SUCCESS
 }
 
 /// ADV-40: `orion venturi-case` — see `Command::VenturiCase`.
@@ -2748,6 +2842,33 @@ mod tests {
         );
         assert!(!bad.exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// ADV-03: `orion gas-properties` writes the polynomial air file for enthalpy, refuses it
+    /// for internal energy, and refuses an unknown model as an invalid invocation.
+    #[test]
+    fn test_adv_03_gas_properties_command() {
+        let dir = std::env::temp_dir().join(format!("orion-gasprops-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(
+            gas_properties("air-polynomial", &[300.0, 1000.0], "enthalpy", Some(&dir)),
+            EXIT_SUCCESS
+        );
+        let text = std::fs::read_to_string(dir.join("constant/thermophysicalProperties")).unwrap();
+        assert!(text.contains("transport       polynomial;"));
+        assert_eq!(
+            gas_properties("air-polynomial", &[300.0], "internal", None),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            gas_properties("air-sutherland-fitted", &[300.0], "internal", None),
+            EXIT_SUCCESS
+        );
+        assert_eq!(
+            gas_properties("helium", &[300.0], "enthalpy", None),
+            EXIT_INVALID_INVOCATION
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// PHY-08: `orion forward-step-case` writes the case with the gas entered, a bad gas exits
