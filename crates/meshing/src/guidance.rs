@@ -64,8 +64,8 @@ pub fn rans_guidance(treatment: WallTreatment) -> Vec<String> {
     vec![
         wall,
         format!("Boundary layers: growth ratio below {MAX_GROWTH_RATIO}."),
-        "Wake: refine a region downstream of the body (a refinement box about two body \
-         lengths long) so the wake is resolved as finely as the body's surroundings."
+        "Wake: refine a region downstream of the body, a refinement box about two body lengths \
+         long. The wake is then resolved as finely as the body's surroundings."
             .to_string(),
     ]
 }
@@ -183,10 +183,10 @@ pub fn solver_family_guidance(physics: PhysicsType) -> Vec<String> {
              size) so the pressure solution stays smooth.",
         ],
         PhysicsType::Compressible => &[
-            "Compressible flow: refine where shocks and expansion fans are expected, and align \
-             cell faces with a shock so it spreads over as few cells as possible.",
-            "Keep the cell size changing smoothly across a shock (neighbouring cells within a \
-             factor of 1.3 in size) and avoid skewed cells there: they smear it.",
+            "Compressible flow: refine where shocks and expansion fans are expected. Align cell \
+             faces with a shock so it spreads over as few cells as possible.",
+            "Keep the cell size changing smoothly across a shock, with neighbouring cells within a \
+             factor of 1.3 in size. Avoid skewed cells there: they smear it.",
         ],
         PhysicsType::Hypersonic => &[
             "Hypersonic flow: build the mesh around the bow shock, with cells aligned to it, and \
@@ -199,7 +199,7 @@ pub fn solver_family_guidance(physics: PhysicsType) -> Vec<String> {
             "Multiphase (free surface): refine a band around the interface, with at least \
              10 cells across the band, and keep the cells in it isotropic.",
             "Courant limit: keep the Courant number at or below 1, and at or below 0.5 at the \
-             interface, so the interface stays sharp (set maxCo and maxAlphaCo in controlDict).",
+             interface, so the interface stays sharp. Set maxCo and maxAlphaCo in controlDict.",
         ],
         PhysicsType::HeatTransfer => &[
             "Heat transfer and conjugate flow: match the cell sizes of the fluid and the solid at \
@@ -287,8 +287,8 @@ pub fn leading_edge_guidance(chord: f64, unit: &str) -> Option<String> {
     let cell = leading_edge_cell_size(chord)?;
     Some(format!(
         "Leading edge (icing and particle tracking): surface cells at most {cell:.5} {unit} \
-         near the leading edge, {} % of the {chord} {unit} chord, so the droplet impingement \
-         is resolved.",
+         near the leading edge. That is {} % of the {chord} {unit} chord, so the droplet \
+         impingement is resolved.",
         LEADING_EDGE_CELL_FRACTION * 100.0
     ))
 }

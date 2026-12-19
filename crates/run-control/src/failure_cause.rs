@@ -79,8 +79,8 @@ impl FailureCause {
                  layers until checkMesh passes, then click Retry."
             }
             FailureCause::Diverged { .. } => {
-                "Lower the relaxation factors on the Numerics step (for example U 0.5 and p 0.2), \
-                 use the Gauss upwind divergence scheme, and check the mesh quality, then click \
+                "Lower the relaxation factors on the Numerics step (for example U 0.5 and p 0.2) \
+                 and use the Gauss upwind divergence scheme. Check the mesh quality, then click \
                  Retry."
             }
             FailureCause::FloatingPointException => {

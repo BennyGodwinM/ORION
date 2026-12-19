@@ -687,9 +687,9 @@ pub fn unconfirmed_refusal(case_dir: &std::path::Path) -> Option<String> {
         || case_dir.join(LEGACY_CASE_MARKERS[0].0).is_file())
     .then(|| {
         "A solver or mesher stopped in this case could not be confirmed ended and may still be \
-         writing to it. Run 'wsl --shutdown' in a terminal, then click 'Solver is gone' on Run \
-         & Monitor or the Mesh Workspace (from a command line: delete the file \
-         .orion-unconfirmed-process in the case folder), and try again."
+         writing to it. Run 'wsl --shutdown' in a terminal, then click 'Solver is gone' on Run & \
+         Monitor or the Mesh Workspace, and try again. From a command line, delete the file \
+         .orion-unconfirmed-process in the case folder instead of clicking."
             .to_string()
     })
 }

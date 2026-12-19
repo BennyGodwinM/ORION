@@ -986,7 +986,7 @@ fn cleanup_log_line(result: std::io::Result<Option<ReconstructCleanup>>, origin:
         ),
         Ok(Some(ReconstructCleanup::KeptWhole(time))) => format!(
             "ORION: kept the reconstructed time {time}{origin}: it is a whole copy of the \
-             processor results (reconstructed by hand?), so it is used as it is\n"
+             processor results, perhaps reconstructed by hand. It is used as it is\n"
         ),
         Ok(Some(ReconstructCleanup::KeptNoProcessorCopy(time))) => format!(
             "ORION: kept the reconstructed time {time}{origin}: there is no processor copy \
@@ -2301,7 +2301,7 @@ impl RunSession {
                     let marked = wsl2_bridge::mark_unconfirmed(&self.case_dir);
                     self.stop_note = Some(
                         "The solver could not be confirmed stopped and may still be running, so \
-                         Resume is off: starting again now could overwrite what it is still \
+                         Resume is off. Starting again now could overwrite what it is still \
                          writing. Run 'wsl --shutdown' in a terminal to end it, then click \
                          'Solver is gone' to allow Resume. Clicking it while the solver is still 
                          alive can corrupt the case."

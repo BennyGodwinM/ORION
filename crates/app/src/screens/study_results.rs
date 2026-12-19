@@ -745,10 +745,10 @@ impl StudyResultsView {
             .id_source("study_results_num09")
             .show(ui, |ui| {
                 ui.label(format!(
-                    "Numerical uncertainty of {coefficient}: u_num is the root sum of squares of \
-                     the mesh part (the fine-mesh GCI of the latest completed mesh study times the \
-                     value), the iteration part (the end-of-run estimate of the coefficient \
-                     history) and the time-step part."
+                    "Numerical uncertainty of {coefficient}: u_num is the root sum of squares of a \
+                     mesh part, an iteration part and a time-step part. The mesh part is the \
+                     fine-mesh GCI of the latest completed mesh study times the value. The \
+                     iteration part is the end-of-run estimate from the coefficient history."
                 ));
                 for case in &r.cases {
                     if case.outcome.is_err() {

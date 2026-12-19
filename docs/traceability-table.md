@@ -380,7 +380,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-11 | P0  | 3   | S    | History panel rollback                                                      | Passing     |
 | UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | Passing     |
 | UIX-13 | P1  | 9   | S    | 20 sample command words                                                     | Passing |
-| UIX-14 | P2  | 9   | A    | Technical writer review                                                     | Not started |
+| UIX-14 | P2  | 9   | A    | Technical writer review                                                     | In progress |
 | UIX-15 | P1  | 9   | S    | Keyboard-only pitzDaily run and 100-screen focus audit                      | In progress |
 | UIX-16 | P1  | 9   | S    | 20 main screens at 200 percent text scaling                                 | In progress |
 | UIX-17 | P2  | 9   | A    | Accessibility scan of 20 main screens                                       | In progress |

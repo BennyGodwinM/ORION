@@ -463,7 +463,7 @@ mod tests {
             load(&case_dir),
             Err(CaseLoadError::Damaged {
                 file: "constant/polyMesh".into(),
-                detail: "the points, faces, owner and neighbour files do not agree (a face names a point that does not exist, or an owner list does not match the faces)".into(),
+                detail: "the points, faces, owner and neighbour files do not agree. A face names a point that does not exist, or an owner list does not match the faces".into(),
             })
         );
 
