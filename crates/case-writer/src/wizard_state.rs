@@ -17,6 +17,26 @@ pub enum SolverFamily {
 }
 
 impl SolverFamily {
+    pub const ALL: [SolverFamily; 1] = [SolverFamily::SteadyIncompressibleRans];
+
+    /// UIX-03: whether this family is the one the physics wizard's answers call for, so the
+    /// Case Setup screen offers it (and its controls) only for those answers.
+    pub fn fits(self, choice: crate::physics::PhysicsChoice) -> bool {
+        use crate::physics::{PhysicsType, TimeTreatment, TurbulenceApproach};
+        match self {
+            SolverFamily::SteadyIncompressibleRans => {
+                choice.physics == PhysicsType::Incompressible
+                    && choice.time == TimeTreatment::Steady
+                    && choice.turbulence == TurbulenceApproach::Rans
+            }
+        }
+    }
+
+    /// The families that fit `choice`, in list order.
+    pub fn fitting(choice: crate::physics::PhysicsChoice) -> Vec<SolverFamily> {
+        Self::ALL.into_iter().filter(|f| f.fits(choice)).collect()
+    }
+
     pub fn label(&self) -> &'static str {
         match self {
             SolverFamily::SteadyIncompressibleRans => "Steady incompressible RANS (simpleFoam)",
