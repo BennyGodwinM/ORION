@@ -24,13 +24,21 @@ pub struct MeshStatistics {
 }
 
 impl MeshStatistics {
-    /// Starts the analysis of `topology` on its own thread.
+    /// Starts the analysis of `topology` on its own thread (a 3D mesh).
     pub fn start(&mut self, topology: Result<Arc<PolyTopology>, String>) {
+        self.start_in(topology, [true; 3]);
+    }
+
+    /// Starts the analysis of `topology`, whose geometric directions are `directions`
+    /// (`quality_stats::geometric_directions`: a 2D mesh leaves its empty direction out).
+    pub fn start_in(&mut self, topology: Result<Arc<PolyTopology>, String>, directions: [bool; 3]) {
         let (tx, rx) = std::sync::mpsc::channel();
         match topology {
             Ok(topology) => {
                 std::thread::spawn(move || {
-                    let _ = tx.send(Ok(meshing::quality_stats::analyse(&topology)));
+                    let _ = tx.send(Ok(meshing::quality_stats::analyse_in(
+                        &topology, directions,
+                    )));
                 });
                 self.running = Some(rx);
                 self.result = None;

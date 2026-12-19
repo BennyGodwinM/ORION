@@ -249,10 +249,10 @@ The specification and the reference cases give the limits. Where the specificati
 
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
-| MSH-31.1 | Failed checks missing from the report for the skewed mesh | equal to 0 | checks | Compare with checkMesh | \[ \] |
-| MSH-31.2 | Failures reported for a good mesh | equal to 0 | failures | Run on a good mesh | \[ \] |
+| MSH-31.1 | Failed checks missing from the report for the skewed mesh | equal to 0 | checks | Compare with checkMesh | \[x\] |
+| MSH-31.2 | Failures reported for a good mesh | equal to 0 | failures | Run on a good mesh | \[x\] |
 | MSH-32.1 | Metric values that differ from checkMesh | equal to 0 | values | Compare 6 metrics | \[ \] |
-| MSH-33.1 | Selected failed cells that differ from the checkMesh set | equal to 0 | cells | Compare sets | \[ \] |
+| MSH-33.1 | Selected failed cells that differ from the checkMesh set | equal to 0 | cells | Compare sets | \[x\] |
 | MSH-34.1 | Known failure patterns with the documented remedy | equal to 5 of 5 | patterns | Run 5 patterns | \[ \] |
 | MSH-35.1 | Cell count difference of the VTK mesh in ParaView | equal to 0 | cells | Open and compare | \[ \] |
 | MSH-36.1 | Solves that start on a failing mesh with no override | equal to 0 | solves | Try to start | \[ \] |
@@ -269,8 +269,8 @@ The specification and the reference cases give the limits. Where the specificati
 | MSH-39.2 | Order of convergence difference from the Roache example | within 1 | percent | Run the data set | \[ \] |
 | MSH-40.1 | Plot values that differ from the table | equal to 0 | values | Compare | \[ \] |
 | MSH-40.2 | Extrapolated point position | equal to 0 | cell size | Read the plot data | \[ \] |
-| MSH-41.1 | Histogram count total difference from the cell count | equal to 0 | cells | Sum the bins | \[ \] |
-| MSH-41.2 | Percentile difference from an independent calculation | less than 0.1 | percent | Independent script | \[ \] |
+| MSH-41.1 | Histogram count total difference from the cell count | equal to 0 | cells | Sum the bins | \[x\] |
+| MSH-41.2 | Percentile difference from an independent calculation | less than 0.1 | percent | Independent script | \[x\] |
 | MSH-42.1 | Trials in which the true mean is within the standard error | at least 95 | percent of 1,000 | Synthetic signal test | \[ \] |
 | MSH-43.1 | Verdict flips when the tolerance is set below the measured change | equal to 1 | flip | Change the tolerance | \[ \] |
 | MSH-44.1 | Meshes or results missing after reopening the project | equal to 0 | items | Reopen and compare | \[ \] |
