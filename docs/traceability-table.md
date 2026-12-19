@@ -423,7 +423,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-06 | P1  | 8b  | V    | Wedge, Mach 3                          | Not started |
 | ADV-07 | P2  | 8b  | V    | Blunt body shock-fitting aid           | Not started |
 | ADV-08 | P1  | 8b  | V    | Known carbuncle case                   | Not started |
-| ADV-09 | P0  | 4   | V    | Pressure pulse leaving domain          | Not started |
+| ADV-09 | P0  | 4   | V    | Pressure pulse leaving domain          | Passing     |
 | ADV-10 | P1  | 8b  | V    | Reference ramp inlet                   | Not started |
 | ADV-11 | P1  | 8b  | V    | Reference nozzle                       | Not started |
 | ADV-12 | P0  | 8a  | V    | Transonic airfoil, both solver choices | Not started |

@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-09 (Passing, command line only): compressible inlets and outlets
+  (`case_writer::compressible_bc`: supersonic and subsonic total-pressure inlets; supersonic,
+  fixed-pressure and non-reflecting outlets, the last `waveTransmissive` on p, U and T) and a 1D
+  acoustic pulse check (`case_writer::acoustic_pulse`, `orion pulse-case [--outlet --report]`).
+  Real v2406 `rhoCentralFoam`: the non-reflecting outlet reflects 0.10 percent of a 100 Pa pulse
+  (limit 5), a fixed-pressure outlet 102 percent. `docs/compressible-boundaries.md`.
 - ADV-03 (Passing, command line only): gas viscosity and conductivity laws for compressible cases.
   `case_writer::gas_properties::GasModel` holds constant, Sutherland or polynomial viscosity with
   temperature-dependent conductivity (Eucken for Sutherland, a polynomial otherwise) and writes the
