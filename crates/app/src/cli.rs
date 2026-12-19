@@ -566,6 +566,24 @@ pub enum Command {
         #[arg(long, default_value = "cylinder")]
         body: String,
     },
+    /// ADV-09: write a 1D acoustic pulse case (`rhoCentralFoam`, still air, a 100 Pa pulse
+    /// running toward the outlet) into CASE with the outlet condition under test. Run `blockMesh`
+    /// and `rhoCentralFoam` in the folder, then `orion pulse-case CASE --report` (same options)
+    /// prints the outgoing and reflected amplitudes. Exit 0 on success, 1 when an input is
+    /// invalid or the run is missing (stderr names the fix), 2 for an unknown outlet name.
+    PulseCase {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// non-reflecting (waveTransmissive on p, U and T), fixed-pressure or supersonic.
+        #[arg(long, default_value = "non-reflecting")]
+        outlet: String,
+        /// Relaxation length of the non-reflecting outlet, m.
+        #[arg(long, value_name = "M", default_value_t = 1.0)]
+        relaxation_length: f64,
+        /// Read the solved case's probe and print the reflection instead of writing the case.
+        #[arg(long)]
+        report: bool,
+    },
     /// ADV-35: the scalar flow into and out of a solved pipe case with a passive scalar
     /// (`orion pipe-case --tracer-core`): both flows and their balance error in percent. Exit 0
     /// when it can be read, 1 when the case has no solved scalar (stderr names the next step).
@@ -1306,6 +1324,75 @@ pub fn gas_properties(
         eprintln!("wrote {}", path.display());
     }
     EXIT_SUCCESS
+}
+
+/// ADV-09: `orion pulse-case` — see `Command::PulseCase`.
+pub fn pulse_case(
+    case: &std::path::Path,
+    outlet: &str,
+    relaxation_length_m: f64,
+    report: bool,
+) -> i32 {
+    use case_writer::acoustic_pulse::{reflection_report, write_pulse_case, PulseSpec};
+    use case_writer::compressible_bc::OutletKind;
+    let base = PulseSpec::default();
+    let outlet = match outlet {
+        "non-reflecting" => OutletKind::NonReflecting {
+            far_field_pressure_pa: base.pressure_pa,
+            far_field_velocity_m_s: [0.0; 3],
+            far_field_temperature_k: base.temperature_k,
+            relaxation_length_m,
+            gamma: base.gamma,
+        },
+        "fixed-pressure" => OutletKind::FixedPressure {
+            pressure_pa: base.pressure_pa,
+        },
+        "supersonic" => OutletKind::Supersonic,
+        other => {
+            eprintln!(
+                "Error: unknown outlet '{other}'. Use non-reflecting, fixed-pressure or supersonic."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let spec = PulseSpec { outlet, ..base };
+    if report {
+        return match reflection_report(case, &spec) {
+            Ok(r) => {
+                println!(
+                    "pulse-case: outlet {}, outgoing {:.3} Pa, reflected {:.4} Pa, reflection {:.3} percent",
+                    spec.outlet.label(),
+                    r.incident_pa,
+                    r.reflected_pa,
+                    r.reflection_percent
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_pulse_case(case, &spec) {
+        Ok(()) => {
+            println!(
+                "pulse-case: outlet {}, speed of sound {:.1} m/s, pulse reaches the probe at {:.3e} s, a reflection at {:.3e} s, end time {:.3e} s",
+                spec.outlet.label(),
+                spec.speed_of_sound(),
+                spec.incident_arrival_s(),
+                spec.reflection_arrival_s(),
+                spec.end_time_s()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
 }
 
 /// ADV-40: `orion venturi-case` — see `Command::VenturiCase`.
@@ -2966,6 +3053,29 @@ mod tests {
             forward_step_case(&args(&["--limiter", "superbee"])),
             EXIT_INVALID_INVOCATION
         );
+    }
+
+    /// ADV-09: `orion pulse-case` writes the case, reports a missing run as 1 and an unknown
+    /// outlet as 2.
+    #[test]
+    fn test_adv_09_pulse_case_command() {
+        let dir = std::env::temp_dir().join(format!("orion-pulse-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(pulse_case(&dir, "non-reflecting", 1.0, false), EXIT_SUCCESS);
+        assert!(dir.join("0/p").exists());
+        assert_eq!(
+            pulse_case(&dir, "non-reflecting", 1.0, true),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            pulse_case(&dir, "open", 1.0, false),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            pulse_case(&dir, "non-reflecting", -1.0, false),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// ADV-40: `orion venturi-case` writes the case, and a throat wider than the inlet exits 1

@@ -21,6 +21,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   tan1/tan2 directions) made 70 degree non-orthogonal cells and the Mach 6 start failed; the test
   refines globally. Guidance text for compressible/hypersonic meshing already existed
   (`guidance::solver_family_guidance`). Not covered: a GUI panel, wall-normal grading for heat flux.
+- ADV-09 (Passing, command line only): compressible inlets and outlets
+  (`case_writer::compressible_bc`: supersonic and subsonic total-pressure inlets; supersonic,
+  fixed-pressure and non-reflecting outlets, the last `waveTransmissive` on p, U and T) and a 1D
+  acoustic pulse check (`case_writer::acoustic_pulse`, `orion pulse-case [--outlet --report]`).
+  Real v2406 `rhoCentralFoam`: the non-reflecting outlet reflects 0.10 percent of a 100 Pa pulse
+  (limit 5), a fixed-pressure outlet 102 percent. `docs/compressible-boundaries.md`.
+- UIX-04 (Passing): a help button ("?") beside each of 100 hard options on the Geometry, Mesh,
+  Case Setup, Run & Monitor, Post-Processing and Study screens. It opens a short text in four
+  parts: what the option is, what it does, normal values, and the risk of a wrong value. The
+  texts live in `crates/app/option_help.txt` (the list of marked hard options); a GUI audit drives
+  every screen state and finds all 100 buttons, and a source scan keeps the list and the screens
+  in step.
 - MSH-41 (Passing): the mesh statistics now equal OpenFOAM's own per-cell values. On real v2406
   meshes they disagreed with `checkMesh -writeFields`: non-orthogonality counted boundary faces
   (checkMesh counts internal faces only; 61.6 vs 60.3 degrees), skewness used another formula

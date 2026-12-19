@@ -1777,13 +1777,19 @@ impl GeometryWorkspace {
                 self.wrap_resolution_error = None;
             }
         } else {
-            let label = ui.label("Wrap resolution (mm)");
             let field = ui
-                .add(
-                    egui::TextEdit::singleline(&mut self.wrap_resolution_mm)
-                        .id(wrap_resolution_field_id()),
-                )
-                .labelled_by(label.id);
+                .horizontal(|ui| {
+                    let label = ui.label("Wrap resolution (mm)");
+                    let field = ui
+                        .add(
+                            egui::TextEdit::singleline(&mut self.wrap_resolution_mm)
+                                .id(wrap_resolution_field_id()),
+                        )
+                        .labelled_by(label.id);
+                    crate::option_help::button(ui, "geo.wrap_resolution");
+                    field
+                })
+                .inner;
             if self.wrap_focus_resolution_field {
                 field.request_focus();
                 self.wrap_focus_resolution_field = false;
@@ -2026,6 +2032,9 @@ impl GeometryWorkspace {
                         .response
                         .on_hover_text("Patch type")
                         .labelled_by(label.id);
+                    if index == 0 {
+                        crate::option_help::button(ui, "geo.patch_kind");
+                    }
                 });
             }
         });
@@ -2041,6 +2050,7 @@ impl GeometryWorkspace {
                 let response = ui
                     .add(egui::DragValue::new(&mut self.domain.upstream_chords))
                     .labelled_by(label.id);
+                crate::option_help::button(ui, "geo.upstream");
                 if self.focus_request == Some(S01Field::Upstream) && self.can_take_focus(ui) {
                     response.request_focus();
                     self.focus_request = None;
@@ -2054,6 +2064,7 @@ impl GeometryWorkspace {
                 let response = ui
                     .add(egui::DragValue::new(&mut self.domain.downstream_chords))
                     .labelled_by(label.id);
+                crate::option_help::button(ui, "geo.downstream");
                 if self.focus_request == Some(S01Field::Downstream) && self.can_take_focus(ui) {
                     response.request_focus();
                     self.focus_request = None;
@@ -2079,7 +2090,14 @@ impl GeometryWorkspace {
                 }
                 _ => {}
             }
-            if ui.button("Add Refinement Box").clicked() {
+            let add_box = ui
+                .horizontal(|ui| {
+                    let clicked = ui.button("Add Refinement Box").clicked();
+                    crate::option_help::button(ui, "geo.refinement_box");
+                    clicked
+                })
+                .inner;
+            if add_box {
                 self.add_refinement_box();
             }
             if let Some(problem) = &self.add_box_problem {
@@ -2092,7 +2110,10 @@ impl GeometryWorkspace {
 
         ui.separator();
         view.section(ui, PANEL, "Material point", |ui| {
-            ui.label("Material point (checked before meshing)");
+            ui.horizontal(|ui| {
+                ui.label("Material point (checked before meshing)");
+                crate::option_help::button(ui, "geo.material_point");
+            });
             ui.horizontal(|ui| {
                 // Each field is named for a screen reader (UIX-17), not just "X".
                 for (axis, name) in ["X", "Y", "Z"].into_iter().enumerate() {

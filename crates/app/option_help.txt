@@ -1,0 +1,607 @@
+# UIX-04: help for the options that are hard to understand. One block per option:
+# a "[option id] Label" line, then the four parts on their own lines, each one sentence or two:
+#   what:   what the option is
+#   does:   what it does to the case or the run
+#   normal: the values that are normal
+#   risk:   the risk of a wrong value
+# Lines starting with '#' are comments. The help button beside each option opens its block.
+
+[mesh.parallel_cores] Parallel core count
+what: The number of processor cores that meshing and solving use at the same time.
+does: The case is split into this many parts (decomposePar) and each part runs on its own core with MPI.
+normal: 1 for small cases; for large cases the number of physical cores, leaving one core free for the window. Roughly 50,000 to 500,000 cells per core.
+risk: Too many cores for a small mesh makes the run slower because the cores spend their time exchanging data; more cores than the machine has makes every core wait.
+
+[mesh.base_cell_size] Base cell size
+what: The edge length of the background cells that cover the whole domain before any refinement.
+does: Sets the coarsest cell in the mesh; every refinement level halves it, so it also sets the size of every refined cell.
+normal: About 1/20 to 1/50 of the body length for a first mesh, smaller for the final mesh.
+risk: Too large misses the body's shape and the flow features; too small gives a mesh with more cells than the memory can hold and a very long run.
+
+[mesh.surface_levels] Surface refinement levels
+what: How many times the cells touching a surface are halved, as a minimum and maximum level.
+does: snappyHexMesh splits the cells at the surface until they reach the level; the maximum level is used where the surface curves sharply.
+normal: Minimum 2 to 4 and maximum 3 to 6 on the main body; a higher maximum on thin edges.
+risk: Too low gives a faceted, inaccurate surface; each extra level makes about four times as many cells on the surface.
+
+[mesh.near_surface] Near-surface cells
+what: The number of cells between a surface and the next coarser refinement level.
+does: Keeps this many cells at the surface level before the mesh may grow coarser (nCellsBetweenLevels).
+normal: 2 to 4 cells.
+risk: 1 gives sudden jumps in cell size that hurt accuracy and convergence; large values add many cells for little gain.
+
+[mesh.shells] Refinement shells
+what: Layers of extra refinement around a surface, each out to a set distance.
+does: Refines all cells within each shell's distance of the surface to that shell's level, so the wake and near field get finer cells.
+normal: 1 to 3 shells, each one level coarser and two to four times further out than the last.
+risk: Shells that reach too far fill the domain with fine cells; too few leave the near field coarse and the forces mesh-dependent.
+
+[mesh.zones] Refinement zones
+what: Boxes or other regions where the cells are refined to a set level whatever surface is near.
+does: Refines every cell inside the zone, for example along a wake or around a jet.
+normal: Level 1 to 3 above the base cells, covering where the flow changes fast.
+risk: A zone placed wrong refines empty flow and misses the region that matters; a high level in a large zone adds millions of cells.
+
+[mesh.castellated] Castellated mesh
+what: The first stage of snappyHexMesh, which removes the cells outside the flow and refines the cells near surfaces.
+does: Gives a stair-stepped mesh that follows the surfaces cell by cell.
+normal: On. Turn it off only to re-run the later stages on a mesh you already have.
+risk: Off with no castellated mesh to start from gives no mesh at all.
+
+[mesh.snap] Snap to surface
+what: The second stage of snappyHexMesh, which moves the stair-stepped cell points onto the surface.
+does: Makes the mesh follow the real shape of the geometry instead of steps.
+normal: On, for almost every case.
+risk: Off leaves steps on the surface, which give wrong pressures, wrong forces and early flow separation.
+
+[mesh.add_layers] Add boundary layers
+what: The third stage of snappyHexMesh, which adds thin cells along the walls.
+does: Puts flat, stacked cells against the walls so the boundary layer and the wall friction are resolved.
+normal: On for walls where friction, heat transfer or separation matter.
+risk: Off makes drag and separation depend on wall functions alone; layers that fail to grow leave holes in the layer cover without stopping the mesh.
+
+[mesh.polyhedral] Polyhedral mesh
+what: Converts the hexahedral mesh to polyhedral cells (polyDualMesh).
+does: Each cell gets more neighbours, which can make gradients more accurate and lower the cell count.
+normal: Off for most cases; on when the solver struggles with a tetrahedral or poor-quality mesh.
+risk: The conversion takes time and memory, and boundary layers can lose their shape.
+
+[mesh.rotor_zone] Rotor zone (MRF)
+what: A cell zone that rotates in a moving reference frame (MRF) around an axis.
+does: Adds the rotation terms to the equations in that zone, so a propeller or fan is modelled without moving the mesh.
+normal: A cylinder just larger than the rotor, with the rotor's real rotation rate.
+risk: A zone that cuts through a blade or is much larger than the rotor gives wrong thrust and torque.
+
+[mesh.rotor_fields] Rotor origin and axis
+what: The centre point of the rotation and the direction it turns around.
+does: Sets where the rotating zone's axis lies and, by the right-hand rule, which way it turns.
+normal: The origin on the hub centre and the axis along the shaft.
+risk: A wrong axis or origin spins the flow the wrong way or off-centre, which gives wrong forces with no error message.
+
+[mesh.rotor_rate] Rotation rate
+what: How fast the rotor zone turns.
+does: Sets the angular velocity used by the moving reference frame.
+normal: The rotor's real operating speed, for example 1,000 to 10,000 rpm for a small propeller.
+risk: A wrong rate or a wrong unit (rpm against rad/s) changes the thrust by a large factor.
+
+[mesh.layer_count] Layers per wall patch
+what: The number of thin cell layers added on each wall.
+does: More layers resolve the boundary layer more finely.
+normal: 3 to 10 with wall functions; 15 to 30 to resolve the wall (y+ about 1).
+risk: Too few miss the boundary layer; too many make thin layers that fail to grow at corners.
+
+[mesh.layer_expansion] Expansion ratio
+what: How much thicker each layer is than the one beneath it.
+does: Grows the layers from the wall out to the core mesh.
+normal: 1.1 to 1.3 for most walls.
+risk: Above about 1.5 the jump in size hurts accuracy; close to 1 needs many layers to reach the core cells.
+
+[mesh.layer_final] Final layer thickness
+what: The thickness of the outermost layer, as a fraction of the nearby core cell size.
+does: Sets how well the layers blend into the core mesh.
+normal: 0.3 to 0.7 of the cell size.
+risk: Too large gives layers that collapse; too small leaves a jump in size between the layers and the core mesh.
+
+[mesh.layer_min] Minimum thickness
+what: The thinnest layer snappyHexMesh may keep, as a fraction of the nearby cell size.
+does: Where a layer would be thinner than this, the layers are removed at that place.
+normal: 0.05 to 0.2 of the cell size.
+risk: Too large removes layers over large areas; too small keeps degenerate layers that fail the mesh checks.
+
+[mesh.feature_angle] Feature edge angle
+what: The angle between neighbouring surface triangles above which their shared edge counts as a sharp feature.
+does: Feature edges are kept sharp when the mesh snaps to the surface, and layers stop growing at sharper corners.
+normal: 30 to 60 degrees; 150 for layer termination.
+risk: Too large misses real edges and rounds them off; too small marks every small curve as an edge and slows meshing.
+
+[geo.wrap_resolution] Wrap resolution
+what: The size of the cells used to wrap a dirty surface into a closed, clean one.
+does: Smaller cells follow the original shape more closely; larger cells close bigger gaps and holes.
+normal: Smaller than the smallest detail to keep, and larger than the largest gap to close.
+risk: Too large loses thin parts such as trailing edges; too small lets the wrap leak through the gaps it should close.
+
+[geo.patch_kind] Patch type
+what: The kind of boundary a named surface becomes: wall, patch, symmetry, and so on.
+does: Decides which boundary conditions the face can have and whether layers grow on it.
+normal: wall for solid surfaces; patch for inlets and outlets; symmetry for mirror planes.
+risk: A wall marked as a patch gets no wall treatment and no layers, so its friction and forces are wrong.
+
+[geo.upstream] Upstream (chords)
+what: How far the domain reaches in front of the body, in body chord lengths.
+does: Places the inlet far enough ahead that the body does not disturb the inflow at the boundary.
+normal: 10 to 20 chords for external aerodynamics.
+risk: Too short lets the inlet condition force the flow near the body, which changes lift and drag.
+
+[geo.downstream] Downstream (chords)
+what: How far the domain reaches behind the body, in body chord lengths.
+does: Leaves room for the wake to develop before the outlet.
+normal: 15 to 30 chords for external aerodynamics.
+risk: Too short puts the outlet inside the wake, which gives back-flow at the outlet and unstable runs.
+
+[geo.refinement_box] Refinement boxes
+what: Boxes drawn on the geometry that become refinement zones in the mesh.
+does: Every cell inside a box is refined to the box's level.
+normal: A box around the wake and one around the near field.
+risk: A box in the wrong place refines the wrong flow; a large fine box adds millions of cells.
+
+[geo.material_point] Material point
+what: A point inside the flow region that tells snappyHexMesh which side of the surface to keep.
+does: The mesh keeps the region that holds this point and removes the rest.
+normal: A point in the open flow, away from every surface and not on a cell face.
+risk: A point inside the body meshes the inside of the body instead of the flow; a point on a surface fails the mesh.
+
+[case.solver_family] Solver family
+what: The kind of flow the case solves: incompressible or compressible, steady or transient, single or multiphase.
+does: Picks the OpenFOAM solver and decides which settings the next steps show.
+normal: Steady incompressible RANS for low-speed aerodynamics (Mach below about 0.3); compressible above that.
+risk: An incompressible solver above Mach 0.3 misses compressibility, shocks and the right density; the wrong family gives wrong physics with no error.
+
+[case.physics_type] Physics type
+what: What is being modelled: incompressible or compressible flow, multiphase flow, heat transfer and so on.
+does: Picks the OpenFOAM solver and the fields and models the case needs.
+normal: Incompressible for low-speed air and water (Mach below about 0.3); compressible above that.
+risk: Incompressible flow above Mach 0.3 misses density changes and shocks; extra physics that is not needed slows the run.
+
+[case.time_treatment] Time treatment
+what: Whether the case solves for a steady state or follows the flow in time.
+does: Steady runs iterate to one solution; transient runs march in time steps and keep a history.
+normal: Steady for attached flow; transient for vortex shedding, buffet or any unsteady flow.
+risk: A steady run of an unsteady flow never converges, or converges to a wrong average.
+
+[case.patch_role] Role
+what: What each boundary patch does in the flow: inlet, outlet, wall, symmetry or far field.
+does: Sets the boundary conditions on every field of that patch.
+normal: One inlet, one outlet, and wall on every solid surface.
+risk: A wrong role, such as an outlet marked as inlet, gives a flow that cannot exist and a run that diverges.
+
+[case.unit_system] Unit system
+what: The units the fields of this page are shown and typed in: SI or Imperial.
+does: Converts the values for display; OpenFOAM always receives SI units.
+normal: The units your data comes in.
+risk: Typing a value in the other system's unit gives a flow off by the conversion factor.
+
+[case.inlet_velocity] Inlet velocity
+what: The speed of the flow entering the domain.
+does: Sets the velocity on every inlet patch and the starting velocity everywhere.
+normal: The real flight or test speed; for an incompressible solver up to about 100 m/s at sea level.
+risk: A wrong speed scales every force with its square and changes the Reynolds number.
+
+[case.turbulence_intensity] Turbulence intensity
+what: The size of the velocity fluctuations at the inlet, as a percentage of the mean speed.
+does: Sets the inlet turbulent kinetic energy k.
+normal: 0.05 to 1 percent for free flight and good wind tunnels; 1 to 5 percent for internal flows.
+risk: Too high makes transition early and raises drag; very low values can let the turbulence die out before the body.
+
+[case.turbulence_length_scale] Turbulence length scale
+what: The size of the largest turbulent eddies at the inlet.
+does: Together with the intensity, sets the inlet dissipation (epsilon) or specific dissipation (omega).
+normal: About 1 to 10 percent of the body chord for external flow; 7 percent of the hydraulic diameter for a pipe.
+risk: A wrong scale makes the turbulence decay too fast or too slow before it reaches the body.
+
+[case.kinematic_viscosity] Kinematic viscosity
+what: The fluid's dynamic viscosity divided by its density (nu).
+does: Sets the Reynolds number of the flow and the friction at the walls.
+normal: 1.5e-5 m^2/s for air at 15 degrees C; 1.0e-6 m^2/s for water at 20 degrees C.
+risk: An error of 10 times changes the Reynolds number by 10 times, which moves transition and separation.
+
+[case.angle_of_attack] Angle of attack
+what: The angle between the inflow and the body's x axis, in the x-z plane.
+does: Turns the inlet velocity upwards by this angle, so the body sees the flow at that angle.
+normal: -5 to 15 degrees for wings; stall usually starts between 12 and 18 degrees.
+risk: A sign error flips the lift; past stall a steady run may not converge.
+
+[case.sideslip] Sideslip angle
+what: The angle between the inflow and the body's x axis, in the x-y plane.
+does: Turns the inlet velocity sideways by this angle.
+normal: 0 degrees for symmetric flight; a few degrees for directional stability studies.
+risk: Non-zero sideslip with a half model on a symmetry plane gives an impossible flow.
+
+[case.atmosphere_model] Atmosphere model
+what: The standard atmosphere used to work out density, pressure, temperature and viscosity from altitude.
+does: Fills the flow conditions for the altitude you type.
+normal: ISA (International Standard Atmosphere) unless your test used another day.
+risk: The wrong model gives the wrong density, which scales the forces.
+
+[case.altitude] Altitude
+what: The height above sea level at which the flow conditions are worked out.
+does: The atmosphere model gives the density, pressure, temperature and viscosity at this height.
+normal: 0 to 11,000 m for most aircraft.
+risk: Feet typed as metres (or the other way) gives conditions about three times too high or too low.
+
+[case.speed_given_as] Speed given as
+what: How the flight speed is typed: as a Mach number, a true airspeed or a calibrated airspeed.
+does: Converts the value you type into the inlet velocity with the atmosphere's properties at the altitude.
+normal: Mach number for high-speed flight; calibrated airspeed when the speed comes from cockpit or flight-test data.
+risk: A calibrated airspeed typed as true airspeed at altitude gives a flow that is too slow, by about the square root of the density ratio.
+
+[case.reynolds_length] Reynolds reference length
+what: The length the Reynolds number is based on.
+does: Converts a Reynolds number into a velocity: U = Re nu / L.
+normal: The wing's mean aerodynamic chord, or the body length.
+risk: The wrong length gives the wrong speed for the Reynolds number you asked for.
+
+[case.turbulence_model] Turbulence model
+what: The RANS model that stands in for the turbulent eddies.
+does: Adds the model's equations (for example k and omega) and its eddy viscosity to the flow.
+normal: k-omega SST for aerodynamics with separation; Spalart-Allmaras for attached wing flows; k-epsilon for internal flows.
+risk: k-epsilon predicts separation late and needs wall functions; a model that does not suit the flow can give drag errors of 10 percent or more.
+
+[case.wall_treatment] Wall treatment
+what: How the flow next to walls is modelled: resolved down to the wall, or bridged with wall functions.
+does: Sets the near-wall boundary conditions of the turbulence fields and the y+ the mesh must reach.
+normal: Wall functions with y+ 30 to 300; wall resolved with y+ about 1.
+risk: A treatment that does not match the mesh's y+ gives wrong friction drag and wrong separation.
+
+[case.reference_length] Reference length
+what: The length used to make moments into coefficients (lRef).
+does: Divides the moments to give the moment coefficients.
+normal: The mean aerodynamic chord for a wing; the body length for a fuselage.
+risk: A wrong length scales every moment coefficient, which hides or invents stability problems.
+
+[case.reference_area] Reference area
+what: The area used to make forces into coefficients (Aref).
+does: Divides the forces to give lift, drag and side force coefficients.
+normal: The wing planform area (or half of it for a half model); the frontal area for cars.
+risk: A wrong area scales every coefficient; a full area on a half model halves them.
+
+[case.moment_centre] Moment centre
+what: The point the moments are taken about (X, Y and Z).
+does: Moves the moment reference, which changes the pitching, rolling and yawing moments.
+normal: The quarter-chord point or the aircraft's centre of gravity.
+risk: A wrong point changes the pitching moment and the stability you read from it.
+
+[case.freestream_density] Freestream density
+what: The density of the undisturbed flow (rhoInf).
+does: Incompressible solvers work with pressure divided by density; this value turns their forces into newtons.
+normal: 1.225 kg/m^3 for air at sea level; 998 kg/m^3 for water.
+risk: A wrong density scales every force; the coefficients stay right only if the reference values match it.
+
+[case.drag_direction] Drag direction
+what: The direction the drag force is measured along.
+does: The force on the body along this direction is reported as drag.
+normal: Along the inflow, so it turns with the angle of attack and sideslip.
+risk: Left along x at a non-zero angle of attack, part of the lift is counted as drag.
+
+[case.lift_direction] Lift direction
+what: The direction the lift force is measured along.
+does: The force on the body along this direction is reported as lift.
+normal: At right angles to the inflow, in the plane of symmetry.
+risk: A direction that is not at right angles to the drag direction mixes lift and drag.
+
+[case.reference_pressure] Reference pressure
+what: The pressure subtracted from the surface pressure before the forces are added up (pRef).
+does: Lets gauge and absolute pressure fields give the same forces.
+normal: 0 for incompressible gauge pressure; the freestream static pressure for compressible runs.
+risk: A wrong value adds a false force on any body that is not closed.
+
+[case.probe_locations] Probe locations
+what: Points in the flow where pressure and velocity are recorded every iteration.
+does: Writes a time history of the fields at each point.
+normal: A few points in the wake or where you have measured data to compare.
+risk: A point outside the mesh or inside the body records nothing.
+
+[case.scheme_preset] Scheme preset
+what: A ready-made set of numerical schemes: Robust, Balanced or Accurate.
+does: Fills the divergence, gradient and Laplacian schemes together.
+normal: Balanced for most runs; Robust to start a hard case; Accurate for the final results.
+risk: Robust (upwind) adds numerical diffusion that changes drag; Accurate can diverge on a poor mesh.
+
+[case.div_scheme] Divergence scheme
+what: How the convection terms are discretised (divSchemes).
+does: Decides how values are taken from cell centres to faces in the transport of momentum and turbulence.
+normal: bounded Gauss linearUpwind grad(U) for momentum; Gauss upwind for turbulence at the start.
+risk: Upwind is stable but smears the flow and raises drag; central (linear) schemes can oscillate and diverge.
+
+[case.grad_scheme] Gradient scheme
+what: How gradients are computed in each cell (gradSchemes).
+does: Gradients feed the convection and diffusion terms and the turbulence production.
+normal: Gauss linear; cellLimited Gauss linear 1 on poor meshes.
+risk: Unlimited gradients on a poor mesh give overshoots and divergence; too much limiting reduces accuracy.
+
+[case.laplacian_scheme] Laplacian scheme
+what: How the diffusion terms are discretised (laplacianSchemes).
+does: Includes the correction for faces that are not at right angles to the line between cell centres.
+normal: Gauss linear corrected; Gauss linear limited 0.5 on meshes with high non-orthogonality.
+risk: Uncorrected on a skewed mesh loses accuracy; fully corrected on a very non-orthogonal mesh can diverge.
+
+[case.iterations] Number of iterations
+what: The most iterations the steady run does before it stops.
+does: Sets the end time of the run (one iteration is one step).
+normal: 1,000 to 5,000 for a steady RANS run.
+risk: Too few stop the run before it converges; the residual targets usually stop it earlier.
+
+[case.residual_p] Residual target, p
+what: The pressure residual at which the run counts as converged.
+does: The run stops when every field is below its target.
+normal: 1e-4 to 1e-6 for most runs.
+risk: Too loose stops before the forces settle; too tight may never be reached, so the run uses every iteration.
+
+[case.residual_u] Residual target, U
+what: The velocity residual at which the run counts as converged.
+does: The run stops when every field is below its target.
+normal: 1e-5 to 1e-6 for most runs.
+risk: Too loose stops before the forces settle; too tight may never be reached.
+
+[case.residual_turbulence] Residual target, turbulence fields
+what: The residual of the turbulence fields (k, epsilon, omega, nuTilda) at which the run counts as converged.
+does: The run stops when every field is below its target.
+normal: 1e-5 to 1e-6 for most runs.
+risk: Too loose stops before the turbulence settles; too tight may never be reached.
+
+[case.relax_p] Relaxation factor, p
+what: How much of each new pressure solution is kept per iteration.
+does: Lower values slow the change from one iteration to the next, which keeps the run stable.
+normal: 0.3 with SIMPLE; 0.7 to 1 with SIMPLEC.
+risk: Too high makes the run oscillate or diverge; too low makes it converge very slowly.
+
+[case.relax_u] Relaxation factor, U
+what: How much of each new velocity solution is kept per iteration.
+does: Lower values slow the change from one iteration to the next, which keeps the run stable.
+normal: 0.7 with SIMPLE; 0.9 with SIMPLEC.
+risk: Too high makes the run diverge; too low makes it converge very slowly.
+
+[case.relax_turbulence] Relaxation factor, turbulence fields
+what: How much of each new turbulence solution is kept per iteration.
+does: Lower values slow the change of k, epsilon or omega, which keeps the run stable.
+normal: 0.7 to 0.9 for most runs.
+risk: Too high can give negative turbulence values and a crash; too low slows convergence.
+
+[case.simplec] Use SIMPLEC
+what: The consistent form of the SIMPLE pressure-velocity coupling.
+does: Allows larger relaxation factors, so steady runs often converge in fewer iterations.
+normal: On for well-behaved steady runs; off for hard cases.
+risk: On an unstable case it can diverge where plain SIMPLE would not.
+
+[case.fo_field_average] Field averaging
+what: A function object that keeps the running mean of U and p.
+does: Writes the time-averaged fields (UMean, pMean) at every write.
+normal: On for transient runs, started after the first flow-through times.
+risk: Starting the average too early mixes the start-up into the mean.
+
+[case.fo_surface_sampling] Surface sampling
+what: A function object that writes p and U on the wall patches.
+does: Writes surface files you can plot, for example as pressure coefficient along a section.
+normal: On when you compare surface pressure with tests.
+risk: Sampling every iteration on a big mesh fills the disk.
+
+[case.fo_field_min_max] Field minimum and maximum
+what: A function object that records the lowest and highest value of each field.
+does: Plots them while the run goes, which shows a diverging run early.
+normal: On for new or hard cases.
+risk: A run that is diverging in one cell may still look fine in the residuals; with this off you see it later.
+
+[run.cores] Core count
+what: The number of processor cores the solver runs on.
+does: The mesh is split into this many parts, one per core.
+normal: The number of physical cores; about 50,000 to 500,000 cells per core.
+risk: Too many cores for a small mesh slows the run; more than the machine has makes it much slower.
+
+[run.decomposition] Decomposition method
+what: How the mesh is split between the cores.
+does: scotch splits it automatically to keep the parts equal and the shared faces few; simple and hierarchical split it into boxes.
+normal: scotch, for almost every case.
+risk: A poor split leaves some cores waiting for the others, which slows the whole run.
+
+[run.divergence_guard] Stop if the run diverges
+what: A guard that stops the run when a residual grows past a limit.
+does: Stops the solver and keeps the last good time, so a diverging run does not use hours or fill the disk.
+normal: On, for almost every case.
+risk: Off lets a diverging run write huge or broken files until it crashes.
+
+[run.divergence_limit] Residual limit
+what: The residual above which the run counts as diverging.
+does: When any residual passes it, the guard stops the run.
+normal: 1 to 10 for most runs.
+risk: Too low stops healthy runs during their start-up; too high lets a diverging run go on.
+
+[run.courant_warning] Warn above Courant number
+what: The Courant number above which a warning shows.
+does: Warns when the time step lets the flow cross more than this many cells in one step.
+normal: 1 for most transient solvers; 0.5 for explicit or interface-capturing runs.
+risk: Too high hides an unstable time step; too low warns on every run.
+
+[run.wall_time] Wall-time limit (minutes)
+what: The longest real time the run may take.
+does: Stops the run with a final write when the limit is reached.
+normal: Longer than the run's expected time; 0 or empty for no limit.
+risk: Too short stops the run before it converges.
+
+[run.memory_cap] Memory cap (GB)
+what: The most memory the solver may use.
+does: Stops the run with a message before the machine runs out of memory.
+normal: About 80 percent of the machine's memory.
+risk: Too high lets the machine swap and freeze; too low stops runs that would have fitted.
+
+[run.storage_limit] Results storage limit (GB)
+what: The most disk space the run's results may take.
+does: Stops writing new results when the limit is reached, so the disk does not fill.
+normal: A few times the size of one written time.
+risk: Too low stops the run early; too high can fill the disk and break other programs.
+
+[run.stop_on_quantity] Stop on monitored quantity
+what: A stop rule that ends the run when a monitored quantity, such as drag, stops changing.
+does: Ends the run when the quantity stays within the tolerance for the whole window.
+normal: On for steady runs where the forces are what you need.
+risk: A quantity that settles before the rest of the flow stops the run too early.
+
+[run.tolerance] Tolerance (%)
+what: How much the monitored quantity may change across the window and still count as settled.
+does: The run stops when the change is below this percentage.
+normal: 0.1 to 1 percent of the value.
+risk: Too loose stops before the value is right; too tight may never be met.
+
+[run.window] Window (iterations)
+what: The number of recent iterations the monitored quantity is checked over.
+does: The quantity must stay within the tolerance over this many iterations.
+normal: 100 to 500 iterations for steady runs.
+risk: Too short stops during a slow drift; too long wastes iterations after the value has settled.
+
+[run.restart_from] Restart from
+what: Where a restarted run begins: the latest written time, a time you select, or the start.
+does: Sets startFrom and startTime in controlDict.
+normal: Latest time to continue a stopped run.
+risk: Restarting from the start throws away the work done; an old time can repeat results you already have.
+
+[run.clear_results] Clear results written after the restart time
+what: Whether the time folders after the restart time are deleted.
+does: Removes the later results so the new run's results do not mix with the old ones.
+normal: On when you restart from an earlier time after changing a setting.
+risk: On deletes those results for good; off can mix old and new results in the same case.
+
+[post.colour_range] Colour range
+what: Whether the colour scale fits the data automatically or uses a range you set.
+does: Decides which value is shown by the first and last colour of the map.
+normal: Automatic to explore; a fixed range to compare two results.
+risk: Different automatic ranges make two results look alike or different when they are not.
+
+[post.colour_map] Colour map
+what: The set of colours used to show field values.
+does: Maps each value to a colour along the map.
+normal: Viridis (readable in grey scale and by colour-blind users); a diverging map for values around zero.
+risk: Rainbow maps show false edges in smooth data and cannot be read by many colour-blind users.
+
+[post.plane_normal] Plane normal
+what: The direction at right angles to the cut plane.
+does: Turns the plane that cuts the domain for the slice view.
+normal: Along x, y or z for standard cuts; any direction for a section across a swept wing.
+risk: A wrong normal cuts the domain at a place other than the one you meant to look at.
+
+[post.plane_origin] Plane origin and position
+what: A point the cut plane passes through.
+does: Moves the plane along its normal.
+normal: A point on the body or in the wake you want to see.
+risk: A plane outside the mesh shows nothing.
+
+[post.contour_levels] Contour levels
+what: The number of contour lines drawn between the lowest and highest value.
+does: More levels show finer changes in the field.
+normal: 10 to 20 levels.
+risk: Too few miss features; too many make a cluttered picture.
+
+[post.iso_value] Iso value
+what: The field value the iso-surface is drawn at.
+does: Draws the surface where the field equals this value, for example Q-criterion or a total pressure loss.
+normal: A value inside the field's range; for Q-criterion a small positive value.
+risk: A value outside the field's range draws nothing; a value too close to the freestream draws noise everywhere.
+
+[post.volume_opacity] Volume opacity
+what: How solid the volume rendering looks.
+does: Higher values hide what is behind; lower values show through.
+normal: 0.1 to 0.4 for most fields.
+risk: Too high hides the inside of the flow; too low shows almost nothing.
+
+[post.volume_detail] Volume detail
+what: How many samples the volume rendering takes through the field.
+does: More detail gives a sharper picture and a slower view.
+normal: Medium; high for still pictures.
+risk: High detail on a large mesh can make the view slow to move.
+
+[post.seeds] Seed line and count
+what: The line streamlines start from and how many start on it.
+does: Each seed starts one streamline traced through the velocity field.
+normal: A line across the inflow or the wake; 20 to 100 seeds.
+risk: Seeds outside the flow give no streamlines; thousands of seeds slow the view.
+
+[study.param_kind] Parameter type
+what: What the study parameter changes: a flow condition, a geometry value or a setting.
+does: Decides whether each case needs a new mesh or only new boundary conditions.
+normal: A flow condition (speed, angle) for polars; geometry for shape studies.
+risk: A geometry parameter re-meshes every case, which takes much longer.
+
+[study.param_range] Lowest and highest value
+what: The first and last value of the study parameter.
+does: The study spreads its cases between these values.
+normal: The range you need to see, for example -4 to 16 degrees for a lift polar.
+risk: Values far past stall or the valid range give cases that do not converge.
+
+[study.param_hinge] Control surface hinge
+what: The line a control surface (flap, aileron, elevator) turns around.
+does: The surface is rotated around this line by the parameter's angle.
+normal: The hinge line of the real surface, given by two points.
+risk: A wrong hinge line moves the surface away from the wing and opens a gap or overlap.
+
+[study.param_expression] Parameter expression
+what: A formula that works out a value from the study parameters.
+does: Sets a case value from others, for example a speed from a Mach number.
+normal: Simple arithmetic of the other parameters.
+risk: A wrong formula gives wrong values in every case with no error.
+
+[study.matrix_kind] Matrix type
+what: How the study combines several parameters into cases.
+does: Full factorial runs every combination; one at a time changes one parameter from a base case.
+normal: One at a time for sensitivities; full factorial for small, complete tables.
+risk: Full factorial grows fast: 3 parameters of 10 values each give 1,000 cases.
+
+[study.warm_start] Warm start
+what: Starting each study case from the nearest finished case instead of from the freestream.
+does: Usually halves the iterations each case needs.
+normal: On for polars and sweeps where neighbouring cases are close.
+risk: Starting from a case on the other side of stall can lead to the wrong one of two possible solutions.
+
+[study.derivatives] Compute derivatives
+what: Works out the stability derivatives, such as the lift curve slope, from the study's cases.
+does: Fits the coefficients against the parameter and reports the slopes.
+normal: Cases close together in the linear range.
+risk: Cases across stall or too far apart give slopes that do not hold anywhere.
+
+[study.validation] Add validation range
+what: A range of measured values a study result is checked against.
+does: Marks each case as inside or outside the range.
+normal: The test data's value with its measurement uncertainty.
+risk: A range that is too wide passes wrong results; too narrow fails good ones.
+
+[study.droplet_condition] Icing envelope and condition
+what: The icing condition the droplets are released in: the envelope, liquid water content and droplet size.
+does: Sets how much water hits the body and where.
+normal: The certification envelope's conditions, for example a median droplet size of 15 to 40 micrometres.
+risk: A wrong droplet size changes where the water hits and the ice shape.
+
+[study.droplet_window] Droplet release window
+what: The area upstream of the body where droplets are released.
+does: Droplets released here are traced to the body to find the collection efficiency.
+normal: Wider than the body's frontal area and a few chords upstream.
+risk: A window too small misses droplets that would hit the body, which gives too low a catch.
+
+[study.droplet_tracking] Droplet time step and release velocity
+what: The time step of the droplet tracking and the droplets' speed when released.
+does: Sets how finely each droplet's path is traced.
+normal: A step that moves a droplet less than one cell; a release speed equal to the local flow speed.
+risk: Too large a step lets droplets jump through thin parts of the body.
+
+[study.pipe_roughness] Wall roughness
+what: The height of the roughness on the pipe wall.
+does: Raises the wall friction and the pressure drop in turbulent flow.
+normal: 0.0015 mm for drawn tubing; 0.045 mm for commercial steel.
+risk: A roughness in the wrong unit changes the pressure drop by a large factor.
+
+[study.pipe_developed] Fully developed inlet
+what: Whether the inlet gets a fully developed velocity profile instead of a flat one.
+does: Removes the entry length, so the pressure drop is the developed value from the start.
+normal: On when comparing with the Moody chart.
+risk: Off adds the entry region's extra pressure drop, which looks like a wrong friction factor.
+
+[study.pipe_drive] Flow rate or pressure drop
+what: What drives the pipe flow: a set flow rate or a set pressure drop.
+does: The other value is the result of the run.
+normal: Flow rate when you know the system's flow; pressure drop to find the flow a pump gives.
+risk: A pressure drop far from the real one gives a Reynolds number in the wrong regime.
