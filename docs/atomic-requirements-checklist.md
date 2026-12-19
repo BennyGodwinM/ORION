@@ -225,8 +225,8 @@ The specification and the reference cases give the limits. Where the specificati
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
 | MSH-19.1 | Solver families with a distinct recommendation set | equal to the number of families | families | Unit test | \[ \] |
-| MSH-20.1 | Warnings shown for coarse shock cells at Mach 6 | equal to 1 | warnings | Run the blunt-body case | \[ \] |
-| MSH-20.2 | Warnings left after refinement | equal to 0 | warnings | Refine and check again | \[ \] |
+| MSH-20.1 | Warnings shown for coarse shock cells at Mach 6 | equal to 1 | warnings | Run the blunt-body case | \[x\] |
+| MSH-20.2 | Warnings left after refinement | equal to 0 | warnings | Refine and check again | \[x\] |
 | MSH-21.1 | Y-plus target change when wall treatment switches | not equal to 0 | change in target | Switch and read the panel | \[ \] |
 | MSH-22.1 | Resolved turbulent kinetic energy at the recommended cell size | at least 80 | percent | Estimator output | \[ \] |
 | MSH-23.1 | Recommended cells across the interface band | at least 10 | cells | Dam-break panel | \[ \] |

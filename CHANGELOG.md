@@ -10,6 +10,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MSH-20 (Passing, command line only): the coarse-shock-zone warning. `meshing::shock_zone` finds
+  the shock faces of a solved compressible case (neighbouring pressures differing by more than 50
+  percent) and compares the spacing across them with the recommended size, Billig's bow-shock
+  standoff distance (cylinder or sphere) over 10. `orion shock-check <case> --mach --nose-radius
+  [--body cylinder|sphere]` prints the result and the warning with its fix. Opt-in
+  `real_shock_zone` (v2406, about 1 minute): a Mach 6 inviscid cylinder (radius 0.1 m) on a coarse
+  O-grid gives exactly one warning (spacing 0.0177 m vs 0.0044 m); refined to 16,000 cells the
+  warning is gone (0.0033 m). FINDING: `refineMesh` of the shock cells on this O-grid (global
+  tan1/tan2 directions) made 70 degree non-orthogonal cells and the Mach 6 start failed; the test
+  refines globally. Guidance text for compressible/hypersonic meshing already existed
+  (`guidance::solver_family_guidance`). Not covered: a GUI panel, wall-normal grading for heat flux.
 - MSH-41 (Passing): the mesh statistics now equal OpenFOAM's own per-cell values. On real v2406
   meshes they disagreed with `checkMesh -writeFields`: non-orthogonality counted boundary faces
   (checkMesh counts internal faces only; 61.6 vs 60.3 degrees), skewness used another formula
