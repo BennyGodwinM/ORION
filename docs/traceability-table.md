@@ -134,7 +134,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                                | Status      |
 |--------|-----|-----|------|-----------------------------------------------|-------------|
 | GEO-01 | P0  | 2   | U+R  | 1-million-triangle binary STL                 | In progress |
-| GEO-02 | P0  | 8a  | U+V  | Reference STEP assembly                       | Not started |
+| GEO-02 | P0  | 8a  | U+V  | Reference STEP assembly                       | Passing     |
 | GEO-03 | P1  | 8a  | U    | One file per format                           | Not started |
 | GEO-04 | P0  | 2   | U    | 1000 mm part, unit selection                  | Passing     |
 | GEO-05 | P0  | 2   | P    | Rotation and inverse rotation                 | Passing     |

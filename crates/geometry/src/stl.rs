@@ -1,4 +1,4 @@
-//! STL import — ASCII and binary. TOR-01-YJ2wc3w / TOR-01-fYqRRO5.
+//! STL import — ASCII and binary. TOR-01-YJ2wc3w / TOR-01-UcNx2Rb.
 
 use crate::mesh::TriangleMesh;
 use byteorder::{LittleEndian, ReadBytesExt};
@@ -247,8 +247,8 @@ fn weld_vertex(
     Ok(idx)
 }
 
-/// TOR-01-fYqRRO5: a file extension this importer supports. Only `.stl` for now — STEP has no
-/// parser yet (see this epic's Context in the implementation plan).
+/// TOR-01-UcNx2Rb: a file extension this STL importer supports (`.stl`). STEP files go through
+/// the `step-import` crate's OpenCASCADE helper instead (GEO-02).
 pub fn is_supported_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
@@ -449,7 +449,7 @@ endsolid bad
         assert_eq!(result, Err(StlError::Cancelled));
     }
 
-    /// TOR-01-fYqRRO5: the importer's supported-extension check rejects anything but `.stl`.
+    /// TOR-01-UcNx2Rb: the importer's supported-extension check rejects anything but `.stl`.
     #[test]
     fn test_unsupported_extension_rejected() {
         assert!(is_supported_extension(Path::new("plane.stl")));
