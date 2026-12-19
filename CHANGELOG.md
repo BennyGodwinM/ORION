@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-01 (Passing): icon label audit. Every icon the app draws goes through the tool-button
+  widget, which records whether its text label is shown; a GUI walk of every main screen, Case
+  Setup step, dialog and run state finds a label beside every icon in the default setting. A fresh
+  install starts with labels on, View > Compact toolbar hides them, and the choice survives a
+  restart. A source scan keeps icons from being drawn anywhere else (the project tree has none).
 - ADV-09 (Passing, command line only): compressible inlets and outlets
   (`case_writer::compressible_bc`: supersonic and subsonic total-pressure inlets; supersonic,
   fixed-pressure and non-reflecting outlets, the last `waveTransmissive` on p, U and T) and a 1D

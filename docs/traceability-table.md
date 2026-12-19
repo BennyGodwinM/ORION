@@ -367,7 +367,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                                              | Status      |
 |--------|-----|-----|------|-----------------------------------------------------------------------------|-------------|
-| UIX-01 | P0  | 9   | A    | Toolbar and tree icon audit                                                 | In progress |
+| UIX-01 | P0  | 9   | A    | Toolbar and tree icon audit                                                 | Passing     |
 | UIX-02 | P0  | 9   | S    | 10 scripted project conditions                                              | Passing     |
 | UIX-03 | P0  | 4   | S    | UI control audit per family                                                 | Not started |
 | UIX-04 | P0  | 9   | A    | 100 marked hard options                                                     | Passing     |
