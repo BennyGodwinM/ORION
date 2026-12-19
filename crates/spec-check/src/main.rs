@@ -87,10 +87,40 @@ fn install_size(args: &[String]) -> ! {
     }
 }
 
+/// `dependency-scan <folder>` (ARC-01): scans an installed ORION folder (or the folder holding
+/// the setup program) for Python, .NET, Java and Electron components. The report goes to stdout;
+/// exit 0 when there are none, 1 when there are, 2 for a missing or unreadable folder.
+fn dependency_scan(args: &[String]) -> ! {
+    let [dir] = args else {
+        eprintln!("Error: give the installed folder. Use: spec-check dependency-scan <folder>");
+        std::process::exit(2);
+    };
+    match spec_check::dependency_scan::scan(std::path::Path::new(dir)) {
+        Ok(report) => {
+            print!("{}", report.render());
+            if !report.findings.is_empty() {
+                eprintln!(
+                    "Error: the build ships {} Python, .NET, Java or Electron components (ARC-01). Remove them from the installer.",
+                    report.findings.len()
+                );
+                std::process::exit(1);
+            }
+            std::process::exit(0);
+        }
+        Err(e) => {
+            eprintln!("Error: {e}.");
+            std::process::exit(2);
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("install-size") {
         install_size(&args[1..]);
+    }
+    if args.first().map(String::as_str) == Some("dependency-scan") {
+        dependency_scan(&args[1..]);
     }
     if args.first().map(String::as_str) == Some("qualification-kit") {
         qualification_kit(&args[1..]);

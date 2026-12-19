@@ -122,6 +122,24 @@ fn main() {
                 tracer_core,
             ));
         }
+        Some(Command::GasProperties {
+            model,
+            temperatures,
+            energy,
+            write,
+        }) => {
+            logging::init();
+            std::process::exit(cli::gas_properties(
+                &model,
+                &temperatures,
+                &energy,
+                write.as_deref(),
+            ));
+        }
+        Some(Command::ForwardStepCase(args)) => {
+            logging::init();
+            std::process::exit(cli::forward_step_case(&args));
+        }
         Some(Command::VenturiCase {
             case,
             inlet_diameter,

@@ -1,0 +1,13 @@
+﻿About OpenFOAM
+
+ORION runs OpenFOAM, which is licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later).
+
+OpenFOAM runs as a separate program that ORION starts; it is not linked into ORION.
+
+ORION is not approved or endorsed by OpenCFD Ltd or by the OpenFOAM Foundation.
+
+OpenFOAM® is a registered trademark of OpenCFD Ltd.
+
+ORION does not install OpenFOAM or WSL2. Install OpenFOAM v2406 or OpenFOAM 11 in a WSL2 Ubuntu distribution, then choose it in ORION under Settings > OpenFOAM.
+
+Uninstalling ORION removes only the program files. Your projects, cases and settings (%APPDATA%\ORION) stay on the disk.

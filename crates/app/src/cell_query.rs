@@ -215,6 +215,7 @@ mod tests {
             name: "domain".to_string(),
             n_faces: topology.faces.len() - topology.neighbour.len(),
             start_face: topology.neighbour.len(),
+            patch_type: "patch".to_string(),
         }]
     }
 
