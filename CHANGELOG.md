@@ -10,6 +10,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- BAS-05 (Passing): the seven standard shortcuts all work. Ctrl+N now opens New Project and
+  Ctrl+Y redoes (Ctrl+Shift+Z still redoes too). The Delete key asks to delete the focused Run
+  History run, and removes a focused probe or queued case in the Model Tree. A scripted test
+  presses Ctrl+S, Ctrl+Z, Ctrl+Y, Ctrl+O, Ctrl+N, Delete and Esc and checks each one's action.
 - UIX-03 (In progress): Case Setup offers a solver family only when the Physics answers call for
   it. Before, the "Solver family" selector always offered steady incompressible RANS, so answering
   Compressible or Transient still led to the incompressible steady controls. Now other answers show

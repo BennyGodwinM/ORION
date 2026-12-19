@@ -413,7 +413,7 @@ impl UndoDirection {
     fn shortcut(self) -> &'static str {
         match self {
             Self::Undo => "Ctrl+Z",
-            Self::Redo => "Ctrl+Shift+Z",
+            Self::Redo => "Ctrl+Y",
         }
     }
 }
@@ -1046,6 +1046,14 @@ fn open_in_notepad(path: &Path) -> std::io::Result<()> {
             "opening a log needs Windows",
         ))
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// BAS-05 test: the file the next File > Open Project… picks instead of showing the native
+    /// dialog (a test cannot answer a real Windows dialog).
+    pub(crate) static TEST_OPEN_PICK: std::cell::RefCell<Option<PathBuf>> =
+        const { std::cell::RefCell::new(None) };
 }
 
 /// BAS-01: the native Save As dialog for a copy of the project, in the project's file type.
@@ -7677,6 +7685,12 @@ impl OrionApp {
     /// TOR-08-YN7t1Kz: File > Open Project… (Ctrl+O) — picks a saved project file in a native
     /// dialog and opens it.
     fn open_existing_project(&mut self) {
+        // BAS-05 test: stands in for the native file dialog's choice (the file is still read).
+        #[cfg(test)]
+        if let Some(path) = TEST_OPEN_PICK.with(|p| p.borrow_mut().take()) {
+            self.open_picked_project(path);
+            return;
+        }
         let (filter_name, extensions) = project_open_filter();
         let Some(path) = rfd::FileDialog::new()
             .add_filter(filter_name, extensions)

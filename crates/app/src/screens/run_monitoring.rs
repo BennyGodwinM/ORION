@@ -3315,24 +3315,24 @@ impl RunMonitoring {
                         ui.label(largest).on_hover_text(summary.residuals_text());
                     }
                     let lock_label = if record.locked { "Unlock" } else { "Lock" };
-                    if ui
+                    let lock = ui
                         .push_id(("run_lock", i), |ui| ui.button(lock_label))
-                        .inner
-                        .clicked()
-                    {
+                        .inner;
+                    if lock.clicked() {
                         clicked = Some((i, RowControl::ToggleLock));
                     }
-                    if ui
-                        .push_id(("run_rerun", i), |ui| ui.button("Re-run"))
-                        .inner
-                        .clicked()
-                    {
+                    let rerun = ui.push_id(("run_rerun", i), |ui| ui.button("Re-run")).inner;
+                    if rerun.clicked() {
                         clicked = Some((i, RowControl::Rerun));
                     }
-                    if ui
+                    let delete = ui
                         .push_id(("run_delete", i), |ui| ui.button("Delete"))
-                        .inner
-                        .clicked()
+                        .inner;
+                    // BAS-05: the Delete key on a focused row control asks to delete that run
+                    // (the same "Delete run?" confirmation as the button).
+                    let row_focused = lock.has_focus() || rerun.has_focus() || delete.has_focus();
+                    if delete.clicked()
+                        || (row_focused && ui.input(|inp| inp.key_pressed(egui::Key::Delete)))
                     {
                         clicked = Some((i, RowControl::Delete));
                     }
