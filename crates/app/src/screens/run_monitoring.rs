@@ -1288,12 +1288,16 @@ impl RunMonitoring {
             }
             ui.radio_value(&mut self.restart_choice, RestartChoice::Start, "Start")
                 .on_hover_text("Begin again from the initial fields");
+            crate::option_help::button(ui, "run.restart_from");
         });
-        ui.checkbox(
-            &mut self.clear_later_results,
-            "Clear results written after the restart time",
-        )
-        .on_hover_text("Delete the times written after the restart time so the run does not mix old and new results");
+        ui.horizontal(|ui| {
+            ui.checkbox(
+                &mut self.clear_later_results,
+                "Clear results written after the restart time",
+            )
+            .on_hover_text("Delete the times written after the restart time so the run does not mix old and new results");
+            crate::option_help::button(ui, "run.clear_results");
+        });
     }
 
     /// MON-03: every field the solver has reported a residual for, sorted.
@@ -2037,6 +2041,7 @@ impl RunMonitoring {
             if response.changed() {
                 self.storage_limit_error = storage_limit_problem(&self.storage_limit_text);
             }
+            crate::option_help::button(ui, "run.storage_limit");
             if let Some(error) = &self.storage_limit_error {
                 ui.colored_label(ui.visuals().error_fg_color, error);
             }
@@ -2704,7 +2709,10 @@ impl RunMonitoring {
 
     /// RUN-05 / TOR-04-RGQuJRC: the core count and the decomposition method.
     fn render_parallel_run(&mut self, ui: &mut egui::Ui) {
-        self.cores.ui(ui, "Core count", run_core_count_field_id());
+        ui.horizontal(|ui| {
+            self.cores.ui(ui, "Core count", run_core_count_field_id());
+            crate::option_help::button(ui, "run.cores");
+        });
         // RUN-05: the decomposition method, used whenever the run has more than one core.
         let before = self.decomposition;
         ui.horizontal(|ui| {
@@ -2724,6 +2732,7 @@ impl RunMonitoring {
                 .response
                 .labelled_by(label.id)
                 .on_hover_text("Used when the core count is more than 1.");
+            crate::option_help::button(ui, "run.decomposition");
         });
         if self.decomposition != before {
             self.save_decomposition();
@@ -2739,6 +2748,7 @@ impl RunMonitoring {
                     "Stops the solver, without a write, when an initial residual passes the \
                      limit or is not a number, and keeps the last good time.",
                 );
+            crate::option_help::button(ui, "run.divergence_guard");
             if self.divergence_guard_enabled {
                 let label = ui.label(DIVERGENCE_LIMIT_LABEL);
                 let response = ui
@@ -2755,6 +2765,7 @@ impl RunMonitoring {
                     self.divergence_limit_error =
                         divergence_limit_problem(&self.divergence_limit_text);
                 }
+                crate::option_help::button(ui, "run.divergence_limit");
                 if let Some(error) = &self.divergence_limit_error {
                     ui.colored_label(ui.visuals().error_fg_color, error);
                 }
@@ -2773,6 +2784,7 @@ impl RunMonitoring {
             if response.changed() {
                 self.courant_warning_error = courant_warning_problem(&self.courant_warning_text);
             }
+            crate::option_help::button(ui, "run.courant_warning");
             if let Some(error) = &self.courant_warning_error {
                 ui.colored_label(ui.visuals().error_fg_color, error);
             }
@@ -2798,6 +2810,7 @@ impl RunMonitoring {
             if response.changed() {
                 self.wall_time_error = wall_time_problem(&self.wall_time_text);
             }
+            crate::option_help::button(ui, "run.wall_time");
             if let Some(error) = &self.wall_time_error {
                 ui.colored_label(ui.visuals().error_fg_color, error);
             }
@@ -2820,6 +2833,7 @@ impl RunMonitoring {
             if response.changed() {
                 self.memory_cap_error = memory_cap_problem(&self.memory_cap_text);
             }
+            crate::option_help::button(ui, "run.memory_cap");
             if let Some(error) = &self.memory_cap_error {
                 ui.colored_label(ui.visuals().error_fg_color, error);
             }
@@ -2829,11 +2843,14 @@ impl RunMonitoring {
 
     /// TOR-04-vLvHbD1: stop on a monitored quantity.
     fn render_convergence_settings(&mut self, ui: &mut egui::Ui, action: &mut RunSettingsAction) {
-        ui.checkbox(&mut self.convergence_enabled, "Stop on monitored quantity")
-            .on_hover_text(
-                "Stop the run when a force or moment coefficient stops changing, within the \
-                 tolerance set here",
-            );
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut self.convergence_enabled, "Stop on monitored quantity")
+                .on_hover_text(
+                    "Stop the run when a force or moment coefficient stops changing, within the \
+                     tolerance set here",
+                );
+            crate::option_help::button(ui, "run.stop_on_quantity");
+        });
         if self.convergence_enabled {
             let focus = self.focus_convergence_field.take();
             let error = self.convergence_error.clone();
@@ -2882,6 +2899,13 @@ impl RunMonitoring {
                         if focus == Some(field) {
                             response.request_focus();
                         }
+                        crate::option_help::button(
+                            ui,
+                            match field {
+                                ConvergenceField::Tolerance => "run.tolerance",
+                                ConvergenceField::Window => "run.window",
+                            },
+                        );
                         if let Some((error_field, message)) = &error {
                             if *error_field == field {
                                 ui.colored_label(ui.visuals().error_fg_color, message);
@@ -3291,24 +3315,24 @@ impl RunMonitoring {
                         ui.label(largest).on_hover_text(summary.residuals_text());
                     }
                     let lock_label = if record.locked { "Unlock" } else { "Lock" };
-                    if ui
+                    let lock = ui
                         .push_id(("run_lock", i), |ui| ui.button(lock_label))
-                        .inner
-                        .clicked()
-                    {
+                        .inner;
+                    if lock.clicked() {
                         clicked = Some((i, RowControl::ToggleLock));
                     }
-                    if ui
-                        .push_id(("run_rerun", i), |ui| ui.button("Re-run"))
-                        .inner
-                        .clicked()
-                    {
+                    let rerun = ui.push_id(("run_rerun", i), |ui| ui.button("Re-run")).inner;
+                    if rerun.clicked() {
                         clicked = Some((i, RowControl::Rerun));
                     }
-                    if ui
+                    let delete = ui
                         .push_id(("run_delete", i), |ui| ui.button("Delete"))
-                        .inner
-                        .clicked()
+                        .inner;
+                    // BAS-05: the Delete key on a focused row control asks to delete that run
+                    // (the same "Delete run?" confirmation as the button).
+                    let row_focused = lock.has_focus() || rerun.has_focus() || delete.has_focus();
+                    if delete.clicked()
+                        || (row_focused && ui.input(|inp| inp.key_pressed(egui::Key::Delete)))
                     {
                         clicked = Some((i, RowControl::Delete));
                     }

@@ -32,6 +32,13 @@ pub enum TreeCommand {
     RemoveProbe(usize),
 }
 
+impl TreeCommand {
+    /// BAS-05: whether the Delete key runs this entry (it removes the item).
+    pub fn is_removal(&self) -> bool {
+        matches!(self, Self::RemoveProbe(_) | Self::CancelQueued(_))
+    }
+}
+
 /// One menu entry: its text, its command, and whether it can be used now.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MenuEntry {
@@ -121,6 +128,17 @@ fn show(
                 .wrap()
                 .sense(egui::Sense::click()),
         );
+        // BAS-05: the Delete key on a focused item runs its removal entry (Remove probe,
+        // Cancel a queued case), the same as choosing it from the menu.
+        if response.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Delete)) {
+            if let Some(entry) = node
+                .menu
+                .iter()
+                .find(|e| e.enabled && e.command.is_removal())
+            {
+                *chosen = Some(entry.command.clone());
+            }
+        }
         response.context_menu(|ui| {
             for entry in &node.menu {
                 if crate::widgets::skippable::add_enabled_skippable(
@@ -290,6 +308,77 @@ pub(crate) mod tests {
         );
         // A disabled entry does nothing.
         assert_eq!(choose(&tree, "Mesh", "Open mesh log"), None);
+    }
+
+    /// BAS-05: the Delete key on a focused item runs its removal entry; an item without one,
+    /// or an unfocused item, does nothing.
+    #[test]
+    fn test_bas_05_delete_key_removes_the_focused_item() {
+        let tree = TreeNode::new("Probes (2)", vec![]).with_children(vec![
+            TreeNode::new(
+                "Probe 0 (0 0 0)",
+                vec![
+                    MenuEntry::new("Remove probe", TreeCommand::RemoveProbe(0), true),
+                    MenuEntry::new("Open Run & Monitor", TreeCommand::OpenTab(3), true),
+                ],
+            ),
+            TreeNode::new(
+                "Probe 1 (1 0 0)",
+                vec![MenuEntry::new(
+                    "Remove probe",
+                    TreeCommand::RemoveProbe(1),
+                    true,
+                )],
+            ),
+        ]);
+        let ctx = egui::Context::default();
+        let run = |events: Vec<egui::Event>| {
+            let mut chosen = None;
+            let out = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(800.0, 600.0),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        chosen = super::ui(ui, &tree, &mut Default::default());
+                    });
+                },
+            );
+            (texts(&out), chosen)
+        };
+        let delete = || egui::Event::Key {
+            key: egui::Key::Delete,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        run(vec![]);
+        let (shown, _) = run(vec![]);
+        assert_eq!(run(vec![delete()]).1, None, "nothing focused: no removal");
+        let at = shown
+            .iter()
+            .find(|(t, _)| t == "Probe 1 (1 0 0)")
+            .expect("probe 1 shown")
+            .1
+            .center();
+        let id = ctx
+            .viewport(|v| {
+                let w = &v.prev_frame.widgets;
+                w.layer_ids()
+                    .flat_map(|l| w.get_layer(l))
+                    .find(|r| r.interact_rect.contains(at) && r.sense.click)
+                    .map(|r| r.id)
+            })
+            .expect("the item is a widget");
+        ctx.memory_mut(|m| m.request_focus(id));
+        run(vec![]);
+        assert_eq!(run(vec![delete()]).1, Some(TreeCommand::RemoveProbe(1)));
     }
 
     #[test]

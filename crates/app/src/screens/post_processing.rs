@@ -2464,22 +2464,28 @@ impl PostProcessing {
     /// error next to them. Typing a fixed range starts from the current range.
     pub fn render_colour_range(&mut self, ui: &mut egui::Ui) {
         let mut mode = self.range_mode;
-        egui::ComboBox::from_label(COLOUR_RANGE_LABEL)
-            .selected_text(mode.label())
-            .show_ui(ui, |ui| {
-                for m in ColourRangeMode::ALL {
-                    crate::widgets::selectable::selectable_value(ui, &mut mode, m, m.label());
-                }
-            });
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_label(COLOUR_RANGE_LABEL)
+                .selected_text(mode.label())
+                .show_ui(ui, |ui| {
+                    for m in ColourRangeMode::ALL {
+                        crate::widgets::selectable::selectable_value(ui, &mut mode, m, m.label());
+                    }
+                });
+            crate::option_help::button(ui, "post.colour_range");
+        });
         let mut changed = false;
         let mut map = self.colour_map;
-        egui::ComboBox::from_label(COLOUR_MAP_LABEL)
-            .selected_text(map.label())
-            .show_ui(ui, |ui| {
-                for m in theme::ColourMap::ALL {
-                    crate::widgets::selectable::selectable_value(ui, &mut map, m, m.label());
-                }
-            });
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_label(COLOUR_MAP_LABEL)
+                .selected_text(map.label())
+                .show_ui(ui, |ui| {
+                    for m in theme::ColourMap::ALL {
+                        crate::widgets::selectable::selectable_value(ui, &mut map, m, m.label());
+                    }
+                });
+            crate::option_help::button(ui, "post.colour_map");
+        });
         if map != self.colour_map {
             self.colour_map = map;
             changed = true;
@@ -2652,13 +2658,16 @@ impl PostProcessing {
     pub fn render_plane_inputs(&mut self, ui: &mut egui::Ui) {
         let before = self.plane_inputs.clone();
         let mut normal = self.plane_inputs.normal;
-        egui::ComboBox::from_label(PLANE_NORMAL_LABEL)
-            .selected_text(normal.label())
-            .show_ui(ui, |ui| {
-                for n in PlaneNormal::ALL {
-                    crate::widgets::selectable::selectable_value(ui, &mut normal, n, n.label());
-                }
-            });
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_label(PLANE_NORMAL_LABEL)
+                .selected_text(normal.label())
+                .show_ui(ui, |ui| {
+                    for n in PlaneNormal::ALL {
+                        crate::widgets::selectable::selectable_value(ui, &mut normal, n, n.label());
+                    }
+                });
+            crate::option_help::button(ui, "post.plane_normal");
+        });
         if normal != before.normal {
             // Carry the current plane over to the new choice, so switching never blanks a field.
             if let Some(plane) = self.cut_plane {
@@ -2696,6 +2705,9 @@ impl PostProcessing {
                             .labelled_by(l.id)
                             .on_hover_text(format!("{label}: {axis}"));
                     }
+                    if label == PLANE_ORIGIN_LABEL {
+                        crate::option_help::button(ui, "post.plane_origin");
+                    }
                 });
             }
         } else {
@@ -2707,6 +2719,7 @@ impl PostProcessing {
                         .desired_width(90.0),
                 )
                 .labelled_by(l.id);
+                crate::option_help::button(ui, "post.plane_origin");
             });
         }
         if let Err(e) = self.plane_inputs.parsed() {
@@ -3500,6 +3513,7 @@ impl PostProcessing {
                 );
                 changed |= edit.changed();
                 edit.labelled_by(l.id);
+                crate::option_help::button(ui, "post.contour_levels");
                 if let Err(e) = self.contour_level_count() {
                     ui.colored_label(ui.visuals().error_fg_color, e);
                 }
@@ -3668,6 +3682,7 @@ impl PostProcessing {
                 );
                 changed |= edit.changed();
                 edit.labelled_by(l.id);
+                crate::option_help::button(ui, "post.iso_value");
                 if let Err(e) = self.iso_level_input() {
                     ui.colored_label(ui.visuals().error_fg_color, e);
                 } else if let Some((lo, hi)) = self.iso_range {
@@ -3936,6 +3951,7 @@ impl PostProcessing {
                 );
                 changed |= edit.changed();
                 edit.labelled_by(l.id);
+                crate::option_help::button(ui, "post.seeds");
                 let bad = self
                     .seed_count_text
                     .trim()

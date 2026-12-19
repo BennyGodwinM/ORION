@@ -5,9 +5,9 @@ This file is read by the session that manages contracts and requirements across 
 
 - **Source of truth:** [`contracts.yaml`](contracts.yaml) (same content, machine-readable). This page is regenerated from it.
 - **Scope rule:** ORION never edits another repository. Anything ORION needs from another tool is listed as **needs**, for that tool's own sessions to act on.
-- **Updated:** 2026-12-17, refreshed nightly, midnight US Pacific.
+- **Updated:** 2026-12-19, refreshed nightly, midnight US Pacific.
 - **Priority** is for ORION's own progress: P0 blocks ORION's current phase, P1 next, P2 later.
-- **Sources checked:** ORION develop @ 4e1e8c8; AVIDES main @ 7607e4d (read-only); ALDER main @ 08a2b0c (read-only); interface-contracts not readable from ORION sessions (see ORN-C-012).
+- **Sources checked:** ORION develop @ 5569674; AVIDES main @ df4ee5d (read-only); ALDER main @ 08a2b0c (read-only); interface-contracts not readable from ORION sessions (see ORN-C-012).
 
 ## Summary
 
@@ -21,6 +21,7 @@ This file is read by the session that manages contracts and requirements across 
 | [ORN-C-008](#orn-c-008) | ORION writes the ALDER aero exchange file (forces and coefficients) | provides | ALDER | **complete** ✅ | P1 |
 | [ORN-C-010](#orn-c-010) | ALDER accepts producer.tool "ORION" (schema still says const "StokesFOAM") | needs | ALDER | **complete** ✅ | P1 |
 | [ORN-C-011](#orn-c-011) | Every exchange file carries provenance (tool, version, OpenFOAM flavour/version, hashes) | provides | any | **complete** ✅ | P1 |
+| [ORN-C-013](#orn-c-013) | ORION reads a design-point file (unit, axes, reference values, flight condition) | provides | any | **complete** ✅ | P1 |
 | [ORN-C-005](#orn-c-005) | ORION sends CFD polars to AVIDES (aero_cfd.toml, plus polar.csv/polar.json) | provides | AVIDES | **complete** ✅ | P2 |
 | [ORN-C-007](#orn-c-007) | ORION exports a portable OpenFOAM case (system/, constant/, 0/, Allrun) | provides | any | **complete** ✅ | P2 |
 | [ORN-C-009](#orn-c-009) | ORION exports spanwise sectional loads for ALDER | provides | ALDER | **complete** ✅ | P2 |
@@ -45,9 +46,9 @@ This file is read by the session that manages contracts and requirements across 
 
 - Direction: needs (AVIDES → ORION)
 - Status: open  ·  Priority: P1
-- Why: STL carries no units or axes. ORION meshes in metres and sets lift/drag directions from the model axes, so a wrong guess silently scales or rotates every force. A unit and axis statement (sidecar file or manifest next to model.stl/model.stp) removes the guess.
-- Done when: Each AVIDES geometry export names its length unit and +x/+y/+z directions in a machine-readable file ORION can read.
-- Evidence: `AVIDES/crates/acd-tools/src/tools/openvsp.rs`, `crates/case-writer/src/units.rs`
+- Why: STL carries no units or axes. ORION meshes in metres and sets lift/drag directions from the model axes, so a wrong guess silently scales or rotates every force. A unit and axis statement (sidecar file or manifest next to model.stl/model.stp) removes the guess. Benny decided (2026-12-19) that ORION assumes no default frame for AVIDES geometry: it uses the unit and axes only when a file states them, and otherwise asks the user to check. ORION's side is done (ORN-C-013: it reads `<stem>.design-point.json` next to the geometry and turns the mesh into its axes); this stays open until AVIDES writes the file.
+- Done when: Each AVIDES geometry export names its length unit and +x/+y/+z directions in a machine-readable file ORION can read (format: docs/contracts/design-point-format.md, `geometry` block).
+- Evidence: `AVIDES/crates/acd-tools/src/tools/openvsp.rs`, `crates/case-writer/src/units.rs`, `crates/case-writer/src/design_point.rs`, `docs/contracts/design-point-format.md`
 - ORION requirements: GEO-01, GEO-02, PHY-16
 
 ### ORN-C-003
@@ -67,9 +68,9 @@ This file is read by the session that manages contracts and requirements across 
 
 - Direction: needs (AVIDES → ORION)
 - Status: open  ·  Priority: P1
-- Why: ORION's force coefficients need Sref, reference chord, span, moment reference point, speed, density, Mach and angle of attack (case-writer ForceReferences). AVIDES already computes these for its sizing point; taking them from a file avoids retyping numbers and keeps CFD coefficients on the same reference as the sizing.
-- Done when: An AVIDES export (JSON or TOML, SI units) holds these values; ORION fills its reference and inflow fields from it and shows where each value came from.
-- Evidence: `crates/case-writer/src/wizard_state.rs`, `AVIDES/README.md`
+- Why: ORION's force coefficients need Sref, reference chord, span, moment reference point, speed, density, Mach and angle of attack (case-writer ForceReferences). AVIDES already computes these for its sizing point; taking them from a file avoids retyping numbers and keeps CFD coefficients on the same reference as the sizing. ORION's side is done (ORN-C-013: Case Setup > Import design point fills these fields, lists the file key each value came from and keeps it in the change history). AVIDES has no export holding them yet (its solution.json, avides-solution/1, carries only the wing area), so this stays open until AVIDES writes the file.
+- Done when: An AVIDES export (JSON or TOML, SI units) holds these values; ORION fills its reference and inflow fields from it and shows where each value came from (format: docs/contracts/design-point-format.md, `reference` and `flight_condition` blocks).
+- Evidence: `crates/case-writer/src/wizard_state.rs`, `crates/case-writer/src/design_point.rs`, `docs/contracts/design-point-format.md`, `AVIDES/schemas/solution.schema.json`
 - ORION requirements: PHY-16, PHY-22, PRJ-09
 
 ### ORN-C-005
@@ -160,10 +161,25 @@ This file is read by the session that manages contracts and requirements across 
 - Evidence: `ALDER/contracts/README.md`, `ALDER/contracts/orion-to-alder/schema.json`
 - ORION requirements: none
 
+### ORN-C-013
+
+**ORION reads a design-point file (unit, axes, reference values, flight condition)**
+
+- Direction: provides (ORION → any)
+- Status: complete  ·  Priority: P1
+- Why: ORN-C-002 and ORN-C-004 need AVIDES to state the geometry frame and reference values, but ORION never edits AVIDES. Publishing the exact file ORION reads (and reading it now) means AVIDES only has to write it; until then a user can write it by hand.
+- Done when: A `<stem>.design-point.json` next to an STL sets its unit and turns it into ORION's axes on import; Case Setup > Import design point (JSON) fills the reference and inflow fields and shows the file key each value came from.
+- Evidence: `docs/contracts/design-point-format.md`, `crates/case-writer/src/design_point.rs`, `crates/app/src/screens/geometry_workspace.rs`, `crates/app/src/screens/case_setup_wizard.rs`
+- ORION requirements: GEO-01, GEO-04, PHY-16, PRJ-09
+
 ## Changelog
 
 Every added or removed contract states why.
 
+- 2026-12-19: **add** ORN-C-013. Why: ORION now defines and reads the design-point file (orion-design-point/1) that ORN-C-002 and ORN-C-004 ask AVIDES for, so AVIDES only has to write it. Added as complete: the reader, the geometry-import axes/unit step and the Case Setup import are on develop with tests.
+- 2026-12-19: **update** ORN-C-002, ORN-C-004. Why: ORION's side is done (ORN-C-013). Still open: AVIDES writes no such file yet (checked AVIDES main df4ee5d; solution.json carries only the wing area). Benny decided 2026-12-19 that ORION assumes no default frame for AVIDES geometry and asks the user when no file states it.
+- 2026-12-19: **none** ORN-C-001. Why: Still open: OpenVSP could not be installed in ORION's cloud session (download blocked), so no real AVIDES model.stl exists to check against; AVIDES's own OpenVSP hook is also marked unexecuted.
+- 2026-12-19: **none** ORN-C-003. Why: Still open: ORION has no STEP reader until the OpenCASCADE FFI (GEO-02, Phase 8a).
 - 2026-12-17: **none** . Why: Nightly check, no contracts added, removed or changed. ORION's work since the last refresh (PRs 351-408: mesh import, iso-surfaces, streamlines, volume rendering, rotating zones, run warnings, MIL-08 derivatives, MIL-09 axes, PDF report, command palette and more) is internal to ORION and no counterpart states a need for it. ALDER's changes (alder-contract schema 0.7-0.18 under its CR-06: gyroscopic, rolling, gust, control surface and wing box inputs) are designer inputs to ALDER's own contract, not ORION's orion-to-alder exchange. AVIDES's only change was its own nightly refresh.
 - 2026-12-17: **none** ORN-C-009. Why: Stays complete. PR 370 added a real finite-wing check of the sectional loads (MIL-11) on OpenFOAM v2406, which strengthens the evidence; ALDER's tracker still lists ORN-2 'in progress' from a source-only read.
 - 2026-12-17: **none** ORN-C-001, ORN-C-002, ORN-C-003, ORN-C-004. Why: Still open, all waiting on AVIDES (geometry frame/units item 6 still blocked on Benny).

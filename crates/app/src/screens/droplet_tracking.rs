@@ -372,6 +372,7 @@ impl DropletForm {
                         })
                         .response
                         .labelled_by(l.id);
+                    crate::option_help::button(ui, "study.droplet_condition");
                 });
                 ui.horizontal_wrapped(|ui| {
                     field(
@@ -410,6 +411,7 @@ impl DropletForm {
                     );
                     field(ui, "First side (m)", &mut self.u_extent, "0 0.2 0", 100.0);
                     field(ui, "Droplets along it", &mut self.u_count, "20", 40.0);
+                    crate::option_help::button(ui, "study.droplet_window");
                 });
                 ui.horizontal_wrapped(|ui| {
                     field(
@@ -440,6 +442,7 @@ impl DropletForm {
                         "",
                         80.0,
                     );
+                    crate::option_help::button(ui, "study.droplet_tracking");
                 });
             }
             if let Some(lines) = self.record() {

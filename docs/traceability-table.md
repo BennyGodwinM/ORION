@@ -75,7 +75,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | BAS-02 | P0  | 1   | S    | Scripted UI close prompt                   | Passing     |
 | BAS-03 | P0  | 1   | P    | 100 scripted edits, undo and redo          | Passing     |
 | BAS-04 | P0  | 1   | S    | Missing-file recent list                   | Passing     |
-| BAS-05 | P0  | 1   | S    | Scripted shortcut test                     | In progress |
+| BAS-05 | P0  | 1   | S    | Scripted shortcut test                     | Passing     |
 | BAS-06 | P0  | 1   | F    | 20 injected faults                         | Passing     |
 | BAS-07 | P0  | 1   | I    | Stub backend with long operations          | Passing     |
 | BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | In progress |
@@ -177,14 +177,14 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-15 | P1  | 5   | V    | Bow-shock case              | Passing     |
 | MSH-16 | P1  | 5   | S    | 1,000-step cell-limit test  | Passing     |
 | MSH-17 | P2  | 5   | S    | Remesh from previous result | In progress |
-| MSH-18 | P0  | 2   | U    | 5 reference geometries      | In progress |
+| MSH-18 | P0  | 2   | U    | 5 reference geometries      | Passing |
 
 ### 3.4 Solver-Aware Guidance (MSH-19 to MSH-25)
 
 | ID     | Pri | Ph  | Test | Reference case                  | Status      |
 |--------|-----|-----|------|---------------------------------|-------------|
 | MSH-19 | P0  | 4   | U    | One test per solver family      | Passing     |
-| MSH-20 | P0  | 4   | V    | Mach 6 blunt body               | In progress |
+| MSH-20 | P0  | 4   | V    | Mach 6 blunt body               | Passing     |
 | MSH-21 | P0  | 4   | U    | Wall treatment switch           | Passing     |
 | MSH-22 | P0  | 4   | U    | Integral length scale input     | Passing     |
 | MSH-23 | P1  | 4   | U    | Dam break                       | Passing     |
@@ -236,11 +236,11 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-03 | P0  | 4   | G    | LES case without averaging time     | Not started |
 | PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Not started |
 | PHY-05 | P0  | 2   | U    | Inlet turbulence hand calculation   | Passing     |
-| PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | Not started |
+| PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | In progress |
 | PHY-07 | P0  | 2   | G    | motorBike fvSolution                | Passing     |
-| PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Not started |
+| PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Passing     |
 | PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Not started |
-| PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | Not started |
+| PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | In progress |
 | PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Passing     |
 | PHY-12 | P0  | 4   | S    | Accepted recommendation             | Passing     |
 | PHY-13 | P1  | 4   | S    | RANS to LES switch                  | Not started |
@@ -348,7 +348,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|------------------------------------------------|-------------|
 | PST-01 | P0  | 7   | S    | motorBike results from outside the application | Passing     |
 | PST-02 | P0  | 7   | S    | Time slider on cylinder case                   | Passing     |
-| PST-03 | P0  | 7   | V    | Independent ParaView calculation               | In progress |
+| PST-03 | P0  | 7   | V    | Independent ParaView calculation               | Passing     |
 | PST-04 | P0  | 7   | V    | Surface pressure vs forces output              | Passing     |
 | PST-05 | P0  | 7   | U    | Reference profile at 100 points                | Passing     |
 | PST-06 | P0  | 7   | U    | 10-cell hand calculation case                  | Passing     |
@@ -357,7 +357,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PST-09 | P1  | 7   | U    | Sine wave signal                               | Passing     |
 | PST-10 | P1  | 7   | U    | 50 Hz test signal                              | Passing     |
 | PST-11 | P1  | 7   | U    | Two identical runs                             | Passing     |
-| PST-12 | P2  | 7   | S    | 100-frame animation                            | In progress |
+| PST-12 | P2  | 7   | S    | 100-frame animation                            | Passing     |
 | PST-13 | P0  | 7   | S    | Exported VTK in ParaView                       | Passing     |
 | PST-14 | P1  | 7   | S    | Report of 24-case study                        | Passing     |
 | PST-15 | P0  | 6   | S    | 24-case parametric study                       | Passing     |
@@ -367,10 +367,10 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                                              | Status      |
 |--------|-----|-----|------|-----------------------------------------------------------------------------|-------------|
-| UIX-01 | P0  | 9   | A    | Toolbar and tree icon audit                                                 | In progress |
+| UIX-01 | P0  | 9   | A    | Toolbar and tree icon audit                                                 | Passing     |
 | UIX-02 | P0  | 9   | S    | 10 scripted project conditions                                              | Passing     |
-| UIX-03 | P0  | 4   | S    | UI control audit per family                                                 | Not started |
-| UIX-04 | P0  | 9   | A    | 100 marked hard options                                                     | Not started |
+| UIX-03 | P0  | 4   | S    | UI control audit per family                                                 | In progress |
+| UIX-04 | P0  | 9   | A    | 100 marked hard options                                                     | Passing     |
 | UIX-05 | P0  | 9   | S    | 10 sample search terms                                                      | In progress |
 | UIX-06 | P0  | 9   | S    | Scripted tooltip test                                                       | In progress |
 | UIX-07 | P1  | 9   | S    | First-start tour                                                            | Passing     |
@@ -417,13 +417,13 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|----------------------------------------|-------------|
 | ADV-01 | P1  | 8b  | V    | Blunt body, Mach 10                    | Not started |
 | ADV-02 | P1  | 8b  | U    | Mach 12 at 30 km, Mach 2               | Not started |
-| ADV-03 | P0  | 4   | V    | Air viscosity at 300 K and 1000 K      | In progress |
+| ADV-03 | P0  | 4   | V    | Air viscosity at 300 K and 1000 K      | Passing     |
 | ADV-04 | P0  | 8b  | V    | Flat plate, Mach 6                     | Not started |
 | ADV-05 | P1  | 8b  | V    | Radiative-equilibrium wall             | Not started |
 | ADV-06 | P1  | 8b  | V    | Wedge, Mach 3                          | Not started |
 | ADV-07 | P2  | 8b  | V    | Blunt body shock-fitting aid           | Not started |
 | ADV-08 | P1  | 8b  | V    | Known carbuncle case                   | Not started |
-| ADV-09 | P0  | 4   | V    | Pressure pulse leaving domain          | Not started |
+| ADV-09 | P0  | 4   | V    | Pressure pulse leaving domain          | Passing     |
 | ADV-10 | P1  | 8b  | V    | Reference ramp inlet                   | Not started |
 | ADV-11 | P1  | 8b  | V    | Reference nozzle                       | Not started |
 | ADV-12 | P0  | 8a  | V    | Transonic airfoil, both solver choices | Not started |
@@ -431,7 +431,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-14 | P1  | 8a  | V    | Flat plate transition                  | Not started |
 | ADV-15 | P1  | 8a  | S    | Stalled airfoil                        | Not started |
 | ADV-16 | P2  | 8a  | U    | Moving ground wall                     | Not started |
-| ADV-17 | P1  | 8a  | U    | Log-law profile at 10 heights          | Not started |
+| ADV-17 | P1  | 8a  | U    | Log-law profile at 10 heights          | Passing     |
 | ADV-18 | P0  | 5   | V    | Reference propeller                    | Not started |
 | ADV-19 | P1  | 8a  | V    | Actuator disk                          | Not started |
 | ADV-20 | P1  | 8a  | V    | Wind turbine wake                      | Not started |
@@ -443,8 +443,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-26 | P2  | 8b  | V    | Reference store separation             | Not started |
 | ADV-27 | P1  | 8b  | I    | Exported surface loads                 | Passing     |
 | ADV-28 | P2  | 8b  | V    | Flexible flap                          | Not started |
-| ADV-29 | P1  | 4   | V    | Heated plate                           | Not started |
-| ADV-30 | P1  | 8b  | V    | Porous zone                            | Not started |
+| ADV-29 | P1  | 4   | V    | Heated plate                           | Passing     |
+| ADV-30 | P1  | 8b  | V    | Porous zone                            | Passing     |
 | ADV-31 | P2  | 8b  | V    | Pulsating sphere                       | Not started |
 | ADV-32 | P1  | 8b  | V    | Cylinder collection efficiency         | Passing |
 | ADV-33 | P1  | 8b  | V    | Particle in uniform flow               | Passing |
@@ -521,7 +521,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | VER-05 | P0  | 9   | K    | 72-hour soak                                                                          | Not started |
 | VER-06 | P0  | 9   | R    | Reference machine                                                                     | Not started |
 | VER-07 | P0  | 9   | S    | Clean Windows 10 and 11                                                               | Not started |
-| VER-08 | P0  | 9   | S    | Uninstall with test projects                                                          | Not started |
+| VER-08 | P0  | 9   | S    | Uninstall with test projects                                                          | In progress |
 | VER-09 | P1  | 9   | P    | Limit and out-of-range values                                                         | Not started |
 | VER-10 | P1  | 9   | S    | Usability test, 5 new users                                                           | Not started |
 | VER-11 | P0  | 0   | A    | Document script check                                                                 | Passing     |

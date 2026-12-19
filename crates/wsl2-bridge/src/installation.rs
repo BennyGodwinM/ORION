@@ -71,6 +71,43 @@ impl OpenFoamVersion {
     }
 }
 
+impl OpenFoamVersion {
+    /// PHY-10: the command that runs a case whose `controlDict` names `application` (the
+    /// v2406 application Case Setup writes for its solver family): that application in
+    /// v2406, `foamRun -solver <module>` in OpenFOAM 11. `None` (or an application this table
+    /// does not know) gives `solver_command()`, the steady incompressible solver.
+    pub fn solver_command_for(self, application: Option<&str>) -> SolverCommand {
+        let Some((program, module)) = application.and_then(|app| {
+            SOLVER_APPLICATIONS
+                .iter()
+                .find(|(name, _)| *name == app.trim())
+                .copied()
+        }) else {
+            return self.solver_command();
+        };
+        match self {
+            Self::V2406 => SolverCommand {
+                program,
+                args: Vec::new(),
+            },
+            Self::V11 => SolverCommand {
+                program: "foamRun",
+                args: vec!["-solver".to_string(), module.to_string()],
+            },
+        }
+    }
+}
+
+/// PHY-10: each v2406 application ORION writes cases for, with the OpenFOAM 11 `foamRun`
+/// solver module that runs the same case.
+pub const SOLVER_APPLICATIONS: [(&str, &str); 5] = [
+    ("simpleFoam", INCOMPRESSIBLE_FLUID_MODULE),
+    ("pimpleFoam", INCOMPRESSIBLE_FLUID_MODULE),
+    ("rhoSimpleFoam", "fluid"),
+    ("rhoPimpleFoam", "fluid"),
+    ("rhoCentralFoam", "shockFluid"),
+];
+
 /// A solver program and the arguments that come before the case arguments.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SolverCommand {
@@ -664,5 +701,25 @@ mod tests {
             serde_json::from_str::<OpenFoamInstallation>(&json).unwrap(),
             i
         );
+    }
+
+    /// PHY-10: each solver family's case runs its own application in v2406 and the matching
+    /// `foamRun` module in OpenFOAM 11; no application falls back to the steady solver.
+    #[test]
+    fn test_phy_10_solver_command_follows_the_case_application() {
+        let v = OpenFoamVersion::V2406.solver_command_for(Some("rhoPimpleFoam"));
+        assert_eq!((v.program, v.args.len()), ("rhoPimpleFoam", 0));
+        let v = OpenFoamVersion::V11.solver_command_for(Some("pimpleFoam"));
+        assert_eq!(v.program, "foamRun");
+        assert_eq!(v.args, vec!["-solver", "incompressibleFluid"]);
+        let v = OpenFoamVersion::V11.solver_command_for(Some("rhoSimpleFoam"));
+        assert_eq!(v.args, vec!["-solver", "fluid"]);
+        for version in [OpenFoamVersion::V2406, OpenFoamVersion::V11] {
+            assert_eq!(version.solver_command_for(None), version.solver_command());
+            assert_eq!(
+                version.solver_command_for(Some("myOwnFoam")),
+                version.solver_command()
+            );
+        }
     }
 }

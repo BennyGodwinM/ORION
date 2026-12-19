@@ -49,6 +49,19 @@ impl From<Units> for meshing::case_writer::LengthUnit {
     }
 }
 
+impl From<meshing::case_writer::LengthUnit> for Units {
+    fn from(unit: meshing::case_writer::LengthUnit) -> Self {
+        use meshing::case_writer::LengthUnit;
+        match unit {
+            LengthUnit::Millimetre => Self::Millimeters,
+            LengthUnit::Centimetre => Self::Centimeters,
+            LengthUnit::Metre => Self::Meters,
+            LengthUnit::Inch => Self::Inches,
+            LengthUnit::Foot => Self::Feet,
+        }
+    }
+}
+
 const FORBIDDEN_NAME_CHARS: &[char] = &['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 
 /// Why `name` cannot be used as a project file name (naming the fix), or `None` if it can.

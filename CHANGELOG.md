@@ -19,6 +19,138 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   About window carries the OpenCASCADE LGPL-2.1 notice. The unsupported-format message names STEP
   again (TOR-01-UcNx2Rb supersedes TOR-01-fYqRRO5); new TOR-01-Hq4vS8e. CI builds and tests the
   helper only when started by hand (workflow_dispatch), because OpenCASCADE takes long to compile.
+- BAS-05 (Passing): the seven standard shortcuts all work. Ctrl+N now opens New Project and
+  Ctrl+Y redoes (Ctrl+Shift+Z still redoes too). The Delete key asks to delete the focused Run
+  History run, and removes a focused probe or queued case in the Model Tree. A scripted test
+  presses Ctrl+S, Ctrl+Z, Ctrl+Y, Ctrl+O, Ctrl+N, Delete and Esc and checks each one's action.
+- MSH-18 (Passing): the cell count the Mesh Workspace estimates before meshing is within 25 percent of the real count on 5 reference geometries, checked on OpenFOAM v2406 (`real_msh18_estimate`, `ORION_REAL_MSH18=1`): cube +3.7 %, sphere +6.4 %, cylinder +19.1 %, NACA 0012 wing +6.2 %, elongated body +6.9 %. The first run found the estimate 43 percent too low on the wing (and it had been documented as erring high): snappyHexMesh keeps 3 cells of each level between levels, so each refinement band reaches further than the two cells the automatic bands ask for. `estimate_cells` now takes the larger of the two distances.
+- ADV-29 (Passing, command line only): conjugate heat transfer with a solid region
+  (`case_writer::heated_plate`: a heated plate under still air for `chtMultiRegionSimpleFoam`,
+  coupled interface, heat-flux bottom), `orion heated-plate [--heat-flux --solid-thickness
+  --solid-conductivity --fluid-thickness --report]`. Real v2406: plate surface temperature 0.26
+  percent of the rise (0.05 percent absolute) below the analytic conduction value (limit 3).
+  `docs/conjugate-heat-transfer.md`.
+- ADV-17 (Passing, command line only): atmospheric boundary layer inflow
+  (`case_writer::abl`: log-law U, k and epsilon as `atmBoundaryLayerInlet*`, rough ground with
+  `atmNutkWallFunction`) and `orion abl-case [--u-ref --z-ref --z0 --displacement]`, a 2D
+  flat-terrain case. Real v2406: inlet speed at 10 heights equals the log law (0.0000 percent,
+  limit 1); mid-domain after the solve within 1.4 percent. `docs/atmospheric-boundary-layer.md`.
+- ADV-30 (Passing, command line only): porous media and screens as Darcy-Forchheimer
+  `explicitPorositySource` fvOptions (`case_writer::porous`; a screen is a thin zone with
+  `f = K / t`), `orion porous-case [--darcy --forchheimer --zone-length --screen-k --velocity
+  --report]`. Real v2406 `simpleFoam` channel: a porous zone is 0.39 percent and a 3-cell screen
+  2.3 percent below the analytic drop (limit 5); a 1-cell zone is 36 percent low, so zones under 3
+  cells are refused. `docs/porous-media.md`.
+- UIX-03 (In progress): Case Setup offers a solver family only when the Physics answers call for
+  it. Before, the "Solver family" selector always offered steady incompressible RANS, so answering
+  Compressible or Transient still led to the incompressible steady controls. Now other answers show
+  "The Case Setup wizard has no solver family for ... yet" and what to choose instead. An audit
+  covers all 56 Physics answers and, for each wizard family, every Case Setup step with every
+  option shown, and finds no control of another family. The wizard has one family so far; the
+  audit grows with each family added.
+- ORN-C-013 (contracts ORN-C-002/004, ORION side): the design-point file
+  (`orion-design-point/1`, docs/contracts/design-point-format.md). A `<stem>.design-point.json`
+  next to an STL sets its length unit and turns it into ORION's axes on import; with none,
+  ORION assumes no axes and asks the user to check the orientation. Case Setup > Import design
+  point (JSON) fills the reference area, chord, moment centre, density, speed (or Mach at an
+  altitude, via the standard atmosphere), viscosity and angles, listing the file key each
+  value came from and keeping it as the change-history justification.
+- MSH-20 (Passing, command line only): the coarse-shock-zone warning. `meshing::shock_zone` finds
+  the shock faces of a solved compressible case (neighbouring pressures differing by more than 50
+  percent) and compares the spacing across them with the recommended size, Billig's bow-shock
+  standoff distance (cylinder or sphere) over 10. `orion shock-check <case> --mach --nose-radius
+  [--body cylinder|sphere]` prints the result and the warning with its fix. Opt-in
+  `real_shock_zone` (v2406, about 1 minute): a Mach 6 inviscid cylinder (radius 0.1 m) on a coarse
+  O-grid gives exactly one warning (spacing 0.0177 m vs 0.0044 m); refined to 16,000 cells the
+  warning is gone (0.0033 m). FINDING: `refineMesh` of the shock cells on this O-grid (global
+  tan1/tan2 directions) made 70 degree non-orthogonal cells and the Mach 6 start failed; the test
+  refines globally. Guidance text for compressible/hypersonic meshing already existed
+  (`guidance::solver_family_guidance`). Not covered: a GUI panel, wall-normal grading for heat flux.
+- UIX-01 (Passing): icon label audit. Every icon the app draws goes through the tool-button
+  widget, which records whether its text label is shown; a GUI walk of every main screen, Case
+  Setup step, dialog and run state finds a label beside every icon in the default setting. A fresh
+  install starts with labels on, View > Compact toolbar hides them, and the choice survives a
+  restart. A source scan keeps icons from being drawn anywhere else (the project tree has none).
+- ADV-09 (Passing, command line only): compressible inlets and outlets
+  (`case_writer::compressible_bc`: supersonic and subsonic total-pressure inlets; supersonic,
+  fixed-pressure and non-reflecting outlets, the last `waveTransmissive` on p, U and T) and a 1D
+  acoustic pulse check (`case_writer::acoustic_pulse`, `orion pulse-case [--outlet --report]`).
+  Real v2406 `rhoCentralFoam`: the non-reflecting outlet reflects 0.10 percent of a 100 Pa pulse
+  (limit 5), a fixed-pressure outlet 102 percent. `docs/compressible-boundaries.md`.
+- UIX-04 (Passing): a help button ("?") beside each of 100 hard options on the Geometry, Mesh,
+  Case Setup, Run & Monitor, Post-Processing and Study screens. It opens a short text in four
+  parts: what the option is, what it does, normal values, and the risk of a wrong value. The
+  texts live in `crates/app/option_help.txt` (the list of marked hard options); a GUI audit drives
+  every screen state and finds all 100 buttons, and a source scan keeps the list and the screens
+  in step.
+- MSH-41 (Passing): the mesh statistics now equal OpenFOAM's own per-cell values. On real v2406
+  meshes they disagreed with `checkMesh -writeFields`: non-orthogonality counted boundary faces
+  (checkMesh counts internal faces only; 61.6 vs 60.3 degrees), skewness used another formula
+  (P95 0.947 vs 0.548) and aspect ratio used the area sum only (P50 1.07 vs 1.68). `quality_stats`
+  now follows `polyMeshTools::faceOrthogonality`, `primitiveMeshTools::faceSkewness` /
+  `boundaryFaceSkewness` and `cellClosedness` (component aspect ratio, 2D meshes leave their
+  `empty` direction out: `geometric_directions`, `analyse_in`, `analyse_case`; `BoundaryPatch` now
+  carries `patch_type`). Opt-in `real_mesh_statistics`: a skewed curved 3D block, the 2D pitzDaily
+  mesh and the snappyHexMesh motorBike mesh (354,100 cells) give every percentile within 0.0005
+  percent of checkMesh's fields (limit 0.1 percent) and histograms that add up to the cell count.
+- MSH-31 / MSH-33 (Passing): opt-in `real_mesh_report` on real v2406: a skewed mesh, a distorted
+  mesh failing 6 checks and a good mesh. ORION's failed rows equal checkMesh's own failures (with
+  ORION's two documented differences: the 4 advisory `-allGeometry` checks never fail and severe
+  non-orthogonality above 70 degrees does), the good mesh has none, and the highlighted cells of
+  every failed check equal the cell set `topoSet` (`faceToCell any`) makes from checkMesh's set.
+- ADV-03 (Passing, command line only): gas viscosity and conductivity laws for compressible cases.
+  `case_writer::gas_properties::GasModel` holds constant, Sutherland or polynomial viscosity with
+  temperature-dependent conductivity (Eucken for Sutherland, a polynomial otherwise) and writes the
+  matching `constant/thermophysicalProperties` (`hePsiThermo`). Presets: air polynomial (fitted to
+  Lemmon and Jacobsen 2004 from 200 to 2000 K, within 0.2 percent; OpenFOAM builds it only with
+  Peng-Robinson and sensible enthalpy), air Sutherland fitted to the same data from 300 to 1000 K
+  (within 0.47 percent, for internal energy), air Sutherland with OpenFOAM's usual constants (4
+  percent low at 1000 K) and constant air. `orion gas-properties [--model --temperature --energy
+  --write CASE]` prints the values against the published ones and writes the file. Real v2406
+  `rhoCentralFoam` (opt-in `tests/real_adv_03_gas_properties.rs`): the solver's `thermo:mu` equals
+  ORION's value, and is 0.10 percent (300 K) and 0.05 percent (1000 K) from the published viscosity
+  for the polynomial model (limit 0.5). `docs/gas-properties.md`.
+- VER-08 (In progress): Windows installer. `installer/orion.iss` (Inno Setup 6) builds a
+  per-user `orion-<version>-setup.exe` that needs no administrator rights (MIL-15), shows and
+  installs the OpenFOAM licence and non-endorsement notice (INT-20), and whose uninstaller
+  removes only program files, keeping projects and `%APPDATA%\ORION`. The new "Windows installer"
+  workflow builds it on `windows-latest` (on demand, for `v*` tags, and for PRs that change
+  `installer/`), installs and uninstalls it silently with a real case in Documents, runs the
+  ARC-01 dependency scan and the UIX-38 size check on the installed folder, and uploads the
+  installer with its MIL-14 version description and `SHA256SUMS.txt`. Signing (VER-16) runs
+  when a certificate secret is set. See `docs/installer.md`.
+- ARC-01: `spec-check dependency-scan <folder>` reports Python, .NET, Java and Electron files by
+  name, and reads the PE headers of every executable and DLL for a .NET runtime header or an
+  import of a runtime DLL.
+- PHY-08 (Passing, command line only) and PHY-06 (In progress): compressible, transient
+  `rhoCentralFoam` cases. `orion forward-step-case <case> [--mach --pressure --temperature
+  --step-height --cells-per-step --flux kurganov|tadmor --limiter van-leer|van-albada|minmod
+  --mol-weight --cp --mu | --sutherland-as --sutherland-ts --prandtl --end-time --max-co | --delta-t
+  --write-interval --time-scheme euler|backward]` writes the OpenFOAM forward-facing step, scaled to
+  the step height, with the gas (`hePsiThermo`, `hConst`, `perfectGas`, const or Sutherland
+  transport), flux scheme, limiters and time controls entered (`case_writer::compressible`). On real
+  OpenFOAM v2406 the Mach 3 air case (16,128 cells, two flow-throughs, about a minute) runs to the
+  end, `thermophysicalProperties` has the values entered, no time step runs over the Courant limit
+  0.2 (largest 0.191) and the pressure peak at the step is 13.3 p_inf (opt-in test
+  `real_phy_08_forward_step`). FINDING: `rhoCentralFoam` sets each time step from the previous
+  step's Courant number, so steps ran up to 6.8 percent over `maxCo`; ORION writes `maxCo` as 90
+  percent of the user's limit (`COURANT_MARGIN`, stated in a controlDict comment). Also fixed:
+  the live panel and run warnings now read `rhoCentralFoam`'s "Mean and max Courant Numbers ="
+  line. PHY-06 stays In progress: its reference case (cylinder in cross flow) and the Case Setup
+  inputs are not done.
+- PST-12 (Passing): `test_pst_12_1_a_100_frame_animation_has_every_frame_in_time_order` exports
+  the time animation of a case with 100 stored times named 10 to 1000 (2, 3 and 4 digits, so
+  text order is not time order) and checks 100 PNG frames, none missing, with `frames.csv` rows
+  in frame and time order.
+- PST-03 (Passing): every view tool now has an opt-in check against an independent VTK
+  calculation on the real v2406 pitzDaily result. New `post-processing --test real_iso_surface`
+  (iso-surface areas at 5 levels vs `vtkContourFilter`: largest difference 0.022 percent) and
+  `--test real_streamlines` (forward streamlines from 10 inlet seeds, crossing heights at 4
+  stations vs `vtkStreamTracer` RK45: largest difference 0.0016 percent of the channel height);
+  `real_volume` now compares every voxel of the 96-voxel grid with a `vtkProbeFilter` (0 of
+  1416 differ). Clip, slice and vectors re-checked or already matched to 1e-7 or better.
+  Contours still differ from VTK on planes that cut cells obliquely (VTK triangulates the cut
+  polygons its own way); along the extrusion they match exactly.
 - PST-08 (Passing): real flat-plate check of the Force Breakdown totals. Opt-in
   `case-writer --test real_pst_08_flat_plate_totals` solves plane Couette flow over a flat plate
   with OpenFOAM v2406 `simpleFoam`, with the `<patch>_forces` objects ORION's Solve step writes

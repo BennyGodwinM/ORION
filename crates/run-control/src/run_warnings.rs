@@ -107,21 +107,15 @@ impl WarningTracker {
             let line = line.trim();
             if let Some(time) = line.strip_prefix("Time = ") {
                 self.time = time.trim().to_string();
-            } else if let Some(rest) = line.strip_prefix("Courant Number mean: ") {
-                let mut parts = rest.split_whitespace();
-                let _mean = parts.next();
-                if parts.next() == Some("max:") {
-                    if let Some(max) = parts.next().and_then(|v| v.parse::<f64>().ok()) {
-                        if max > self.courant_limit {
-                            let message = format!(
-                                "The Courant number reached {max} at time {}, above {}. Reduce \
+            } else if let Some((_mean, max)) = case_writer::compressible::courant_from_line(line) {
+                if max > self.courant_limit {
+                    let message = format!(
+                        "The Courant number reached {max} at time {}, above {}. Reduce \
                                  the time step (or set adjustTimeStep with a maxCo) before the \
                                  run becomes unstable.",
-                                self.time, self.courant_limit
-                            );
-                            self.raise(WarningKind::HighCourant, "", message);
-                        }
-                    }
+                        self.time, self.courant_limit
+                    );
+                    self.raise(WarningKind::HighCourant, "", message);
                 }
             } else if let Some(rest) = line.strip_prefix("bounding ") {
                 if let Some((field, values)) = rest.split_once(", min: ") {
@@ -258,6 +252,18 @@ mod tests {
         assert_eq!(w.kind, WarningKind::HighCourant);
         assert_eq!(w.time, "0.2");
         assert!(w.message.contains("2.5") && w.message.contains("Reduce the time step"));
+    }
+
+    /// PHY-06: `rhoCentralFoam`'s form of the Courant line warns too.
+    #[test]
+    fn test_phy_06_rho_central_foam_courant_line_warns() {
+        let mut t = WarningTracker::default();
+        t.feed_lines(&lines(
+            "Time = 1e-06\nMean and max Courant Numbers = 0.1 0.2\nTime = 2e-06\n\
+             Mean and max Courant Numbers = 0.4 2.5",
+        ));
+        assert_eq!(t.warnings().len(), 1);
+        assert_eq!(t.warnings()[0].time, "2e-06");
     }
 
     #[test]
