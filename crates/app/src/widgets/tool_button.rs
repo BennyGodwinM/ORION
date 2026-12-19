@@ -123,6 +123,7 @@ pub fn tool_button(
     compact: bool,
     shortcut: Option<&str>,
 ) -> egui::Response {
+    record_drawn(icon, label, !compact);
     if !compact {
         return ui
             .horizontal(|ui| {
@@ -153,6 +154,7 @@ pub fn tool_button(
 /// A disabled tool: its icon (dimmed) and its label, drawn as `add_disabled` does so it takes no
 /// keyboard focus. In compact mode the icon alone, with the label as its hover text.
 pub fn disabled_tool(ui: &mut egui::Ui, icon: Icon, label: &str, compact: bool) {
+    record_drawn(icon, label, !compact);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let response = paint_icon(
@@ -166,6 +168,41 @@ pub fn disabled_tool(ui: &mut egui::Ui, icon: Icon, label: &str, compact: bool) 
             crate::widgets::skippable::add_disabled_label(ui, label);
         }
     });
+}
+
+/// UIX-01: one icon drawn in a frame, with its label and whether the label was shown beside it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DrawnIcon {
+    pub icon: Icon,
+    pub label: String,
+    pub label_shown: bool,
+}
+
+thread_local! {
+    /// The icons drawn since the last [`take_drawn`], for the UIX-01 audit. Every icon of the
+    /// app is drawn by [`tool_button`] or [`disabled_tool`] (a source scan checks this), so the
+    /// list holds every icon on screen.
+    static DRAWN: std::cell::RefCell<Vec<DrawnIcon>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn record_drawn(icon: Icon, label: &str, label_shown: bool) {
+    DRAWN.with(|d| {
+        let mut d = d.borrow_mut();
+        // Bounded: only the audit drains it, so a long session keeps the last few hundred.
+        if d.len() >= 512 {
+            d.clear();
+        }
+        d.push(DrawnIcon {
+            icon,
+            label: label.to_string(),
+            label_shown,
+        });
+    });
+}
+
+/// The icons drawn on this thread since the last call, oldest first.
+pub fn take_drawn() -> Vec<DrawnIcon> {
+    DRAWN.with(|d| std::mem::take(&mut *d.borrow_mut()))
 }
 
 fn paint_icon(ui: &mut egui::Ui, icon: Icon, color: egui::Color32) -> egui::Response {
