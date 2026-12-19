@@ -577,12 +577,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   Domain & Refinement, Material point), each with a search box that finds an option by name (42
   options listed in `options.csv`). Study is still to be grouped; the Settings screens hold fewer
   than 12 options each and stay as they are. No option on these panels is advanced yet.
-- MIL-04 (In progress): a measured-data CSV gives its pedigree in `# source:`, `# citation:`,
+- MIL-04 (Passing): a measured-data CSV gives its pedigree in `# source:`, `# citation:`,
   `# date:`, `# measurement uncertainty:`, `# test conditions:` and `# distribution:` comment lines.
   A file missing any of them is marked `Missing pedigree: <items>` in the comparison plot legend,
   under the on-screen note, and in the exported difference table, which now starts with the
-  data set's name and pedigree as comment lines. The mark in the exported report (the V&V and
-  validation reports do not use measured data yet) is not done.
+  data set's name and pedigree as comment lines. The V&V report (data sources and risks), the
+  validation and analysis report (validation part) and the record attached to the Post-Processing
+  report now name the loaded measured data set with its pedigree items, and carry the same
+  `Missing pedigree: <items>` mark when any is missing; a full pedigree shows no mark.
 - MSH-17: the Run queue panel on Run & Monitoring has "Refine from result" with a "Cells to
   refine (percent)" field (default 20). It splits the cells where the velocity changes most in
   the case on the screen, maps that case's latest result onto the finer mesh with

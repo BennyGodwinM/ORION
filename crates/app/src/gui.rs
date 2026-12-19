@@ -6384,6 +6384,12 @@ impl OrionApp {
                 }
             }
         });
+        // MIL-04: the measured data set loaded in Study Results goes into every report, with
+        // its pedigree.
+        self.history_trust.credibility.measured_data = match &self.study_results.measured {
+            Some(Ok(table)) => Some(table.clone()),
+            _ => None,
+        };
         // TOR-07-6iiNBJ9: "Attach to Report" puts the record into the Post-Processing (S-05)
         // Report Preview and the exported report.
         if let Some(lines) = self.history_trust.credibility.attach_request.take() {
