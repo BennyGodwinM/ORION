@@ -1683,11 +1683,16 @@ pub struct ForwardStepArgs {
     /// Shock-capturing limiter: van-leer, van-albada or minmod.
     #[arg(long, default_value = "van-leer")]
     pub limiter: String,
-    /// Molar mass, kg/kmol (air 28.9596).
-    #[arg(long, value_name = "KG_KMOL", default_value_t = 28.9596)]
+    /// A gas preset (the models of `orion gas-properties`): air-sutherland,
+    /// air-sutherland-fitted or air-constant. Without it the gas is built from --mol-weight,
+    /// --cp, --mu, --sutherland-as, --sutherland-ts and --prandtl.
+    #[arg(long, value_name = "MODEL")]
+    pub gas: Option<String>,
+    /// Molar mass, kg/kmol (air 28.96586).
+    #[arg(long, value_name = "KG_KMOL", default_value_t = 28.965_86)]
     pub mol_weight: f64,
-    /// Specific heat at constant pressure, J/(kg K) (air 1004.5).
-    #[arg(long, value_name = "J_KG_K", default_value_t = 1004.5)]
+    /// Specific heat at constant pressure, J/(kg K) (air 1005).
+    #[arg(long, value_name = "J_KG_K", default_value_t = 1005.0)]
     pub cp: f64,
     /// A constant dynamic viscosity, Pa s (0 for an inviscid gas). Without it the gas follows
     /// Sutherland's law with --sutherland-as and --sutherland-ts.
@@ -1699,9 +1704,15 @@ pub struct ForwardStepArgs {
     /// Sutherland's temperature Ts, K (air 110.4).
     #[arg(long, value_name = "K", default_value_t = 110.4)]
     pub sutherland_ts: f64,
-    /// Prandtl number.
+    /// Prandtl number of a constant viscosity (--mu). Sutherland's law takes the
+    /// conductivity from OpenFOAM's Eucken relation instead.
     #[arg(long, default_value_t = 0.72)]
     pub prandtl: f64,
+    /// Outlet: auto (supersonic for Mach 1 and above, non-reflecting below), supersonic,
+    /// non-reflecting (waveTransmissive on p, U and T towards the freestream over one channel
+    /// length) or fixed-pressure (the freestream pressure; reflects acoustic waves).
+    #[arg(long, default_value = "auto")]
+    pub outlet: String,
     /// End time, s (default: two flow-through times).
     #[arg(long, value_name = "S")]
     pub end_time: Option<f64>,
@@ -1752,25 +1763,40 @@ pub fn forward_step_spec(
             ))
         }
     };
+    let gas = match args.gas.as_deref() {
+        Some("air-sutherland") => GasModel::air_sutherland(),
+        Some("air-sutherland-fitted") => GasModel::air_sutherland_fitted(),
+        Some("air-constant") => GasModel::air_constant(),
+        Some(other) => {
+            return Err(format!(
+                "Error: unknown gas model '{other}'. Use air-sutherland, air-sutherland-fitted \
+                 or air-constant (rhoCentralFoam cannot use the polynomial model)."
+            ))
+        }
+        None => GasModel::perfect_gas(
+            "user gas",
+            args.mol_weight,
+            args.cp,
+            match args.mu {
+                Some(mu_pa_s) => TransportLaw::Constant {
+                    mu_pa_s,
+                    prandtl: args.prandtl,
+                },
+                None => TransportLaw::Sutherland {
+                    a_s: args.sutherland_as,
+                    t_s_k: args.sutherland_ts,
+                },
+            },
+        ),
+    };
     let mut spec = ForwardStepSpec {
         step_height_m: args.step_height,
         cells_per_step_height: args.cells_per_step,
         mach: args.mach,
         pressure_pa: args.pressure,
         temperature_k: args.temperature,
-        gas: GasProperties {
-            mol_weight: args.mol_weight,
-            cp: args.cp,
-            hf: 0.0,
-            viscosity: match args.mu {
-                Some(mu_pa_s) => Viscosity::Constant { mu_pa_s },
-                None => Viscosity::Sutherland {
-                    as_coefficient: args.sutherland_as,
-                    ts_k: args.sutherland_ts,
-                },
-            },
-            prandtl: args.prandtl,
-        },
+        gas,
+        outlet: OutletKind::Supersonic,
         flux,
         limiter,
         time: TimeControls {
@@ -1784,6 +1810,20 @@ pub fn forward_step_spec(
     };
     spec.time.end_time_s = args.end_time.unwrap_or_else(|| spec.default_end_time_s());
     spec.time.write_interval_s = args.write_interval.unwrap_or(spec.time.end_time_s / 10.0);
+    spec.outlet = match args.outlet.to_ascii_lowercase().as_str() {
+        "auto" if spec.mach >= 1.0 => OutletKind::Supersonic,
+        "auto" | "non-reflecting" => spec.non_reflecting_outlet(),
+        "supersonic" => OutletKind::Supersonic,
+        "fixed-pressure" => OutletKind::FixedPressure {
+            pressure_pa: spec.pressure_pa,
+        },
+        other => {
+            return Err(format!(
+                "Error: unknown outlet '{other}'. Use --outlet auto, supersonic, non-reflecting \
+                 or fixed-pressure."
+            ))
+        }
+    };
     Ok(spec)
 }
 
@@ -3247,9 +3287,27 @@ mod tests {
         assert_eq!(forward_step_case(&ok), EXIT_SUCCESS);
         let thermo =
             std::fs::read_to_string(dir.join("constant/thermophysicalProperties")).unwrap();
-        assert!(thermo.contains("Cp              1005;"));
+        assert!(thermo.contains("Cp          1005;"));
         assert!(thermo.contains("transport       const;"));
         let _ = std::fs::remove_dir_all(&dir);
+        // ADV-03 / ADV-09: a shared gas preset, and a subsonic case gets the non-reflecting
+        // outlet on its own.
+        let sub = args(&["--gas", "air-sutherland-fitted", "--mach", "0.5"]);
+        assert_eq!(forward_step_case(&sub), EXIT_SUCCESS);
+        let p = std::fs::read_to_string(dir.join("0/p")).unwrap();
+        assert!(p.contains("type waveTransmissive; field p;"), "{p}");
+        let thermo =
+            std::fs::read_to_string(dir.join("constant/thermophysicalProperties")).unwrap();
+        assert!(thermo.contains("As          1.54716e-6;"), "{thermo}");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            forward_step_case(&args(&["--gas", "air-polynomial"])),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            forward_step_case(&args(&["--outlet", "sideways"])),
+            EXIT_INVALID_INVOCATION
+        );
         assert_eq!(
             forward_step_case(&args(&["--cp", "100"])),
             EXIT_OPERATIONAL_FAILURE

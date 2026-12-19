@@ -23,7 +23,7 @@ use std::path::Path;
 pub const COURANT_MARGIN: f64 = 0.9;
 
 /// The universal gas constant, J/(kmol K) (OpenFOAM's value).
-pub const UNIVERSAL_GAS_CONSTANT: f64 = 8314.47;
+pub const UNIVERSAL_GAS_CONSTANT: f64 = crate::gas_properties::RR;
 
 /// The central flux scheme of `rhoCentralFoam` (`fluxScheme` in `system/fvSchemes`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,87 +89,8 @@ impl Limiter {
     }
 }
 
-/// The viscosity model of the gas (the `transport` entry of `thermoType`).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Viscosity {
-    /// `transport const`: a constant dynamic viscosity, Pa s. Zero makes the gas inviscid.
-    Constant { mu_pa_s: f64 },
-    /// `transport sutherland`: mu = As sqrt(T) / (1 + Ts / T).
-    Sutherland { as_coefficient: f64, ts_k: f64 },
-}
-
-impl Viscosity {
-    pub fn transport_keyword(self) -> &'static str {
-        match self {
-            Viscosity::Constant { .. } => "const",
-            Viscosity::Sutherland { .. } => "sutherland",
-        }
-    }
-
-    /// The dynamic viscosity at `t_k`, Pa s.
-    pub fn mu_at(self, t_k: f64) -> f64 {
-        match self {
-            Viscosity::Constant { mu_pa_s } => mu_pa_s,
-            Viscosity::Sutherland {
-                as_coefficient,
-                ts_k,
-            } => as_coefficient * t_k.sqrt() / (1.0 + ts_k / t_k),
-        }
-    }
-
-    /// `true` when the gas has no viscosity (an Euler case: the step is a slip wall).
-    pub fn is_inviscid(self) -> bool {
-        matches!(self, Viscosity::Constant { mu_pa_s } if mu_pa_s == 0.0)
-    }
-}
-
-/// The gas: a perfect gas with a constant specific heat (`hePsiThermo`, `pureMixture`,
-/// `hConst`, `perfectGas`, `sensibleInternalEnergy`; `rhoCentralFoam` solves for internal
-/// energy).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GasProperties {
-    /// Molar mass, kg/kmol.
-    pub mol_weight: f64,
-    /// Specific heat at constant pressure, J/(kg K).
-    pub cp: f64,
-    /// Heat of formation, J/kg.
-    pub hf: f64,
-    pub viscosity: Viscosity,
-    /// Prandtl number.
-    pub prandtl: f64,
-}
-
-impl GasProperties {
-    /// Dry air: 28.9596 kg/kmol, cp 1004.5 J/(kg K), Sutherland's law (As 1.458e-6, Ts
-    /// 110.4 K), Pr 0.72.
-    pub fn air() -> Self {
-        Self {
-            mol_weight: 28.9596,
-            cp: 1004.5,
-            hf: 0.0,
-            viscosity: Viscosity::Sutherland {
-                as_coefficient: 1.458e-6,
-                ts_k: 110.4,
-            },
-            prandtl: 0.72,
-        }
-    }
-
-    /// The specific gas constant, J/(kg K).
-    pub fn gas_constant(&self) -> f64 {
-        UNIVERSAL_GAS_CONSTANT / self.mol_weight
-    }
-
-    /// The ratio of specific heats, cp / (cp - R).
-    pub fn gamma(&self) -> f64 {
-        self.cp / (self.cp - self.gas_constant())
-    }
-
-    /// The speed of sound at `t_k`, m/s.
-    pub fn speed_of_sound(&self, t_k: f64) -> f64 {
-        (self.gamma() * self.gas_constant() * t_k).sqrt()
-    }
-}
+pub use crate::compressible_bc::OutletKind;
+pub use crate::gas_properties::{Energy, GasModel, TransportLaw};
 
 /// The time derivative scheme (`ddtSchemes default`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -215,7 +136,7 @@ pub struct TimeControls {
 }
 
 /// The forward-facing step case.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ForwardStepSpec {
     /// Step height, m. The channel is 15 step heights long and 5 high.
     pub step_height_m: f64,
@@ -227,7 +148,12 @@ pub struct ForwardStepSpec {
     pub pressure_pa: f64,
     /// Freestream static temperature, K.
     pub temperature_k: f64,
-    pub gas: GasProperties,
+    /// The gas (ADV-03's model; `rhoCentralFoam` solves for internal energy, so the
+    /// polynomial law, which OpenFOAM builds only with enthalpy, is refused).
+    pub gas: GasModel,
+    /// ADV-09: the outlet condition. `Supersonic` (all extrapolated) for a supersonic
+    /// freestream; `NonReflecting` for a subsonic one (see `non_reflecting_outlet`).
+    pub outlet: OutletKind,
     pub flux: FluxScheme,
     pub limiter: Limiter,
     pub time: TimeControls,
@@ -243,7 +169,8 @@ impl Default for ForwardStepSpec {
             mach: 3.0,
             pressure_pa: 100_000.0,
             temperature_k: 300.0,
-            gas: GasProperties::air(),
+            gas: GasModel::air_sutherland(),
+            outlet: OutletKind::Supersonic,
             flux: FluxScheme::Kurganov,
             limiter: Limiter::VanLeer,
             time: TimeControls {
@@ -310,6 +237,19 @@ impl ForwardStepSpec {
         self.first_time_step_s() * speed / self.cell_size_m()
     }
 
+    /// ADV-09: a non-reflecting outlet relaxing over one channel length towards the freestream
+    /// pressure and temperature, and towards the velocity continuity gives at the outlet: the
+    /// outlet is 4 step heights high and the inlet 5, so 5/4 of the freestream speed.
+    pub fn non_reflecting_outlet(&self) -> OutletKind {
+        OutletKind::NonReflecting {
+            far_field_pressure_pa: self.pressure_pa,
+            far_field_velocity_m_s: [1.25 * self.velocity_m_s(), 0.0, 0.0],
+            far_field_temperature_k: self.temperature_k,
+            relaxation_length_m: self.length_m(),
+            gamma: self.gas.gamma(self.temperature_k),
+        }
+    }
+
     /// What is wrong with the inputs, each naming the problem and the fix. Empty when the case
     /// can be written.
     pub fn problems(&self) -> Vec<String> {
@@ -331,39 +271,27 @@ impl ForwardStepSpec {
         positive(self.mach, "The Mach number", &mut out);
         positive(self.pressure_pa, "The freestream pressure", &mut out);
         positive(self.temperature_k, "The freestream temperature", &mut out);
-        positive(self.gas.mol_weight, "The molar mass", &mut out);
-        positive(self.gas.cp, "The specific heat cp", &mut out);
-        positive(self.gas.prandtl, "The Prandtl number", &mut out);
-        if !self.gas.hf.is_finite() {
-            out.push(
-                "The heat of formation must be a number. Enter 0 for a non-reacting gas.".into(),
-            );
+        if let Err(problem) = self.gas.thermophysical_body(Energy::SensibleInternalEnergy) {
+            if matches!(self.gas.transport, TransportLaw::Polynomial { .. })
+                && self.gas.validate().is_ok()
+            {
+                out.push(
+                    "rhoCentralFoam solves for internal energy, and OpenFOAM builds polynomial \
+                     viscosity only with enthalpy. Choose Sutherland's law (the fitted air \
+                     preset is within 0.5 percent of the reference from 300 K to 1000 K)."
+                        .into(),
+                );
+            } else {
+                out.push(problem);
+            }
         }
-        if self.gas.mol_weight > 0.0 && self.gas.cp > 0.0 && self.gas.cp <= self.gas.gas_constant()
-        {
+        out.extend(self.outlet.problems());
+        if matches!(self.outlet, OutletKind::Supersonic) && self.mach > 0.0 && self.mach < 1.0 {
             out.push(format!(
-                "The specific heat cp ({} J/(kg K)) must be above the gas constant R = {:.1} \
-                 J/(kg K) of a gas of molar mass {} kg/kmol. Check cp and the molar mass.",
-                self.gas.cp,
-                self.gas.gas_constant(),
-                self.gas.mol_weight
+                "A supersonic outlet extrapolates everything, but the freestream is at Mach {}. \
+                 Choose the non-reflecting outlet for a subsonic flow.",
+                self.mach
             ));
-        }
-        match self.gas.viscosity {
-            Viscosity::Constant { mu_pa_s } => {
-                if !(mu_pa_s.is_finite() && mu_pa_s >= 0.0) {
-                    out.push(
-                        "The viscosity must be 0 or more. Enter 0 for an inviscid gas.".into(),
-                    );
-                }
-            }
-            Viscosity::Sutherland {
-                as_coefficient,
-                ts_k,
-            } => {
-                positive(as_coefficient, "Sutherland's coefficient As", &mut out);
-                positive(ts_k, "Sutherland's temperature Ts", &mut out);
-            }
         }
         let t = self.time;
         positive(t.end_time_s, "The end time", &mut out);
@@ -414,7 +342,7 @@ pub fn write_forward_step_case(
     Ok(ForwardStepSummary {
         velocity_m_s: spec.velocity_m_s(),
         density_kg_m3: spec.density_kg_m3(),
-        gamma: spec.gas.gamma(),
+        gamma: spec.gas.gamma(spec.temperature_k),
         cells: spec.cell_count(),
         first_time_step_s: spec.first_time_step_s(),
         end_time_s: spec.time.end_time_s,
@@ -449,27 +377,11 @@ fn foam_file(dir: &Path, rel: &str, class: &str, body: &str) -> Result<(), Strin
     })
 }
 
-/// `constant/thermophysicalProperties` with the user's gas.
-pub fn thermophysical_properties(gas: &GasProperties) -> String {
-    let transport = match gas.viscosity {
-        Viscosity::Constant { mu_pa_s } => {
-            format!("        mu              {mu_pa_s:e};\n        Pr              {};\n", gas.prandtl)
-        }
-        Viscosity::Sutherland {
-            as_coefficient,
-            ts_k,
-        } => format!(
-            "        As              {as_coefficient:e};\n        Ts              {ts_k};\n        Pr              {};\n",
-            gas.prandtl
-        ),
-    };
-    format!(
-        "thermoType\n{{\n    type            hePsiThermo;\n    mixture         pureMixture;\n    transport       {};\n    thermo          hConst;\n    equationOfState perfectGas;\n    specie          specie;\n    energy          sensibleInternalEnergy;\n}}\n\nmixture\n{{\n    specie\n    {{\n        molWeight       {};\n    }}\n    thermodynamics\n    {{\n        Cp              {};\n        Hf              {};\n    }}\n    transport\n    {{\n{transport}    }}\n}}\n",
-        gas.viscosity.transport_keyword(),
-        gas.mol_weight,
-        gas.cp,
-        gas.hf
-    )
+/// `constant/thermophysicalProperties` with the user's gas (internal energy, as
+/// `rhoCentralFoam` needs). The gas must pass `ForwardStepSpec::problems`.
+pub fn thermophysical_properties(gas: &GasModel) -> String {
+    gas.thermophysical_body(Energy::SensibleInternalEnergy)
+        .unwrap_or_else(|problem| format!("// ORION: not writable: {problem}\n"))
 }
 
 /// `system/fvSchemes` with the flux scheme, the limiters and the time scheme.
@@ -516,7 +428,7 @@ pub fn control_dict(spec: &ForwardStepSpec) -> String {
 /// `system/blockMeshDict`: the tutorial's three blocks, scaled to the step height.
 pub fn block_mesh_dict(spec: &ForwardStepSpec) -> String {
     let n = spec.cells_per_step_height;
-    let wall = if spec.gas.viscosity.is_inviscid() {
+    let wall = if spec.gas.is_inviscid() {
         "patch"
     } else {
         "wall"
@@ -567,8 +479,32 @@ fn write_files(dir: &Path, spec: &ForwardStepSpec) -> Result<(), String> {
     let u = spec.velocity_m_s();
     let p = spec.pressure_pa;
     let t = spec.temperature_k;
+    let outlet = spec.outlet.entries(t);
+    // A subsonic inlet lets one characteristic leave the domain. Fixing p, U and T traps the
+    // waves the step sends upstream (OpenFOAM v2406, Mach 0.5: the inlet cells reached 45 times
+    // the freestream pressure), and fixing U and T alone lets each reflected wave add mass (the
+    // inlet settled at 3.3 times). Below Mach 1 the inlet holds the freestream's total
+    // pressure and total temperature and takes the velocity from the flux (ADV-09).
+    let inlet = if spec.mach >= 1.0 {
+        crate::compressible_bc::InletKind::Supersonic {
+            velocity_m_s: [u, 0.0, 0.0],
+            pressure_pa: p,
+            temperature_k: t,
+        }
+    } else {
+        let gamma = spec.gas.gamma(t);
+        let ratio = 1.0 + 0.5 * (gamma - 1.0) * spec.mach * spec.mach;
+        crate::compressible_bc::InletKind::SubsonicTotal {
+            total_pressure_pa: p * ratio.powf(gamma / (gamma - 1.0)),
+            total_temperature_k: t * ratio,
+            static_pressure_pa: p,
+            static_temperature_k: t,
+            gamma,
+        }
+    }
+    .entries();
     let sides = "    bottom { type symmetryPlane; }\n    top { type symmetryPlane; }\n    defaultFaces { type empty; }\n";
-    let step_u = if spec.gas.viscosity.is_inviscid() {
+    let step_u = if spec.gas.is_inviscid() {
         "slip;"
     } else {
         "noSlip;"
@@ -578,7 +514,9 @@ fn write_files(dir: &Path, spec: &ForwardStepSpec) -> Result<(), String> {
         "0/U",
         "volVectorField",
         &format!(
-            "dimensions      [0 1 -1 0 0 0 0];\ninternalField   uniform ({u:e} 0 0);\nboundaryField\n{{\n    inlet {{ type fixedValue; value uniform ({u:e} 0 0); }}\n    outlet {{ type inletOutlet; inletValue uniform ({u:e} 0 0); value uniform ({u:e} 0 0); }}\n    obstacle {{ type {step_u} }}\n{sides}}}\n"
+            "dimensions      [0 1 -1 0 0 0 0];\ninternalField   uniform ({u:e} 0 0);\nboundaryField\n{{\n    inlet {{ {} }}\n    outlet {{ {} }}\n    obstacle {{ type {step_u} }}\n{sides}}}\n",
+            inlet.u,
+            outlet.u
         ),
     )?;
     foam_file(
@@ -586,7 +524,9 @@ fn write_files(dir: &Path, spec: &ForwardStepSpec) -> Result<(), String> {
         "0/p",
         "volScalarField",
         &format!(
-            "dimensions      [1 -1 -2 0 0 0 0];\ninternalField   uniform {p:e};\nboundaryField\n{{\n    inlet {{ type fixedValue; value uniform {p:e}; }}\n    outlet {{ type zeroGradient; }}\n    obstacle {{ type zeroGradient; }}\n{sides}}}\n"
+            "dimensions      [1 -1 -2 0 0 0 0];\ninternalField   uniform {p:e};\nboundaryField\n{{\n    inlet {{ {} }}\n    outlet {{ {} }}\n    obstacle {{ type zeroGradient; }}\n{sides}}}\n",
+            inlet.p,
+            outlet.p
         ),
     )?;
     foam_file(
@@ -594,7 +534,9 @@ fn write_files(dir: &Path, spec: &ForwardStepSpec) -> Result<(), String> {
         "0/T",
         "volScalarField",
         &format!(
-            "dimensions      [0 0 0 1 0 0 0];\ninternalField   uniform {t};\nboundaryField\n{{\n    inlet {{ type fixedValue; value uniform {t}; }}\n    outlet {{ type inletOutlet; inletValue uniform {t}; value uniform {t}; }}\n    obstacle {{ type zeroGradient; }}\n{sides}}}\n"
+            "dimensions      [0 0 0 1 0 0 0];\ninternalField   uniform {t};\nboundaryField\n{{\n    inlet {{ {} }}\n    outlet {{ {} }}\n    obstacle {{ type zeroGradient; }}\n{sides}}}\n",
+            inlet.t,
+            outlet.t
         ),
     )?;
     Ok(())
@@ -640,14 +582,14 @@ mod tests {
     }
 
     /// PHY-08: Mach 3 air at 300 K: gamma 1.4, a = 347 m/s, U = 1041 m/s (hand calculation:
-    /// R = 8314.47 / 28.9596 = 287.11, gamma = 1004.5 / 717.39 = 1.4002).
+    /// R = 8314.47 / 28.96586 = 287.05, gamma = 1005 / 717.95 = 1.3998).
     #[test]
     fn test_phy_08_freestream_from_the_gas_properties() {
         let spec = ForwardStepSpec::default();
-        let r = 8314.47 / 28.9596;
-        let gamma = 1004.5 / (1004.5 - r);
-        assert!((spec.gas.gamma() - gamma).abs() < 1e-12);
-        assert!((spec.gas.gamma() - 1.4).abs() < 1e-3);
+        let r = 8314.47 / 28.965_86;
+        let gamma = 1005.0 / (1005.0 - r);
+        assert!((spec.gas.gamma(300.0) - gamma).abs() < 1e-12);
+        assert!((spec.gas.gamma(300.0) - 1.4).abs() < 1e-3);
         let a = (gamma * r * 300.0_f64).sqrt();
         assert!((spec.velocity_m_s() - 3.0 * a).abs() < 1e-9);
         assert!((spec.density_kg_m3() - 100_000.0 / (r * 300.0)).abs() < 1e-12);
@@ -664,13 +606,15 @@ mod tests {
     fn test_phy_08_written_files_have_the_user_inputs() {
         let dir = scratch("inputs");
         let mut spec = ForwardStepSpec {
-            gas: GasProperties {
-                mol_weight: 39.948,
-                cp: 520.3,
-                hf: 0.0,
-                viscosity: Viscosity::Constant { mu_pa_s: 2.2e-5 },
-                prandtl: 0.66,
-            },
+            gas: GasModel::perfect_gas(
+                "argon",
+                39.948,
+                520.3,
+                TransportLaw::Constant {
+                    mu_pa_s: 2.2e-5,
+                    prandtl: 0.66,
+                },
+            ),
             flux: FluxScheme::Tadmor,
             limiter: Limiter::Minmod,
             ..ForwardStepSpec::default()
@@ -680,10 +624,10 @@ mod tests {
         let read = |rel: &str| std::fs::read_to_string(dir.join(rel)).unwrap();
         let thermo = read("constant/thermophysicalProperties");
         for needle in [
-            "molWeight       39.948;",
-            "Cp              520.3;",
-            "mu              2.2e-5;",
-            "Pr              0.66;",
+            "molWeight   39.948;",
+            "Cp          520.3;",
+            "mu          2.2e-5;",
+            "Pr          0.66;",
             "transport       const;",
             "energy          sensibleInternalEnergy;",
         ] {
@@ -706,17 +650,76 @@ mod tests {
 
     #[test]
     fn test_phy_08_sutherland_and_inviscid_gas() {
-        let thermo = thermophysical_properties(&GasProperties::air());
+        let thermo = thermophysical_properties(&GasModel::air_sutherland());
         assert!(thermo.contains("transport       sutherland;"));
-        assert!(thermo.contains("As              1.458e-6;"));
-        assert!(thermo.contains("Ts              110.4;"));
+        assert!(thermo.contains("As          1.458e-6;"), "{thermo}");
+        assert!(thermo.contains("Ts          110.4;"));
+        assert!(thermo.contains("energy          sensibleInternalEnergy;"));
         let mut spec = ForwardStepSpec::default();
-        spec.gas.viscosity = Viscosity::Constant { mu_pa_s: 0.0 };
+        spec.gas.transport = TransportLaw::Constant {
+            mu_pa_s: 0.0,
+            prandtl: 0.72,
+        };
+        assert!(spec.problems().is_empty(), "{:?}", spec.problems());
         assert!(block_mesh_dict(&spec)
             .contains("type patch;\n        faces\n        (\n            (1 3 11 9)"));
         // Sutherland at 273.15 K gives 1.716e-5 Pa s, the textbook value.
-        let mu = GasProperties::air().viscosity.mu_at(273.15);
+        let mu = GasModel::air_sutherland().viscosity(273.15);
         assert!((mu - 1.716e-5).abs() < 0.005e-5, "{mu}");
+    }
+
+    /// ADV-03 follow-up: the forward step uses the same gas model as `orion gas-properties`,
+    /// so the fitted Sutherland preset is accepted and the polynomial one (enthalpy only) is
+    /// refused with the reason and the fix.
+    #[test]
+    fn test_adv_03_forward_step_takes_the_shared_gas_model() {
+        let spec = ForwardStepSpec {
+            gas: GasModel::air_sutherland_fitted(),
+            ..ForwardStepSpec::default()
+        };
+        assert!(spec.problems().is_empty());
+        assert!(thermophysical_properties(&spec.gas).contains("As          1.54716e-6;"));
+        let spec = ForwardStepSpec {
+            gas: GasModel::air_polynomial(),
+            ..ForwardStepSpec::default()
+        };
+        let problems = spec.problems();
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("internal energy") && problems[0].contains("Sutherland"));
+    }
+
+    /// ADV-09 in PHY-08: the outlet kind's entries are written on p, U and T; a supersonic
+    /// outlet with a subsonic freestream is refused.
+    #[test]
+    fn test_adv_09_forward_step_outlet_choice() {
+        let dir = scratch("outlet");
+        let mut spec = ForwardStepSpec::default();
+        write_forward_step_case(&dir, &spec).unwrap();
+        let read = |rel: &str| std::fs::read_to_string(dir.join(rel)).unwrap();
+        for field in ["0/p", "0/U", "0/T"] {
+            assert!(
+                read(field).contains("outlet { type zeroGradient; }"),
+                "{field}"
+            );
+        }
+        spec.mach = 0.5;
+        spec.time.end_time_s = spec.default_end_time_s();
+        spec.time.write_interval_s = spec.time.end_time_s / 10.0;
+        let problems = spec.problems();
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("non-reflecting"));
+        spec.outlet = spec.non_reflecting_outlet();
+        assert!(spec.problems().is_empty());
+        write_forward_step_case(&dir, &spec).unwrap();
+        for (field, name) in [("0/p", "p"), ("0/U", "U"), ("0/T", "T")] {
+            let text = read(field);
+            assert!(
+                text.contains(&format!("type waveTransmissive; field {name};"))
+                    && text.contains("lInf 3;"),
+                "{text}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// PHY-06: an adjustable time step writes `adjustTimeStep yes` with the user's maxCo and
@@ -743,12 +746,15 @@ mod tests {
     #[test]
     fn test_phy_08_bad_inputs_are_refused() {
         let mut spec = ForwardStepSpec::default();
-        spec.gas.cp = 200.0;
+        spec.gas.heat_capacity = crate::gas_properties::HeatCapacity::Constant(200.0);
         spec.time.max_courant = 2.0;
         spec.time.write_interval_s = spec.time.end_time_s * 2.0;
         let problems = spec.problems();
         assert_eq!(problems.len(), 3, "{problems:?}");
-        assert!(problems[0].contains("must be above the gas constant"));
+        assert!(
+            problems[0].contains("is not above the gas constant"),
+            "{problems:?}"
+        );
         let dir = scratch("bad");
         assert!(write_forward_step_case(&dir, &spec).is_err());
         assert!(!dir.exists());

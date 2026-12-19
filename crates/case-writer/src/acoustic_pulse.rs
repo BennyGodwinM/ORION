@@ -9,7 +9,7 @@
 //! right only. The inlet is non-reflecting as well, so nothing re-enters from the left.
 
 use crate::compressible_bc::OutletKind;
-use crate::gas_properties::RR;
+use crate::gas_properties::{Energy, GasModel, TransportLaw, RR};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -63,6 +63,18 @@ impl PulseSpec {
     }
     pub fn cp(&self) -> f64 {
         self.gamma * self.gas_constant() / (self.gamma - 1.0)
+    }
+    /// The inviscid perfect gas of this case, as ADV-03's shared gas model.
+    pub fn gas(&self) -> GasModel {
+        GasModel::perfect_gas(
+            "inviscid perfect gas (acoustic pulse)",
+            self.mol_weight,
+            self.cp(),
+            TransportLaw::Constant {
+                mu_pa_s: 0.0,
+                prandtl: 1.0,
+            },
+        )
     }
     pub fn density(&self) -> f64 {
         self.pressure_pa / (self.gas_constant() * self.temperature_k)
@@ -227,12 +239,10 @@ pub fn write_pulse_case(dir: &Path, spec: &PulseSpec) -> Result<(), Vec<String>>
         dir,
         "constant/thermophysicalProperties",
         "dictionary",
-        &format!(
-            "thermoType\n{{\n    type hePsiThermo;\n    mixture pureMixture;\n    transport const;\n    thermo hConst;\n    equationOfState perfectGas;\n    specie specie;\n    energy sensibleInternalEnergy;\n}}\n\
-             mixture\n{{\n    specie {{ molWeight {}; }}\n    thermodynamics {{ Cp {}; Hf 0; }}\n    transport {{ mu 0; Pr 1; }}\n}}\n",
-            spec.mol_weight,
-            spec.cp()
-        ),
+        &spec
+            .gas()
+            .thermophysical_body(Energy::SensibleInternalEnergy)
+            .map_err(|e| vec![e])?,
     ))?;
     one(write(
         dir,
