@@ -566,6 +566,24 @@ pub enum Command {
         #[arg(long, default_value = "cylinder")]
         body: String,
     },
+    /// ADV-12: write the reference transonic airfoil (inviscid NACA 0012, Mach 0.8, 1.25
+    /// degrees, a 24 576-cell O-grid) into CASE for the chosen solver. Run `blockMesh`, the
+    /// solver and `postProcess -func writeCellCentres -latestTime` there, then the same command
+    /// with `--report` prints the shock positions and the lift and drag against the reference.
+    /// Exit 0 on success, 1 when the run is missing (stderr names the fix), 2 for an unknown
+    /// solver name.
+    TransonicAirfoil {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// density-based: rhoCentralFoam, central fluxes made for shocks; explicit, so the
+        /// smallest cell sets the time step. pressure-based: rhoPimpleFoam with transonic yes;
+        /// implicit, larger time steps, for mostly subsonic flow with local shocks.
+        #[arg(long, default_value = "density-based")]
+        solver: String,
+        /// Read the solved case and print the shock positions instead of writing the case.
+        #[arg(long)]
+        report: bool,
+    },
     /// ADV-09: write a 1D acoustic pulse case (`rhoCentralFoam`, still air, a 100 Pa pulse
     /// running toward the outlet) into CASE with the outlet condition under test. Run `blockMesh`
     /// and `rhoCentralFoam` in the folder, then `orion pulse-case CASE --report` (same options)
@@ -1395,6 +1413,67 @@ pub fn gas_properties(
         eprintln!("wrote constant/thermophysicalProperties");
     }
     EXIT_SUCCESS
+}
+
+/// ADV-12: `orion transonic-airfoil` — see `Command::TransonicAirfoil`.
+pub fn transonic_airfoil(case: &std::path::Path, solver: &str, report: bool) -> i32 {
+    use meshing::transonic_airfoil::{
+        case_report, write_transonic_airfoil, TransonicAirfoilSpec, TransonicSolver, REFERENCE_CD,
+        REFERENCE_CL,
+    };
+    let solver = match solver {
+        "density-based" => TransonicSolver::DensityBased,
+        "pressure-based" => TransonicSolver::PressureBased,
+        other => {
+            eprintln!(
+                "Error: unknown solver '{other}'. Use --solver density-based or pressure-based."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let spec = TransonicAirfoilSpec::reference(solver);
+    if report {
+        return match case_report(case, &spec) {
+            Ok((r, coeffs)) => {
+                let show = |x: Option<f64>| x.map_or("none".to_string(), |v| format!("{v:.4}"));
+                let forces = coeffs.map_or("no forceCoeffs output".to_string(), |(cl, cd)| {
+                    format!(
+                        "Cl {cl:.4} (reference {REFERENCE_CL}), Cd {cd:.5} (reference {REFERENCE_CD})"
+                    )
+                });
+                println!(
+                    "transonic-airfoil: {}, upper shock x/c {}, lower shock x/c {}, {forces}",
+                    solver.application(),
+                    show(r.upper_x_c),
+                    show(r.lower_x_c)
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_transonic_airfoil(case, &spec) {
+        Ok(s) => {
+            println!(
+                "transonic-airfoil: {}, U {:.2} m/s, {} cells, end time {:.4e} s",
+                solver.application(),
+                s.speed_m_s,
+                s.cells,
+                s.end_time_s
+            );
+            eprintln!("{}", solver.help());
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
 }
 
 /// ADV-09: `orion pulse-case` — see `Command::PulseCase`.
@@ -3317,6 +3396,29 @@ mod tests {
             forward_step_case(&args(&["--limiter", "superbee"])),
             EXIT_INVALID_INVOCATION
         );
+    }
+
+    /// ADV-12: `orion transonic-airfoil` writes either solver's case, reports a missing run as
+    /// 1 and an unknown solver as 2.
+    #[test]
+    fn test_adv_12_transonic_airfoil_command() {
+        let dir = std::env::temp_dir().join(format!("orion-transonic-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(
+            transonic_airfoil(&dir, "pressure-based", false),
+            EXIT_SUCCESS
+        );
+        let control = std::fs::read_to_string(dir.join("system/controlDict")).unwrap();
+        assert!(control.contains("application     rhoPimpleFoam;"));
+        assert_eq!(
+            transonic_airfoil(&dir, "pressure-based", true),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            transonic_airfoil(&dir, "implicit", false),
+            EXIT_INVALID_INVOCATION
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// ADV-09: `orion pulse-case` writes the case, reports a missing run as 1 and an unknown

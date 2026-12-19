@@ -149,6 +149,14 @@ fn main() {
             logging::init();
             std::process::exit(cli::forward_step_case(&args));
         }
+        Some(Command::TransonicAirfoil {
+            case,
+            solver,
+            report,
+        }) => {
+            logging::init();
+            std::process::exit(cli::transonic_airfoil(&case, &solver, report));
+        }
         Some(Command::PulseCase {
             case,
             outlet,

@@ -22,5 +22,6 @@ pub mod rotor_zone;
 pub mod runner;
 pub mod shock_zone;
 pub mod suggested_fix;
+pub mod transonic_airfoil;
 pub mod yplus;
 pub mod zone_outline;
