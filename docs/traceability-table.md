@@ -321,23 +321,23 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MON-01 | P0  | 2   | I    | Stub backend scripted log              | In progress |
 | MON-02 | P0  | 2   | I    | 10,000-iteration scripted log          | In progress |
 | MON-03 | P0  | 2   | S    | Variable clear and restart test        | In progress |
-| MON-04 | P1  | 7   | I    | 100 sampled iterations                 | Not started |
+| MON-04 | P1  | 7   | I    | 100 sampled iterations                 | Passing     |
 | MON-05 | P0  | 7   | I    | motorBike postProcessing file          | Passing     |
-| MON-06 | P1  | 7   | S    | Probe added during run                 | Not started |
-| MON-07 | P1  | 7   | I    | Scripted log with min and max          | Not started |
+| MON-06 | P1  | 7   | S    | Probe added during run                 | In progress |
+| MON-07 | P1  | 7   | I    | Scripted log with min and max          | Passing     |
 | MON-08 | P0  | 7   | I    | Converging and diverging scripted logs | Passing     |
 | MON-09 | P0  | 2   | R    | 1-hour run with 20 variables           | In progress |
 | MON-10 | P1  | 7   | R    | 5-million-point history                | In progress |
 | MON-11 | P0  | 2   | S    | Cursor value check                     | In progress |
-| MON-12 | P1  | 7   | S    | CSV row count check                    | Not started |
+| MON-12 | P1  | 7   | S    | CSV row count check                    | In progress |
 | MON-13 | P0  | 7   | S    | motorBike cut plane during run         | In progress |
 | MON-14 | P0  | 7   | I    | Written and unwritten variable lists   | Passing     |
 | MON-15 | P0  | 7   | U    | Plane at x = 1.0 m                     | Passing     |
 | MON-16 | P0  | 7   | A    | Colour-blindness simulator             | Passing     |
 | MON-17 | P0  | 7   | U    | Fixed range 0 to 100                   | Passing     |
 | MON-18 | P0  | 7   | A    | Colour bar audit                       | In progress |
-| MON-19 | P1  | 7   | U    | Iso-surface of set pressure            | Not started |
-| MON-20 | P1  | 7   | R    | 10-million-cell low-quality mode       | Not started |
+| MON-19 | P1  | 7   | U    | Iso-surface of set pressure            | Passing     |
+| MON-20 | P1  | 7   | R    | 10-million-cell low-quality mode       | In progress |
 | MON-21 | P0  | 2   | F    | 10,000-write read stress test          | In progress |
 | MON-22 | P1  | 7   | F    | 3 injected problems                    | In progress |
 | MON-23 | P2  | 7   | S    | Saved layout reload                    | In progress |
@@ -353,13 +353,13 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PST-05 | P0  | 7   | U    | Reference profile at 100 points                | Passing     |
 | PST-06 | P0  | 7   | U    | 10-cell hand calculation case                  | Passing     |
 | PST-07 | P0  | 7   | V    | yPlus utility on flat plate                    | Passing     |
-| PST-08 | P0  | 7   | V    | Flat plate                                     | In progress |
+| PST-08 | P0  | 7   | V    | Flat plate                                     | Passing     |
 | PST-09 | P1  | 7   | U    | Sine wave signal                               | Passing     |
 | PST-10 | P1  | 7   | U    | 50 Hz test signal                              | Passing     |
 | PST-11 | P1  | 7   | U    | Two identical runs                             | Passing     |
-| PST-12 | P2  | 7   | S    | 100-frame animation                            | Not started |
+| PST-12 | P2  | 7   | S    | 100-frame animation                            | In progress |
 | PST-13 | P0  | 7   | S    | Exported VTK in ParaView                       | Passing     |
-| PST-14 | P1  | 7   | S    | Report of 24-case study                        | Not started |
+| PST-14 | P1  | 7   | S    | Report of 24-case study                        | In progress |
 | PST-15 | P0  | 6   | S    | 24-case parametric study                       | Passing     |
 | PST-16 | P1  | 7   | R    | 50 GB case                                     | In progress |
 
