@@ -70,12 +70,16 @@ contracts:
     priority: P1
     rationale: >-
       STEP keeps exact surfaces and named parts (wing, fuselage, tail), which ORION needs to
-      name patches and tessellate at the user's tolerance. ORION has no STEP reader yet
-      (GEO-02 waits on the OpenCASCADE FFI), so the ORION side is the gap; STL (ORN-C-001)
-      covers the meantime.
+      name patches and tessellate at the user's tolerance. ORION's side is done: STEP import
+      (GEO-02, PR 512) runs OpenCASCADE in the orion-step helper, which now reports each solid
+      (else shell) with the name the file gives it, and ORION makes one wall patch per body
+      (checked with a real OpenCASCADE-written STEP whose solids are named ACD_Wing,
+      ACD_Fuselage, ACD_HTail). It stays open only because no real AVIDES/OpenVSP model.stp
+      has been opened yet (OpenVSP cannot be installed in ORION's cloud sessions, and AVIDES's
+      OpenVSP hook is itself unexecuted), so whether OpenVSP names its bodies is unconfirmed.
     acceptance: >-
       An AVIDES model.stp opens in ORION with one patch per OpenVSP component.
-    evidence: [AVIDES/crates/acd-tools/src/tools/openvsp.rs, crates/geometry/src/lib.rs]
+    evidence: [AVIDES/crates/acd-tools/src/tools/openvsp.rs, crates/step-import/cpp/step_shim.cpp, crates/app/src/screens/geometry_workspace.rs, crates/app/tests/step_import_real.rs]
     orion_reqs: [GEO-02]
 
   - id: ORN-C-004
@@ -248,14 +252,14 @@ contracts:
 changelog:
   - date: "2026-12-19"
     changes:
+      - {action: update, ids: [ORN-C-003],
+         why: "ORION side done after STEP import landed (PR 512): the STEP helper reports one body per solid/shell with its STEP name and ORION makes one patch per body, tested with a real named multi-solid STEP. Kept open until a real AVIDES/OpenVSP model.stp is opened (no OpenVSP available to ORION sessions)."}
       - {action: add, ids: [ORN-C-013],
          why: "ORION now defines and reads the design-point file (orion-design-point/1) that ORN-C-002 and ORN-C-004 ask AVIDES for, so AVIDES only has to write it. Added as complete: the reader, the geometry-import axes/unit step and the Case Setup import are on develop with tests."}
       - {action: update, ids: [ORN-C-002, ORN-C-004],
          why: "ORION's side is done (ORN-C-013). Still open: AVIDES writes no such file yet (checked AVIDES main df4ee5d; solution.json carries only the wing area). Benny decided 2026-12-19 that ORION assumes no default frame for AVIDES geometry and asks the user when no file states it."}
       - {action: none, ids: [ORN-C-001],
          why: "Still open: OpenVSP could not be installed in ORION's cloud session (download blocked), so no real AVIDES model.stl exists to check against; AVIDES's own OpenVSP hook is also marked unexecuted."}
-      - {action: none, ids: [ORN-C-003],
-         why: "Still open: ORION has no STEP reader until the OpenCASCADE FFI (GEO-02, Phase 8a)."}
   - date: "2026-12-17"
     changes:
       - {action: none, ids: [],

@@ -1011,6 +1011,7 @@ mod tests {
     /// Review (Security Baseline): a closed-surface zone is recorded by its file name and its
     /// numbers, never by the path it came from and never as JSON.
     #[test]
+    #[cfg_attr(not(windows), ignore = "uses Windows paths")]
     fn test_issue_49_zone_values_are_labels_not_paths_or_json() {
         use meshing::refinement_zone::{RefinementZone, ZoneShape};
         let mut after = ProjectState::default();
@@ -1080,6 +1081,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "uses Windows paths")]
     fn test_issue_49_no_recorded_value_holds_a_path_or_json() {
         use meshing::refinement_zone::{RefinementZone, ZoneShape};
         let mut after = ProjectState::default();

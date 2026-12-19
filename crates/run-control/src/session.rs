@@ -986,7 +986,7 @@ fn cleanup_log_line(result: std::io::Result<Option<ReconstructCleanup>>, origin:
         ),
         Ok(Some(ReconstructCleanup::KeptWhole(time))) => format!(
             "ORION: kept the reconstructed time {time}{origin}: it is a whole copy of the \
-             processor results (reconstructed by hand?), so it is used as it is\n"
+             processor results, perhaps reconstructed by hand. It is used as it is\n"
         ),
         Ok(Some(ReconstructCleanup::KeptNoProcessorCopy(time))) => format!(
             "ORION: kept the reconstructed time {time}{origin}: there is no processor copy \
@@ -2301,7 +2301,7 @@ impl RunSession {
                     let marked = wsl2_bridge::mark_unconfirmed(&self.case_dir);
                     self.stop_note = Some(
                         "The solver could not be confirmed stopped and may still be running, so \
-                         Resume is off: starting again now could overwrite what it is still \
+                         Resume is off. Starting again now could overwrite what it is still \
                          writing. Run 'wsl --shutdown' in a terminal to end it, then click \
                          'Solver is gone' to allow Resume. Clicking it while the solver is still 
                          alive can corrupt the case."
@@ -3433,6 +3433,7 @@ mod tests {
     /// Item 10 (security baseline / WSL2 paths): the solver gets the case's `/mnt/<drive>/...`
     /// WSL2 path as its own `-case` argument — never the raw Windows path.
     #[test]
+    #[cfg_attr(not(windows), ignore = "uses Windows paths")]
     fn test_start_passes_the_wsl_path_of_the_case() {
         let dir = unique_dir("wsl-path");
         std::fs::create_dir_all(&dir).unwrap();

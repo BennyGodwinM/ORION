@@ -1887,7 +1887,9 @@ fn click_pos(
 }
 
 /// Runs frames at `size` until every text in `wanted` is painted and the layout has stopped
-/// moving (same rects two frames running), returning that frame.
+/// moving (the same texts, each within half a pixel of where it was the frame before: egui's
+/// smooth scroll only approaches its target, so exact equality may never come), returning that
+/// frame.
 fn settled_with(
     ctx: &egui::Context,
     app: &mut OrionApp,
@@ -1895,11 +1897,22 @@ fn settled_with(
     wanted: &[&str],
 ) -> egui::FullOutput {
     let mut previous: Option<Vec<(String, egui::Rect)>> = None;
-    for _ in 0..60 {
+    // Up to 60 quick frames, then up to 5 s more: a result loaded on a background thread can
+    // take longer than 60 frames when the whole suite runs in parallel.
+    for n in 0..560 {
+        if n >= 60 {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
         let output = frame_at(ctx, app, size, vec![]);
         let painted = texts(&output);
         let all_there = wanted.iter().all(|w| painted.iter().any(|(p, _)| p == w));
-        if all_there && previous.as_ref() == Some(&painted) {
+        let still = previous.as_ref().is_some_and(|before| {
+            before.len() == painted.len()
+                && before.iter().zip(&painted).all(|((a, ra), (b, rb))| {
+                    a == b && (ra.min - rb.min).length() < 0.5 && (ra.max - rb.max).length() < 0.5
+                })
+        });
+        if all_there && still {
             return output;
         }
         previous = Some(painted);
@@ -3892,7 +3905,9 @@ fn test_tor_04_5xawmfi_run_history_lists_headless_and_interactive_runs_and_opens
     frame(&ctx, &mut app, vec![]);
     headless_sweep_into_project(&dir, name, 2);
 
-    // When the user opens the Run History table on S-04.
+    // When the user opens the Run History table on S-04 (a tall window: the table sits below
+    // the residual, force-coefficient and continuity plots, past a 1080p fold).
+    WINDOW_SIZE.with(|s| s.set(TALL_WINDOW));
     app.active_tab = 3;
     let records = saved_runs(&dir, name).records;
     assert_eq!(records.len(), 3);
@@ -3953,6 +3968,7 @@ fn test_tor_04_5xawmfi_run_history_lists_headless_and_interactive_runs_and_opens
         );
     }
     assert_eq!(opened.lock().unwrap().len(), 3);
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -6048,8 +6064,24 @@ fn open_force_breakdown(
     app: &mut OrionApp,
     wanted: &[&str],
 ) -> egui::FullOutput {
-    let output = open_s05(ctx, app, &[FORCE_BREAKDOWN_TITLE]);
-    click_text_at(ctx, app, TALL_WINDOW, &output, FORCE_BREAKDOWN_TITLE);
+    let mut output = open_s05(ctx, app, &[FORCE_BREAKDOWN_TITLE]);
+    // Sections above the title can still change height after the screen settles (a result
+    // finishing on a background thread under a loaded test run), moving the title between
+    // the settled frame and the click; a click that opened nothing is tried again.
+    for _ in 0..3 {
+        click_text_at(ctx, app, TALL_WINDOW, &output, FORCE_BREAKDOWN_TITLE);
+        for n in 0..200 {
+            if n >= 20 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            let now = frame_at(ctx, app, TALL_WINDOW, vec![]);
+            let painted = texts(&now);
+            if wanted.iter().all(|w| painted.iter().any(|(p, _)| p == w)) {
+                return settled_with(ctx, app, TALL_WINDOW, wanted);
+            }
+        }
+        output = settled_with(ctx, app, TALL_WINDOW, &[FORCE_BREAKDOWN_TITLE]);
+    }
     settled_with(ctx, app, TALL_WINDOW, wanted)
 }
 
@@ -6527,8 +6559,30 @@ fn test_s05_force_breakdown_columns_reachable_at_minimum_window() {
         delta: egui::vec2(0.0, -60.0),
         modifiers: egui::Modifiers::NONE,
     };
+    // The status bar covers the window's bottom strip: text painted there is clipped away and
+    // a click on it hits the bar, so "on screen" ends above it.
+    let status_bar_top = MIN_WINDOW.y - 30.0;
     let on_screen = |rect: egui::Rect| {
-        rect.min.y > 0.0 && rect.max.y < MIN_WINDOW.y - 4.0 && rect.max.x <= MIN_WINDOW.x
+        rect.min.y > 0.0 && rect.max.y < status_bar_top && rect.max.x <= MIN_WINDOW.x
+    };
+    // The wheel's smooth scrolling approaches its target asymptotically, so rects keep
+    // changing in the last sub-pixel: "still" means every text moved less than 0.5 px.
+    let settle = |ctx: &egui::Context, app: &mut OrionApp, wanted: &[&str]| {
+        let mut previous: Vec<(String, egui::Rect)> = Vec::new();
+        for _ in 0..120 {
+            let output = frame_at(ctx, app, MIN_WINDOW, vec![]);
+            let now = texts(&output);
+            let still = now.len() == previous.len()
+                && now
+                    .iter()
+                    .zip(&previous)
+                    .all(|((t, r), (pt, pr))| t == pt && (r.min - pr.min).abs().max_elem() < 0.5);
+            if still && wanted.iter().all(|w| now.iter().any(|(t, _)| t == w)) {
+                return output;
+            }
+            previous = now;
+        }
+        panic!("{wanted:?} never became visible and still");
     };
     let mut opened = false;
     let mut found = None;
@@ -6541,12 +6595,18 @@ fn test_s05_force_breakdown_columns_reachable_at_minimum_window() {
         );
         let all = texts(&output);
         if !opened {
-            if let Some((_, rect)) = all
+            if all
                 .iter()
-                .find(|(t, r)| t == FORCE_BREAKDOWN_TITLE && on_screen(*r))
+                .any(|(t, r)| t == FORCE_BREAKDOWN_TITLE && on_screen(*r))
             {
-                click_pos(&ctx, &mut app, MIN_WINDOW, rect.center());
-                opened = true;
+                // The wheel's smooth scrolling is still moving the page: let it settle, then
+                // click the title where it really is.
+                let settled = settle(&ctx, &mut app, &[FORCE_BREAKDOWN_TITLE]);
+                let rect = rect_of(&settled, FORCE_BREAKDOWN_TITLE);
+                if on_screen(rect) {
+                    click_pos(&ctx, &mut app, MIN_WINDOW, rect.center());
+                    opened = true;
+                }
                 continue;
             }
         } else {
@@ -6555,12 +6615,7 @@ fn test_s05_force_breakdown_columns_reachable_at_minimum_window() {
                 .filter_map(|h| all.iter().find(|(t, _)| t == h).map(|(_, r)| *r))
                 .collect();
             if headers.len() == FORCE_TABLE_HEADERS.len() && headers.iter().all(|r| on_screen(*r)) {
-                found = Some(settled_with(
-                    &ctx,
-                    &mut app,
-                    MIN_WINDOW,
-                    &FORCE_TABLE_HEADERS,
-                ));
+                found = Some(settle(&ctx, &mut app, &FORCE_TABLE_HEADERS));
                 break;
             }
         }
@@ -10582,6 +10637,10 @@ fn test_issue_57_undo_keeps_resume_start_from() {
 /// with the reason, every Case Setup file is put back exactly as it was (all-or-nothing), And
 /// Run stays locked.
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "a read-only file stays writable for root, as in Linux CI containers"
+)]
 fn test_issue_57_failed_rewrite_puts_every_file_back() {
     let (dir, case_dir, mut app, ctx, _) = s02_app("issue57-rollback", 1);
     mesh_then_solve(&ctx, &mut app, &case_dir, same_mesh_again());
@@ -17640,6 +17699,83 @@ fn test_tor_08_fgp7jsf_autosave_writes_only_unsaved_changes_and_never_the_projec
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// REL-02 — Autosave writes to a separate recovery folder and never over the saved project.
+/// When the recovery file is changed by hand to make it bad, the saved project stays
+/// byte-identical and opens.
+#[test]
+fn test_rel_02_a_damaged_recovery_file_leaves_the_saved_project_byte_identical() {
+    let dir = unique_dir("rel02-recovery-folder");
+    let name = "Recovery Study";
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, name);
+    app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 25.0);
+    assert!(app.save_project());
+    app.writer.flush();
+    let project = project_file_path(&dir, name);
+    let saved = std::fs::read(&project).unwrap();
+
+    // An unsaved edit is autosaved into the recovery folder, not beside the project file.
+    app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 40.0);
+    autosave_now(&mut app);
+    let folder = dir.join(project_store::autosave::RECOVERY_FOLDER);
+    let written: Vec<PathBuf> = project_store::autosave::all_segment_paths(&dir, name)
+        .into_iter()
+        .filter(|p| p.exists())
+        .collect();
+    assert_eq!(written.len(), 1, "one recovery copy: {written:?}");
+    assert_eq!(
+        written[0].parent(),
+        Some(folder.as_path()),
+        "in the recovery folder"
+    );
+    assert_eq!(
+        std::fs::read(&project).unwrap(),
+        saved,
+        "autosave left the project alone"
+    );
+    let persisted = force_stop(app);
+
+    // The recovery file is changed by hand to make it bad.
+    let mut bad = std::fs::read(&written[0]).unwrap();
+    let mid = bad.len() / 2;
+    bad.truncate(mid);
+    bad.extend_from_slice(b"#hand edit#");
+    std::fs::write(&written[0], &bad).unwrap();
+
+    // Relaunched after the crash: recovering falls back to the saved project, which opens.
+    let mut app = relaunch(persisted);
+    let ctx = egui::Context::default();
+    let shown = frames_until_visible(&ctx, &mut app, &[RECOVER_DIALOG_TITLE, "Recover"]);
+    click(&ctx, &mut app, &shown, "Recover");
+    frame(&ctx, &mut app, vec![]);
+    assert!(!app.geometry.recover_dialog_open);
+    assert_eq!(
+        app.open_project_name.as_deref(),
+        Some(name),
+        "the project opens"
+    );
+    assert_eq!(
+        app.geometry.domain.downstream_chords, 25.0,
+        "the saved project's state"
+    );
+    assert_eq!(
+        std::fs::read(&project).unwrap(),
+        saved,
+        "the saved project is byte-identical"
+    );
+    eframe::App::on_exit(&mut app, None);
+    drop(app);
+
+    // And it opens normally afterwards, still unchanged.
+    let mut app = test_app();
+    app.open_project_file(&project);
+    assert_eq!(app.open_project_name.as_deref(), Some(name));
+    assert!(app.project_banner.is_none());
+    assert_eq!(std::fs::read(&project).unwrap(), saved);
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Runs a Save As to `new_name` in `dir` to its end.
 fn save_as_to(app: &mut OrionApp, dir: &Path, new_name: &str) {
     let picked = dir.join(format!("{new_name}.orion.json"));
@@ -20968,3 +21104,6 @@ mod option_help_audit;
 mod icon_label_audit;
 // UIX-03: Case Setup shows only the chosen solver family's controls.
 mod family_audit;
+mod shortcut_audit;
+// REL-04: frame times while a 500 MB project autosaves (ignored; run in release).
+mod autosave_load;

@@ -8,6 +8,8 @@ name: CI
 # - A newer push to the same PR cancels the older run.
 # - The cargo build is cached between runs.
 on:
+  # Run by hand (Actions > CI > Run workflow): also builds the STEP helper (below).
+  workflow_dispatch:
   push:
     branches: [main]
     paths-ignore:
@@ -40,3 +42,25 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
         run: cargo test --workspace
+
+  # GEO-02: the orion-step helper compiles OpenCASCADE from source (about 30-60 minutes the
+  # first time, cached after), so it runs only when started by hand, not on every PR.
+  step-helper:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: step-helper
+      - name: Build orion-step (OpenCASCADE)
+        run: cargo build --release -p step-import --features occt --bin orion-step
+      - name: Test STEP import against OpenCASCADE
+        run: cargo test --release -p step-import --features occt
+      - name: Test STEP import through the Geometry Workspace
+        shell: pwsh
+        run: |
+          $env:ORION_STEP_HELPER = "$PWD\target\release\orion-step.exe"
+          cargo test --release -p app --test step_import_real

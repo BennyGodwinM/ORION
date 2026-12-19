@@ -12,6 +12,62 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 - MSH-34 (In progress, 5 patterns): the Mesh Workspace's Suggested Fix rule table grows from one documented failure pattern to five, each with a remedy that "Apply and Re-mesh" writes to `snappyHexMeshDict` (new `MeshSettings::tuning`, older projects load ORION's old values): (1) non-orthogonality at a sharp feature -> one more feature level; (2) skewed cells at the surface -> more patch smoothing (`nSmoothPatch`); (3) "Did not successfully snap mesh" -> more snap iterations (`nSolveIter`/`nRelaxIter`/`nFeatureSnapIter`, at least 60/10/20); (4) layer coverage under 95 % with layers removed by the layer quality check -> relaxed quality controls for layers (`nRelaxedIter 0` and a `relaxed` block that relaxes only twist, determinant, interpolation weight and concavity, never the gate's non-orthogonality, skewness or volume ratio); (5) faces already left out in the first layer iteration -> layer relaxation (`featureAngle` 60 -> 130 -> 180, `nRelaxIter` + 2). The log-based rules now apply even when every quality check passed. Real test `real_msh34_suggested_fix` (`ORION_REAL_MSH34=1`, about 70 s on v2406) reproduces patterns 1, 3, 4 and 5 and re-meshes with the remedy: non-orthogonal cells 8 -> 0, snap warning gone, layer coverage 88.3 % -> 94.9 % and 91.4 % -> 93.4 %, quality gate still passing. FINDING: the OpenFOAM tutorials' `nRelaxedIter 20` never takes effect in these runs (v2406 stops adding layers after 4 to 6 iterations), and raising the layer `featureAngle` lowered the coverage on a star-shaped body (94.9 % -> 93.7 %) where the faces were lost to quality, not to corners; the rules tell the two apart from the first iteration's extruded share. Pattern 2 is not yet reproduced on a real mesh.
 - MSH-35 (Passing): "Write the mesh for ParaView (foamToVTK)" on the Mesh Workspace runs `foamToVTK -time constant -no-fields` after checkMesh (`MeshStage::FoamToVtk`), and the report shows the `.vtm` file and whether its cell count equals the mesh's. Meshing again deletes the old `VTK` folder. Real test `real_msh35_vtk_export` (`ORION_REAL_MSH35=1`): a snappyHexMesh mesh with layers (87,923 cells, 7,803 of them polyhedra) and its polyDualMesh version (102,720) have exactly checkMesh's and ORION's cell count in the `.vtu`, and VTK 9.7.2's own XML multiblock reader (the reader ParaView uses) reads the same counts.
+- ADV-13 (Passing): Case Setup warns when a compressible family (rhoSimpleFoam, rhoPimpleFoam)
+  is set up below Mach 0.3, shows the low-Mach preconditioning guidance and offers the
+  incompressible family with the same time treatment ("Use simpleFoam instead" switches the
+  family and the Physics answer). `docs/low-mach.md`.
+- REL-04 (Passing): a measurement shows that autosave of a 500 MB project does not freeze the UI. A new test builds a project with
+  a 13-million-triangle surface (752 MB as a file) and autosaves it while frames keep running. In
+  an optimized build on a 4-core Linux container, the slowest of 252 frames took 38 ms, under the
+  50 ms limit. The test is ignored by default; run it with
+  `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true cargo test -p app --release --lib -- --ignored test_rel_04`.
+- ORN-C-003 (ORION side): a STEP file with several solids (or shells), such as an OpenVSP
+  export with one per component, imports with one wall patch per body, named as the file names
+  it (made a valid, unique OpenFOAM word). The `orion-step` report lists the bodies in triangle
+  order (`bodies`).
+- ADV-03 / ADV-09 follow-up: one gas model for every compressible writer. The forward-step case
+  (`case_writer::compressible`, PHY-08), the acoustic pulse and Case Setup's compressible
+  families now all write `thermophysicalProperties` from `case_writer::gas_properties::GasModel`
+  (the separate Sutherland-only `GasProperties` is gone; air is 28.96586 kg/kmol everywhere).
+  `orion forward-step-case --gas air-sutherland|air-sutherland-fitted|air-constant` uses the
+  presets of `orion gas-properties`; the polynomial preset is refused with the reason
+  (rhoCentralFoam needs internal energy). The forward step now takes an outlet choice
+  (`--outlet auto|supersonic|non-reflecting|fixed-pressure`; a supersonic outlet below Mach 1 is
+  refused) and, below Mach 1, a total-pressure/total-temperature inlet. Real v2406: Mach 3
+  unchanged (peak 13.3 p_inf, Courant below 0.2); Mach 0.5 with the non-reflecting outlet runs
+  two flow-throughs with the step face at the total pressure within 1.7 percent (a fixed p, U and
+  T inlet had reached 45 p_inf).
+- UIX-14 (In progress): no sentence in the app's text has more than 25 words. A new scan
+  (`app/tests/sentence_length.rs`) reads every shipped string in every crate, plus the help files,
+  and lists each prose sentence over 25 words. It found 47; each was split into shorter sentences
+  with the same meaning. The scan skips dictionaries and code. It also skips the export-control
+  statements, which must be quoted exactly. Two messages also showed long runs of spaces in the
+  middle of a sentence (a missing line continuation); both are fixed. The technical writer's
+  review is still to do.
+- UIX-28 (Passing): the command palette now runs every menu-bar command. Added are File > New
+  Project… (Ctrl+N, now in the File menu too), ORION Help, Minimize Window and Close Window. A test
+  reads the real menu bar and checks that a search for each item's label shows its command in the
+  first 3 results in under 100 ms. Cut, Copy, Paste and Select All are left out on purpose: they act
+  on the focused text field, and the palette takes focus. A second test checks that the palette
+  opens in under 100 ms.
+- REL-02 (Passing): autosave now writes its recovery copies into a separate `recovery` folder
+  beside the project file, never beside or over the saved project. Copies left beside the project
+  file by older versions are still found for recovery and removed on a clean open. Tests change a
+  recovery file by hand to make it bad, then check that the saved project stays byte-identical
+  and opens, both in the store and through a crash and relaunch of the app.
+- GEO-02: STEP import (AP203, AP214, AP242) through OpenCASCADE 7.8.1. The Geometry Workspace
+  reads `.step`/`.stp` files with a user-set "STEP tolerance" (default 0.1 mm), converts the
+  file's own length unit to the project's, and reports the schema, CAD face count, solids and the
+  largest measured deviation from the CAD surfaces. OpenCASCADE runs in a separate helper,
+  `orion-step.exe` (crate `step-import`, `--features occt`), so a crash on a bad file cannot take
+  the GUI down, Cancel kills it at once, and the CAD kernel stays out of the GUI's start path. The
+  About window carries the OpenCASCADE LGPL-2.1 notice. The unsupported-format message names STEP
+  again (TOR-01-UcNx2Rb supersedes TOR-01-fYqRRO5); new TOR-01-Hq4vS8e. CI builds and tests the
+  helper only when started by hand (workflow_dispatch), because OpenCASCADE takes long to compile.
+- BAS-05 (Passing): the seven standard shortcuts all work. Ctrl+N now opens New Project and
+  Ctrl+Y redoes (Ctrl+Shift+Z still redoes too). The Delete key asks to delete the focused Run
+  History run, and removes a focused probe or queued case in the Model Tree. A scripted test
+  presses Ctrl+S, Ctrl+Z, Ctrl+Y, Ctrl+O, Ctrl+N, Delete and Esc and checks each one's action.
 - MSH-18 (Passing): the cell count the Mesh Workspace estimates before meshing is within 25 percent of the real count on 5 reference geometries, checked on OpenFOAM v2406 (`real_msh18_estimate`, `ORION_REAL_MSH18=1`): cube +3.7 %, sphere +6.4 %, cylinder +19.1 %, NACA 0012 wing +6.2 %, elongated body +6.9 %. The first run found the estimate 43 percent too low on the wing (and it had been documented as erring high): snappyHexMesh keeps 3 cells of each level between levels, so each refinement band reaches further than the two cells the automatic bands ask for. `estimate_cells` now takes the larger of the two distances.
 - ADV-29 (Passing, command line only): conjugate heat transfer with a solid region
   (`case_writer::heated_plate`: a heated plate under still air for `chtMultiRegionSimpleFoam`,

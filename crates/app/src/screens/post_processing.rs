@@ -1251,9 +1251,9 @@ pub fn load_error_banner(error: CaseLoadError) -> ErrorBanner {
         ),
         CaseLoadError::UnsupportedLayout(file) => (
             format!(
-                "Could not read the case: {file} holds a binary layout ORION does not read \
-                 (binary faces that are not a faceCompactList, or a field that is not a scalar \
-                 or vector list)."
+                "Could not read the case: {file} holds a binary layout ORION does not read. ORION \
+                 reads binary faces only as a faceCompactList, and binary fields only as scalar or \
+                 vector lists."
             ),
             "Set writeFormat ascii in system/controlDict and run the case again, then retry.",
         ),
@@ -5430,7 +5430,7 @@ pub fn chosen_centre_caption(centre: [f64; 3], case: [f64; 3]) -> String {
     let [cx, cy, cz] = centre.map(format_significant);
     let [sx, sy, sz] = case.map(format_significant);
     format!(
-        "Moments about the chosen centre ({cx}, {cy}, {cz}) m, moved from the Case Setup \
+        "Moments about the chosen centre ({cx}, {cy}, {cz}) m. They are moved from the Case Setup \
          centre ({sx}, {sy}, {sz}) m by adding (old centre - new centre) x force."
     )
 }

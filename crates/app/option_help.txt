@@ -238,7 +238,7 @@ risk: Feet typed as metres (or the other way) gives conditions about three times
 what: How the flight speed is typed: as a Mach number, a true airspeed or a calibrated airspeed.
 does: Converts the value you type into the inlet velocity with the atmosphere's properties at the altitude.
 normal: Mach number for high-speed flight; calibrated airspeed when the speed comes from cockpit or flight-test data.
-risk: A calibrated airspeed typed as true airspeed at altitude gives a flow that is too slow, by about the square root of the density ratio.
+risk: A calibrated airspeed typed as true airspeed at altitude gives a flow that is too slow. It is slow by about the square root of the density ratio.
 
 [case.reynolds_length] Reynolds reference length
 what: The length the Reynolds number is based on.

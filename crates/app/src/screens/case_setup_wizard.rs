@@ -81,9 +81,10 @@ pub const LINEAR_SOLVERS_LABEL: &str = "Linear solvers";
 /// PHY-17: the button that picks the previous case to map from.
 pub const CHOOSE_MAP_SOURCE_LABEL: &str = "Choose previous case…";
 /// PHY-17: what a mapped start does, under the choice.
-pub const MAP_NOTE: &str = "Each run that starts from the beginning first maps the latest \
-    solution of the previous case (the same domain and patches, any mesh) onto this mesh with \
-    mapFields. A resumed run keeps the fields it reached.";
+pub const MAP_NOTE: &str =
+    "Each run that starts from the beginning first maps the latest solution \
+    of the previous case onto this mesh with mapFields. The previous case needs the same domain \
+    and patches, on any mesh. A resumed run keeps the fields it reached.";
 /// INT-06: the setup file buttons.
 pub const SETUP_EXPORT_LABEL: &str = "Export setup (text)…";
 pub const SETUP_IMPORT_LABEL: &str = "Import setup (text)…";
@@ -1266,6 +1267,23 @@ impl CaseSetupWizard {
             // TOR-03-IKDRVS2: a prefilled declared default says so while it is unchanged.
             if let Some(hint) = self.default_hint(id) {
                 ui.weak(hint);
+            }
+        }
+
+        // ADV-13: a compressible family below Mach 0.3 warns and offers the incompressible one.
+        if let Some(warning) = self.wizard.low_mach_warning() {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                format!("Low Mach number: {}", warning.message),
+            );
+            ui.label(case_writer::wizard_state::LOW_MACH_GUIDANCE);
+            if ui
+                .button(format!("Use {} instead", warning.offer.v2406_application()))
+                .on_hover_text(format!("Switch the case to {}", warning.offer.label()))
+                .clicked()
+            {
+                self.wizard.switch_to_incompressible();
+                self.commit_requested = true;
             }
         }
 
@@ -2784,6 +2802,51 @@ mod tests {
                 Some(PatchRole::Freestream)
             ]
         );
+    }
+
+    /// ADV-13: a steady compressible case at Mach 0.1 shows the low-Mach warning, the
+    /// preconditioning guidance and an offer of simpleFoam; clicking the offer switches the
+    /// family and the physics answer, and the warning goes.
+    #[test]
+    fn test_adv_13_mach_0_1_compressible_case_offers_simple_foam() {
+        let dir = unique_dir("adv13-low-mach");
+        use case_writer::physics::{PhysicsChoice, PhysicsType, TimeTreatment, TurbulenceApproach};
+        let mut h = Harness::new(CaseSetupWizard::default(), dir.clone());
+        h.geometry = geometry_patches(&["wing"]);
+        h.size = egui::vec2(1600.0, 4000.0);
+        h.wizard.wizard.physics = Some(PhysicsChoice {
+            physics: PhysicsType::Compressible,
+            time: TimeTreatment::Steady,
+            turbulence: TurbulenceApproach::Rans,
+        });
+        h.settle();
+        h.click_text("Select a solver family");
+        h.click_text("Steady compressible RANS (rhoSimpleFoam)");
+        // Mach 0.1 at the ISA sea-level freestream the family prefills (a = 340.3 m/s).
+        h.wizard.wizard.inlet_velocity_text = "34.03".into();
+        h.wizard.wizard.turbulence_intensity_text = "1".into();
+        h.wizard.wizard.turbulence_length_scale_text = "0.01".into();
+        h.wizard.wizard.kinematic_viscosity_text = "1.5e-5".into();
+        h.wizard.step_index = 1;
+        let shown = text_list(&h.settle());
+        let warning = shown
+            .iter()
+            .find(|t| t.starts_with("Low Mach number: The freestream is at Mach 0.100"))
+            .unwrap_or_else(|| panic!("no low-Mach warning in {shown:?}"));
+        assert!(warning.contains("simpleFoam solves the same flow faster"));
+        assert!(shown.contains(&case_writer::wizard_state::LOW_MACH_GUIDANCE.to_string()));
+        h.click_text("Use simpleFoam instead");
+        assert_eq!(
+            h.wizard.wizard.solver_family,
+            Some(SolverFamily::SteadyIncompressibleRans)
+        );
+        assert_eq!(
+            h.wizard.wizard.physics.unwrap().physics,
+            PhysicsType::Incompressible
+        );
+        let shown = text_list(&h.settle());
+        assert!(!shown.iter().any(|t| t.starts_with("Low Mach number")));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// PHY-10: the selector offers every family Case Setup writes; a transient compressible

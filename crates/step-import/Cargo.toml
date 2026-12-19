@@ -1,0 +1,33 @@
+[package]
+name = "step-import"
+version.workspace = true
+edition.workspace = true
+description = "GEO-02: STEP (AP203/AP214/AP242) import through OpenCASCADE, run in a helper process"
+
+# The `orion-step` helper links OpenCASCADE (built from source by `occt-sys`, LGPL-2.1). It is a
+# separate executable so a crash inside the CAD kernel on a bad file cannot take the GUI down
+# (ARC-05), OpenCASCADE stays out of the GUI's start path (implementation-plan §7.2 risk
+# register), and the LGPL part can be relinked on its own. Building it compiles OpenCASCADE
+# (about 20-40 minutes the first time), so it needs the `occt` feature:
+#   cargo build --release -p step-import --features occt --bin orion-step
+[features]
+occt = ["dep:cxx", "dep:cxx-build", "dep:occt-sys"]
+
+[lib]
+name = "step_import"
+path = "src/lib.rs"
+
+[[bin]]
+name = "orion-step"
+path = "src/bin/orion_step.rs"
+required-features = ["occt"]
+
+[dependencies]
+geometry = { path = "../geometry" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+cxx = { version = "1", optional = true }
+
+[build-dependencies]
+cxx-build = { version = "1", optional = true }
+occt-sys = { version = "=7.8.1", optional = true }

@@ -211,6 +211,13 @@ cargo build --release
 .\target\release\orion.exe
 ```
 
+STEP import needs the `orion-step.exe` helper beside `orion.exe`. It compiles OpenCASCADE from
+source (needs CMake and a C++ compiler; about 30-60 minutes the first time):
+
+```powershell
+cargo build --release -p step-import --features occt --bin orion-step
+```
+
 Set up OpenFOAM in WSL2 once (in an Ubuntu shell):
 
 ```bash

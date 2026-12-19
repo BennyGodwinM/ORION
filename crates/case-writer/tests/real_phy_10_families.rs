@@ -145,7 +145,8 @@ fn real_phy_10_every_family_runs_unedited() {
             let inlet = patch_average(&bashrc, &case, "inlet");
             let outlet = patch_average(&bashrc, &case, "outlet");
             let drop = if family.is_compressible() {
-                let rho = 101_325.0 / (8314.47 / 28.9 * 288.15);
+                let rho =
+                    101_325.0 / (8314.47 / case_writer::gas_properties::AIR_MOL_WEIGHT * 288.15);
                 (inlet - outlet) / rho
             } else {
                 inlet - outlet

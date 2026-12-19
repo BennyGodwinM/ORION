@@ -1313,9 +1313,9 @@ impl ResolutionPanel {
         }
         if self.shells_on {
             ui.weak(format!(
-                "Shells apply to the geometry as a whole. Shell k reaches the inner distance \
-                 times the growth ratio to the power k−1, at one level lower per shell from the \
-                 surface's Max level (at most {MAX_SHELLS} shells)."
+                "Shells apply to the geometry as a whole. Shell k reaches the inner distance times \
+                 the growth ratio to the power k−1. Each shell is one level lower than the one \
+                 inside it, from the surface's Max level (at most {MAX_SHELLS} shells)."
             ));
             ui.horizontal_wrapped(|ui| {
                 Self::text_field(

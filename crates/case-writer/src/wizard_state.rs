@@ -74,6 +74,16 @@ impl SolverFamily {
         )
     }
 
+    /// ADV-13: the incompressible family with the same time treatment (itself when already
+    /// incompressible).
+    pub fn incompressible_counterpart(self) -> SolverFamily {
+        match self {
+            SolverFamily::SteadyCompressibleRans => SolverFamily::SteadyIncompressibleRans,
+            SolverFamily::TransientCompressibleRans => SolverFamily::TransientIncompressibleRans,
+            other => other,
+        }
+    }
+
     /// The OpenFOAM v2406 application (`controlDict` `application`).
     pub fn v2406_application(self) -> &'static str {
         match self {
@@ -892,8 +902,9 @@ pub struct ThermoInputs {
 }
 
 /// PHY-10: air as a perfect gas with constant properties (the OpenFOAM tutorials' air:
-/// molar mass 28.9 kg/kmol, Cp 1005 J/(kg K), Prandtl number 0.71).
-pub const AIR_MOLAR_MASS: f64 = 28.9;
+/// molar mass 28.96586 kg/kmol (ADV-03's shared air value), Cp 1005 J/(kg K), Prandtl
+/// number 0.71).
+pub const AIR_MOLAR_MASS: f64 = crate::gas_properties::AIR_MOL_WEIGHT;
 pub const AIR_CP: f64 = 1005.0;
 pub const AIR_PRANDTL: f64 = 0.71;
 /// The universal gas constant, J/(kmol K) (OpenFOAM's `RR`).
@@ -912,6 +923,23 @@ impl ThermoInputs {
         (gamma * r * self.temperature_k).sqrt()
     }
 }
+
+/// ADV-13: a compressible family set up below Mach 0.3.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LowMachWarning {
+    pub mach: f64,
+    /// The incompressible family offered instead.
+    pub offer: SolverFamily,
+    /// The warning, naming the Mach number and the offered solver.
+    pub message: String,
+}
+
+/// ADV-13: the low-Mach guidance shown with the warning. OpenFOAM's pressure-based compressible
+/// solvers need no preconditioning at low Mach; its density-based one has none.
+pub const LOW_MACH_GUIDANCE: &str = "rhoSimpleFoam and rhoPimpleFoam are pressure-based, so they \
+     stay accurate at low Mach without preconditioning. rhoCentralFoam is density-based and has no \
+     low-Mach preconditioning in OpenFOAM: below Mach 0.3 its error and run time grow. Use it only \
+     for transonic and faster flow.";
 
 /// PHY-10 declared defaults: the ISA sea-level freestream (288.15 K, 101325 Pa).
 pub const ISA_SEA_LEVEL_TEMPERATURE_TEXT: &str = "288.15";
@@ -1573,6 +1601,42 @@ impl WizardState {
         errors.extend(self.wall_treatment_error());
         errors.extend(self.thermo_inputs().err().unwrap_or_default());
         errors
+    }
+
+    /// ADV-13: the warning for a compressible family below Mach 0.3, once the inlet speed and
+    /// the freestream temperature are valid. `None` otherwise.
+    pub fn low_mach_warning(&self) -> Option<LowMachWarning> {
+        let family = self.family();
+        if !family.is_compressible() {
+            return None;
+        }
+        let speed = self.physical_inputs().ok()?.inlet_velocity_mps;
+        let mach = speed / self.thermo_inputs().ok()??.speed_of_sound();
+        if mach >= crate::atmosphere::INCOMPRESSIBLE_MACH_LIMIT {
+            return None;
+        }
+        let offer = family.incompressible_counterpart();
+        Some(LowMachWarning {
+            mach,
+            offer,
+            message: format!(
+                "The freestream is at Mach {mach:.3}, below 0.3, so the density changes by under \
+                 5 percent. {} solves the same flow faster. Keep {} only for heat transfer or \
+                 large temperature changes.",
+                offer.v2406_application(),
+                family.v2406_application()
+            ),
+        })
+    }
+
+    /// ADV-13: takes the offered incompressible family (and the matching physics answer). The
+    /// patch conditions stay: every compressible condition is also an incompressible one.
+    pub fn switch_to_incompressible(&mut self) {
+        let offer = self.family().incompressible_counterpart();
+        self.solver_family = Some(offer);
+        if let Some(physics) = self.physics.as_mut() {
+            physics.physics = crate::physics::PhysicsType::Incompressible;
+        }
     }
 
     /// The solver family, or the steady incompressible one for a wizard not started yet.
@@ -2794,6 +2858,51 @@ mod tests {
         state.turbulence_length_scale_text = "0.01".into();
         state.kinematic_viscosity_text = "1.5e-5".into();
         state
+    }
+
+    /// ADV-13: a compressible family at Mach 0.1 (34 m/s at 288.15 K) warns and offers the
+    /// incompressible family with the same time treatment; taking it switches the family and
+    /// the physics answer. Mach 0.3 and above, or an incompressible family, gives no warning.
+    #[test]
+    fn test_adv_13_low_mach_warning_offers_an_incompressible_solver() {
+        let mut state = filled();
+        state.solver_family = Some(SolverFamily::SteadyCompressibleRans);
+        state.physics = Some(crate::physics::PhysicsChoice {
+            physics: crate::physics::PhysicsType::Compressible,
+            time: crate::physics::TimeTreatment::Steady,
+            turbulence: crate::physics::TurbulenceApproach::Rans,
+        });
+        state.freestream_temperature_text = "288.15".into();
+        state.freestream_pressure_text = "101325".into();
+        let a = state.thermo_inputs().unwrap().unwrap().speed_of_sound();
+        state.inlet_velocity_text = format!("{}", 0.1 * a);
+        let warning = state.low_mach_warning().expect("Mach 0.1 must warn");
+        assert!((warning.mach - 0.1).abs() < 1e-9);
+        assert_eq!(warning.offer, SolverFamily::SteadyIncompressibleRans);
+        assert!(
+            warning.message.contains("Mach 0.100"),
+            "{}",
+            warning.message
+        );
+        assert!(warning
+            .message
+            .contains("simpleFoam solves the same flow faster"));
+        state.inlet_velocity_text = format!("{}", 0.3 * a);
+        assert_eq!(state.low_mach_warning(), None);
+        state.inlet_velocity_text = format!("{}", 0.1 * a);
+        state.solver_family = Some(SolverFamily::TransientCompressibleRans);
+        assert_eq!(
+            state.low_mach_warning().unwrap().offer,
+            SolverFamily::TransientIncompressibleRans
+        );
+        state.switch_to_incompressible();
+        assert_eq!(state.family(), SolverFamily::TransientIncompressibleRans);
+        assert_eq!(
+            state.physics.unwrap().physics,
+            crate::physics::PhysicsType::Incompressible
+        );
+        assert_eq!(state.low_mach_warning(), None);
+        assert!(state.patch_role_errors().is_empty());
     }
 
     /// TOR-03-uvQrkP0: an unassigned patch role is named exactly — patch and field.

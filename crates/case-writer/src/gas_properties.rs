@@ -23,6 +23,10 @@
 
 use serde::{Deserialize, Serialize};
 
+const POLYNOMIAL_NEEDS_ENTHALPY: &str = "OpenFOAM builds polynomial viscosity only with the \
+     sensible enthalpy energy variable. Choose sensible enthalpy as the energy variable, or \
+     choose Sutherland's law.";
+
 /// Universal gas constant, J/(kmol K) (OpenFOAM's `RR`).
 pub const RR: f64 = 8_314.47;
 
@@ -214,6 +218,34 @@ impl GasModel {
         RR / self.mol_weight
     }
 
+    /// A perfect gas with a constant Cp, J/(kg K), and the given transport law (constant or
+    /// Sutherland; polynomial transport needs `air_polynomial`-style polynomial Cp).
+    pub fn perfect_gas(name: &str, mol_weight: f64, cp: f64, transport: TransportLaw) -> Self {
+        GasModel {
+            name: name.into(),
+            mol_weight,
+            heat_capacity: HeatCapacity::Constant(cp),
+            transport,
+            equation_of_state: EquationOfState::PerfectGas,
+        }
+    }
+
+    /// The ratio of specific heats at `t_k`, Cp / (Cp - R) (ideal-gas part).
+    pub fn gamma(&self, t_k: f64) -> f64 {
+        let cp = self.cp(t_k);
+        cp / (cp - self.gas_constant())
+    }
+
+    /// The speed of sound at `t_k`, m/s (ideal-gas part).
+    pub fn speed_of_sound(&self, t_k: f64) -> f64 {
+        (self.gamma(t_k) * self.gas_constant() * t_k).sqrt()
+    }
+
+    /// `true` for a constant viscosity of zero: an Euler (inviscid) gas.
+    pub fn is_inviscid(&self) -> bool {
+        matches!(self.transport, TransportLaw::Constant { mu_pa_s, .. } if mu_pa_s == 0.0)
+    }
+
     /// Cp at temperature `t_k`, J/(kg K) (the ideal-gas part; Peng-Robinson adds a departure
     /// that is negligible for air near ambient pressure).
     pub fn cp(&self, t_k: f64) -> f64 {
@@ -278,10 +310,12 @@ impl GasModel {
         }
         let polynomial_transport = match &self.transport {
             TransportLaw::Constant { mu_pa_s, prandtl } => {
-                if !(*mu_pa_s > 0.0 && *prandtl > 0.0) {
-                    return Err("Viscosity and Prandtl number must be positive. Enter, for \
-                                air, 1.8e-5 Pa s and 0.71."
-                        .into());
+                if !(mu_pa_s.is_finite() && *mu_pa_s >= 0.0 && *prandtl > 0.0) {
+                    return Err(
+                        "Viscosity must be 0 or more (0 is an inviscid gas) and the \
+                                Prandtl number positive. Enter, for air, 1.8e-5 Pa s and 0.71."
+                            .into(),
+                    );
                 }
                 false
             }
@@ -327,27 +361,27 @@ impl GasModel {
 
     /// `constant/thermophysicalProperties` for `hePsiThermo` (rhoCentralFoam, sonicFoam).
     pub fn thermophysical_properties(&self, energy: Energy) -> Result<String, String> {
+        Ok(format!(
+            "FoamFile\n{{\n    version     2.0;\n    format      ascii;\n    class       dictionary;\n    object      thermophysicalProperties;\n}}\n\n{}",
+            self.thermophysical_body(energy)?
+        ))
+    }
+
+    /// The `thermophysicalProperties` entries without the `FoamFile` header, for writers that
+    /// add their own header.
+    pub fn thermophysical_body(&self, energy: Energy) -> Result<String, String> {
         self.validate()?;
         if matches!(self.transport, TransportLaw::Polynomial { .. })
             && energy == Energy::SensibleInternalEnergy
         {
-            return Err(
-                "OpenFOAM builds polynomial viscosity only with the sensible enthalpy \
-                        energy variable. Choose sensible enthalpy as the energy variable, or \
-                        choose Sutherland's law."
-                    .into(),
-            );
+            return Err(POLYNOMIAL_NEEDS_ENTHALPY.into());
         }
-        let (transport, thermo, eos) = match (&self.transport, &self.equation_of_state) {
-            (TransportLaw::Constant { .. }, _) => ("const", "hConst", "perfectGas"),
-            (TransportLaw::Sutherland { .. }, _) => ("sutherland", "hConst", "perfectGas"),
-            (TransportLaw::Polynomial { .. }, _) => {
-                ("polynomial", "hPolynomial", "PengRobinsonGas")
-            }
+        let (transport, thermo, eos) = match &self.transport {
+            TransportLaw::Constant { .. } => ("const", "hConst", "perfectGas"),
+            TransportLaw::Sutherland { .. } => ("sutherland", "hConst", "perfectGas"),
+            TransportLaw::Polynomial { .. } => ("polynomial", "hPolynomial", "PengRobinsonGas"),
         };
-        let mut s = String::from(
-            "FoamFile\n{\n    version     2.0;\n    format      ascii;\n    class       dictionary;\n    object      thermophysicalProperties;\n}\n\n",
-        );
+        let mut s = String::new();
         s.push_str(&format!("// ORION: {}\n", self.name.replace('\n', " ")));
         s.push_str(&format!(
             "thermoType\n{{\n    type            hePsiThermo;\n    mixture         pureMixture;\n    transport       {transport};\n    thermo          {thermo};\n    equationOfState {eos};\n    specie          specie;\n    energy          {};\n}}\n\n",
