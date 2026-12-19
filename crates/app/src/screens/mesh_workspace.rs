@@ -2054,9 +2054,8 @@ impl MeshWorkspace {
                 });
             }
             ui.weak(
-                "OpenFOAM can split every cell in one step, so ORION writes maxCells as one \
-                 eighth of the maximum cell count: the mesh then never has more cells than \
-                 the maximum. Not used together with rotating AMI zones.",
+                "OpenFOAM can split every cell in one step, so ORION writes maxCells as one eighth \
+                 of the maximum cell count. The mesh then never has more cells than the maximum. Not used together with rotating AMI zones.",
             );
         }
         if changed {
@@ -2211,7 +2210,7 @@ impl MeshWorkspace {
         }
         ui.weak(
             "Each zone is a cylinder about its own axis, meshed with a smooth sliding (AMI) \
-             interface and turned at its own rate by constant/dynamicMeshDict, so a rotor and a \
+             interface. constant/dynamicMeshDict turns each zone at its own rate. A rotor and a \
              stator, or two zones turning in opposite directions, run transient. Use either \
              these or the steady MRF zone above.",
         );

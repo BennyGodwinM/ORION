@@ -537,9 +537,8 @@ pub fn study_geometry(case_dir: &Path) -> io::Result<StudyGeometry> {
             one_cell_axis: Some(*axis),
         }),
         _ => Err(invalid(
-            "the case is 2D (it has an empty or wedge patch) but its blockMeshDict blocks do \
-             not share exactly one direction that is one cell thick, so it cannot be refined \
-             in-plane"
+            "the case is 2D (it has an empty or wedge patch). But its blockMeshDict blocks do not \
+             share exactly one direction that is one cell thick, so it cannot be refined in-plane"
                 .to_string(),
         )),
     }
@@ -658,7 +657,7 @@ fn prepare_study_files(
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             format!(
-                "the background mesh is too coarse to refine by {} evenly: the cell counts \
+                "the background mesh is too coarse to refine by {} evenly. The cell counts \
                  ({cells}) give a ratio of {worst:.3} per direction, more than 5 % off. Choose \
                  the ratio 2.0, or give the background mesh's blocks more cells, then start \
                  the study again",

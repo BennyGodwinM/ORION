@@ -2510,9 +2510,11 @@ impl OrionApp {
         tracing::error!("snapshots could not be kept: {error}");
         self.project_banner = Some(ErrorBanner::new(
             format!(
-                "The change history was written, but a snapshot of the case could not be kept                  ({error}), so the newest change cannot be rolled back to or suppressed."
+                "The change history was written, but a snapshot of the case could not be kept \
+                    ({error}). The newest change cannot be rolled back to or suppressed."
             ),
-            "Check the project folder is writable and the disk is not full; later changes keep              their snapshots once it is.",
+            "Check the project folder is writable and the disk is not full; later changes keep \
+             their snapshots once it is.",
             "Dismiss",
         ));
     }
@@ -2642,8 +2644,8 @@ impl OrionApp {
                         }
                     ),
                     format!(
-                        "They are kept beside the project and added to the history as soon as it \
-                         can be written, or when the project is next opened.{unreadable_note}"
+                        "They are kept beside the project. They are added to the history as soon \
+                         as it can be written, or when the project is next opened.{unreadable_note}"
                     ),
                     "Dismiss",
                 ));
@@ -3118,8 +3120,8 @@ impl OrionApp {
                     self.marker_from_earlier_session = true;
                     ErrorBanner::new(
                         format!(
-                        "This project was saved while its change history could not be written, \
-                         and the edits the history is missing could not be added to it now ({e})."
+                        "This project was saved while its change history could not be written. The \
+                         edits the history is missing could not be added to it now ({e})."
                     ),
                         "Make the project folder writable and reopen the project; the list of \
                      missing edits is kept next to the project until then.",
@@ -4383,9 +4385,10 @@ const ABOUT_OPENFOAM_NOTICE: [&str; 4] = [
 
 /// GEO-02: the STEP reader (`orion-step.exe`) links OpenCASCADE; its licence lets a user relink
 /// that helper with a changed OpenCASCADE, which a separate executable makes possible.
-const ABOUT_OPENCASCADE_NOTICE: &str = "STEP files are read by orion-step, a separate program \
-     that uses Open CASCADE Technology 7.8.1, licensed under the GNU Lesser General Public \
-     License, version 2.1, with the Open CASCADE exception (LGPL-2.1).";
+const ABOUT_OPENCASCADE_NOTICE: &str =
+    "STEP files are read by orion-step, a separate program that \
+     uses Open CASCADE Technology 7.8.1. Open CASCADE Technology is licensed under the GNU Lesser \
+     General Public License, version 2.1, with the Open CASCADE exception (LGPL-2.1).";
 
 /// TOR-01-x9cOO3y: the single page heading shown in the central panel for a given workflow-bar
 /// tab — the window title (below) contains this same text, and exactly one `ui.heading` call
@@ -8157,7 +8160,9 @@ impl OrionApp {
             {
                 tracing::warn!("shortcuts.txt could not be written ({e})");
                 self.shortcuts.notice = Some(
-                    "The shortcuts apply now, but shortcuts.txt could not be written, so they                      will be lost when ORION closes. Check that the ORION app-data folder is                      writable, then Save again."
+                    "The shortcuts apply now, but shortcuts.txt could not be written, so they \
+                     will be lost when ORION closes. Check that the ORION app-data folder is \
+                     writable, then Save again."
                         .to_string(),
                 );
             }

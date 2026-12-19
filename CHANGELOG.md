@@ -10,6 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- UIX-14 (In progress): no sentence in the app's text has more than 25 words. A new scan
+  (`app/tests/sentence_length.rs`) reads every shipped string in every crate, plus the help files,
+  and lists each prose sentence over 25 words. It found 47; each was split into shorter sentences
+  with the same meaning. The scan skips dictionaries and code. It also skips the export-control
+  statements, which must be quoted exactly. Two messages also showed long runs of spaces in the
+  middle of a sentence (a missing line continuation); both are fixed. The technical writer's
+  review is still to do.
 - UIX-28 (Passing): the command palette now runs every menu-bar command. Added are File > New
   Project… (Ctrl+N, now in the File menu too), ORION Help, Minimize Window and Close Window. A test
   reads the real menu bar and checks that a search for each item's label shows its command in the
