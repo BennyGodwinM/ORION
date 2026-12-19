@@ -320,8 +320,7 @@ pub fn reflection_report(dir: &Path, spec: &PulseSpec) -> Result<ReflectionRepor
     let path = dir.join("postProcessing/probes/0/p");
     let text = std::fs::read_to_string(&path).map_err(|e| {
         format!(
-            "Could not read {} ({e}). Run rhoCentralFoam in the case first.",
-            path.display()
+            "Could not read postProcessing/probes/0/p ({e}). Run rhoCentralFoam in the case first."
         )
     })?;
     let history = post_processing::probes::parse_probes("p", &text)?;

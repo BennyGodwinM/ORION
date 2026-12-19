@@ -73,6 +73,7 @@ pub struct SidecarFrame {
 /// `geometry` block states no frame (`None`).
 pub fn read_sidecar_frame(path: &std::path::Path) -> Option<Result<SidecarFrame, String>> {
     use case_writer::design_point;
+    // path-ok: the file name only, used to find the sidecar beside it
     let stem = path.file_stem()?.to_string_lossy().into_owned();
     let name = design_point::sidecar_name(&stem);
     let text = std::fs::read_to_string(path.with_file_name(&name)).ok()?;

@@ -1363,12 +1363,12 @@ pub fn gas_properties(
             .and_then(|_| std::fs::write(&path, text));
         if let Err(e) = written {
             eprintln!(
-                "Error: could not write {}: {e}. Choose a folder you can write to.",
-                path.display()
+                "Error: could not write constant/thermophysicalProperties: {e}. Choose a folder \
+                 you can write to."
             );
             return EXIT_OPERATIONAL_FAILURE;
         }
-        eprintln!("wrote {}", path.display());
+        eprintln!("wrote constant/thermophysicalProperties");
     }
     EXIT_SUCCESS
 }

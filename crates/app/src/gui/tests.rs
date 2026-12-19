@@ -6064,8 +6064,24 @@ fn open_force_breakdown(
     app: &mut OrionApp,
     wanted: &[&str],
 ) -> egui::FullOutput {
-    let output = open_s05(ctx, app, &[FORCE_BREAKDOWN_TITLE]);
-    click_text_at(ctx, app, TALL_WINDOW, &output, FORCE_BREAKDOWN_TITLE);
+    let mut output = open_s05(ctx, app, &[FORCE_BREAKDOWN_TITLE]);
+    // Sections above the title can still change height after the screen settles (a result
+    // finishing on a background thread under a loaded test run), moving the title between
+    // the settled frame and the click; a click that opened nothing is tried again.
+    for _ in 0..3 {
+        click_text_at(ctx, app, TALL_WINDOW, &output, FORCE_BREAKDOWN_TITLE);
+        for n in 0..200 {
+            if n >= 20 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            let now = frame_at(ctx, app, TALL_WINDOW, vec![]);
+            let painted = texts(&now);
+            if wanted.iter().all(|w| painted.iter().any(|(p, _)| p == w)) {
+                return settled_with(ctx, app, TALL_WINDOW, wanted);
+            }
+        }
+        output = settled_with(ctx, app, TALL_WINDOW, &[FORCE_BREAKDOWN_TITLE]);
+    }
     settled_with(ctx, app, TALL_WINDOW, wanted)
 }
 

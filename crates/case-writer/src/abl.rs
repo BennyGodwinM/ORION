@@ -172,7 +172,8 @@ pub fn write_abl_case(dir: &Path, spec: &AblCaseSpec) -> Result<(), Vec<String>>
     if !(spec.length_m > 0.0 && spec.height_m > spec.abl.z_ref_m)
         || spec.cells_x < 2
         || spec.cells_z < 10
-        || spec.grading.is_nan() || spec.grading < 1.0
+        || spec.grading.is_nan()
+        || spec.grading < 1.0
         || spec.iterations == 0
     {
         problems.push(
