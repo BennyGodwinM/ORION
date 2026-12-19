@@ -258,10 +258,13 @@ pub fn physical_core_count() -> Result<u32, String> {
     count_processor_core_records(bytes)
 }
 
-/// Non-Windows builds (tests on other hosts) have no physical-core query.
+/// Non-Windows builds (development and CI hosts only; ORION ships on Windows) have no
+/// physical-core query, so they count the logical cores this process may use instead.
 #[cfg(not(windows))]
 pub fn physical_core_count() -> Result<u32, String> {
-    Err("physical core detection is only implemented on Windows".to_string())
+    std::thread::available_parallelism()
+        .map(|n| u32::try_from(n.get()).unwrap_or(u32::MAX))
+        .map_err(|e| format!("the number of cores could not be determined ({e})"))
 }
 
 /// Counts the `RelationProcessorCore` records in a `SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX`
@@ -401,18 +404,30 @@ pub fn windows_to_wsl_path(path: &std::path::Path) -> Result<String, WslPathErro
         && bytes[0].is_ascii_alphabetic()
         && bytes[1] == b':'
         && (bytes[2] == b'\\' || bytes[2] == b'/');
-    if !has_drive {
+    // ORION ships only on Windows. On a Linux development or CI machine the "WSL2 side" is the
+    // host itself, so an absolute Linux path already names the folder OpenFOAM sees: pass it
+    // through (still refusing shell metacharacters) so the run, session and GUI tests exercise
+    // the real code there instead of all failing on this one check.
+    let native = cfg!(not(windows)) && !has_drive && s.starts_with('/');
+    if !has_drive && !native {
         return Err(WslPathError::NotAbsoluteDrivePath(name));
     }
-    let drive = (bytes[0] as char).to_ascii_lowercase();
-    let mut out = format!("/mnt/{drive}");
-    for part in s[3..].split(['\\', '/']).filter(|part| !part.is_empty()) {
+    let skip = if native { 1 } else { 3 };
+    let mut out = if native {
+        String::new()
+    } else {
+        format!("/mnt/{}", (bytes[0] as char).to_ascii_lowercase())
+    };
+    for part in s[skip..].split(['\\', '/']).filter(|part| !part.is_empty()) {
         out.push('/');
         out.push_str(part);
     }
+    if out.is_empty() {
+        out.push('/');
+    }
     if contains_shell_metacharacters(&out) {
         // Name the folder that holds the unsafe character: it may be above the case folder.
-        let folder = s[3..]
+        let folder = s[skip..]
             .split(['\\', '/'])
             .find(|part| contains_shell_metacharacters(part))
             .map_or(name, str::to_string);
@@ -425,6 +440,10 @@ pub fn windows_to_wsl_path(path: &std::path::Path) -> Result<String, WslPathErro
 /// to find the Windows folder a `-case /mnt/c/...` argument names, exactly as WSL2's automount
 /// would. `None` for any path outside `/mnt/<single letter>`.
 pub fn wsl_to_windows_path(wsl_path: &str) -> Option<std::path::PathBuf> {
+    // Off Windows, `windows_to_wsl_path` passes absolute Linux paths through unchanged.
+    if cfg!(not(windows)) && wsl_path.starts_with('/') && std::path::Path::new(wsl_path).exists() {
+        return Some(std::path::PathBuf::from(wsl_path));
+    }
     let rest = wsl_path.strip_prefix("/mnt/")?;
     let mut parts = rest.split('/');
     let drive = parts.next()?;

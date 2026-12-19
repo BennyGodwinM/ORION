@@ -3397,6 +3397,7 @@ mod tests {
     /// Item 10 (security baseline / WSL2 paths): the solver gets the case's `/mnt/<drive>/...`
     /// WSL2 path as its own `-case` argument — never the raw Windows path.
     #[test]
+    #[cfg_attr(not(windows), ignore = "uses Windows paths")]
     fn test_start_passes_the_wsl_path_of_the_case() {
         let dir = unique_dir("wsl-path");
         std::fs::create_dir_all(&dir).unwrap();

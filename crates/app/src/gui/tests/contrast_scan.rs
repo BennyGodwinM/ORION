@@ -572,7 +572,7 @@ fn test_uix_24_scan_finds_a_faint_border() {
                     let w = &mut ui.visuals_mut().widgets.inactive;
                     w.weak_bg_fill = panel_colour;
                     w.bg_fill = panel_colour;
-                    w.bg_stroke = egui::Stroke::new(1.0, stroke);
+                    w.bg_stroke = egui::Stroke::new(1.0_f32, stroke);
                     rect = ui.button("A button").rect;
                 });
         });

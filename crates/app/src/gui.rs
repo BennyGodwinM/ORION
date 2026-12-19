@@ -93,6 +93,7 @@ struct NativeMenu {
     export_case_id: muda::MenuId,
     run_id: muda::MenuId,
     stop_id: muda::MenuId,
+    #[cfg_attr(not(windows), allow(dead_code))] // Read only by the Windows menu wiring.
     quit_id: muda::MenuId,
     /// Issue #53: View > Reset Layout.
     reset_layout_id: muda::MenuId,
@@ -215,6 +216,7 @@ pub(crate) fn lock_native_menus() -> Option<NativeMenuLock> {
 /// sends — so it takes the same clean exit (eframe's `save()`, then `on_exit()`), needs no
 /// frame to run, and works even while the window is minimized, when eframe skips repaints.
 /// Every other item is queued for `ui_frame` and the UI is woken to handle it.
+#[cfg_attr(not(windows), allow(dead_code))] // Read only by the Windows menu wiring.
 struct MenuRouter {
     quit_id: muda::MenuId,
     events: std::sync::mpsc::Sender<muda::MenuEvent>,
@@ -222,6 +224,7 @@ struct MenuRouter {
     close_window: Box<dyn Fn() + Send + Sync>,
 }
 
+#[cfg_attr(not(windows), allow(dead_code))] // Read only by the Windows menu wiring.
 impl MenuRouter {
     fn route(&self, event: muda::MenuEvent) {
         if event.id == self.quit_id {
@@ -860,6 +863,7 @@ struct OrionApp {
     /// Issue #50: native-menu clicks `MenuRouter` queued for `ui_frame`, and the sending end
     /// the router is given once the menu is attached to the real window.
     menu_events: std::sync::mpsc::Receiver<muda::MenuEvent>,
+    #[cfg_attr(not(windows), allow(dead_code))] // Read only by the Windows menu wiring.
     menu_event_sender: std::sync::mpsc::Sender<muda::MenuEvent>,
     /// The title last sent to the window — a title command is sent only when it changes, so an
     /// idle window does not repaint every frame.
@@ -1754,6 +1758,7 @@ impl OrionApp {
 
     /// The router for this app's native menu: queues clicks for `ui_frame` and wakes `ctx`;
     /// Quit runs `close_window`.
+    #[cfg_attr(not(windows), allow(dead_code))] // Read only by the Windows menu wiring.
     fn menu_router(
         &self,
         ctx: &egui::Context,

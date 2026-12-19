@@ -1588,6 +1588,7 @@ mod tests {
 
     /// Issue #151: case-relative names never carry an absolute path.
     #[test]
+    #[cfg_attr(not(windows), ignore = "uses Windows paths")]
     fn test_issue_151_case_relative_names() {
         let p = Path::new(r"C:\Users\someone\proj\case\constant\polyMesh\sets\skewFaces");
         assert_eq!(case_relative(p), "constant/polyMesh/sets/skewFaces");
@@ -1616,6 +1617,7 @@ mod tests {
     /// meshes, processor folders and `0.orig` — and only a path outside any case is the bare
     /// file name.
     #[test]
+    #[cfg_attr(not(windows), ignore = "uses Windows paths")]
     fn test_issue_151_case_relative_keeps_regions_processors_and_orig() {
         for (case, expected) in [
             (

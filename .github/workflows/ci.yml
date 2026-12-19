@@ -7,7 +7,9 @@ name: CI
 # - Draft PRs don't run; marking a PR ready runs it.
 # - A newer push to the same PR cancels the older run.
 # - The cargo build is cached between runs.
+# - It can also be run by hand on any branch (Actions > CI > Run workflow).
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths-ignore:

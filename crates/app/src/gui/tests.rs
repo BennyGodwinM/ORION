@@ -3892,7 +3892,9 @@ fn test_tor_04_5xawmfi_run_history_lists_headless_and_interactive_runs_and_opens
     frame(&ctx, &mut app, vec![]);
     headless_sweep_into_project(&dir, name, 2);
 
-    // When the user opens the Run History table on S-04.
+    // When the user opens the Run History table on S-04 (a tall window: the table sits below
+    // the residual, force-coefficient and continuity plots, past a 1080p fold).
+    WINDOW_SIZE.with(|s| s.set(TALL_WINDOW));
     app.active_tab = 3;
     let records = saved_runs(&dir, name).records;
     assert_eq!(records.len(), 3);
@@ -3953,6 +3955,7 @@ fn test_tor_04_5xawmfi_run_history_lists_headless_and_interactive_runs_and_opens
         );
     }
     assert_eq!(opened.lock().unwrap().len(), 3);
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -10506,6 +10509,10 @@ fn test_issue_57_undo_keeps_resume_start_from() {
 /// with the reason, every Case Setup file is put back exactly as it was (all-or-nothing), And
 /// Run stays locked.
 #[test]
+#[cfg_attr(
+    not(windows),
+    ignore = "a read-only file stays writable for root, as in Linux CI containers"
+)]
 fn test_issue_57_failed_rewrite_puts_every_file_back() {
     let (dir, case_dir, mut app, ctx, _) = s02_app("issue57-rollback", 1);
     mesh_then_solve(&ctx, &mut app, &case_dir, same_mesh_again());
