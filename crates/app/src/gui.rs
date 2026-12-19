@@ -4279,7 +4279,10 @@ impl OrionApp {
 /// as a pure function so the filter configuration is testable without opening a real dialog
 /// (which would block waiting on a human).
 fn geometry_import_filter() -> (&'static str, &'static [&'static str]) {
-    ("Geometry", &["stl", "step", "stp"])
+    (
+        "Geometry",
+        &["stl", "step", "stp", "igs", "iges", "obj", "ply"],
+    )
 }
 
 /// Desktop conventions: the native "Open Project…" dialog's filter.
