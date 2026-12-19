@@ -10,6 +10,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- GEO-02: STEP import (AP203, AP214, AP242) through OpenCASCADE 7.8.1. The Geometry Workspace
+  reads `.step`/`.stp` files with a user-set "STEP tolerance" (default 0.1 mm), converts the
+  file's own length unit to the project's, and reports the schema, CAD face count, solids and the
+  largest measured deviation from the CAD surfaces. OpenCASCADE runs in a separate helper,
+  `orion-step.exe` (crate `step-import`, `--features occt`), so a crash on a bad file cannot take
+  the GUI down, Cancel kills it at once, and the CAD kernel stays out of the GUI's start path. The
+  About window carries the OpenCASCADE LGPL-2.1 notice. The unsupported-format message names STEP
+  again (TOR-01-UcNx2Rb supersedes TOR-01-fYqRRO5); new TOR-01-Hq4vS8e. CI builds and tests the
+  helper only when started by hand (workflow_dispatch), because OpenCASCADE takes long to compile.
 - PST-08 (Passing): real flat-plate check of the Force Breakdown totals. Opt-in
   `case-writer --test real_pst_08_flat_plate_totals` solves plane Couette flow over a flat plate
   with OpenFOAM v2406 `simpleFoam`, with the `<patch>_forces` objects ORION's Solve step writes

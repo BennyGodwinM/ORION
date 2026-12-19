@@ -25,7 +25,7 @@ pub const RECOVER_PROMPT_PAINTED: &str = "Recover Project? prompt painted";
 pub const RECOVER_DIALOG_BODY: &str = "An unclean shutdown was detected. Recovering restores the \
                                        project to its state just before the crash.";
 
-/// Label of the action button on import errors (TOR-01-fYqRRO5).
+/// Label of the action button on import errors (TOR-01-UcNx2Rb).
 pub const RETRY_LABEL: &str = "Retry";
 
 /// Above this many triangles the preview draws sampled centroids instead of every edge, so a
@@ -47,11 +47,102 @@ fn read_head(path: &std::path::Path) -> Option<Vec<u8>> {
 
 pub struct ImportOutcome {
     pub file_name: Option<String>,
-    pub result: Result<(TriangleMesh, usize), StlError>,
+    pub result: Result<(TriangleMesh, usize), ImportFailure>,
+    /// GEO-02: what the STEP reader reported, for a STEP import.
+    pub step: Option<StepImportSummary>,
     /// GEO-04: the unit the file's header declares, if any.
     pub declared_unit: Option<Units>,
     /// GEO-06: non-manifold edges and self-intersecting triangle pairs found on import.
     pub defects: Option<GeometryDefects>,
+}
+
+/// Why a background import failed.
+#[derive(Debug)]
+pub enum ImportFailure {
+    Stl(StlError),
+    /// GEO-02: the STEP reader could not read or tessellate the file.
+    Step(step_import::StepImportError),
+}
+
+/// GEO-02: what a STEP import found: the schema and face count from the file, and the
+/// tessellation the CAD kernel made at the user's tolerance.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StepImportSummary {
+    pub schema: Option<step_import::StepSchema>,
+    /// `ADVANCED_FACE` entities in the file (each face definition once).
+    pub file_face_entities: usize,
+    pub report: step_import::StepReport,
+}
+
+impl StepImportSummary {
+    /// The line the Geometry panel shows after a STEP import.
+    pub fn text(&self) -> String {
+        let schema = self
+            .schema
+            .as_ref()
+            .map(|s| format!("STEP {s}"))
+            .unwrap_or_else(|| "STEP".to_string());
+        let r = &self.report;
+        let mut text = format!(
+            "{schema} · {} CAD faces · {} · tessellated at {} mm: largest deviation {:.4} mm ({})",
+            format_count(r.faces as usize),
+            count_of(r.solids as usize, "solid", "solids"),
+            r.tolerance_mm,
+            r.max_deviation_mm,
+            if r.within_tolerance() {
+                "within tolerance"
+            } else {
+                "ABOVE tolerance: import again with a smaller tolerance"
+            }
+        );
+        if r.untessellated_faces > 0 {
+            text.push_str(&format!(
+                " · {} could not be tessellated and are missing",
+                count_of(r.untessellated_faces as usize, "face", "faces")
+            ));
+        }
+        text
+    }
+}
+
+/// GEO-02: reads a STEP file through the `orion-step` helper (OpenCASCADE in its own process)
+/// and parses the surface it writes. Runs on the import thread.
+fn import_step(
+    path: &std::path::Path,
+    tolerance_mm: f64,
+    cancelled: &AtomicBool,
+) -> Result<(TriangleMesh, StepImportSummary), ImportFailure> {
+    use step_import::StepImportError as E;
+    let header = step_import::read_header(path).map_err(ImportFailure::Step)?;
+    let helper = step_import::helper_path().ok_or(ImportFailure::Step(E::HelperMissing))?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default();
+    let surface =
+        std::env::temp_dir().join(format!("orion-step-{}-{stamp}.stl", std::process::id()));
+    let request = step_import::Request {
+        input: path,
+        output_stl: &surface,
+        tolerance_mm,
+        angle_deg: step_import::DEFAULT_ANGLE_DEG,
+    };
+    let result = step_import::run(&helper, &request, cancelled)
+        .map_err(ImportFailure::Step)
+        .and_then(|report| {
+            let mesh =
+                geometry::stl::parse_cancelable(&surface, cancelled).map_err(ImportFailure::Stl)?;
+            Ok((
+                mesh,
+                StepImportSummary {
+                    schema: header.schema,
+                    file_face_entities: header.advanced_faces,
+                    report,
+                },
+            ))
+        });
+    let _ = std::fs::remove_file(&surface);
+    result
 }
 
 /// GEO-17: what the Repair confirmation says. A repair is one change in the project, so Edit >
@@ -295,6 +386,10 @@ pub struct GeometryWorkspace {
     pub import_unit: Option<Units>,
     /// GEO-04: how the last import's unit was converted, if it was.
     pub import_note: Option<String>,
+    /// GEO-02: the linear tolerance (millimetres) STEP surfaces are tessellated at.
+    pub step_tolerance_mm: f64,
+    /// GEO-02: what the last STEP import reported (`None` after an STL import).
+    pub step_summary: Option<StepImportSummary>,
     /// GEO-04: the last import's wrong-unit warning (an implausible part size).
     pub size_warning: Option<String>,
     /// The folder the "New Project" dialog creates project files in (the user's Documents
@@ -435,6 +530,8 @@ impl Default for GeometryWorkspace {
             new_project_units: Units::Millimeters,
             import_unit: None,
             import_note: None,
+            step_tolerance_mm: step_import::DEFAULT_TOLERANCE_MM,
+            step_summary: None,
             size_warning: None,
             project_dir: Self::default_project_dir(),
             project_just_created: false,
@@ -590,23 +687,22 @@ impl GeometryWorkspace {
         self.project.as_ref().map(|p| p.units)
     }
 
-    /// TOR-01-fYqRRO5: the error shown for a file whose extension the importer cannot read.
-    /// The dialog filter (TOR-01-3pa5mhK) still offers STEP so a user can pick one, but the
-    /// message must not suggest it as a working alternative — STEP parsing isn't implemented
-    /// until Phase 8a, so naming it here would just re-mislead the user into trying it again.
+    /// TOR-01-UcNx2Rb (supersedes TOR-01-fYqRRO5): the error shown for a file whose extension
+    /// the importer cannot read. STEP is read since GEO-02, so the fix names both formats.
     pub fn unsupported_format_error() -> ErrorBanner {
         ErrorBanner::new(
             "Could not import this file: unsupported format.",
-            "Choose an STL file.",
+            "Choose an STL or STEP file.",
             RETRY_LABEL,
         )
     }
 
     /// TOR-01-YJ2wc3w / TOR-01-1Dpr8YH: starts importing `path` on a background thread and
     /// enters the Loading state, so the UI keeps drawing (spinner, Cancel) while a large STL is
-    /// parsed and checked. An unsupported extension fails immediately (TOR-01-fYqRRO5).
+    /// parsed and checked. An unsupported extension fails immediately (TOR-01-UcNx2Rb).
     pub fn begin_import(&mut self, path: &std::path::Path) {
-        if !geometry::stl::is_supported_extension(path) {
+        let is_step = step_import::is_step_extension(path);
+        if !is_step && !geometry::stl::is_supported_extension(path) {
             self.error = Some(Self::unsupported_format_error());
             self.state = ScreenState::Error;
             return;
@@ -615,9 +711,19 @@ impl GeometryWorkspace {
         let path = path.to_path_buf();
         self.import_cancelled.store(false, Ordering::Relaxed);
         let cancelled = Arc::clone(&self.import_cancelled);
+        let step_tolerance_mm = self.step_tolerance_mm;
         std::thread::spawn(move || {
             let mut defects = None;
-            let result = geometry::stl::parse_cancelable(&path, &cancelled).map(|mesh| {
+            let mut step = None;
+            let parsed = if is_step {
+                import_step(&path, step_tolerance_mm, &cancelled).map(|(mesh, summary)| {
+                    step = Some(summary);
+                    mesh
+                })
+            } else {
+                geometry::stl::parse_cancelable(&path, &cancelled).map_err(ImportFailure::Stl)
+            };
+            let result = parsed.map(|mesh| {
                 let report = geometry::watertight::watertight_report(&mesh);
                 defects = Some(GeometryDefects {
                     non_manifold_edges: report.non_manifold_edges,
@@ -626,13 +732,19 @@ impl GeometryWorkspace {
                 (mesh, report.open_edge_loops)
             });
             let file_name = path.file_name().map(|n| n.to_string_lossy().into_owned());
-            let declared_unit = read_head(&path)
-                .as_deref()
-                .and_then(crate::screens::import_units::declared_unit);
+            // GEO-02: the STEP reader converts the file's own unit and writes millimetres.
+            let declared_unit = if is_step {
+                Some(Units::Millimeters)
+            } else {
+                read_head(&path)
+                    .as_deref()
+                    .and_then(crate::screens::import_units::declared_unit)
+            };
             // The receiver is gone if the user cancelled; nothing to report then.
             let _ = tx.send(ImportOutcome {
                 file_name,
                 result,
+                step,
                 declared_unit,
                 defects,
             });
@@ -704,7 +816,18 @@ impl GeometryWorkspace {
                     format_count(mesh.triangles.len()),
                     open_edge_loops_text(loops)
                 );
-                self.apply_import_unit(&mut mesh, outcome.declared_unit);
+                // GEO-02: a STEP file states its unit and the reader has applied it, so the
+                // "File unit" choice (meant for unitless STL) does not apply.
+                let chosen = if outcome.step.is_some() {
+                    None
+                } else {
+                    self.import_unit
+                };
+                if let Some(step) = &outcome.step {
+                    tracing::info!("geometry: {}", step.text());
+                }
+                self.step_summary = outcome.step;
+                self.apply_import_unit(&mut mesh, chosen, outcome.declared_unit);
                 self.watertight_loop_count = loops;
                 self.geometry_defects = outcome.defects;
                 self.imported_mesh = Some(mesh);
@@ -719,7 +842,23 @@ impl GeometryWorkspace {
                 self.error = None;
                 self.state = ScreenState::Populated;
             }
-            Err(e) => {
+            Err(ImportFailure::Step(step_import::StepImportError::Cancelled)) => {
+                self.state = ScreenState::Empty;
+            }
+            Err(ImportFailure::Step(e)) => {
+                tracing::error!("geometry: STEP import failed: {e}");
+                let mut problem = e.to_string();
+                if let Some(first) = problem.get_mut(0..1) {
+                    first.make_ascii_lowercase();
+                }
+                self.error = Some(ErrorBanner::new(
+                    format!("Could not import this STEP file: {problem}."),
+                    e.next_action(),
+                    RETRY_LABEL,
+                ));
+                self.state = ScreenState::Error;
+            }
+            Err(ImportFailure::Stl(e)) => {
                 tracing::error!("geometry: import failed: the STL data is unreadable ({e})");
                 self.error = Some(ErrorBanner::new(
                     format!("Could not import this file: the STL data is unreadable ({e})."),
@@ -734,10 +873,15 @@ impl GeometryWorkspace {
     /// GEO-04: brings a just-imported mesh into the project unit and checks its size. The
     /// file's unit is the one picked under "File unit", else the one the file declares, else the
     /// project's.
-    fn apply_import_unit(&mut self, mesh: &mut TriangleMesh, declared: Option<Units>) {
+    fn apply_import_unit(
+        &mut self,
+        mesh: &mut TriangleMesh,
+        chosen: Option<Units>,
+        declared: Option<Units>,
+    ) {
         use crate::screens::import_units;
         let project = self.length_units();
-        let (file_unit, how) = match (self.import_unit, declared) {
+        let (file_unit, how) = match (chosen, declared) {
             (Some(u), _) => (Some(u), "as chosen"),
             (None, Some(u)) => (Some(u), "as the file declares"),
             (None, None) => (project, ""),
@@ -760,6 +904,27 @@ impl GeometryWorkspace {
         if let Some(w) = &self.size_warning {
             tracing::warn!("geometry: {w}");
         }
+    }
+
+    /// GEO-02: the tessellation tolerance for the next STEP import, in millimetres. A drag value
+    /// clamped to what the reader accepts, so it can never hold an invalid number.
+    pub fn render_step_tolerance(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            let label = ui.label("STEP tolerance");
+            ui.add(
+                egui::DragValue::new(&mut self.step_tolerance_mm)
+                    .range(step_import::MIN_TOLERANCE_MM..=100.0)
+                    .speed(0.01)
+                    .max_decimals(4)
+                    .suffix(" mm"),
+            )
+            .on_hover_text(
+                "How far the triangles of an imported STEP surface may stray from the CAD \
+                 surface. Smaller is more accurate but makes more triangles. 0.1 mm suits most \
+                 parts.",
+            )
+            .labelled_by(label.id);
+        });
     }
 
     /// GEO-04: the "File unit" choice for the next import.
@@ -1434,7 +1599,7 @@ impl GeometryWorkspace {
         let label = ui.label(Self::empty_state_text());
         let button = ui
             .button(Self::empty_state_button_label())
-            .on_hover_text("Choose an STL file to import as the geometry of this project");
+            .on_hover_text("Choose an STL or STEP file to import as the geometry of this project");
         (label, button)
     }
 
@@ -1830,10 +1995,20 @@ impl GeometryWorkspace {
         if let Some(note) = &self.import_note {
             ui.label(note);
         }
+        // GEO-02: the STEP reader's face count and measured deviation.
+        if let Some(step) = &self.step_summary {
+            let text = step.text();
+            if step.report.within_tolerance() {
+                ui.label(text);
+            } else {
+                ui.colored_label(ui.visuals().warn_fg_color, text);
+            }
+        }
         if let Some(warning) = self.size_warning.clone() {
             ui.colored_label(ui.visuals().warn_fg_color, warning);
             // The unit for importing the file again.
             self.render_import_unit(ui);
+            self.render_step_tolerance(ui);
         }
         if let Some(report) = &self.repair_report {
             ui.label(format!(
@@ -2576,7 +2751,7 @@ endsolid cube
         let _ = std::fs::remove_file(&path);
     }
 
-    /// TOR-01-fYqRRO5: importing an unsupported extension shows the named error and does not
+    /// TOR-01-UcNx2Rb (was TOR-01-fYqRRO5): importing an unsupported extension shows the named error and does not
     /// populate a mesh.
     #[test]
     fn test_import_from_path_rejects_unsupported_extension() {
@@ -2590,7 +2765,7 @@ endsolid cube
         let banner = screen.error.expect("error banner should be set");
         assert_eq!(
             banner.display_text(),
-            "Could not import this file: unsupported format. Choose an STL file."
+            "Could not import this file: unsupported format. Choose an STL or STEP file."
         );
         assert_eq!(banner.action_label, RETRY_LABEL);
 
