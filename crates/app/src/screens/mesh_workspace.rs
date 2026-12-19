@@ -1428,6 +1428,17 @@ impl MeshWorkspace {
         self.topology().ok()
     }
 
+    /// MSH-41: the mesh's geometric directions (`quality_stats::geometric_directions`), all
+    /// three when the mesh or its boundary file cannot be read.
+    pub fn geometric_directions(&mut self) -> [bool; 3] {
+        let Ok(topology) = self.topology() else {
+            return [true; 3];
+        };
+        meshing::patch_faces::read_boundary(&self.case_dir)
+            .map(|b| meshing::quality_stats::geometric_directions(&topology, &b))
+            .unwrap_or([true; 3])
+    }
+
     /// UIX-36: shows the first set (in "Cell set" order) holding `cell`, picked in the view.
     /// Returns the set's name, or a sentence saying no set holds the cell.
     pub fn pick_cell_set(&mut self, cell: usize) -> Result<String, String> {

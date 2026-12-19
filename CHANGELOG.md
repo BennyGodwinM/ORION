@@ -10,6 +10,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MSH-41 (Passing): the mesh statistics now equal OpenFOAM's own per-cell values. On real v2406
+  meshes they disagreed with `checkMesh -writeFields`: non-orthogonality counted boundary faces
+  (checkMesh counts internal faces only; 61.6 vs 60.3 degrees), skewness used another formula
+  (P95 0.947 vs 0.548) and aspect ratio used the area sum only (P50 1.07 vs 1.68). `quality_stats`
+  now follows `polyMeshTools::faceOrthogonality`, `primitiveMeshTools::faceSkewness` /
+  `boundaryFaceSkewness` and `cellClosedness` (component aspect ratio, 2D meshes leave their
+  `empty` direction out: `geometric_directions`, `analyse_in`, `analyse_case`; `BoundaryPatch` now
+  carries `patch_type`). Opt-in `real_mesh_statistics`: a skewed curved 3D block, the 2D pitzDaily
+  mesh and the snappyHexMesh motorBike mesh (354,100 cells) give every percentile within 0.0005
+  percent of checkMesh's fields (limit 0.1 percent) and histograms that add up to the cell count.
+- MSH-31 / MSH-33 (Passing): opt-in `real_mesh_report` on real v2406: a skewed mesh, a distorted
+  mesh failing 6 checks and a good mesh. ORION's failed rows equal checkMesh's own failures (with
+  ORION's two documented differences: the 4 advisory `-allGeometry` checks never fail and severe
+  non-orthogonality above 70 degrees does), the good mesh has none, and the highlighted cells of
+  every failed check equal the cell set `topoSet` (`faceToCell any`) makes from checkMesh's set.
 - ADV-03 (Passing, command line only): gas viscosity and conductivity laws for compressible cases.
   `case_writer::gas_properties::GasModel` holds constant, Sutherland or polynomial viscosity with
   temperature-dependent conductivity (Eucken for Sutherland, a polynomial otherwise) and writes the

@@ -4999,7 +4999,8 @@ impl OrionApp {
                     .mesh
                     .pick_topology()
                     .ok_or_else(|| "no mesh is loaded".to_string());
-                self.mesh_statistics.start(topology);
+                let directions = self.mesh.geometric_directions();
+                self.mesh_statistics.start_in(topology, directions);
             }
             if !outlines.is_empty() {
                 let names: Vec<&str> = outlines.iter().map(|(n, _)| n.as_str()).collect();
