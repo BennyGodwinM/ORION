@@ -10,6 +10,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- PST-12 (Passing): `test_pst_12_1_a_100_frame_animation_has_every_frame_in_time_order` exports
+  the time animation of a case with 100 stored times named 10 to 1000 (2, 3 and 4 digits, so
+  text order is not time order) and checks 100 PNG frames, none missing, with `frames.csv` rows
+  in frame and time order.
 - PST-03 (Passing): every view tool now has an opt-in check against an independent VTK
   calculation on the real v2406 pitzDaily result. New `post-processing --test real_iso_surface`
   (iso-surface areas at 5 levels vs `vtkContourFilter`: largest difference 0.022 percent) and
