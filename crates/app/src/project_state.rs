@@ -594,6 +594,7 @@ pub(crate) mod tests {
                 domain: DomainBox {
                     upstream_chords: 10.0,
                     downstream_chords: 20.0,
+                    ..Default::default()
                 },
                 refinement_boxes: vec![RefinementBox {
                     center: [0.5, 0.5, 0.0],

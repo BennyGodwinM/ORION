@@ -5644,6 +5644,7 @@ fn test_tor_04_pazj5rl_case_setup_solve_writes_force_coeffs_from_wizard_inputs()
         &geometry::domain::DomainBox {
             upstream_chords: 2.0,
             downstream_chords: 4.0,
+            ..Default::default()
         },
         &[],
         &geometry::patch::PatchSet::default(),
@@ -8811,6 +8812,7 @@ fn test_tor_05_v23a6l9_tor_03_pgmejav_tor_05_omemqqu_real_forces_on_both_version
         app.geometry.domain = geometry::domain::DomainBox {
             upstream_chords: 1.0,
             downstream_chords: 2.0,
+            ..Default::default()
         };
         app.geometry.material_point = [-0.5, 0.05, 0.1];
         app.mesh.case_dir = case_dir.clone();
@@ -9890,6 +9892,7 @@ fn test_issue_83_s01_refinement_box_is_shown_with_its_bounds_and_editable() {
     app.geometry.domain = geometry::domain::DomainBox {
         upstream_chords: 10.0,
         downstream_chords: 20.0,
+        ..Default::default()
     };
     app.active_tab = 0;
     WINDOW_SIZE.with(|s| s.set(TALL_WINDOW));
@@ -9945,6 +9948,7 @@ fn test_issue_83_s01_invalid_box_and_domain_values_are_named_not_clamped() {
     app.geometry.domain = geometry::domain::DomainBox {
         upstream_chords: 10.0,
         downstream_chords: 20.0,
+        ..Default::default()
     };
     app.geometry.add_refinement_box();
     let good = app.geometry.refinement_boxes[0];
@@ -11810,6 +11814,7 @@ fn test_issue_83_mesh_refused_for_invalid_s01_box_or_chord_names_the_field_and_f
         app.geometry.domain = geometry::domain::DomainBox {
             upstream_chords: 10.0,
             downstream_chords: 20.0,
+            ..Default::default()
         };
         app.geometry.add_refinement_box();
         // The chord case also puts the material point outside the (inverted) domain: the
@@ -12137,6 +12142,7 @@ fn test_issue_125_cannot_mesh_banner_clears_once_the_s01_field_is_valid() {
     app.geometry.domain = geometry::domain::DomainBox {
         upstream_chords: -1.0,
         downstream_chords: -1.0,
+        ..Default::default()
     };
     click_mesh_button(&ctx, &mut app);
     assert_eq!(app.mesh.state, MeshState::Error);
@@ -12195,6 +12201,7 @@ fn test_issue_125_box_sizing_note_explains_a_zero_upstream_box() {
     app.geometry.domain = geometry::domain::DomainBox {
         upstream_chords: 10.0,
         downstream_chords: 20.0,
+        ..Default::default()
     };
     let plain = GeometryWorkspace::refinement_box_sizing_note(&app.geometry.domain);
     assert!(!plain.contains("Upstream at 0"), "{plain}");
@@ -17189,6 +17196,7 @@ fn test_destructive_solve_asks_before_overwriting_hand_edited_case_files() {
         &geometry::domain::DomainBox {
             upstream_chords: 2.0,
             downstream_chords: 4.0,
+            ..Default::default()
         },
         &[],
         &geometry::patch::PatchSet::default(),
@@ -19944,6 +19952,7 @@ fn study_run_app(label: &str) -> (PathBuf, OrionApp, egui::Context) {
         &geometry::domain::DomainBox {
             upstream_chords: 2.0,
             downstream_chords: 4.0,
+            ..Default::default()
         },
         &[],
         &geometry::patch::PatchSet::default(),
