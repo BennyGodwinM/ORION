@@ -18,6 +18,7 @@ pub mod passive_scalar;
 pub mod physics;
 pub mod pipe;
 pub mod pipe_bend;
+pub mod porous;
 pub mod preflight;
 pub mod units;
 pub mod venturi;

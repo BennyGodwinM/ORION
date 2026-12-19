@@ -158,6 +158,26 @@ fn main() {
             logging::init();
             std::process::exit(cli::pulse_case(&case, &outlet, relaxation_length, report));
         }
+        Some(Command::PorousCase {
+            case,
+            darcy,
+            forchheimer,
+            zone_length,
+            screen_k,
+            velocity,
+            report,
+        }) => {
+            logging::init();
+            std::process::exit(cli::porous_case(
+                &case,
+                darcy,
+                forchheimer,
+                zone_length,
+                screen_k,
+                velocity,
+                report,
+            ));
+        }
         Some(Command::VenturiCase {
             case,
             inlet_diameter,

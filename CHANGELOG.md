@@ -10,6 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-30 (Passing, command line only): porous media and screens as Darcy-Forchheimer
+  `explicitPorositySource` fvOptions (`case_writer::porous`; a screen is a thin zone with
+  `f = K / t`), `orion porous-case [--darcy --forchheimer --zone-length --screen-k --velocity
+  --report]`. Real v2406 `simpleFoam` channel: a porous zone is 0.39 percent and a 3-cell screen
+  2.3 percent below the analytic drop (limit 5); a 1-cell zone is 36 percent low, so zones under 3
+  cells are refused. `docs/porous-media.md`.
 - UIX-03 (In progress): Case Setup offers a solver family only when the Physics answers call for
   it. Before, the "Solver family" selector always offered steady incompressible RANS, so answering
   Compressible or Transient still led to the incompressible steady controls. Now other answers show
