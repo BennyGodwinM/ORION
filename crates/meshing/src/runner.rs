@@ -141,6 +141,11 @@ pub fn clear_previous_mesh(case_dir: &Path) -> std::io::Result<()> {
             }
         }
     }
+    // MSH-35: an earlier mesh's ParaView file would no longer match the mesh.
+    let vtk = case_dir.join(crate::vtk_mesh::VTK_FOLDER);
+    if vtk.is_dir() {
+        std::fs::remove_dir_all(&vtk)?;
+    }
     Ok(())
 }
 
@@ -171,6 +176,9 @@ pub enum MeshStage {
     /// MSH-05: converts an imported Fluent mesh (`constant/imported.msh`) to OpenFOAM's.
     FluentMeshToFoam,
     CheckMesh,
+    /// MSH-35: writes the checked mesh as VTK (`VTK/<case>_0/internal.vtu` and the boundary)
+    /// for ParaView, polyhedral cells kept whole, so it has the mesh's cell count.
+    FoamToVtk,
 }
 
 impl MeshStage {
@@ -187,6 +195,7 @@ impl MeshStage {
             MeshStage::GmshToFoam => "gmshToFoam",
             MeshStage::FluentMeshToFoam => "fluentMeshToFoam",
             MeshStage::CheckMesh => "checkMesh",
+            MeshStage::FoamToVtk => "foamToVTK",
         }
     }
 }
@@ -444,6 +453,8 @@ pub struct MeshRunOptions {
     /// `system/createBafflesDict`, which the caller has written: `ami::write_files`) to make
     /// the rotating zones' AMI patches.
     pub create_baffles: bool,
+    /// MSH-35: run `foamToVTK` on the checked mesh, after `checkMesh`.
+    pub export_vtk: bool,
 }
 
 /// `run_mesh_sequence_with_kill` with optional stages (MSH-04: `polyDualMesh`).
@@ -764,6 +775,10 @@ fn run_sequence(
         stages.insert(stages.len() - 1, MeshStage::CreateBaffles);
         stages.insert(stages.len() - 1, MeshStage::SplitBaffles);
     }
+    // MSH-35: the checked mesh is written for ParaView last.
+    if options.export_vtk && !check_only {
+        stages.push(MeshStage::FoamToVtk);
+    }
 
     for stage in stages {
         on_stage(stage);
@@ -859,6 +874,18 @@ fn run_sequence(
                 stage.program(),
                 &[
                     format!("{case_dir_arg}/constant/{IMPORTED_MESH_FILE}"),
+                    "-case".to_string(),
+                    case_dir_arg.clone(),
+                ],
+            ),
+            // MSH-35: the mesh alone (`-time constant`, no fields), polyhedra kept whole.
+            MeshStage::FoamToVtk => backend.start(
+                distribution,
+                "foamToVTK",
+                &[
+                    "-time".to_string(),
+                    "constant".to_string(),
+                    "-no-fields".to_string(),
                     "-case".to_string(),
                     case_dir_arg.clone(),
                 ],

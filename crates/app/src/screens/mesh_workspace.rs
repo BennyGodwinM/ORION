@@ -24,6 +24,37 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 use wsl2_bridge::{Backend, OpenFoamInstallation};
 
+/// MSH-35: the Mesh Workspace switch that writes the checked mesh for ParaView.
+pub const EXPORT_VTK_LABEL: &str = "Write the mesh for ParaView (foamToVTK)";
+
+/// MSH-35: what the report says about the ParaView file of the last run: where it is (relative
+/// to the case) and whether its cell count, read back from the file, is the mesh's.
+pub fn vtk_export_text(case_dir: &std::path::Path, mesh_cells: Option<usize>) -> Option<String> {
+    let files = meshing::vtk_mesh::find_files(case_dir)?;
+    let shown = files
+        .multiblock
+        .strip_prefix(case_dir)
+        .unwrap_or(&files.multiblock)
+        .to_string_lossy()
+        .replace('\\', "/");
+    Some(
+        match (
+            meshing::vtk_mesh::vtu_cell_count(&files.internal),
+            mesh_cells,
+        ) {
+            (Ok(n), Some(mesh)) if n as usize == mesh => {
+                format!("ParaView file: {shown} ({n} cells, the same as the mesh)")
+            }
+            (Ok(n), Some(mesh)) => format!(
+                "ParaView file: {shown} has {n} cells but the mesh has {mesh}. Mesh again to \
+             rewrite it."
+            ),
+            (Ok(n), None) => format!("ParaView file: {shown} ({n} cells)"),
+            (Err(e), _) => format!("ParaView file: {shown} could not be checked: {e}."),
+        },
+    )
+}
+
 /// MSH-04: the Mesh Workspace switch that converts the finished mesh to polyhedral cells.
 pub const POLYHEDRAL_LABEL: &str = "Convert to polyhedral cells (polyDualMesh)";
 /// MSH-04: shown under the switch while it is on.
@@ -118,6 +149,7 @@ fn run_checkpointed_mesh(
             polyhedral: checkpoint.polyhedral,
             topo_set: checkpoint.topo_set,
             create_baffles: checkpoint.create_baffles,
+            export_vtk: checkpoint.export_vtk,
         },
         cancelled,
         kill_now,
@@ -508,6 +540,9 @@ impl MeshWorkspace {
         settings.feature_angle_deg = self.mesh_settings.feature_angle_deg;
         settings.stages = self.mesh_settings.stages;
         settings.polyhedral = self.mesh_settings.polyhedral;
+        settings.export_vtk = self.mesh_settings.export_vtk;
+        // MSH-34: the snappyHexMesh controls a Suggested Fix set are kept for the run.
+        settings.tuning = self.mesh_settings.tuning;
         // MSH-16: an adaptive refinement field with a bad value is refused next to the field.
         settings.adaptive = match self.adaptive_for_run() {
             Ok(adaptive) => adaptive,
@@ -646,6 +681,7 @@ impl MeshWorkspace {
         let polyhedral = self.mesh_settings.polyhedral;
         let topo_set = self.mesh_settings.rotor_zone.is_some();
         let create_baffles = !self.mesh_settings.ami_zones.is_empty();
+        let export_vtk = self.mesh_settings.export_vtk;
         self.interrupted = None;
         self.interrupted_checked_for = Some(self.case_dir.clone());
         let checkpoint = meshing::checkpoint::MeshCheckpoint {
@@ -653,6 +689,7 @@ impl MeshWorkspace {
             polyhedral,
             topo_set,
             create_baffles,
+            export_vtk,
             stage: None,
         };
 
@@ -1018,26 +1055,40 @@ impl MeshWorkspace {
         self.suggested_fix = self.compute_suggested_fix();
     }
 
-    /// TOR-02-tJ0k0k0: runs the documented rule table against the finished run.
+    /// TOR-02-tJ0k0k0 / MSH-34: runs the documented rule table against the finished run. The
+    /// log-based rules (snapping, layers) apply even when every quality check passed; the mesh
+    /// is read back only when a check failed, for the cell-based rules.
     fn compute_suggested_fix(&mut self) -> Option<SuggestedFix> {
         self.suggested_fix_problem = None;
         let geometry = self.meshed_geometry.clone()?;
         let checks = self.checks().to_vec();
-        if checks.iter().all(|c| c.passed) {
-            return None;
-        }
-        let topology = match self.topology() {
-            Ok(topology) => topology,
-            Err(e) => {
-                // Issue #62: the same explanation the highlight path gives, not silence.
-                self.suggested_fix_problem = Some(format!(
-                    "No Suggested Fix could be worked out: the mesh could not be read: {e}. \
-                     Re-mesh, then try again."
-                ));
-                return None;
+        let log = self
+            .last_outcome
+            .as_ref()
+            .map(|o| o.log_text.clone())
+            .unwrap_or_default();
+        let topology = if checks.iter().all(|c| c.passed) {
+            None
+        } else {
+            match self.topology() {
+                Ok(topology) => Some(topology),
+                Err(e) => {
+                    // Issue #62: the same explanation the highlight path gives, not silence.
+                    self.suggested_fix_problem = Some(format!(
+                        "No Suggested Fix could be worked out: the mesh could not be read: {e}. \
+                         Re-mesh, then try again."
+                    ));
+                    return None;
+                }
             }
         };
-        meshing::suggested_fix::suggest_fix(&checks, &geometry, &topology, &self.mesh_settings)
+        meshing::suggested_fix::suggest_fix(
+            &checks,
+            &log,
+            &geometry,
+            topology.as_deref(),
+            &self.mesh_settings,
+        )
     }
 
     fn topology(&mut self) -> Result<Arc<PolyTopology>, String> {
@@ -1718,6 +1769,8 @@ impl MeshWorkspace {
                 settings.feature_angle_deg = self.mesh_settings.feature_angle_deg;
                 settings.stages = self.mesh_settings.stages;
                 settings.polyhedral = self.mesh_settings.polyhedral;
+                settings.export_vtk = self.mesh_settings.export_vtk;
+                settings.tuning = self.mesh_settings.tuning;
                 settings.ami_zones = self.ami_for_save();
                 settings.adaptive = self.adaptive_for_save();
                 settings.rotor_zone = self.rotor_for_save();
@@ -1830,6 +1883,15 @@ impl MeshWorkspace {
         if self.mesh_settings.polyhedral {
             ui.weak(POLYHEDRAL_NOTE);
         }
+        // MSH-35: foamToVTK after the quality check.
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut self.mesh_settings.export_vtk, EXPORT_VTK_LABEL)
+                .on_hover_text(
+                    "After the quality check, write the mesh with foamToVTK to the case's VTK \
+                     folder, to open in ParaView",
+                );
+            crate::option_help::button(ui, "mesh.export_vtk");
+        });
     }
 
     pub fn render_layer_settings(&mut self, ui: &mut egui::Ui) {
@@ -2917,6 +2979,19 @@ impl MeshWorkspace {
         if let Some(n) = self.last_outcome.as_ref().and_then(|o| o.snappy_processes) {
             ui.label(format!("snappyHexMesh log: nProcs {n}"));
         }
+        // MSH-35: the ParaView file the run wrote, with its cell count against the mesh's.
+        if let Some(outcome) = self.last_outcome.as_ref() {
+            let ran = outcome.log_text.contains("=== foamToVTK ===");
+            if ran && outcome.stage_failed.is_none() {
+                let cells = meshing::vtk_mesh::checkmesh_cells(meshing::runner::stage_log(
+                    &outcome.log_text,
+                    meshing::runner::MeshStage::CheckMesh,
+                ));
+                if let Some(text) = vtk_export_text(&self.case_dir, cells) {
+                    ui.label(text);
+                }
+            }
+        }
 
         if let Some(problem) = &self.suggested_fix_problem {
             ui.separator();
@@ -3575,6 +3650,30 @@ pub(crate) mod tests {
     }
 
     /// MSH-04: the stage settings show the polyhedral switch (off by default, and off for a
+    /// MSH-35: the report line for the ParaView file: same count, a different count, and no
+    /// file at all.
+    #[test]
+    fn test_msh_35_vtk_export_text() {
+        let case = std::env::temp_dir().join(format!("orion-msh35-text-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&case);
+        assert_eq!(vtk_export_text(&case, Some(5)), None);
+        let dir = case.join("VTK/case_0");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("internal.vtu"),
+            "<VTKFile type='UnstructuredGrid'><UnstructuredGrid><Piece NumberOfPoints='9' NumberOfCells='5'>",
+        )
+        .unwrap();
+        assert_eq!(
+            vtk_export_text(&case, Some(5)).unwrap(),
+            "ParaView file: VTK/case_0.vtm (5 cells, the same as the mesh)"
+        );
+        assert!(vtk_export_text(&case, Some(6))
+            .unwrap()
+            .contains("has 5 cells but the mesh has 6"));
+        let _ = std::fs::remove_dir_all(&case);
+    }
+
     /// project saved before it existed), its note only while on, and a save keeps it.
     #[test]
     fn test_msh_04_polyhedral_switch_is_shown_saved_and_restored() {
@@ -4624,6 +4723,7 @@ pub(crate) mod tests {
             polyhedral: false,
             topo_set: false,
             create_baffles: false,
+            export_vtk: false,
             stage: Some("snappyHexMesh".to_string()),
         }
         .write(&dir)
@@ -4684,6 +4784,7 @@ pub(crate) mod tests {
             polyhedral: false,
             topo_set: false,
             create_baffles: false,
+            export_vtk: false,
             stage: None,
         }
         .write(&dir)

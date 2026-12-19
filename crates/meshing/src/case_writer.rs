@@ -242,7 +242,66 @@ pub struct MeshSettings {
     pub legacy_level_min: Option<u32>,
     #[serde(default, rename = "surface_level_max", skip_serializing)]
     pub legacy_level_max: Option<u32>,
+    /// MSH-35: after the quality check, also write the mesh as VTK for ParaView with
+    /// `foamToVTK` (`runner::MeshStage::FoamToVtk`). Off by default, which is also what an older
+    /// project loads as.
+    #[serde(default)]
+    pub export_vtk: bool,
+    /// MSH-34: the snappyHexMesh controls a Suggested Fix may change. The defaults are the
+    /// values ORION always wrote, which is also what an older project loads as.
+    #[serde(default)]
+    pub tuning: SnappyTuning,
 }
+
+/// MSH-34: the `snapControls`, `addLayersControls` and `meshQualityControls` entries that the
+/// Suggested Fix rule table (`suggested_fix`) can raise or relax. Every value is written to
+/// `snappyHexMeshDict` as is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct SnappyTuning {
+    /// `snapControls.nSmoothPatch`: patch smoothing iterations before snapping.
+    pub n_smooth_patch: u32,
+    /// `snapControls.nSolveIter`: mesh displacement relaxation iterations.
+    pub n_solve_iter: u32,
+    /// `snapControls.nRelaxIter`: snapping relaxation iterations.
+    pub n_relax_iter: u32,
+    /// `snapControls.nFeatureSnapIter`: feature-edge snapping iterations.
+    pub n_feature_snap_iter: u32,
+    /// `addLayersControls.featureAngle`, degrees: layers are not extruded where the surface
+    /// bends by more than this.
+    pub layer_feature_angle_deg: u32,
+    /// `addLayersControls.nRelaxIter`: relaxation iterations of the layer mesh motion.
+    pub layer_relax_iter: u32,
+    /// Writes `nRelaxedIter` and a `relaxed` sub-dictionary (`RELAXED_QUALITY_CONTROLS`):
+    /// after that many layer iterations snappyHexMesh judges layers by the relaxed limits.
+    pub relaxed_quality: bool,
+}
+
+impl Default for SnappyTuning {
+    fn default() -> Self {
+        SnappyTuning {
+            n_smooth_patch: 3,
+            n_solve_iter: 30,
+            n_relax_iter: 5,
+            n_feature_snap_iter: 10,
+            layer_feature_angle_deg: 60,
+            layer_relax_iter: 3,
+            relaxed_quality: false,
+        }
+    }
+}
+
+/// MSH-34: the layer iteration after which the relaxed limits apply. 0: from the first. Real
+/// v2406 runs stop adding layers after 4-6 iterations (no more faces removed), so the 20 of
+/// the OpenFOAM tutorials never reached the relaxed limits (star prism: 88.3 % before and after);
+/// with 0 the same case gets 94.9 %.
+pub const RELAXED_AFTER_LAYER_ITERATIONS: u32 = 0;
+
+/// MSH-34: the `relaxed` sub-dictionary of `meshQualityControls`. Only limits that ORION's
+/// mesh gate treats as advisory are relaxed (twist, determinant, interpolation weight,
+/// concavity); non-orthogonality (70), skewness (4) and volume ratio (0.01) stay as written,
+/// so a relaxed layer mesh is never one the gate fails.
+pub const RELAXED_QUALITY_CONTROLS: &str = "    relaxed\n    {\n        minTwist 0.01;\n        minDeterminant 0.0001;\n        minFaceWeight 0.02;\n        maxConcave 85;\n    }\n";
 
 /// MSH-03: the three snappyHexMesh stages, each switched on or off by the user
 /// (`castellatedMesh`, `snap`, `addLayers` in `snappyHexMeshDict`).
@@ -1272,9 +1331,9 @@ fn snappy_hex_mesh_dict_text(
         "{header}castellatedMesh {castellated};\nsnap            {snap};\naddLayers       {add_layers};\n\n\
          geometry\n{{\n    geometry.stl\n    {{\n        type triSurfaceMesh;\n        name geometryShape;\n        regions\n        {{\n{region_names}        }}\n    }}\n{shapes}}};\n\n\
          castellatedMeshControls\n{{\n    maxLocalCells 10000000;\n    maxGlobalCells {max_global_cells};\n    minRefinementCells 10;\n    maxLoadUnbalance 0.10;\n    nCellsBetweenLevels {between};\n    features\n    (\n        {{\n            file \"{FEATURE_EDGE_FILE}\";\n            level {feature_level};\n        }}\n    );\n    refinementSurfaces\n    {{\n        geometryShape\n        {{\n            level ({level_min} {level_max});\n            patchInfo {{ type wall; }}\n            regions\n            {{\n{region_level_text}            }}\n        }}\n{ami_refinement}    }}\n    resolveFeatureAngle {resolve_feature_angle};\n    refinementRegions\n    {{\n{regions}    }}\n    locationInMesh ({px} {py} {pz});\n    allowFreeStandingZoneFaces true;\n}};\n\n\
-         snapControls\n{{\n    nSmoothPatch 3;\n    tolerance 2.0;\n    nSolveIter 30;\n    nRelaxIter 5;\n    nFeatureSnapIter 10;\n    implicitFeatureSnap true;\n    explicitFeatureSnap false;\n    multiRegionFeatureSnap false;\n}};\n\n\
-         addLayersControls\n{{\n    relativeSizes {relative_sizes};\n    layers\n    {{\n{layer_entries}    }}\n{thickness_entries}    nGrow 0;\n    featureAngle 60;\n    slipFeatureAngle 30;\n    nRelaxIter 3;\n    nSmoothSurfaceNormals 1;\n    nSmoothNormals 3;\n    nSmoothThickness 10;\n    maxFaceThicknessRatio 0.5;\n    maxThicknessToMedialRatio 0.3;\n    minMedialAxisAngle 90;\n    minMedianAxisAngle 90;\n    nBufferCellsNoExtrude 0;\n    nLayerIter 50;\n}};\n\n\
-         meshQualityControls\n{{\n    maxNonOrtho 70;\n    maxBoundarySkewness 20;\n    maxInternalSkewness 4;\n    maxConcave 80;\n    minVol 1e-13;\n    minTetQuality 1e-15;\n    minArea -1;\n    minTwist 0.02;\n    minDeterminant 0.001;\n    minFaceWeight 0.05;\n    minVolRatio 0.01;\n    minTriangleTwist -1;\n    nSmoothScale 4;\n    errorReduction 0.75;\n}};\n\n\
+         snapControls\n{{\n    nSmoothPatch {t_smooth};\n    tolerance 2.0;\n    nSolveIter {t_solve};\n    nRelaxIter {t_relax};\n    nFeatureSnapIter {t_feature};\n    implicitFeatureSnap true;\n    explicitFeatureSnap false;\n    multiRegionFeatureSnap false;\n}};\n\n\
+         addLayersControls\n{{\n    relativeSizes {relative_sizes};\n    layers\n    {{\n{layer_entries}    }}\n{thickness_entries}    nGrow 0;\n    featureAngle {t_layer_angle};\n    slipFeatureAngle 30;\n    nRelaxIter {t_layer_relax};\n{t_relaxed_iter}    nSmoothSurfaceNormals 1;\n    nSmoothNormals 3;\n    nSmoothThickness 10;\n    maxFaceThicknessRatio 0.5;\n    maxThicknessToMedialRatio 0.3;\n    minMedialAxisAngle 90;\n    minMedianAxisAngle 90;\n    nBufferCellsNoExtrude 0;\n    nLayerIter 50;\n}};\n\n\
+         meshQualityControls\n{{\n    maxNonOrtho 70;\n    maxBoundarySkewness 20;\n    maxInternalSkewness 4;\n    maxConcave 80;\n    minVol 1e-13;\n    minTetQuality 1e-15;\n    minArea -1;\n    minTwist 0.02;\n    minDeterminant 0.001;\n    minFaceWeight 0.05;\n    minVolRatio 0.01;\n    minTriangleTwist -1;\n    nSmoothScale 4;\n    errorReduction 0.75;\n{t_relaxed}}};\n\n\
          mergeTolerance 1e-6;\n",
         header = foam_file_header("snappyHexMeshDict"),
         castellated = SnappyStages::flag(settings.stages.castellated),
@@ -1286,6 +1345,22 @@ fn snappy_hex_mesh_dict_text(
         resolve_feature_angle = crate::suggested_fix::SHARP_FEATURE_ANGLE_DEG,
         relative_sizes = SnappyStages::flag(layers.first_layer_thickness_m.is_none()),
         thickness_entries = layer_thickness_entries(&layers),
+        t_smooth = settings.tuning.n_smooth_patch,
+        t_solve = settings.tuning.n_solve_iter,
+        t_relax = settings.tuning.n_relax_iter,
+        t_feature = settings.tuning.n_feature_snap_iter,
+        t_layer_angle = settings.tuning.layer_feature_angle_deg,
+        t_layer_relax = settings.tuning.layer_relax_iter,
+        t_relaxed_iter = if settings.tuning.relaxed_quality {
+            format!("    nRelaxedIter {RELAXED_AFTER_LAYER_ITERATIONS};\n")
+        } else {
+            String::new()
+        },
+        t_relaxed = if settings.tuning.relaxed_quality {
+            RELAXED_QUALITY_CONTROLS
+        } else {
+            ""
+        },
     )
 }
 
@@ -2259,6 +2334,71 @@ mod tests {
         assert!(text.contains("                    level (0 1);\n"));
         assert!(text.contains("    nCellsBetweenLevels 3;\n"));
         assert!(text.contains("    resolveFeatureAngle 30;\n"));
+    }
+
+    /// MSH-34: the default tuning writes the values ORION always wrote; each Suggested Fix
+    /// change reaches its `snappyHexMeshDict` entry.
+    #[test]
+    fn test_msh_34_snappy_dict_writes_tuning() {
+        let levels = [PatchLevels {
+            patch: UNNAMED_REGION.to_string(),
+            min: 0,
+            max: 1,
+            derived: false,
+        }];
+        let text_for = |settings: &MeshSettings| {
+            snappy_hex_mesh_dict_text(
+                &[],
+                &[],
+                &[],
+                &levels,
+                &[],
+                [0.0, 0.0, 0.0],
+                settings,
+                LengthUnit::Metre,
+            )
+        };
+        let text = text_for(&MeshSettings::default());
+        for line in [
+            "    nSmoothPatch 3;\n",
+            "    nSolveIter 30;\n",
+            "    nRelaxIter 5;\n",
+            "    nFeatureSnapIter 10;\n",
+            "    featureAngle 60;\n",
+            "    nRelaxIter 3;\n",
+        ] {
+            assert!(text.contains(line), "{line}");
+        }
+        assert!(!text.contains("nRelaxedIter"));
+        assert!(!text.contains("relaxed\n"));
+        let settings = MeshSettings {
+            tuning: SnappyTuning {
+                n_smooth_patch: 6,
+                n_solve_iter: 60,
+                n_relax_iter: 10,
+                n_feature_snap_iter: 20,
+                layer_feature_angle_deg: 130,
+                layer_relax_iter: 5,
+                relaxed_quality: true,
+            },
+            ..MeshSettings::default()
+        };
+        let text = text_for(&settings);
+        for line in [
+            "    nSmoothPatch 6;\n",
+            "    nSolveIter 60;\n",
+            "    nRelaxIter 10;\n",
+            "    nFeatureSnapIter 20;\n",
+            "    featureAngle 130;\n",
+            "    nRelaxIter 5;\n",
+            "    nRelaxedIter 0;\n",
+            "    relaxed\n    {\n        minTwist 0.01;",
+        ] {
+            assert!(text.contains(line), "{line}");
+        }
+        // The gate's own limits are not relaxed.
+        let relaxed = &text[text.find("    relaxed\n").unwrap()..];
+        assert!(!relaxed[..relaxed.find('}').unwrap()].contains("maxNonOrtho"));
     }
 
     /// TOR-01-g7DEJr1 (GEO-08): each region's `patchInfo` type is the type the user gave its

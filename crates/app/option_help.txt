@@ -66,6 +66,12 @@ does: Each cell gets more neighbours, which can make gradients more accurate and
 normal: Off for most cases; on when the solver struggles with a tetrahedral or poor-quality mesh.
 risk: The conversion takes time and memory, and boundary layers can lose their shape.
 
+[mesh.export_vtk] Write the mesh for ParaView
+what: Runs OpenFOAM's foamToVTK on the finished, checked mesh and writes it to the case's VTK folder.
+does: Gives a .vtm file (cells and boundary) that ParaView or any VTK reader opens, with the same cell count as the mesh; polyhedral cells are kept whole.
+normal: Off unless you want to inspect the mesh in ParaView; the report then shows the file and its cell count.
+risk: The file takes disk space about the size of the mesh, and is deleted when you mesh again.
+
 [mesh.rotor_zone] Rotor zone (MRF)
 what: A cell zone that rotates in a moving reference frame (MRF) around an axis.
 does: Adds the rotation terms to the equations in that zone, so a propeller or fan is modelled without moving the mesh.
