@@ -26,6 +26,27 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   the live panel and run warnings now read `rhoCentralFoam`'s "Mean and max Courant Numbers ="
   line. PHY-06 stays In progress: its reference case (cylinder in cross flow) and the Case Setup
   inputs are not done.
+- PST-12 (Passing): `test_pst_12_1_a_100_frame_animation_has_every_frame_in_time_order` exports
+  the time animation of a case with 100 stored times named 10 to 1000 (2, 3 and 4 digits, so
+  text order is not time order) and checks 100 PNG frames, none missing, with `frames.csv` rows
+  in frame and time order.
+- PST-03 (Passing): every view tool now has an opt-in check against an independent VTK
+  calculation on the real v2406 pitzDaily result. New `post-processing --test real_iso_surface`
+  (iso-surface areas at 5 levels vs `vtkContourFilter`: largest difference 0.022 percent) and
+  `--test real_streamlines` (forward streamlines from 10 inlet seeds, crossing heights at 4
+  stations vs `vtkStreamTracer` RK45: largest difference 0.0016 percent of the channel height);
+  `real_volume` now compares every voxel of the 96-voxel grid with a `vtkProbeFilter` (0 of
+  1416 differ). Clip, slice and vectors re-checked or already matched to 1e-7 or better.
+  Contours still differ from VTK on planes that cut cells obliquely (VTK triangulates the cut
+  polygons its own way); along the extrusion they match exactly.
+- PST-08 (Passing): real flat-plate check of the Force Breakdown totals. Opt-in
+  `case-writer --test real_pst_08_flat_plate_totals` solves plane Couette flow over a flat plate
+  with OpenFOAM v2406 `simpleFoam`, with the `<patch>_forces` objects ORION's Solve step writes
+  (density 1.2, pRef 0.6 Pa), loads it with the Post-Processing loader, moves it to a user moment
+  centre and axes rotated 30 degrees, and compares plate, lid and Total forces, pressure/viscous
+  parts, moments, drag, lift and pitching moment with the exact solution: largest error 3e-11
+  percent (limit 1 percent). Traceability rows for MON-04/07/19 now read Passing and
+  MON-06/12/20, PST-12/14 In progress (they were built but still read Not started).
 - ADV-40 (Passing, command line only): cavitation in a venturi. `orion venturi-case <case>
   [--inlet-diameter --throat-diameter --converging-length --diverging-length --inlet-velocity
   --outlet-pressure]` writes an axisymmetric (5 degree wedge) `interPhaseChangeFoam` case of water at
