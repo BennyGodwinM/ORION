@@ -17,7 +17,7 @@
 //! `cargo test -p case-writer --test real_phy_08_forward_step -- --ignored --nocapture`.
 
 use case_writer::compressible::{
-    max_courant_in_log, write_forward_step_case, ForwardStepSpec, GasProperties,
+    max_courant_in_log, write_forward_step_case, ForwardStepSpec, GasModel,
 };
 use std::path::Path;
 use std::process::Command;
@@ -57,17 +57,16 @@ fn real_phy_08_mach_3_forward_step_runs_with_rho_central_foam() {
     let spec = ForwardStepSpec::default();
     assert_eq!(spec.mach, 3.0);
     assert_eq!(spec.time.max_courant, 0.2);
-    assert_eq!(spec.gas, GasProperties::air());
+    assert_eq!(spec.gas, GasModel::air_sutherland());
     let summary = write_forward_step_case(&case, &spec).unwrap();
 
     let thermo = std::fs::read_to_string(case.join("constant/thermophysicalProperties")).unwrap();
     for needle in [
         "transport       sutherland;",
-        "molWeight       28.9596;",
-        "Cp              1004.5;",
-        "As              1.458e-6;",
-        "Ts              110.4;",
-        "Pr              0.72;",
+        "molWeight   28.96586;",
+        "Cp          1005;",
+        "As          1.458e-6;",
+        "Ts          110.4;",
     ] {
         assert!(thermo.contains(needle), "{needle} missing:\n{thermo}");
     }
@@ -111,6 +110,82 @@ fn real_phy_08_mach_3_forward_step_runs_with_rho_central_foam() {
     assert!(
         (10.33..=1.25 * 12.06).contains(&peak),
         "peak pressure ratio {peak} is not that of a Mach 3 shock at the step"
+    );
+    let _ = std::fs::remove_dir_all(&case);
+}
+
+/// ADV-09 in PHY-08: a subsonic (Mach 0.5) forward step with the non-reflecting outlet runs to
+/// its end time with a total-pressure inlet. The step face reaches the inlet's total pressure
+/// (1.186 p_inf for Mach 0.5) within 3 percent, and no waves are trapped: the inlet and outlet
+/// columns stay within 10 percent of p_inf (a fixed p, U and T inlet reached 45 p_inf, a fixed
+/// U and T inlet 3.3 p_inf, OpenFOAM v2406). The outlet sits below p_inf because the flow
+/// speeds up into the outlet, 4/5 of the inlet's height (Bernoulli: about 0.9 p_inf).
+#[test]
+#[ignore]
+fn real_adv_09_subsonic_forward_step_with_non_reflecting_outlet() {
+    let case = std::env::temp_dir().join(format!("orion-real-fwdstep-sub-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&case);
+    let mut spec = ForwardStepSpec {
+        mach: 0.5,
+        ..ForwardStepSpec::default()
+    };
+    spec.time.end_time_s = spec.default_end_time_s();
+    spec.time.write_interval_s = spec.time.end_time_s / 2.0;
+    assert!(
+        !spec.problems().is_empty(),
+        "a supersonic outlet at Mach 0.5 must be refused"
+    );
+    spec.outlet = spec.non_reflecting_outlet();
+    let summary = write_forward_step_case(&case, &spec).unwrap();
+    run("blockMesh", &case);
+    let log = run("rhoCentralFoam", &case);
+    std::fs::write(case.join("log.rhoCentralFoam"), &log).unwrap();
+    assert!(log.contains("End"), "the run did not finish");
+    let max_co = max_courant_in_log(&log).unwrap();
+    assert!(max_co < 0.2, "Courant number {max_co} over the limit");
+
+    let end = std::fs::read_dir(&case)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().to_string();
+            name.parse::<f64>().ok().map(|t| (t, name))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .unwrap();
+    assert!((end.0 - summary.end_time_s).abs() < 1e-6 * summary.end_time_s);
+    let p = internal_scalars(&std::fs::read_to_string(case.join(&end.1).join("p")).unwrap());
+    let n = spec.cells_per_step_height;
+    // The downstream block (12n x 4n cells, x fastest) starts after the other two.
+    let offset = 3 * n * n + 12 * n * n;
+    let outlet: Vec<f64> = (0..4 * n)
+        .map(|j| p[offset + j * 12 * n + 12 * n - 1])
+        .collect();
+    let outlet_mean = outlet.iter().sum::<f64>() / outlet.len() as f64 / spec.pressure_pa;
+    // The first block (3n x n) and the block above it (3n x 4n) both start at the inlet.
+    let inlet: Vec<f64> = (0..n)
+        .map(|j| p[j * 3 * n])
+        .chain((0..4 * n).map(|j| p[3 * n * n + j * 3 * n]))
+        .collect();
+    let inlet_mean = inlet.iter().sum::<f64>() / inlet.len() as f64 / spec.pressure_pa;
+    let peak = p.iter().cloned().fold(f64::MIN, f64::max) / spec.pressure_pa;
+    let gamma = spec.gas.gamma(spec.temperature_k);
+    let stagnation = (1.0 + 0.5 * (gamma - 1.0) * 0.25_f64).powf(gamma / (gamma - 1.0));
+    println!(
+        "inlet {inlet_mean:.4}, outlet column mean {outlet_mean:.4} p_inf; peak {peak:.4} p_inf \
+         (stagnation {stagnation:.4})"
+    );
+    assert!(
+        (outlet_mean - 1.0).abs() < 0.1,
+        "outlet drifted to {outlet_mean} p_inf"
+    );
+    assert!(
+        (inlet_mean - 1.0).abs() < 0.1,
+        "inlet drifted to {inlet_mean} p_inf"
+    );
+    assert!(
+        (peak / stagnation - 1.0).abs() < 0.03,
+        "peak {peak} is not the stagnation pressure {stagnation}"
     );
     let _ = std::fs::remove_dir_all(&case);
 }

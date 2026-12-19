@@ -1278,13 +1278,23 @@ fn thermophysical_properties_text(
     inputs: &PhysicalInputs,
     thermo: &crate::wizard_state::ThermoInputs,
 ) -> String {
+    use crate::gas_properties::{Energy, GasModel, TransportLaw};
     use crate::wizard_state::{AIR_CP, AIR_MOLAR_MASS, AIR_PRANDTL};
     let mu = inputs.kinematic_viscosity_m2ps * thermo.density();
-    format!(
-        "{header}thermoType\n{{\n    type            hePsiThermo;\n    mixture         pureMixture;\n    transport       const;\n    thermo          hConst;\n    equationOfState perfectGas;\n    specie          specie;\n    energy          sensibleInternalEnergy;\n}}\n\n\
-         mixture\n{{\n    specie\n    {{\n        molWeight   {AIR_MOLAR_MASS};\n    }}\n    thermodynamics\n    {{\n        Cp          {AIR_CP};\n        Hf          0;\n    }}\n    transport\n    {{\n        mu          {mu:e};\n        Pr          {AIR_PRANDTL};\n    }}\n}}\n",
-        header = foam_file_header("dictionary", object),
-    )
+    // ADV-03: the same gas model and text as every other compressible writer.
+    let gas = GasModel::perfect_gas(
+        "air (constant properties)",
+        AIR_MOLAR_MASS,
+        AIR_CP,
+        TransportLaw::Constant {
+            mu_pa_s: mu,
+            prandtl: AIR_PRANDTL,
+        },
+    );
+    let body = gas
+        .thermophysical_body(Energy::SensibleInternalEnergy)
+        .unwrap_or_else(|problem| format!("// ORION: not writable: {problem}\n"));
+    format!("{}{body}", foam_file_header("dictionary", object))
 }
 
 /// `k`, `epsilon`, or `omega`: fixed at the inflow value on inlets, `inletOutlet` on outlets and
@@ -1816,7 +1826,7 @@ mod tests {
             Some("rhoSimpleFoam")
         );
         assert_eq!(top_level(&control, "solver").as_deref(), Some("fluid"));
-        let rho = 101_325.0 / (8314.47 / 28.9 * 288.15);
+        let rho = 101_325.0 / (8314.47 / crate::gas_properties::AIR_MOL_WEIGHT * 288.15);
         for object in ["thermophysicalProperties", "physicalProperties"] {
             let text = read(&dir, &format!("constant/{object}"));
             assert!(text.contains(&format!("object      {object};")));
