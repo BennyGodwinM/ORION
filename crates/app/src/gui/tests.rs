@@ -20968,3 +20968,4 @@ mod option_help_audit;
 mod icon_label_audit;
 // UIX-03: Case Setup shows only the chosen solver family's controls.
 mod family_audit;
+mod shortcut_audit;

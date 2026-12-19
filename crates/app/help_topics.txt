@@ -93,7 +93,7 @@ A mesh-convergence study runs the same case on three or more meshes and computes
 # Change history, undo and rollback
 module: History
 keywords: undo, redo, history, rollback, suppress, replay, snapshot, journal, change
-Every edit is logged with the field, the old value, the new value and the time. Undo (Ctrl+Z) and Redo (Ctrl+Shift+Z) step through the history, any change can be rolled back to, and a change can be suppressed and replayed. Each run is linked to the exact inputs that made it, and those inputs can be rebuilt from the saved snapshots.
+Every edit is logged with the field, the old value, the new value and the time. Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z) step through the history, any change can be rolled back to, and a change can be suppressed and replayed. Each run is linked to the exact inputs that made it, and those inputs can be rebuilt from the saved snapshots.
 
 # Credibility record
 module: Trust
