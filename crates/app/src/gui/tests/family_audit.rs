@@ -27,6 +27,24 @@ const OTHER_FAMILY_TERMS: [&str; 16] = [
     "LES delta",
 ];
 
+/// PHY-10: the terms of `OTHER_FAMILY_TERMS` that belong to another family than `family`: a
+/// transient family has time-step controls, a compressible one a temperature.
+fn other_family_terms(family: case_writer::wizard_state::SolverFamily) -> Vec<&'static str> {
+    const TRANSIENT: [&str; 5] = [
+        "time step",
+        "deltaT",
+        "Courant",
+        "PIMPLE",
+        "outer corrector",
+    ];
+    const THERMO: [&str; 4] = ["Temperature", "thermophysical", "Specific heat", "Prandtl"];
+    OTHER_FAMILY_TERMS
+        .into_iter()
+        .filter(|t| !(family.is_transient() && TRANSIENT.contains(t)))
+        .filter(|t| !(family.is_compressible() && THERMO.contains(t)))
+        .collect()
+}
+
 fn all_choices() -> Vec<PhysicsChoice> {
     let mut out = Vec::new();
     for physics in PhysicsType::ALL {
@@ -82,8 +100,8 @@ fn test_uix_03_family_selector_offers_only_fitting_families() {
         }
     }
     assert_eq!(
-        offered_any, 1,
-        "one Physics answer fits the one wizard family"
+        offered_any, 4,
+        "PHY-10: steady or transient, incompressible or compressible RANS each fit one family"
     );
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
@@ -125,7 +143,7 @@ fn test_uix_03_no_control_of_another_family_on_any_case_setup_step() {
             words.extend(controls(&ctx).into_iter().map(|c| c.label));
             checked += words.len();
             for w in words {
-                for term in OTHER_FAMILY_TERMS {
+                for term in other_family_terms(family) {
                     if w.to_lowercase().contains(&term.to_lowercase()) {
                         problems.push(format!("{family:?} step {step}: '{w}' ({term})"));
                     }

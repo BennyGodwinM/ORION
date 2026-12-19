@@ -185,9 +185,7 @@ pub fn solver_for(choice: PhysicsChoice) -> Result<SolverChoice, String> {
         of11_module,
         simulation_type: choice.turbulence.simulation_type(),
         note,
-        orion_writes: choice.physics == P::Incompressible
-            && steady
-            && matches!(choice.turbulence, Tu::Rans),
+        orion_writes: crate::wizard_state::SolverFamily::for_physics(choice).is_some(),
     })
 }
 
@@ -281,9 +279,10 @@ mod tests {
                     assert_eq!(s.simulation_type, want);
                     if s.orion_writes {
                         written += 1;
-                        assert_eq!(
-                            (c.physics, c.time, c.turbulence),
-                            (P::Incompressible, T::Steady, Tu::Rans)
+                        assert!(
+                            matches!(c.physics, P::Incompressible | P::Compressible)
+                                && c.turbulence == Tu::Rans,
+                            "{c:?}"
                         );
                     }
                 }
@@ -298,7 +297,8 @@ mod tests {
         // x 2 (laminar, RANS) = 6.
         assert_eq!(invalid, 20);
         assert_eq!(valid, 36);
-        assert_eq!(written, 1);
+        // PHY-10: steady and transient, incompressible and compressible RANS.
+        assert_eq!(written, 4);
     }
 }
 

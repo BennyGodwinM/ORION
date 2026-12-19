@@ -143,6 +143,12 @@ fn test_uix_04_every_hard_option_shows_its_help_button() {
             );
         }
     }
+    // PHY-10: a transient compressible family's freestream state and time controls.
+    app.case_setup.wizard.solver_family = Some(SolverFamily::TransientCompressibleRans);
+    for step in 1..3 {
+        app.case_setup.step_index = step;
+        settle_and_collect(&ctx, &mut app, &mut clock, &mut shown);
+    }
 
     // Run & Monitor: stopping on a monitored quantity.
     app.active_tab = 3;

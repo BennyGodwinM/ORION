@@ -5629,16 +5629,13 @@ impl OrionApp {
     /// patches are the mesh's own (its boundary file) once it exists, else the ones meshing
     /// will create; a boundary that cannot be read lists no patches.
     pub(crate) fn setup_facts(&self) -> numerical_trust::assumptions::SetupFacts {
-        use case_writer::wizard_state::{SolverFamily, TurbulenceModel, WallTreatment};
+        use case_writer::wizard_state::{TurbulenceModel, WallTreatment};
         let wizard = &self.case_setup.wizard;
         let mut facts = numerical_trust::assumptions::SetupFacts::default();
         if let Some(family) = wizard.solver_family {
-            match family {
-                SolverFamily::SteadyIncompressibleRans => {
-                    facts.steady = Some(true);
-                    facts.compressible = Some(false);
-                }
-            }
+            // PHY-10: what the chosen family assumes.
+            facts.steady = Some(!family.is_transient());
+            facts.compressible = Some(family.is_compressible());
             facts.turbulence_model = Some(
                 match wizard.schemes.turbulence_model {
                     TurbulenceModel::KEpsilon => "k-epsilon",
