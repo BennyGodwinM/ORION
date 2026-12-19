@@ -1,6 +1,7 @@
 pub mod domain;
 pub mod features;
 pub mod fixtures;
+pub mod measure;
 pub mod mesh;
 pub mod patch;
 pub mod repair;

@@ -10975,6 +10975,77 @@ fn test_issue_53_repair_panel_reads_in_the_singular() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// GEO-07: the repair result line also reports the duplicate, degenerate and flipped counts.
+#[test]
+fn test_geo_07_repair_panel_shows_the_fix_counts() {
+    let dir = unique_dir("geo07-counts");
+    let mut app = test_app();
+    project_in(&mut app, &dir, "Counts", crate::project::Units::Meters);
+    let stl = dir.join("open.stl");
+    std::fs::write(&stl, cube_with_one_hole_stl()).unwrap();
+    app.geometry.import_from_path(&stl);
+    app.geometry.repair();
+    app.active_tab = 0;
+    let ctx = egui::Context::default();
+    let output = frame(&ctx, &mut app, vec![]);
+    assert!(
+        text_list(&output).iter().any(|t| t.starts_with("Repaired: 1 loop closed")
+            && t.ends_with(
+                "0 duplicate triangles removed · 0 degenerate triangles removed · 0 triangles flipped"
+            )),
+        "{:?}",
+        text_list(&output)
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// GEO-11: the Measure section shows the cube's bounding box, area 6 and volume 1, and the
+/// distance and angle between picked points; with no model it says so in text.
+#[test]
+fn test_geo_11_measure_section_shows_area_volume_and_picked_distance() {
+    let dir = unique_dir("geo11-measure");
+    let mut app = test_app();
+    project_in(&mut app, &dir, "Measure", crate::project::Units::Meters);
+    app.active_tab = 0;
+    WINDOW_SIZE.with(|s| s.set(TALL_WINDOW));
+    let ctx = egui::Context::default();
+    // No model: the section says so in text rather than showing empty fields.
+    let output = ctx.run(egui::RawInput::default(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| app.geometry.render_measure_panel(ui));
+    });
+    assert!(painted_containing(&output, "No model to measure"));
+
+    let stl = dir.join("cube.stl");
+    std::fs::write(&stl, closed_cube_stl()).unwrap();
+    app.geometry.import_from_path(&stl);
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[
+            "Bounding box size: 1.0000 × 1.0000 × 1.0000 m",
+            "Surface area: 6.0000 m²",
+            "Enclosed volume: 1.0000 m³",
+            "Measure point A: not picked",
+            "Distance A to B: pick points A and B.",
+        ],
+    );
+    assert!(painted(&output, "Measure point C: not picked"));
+
+    app.geometry.measure_points = [
+        Some([0.0, 0.0, 0.0]),
+        Some([3.0, 4.0, 0.0]),
+        Some([3.0, 0.0, 0.0]),
+    ];
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &["Distance A to B: 5.0000 m", "Angle A-B-C at B: 36.87°"],
+    );
+    assert!(!painted_containing(&output, "pick points A and B"));
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Issue #53 — Given log lines written by the app (the same lines it writes to stderr), When
 /// the user looks at the Log panel on S-01, Then it shows them, newest at the bottom, not its
 /// empty-state text. (That import and repair write such lines is checked in its own process,
