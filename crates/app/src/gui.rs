@@ -1364,6 +1364,13 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
         }
     }
 
+    /// The panels wrap their text to their width and scroll down, never sideways.
+    fn scroll_bars(&self, tab: &Self::Tab) -> [bool; 2] {
+        // Imported geometry lays its view and its tools side by side, each scrolling on its own.
+        let own_layout = tab == "3D Viewport" && self.app.geometry.state == ScreenState::Populated;
+        [tab == "Log", !own_layout]
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Self::Tab) {
         match tab.as_str() {
             "3D Viewport" => self.app.render_geometry_workspace(ui),
@@ -5288,11 +5295,52 @@ impl OrionApp {
                 }
             }
             ScreenState::Populated => {
-                self.geometry.render_populated_state(ui);
+                // The 3D view takes the panel; the tools stand in a column on its right. The
+                // view is laid out first, so Tab visits it before the tools.
+                let total = ui.available_rect_before_wrap().intersect(ui.clip_rect());
+                let gap = 12.0;
+                let tools_width = (total.width() * 0.34)
+                    .clamp(280.0, 420.0)
+                    .min(total.width() * 0.5);
+                let view_rect = egui::Rect::from_min_max(
+                    total.min,
+                    egui::pos2(total.max.x - tools_width - gap, total.max.y),
+                );
+                let tools_rect = egui::Rect::from_min_max(
+                    egui::pos2(total.max.x - tools_width, total.min.y),
+                    total.max,
+                );
+                ui.allocate_ui_at_rect(view_rect, |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_source("geometry_view_column")
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            // Nothing in the column may ask for more width than it has.
+                            ui.set_max_width(view_rect.width() - 14.0);
+                            self.geometry.render_populated(
+                                ui,
+                                crate::screens::geometry_workspace::PopulatedPart::Viewport,
+                            );
+                        });
+                });
+                ui.allocate_ui_at_rect(tools_rect, |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_source("geometry_tools_column")
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.set_max_width(tools_rect.width() - 14.0);
+                            self.geometry.render_populated(
+                                ui,
+                                crate::screens::geometry_workspace::PopulatedPart::Tools,
+                            );
+                        });
+                });
             }
         }
+        let show_buttons = self.geometry.state != ScreenState::Populated;
 
         if cfg!(debug_assertions)
+            && show_buttons
             && ui
                 .button("Simulate WSL2 error")
                 .on_hover_text("Debug builds only: shows the error shown when WSL2 is not found")
@@ -5301,7 +5349,7 @@ impl OrionApp {
             self.simulate_wsl2_error_debug(ui);
         }
 
-        self.render_project_buttons_and_new_project_dialog(ui);
+        self.render_project_buttons_and_new_project_dialog(ui, show_buttons);
     }
 
     /// UIX-36: the Mesh Workspace view picks from the geometry (its patches as parts) and,
@@ -8120,7 +8168,20 @@ impl OrionApp {
         }
     }
 
-    fn render_project_buttons_and_new_project_dialog(&mut self, ui: &mut egui::Ui) {
+    fn render_project_buttons_and_new_project_dialog(
+        &mut self,
+        ui: &mut egui::Ui,
+        show_buttons: bool,
+    ) {
+        let mut new_project_button_id = ui.id().with(new_project_open_button_id());
+        if show_buttons {
+            new_project_button_id = self.render_project_buttons(ui);
+        }
+        self.render_project_notes_and_dialog(ui, new_project_button_id);
+    }
+
+    /// The New / Open / Save / Save as buttons of the start page; returns the New button's id.
+    fn render_project_buttons(&mut self, ui: &mut egui::Ui) -> egui::Id {
         // TOR-01-21o2j3S: the "New Project" button carries the stable id focus returns to when
         // the dialog it opens is closed — captured once here, used by the dialog closure below
         // in the same frame.
@@ -8157,7 +8218,14 @@ impl OrionApp {
         {
             self.start_save_as();
         }
+        new_project_button_id
+    }
 
+    fn render_project_notes_and_dialog(
+        &mut self,
+        ui: &mut egui::Ui,
+        new_project_button_id: egui::Id,
+    ) {
         if let Some(note) = &self.template_note {
             if crate::screens::template_picker::render_note(ui, note) {
                 self.template_note = None;

@@ -124,7 +124,7 @@ impl PanelView {
     /// searching a line saying what was found. Returns true if either control changed.
     pub fn header(&mut self, ui: &mut egui::Ui, panel: &str) -> bool {
         let mut changed = false;
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let label = ui.label(format!("Search {panel} options"));
             changed |= ui
                 .add(

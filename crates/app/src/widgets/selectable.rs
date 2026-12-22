@@ -44,6 +44,21 @@ pub fn focus_ring(ui: &egui::Ui, response: &egui::Response) {
     }
 }
 
+/// In a wrapping row, starts a new row when `text` (as a selectable label) would not fit on
+/// this one, so a choice moves down whole instead of breaking inside its own text.
+pub fn wrap_row_before(ui: &mut egui::Ui, text: &str) {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let width = ui.fonts(|f| {
+        f.layout_no_wrap(text.to_string(), font, egui::Color32::WHITE)
+            .size()
+            .x
+    }) + 2.0 * ui.spacing().button_padding.x
+        + ui.spacing().item_spacing.x;
+    if ui.max_rect().right() - ui.cursor().left() < width {
+        ui.end_row();
+    }
+}
+
 /// `egui::Ui::selectable_value`, drawn with [`selectable_label`].
 pub fn selectable_value<V: PartialEq>(
     ui: &mut egui::Ui,

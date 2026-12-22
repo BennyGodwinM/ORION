@@ -285,7 +285,7 @@ impl GeometryWorkspace {
             .map_or("model units", super::geometry_workspace::units_symbol);
 
         ui.label("Offset the surface");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let label = ui.label(format!("Distance ({unit})"));
             ui.add(egui::DragValue::new(&mut self.edit_panel.offset).speed(0.01))
                 .on_hover_text("How far every face moves along its normal: positive grows the body, negative shrinks it")
@@ -302,7 +302,7 @@ impl GeometryWorkspace {
 
         ui.separator();
         ui.label("Tool body");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let label = ui.label("Shape");
             egui::ComboBox::from_id_source("geo_edit_shape")
                 .selected_text(self.edit_panel.shape.label())
@@ -321,7 +321,7 @@ impl GeometryWorkspace {
                 .labelled_by(label.id);
         });
         let panel = &mut self.edit_panel;
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let label = ui.label(format!("Centre x, y, z ({unit})"));
             for value in &mut panel.centre {
                 ui.add(egui::DragValue::new(value).speed(0.05))
@@ -331,7 +331,7 @@ impl GeometryWorkspace {
         });
         match panel.shape {
             ToolShape::Block => {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     let label = ui.label(format!("Size x, y, z ({unit})"));
                     for value in &mut panel.size {
                         ui.add(egui::DragValue::new(value).speed(0.05))
@@ -341,19 +341,19 @@ impl GeometryWorkspace {
                 });
             }
             ToolShape::Cylinder | ToolShape::Prism => {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     let label = ui.label(format!("Diameter ({unit})"));
                     ui.add(egui::DragValue::new(&mut panel.diameter).speed(0.05))
                         .on_hover_text("The width of the round or many-sided cross-section")
                         .labelled_by(label.id);
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     let label = ui.label(format!("Length ({unit})"));
                     ui.add(egui::DragValue::new(&mut panel.length).speed(0.05))
                         .on_hover_text("How far the body runs along its axis")
                         .labelled_by(label.id);
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     let label = ui.label("Axis");
                     egui::ComboBox::from_id_source("geo_edit_axis")
                         .selected_text(["X", "Y", "Z"][panel.axis.min(2)])
@@ -372,7 +372,7 @@ impl GeometryWorkspace {
                         .labelled_by(label.id);
                 });
                 if panel.shape == ToolShape::Prism {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         let label = ui.label("Sides");
                         ui.add(egui::DragValue::new(&mut panel.sides).range(3..=64))
                             .on_hover_text("How many flat sides the prism has")
@@ -381,7 +381,7 @@ impl GeometryWorkspace {
                 }
             }
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui
                 .button("Subtract tool body")
                 .on_hover_text("Cut the tool body away from the model, leaving a hole or a notch")

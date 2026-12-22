@@ -268,7 +268,12 @@ impl OrbitCamera {
     }
 
     fn view_proj(&self, aspect: f32) -> glam::Mat4 {
-        let proj = glam::Mat4::perspective_rh(FOV_Y_RADIANS, aspect.max(0.01), 0.01, 1000.0);
+        // The depth range follows the distance to the model: a fixed far plane of 1000 units cut
+        // away every model larger than about 400 units (any part in millimetres), so the view
+        // drew nothing.
+        let near = (self.distance * 0.01).max(1e-4);
+        let far = (self.distance * 100.0).max(1.0);
+        let proj = glam::Mat4::perspective_rh(FOV_Y_RADIANS, aspect.max(0.01), near, far);
         proj * self.view()
     }
 
@@ -325,6 +330,9 @@ pub struct MeshViewport {
     pick: PickState,
     /// GEO-14: the clipping plane, if one is on.
     clip: Option<ClipPlane>,
+    /// When set, the view takes the height left in its panel minus this much for what is drawn
+    /// under it (never less than `VIEWPORT_HEIGHT`).
+    pub reserve_below: Option<f32>,
     /// UIX-34: the camera as `fit_camera` left it, for "Reset view" and "Zoom to fit".
     home: Option<OrbitCamera>,
     /// UIX-34: what the last right-click met; the menu lists commands for it.
@@ -358,6 +366,7 @@ impl MeshViewport {
             outlines: Vec::new(),
             pick: PickState::default(),
             clip: None,
+            reserve_below: None,
             home: None,
             context_object: crate::view_menu::ViewObject::Background,
         }
@@ -463,9 +472,11 @@ impl MeshViewport {
         let mut mode = self.pick.mode;
         ui.horizontal_wrapped(|ui| {
             ui.label("Pick:");
+            crate::widgets::selectable::wrap_row_before(ui, "Off");
             crate::widgets::selectable::selectable_value(ui, &mut mode, None, "Off")
                 .on_hover_text("Do not pick in the 3D view: clicking only moves the camera");
             for &m in modes {
+                crate::widgets::selectable::wrap_row_before(ui, m.label());
                 crate::widgets::selectable::selectable_value(ui, &mut mode, Some(m), m.label())
                     .on_hover_text(m.hint());
             }
@@ -777,7 +788,14 @@ impl MeshViewport {
         ui: &mut egui::Ui,
         render_state: Option<&egui_wgpu::RenderState>,
     ) -> egui::Response {
-        let desired_size = egui::vec2(ui.available_width(), VIEWPORT_HEIGHT);
+        let height = match self.reserve_below {
+            // The height still visible in the panel (a scroll area gives its content no limit).
+            Some(reserve) => (ui.clip_rect().max.y - ui.cursor().min.y - reserve)
+                .min(ui.available_width() * 0.8)
+                .max(VIEWPORT_HEIGHT),
+            None => VIEWPORT_HEIGHT,
+        };
+        let desired_size = egui::vec2(ui.available_width(), height);
         let (rect, response) = ui.allocate_exact_size(desired_size, egui::Sense::click_and_drag());
 
         let picking = self.pick.mode.is_some() && self.pick.scene.is_some();
@@ -816,11 +834,15 @@ impl MeshViewport {
         ui.painter()
             .rect_filled(rect, 0.0, crate::theme::color32(tokens.viewport_bg));
         let Some(render_state) = render_state else {
-            ui.painter().text(
-                rect.center(),
-                egui::Align2::CENTER_CENTER,
-                "3D viewport (no GPU render state)",
+            let galley = ui.painter().layout(
+                "3D viewport (no GPU render state)".to_string(),
                 egui::FontId::default(),
+                crate::theme::color32(tokens.viewport_text),
+                (rect.width() - 16.0).max(40.0),
+            );
+            ui.painter().galley(
+                rect.center() - galley.size() / 2.0,
+                galley,
                 crate::theme::color32(tokens.viewport_text),
             );
             self.paint_outlines(&ui.painter_at(rect), rect);
@@ -1351,6 +1373,35 @@ mod tests {
 #[cfg(test)]
 mod clip_tests {
     use super::*;
+
+    /// A model of any size, framed by `fit_camera`, lies inside the depth range of the
+    /// projection. A fixed far plane of 1000 units hid every model over about 400 units, so a
+    /// part in millimetres showed an empty view.
+    #[test]
+    fn test_the_framed_model_is_inside_the_depth_range_at_any_size() {
+        for size in [0.001_f32, 1.0, 100.0, 1000.0, 50_000.0, 1.0e6] {
+            let mesh = TriangleMesh {
+                vertices: vec![
+                    [0.0, 0.0, 0.0],
+                    [size, 0.0, 0.0],
+                    [0.0, size / 10.0, 0.0],
+                    [0.0, 0.0, size / 5.0],
+                ],
+                triangles: vec![[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]],
+            };
+            let mut view = MeshViewport::new();
+            view.fit_camera(&mesh);
+            let m = view.camera.view_proj(1.5);
+            for v in &mesh.vertices {
+                let clip = m * glam::Vec4::new(v[0], v[1], v[2], 1.0);
+                let z = clip.z / clip.w;
+                assert!(
+                    (0.0..=1.0).contains(&z),
+                    "a vertex of a {size}-unit model is outside the depth range (z = {z})"
+                );
+            }
+        }
+    }
 
     /// GEO-14: the viewport's shader, with the clip plane, is valid WGSL (a mistake there would
     /// only show when a GPU builds the pipeline).
