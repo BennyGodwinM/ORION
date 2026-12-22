@@ -91,6 +91,9 @@ pub struct CredibilityPanel {
     /// NUM-09: the selected run's coefficients with their numerical uncertainty, read on
     /// rebuild (mesh part from the covering study, iteration part from the history).
     pub analysis: Vec<String>,
+    /// MIL-04: the measured data set loaded in Study Results, set by the app; the reports cite
+    /// it with its pedigree and mark a missing one.
+    pub measured_data: Option<crate::measured_data::MeasuredTable>,
 }
 
 /// MIL-02: the "Add criterion" form's fields and its last errors (each next to its field).
@@ -343,7 +346,7 @@ impl CredibilityPanel {
             .as_deref()
             .and_then(|id| self.runs.records.iter().find(|r| r.id == id))?;
         let case_dir = run.case_dir.as_deref().unwrap_or(base_case);
-        let inputs = crate::vv_inputs::gather(
+        let mut inputs = crate::vv_inputs::gather(
             run,
             case_dir,
             record,
@@ -352,6 +355,9 @@ impl CredibilityPanel {
             &self.analysis,
             now,
         );
+        if let Some(table) = &self.measured_data {
+            crate::vv_inputs::add_measured_data(&mut inputs, table);
+        }
         Some(numerical_trust::vv_report::render(&inputs))
     }
 
@@ -364,7 +370,7 @@ impl CredibilityPanel {
             .as_deref()
             .and_then(|id| self.runs.records.iter().find(|r| r.id == id))?;
         let case_dir = run.case_dir.as_deref().unwrap_or(base_case);
-        let vv = crate::vv_inputs::gather(
+        let mut vv = crate::vv_inputs::gather(
             run,
             case_dir,
             record,
@@ -373,6 +379,9 @@ impl CredibilityPanel {
             &self.analysis,
             now,
         );
+        if let Some(table) = &self.measured_data {
+            crate::vv_inputs::add_measured_data(&mut vv, table);
+        }
         let bases = self.store.bases_for(&run.id);
         let basis = bases
             .validation
@@ -389,6 +398,10 @@ impl CredibilityPanel {
                 .map(|v| vec![format!("Validation ranges of the study: {v}")])
                 .unwrap_or_default()
         };
+        let mut ranges = ranges;
+        if let Some(table) = &self.measured_data {
+            ranges.extend(table.pedigree_report_lines());
+        }
         let inputs = crate::vv_inputs::faa_inputs(&vv, basis, ranges, &self.analysis);
         Some(numerical_trust::faa_report::render(&inputs))
     }
@@ -826,7 +839,11 @@ impl CredibilityPanel {
     /// TOR-07-6iiNBJ9: "Attach to Report" — hands the record's lines to the report.
     pub fn attach_to_report(&mut self, now: f64) {
         if let Some(record) = &self.record {
-            self.attach_request = Some(record.report_lines());
+            let mut lines = record.report_lines();
+            if let Some(table) = &self.measured_data {
+                lines.extend(table.pedigree_report_lines());
+            }
+            self.attach_request = Some(lines);
             self.toast = Some((ATTACHED_TOAST.to_string(), now));
         }
     }
@@ -1803,5 +1820,53 @@ pub(crate) mod tests {
         assert!(on_screen(&last, "Attach to Report"), "{last:?}");
         assert!(on_screen(&last, "Validation basis"), "{last:?}");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// MIL-04: a measured data set with full pedigree adds no mark to the V&V report, the FAA-04
+    /// report or the attached record; the same set without its uncertainty carries
+    /// `Missing pedigree: measurement uncertainty` in each.
+    #[test]
+    fn test_mil_04_reports_mark_a_missing_pedigree_and_a_full_one_has_no_mark() {
+        let root = unique_dir("cred-mil04");
+        let base = root.join("case");
+        let studies = project_with_converged_run(&root, &base);
+        let mut panel = CredibilityPanel::default();
+        panel.open(&root, "proj", &studies, &base);
+        panel.visible = true;
+        let full = "# source: NASA Langley 14x22 ft tunnel\n# citation: NASA TM-1234\n\
+                    # date: 2019-05-01\n# uncertainty: 0.002\n# conditions: Mach 0.15, Re 2e6\n\
+                    # distribution: Distribution A\nalpha,CL\n0,0.1\n2,0.3\n";
+        let now = "2026-12-17T08:00:00Z";
+        panel.measured_data =
+            Some(crate::measured_data::parse_measured(full, "tunnel.csv").unwrap());
+        let vv = panel.vv_report_text(&base, now).unwrap();
+        let faa = panel.faa_report_text(&base, now).unwrap();
+        panel.attach_to_report(0.0);
+        let attached = panel.attach_request.take().unwrap().join("\n");
+        for text in [&vv, &faa, &attached] {
+            assert!(text.contains("tunnel.csv"), "{text}");
+            assert!(text.contains("NASA Langley 14x22 ft tunnel"), "{text}");
+            assert!(!text.contains("Missing pedigree"), "{text}");
+        }
+
+        let no_u = full.replace("# uncertainty: 0.002\n", "");
+        panel.measured_data =
+            Some(crate::measured_data::parse_measured(&no_u, "tunnel.csv").unwrap());
+        let vv = panel.vv_report_text(&base, now).unwrap();
+        let faa = panel.faa_report_text(&base, now).unwrap();
+        panel.attach_to_report(0.0);
+        let attached = panel.attach_request.take().unwrap().join("\n");
+        for text in [&vv, &faa, &attached] {
+            assert!(
+                text.contains("Missing pedigree: measurement uncertainty"),
+                "{text}"
+            );
+        }
+
+        panel.measured_data = None;
+        assert!(!panel
+            .vv_report_text(&base, now)
+            .unwrap()
+            .contains("tunnel.csv"));
     }
 }

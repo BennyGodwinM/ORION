@@ -2972,7 +2972,9 @@ fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
     press_and_release(&ctx, &mut app, &output, EXPORT_RESIDUALS_CSV_LABEL);
     frame(&ctx, &mut app, vec![]);
     let text = std::fs::read_to_string(&csv_path).expect("the CSV was written");
-    let lines: Vec<&str> = text.lines().collect();
+    // MIL-03: the table starts with the configuration identity as `# ` comment lines.
+    assert!(text.starts_with("# Configuration identity:"), "{text}");
+    let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
     assert_eq!(lines[0], "iteration,Ux,Uy,p");
     assert_eq!(
         lines.len() - 1,
@@ -6711,6 +6713,12 @@ fn test_pst_13_export_vtk_and_cell_values_buttons_write_the_cases_cells() {
         &[&format!("Exported {cells} cells to out.csv.")],
     );
     let rows = std::fs::read_to_string(&csv).expect("the CSV file was written");
+    assert!(rows.starts_with("# Configuration identity:"), "{rows}");
+    let rows: String = rows
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| format!("{l}\n"))
+        .collect();
     assert_eq!(rows.lines().count(), cells + 1);
     assert!(rows.starts_with("cell,x,y,z,"));
     let _ = std::fs::remove_dir_all(&dir);
@@ -6834,9 +6842,10 @@ fn test_pst_13_export_image_button_writes_the_cropped_viewport_png() {
         info.width,
         rect.max.x.round() as u32 - rect.min.x.round() as u32
     );
-    assert_eq!(
-        info.height,
-        rect.max.y.round() as u32 - rect.min.y.round() as u32
+    // MIL-03: the picture is as tall as the viewport plus the identity strip under it.
+    assert!(
+        info.height > rect.max.y.round() as u32 - rect.min.y.round() as u32,
+        "the identity strip is missing"
     );
     assert_eq!(&buf[..3], &[10, 20, 30]);
     let _ = std::fs::remove_dir_all(&dir);
@@ -19864,7 +19873,8 @@ fn test_phy_28_export_cases_button_writes_the_csv() {
     let _ = click(&ctx, &mut app, &output, "Export cases (CSV)…");
     let _ = frames_until_visible(&ctx, &mut app, &["Exported 24 cases to cases.csv."]);
     let text = std::fs::read_to_string(&target).unwrap();
-    let lines: Vec<&str> = text.lines().collect();
+    assert!(text.starts_with("# Configuration identity:"), "{text}");
+    let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
     assert_eq!(lines.len(), 25);
     assert_eq!(lines[0], "case,folder,alpha,M,flap");
     assert_eq!(lines[1], "1,case-001,-2,0.2,0");
@@ -20495,7 +20505,8 @@ fn test_int_13_merge_with_another_study_writes_one_table() {
         &["Merged 4 rows into merged.csv; 1 duplicate row was left out."],
     );
     let text = std::fs::read_to_string(&out).unwrap();
-    let lines: Vec<&str> = text.lines().collect();
+    assert!(text.starts_with("# Configuration identity:"), "{text}");
+    let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
     assert_eq!(
         lines[0],
         "study,case,settings,alpha,time,Cd,Cl,Cd uncertainty,Cl uncertainty,status"
@@ -20579,8 +20590,9 @@ fn test_num_12_measured_data_on_the_plot_with_a_difference_table() {
     let _ = frames_until_visible(&ctx, &mut app, &["Exported 100 differences to diff.csv."]);
     let csv = std::fs::read_to_string(&out).unwrap();
     // MIL-04: the export names the data set and its pedigree in comment lines first.
+    assert!(csv.starts_with("# Configuration identity:"), "{csv}");
     assert!(
-        csv.starts_with("# Measured data: wt.csv\n# source: wind tunnel\n"),
+        csv.contains("# Measured data: wt.csv\n# source: wind tunnel\n"),
         "{csv}"
     );
     assert!(
