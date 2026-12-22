@@ -21557,3 +21557,66 @@ mod panel_options_audit;
 mod rebind_audit;
 mod session_end_audit;
 mod theme_switch_audit;
+
+/// PRJ-02: a project started from a template in the New Project dialog has the template written
+/// into its own case folder, with the note that names the commands; an empty project has none.
+#[test]
+fn test_prj_02_new_project_from_a_template_writes_the_case_folder() {
+    use crate::case_templates::CaseTemplate;
+    let dir = unique_dir("tpl-new-project");
+    let mut app = test_app();
+    app.geometry.project_dir = dir.clone();
+    app.active_tab = 0;
+    let ctx = egui::Context::default();
+    app.geometry.new_project_name = "Wing Template".to_string();
+    app.geometry.new_project_template = Some(CaseTemplate::ExternalAerodynamics);
+    let output = frames_until_visible(&ctx, &mut app, &["New Project"]);
+    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD);
+    let output = frames_until_visible(&ctx, &mut app, &["Create"]);
+    click(&ctx, &mut app, &output, "Create");
+    frames_until_visible(&ctx, &mut app, &[crate::screens::template_picker::HEADING]);
+    let case = crate::project::case_dir(&dir, "Wing Template");
+    assert_eq!(app.mesh.case_dir, case);
+    for f in ["system/controlDict", "system/blockMeshDict", "0/U"] {
+        assert!(case.join(f).is_file(), "the template wrote no {f}");
+    }
+    let note = app.template_note.as_ref().expect("a note");
+    assert!(note.problem.is_none(), "{:?}", note.problem);
+    assert!(note.steps.contains(&"simpleFoam"));
+    assert!(
+        app.geometry.pending_template.is_none(),
+        "the template is written once"
+    );
+    // The note goes away when dismissed.
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[crate::screens::template_picker::DISMISS_LABEL],
+    );
+    click(
+        &ctx,
+        &mut app,
+        &output,
+        crate::screens::template_picker::DISMISS_LABEL,
+    );
+    frame(&ctx, &mut app, vec![]);
+    assert!(app.template_note.is_none());
+    drop(app);
+
+    // An empty project writes nothing into its case folder.
+    let mut app = test_app();
+    app.geometry.project_dir = dir.clone();
+    app.active_tab = 0;
+    app.geometry.new_project_name = "Empty One".to_string();
+    app.geometry.new_project_template = None;
+    let output = frames_until_visible(&ctx, &mut app, &["New Project"]);
+    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD);
+    let output = frames_until_visible(&ctx, &mut app, &["Create"]);
+    click(&ctx, &mut app, &output, "Create");
+    frame(&ctx, &mut app, vec![]);
+    assert!(app.template_note.is_none());
+    assert!(!crate::project::case_dir(&dir, "Empty One")
+        .join("system/controlDict")
+        .exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}

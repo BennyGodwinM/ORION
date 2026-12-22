@@ -189,18 +189,18 @@ module: Projects
 keywords: project, case, new project, open, save as, branch, export case, allrun, folder, orion.json, portable
 A project is a folder with a file named after the project (name.orion.json) and the case files, the change history and the runs. File > New Project makes one and File > Open Project opens one. Save As copies it to a new place.
 
-Branch a case with orion branch-case: it copies the case to a new folder with one parameter changed, so two designs can be compared. Export Case (or orion export-case) writes a clean, portable copy with the mesh and an Allrun script, so the case runs from a plain WSL terminal without ORION.
+Branch a case with orion branch-case: it copies the case to a new folder with one parameter changed, so two designs can be compared. Export Case (or orion export-case) writes a clean, portable copy with the mesh and an Allrun script. That case runs from a plain WSL terminal without ORION.
 
 # Advanced physics templates
 module: Advanced physics
 keywords: advanced, template, boundary layer, porous, conjugate, heat transfer, pipe flow, venturi, cavitation, droplet, icing, hypersonic, pulse, abl
-Besides the standard wizard, ORION has templates for cases that need more than the usual inputs. Examples are a log-law atmospheric inlet, a porous zone or screen, a heated solid under still air, an acoustic pulse to test an outlet, pipe flow and a pipe bend, a venturi with cavitation, and droplet tracking with ice growth. Each template writes a case you can mesh and run, and says what it checked itself against.
+Besides the standard wizard, ORION has templates for cases that need more than the usual inputs. Examples are a log-law atmospheric inlet, a porous zone or screen, and a heated solid under still air. Others are an acoustic pulse to test an outlet, pipe flow and a pipe bend, a venturi with cavitation, and droplet tracking with ice growth. Each template writes a case you can mesh and run, and says what it checked itself against.
 
 High-speed gas flow uses the Transient hypersonic laminar family (rhoCentralFoam). Each template and family has a Limits topic or a note that says where its results are weak. Read it before you trust a result outside the range it was checked in.
 
 # Exchanging data with other tools
 module: Integration
 keywords: export, import, polar, avides, alder, vtk, paraview, csv, design point, optimizer, evidence package, json
-ORION reads and writes plain files so other tools can use them. Export VTK writes the mesh and fields for ParaView. Plots and tables export as PNG and CSV. orion export-polar writes the drag polar of a set of cases for AVIDES, and orion export-alder writes the loads and forces of a finished case for ALDER. Case Setup > Import design point reads a design-point file written by another tool and shows where each value came from.
+ORION reads and writes plain files so other tools can use them. Export VTK writes the mesh and fields for ParaView. Plots and tables export as PNG and CSV. orion export-polar writes the drag polar of a set of cases for AVIDES. orion export-alder writes the loads and forces of a finished case for ALDER. Case Setup > Import design point reads a design-point file written by another tool and shows where each value came from.
 
-An optimizer or sampling program can drive ORION: orion optimize runs a search against a program you supply, orion lhs-design writes a sample design, and orion surrogate fits a table of one coefficient over a study. The evidence package from the credibility record can be checked and re-run on another machine with orion import-evidence.
+An optimizer or sampling program can drive ORION. The command orion optimize runs a search against a program you supply. The command orion lhs-design writes a sample design. The command orion surrogate fits a table of one coefficient over a study. The evidence package from the credibility record can be checked and re-run on another machine with orion import-evidence.
