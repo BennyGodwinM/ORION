@@ -4,6 +4,7 @@
 //! - `case/`: the case files and mesh inputs (the PRJ-07 clean export: `system/`, `constant/`
 //!   with the mesh and any geometry surfaces, `0/`, `Allrun`);
 //! - `change-history/<project>.history.jsonl`: the project's change history;
+//! - `results/force-coefficients/`: the run's force coefficient table (plain text), when it wrote one;
 //! - `logs/`: the case's solver logs and the run's recorded log;
 //! - `credibility/credibility-record.txt` and `credibility/vv-report.md`: the credibility
 //!   record (with the compliance claim, FAA-01) and the V&V report (MIL-01);
@@ -134,6 +135,156 @@ fn list_files(root: &Path) -> std::io::Result<Vec<String>> {
     Ok(out)
 }
 
+/// FAA-08: the open, documented format of a file (`rel` is its `/`-separated path in the package,
+/// `bytes` its content), or `None` when the file is in no format a text editor, ParaView or the
+/// OpenFOAM tools can read.
+///
+/// Text (UTF-8 without NUL bytes) is open whatever its name: OpenFOAM dictionaries and fields,
+/// CSV, JSON, JSON Lines, TOML, Markdown, shell scripts, legacy ASCII VTK. A binary file is open
+/// only when its content is one of a few documented formats: PNG, PDF, gzip, binary STL, the
+/// OpenFOAM binary `FoamFile` format and the VTK legacy binary format.
+pub fn open_format(rel: &str, bytes: &[u8]) -> Option<&'static str> {
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+    // Names of closed formats are refused whatever their content.
+    if matches!(
+        ext.as_deref(),
+        Some(
+            "exe"
+                | "dll"
+                | "so"
+                | "bin"
+                | "o"
+                | "docx"
+                | "xlsx"
+                | "pptx"
+                | "doc"
+                | "xls"
+                | "db"
+                | "sqlite"
+                | "sqlite3"
+                | "pickle"
+                | "pkl"
+                | "mat"
+                | "h5"
+                | "hdf5"
+                | "step"
+                | "stp"
+                | "sldprt"
+                | "dwg"
+                | "fcstd"
+                | "cgns"
+        )
+    ) {
+        return None;
+    }
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Some("PNG image (ISO/IEC 15948)");
+    }
+    if bytes.starts_with(b"%PDF-") {
+        return Some("PDF (ISO 32000)");
+    }
+    if bytes.starts_with(&[0x1f, 0x8b]) {
+        return Some("gzip (RFC 1952) of an OpenFOAM text file");
+    }
+    let is_text = !bytes.contains(&0) && std::str::from_utf8(bytes).is_ok();
+    if is_text {
+        let head = String::from_utf8_lossy(&bytes[..bytes.len().min(256)]).into_owned();
+        let kind = if head.starts_with("# vtk DataFile") {
+            "VTK legacy file, ASCII (VTK file formats)"
+        } else if head.trim_start().starts_with("solid") && ext.as_deref() == Some("stl") {
+            "STL, ASCII"
+        } else if bytes.len() >= 12 && head.contains("FoamFile") {
+            "OpenFOAM dictionary or field, plain text"
+        } else {
+            match ext.as_deref() {
+                Some("json") => "JSON (RFC 8259)",
+                Some("jsonl") => "JSON Lines",
+                Some("toml") => "TOML",
+                Some("csv") => "CSV (RFC 4180)",
+                Some("md") => "Markdown, plain text",
+                Some("xml" | "vtu" | "vtp" | "vtk") => "XML or VTK, text",
+                _ => "plain text (UTF-8)",
+            }
+        };
+        return Some(kind);
+    }
+    let head = String::from_utf8_lossy(&bytes[..bytes.len().min(4096)]).into_owned();
+    if head.contains("FoamFile") && head.contains("format") && head.contains("binary") {
+        return Some("OpenFOAM binary field or mesh (documented in the OpenFOAM source)");
+    }
+    if ext.as_deref() == Some("stl") && bytes.len() >= 84 {
+        let n = u32::from_le_bytes([bytes[80], bytes[81], bytes[82], bytes[83]]) as usize;
+        if bytes.len() == 84 + 50 * n {
+            return Some("STL, binary");
+        }
+    }
+    if head.starts_with("# vtk DataFile") {
+        return Some("VTK legacy file, binary (VTK file formats)");
+    }
+    None
+}
+
+/// The lines of the README's per-file listing: `- <path>: <format>`, for every file under `root`
+/// (`README.txt` and `manifest.json`, not yet written or hashed, are added by name).
+fn describe_files(root: &Path) -> std::io::Result<String> {
+    let mut out = String::new();
+    for rel in list_files(root)? {
+        if rel == README || rel == MANIFEST {
+            continue;
+        }
+        let bytes = std::fs::read(root.join(&rel))?;
+        let format = open_format(&rel, &bytes).unwrap_or("UNKNOWN FORMAT");
+        out.push_str(&format!("- {rel}: {format}\n"));
+    }
+    out.push_str(&format!(
+        "- {README}: plain text (UTF-8)\n- {MANIFEST}: JSON (RFC 8259)\n"
+    ));
+    Ok(out)
+}
+
+/// FAA-08: what a scan of a package for closed formats found.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FormatScan {
+    /// Every file of the package with its open format, sorted by path.
+    pub open: Vec<(String, &'static str)>,
+    /// Files in a format that is not open and documented.
+    pub closed: Vec<String>,
+    /// Files whose path `README.txt` does not list with a format.
+    pub undescribed: Vec<String>,
+}
+
+impl FormatScan {
+    /// True when no file is closed and `README.txt` describes every file.
+    pub fn is_clean(&self) -> bool {
+        self.closed.is_empty() && self.undescribed.is_empty()
+    }
+}
+
+/// FAA-08: scans the package folder `package`: every file must be in an open, documented format
+/// and `README.txt` must list it with its format.
+pub fn scan_open_formats(package: &Path) -> Result<FormatScan, ExportError> {
+    let unreadable = |what: &str| {
+        ExportError::new(
+            format!("Could not scan the evidence package: {what} could not be read."),
+            "Choose the folder an evidence package was exported to.",
+        )
+    };
+    let readme = std::fs::read_to_string(package.join(README)).map_err(|_| unreadable(README))?;
+    let mut scan = FormatScan::default();
+    for rel in list_files(package).map_err(|_| unreadable("the package folder"))? {
+        let bytes = std::fs::read(package.join(&rel)).map_err(|_| unreadable(&rel))?;
+        match open_format(&rel, &bytes) {
+            Some(format) => scan.open.push((rel.clone(), format)),
+            None => scan.closed.push(rel.clone()),
+        }
+        if !readme.lines().any(|l| l.starts_with(&format!("- {rel}: "))) {
+            scan.undescribed.push(rel);
+        }
+    }
+    Ok(scan)
+}
+
 /// Writes the package into `dest` (new, or an empty folder).
 pub fn export_package(
     inputs: &PackageInputs<'_>,
@@ -196,6 +347,13 @@ pub fn export_package(
             copy_file(run_log, dest, &format!("logs/run-{name}"))?;
         }
     }
+    // FAA-08: the force coefficients the run wrote (a plain-text table, not part of `case/`), and
+    // the marker file ParaView opens the case's mesh and fields through.
+    if let Some(file) = run_control::force_coeffs::find_force_coeffs_file(inputs.case_dir) {
+        let name = file.file_name().unwrap_or_default().to_string_lossy(); // path-ok: a file name
+        copy_file(&file, dest, &format!("results/force-coefficients/{name}"))?;
+    }
+    write_text(dest, "case/case.foam", "")?;
     write_text(
         dest,
         "credibility/credibility-record.txt",
@@ -207,11 +365,14 @@ pub fn export_package(
         "credibility/validation-and-analysis-report.md",
         inputs.faa_report,
     )?;
+    // FAA-08: every other file is listed with its format, so the package describes each file.
+    let described =
+        describe_files(dest).map_err(|e| io_error("describing the package files", &e))?;
     write_text(
         dest,
         README,
         &inputs.marking.mark_text(
-            "ORION evidence package. Read manifest.json for the SHA-256 of every file.\n\
+            &(String::from("ORION evidence package. Read manifest.json for the SHA-256 of every file.\n\
              case/ holds the case: copy it to a Linux or WSL folder with OpenFOAM loaded and run \
              ./Allrun. Or import the package with `orion import-evidence <package> <folder>`, \
              which checks every hash first.\n\n\
@@ -224,11 +385,16 @@ pub fn export_package(
              boundary), plain text unless its header says binary (the OpenFOAM mesh format, \
              readable by ParaView and `foamToVTK`).\n\
              - case/constant/triSurface/*: geometry surfaces (STL, plain text or binary STL).\n\
+             - case/case.foam: an empty marker file; open it in ParaView to read the mesh and fields.\n\
+             - results/force-coefficients/*: the run's force coefficients, a plain-text table whose \
+             `#` header lines name each column.\n\
              - case/Allrun: a POSIX shell script.\n\
              - logs/*: plain-text solver logs.\n\
              - change-history/*.history.jsonl: JSON Lines, one change per line.\n\
              - credibility/credibility-record.txt: plain text. credibility/vv-report.md and \
-             credibility/validation-and-analysis-report.md: Markdown.\n",
+             credibility/validation-and-analysis-report.md: Markdown.\n\n\
+             Every file of this package, with its format (FAA-08):\n")
+                + &described),
             "",
         ),
     )?;
@@ -503,5 +669,57 @@ mod tests {
         assert!(err.problem.contains("not empty") && !err.next_action.is_empty());
         let err = verify_package(root.join("nothing").as_path()).unwrap_err();
         assert!(err.problem.contains("no manifest.json"), "{err}");
+    }
+
+    /// FAA-08: every file of an exported package is in an open, documented format and
+    /// `README.txt` lists each with its format: 0 closed, 0 undescribed. A closed file, and a
+    /// file the README does not list, are named.
+    #[test]
+    fn test_faa_08_package_has_no_closed_format_and_readme_describes_every_file() {
+        let tmp = crate::study_results::TestDir::new();
+        let root = tmp.path();
+        let case = make_case(root);
+        let lines = vec!["Credibility record — run run-1".to_string()];
+        let marking = HandlingMarking::default();
+        let pkg = root.join("pkg");
+        export_package(&inputs(root, &case, &marking, &lines), &pkg).unwrap();
+        let scan = scan_open_formats(&pkg).unwrap();
+        assert!(scan.is_clean(), "{scan:?}");
+        assert!(scan.open.len() >= 10, "{scan:?}");
+        assert!(scan
+            .open
+            .iter()
+            .any(|(p, f)| p == "manifest.json" && f.starts_with("JSON")));
+
+        std::fs::write(pkg.join("case/model.bin"), [0u8, 159, 146, 150]).unwrap();
+        std::fs::write(pkg.join("notes.txt"), "extra\n").unwrap();
+        let scan = scan_open_formats(&pkg).unwrap();
+        assert_eq!(scan.closed, vec!["case/model.bin".to_string()]);
+        assert_eq!(
+            scan.undescribed,
+            vec!["case/model.bin".to_string(), "notes.txt".to_string()]
+        );
+    }
+
+    /// FAA-08: the format check on content: text, PNG, PDF, binary STL and OpenFOAM binary are
+    /// open; opaque bytes, a proprietary extension and an unmarked binary file are closed.
+    #[test]
+    fn test_faa_08_open_format_classifies_by_content() {
+        assert!(open_format("system/fvSchemes", b"FoamFile { version 2.0; }\n").is_some());
+        assert!(open_format("a.csv", b"t,cd\n1,0.2\n")
+            .unwrap()
+            .starts_with("CSV"));
+        assert!(open_format("p.png", b"\x89PNG\r\n\x1a\nrest").is_some());
+        assert!(open_format("r.pdf", b"%PDF-1.7 rest").is_some());
+        assert!(open_format("m.vtk", b"# vtk DataFile Version 3.0\nx\nASCII\n").is_some());
+        let mut stl = vec![0u8; 80];
+        stl.extend(1u32.to_le_bytes());
+        stl.extend([1u8; 50]);
+        assert_eq!(open_format("s.stl", &stl), Some("STL, binary"));
+        let foam_binary = b"FoamFile\n{\n format binary;\n}\n\x00\xff\xfe";
+        assert!(open_format("constant/polyMesh/faces", foam_binary).is_some());
+        assert_eq!(open_format("x/blob", &[0, 1, 2, 255, 254]), None);
+        assert_eq!(open_format("x/model.sldprt", b"plain text inside"), None);
+        assert_eq!(open_format("x/data.h5", b"\x89HDF\r\n\x1a\n"), None);
     }
 }

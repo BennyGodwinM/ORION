@@ -335,3 +335,62 @@ fn uniform_peaks(dir: &Path, spec: &PipeSpec) -> (f64, f64) {
         profile.iter().map(|p| p.1).fold(0.0, f64::max),
     )
 }
+
+/// NUM-03 on the real solver: the momentum balance of the laminar water pipe (Re 1000, a
+/// uniform inlet, developed by the outlet) with its `wallShearStress` field. The report's
+/// residual over its largest term (the imbalance) stays under 1 percent, the mass imbalance under
+/// 0.1 percent, and the axial wall force equals an independent calculation from the area-averaged
+/// pressures of the inlet and outlet (the `surfaceAverage` function object, not the face values
+/// the balance sums) and the analytic momentum-flux change of a Poiseuille profile that develops
+/// from a uniform one (`rho Q U (4/3 - 1)`): within 3 percent. An incompressible solver's energy
+/// balance is reported as not computed.
+#[test]
+#[ignore = "needs OpenFOAM v2406"]
+fn real_num_03_pipe_balances_momentum() {
+    use post_processing::domain_balance::{domain_balance, EnergyBalance};
+    use post_processing::flow_balance::{flow_balance, patch_average_pressure};
+    let spec = water_pipe(1000.0, 7.0, 0.0);
+    let dir = std::env::temp_dir().join(format!("orion-num03-{}", std::process::id()));
+    std::fs::remove_dir_all(&dir).ok();
+    let summary = write_pipe_case(&dir, &spec).expect("case written");
+    run(&dir, "blockMesh");
+    run(&dir, "simpleFoam");
+    let post = Command::new("simpleFoam")
+        .args(["-postProcess", "-func", "wallShearStress", "-latestTime"])
+        .current_dir(&dir)
+        .output()
+        .expect("simpleFoam -postProcess starts");
+    assert!(post.status.success(), "wallShearStress failed");
+    let density = spec.fluid.density_kg_m3;
+    let mass = flow_balance(&dir, density).expect("mass balance");
+    let balance = domain_balance(&dir, density, false).expect("domain balance");
+    let m = &balance.momentum;
+    println!("{}", balance.report());
+    assert!(mass.imbalance_percent < 0.1, "{}", mass.imbalance_percent);
+    assert!(m.viscous_included);
+    assert!(
+        m.imbalance_percent < 1.0,
+        "momentum imbalance {} percent",
+        m.imbalance_percent
+    );
+    let inlet = mass.patches.iter().find(|p| p.name == "inlet").unwrap();
+    let a = inlet.area_m2;
+    let q = summary.mean_velocity_m_s * a;
+    let dp = (patch_average_pressure(&dir, "inlet").unwrap()
+        - patch_average_pressure(&dir, "outlet").unwrap())
+        * density;
+    let independent = dp * a - density * q * summary.mean_velocity_m_s * (4.0 / 3.0 - 1.0);
+    let relative = (m.wall_force[0] - independent).abs() / independent.abs();
+    println!(
+        "axial wall force {:.6e} N, independent {independent:.6e} N ({:.2} percent)",
+        m.wall_force[0],
+        relative * 100.0
+    );
+    assert!(
+        relative < 0.03,
+        "wall force {} vs {independent}",
+        m.wall_force[0]
+    );
+    assert!(matches!(balance.energy, EnergyBalance::NotComputed(_)));
+    std::fs::remove_dir_all(&dir).ok();
+}

@@ -63,6 +63,7 @@ case_setup.written_stamp: integer
 geometry: object
 geometry.domain: object
 geometry.domain.downstream_chords: float
+geometry.domain.shape: string
 geometry.domain.upstream_chords: float
 geometry.imported_file_name: string
 geometry.imported_mesh: object
@@ -88,7 +89,10 @@ geometry.refinement_boxes[].center[]: float
 geometry.refinement_boxes[].half_extents: array
 geometry.refinement_boxes[].half_extents[]: float
 geometry.repair_report: object
+geometry.repair_report.degenerates_removed: integer
+geometry.repair_report.duplicates_removed: integer
 geometry.repair_report.loops_fixed: integer
+geometry.repair_report.normals_flipped: integer
 geometry.repair_report.remaining_open_loops: integer
 geometry.repair_report.volume_after: float
 geometry.repair_report.volume_before: float

@@ -135,6 +135,7 @@ fn main() {
         Some(Command::FlowBalance {
             case,
             density,
+            compressible,
             from,
             to,
         }) => {
@@ -142,6 +143,7 @@ fn main() {
             std::process::exit(cli::flow_balance(
                 &case,
                 density,
+                compressible,
                 from.as_deref(),
                 to.as_deref(),
             ));

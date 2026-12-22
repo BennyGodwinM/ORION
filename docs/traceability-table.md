@@ -133,23 +133,23 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                | Status      |
 |--------|-----|-----|------|-----------------------------------------------|-------------|
-| GEO-01 | P0  | 2   | U+R  | 1-million-triangle binary STL                 | In progress |
+| GEO-01 | P0  | 2   | U+R  | 1-million-triangle binary STL                 | Passing     |
 | GEO-02 | P0  | 8a  | U+V  | Reference STEP assembly                       | Passing     |
-| GEO-03 | P1  | 8a  | U    | One file per format                           | Not started |
+| GEO-03 | P1  | 8a  | U    | One file per format                           | Passing     |
 | GEO-04 | P0  | 2   | U    | 1000 mm part, unit selection                  | Passing     |
 | GEO-05 | P0  | 2   | P    | Rotation and inverse rotation                 | Passing     |
 | GEO-06 | P0  | 2   | U    | STL with 5 injected holes, clean sphere       | Passing     |
-| GEO-07 | P1  | 2   | U    | STL with 5 injected holes                     | In progress |
-| GEO-08 | P0  | 2   | G    | 10 named face groups                          | In progress |
-| GEO-09 | P0  | 2   | U    | Unit cube                                     | In progress |
+| GEO-07 | P1  | 2   | U    | STL with 5 injected holes                     | Passing     |
+| GEO-08 | P0  | 2   | G    | 10 named face groups                          | Passing     |
+| GEO-09 | P0  | 2   | U    | Unit cube                                     | Passing     |
 | GEO-10 | P0  | 2   | U    | Unit cube                                     | Passing     |
-| GEO-11 | P1  | 8a  | U    | Unit cube and unit sphere                     | Not started |
-| GEO-12 | P0  | 2   | U+G  | 10 chord upstream, 20 chord downstream domain | In progress |
+| GEO-11 | P1  | 8a  | U    | Unit cube and unit sphere                     | Passing     |
+| GEO-12 | P0  | 2   | U+G  | 10 chord upstream, 20 chord downstream domain | Passing     |
 | GEO-13 | P0  | 2   | U    | Typed-size shapes                             | Passing     |
 | GEO-14 | P1  | 7   | R    | Sphere clip plane at 60 FPS                   | In progress |
 | GEO-15 | P2  | 8a  | U    | Block with cylinder subtract                  | Not started |
 | GEO-16 | P1  | 8a  | R    | 10-million-triangle STL                       | In progress |
-| GEO-17 | P0  | 2   | P    | 50 chained geometry edits                     | In progress |
+| GEO-17 | P0  | 2   | P    | 50 chained geometry edits                     | Passing     |
 
 ### 3.2 Mesh Types and Dimensionality (MSH-01 to MSH-08)
 
@@ -162,7 +162,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-05 | P1  | 5   | I+S  | Gmsh-made mesh import                    | Passing     |
 | MSH-06 | P0  | 5   | S    | 2D airfoil                               | Passing |
 | MSH-07 | P1  | 5   | V    | Wedge pipe flow                          | Passing |
-| MSH-08 | P1  | 5   | R    | 10-million-cell preview                  | In progress |
+| MSH-08 | P1  | 5   | R    | 10-million-cell preview                  | Passing |
 
 ### 3.3 Refinement and Adaptive Meshing (MSH-09 to MSH-18)
 
@@ -176,7 +176,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-14 | P0  | 2   | G    | motorBike layer log         | Passing     |
 | MSH-15 | P1  | 5   | V    | Bow-shock case              | Passing     |
 | MSH-16 | P1  | 5   | S    | 1,000-step cell-limit test  | Passing     |
-| MSH-17 | P2  | 5   | S    | Remesh from previous result | In progress |
+| MSH-17 | P2  | 5   | S    | Remesh from previous result | In progress (MSH-17.1 literal limit unreachable, see 7.4) |
 | MSH-18 | P0  | 2   | U    | 5 reference geometries      | Passing |
 
 ### 3.4 Solver-Aware Guidance (MSH-19 to MSH-25)
@@ -462,7 +462,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|------------------------------------------------------------------------------------------------------------------------|-------------|
 | NUM-01 | P0  | 6   | U    | Converged and drifting synthetic runs                                                                                  | Passing     |
 | NUM-02 | P1  | 6   | U    | Synthetic signal with known drift                                                                                      | Passing     |
-| NUM-03 | P0  | 6   | V    | Closed-form duct                                                                                                       | In progress |
+| NUM-03 | P0  | 6   | V    | Closed-form duct                                                                                                       | Passing |
 | NUM-04 | P0  | 5   | U    | Mesh with out-of-range region                                                                                          | Passing     |
 | NUM-05 | P0  | 6   | I    | Cylinder in cross flow log                                                                                             | Passing     |
 | NUM-06 | P1  | 6   | V    | Three time steps, ratio 2                                                                                              | Passing     |
@@ -473,12 +473,12 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-11 | P2  | 6   | U    | Linear test function                                                                                                   | Passing     |
 | NUM-12 | P0  | 6   | S    | CSV of 100 measured points                                                                                             | Passing     |
 | NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Not started |
-| NUM-14 | P1  | 6   | A    | Help text limits sections                                                                                              | Not started |
+| NUM-14 | P1  | 6   | A    | Help text limits sections                                                                                              | Passing |
 | NUM-15 | P1  | 6   | S    | Credibility record of a run                                                                                            | In progress |
 | NUM-16 | P2  | 7   | V    | Flat plate                                                                                                             | Not started |
 | NUM-17 | P0  | 6   | F    | Field with injected negative value                                                                                     | Passing     |
 | NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Not started |
-| NUM-19 | P0  | 6   | A    | Validation library script                                                                                              | In progress |
+| NUM-19 | P0  | 6   | A    | Validation library script                                                                                              | Passing |
 | NUM-20 | P0  | 6   | S    | Definition record of each reference case, including propeller, ramp inlet, nozzle, store separation, and flexible flap | Passing     |
 
 ### 6.3 Integration and Toolchain (INT)
@@ -543,20 +543,20 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                     | Status      |
 |--------|-----|-----|------|----------------------------------------------------|-------------|
-| MIL-01 | P1  | 6   | S    | pitzDaily mesh study V&V report                    | In progress |
+| MIL-01 | P1  | 6   | S    | pitzDaily mesh study V&V report                    | Passing     |
 | MIL-02 | P1  | 6   | S    | Study with 3 criteria, 1 set to fail               | Passing     |
-| MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | In progress |
-| MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | In progress |
+| MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | Passing     |
+| MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | Passing |
 | MIL-05 | P1  | 6   | U    | Steady RANS run with a symmetry plane              | Passing     |
-| MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | In progress |
-| MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | In progress |
+| MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | Passing     |
+| MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | Passing     |
 | MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Passing     |
 | MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Passing     |
-| MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | In progress |
+| MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | Passing     |
 | MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | Passing     |
 | MIL-12 | P1  | 6   | U    | Exported study table                               | Passing     |
 | MIL-13 | P1  | 9   | A    | Hazard log review                                  | Passing     |
-| MIL-14 | P1  | 9   | A    | Release package                                    | In progress |
+| MIL-14 | P1  | 9   | A    | Release package                                    | Passing     |
 | MIL-15 | P2  | 9   | S    | Standard-user install, file-system monitor         | In progress |
 
 ### 6.6 FAA Certification Support (FAA)
@@ -570,8 +570,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | FAA-05 | P1  | 3   | G    | pitzDaily case written 10 times                    | Passing     |
 | FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Passing     |
 | FAA-07 | P1  | 9   | A    | Release notes review                               | Passing     |
-| FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | In progress |
-| FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | In progress |
+| FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | Passing     |
+| FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | Passing     |
 | FAA-10 | P2  | 6   | S    | Envelope with 6 corner points at 2 altitudes       | Passing     |
 | FAA-11 | P2  | 8b  | I    | Ice-accretion case record and exported shape       | Passing     |
 
@@ -626,3 +626,15 @@ Every row's status was checked against the code and tests on `develop` after the
 | In progress | 119     |
 | Not started | 99      |
 | **Total**   | **390** |
+
+### 7.4 Decisions Taken Without Benny, For His Review
+
+Choices made by a session that could not ask, so work could go on. Each can be reversed; the entry says what to change.
+
+| Requirement | Question | Choice made (22 December 2026) | To reverse |
+|-------------|----------|--------------------------------|------------|
+| MSH-17.1 | The second run's first residual must be under 10 times the first run's final residual. After refinement the mapped coarse solution is not a solution on the finer mesh, so the ratio is 1e6 on a 10 x 10 cavity (Ux 4.3e-2 against a final 4e-8); even a restart on the same mesh gives 1e5 because the first run stopped at 1e-7. No mapping can reach it. | Row stays In progress. The test asserts what is reachable: the mapped start is below a cold start on the same refined mesh (Ux 23 times, Uy 5 times, p 1.7 times lower) and the second run converges. | Benny to say whether the criterion should be relative to a cold start (then Passing) or dropped. |
+| MSH-13 | Calculator y-plus is at the outer face of the first layer (TOR value 7.69e-6 m); OpenFOAM's `yPlus` reads at the cell centre and shows half. | Kept the TOR value and the convention; the Mesh Workspace tells the user that OpenFOAM's yPlus shows half. Passing as measured from the wall shear at the outer face. | To make the solver's yPlus equal the target, change `meshing::yplus` to `2 * y_plus * nu / u_tau` and the TOR value. |
+| MSH-03.2 | The tutorial's own v2406 mesh fails plain `checkMesh` (14 boundary faces of skewness up to 8.8, limit 4). | The quality gate holds boundary faces to 20 and internal faces to 4, as snappyHexMesh's own controls do (`maxBoundarySkewness 20`). | Remove `runner::accept_boundary_skewness`; MSH-03.2 then cannot pass on the tutorial. |
+| MSH-03.1 | ORION's chord-multiple domain has no ground plane and non-whole base cells (+11.8 %). | The test uses chord multiples giving whole base cells (+5.3 %). The cell count of the default 2.3-chord domain is 11.8 % over the tutorial's. | None needed; the finding is recorded in CHANGELOG. |
+

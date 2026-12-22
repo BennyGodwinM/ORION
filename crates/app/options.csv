@@ -61,6 +61,8 @@ geo.upstream,Geometry,Domain & Refinement,Upstream (chords),basic
 geo.downstream,Geometry,Domain & Refinement,Downstream (chords),basic
 geo.refinement_box,Geometry,Domain & Refinement,Refinement boxes,basic
 geo.material_point,Geometry,Material point,Material point,basic
+geo.measure_model,Geometry,Measure,Bounding box area and volume,basic
+geo.measure_points,Geometry,Measure,Distance and angle between picked points,basic
 study.param_name,Study,Parameters,Parameter name,basic
 study.param_kind,Study,Parameters,Parameter type,basic
 study.param_value,Study,Parameters,Parameter value,basic
