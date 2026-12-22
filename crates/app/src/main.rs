@@ -566,6 +566,22 @@ fn main() {
             }
             std::process::exit(cli::actuator_disk(&case, &spec, report));
         }
+        Some(Command::FallingSphere {
+            case,
+            report,
+            diameter,
+            density,
+        }) => {
+            logging::init();
+            let mut spec = meshing::falling_sphere::SphereSpec::default();
+            if let Some(v) = diameter {
+                spec.diameter_m = v;
+            }
+            if let Some(v) = density {
+                spec.sphere_density_kg_m3 = v;
+            }
+            std::process::exit(cli::falling_sphere(&case, &spec, report));
+        }
         Some(Command::NozzleCase {
             case,
             report,

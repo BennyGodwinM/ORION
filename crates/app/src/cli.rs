@@ -928,6 +928,24 @@ pub enum Command {
         #[arg(long, value_name = "M")]
         radius: Option<f64>,
     },
+    /// ADV-25: write a sphere falling in still air (axisymmetric wedge, `pimpleFoam` with
+    /// OpenFOAM's six-degree-of-freedom rigid body motion, held on the axis) into CASE. Run
+    /// `blockMesh` and `pimpleFoam` there (about 8 minutes); the same command with `--report`
+    /// prints the terminal speed the sphere reaches against the drag balance. Exit 0 on success,
+    /// 1 when an input is invalid or the run is missing (stderr names the fix).
+    FallingSphere {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the terminal speed instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Sphere diameter, m (default 0.0001).
+        #[arg(long, value_name = "M")]
+        diameter: Option<f64>,
+        /// Sphere density, kg/m3 (default 120).
+        #[arg(long, value_name = "KG_M3")]
+        density: Option<f64>,
+    },
     /// ADV-11: write a converging-diverging nozzle (planar half-nozzle, inviscid rhoCentralFoam,
     /// total-pressure inlet, supersonic exit) into CASE from the nozzle pressure ratio and the
     /// ambient conditions. Run `blockMesh` and `rhoCentralFoam` there, then the same command with
@@ -2944,6 +2962,57 @@ pub fn actuator_disk(
                 spec.induction(),
                 spec.set_thrust(),
                 spec.disk_velocity_m_s()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-25: `orion falling-sphere` — see `Command::FallingSphere`.
+pub fn falling_sphere(
+    case: &std::path::Path,
+    spec: &meshing::falling_sphere::SphereSpec,
+    report: bool,
+) -> i32 {
+    use meshing::falling_sphere::{case_report, write_sphere};
+    if report {
+        return match case_report(case, spec) {
+            Ok(r) => {
+                println!(
+                    "falling-sphere: terminal speed {:.5} m/s (Reynolds number {:.3}), fell {:.1} diameters, acceleration left {:.2} percent of gravity",
+                    r.terminal_m_s,
+                    r.reynolds,
+                    r.fallen_diameters,
+                    100.0 * r.residual_acceleration
+                );
+                println!(
+                    "falling-sphere: drag balance {:.5} m/s with Schiller-Naumann ({:+.2} percent), {:.5} m/s with Oseen ({:+.2} percent)",
+                    r.schiller_naumann_m_s,
+                    r.error_percent(),
+                    r.oseen_m_s,
+                    r.oseen_error_percent()
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_sphere(case, spec) {
+        Ok(()) => {
+            println!(
+                "falling-sphere: drag balance speed {:.5} m/s, relaxation time {:.2e} s, end time {:.2e} s",
+                spec.terminal_speed(meshing::falling_sphere::cd_schiller_naumann),
+                spec.relaxation_time_s(),
+                spec.end_time_s()
             );
             EXIT_SUCCESS
         }
@@ -5823,6 +5892,25 @@ mod tests {
             ..spec
         };
         assert_eq!(actuator_disk(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-25: `orion falling-sphere` writes the case, reports a missing run as 1 and a sphere
+    /// lighter than air as 1.
+    #[test]
+    fn test_adv_25_falling_sphere_command() {
+        use meshing::falling_sphere::SphereSpec;
+        let dir = std::env::temp_dir().join(format!("orion-sphere-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = SphereSpec::default();
+        assert_eq!(falling_sphere(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("constant/dynamicMeshDict").exists());
+        assert_eq!(falling_sphere(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let bad = SphereSpec {
+            sphere_density_kg_m3: 1.0,
+            ..spec
+        };
+        assert_eq!(falling_sphere(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
         std::fs::remove_dir_all(&dir).ok();
     }
 
