@@ -171,6 +171,11 @@ pub struct CaseSetupWizard {
     pub options_view: crate::option_panel::PanelView,
     /// PHY-24 / PHY-27: the study parameters section (its parameters are saved with the project).
     pub study: crate::screens::study_parameters::StudyParameters,
+    /// PHY-13: a solver-family change waiting for the user's yes or no, with what it would do.
+    /// Nothing is changed until Apply; Cancel (or Escape) drops it.
+    pub family_change: Option<case_writer::wizard_state::FamilyChange>,
+    /// Whether focus has been moved to the family-change panel's safe button (Cancel) yet.
+    family_change_focused: bool,
 }
 
 /// What applying a History & Trust rebuild did to the written case.
@@ -404,6 +409,115 @@ fn text_field(
 impl CaseSetupWizard {
     fn current_step(&self) -> WizardStep {
         STEPS[self.step_index]
+    }
+
+    /// PHY-13: the "Change solver family" control. Picking a family does not change the case:
+    /// it shows what would be removed, added and changed, and only Apply changes the family.
+    fn render_family_change(&mut self, ui: &mut egui::Ui) {
+        let Some(change) = self.family_change.clone() else {
+            let current = self.wizard.family();
+            let label = ui.label("Change solver family");
+            let mut picked = None;
+            ui.horizontal(|ui| {
+                egui::ComboBox::from_id_source("case_setup_change_family")
+                    .selected_text(current.label())
+                    .show_ui(ui, |ui| {
+                        for family in SolverFamily::ALL {
+                            if crate::widgets::selectable::selectable_label(
+                                ui,
+                                family == current,
+                                family.label(),
+                            )
+                            .clicked()
+                                && family != current
+                            {
+                                picked = Some(family);
+                            }
+                        }
+                    })
+                    .response
+                    .on_hover_text(
+                        "Pick another solver family to see what the change would do before it is made",
+                    )
+                    .labelled_by(label.id);
+                crate::option_help::button(ui, "case.change_family");
+            });
+            if let Some(to) = picked {
+                self.family_change = Some(self.wizard.family_change_preview(
+                    to,
+                    self.chord_m,
+                    self.length_unit,
+                ));
+            }
+            return;
+        };
+        let mut apply = false;
+        let mut cancel = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        ui.group(|ui| {
+            ui.strong(format!(
+                "Change the solver family from {} to {}?",
+                change.from.label(),
+                change.to.label()
+            ));
+            ui.label("Settings of the old family that the new one does not have are removed; the new family adds its own. Settings both have are kept. Nothing changes until you press Apply.");
+            let list = |ui: &mut egui::Ui, title: &str, rows: Vec<String>| {
+                ui.label(format!("{title} ({}):", rows.len()));
+                if rows.is_empty() {
+                    ui.label("  none");
+                }
+                for row in rows {
+                    ui.label(format!("  {row}"));
+                }
+            };
+            list(ui, "Settings removed", change.removed.clone());
+            list(
+                ui,
+                "Settings added",
+                change
+                    .added
+                    .iter()
+                    .map(|(n, v)| format!("{n} (starts at {v})"))
+                    .collect(),
+            );
+            list(
+                ui,
+                "Settings whose value changes",
+                change
+                    .changed
+                    .iter()
+                    .map(|(n, old, new)| format!("{n}: {old} -> {new}"))
+                    .collect(),
+            );
+            if change.files_known {
+                list(ui, "Case files removed", change.files_removed.clone());
+                list(ui, "Case files added", change.files_added.clone());
+            } else {
+                ui.label("Case files: listed once the case is complete enough to be written.");
+            }
+            ui.horizontal(|ui| {
+                let cancel_button = ui
+                    .button("Cancel")
+                    .on_hover_text("Keep the case as it is (Escape)");
+                if !ui.memory(|m| m.has_focus(cancel_button.id)) && !self.family_change_focused {
+                    cancel_button.request_focus();
+                    self.family_change_focused = true;
+                }
+                cancel |= cancel_button.clicked();
+                apply = ui
+                    .button("Apply change")
+                    .on_hover_text("Change the solver family and add and remove the settings listed above")
+                    .clicked();
+            });
+        });
+        if apply {
+            self.wizard.apply_family_change(change.to, self.chord_m);
+            self.family_change = None;
+            self.family_change_focused = false;
+            self.commit_requested = true;
+        } else if cancel {
+            self.family_change = None;
+            self.family_change_focused = false;
+        }
     }
 
     /// The role control's egui id for the named patch row, as last rendered.
@@ -2422,6 +2536,9 @@ impl CaseSetupWizard {
         self.render_step_meta(ui);
         ui.separator();
 
+        if self.current_step() == WizardStep::PatchRoles {
+            self.render_family_change(ui);
+        }
         match self.current_step() {
             WizardStep::PatchRoles => self.render_patch_roles_step(ui),
             WizardStep::BoundaryConditions => self.render_boundary_conditions_step(ui),
@@ -3670,6 +3787,64 @@ mod tests {
     /// PHY-17: on the Numerics step, a mapped start with no previous case refuses Next with the
     /// fix next to the choice; with one chosen, Solve writes the marker the run maps from. A
     /// potential-flow start writes what potentialFoam reads.
+    /// PHY-13 — Given a started case, When another solver family is picked, Then the screen
+    /// lists the settings removed and added and the case files that change, and nothing changes
+    /// until Apply; Cancel (and Escape) leave the case exactly as it was.
+    #[test]
+    fn test_phy_13_family_change_shows_the_changes_and_cancel_keeps_the_case() {
+        let dir = meshed_case_dir("phy13");
+        let mut h = Harness::new(CaseSetupWizard::default(), dir.clone());
+        h.chord_m = Some(0.2);
+        h.click_text("Select a solver family");
+        h.click_text("Steady incompressible RANS (simpleFoam)");
+        h.click_text("—");
+        h.click_text("Freestream");
+        let before = h.wizard.wizard.clone();
+
+        h.click_text("Steady incompressible RANS (simpleFoam)");
+        let output = h.click_text("Transient incompressible laminar (icoFoam)");
+        let shown = text_list(&output);
+        assert!(
+            shown
+                .iter()
+                .any(|t| t.starts_with("Change the solver family from")),
+            "{shown:?}"
+        );
+        for row in ["  Turbulence intensity (%)", "  Number of iterations"] {
+            assert!(shown.contains(&row.to_string()), "{row}: {shown:?}");
+        }
+        assert!(
+            shown
+                .iter()
+                .any(|t| t.starts_with("  End time (s) (starts at")),
+            "{shown:?}"
+        );
+        assert_eq!(
+            h.wizard.wizard, before,
+            "choosing a family changes nothing yet"
+        );
+
+        let output = h.click_text("Cancel");
+        assert_eq!(h.wizard.wizard, before, "Cancel keeps the case");
+        assert!(h.wizard.family_change.is_none());
+        assert!(!text_list(&output)
+            .iter()
+            .any(|t| t.starts_with("Change the solver family from")));
+
+        h.click_text("Steady incompressible RANS (simpleFoam)");
+        h.click_text("Transient incompressible laminar (icoFoam)");
+        h.click_text("Apply change");
+        assert_eq!(
+            h.wizard.wizard.family(),
+            SolverFamily::TransientIncompressibleLaminar
+        );
+        assert_eq!(
+            h.wizard.wizard.physics,
+            Some(SolverFamily::TransientIncompressibleLaminar.physics_answers())
+        );
+        assert_eq!(h.wizard.wizard.patch_roles, before.patch_roles);
+    }
+
     #[test]
     fn test_phy_17_initial_conditions_on_the_numerics_step() {
         let dir = meshed_case_dir("phy17");

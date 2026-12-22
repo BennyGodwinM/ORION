@@ -243,7 +243,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | In progress |
 | PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Passing     |
 | PHY-12 | P0  | 4   | S    | Accepted recommendation             | Passing     |
-| PHY-13 | P1  | 4   | S    | RANS to LES switch                  | Not started |
+| PHY-13 | P1  | 4   | S    | RANS to LES switch                  | In progress |
 
 ### 4.2 Boundary and Initial Conditions, Numerics (PHY-14 to PHY-23)
 
