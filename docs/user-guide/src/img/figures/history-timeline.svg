@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="sf-fig" viewBox="0 0 880 340" width="880" height="340" role="img" aria-labelledby="t d">
+<title id="t">Rollback to change 4 on a change history of ten edits</title>
+<desc id="d">A row of twelve boxes for the change history. Changes 1 to 4 are normal edits, 5 to 10 are drawn dashed and labelled rolled back, 11 is the rollback entry and 12 is a new edit. A second row shows the snapshot taken after each change. An arrow from change 11 puts the case back to snapshot 4, and a dashed arrow marks snapshot 10 as kept for undoing the rollback.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="accf"/></marker>
+</defs>
+<text x="20" y="26" text-anchor="start" class="b">Change history, oldest first</text>
+<rect x="20" y="44" width="58" height="54" rx="4" class="box"/>
+<text x="49.0" y="66" text-anchor="middle" class="b">#1</text>
+<text x="49.0" y="84" text-anchor="middle" class="s">edit</text>
+<rect x="90" y="44" width="58" height="54" rx="4" class="box"/>
+<text x="119.0" y="66" text-anchor="middle" class="b">#2</text>
+<text x="119.0" y="84" text-anchor="middle" class="s">edit</text>
+<rect x="160" y="44" width="58" height="54" rx="4" class="box"/>
+<text x="189.0" y="66" text-anchor="middle" class="b">#3</text>
+<text x="189.0" y="84" text-anchor="middle" class="s">edit</text>
+<rect x="230" y="44" width="58" height="54" rx="4" class="box"/>
+<text x="259.0" y="66" text-anchor="middle" class="b">#4</text>
+<text x="259.0" y="84" text-anchor="middle" class="s">edit</text>
+<rect x="300" y="44" width="58" height="54" rx="4" class="grey"/>
+<rect x="300" y="44" width="58" height="54" rx="4" class="box dash" stroke-opacity=".6"/>
+<text x="329.0" y="66" text-anchor="middle" class="s">#5</text>
+<text x="329.0" y="84" text-anchor="middle" class="s">rolled back</text>
+<rect x="370" y="44" width="58" height="54" rx="4" class="grey"/>
+<rect x="370" y="44" width="58" height="54" rx="4" class="box dash" stroke-opacity=".6"/>
+<text x="399.0" y="66" text-anchor="middle" class="s">#6</text>
+<text x="399.0" y="84" text-anchor="middle" class="s">rolled back</text>
+<rect x="440" y="44" width="58" height="54" rx="4" class="grey"/>
+<rect x="440" y="44" width="58" height="54" rx="4" class="box dash" stroke-opacity=".6"/>
+<text x="469.0" y="66" text-anchor="middle" class="s">#7</text>
+<text x="469.0" y="84" text-anchor="middle" class="s">rolled back</text>
+<rect x="510" y="44" width="58" height="54" rx="4" class="grey"/>
+<rect x="510" y="44" width="58" height="54" rx="4" class="box dash" stroke-opacity=".6"/>
+<text x="539.0" y="66" text-anchor="middle" class="s">#8</text>
+<text x="539.0" y="84" text-anchor="middle" class="s">rolled back</text>
+<rect x="580" y="44" width="58" height="54" rx="4" class="grey"/>
+<rect x="580" y="44" width="58" height="54" rx="4" class="box dash" stroke-opacity=".6"/>
+<text x="609.0" y="66" text-anchor="middle" class="s">#9</text>
+<text x="609.0" y="84" text-anchor="middle" class="s">rolled back</text>
+<rect x="650" y="44" width="58" height="54" rx="4" class="grey"/>
+<rect x="650" y="44" width="58" height="54" rx="4" class="box dash" stroke-opacity=".6"/>
+<text x="679.0" y="66" text-anchor="middle" class="s">#10</text>
+<text x="679.0" y="84" text-anchor="middle" class="s">rolled back</text>
+<rect x="720" y="44" width="58" height="54" rx="4" class="box tint"/>
+<rect x="720" y="44" width="58" height="54" rx="4" class="acc"/>
+<text x="749.0" y="66" text-anchor="middle" class="b a">#11</text>
+<text x="749.0" y="84" text-anchor="middle" class="s">rollback</text>
+<rect x="790" y="44" width="58" height="54" rx="4" class="box"/>
+<text x="819.0" y="66" text-anchor="middle" class="b">#12</text>
+<text x="819.0" y="84" text-anchor="middle" class="s">edit</text>
+<text x="20" y="158" text-anchor="start" class="b">Snapshot of the case after each change (kept in the project)</text>
+<rect x="28" y="170" width="42" height="30" rx="3" class="box"/>
+<text x="49.0" y="190" text-anchor="middle" class="s">S1</text>
+<line x1="49.0" y1="98" x2="49.0" y2="170" class="thin"/>
+<rect x="98" y="170" width="42" height="30" rx="3" class="box"/>
+<text x="119.0" y="190" text-anchor="middle" class="s">S2</text>
+<line x1="119.0" y1="98" x2="119.0" y2="170" class="thin"/>
+<rect x="168" y="170" width="42" height="30" rx="3" class="box"/>
+<text x="189.0" y="190" text-anchor="middle" class="s">S3</text>
+<line x1="189.0" y1="98" x2="189.0" y2="170" class="thin"/>
+<rect x="238" y="170" width="42" height="30" rx="3" class="box"/>
+<text x="259.0" y="190" text-anchor="middle" class="s">S4</text>
+<line x1="259.0" y1="98" x2="259.0" y2="170" class="thin"/>
+<rect x="308" y="170" width="42" height="30" rx="3" class="box dash"/>
+<text x="329.0" y="190" text-anchor="middle" class="s">S5</text>
+<line x1="329.0" y1="98" x2="329.0" y2="170" class="thin"/>
+<rect x="378" y="170" width="42" height="30" rx="3" class="box dash"/>
+<text x="399.0" y="190" text-anchor="middle" class="s">S6</text>
+<line x1="399.0" y1="98" x2="399.0" y2="170" class="thin"/>
+<rect x="448" y="170" width="42" height="30" rx="3" class="box dash"/>
+<text x="469.0" y="190" text-anchor="middle" class="s">S7</text>
+<line x1="469.0" y1="98" x2="469.0" y2="170" class="thin"/>
+<rect x="518" y="170" width="42" height="30" rx="3" class="box dash"/>
+<text x="539.0" y="190" text-anchor="middle" class="s">S8</text>
+<line x1="539.0" y1="98" x2="539.0" y2="170" class="thin"/>
+<rect x="588" y="170" width="42" height="30" rx="3" class="box dash"/>
+<text x="609.0" y="190" text-anchor="middle" class="s">S9</text>
+<line x1="609.0" y1="98" x2="609.0" y2="170" class="thin"/>
+<rect x="658" y="170" width="42" height="30" rx="3" class="box dash"/>
+<text x="679.0" y="190" text-anchor="middle" class="s">S10</text>
+<line x1="679.0" y1="98" x2="679.0" y2="170" class="thin"/>
+<rect x="798" y="170" width="42" height="30" rx="3" class="box"/>
+<text x="819.0" y="190" text-anchor="middle" class="s">S12</text>
+<line x1="819.0" y1="98" x2="819.0" y2="170" class="thin"/>
+<path d="M749.0 98 V240 H259.0 V200" class="acc" marker-end="url(#aa)"/>
+<text x="504.0" y="232" text-anchor="middle" class="a">the case is put back to S4</text>
+<path d="M735.0 98 V218 H679.0 V200" class="acc dash" marker-end="url(#aa)"/>
+
+<text x="20" y="278" text-anchor="start" class="s">Changes #5 to #10 stay listed for audit. The dashed arrow marks S10, held as the “before” snapshot that Undo rollback restores.</text>
+<text x="20" y="298" text-anchor="start" class="s">A new edit (#12) is recorded after the rollback entry and ends the chance to undo it.</text>
+</svg>

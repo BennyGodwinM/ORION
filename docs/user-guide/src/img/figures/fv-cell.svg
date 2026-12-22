@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="sf-fig" viewBox="0 0 600 300" width="600" height="300" role="img" aria-labelledby="t d">
+<title id="t">A finite-volume cell and its face</title>
+<desc id="d">Two neighbouring cells P and N share a face f. The line d joins the two cell centres and the face area vector S_f points out of P through the face. The sum over the faces of a cell replaces the volume integral of a divergence.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="accf"/></marker>
+</defs>
+<g transform="translate(70 0)">
+<rect x="120" y="70" width="170" height="170" class="box tint"/>
+<rect x="290" y="70" width="170" height="170" class="box"/>
+<rect x="-50" y="70" width="170" height="170" class="thin"/>
+<circle cx="205" cy="155" r="4" fill="currentColor"/>
+<text x="196" y="148" text-anchor="end" class="b">P</text>
+<circle cx="375" cy="155" r="4" fill="currentColor"/>
+<text x="386" y="146" text-anchor="start" class="b">N</text>
+<line x1="205" y1="155" x2="372" y2="155" class="ln dash" marker-end="url(#ar)"/>
+<text x="300" y="178" text-anchor="middle" class="b">d</text>
+<circle cx="290" cy="155" r="3.5" class="accf"/>
+<text x="284" y="128" text-anchor="end" class="a b">f</text>
+<line x1="290" y1="100" x2="340" y2="100" class="acc" marker-end="url(#aa)"/>
+<text x="344" y="104" text-anchor="start" class="a b">S_f</text>
+<text x="205" y="100" text-anchor="middle" class="s">cell P, volume V</text>
+<text x="375" y="215" text-anchor="middle" class="s">neighbour cell</text>
+<text x="60" y="215" text-anchor="middle" class="s">other neighbours</text>
+<text x="140" y="40" text-anchor="start" class="b">Each face f of cell P carries a flux</text>
+<text x="140" y="58" text-anchor="start" class="s">S_f is the face area times the outward unit normal</text>
+<text x="140" y="275" text-anchor="start">Gauss: ∫ ∇·F dV  =  Σ over faces of  F_f · S_f</text>
+</g>
+</svg>
