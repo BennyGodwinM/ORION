@@ -354,6 +354,8 @@ fn field_help(id: FieldId) -> Option<&'static str> {
         FieldId::WriteInterval => "case.write_interval",
         FieldId::FreestreamTemperature => "case.freestream_temperature",
         FieldId::FreestreamPressure => "case.freestream_pressure",
+        FieldId::Gravity => "case.gravity",
+        FieldId::WallTemperature => "case.wall_temperature",
     })
 }
 
@@ -1241,10 +1243,27 @@ impl CaseSetupWizard {
             })
             .into_iter()
             .flatten();
+        // A buoyant family's gravity vector and (optional) wall temperature follow.
+        let buoyancy = self
+            .wizard
+            .family()
+            .is_buoyant()
+            .then(|| {
+                [
+                    (FieldId::Gravity, "Gravity (m/s^2, x y z)".to_string()),
+                    (
+                        FieldId::WallTemperature,
+                        "Wall temperature (K, blank: adiabatic walls)".to_string(),
+                    ),
+                ]
+            })
+            .into_iter()
+            .flatten();
         let fields: Vec<(FieldId, String)> = fields[..4]
             .iter()
             .cloned()
             .chain(thermo)
+            .chain(buoyancy)
             .chain(fields[4..].iter().cloned())
             .collect();
         // A laminar family (icoFoam) has no turbulence inputs.
@@ -2206,9 +2225,17 @@ impl CaseSetupWizard {
                 "K",
             ),
             (FieldId::FreestreamPressure, "Freestream pressure", ""),
+            (FieldId::Gravity, "Gravity", "m/s^2"),
+            (FieldId::WallTemperature, "Wall temperature", "K"),
             (FieldId::AngleOfAttack, "Angle of attack", "deg"),
             (FieldId::Sideslip, "Sideslip angle", "deg"),
         ] {
+            // Gravity and the wall temperature belong to a buoyant family only.
+            if matches!(id, FieldId::Gravity | FieldId::WallTemperature)
+                && !self.wizard.family().is_buoyant()
+            {
+                continue;
+            }
             // A laminar family has no turbulence inputs.
             if self.wizard.family().is_laminar()
                 && matches!(
