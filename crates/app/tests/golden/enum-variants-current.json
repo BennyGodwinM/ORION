@@ -4,6 +4,11 @@
     "Y",
     "Z"
   ],
+  "DesVariant": [
+    "Ddes",
+    "Des",
+    "Iddes"
+  ],
   "DomainShape": [
     "Box",
     "Cylinder",

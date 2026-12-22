@@ -147,7 +147,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | GEO-12 | P0  | 2   | U+G  | 10 chord upstream, 20 chord downstream domain | Passing     |
 | GEO-13 | P0  | 2   | U    | Typed-size shapes                             | Passing     |
 | GEO-14 | P1  | 7   | R    | Sphere clip plane at 60 FPS                   | Passing     |
-| GEO-15 | P2  | 8a  | U    | Block with cylinder subtract                  | Not started |
+| GEO-15 | P2  | 8a  | U    | Block with cylinder subtract                  | Passing     |
 | GEO-16 | P1  | 8a  | R    | 10-million-triangle STL                       | Passing     |
 | GEO-17 | P0  | 2   | P    | 50 chained geometry edits                     | Passing     |
 
@@ -232,14 +232,14 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                      | Status      |
 |--------|-----|-----|------|-------------------------------------|-------------|
 | PHY-01 | P0  | 2   | U    | Table of all wizard combinations    | Passing     |
-| PHY-02 | P0  | 4   | S    | UI control audit per family         | Not started |
+| PHY-02 | P0  | 4   | S    | UI control audit per family         | Passing     |
 | PHY-03 | P0  | 4   | G    | LES case without averaging time     | Passing     |
-| PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Not started |
+| PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Passing     |
 | PHY-05 | P0  | 2   | U    | Inlet turbulence hand calculation   | Passing     |
 | PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | Passing     |
 | PHY-07 | P0  | 2   | G    | motorBike fvSolution                | Passing     |
 | PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Passing     |
-| PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Not started |
+| PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Passing     |
 | PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | Passing     |
 | PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Passing     |
 | PHY-12 | P0  | 4   | S    | Accepted recommendation             | Passing     |
@@ -486,7 +486,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                        | Status      |
 |--------|-----|-----|------|---------------------------------------|-------------|
 | INT-01 | P0  | 0   | A    | Bill of materials, pitzDaily workflow | Passing     |
-| INT-02 | P0  | 8a  | S    | Scripted full workflow                | In progress |
+| INT-02 | P0  | 8a  | S    | Scripted full workflow                | Passing     |
 | INT-03 | P0  | 8a  | S    | Machine with no display, pitzDaily    | Passing     |
 | INT-04 | P1  | 8a  | S    | Recorded session of 50 actions        | Not started |
 | INT-05 | P1  | 8a  | S    | Sample plugin                         | Not started |

@@ -41,11 +41,15 @@ pub enum SolverFamily {
     /// LES sub-grid-scale model: resolves the large eddies in time, so it needs a time step from
     /// a Courant target of 1 or less and an averaging start time.
     TransientIncompressibleLes,
+    /// PHY-04: detached-eddy simulation, `pimpleFoam` with a DES, DDES or IDDES model built on
+    /// the Spalart-Allmaras or the k-omega SST RANS model: RANS in the boundary layer, LES in
+    /// the separated region.
+    TransientIncompressibleDes,
 }
 
 impl SolverFamily {
     /// Every family, in the order the selector lists them.
-    pub const ALL: [SolverFamily; 10] = [
+    pub const ALL: [SolverFamily; 11] = [
         SolverFamily::SteadyIncompressibleRans,
         SolverFamily::TransientIncompressibleRans,
         SolverFamily::SteadyCompressibleRans,
@@ -56,6 +60,7 @@ impl SolverFamily {
         SolverFamily::TransientVofLaminar,
         SolverFamily::TransientReactingLaminar,
         SolverFamily::TransientIncompressibleLes,
+        SolverFamily::TransientIncompressibleDes,
     ];
 
     /// UIX-03: whether this family is the one the physics wizard's answers call for, so the
@@ -89,6 +94,7 @@ impl SolverFamily {
             SolverFamily::TransientVofLaminar => "Transient free-surface laminar (interFoam)",
             SolverFamily::TransientReactingLaminar => "Transient reacting laminar (reactingFoam)",
             SolverFamily::TransientIncompressibleLes => "Transient incompressible LES (pimpleFoam)",
+            SolverFamily::TransientIncompressibleDes => "Transient incompressible DES (pimpleFoam)",
         }
     }
 
@@ -101,6 +107,17 @@ impl SolverFamily {
     /// kinematic viscosity is asked for.
     pub fn has_fixed_fluid(self) -> bool {
         self.is_vof() || self.is_reacting()
+    }
+
+    /// PHY-04: detached-eddy simulation (a RANS model near walls, eddies resolved elsewhere).
+    pub fn is_des(self) -> bool {
+        matches!(self, SolverFamily::TransientIncompressibleDes)
+    }
+
+    /// Resolves eddies in time (LES or DES): a Courant target of 1 or less, a second-order time
+    /// scheme, a non-dissipative convection scheme and averaged statistics from a chosen time.
+    pub fn is_scale_resolving(self) -> bool {
+        self.is_les() || self.is_des()
     }
 
     /// PHY-03: large-eddy simulation: the large eddies are resolved, the small ones modelled by
@@ -162,6 +179,7 @@ impl SolverFamily {
                 | SolverFamily::TransientVofLaminar
                 | SolverFamily::TransientReactingLaminar
                 | SolverFamily::TransientIncompressibleLes
+                | SolverFamily::TransientIncompressibleDes
         )
     }
 
@@ -211,6 +229,7 @@ impl SolverFamily {
             SolverFamily::TransientVofLaminar => (P::Multiphase, T::Transient, Tu::Laminar),
             SolverFamily::TransientReactingLaminar => (P::Combustion, T::Transient, Tu::Laminar),
             SolverFamily::TransientIncompressibleLes => (P::Incompressible, T::Transient, Tu::Les),
+            SolverFamily::TransientIncompressibleDes => (P::Incompressible, T::Transient, Tu::Des),
         };
         PhysicsChoice {
             physics,
@@ -231,7 +250,9 @@ impl SolverFamily {
             SolverFamily::TransientBuoyantRans => "buoyantPimpleFoam",
             SolverFamily::TransientVofLaminar => "interFoam",
             SolverFamily::TransientReactingLaminar => "reactingFoam",
-            SolverFamily::TransientIncompressibleLes => "pimpleFoam",
+            SolverFamily::TransientIncompressibleLes | SolverFamily::TransientIncompressibleDes => {
+                "pimpleFoam"
+            }
         }
     }
 
@@ -262,6 +283,11 @@ impl SolverFamily {
             == (P::Incompressible, T::Transient, Tu::Les)
         {
             return Some(SolverFamily::TransientIncompressibleLes);
+        }
+        if (choice.physics, choice.time, choice.turbulence)
+            == (P::Incompressible, T::Transient, Tu::Des)
+        {
+            return Some(SolverFamily::TransientIncompressibleDes);
         }
         if (choice.physics, choice.time, choice.turbulence)
             == (P::Multiphase, T::Transient, Tu::Laminar)
@@ -761,6 +787,10 @@ pub enum FieldId {
     IgnitionTemperature,
     /// PHY-03: the simulated time at which an LES run starts averaging, s.
     AveragingStart,
+    /// PHY-04: the cell size in the separated region and the shear-layer thickness it must
+    /// resolve, in the project's length unit.
+    SeparatedCellSize,
+    ShearLayerThickness,
 }
 
 /// PHY-13: what a solver-family change would do to the case (see
@@ -794,6 +824,8 @@ pub enum ErrorLocation {
     FunctionObjects,
     /// PHY-05: the wall treatment (resolving the wall with a model that cannot).
     WallTreatment,
+    /// PHY-04: the turbulence model (a DES case built on a model that has no DES form).
+    TurbulenceModel,
     /// Writing the case to disk (not a form field).
     CaseDirectory,
     /// PHY-17: the initial conditions (a mapped start with no previous case chosen).
@@ -993,6 +1025,10 @@ pub struct WizardState {
     /// unchanged.
     #[serde(default, skip_serializing_if = "crate::les::LesSettings::is_default")]
     pub les: crate::les::LesSettings,
+    /// PHY-04: the detached-eddy simulation inputs (variant, separated-region cell size,
+    /// shear-layer thickness). Not saved while at their defaults.
+    #[serde(default, skip_serializing_if = "crate::les::DesSettings::is_default")]
+    pub des: crate::les::DesSettings,
 }
 
 /// A reacting family's validated mixture inputs.
@@ -1562,7 +1598,7 @@ fn parse_probe_locations(
         return Err(FieldError::field(
             id,
             "The project has no length unit, so the probe points cannot be converted to \
-             metres. Create a project with \"New Project\" on the Geometry Workspace (S-01) to \
+             metres. Create a project with \"New Project\" on the Geometry Workspace to \
              choose its unit."
                 .to_string(),
         ));
@@ -1724,13 +1760,15 @@ impl WizardState {
     }
 
     /// BAS-09: the fields whose unit follows the project's unit system.
-    pub const UNIT_SYSTEM_FIELDS: [(FieldId, Quantity); 6] = [
+    pub const UNIT_SYSTEM_FIELDS: [(FieldId, Quantity); 8] = [
         (FieldId::InletVelocity, Quantity::Velocity),
         (FieldId::TurbulenceLengthScale, Quantity::Length),
         (FieldId::KinematicViscosity, Quantity::KinematicViscosity),
         (FieldId::FreestreamDensity, Quantity::Density),
         (FieldId::ReferencePressure, Quantity::Pressure),
         (FieldId::FreestreamPressure, Quantity::Pressure),
+        (FieldId::SeparatedCellSize, Quantity::Length),
+        (FieldId::ShearLayerThickness, Quantity::Length),
     ];
 
     /// BAS-09: switches the project's unit system, converting every typed value of
@@ -1762,7 +1800,7 @@ impl WizardState {
     /// time scheme (first-order Euler damps the resolved eddies). The averaging start time has
     /// no default: the user chooses it.
     fn apply_les_defaults(&mut self) {
-        if !self.family().is_les() {
+        if !self.family().is_scale_resolving() {
             return;
         }
         let courant_ok = self
@@ -2063,7 +2101,7 @@ impl WizardState {
         // A fixed-step family (icoFoam) has no Courant limit to ask for.
         let co = if self.family().adjusts_time_step() {
             // PHY-03: an LES time step targets a Courant number of 1 or less.
-            let (max, example) = if self.family().is_les() {
+            let (max, example) = if self.family().is_scale_resolving() {
                 (crate::les::LES_MAX_COURANT, "0.5")
             } else {
                 (MAX_COURANT, "1")
@@ -2118,7 +2156,7 @@ impl WizardState {
                     max_courant: co,
                     write_interval_s: write,
                     // PHY-03: an LES run always takes its step from the Courant target.
-                    adjust_time_step: (c.adjust_time_step || self.family().is_les())
+                    adjust_time_step: (c.adjust_time_step || self.family().is_scale_resolving())
                         && self.family().adjusts_time_step(),
                 }))
             }
@@ -2297,10 +2335,10 @@ impl WizardState {
             probes,
             residual_fields,
             // PHY-03: an LES case always averages, from the time the user chose.
-            field_average: choices.field_average || self.family().is_les(),
+            field_average: choices.field_average || self.family().is_scale_resolving(),
             field_average_start: self
                 .family()
-                .is_les()
+                .is_scale_resolving()
                 .then(|| self.les.averaging_start_text.trim().parse::<f64>().ok())
                 .flatten(),
             surface_patches,
@@ -2447,7 +2485,7 @@ impl WizardState {
                 location: ErrorLocation::ForceMonitoring,
                 message: "The project has no length unit, so the moment centre and reference \
                           lengths cannot be converted to metres. Create a project with \"New \
-                          Project\" on the Geometry Workspace (S-01) to choose its unit."
+                          Project\" on the Geometry Workspace to choose its unit."
                     .to_string(),
             });
             return Err(errors);
@@ -2607,6 +2645,7 @@ impl WizardState {
         .chain(self.solver_control_errors())
         .chain(self.transient_settings().err().unwrap_or_default())
         .chain(self.les_errors())
+        .chain(self.des_errors())
         .chain(self.initial_conditions_error())
         .collect()
     }
@@ -2614,7 +2653,7 @@ impl WizardState {
     /// PHY-03: an LES run needs the time its averaging starts, with no default: blank, not a
     /// number, negative, or not before the end time is an error naming the field and the fix.
     pub fn les_errors(&self) -> Vec<FieldError> {
-        if !self.family().is_les() {
+        if !self.family().is_scale_resolving() {
             return Vec::new();
         }
         let text = self.les.averaging_start_text.trim();
@@ -2647,6 +2686,78 @@ impl WizardState {
             Ok(end) if end.is_finite() && start >= end => error(format!(
                 "Averaging start time ({start} s) is not before the end time ({end} s), so                  nothing would be averaged. Enter a time before the end time, e.g. {example}."
             )),
+            _ => Vec::new(),
+        }
+    }
+
+    /// PHY-04: a DES case is built on the Spalart-Allmaras or the k-omega SST model (k-epsilon
+    /// has no DES form), and the separated-region cell size and shear-layer thickness, when
+    /// typed, must be positive numbers.
+    pub fn des_errors(&self) -> Vec<FieldError> {
+        if !self.family().is_des() {
+            return Vec::new();
+        }
+        let mut errors = Vec::new();
+        if self.schemes.turbulence_model == TurbulenceModel::KEpsilon {
+            errors.push(FieldError {
+                location: ErrorLocation::TurbulenceModel,
+                message: "Detached-eddy simulation is built on the SpalartAllmaras or the \
+                          kOmegaSST model; kEpsilon has no DES form. Choose SpalartAllmaras or \
+                          kOmegaSST as the turbulence model."
+                    .to_string(),
+            });
+        }
+        errors.extend(self.des_length_inputs().err().unwrap_or_default());
+        errors
+    }
+
+    /// PHY-04: the separated-region cell size and the shear-layer thickness in metres: `Some`
+    /// for each that is typed. Errors name the field and the fix.
+    #[allow(clippy::type_complexity)]
+    pub fn des_length_inputs(&self) -> Result<(Option<f64>, Option<f64>), Vec<FieldError>> {
+        let sys = self.unit_system;
+        let one = |text: &str, id: FieldId, name: &str, example: f64| {
+            if text.trim().is_empty() {
+                return Ok(None);
+            }
+            parse_positive(
+                text,
+                id,
+                name,
+                sys.unit(Quantity::Length),
+                &example_in(sys, Quantity::Length, example),
+                None,
+            )
+            .map(|v| Some(sys.to_si(Quantity::Length, v)))
+        };
+        let cell = one(
+            &self.des.separated_cell_size_text,
+            FieldId::SeparatedCellSize,
+            "Separated-region cell size",
+            0.001,
+        );
+        let thickness = one(
+            &self.des.shear_layer_thickness_text,
+            FieldId::ShearLayerThickness,
+            "Shear-layer thickness",
+            0.02,
+        );
+        match (cell, thickness) {
+            (Ok(c), Ok(t)) => Ok((c, t)),
+            (c, t) => Err([c.err(), t.err()].into_iter().flatten().collect()),
+        }
+    }
+
+    /// PHY-04: the grey-area warning of a DES case (`les::grey_area_warning`), when both the
+    /// cell size and the shear-layer thickness are typed: a warning, never an error.
+    pub fn des_warnings(&self) -> Vec<String> {
+        if !self.family().is_des() {
+            return Vec::new();
+        }
+        match self.des_length_inputs() {
+            Ok((Some(cell), Some(thickness))) => crate::les::grey_area_warning(cell, thickness)
+                .into_iter()
+                .collect(),
             _ => Vec::new(),
         }
     }
@@ -2879,6 +2990,18 @@ pub const LES_DEFAULT_MAX_COURANT_TEXT: &str = "0.5";
 /// family.
 pub const LES_HISTORY_FIELDS: [(FieldId, &str); 1] =
     [(FieldId::AveragingStart, crate::les::AVERAGING_START_FIELD)];
+
+/// PHY-04: the change-history names of a DES case's text inputs, recorded only for a DES family.
+pub const DES_HISTORY_FIELDS: [(FieldId, &str); 2] = [
+    (
+        FieldId::SeparatedCellSize,
+        crate::les::SEPARATED_CELL_SIZE_FIELD,
+    ),
+    (
+        FieldId::ShearLayerThickness,
+        crate::les::SHEAR_LAYER_THICKNESS_FIELD,
+    ),
+];
 
 /// PHY-10: the change-history name of the adjustable time step choice.
 pub const ADJUST_TIME_STEP_FIELD: &str = "Adjust time step to the Courant limit";
@@ -3191,14 +3314,31 @@ impl WizardState {
                 self.controls.time_scheme.label().to_string(),
             ));
         }
-        if self.family().is_les() {
+        if self.family().is_scale_resolving() {
             for (id, name) in &LES_HISTORY_FIELDS {
                 values.push((name.to_string(), self.field_text(*id).to_string()));
             }
         }
-        // PHY-03: the LES choices are recorded while they differ from their defaults or the
-        // family is LES, so a replay of an older history changes nothing.
-        if self.family().is_les() || !self.les.is_default() {
+        if self.family().is_des() {
+            for (id, name) in &DES_HISTORY_FIELDS {
+                values.push((name.to_string(), self.field_text(*id).to_string()));
+            }
+        }
+        // PHY-04: the DES variant, recorded while it is not the default or the family is DES.
+        if self.family().is_des() || !self.des.is_default() {
+            values.push((
+                crate::les::DES_VARIANT_FIELD.to_string(),
+                self.des.variant.label().to_string(),
+            ));
+        }
+        // PHY-03: the SGS model and filter width are recorded for an LES case (or when they were
+        // changed), the inflow choice for an LES or DES case, so a replay of an older history
+        // changes nothing.
+        let les_default = crate::les::LesSettings::default();
+        if self.family().is_les()
+            || self.les.sgs_model != les_default.sgs_model
+            || self.les.delta != les_default.delta
+        {
             values.push((
                 crate::les::SGS_MODEL_FIELD.to_string(),
                 self.les.sgs_model.name().to_string(),
@@ -3207,6 +3347,8 @@ impl WizardState {
                 crate::les::LES_DELTA_FIELD.to_string(),
                 self.les.delta.name().to_string(),
             ));
+        }
+        if self.family().is_scale_resolving() || self.les.inflow != les_default.inflow {
             values.push((
                 crate::les::INFLOW_GENERATION_FIELD.to_string(),
                 self.les.inflow.label().to_string(),
@@ -3272,9 +3414,15 @@ impl WizardState {
             .chain(BUOYANT_HISTORY_FIELDS.iter())
             .chain(REACTING_HISTORY_FIELDS.iter())
             .chain(LES_HISTORY_FIELDS.iter())
+            .chain(DES_HISTORY_FIELDS.iter())
             .find(|(_, name)| *name == field)
         {
             *self.field_text_mut(*id) = value.to_string();
+            return Ok(true);
+        }
+        if field == crate::les::DES_VARIANT_FIELD {
+            self.des.variant = crate::les::DesVariant::from_label(value)
+                .ok_or_else(|| format!("'{value}' is not a DES variant this wizard offers"))?;
             return Ok(true);
         }
         if field == crate::les::SGS_MODEL_FIELD {
@@ -3487,6 +3635,8 @@ impl WizardState {
             FieldId::FuelMassFraction => &self.fuel_mass_fraction_text,
             FieldId::IgnitionTemperature => &self.ignition_temperature_text,
             FieldId::AveragingStart => &self.les.averaging_start_text,
+            FieldId::SeparatedCellSize => &self.des.separated_cell_size_text,
+            FieldId::ShearLayerThickness => &self.des.shear_layer_thickness_text,
         }
     }
 
@@ -3530,6 +3680,8 @@ impl WizardState {
             FieldId::FuelMassFraction => &mut self.fuel_mass_fraction_text,
             FieldId::IgnitionTemperature => &mut self.ignition_temperature_text,
             FieldId::AveragingStart => &mut self.les.averaging_start_text,
+            FieldId::SeparatedCellSize => &mut self.des.separated_cell_size_text,
+            FieldId::ShearLayerThickness => &mut self.des.shear_layer_thickness_text,
         }
     }
 }

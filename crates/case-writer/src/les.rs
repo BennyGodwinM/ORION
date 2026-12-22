@@ -1,4 +1,4 @@
-//! PHY-03: large-eddy simulation. The sub-grid-scale (SGS) model, the filter width (delta), the
+//! PHY-03 / PHY-04: large-eddy and detached-eddy simulation. The sub-grid-scale (SGS) model, the filter width (delta), the
 //! time at which averaging starts and the generation of inflow turbulence, and the OpenFOAM
 //! text each gives (`momentumTransport` / `turbulenceProperties`, the inlet velocity condition
 //! and the `fieldAverage` start time).
@@ -174,6 +174,113 @@ pub fn turbulent_inlet_entry(u: &str, speed_mps: f64, intensity_percent: f64) ->
     )
 }
 
+// ---- PHY-04: detached-eddy simulation ---------------------------------------------------------
+
+/// The shield of a detached-eddy model between the RANS and the eddy-resolving region.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum DesVariant {
+    /// The original DES: the model switches to LES wherever the cell is finer than the
+    /// turbulence length, even inside a boundary layer (grid-induced separation if the mesh is
+    /// fine there).
+    Des,
+    /// Delayed DES: a shielding function keeps the boundary layer in RANS mode.
+    #[default]
+    Ddes,
+    /// Improved delayed DES: shielding plus a wall-modelled LES branch.
+    Iddes,
+}
+
+impl DesVariant {
+    pub const ALL: [DesVariant; 3] = [DesVariant::Des, DesVariant::Ddes, DesVariant::Iddes];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            DesVariant::Des => "DES",
+            DesVariant::Ddes => "DDES (delayed, shielded)",
+            DesVariant::Iddes => "IDDES (improved delayed)",
+        }
+    }
+
+    /// The suffix of the OpenFOAM model name (`SpalartAllmaras` + `DDES`).
+    pub fn suffix(self) -> &'static str {
+        match self {
+            DesVariant::Des => "DES",
+            DesVariant::Ddes => "DDES",
+            DesVariant::Iddes => "IDDES",
+        }
+    }
+
+    pub fn from_label(label: &str) -> Option<DesVariant> {
+        Self::ALL.into_iter().find(|v| v.label() == label)
+    }
+
+    /// The filter width the variant is written with: IDDES has its own, the others the largest
+    /// cell dimension.
+    pub fn delta(self) -> &'static str {
+        match self {
+            DesVariant::Iddes => "IDDESDelta",
+            DesVariant::Des | DesVariant::Ddes => "maxDeltaxyz",
+        }
+    }
+}
+
+/// The wizard's DES inputs (the base RANS model is the case's turbulence model).
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct DesSettings {
+    pub variant: DesVariant,
+    /// The cell size in the separated (eddy-resolving) region, as typed, in the project's
+    /// length unit. Optional: with the shear-layer thickness it drives the grey-area check.
+    pub separated_cell_size_text: String,
+    /// The thickness of the shear layer that region must resolve, as typed.
+    pub shear_layer_thickness_text: String,
+}
+
+impl DesSettings {
+    pub fn is_default(&self) -> bool {
+        *self == DesSettings::default()
+    }
+}
+
+pub const DES_VARIANT_FIELD: &str = "DES variant";
+pub const SEPARATED_CELL_SIZE_FIELD: &str = "Separated-region cell size";
+pub const SHEAR_LAYER_THICKNESS_FIELD: &str = "Shear-layer thickness";
+
+/// The cells across the shear layer the separated region needs for the eddy-resolving branch
+/// to take over from the model there (the "grey area" check). A default chosen here, not a
+/// published limit: DES literature asks for the cell size to be a small fraction of the layer
+/// thickness, and 1/20 is a common rule of thumb. Flagged for review.
+pub const DES_CELLS_ACROSS_SHEAR_LAYER: f64 = 20.0;
+
+/// The grey-area warning: a cell larger than a twentieth of the shear layer is too coarse for
+/// the eddy-resolving branch, so the model stays in RANS mode and a DES result is a URANS result
+/// in disguise. `None` when the cell is fine enough.
+pub fn grey_area_warning(cell_m: f64, thickness_m: f64) -> Option<String> {
+    let limit = thickness_m / DES_CELLS_ACROSS_SHEAR_LAYER;
+    (cell_m > limit).then(|| {
+        format!(
+            "The separated-region cell size ({cell_m:e} m) is more than 1/{n} of the \
+             shear-layer thickness ({thickness_m:e} m). The cells are too coarse to resolve the \
+             shear layer, so the model stays in its RANS mode there (the grey area). Refine the \
+             separated region to {limit:e} m or finer, or expect a URANS result.",
+            n = DES_CELLS_ACROSS_SHEAR_LAYER as u32
+        )
+    })
+}
+
+/// The `LES` dictionary of a DES case: `base_name` (`SpalartAllmaras`, `kOmegaSST`) with the
+/// variant, and the variant's filter width. `model_key` is `LESModel` (v2406's
+/// `turbulenceProperties`) or `model` (`momentumTransport`).
+pub fn des_dictionary(base_name: &str, variant: DesVariant, model_key: &str) -> String {
+    let model = format!("{base_name}{}", variant.suffix());
+    let delta = variant.delta();
+    format!(
+        "simulationType LES;\n\nLES\n{{\n    {model_key} {model};\n    {model}Coeffs\n    {{\n    }}\n\n    \
+         delta           {delta};\n    {delta}Coeffs\n    {{\n    }}\n\n    turbulence      on;\n    \
+         printCoeffs     on;\n}}\n"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -200,6 +307,26 @@ mod tests {
         assert!(text.contains("model dynamicKEqn;"));
         assert!(text.contains("delta           vanDriest;"));
         assert!(les_dictionary(&settings, "LESModel").contains("LESModel dynamicKEqn;"));
+    }
+
+    #[test]
+    fn test_phy_04_des_dictionary_names_model_variant_and_delta() {
+        let text = des_dictionary("kOmegaSST", DesVariant::Ddes, "model");
+        assert!(text.contains("model kOmegaSSTDDES;"), "{text}");
+        assert!(text.contains("delta           maxDeltaxyz;"));
+        let text = des_dictionary("SpalartAllmaras", DesVariant::Iddes, "LESModel");
+        assert!(text.contains("LESModel SpalartAllmarasIDDES;"));
+        assert!(text.contains("delta           IDDESDelta;"));
+    }
+
+    #[test]
+    fn test_phy_04_grey_area_warns_when_the_cell_is_over_a_twentieth_of_the_layer() {
+        assert!(
+            grey_area_warning(0.001, 0.02).is_none(),
+            "1/20 exactly is fine"
+        );
+        let warning = grey_area_warning(0.002, 0.02).expect("a coarse cell warns");
+        assert!(warning.contains("grey area") && warning.contains("Refine"));
     }
 
     #[test]

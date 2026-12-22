@@ -305,7 +305,9 @@ mod tests {
                                 || (c.physics, c.time, c.turbulence)
                                     == (P::Combustion, T::Transient, Tu::Laminar)
                                 || (c.physics, c.time, c.turbulence)
-                                    == (P::Incompressible, T::Transient, Tu::Les),
+                                    == (P::Incompressible, T::Transient, Tu::Les)
+                                || (c.physics, c.time, c.turbulence)
+                                    == (P::Incompressible, T::Transient, Tu::Des),
                             "{c:?}"
                         );
                     }
@@ -325,9 +327,9 @@ mod tests {
         // transient incompressible (icoFoam), and laminar hypersonic (rhoCentralFoam, steady or
         // transient: it marches in time either way), and transient buoyant RANS
         // (buoyantPimpleFoam), and laminar transient free-surface flow (interFoam), and PHY-03
-        // transient incompressible LES (pimpleFoam), and laminar transient combustion
-        // (reactingFoam).
-        assert_eq!(written, 11);
+        // transient incompressible LES (pimpleFoam), PHY-04 transient incompressible DES, and
+        // laminar transient combustion (reactingFoam).
+        assert_eq!(written, 12);
     }
 }
 

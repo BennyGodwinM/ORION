@@ -146,7 +146,7 @@ pub fn render(inputs: &VvInputs) -> String {
     section(&mut out, 8, &body);
 
     if !inputs.compliance.is_empty() {
-        out.push_str("## Compliance claim (FAA-01)\n\n");
+        out.push_str("## Compliance claim\n\n");
         out.push_str(&bullets(
             &inputs
                 .compliance

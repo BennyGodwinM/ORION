@@ -8,7 +8,7 @@ use crate::mesh_currency::{HowChanged, MeshBasis};
 use crate::screens::run_monitoring::RUN_BUTTON;
 use meshing::runner::MeshRunOutcome;
 
-const NEXT_ACTION: &str = "click \"Mesh\" on the Mesh Workspace (S-02)";
+const NEXT_ACTION: &str = "click \"Mesh\" on the Mesh Workspace";
 
 /// Given a meshed case with a finished run: a project whose mesh was built from the case as it
 /// stands (its basis is recorded), Case Setup solved, one converged run on record.
@@ -69,8 +69,8 @@ fn any_text_contains(output: &egui::FullOutput, needle: &str) -> bool {
 }
 
 /// TOR-06-7j3FtMm — Given a meshed case with a finished run, When the user suppresses a change
-/// that alters the domain, Then the Mesh Workspace (S-02), Run & Monitoring (S-04) and
-/// Post-Processing (S-05) each show visible text stating that the mesh is out of date and
+/// that alters the domain, Then the Mesh Workspace, Run & Monitoring and
+/// Post-Processing each show visible text stating that the mesh is out of date and
 /// naming the change.
 #[test]
 fn test_tor_06_7j3ftmm_s02_s04_s05_each_name_the_change() {
@@ -223,8 +223,8 @@ fn test_tor_06_7j3ftmm_credibility_record_is_marked_in_its_card_and_attached_lin
 }
 
 /// TOR-06-CGM1u0g — Given the mesh is marked out of date because change #4 was suppressed, When
-/// the user clicks "Run" on Run & Monitoring (S-04), Then no solver run starts, And a message
-/// names change #4 and gives the next action: click "Mesh" on the Mesh Workspace (S-02).
+/// the user clicks "Run" on Run & Monitoring, Then no solver run starts, And a message
+/// names change #4 and gives the next action: click "Mesh" on the Mesh Workspace.
 #[test]
 fn test_tor_06_cgm1u0g_run_is_refused_on_an_out_of_date_mesh() {
     let (dir, mut app, ctx) = meshed_app("currency-cgm");
@@ -279,7 +279,7 @@ fn test_tor_06_cgm1u0g_f5_is_refused_and_its_action_opens_the_mesh_workspace() {
     assert!(any_text_contains(&output, "change #4"));
 
     click(&ctx, &mut app, &output, currency::GO_TO_MESH_LABEL);
-    assert_eq!(app.active_tab, 1, "the Mesh Workspace (S-02) is open");
+    assert_eq!(app.active_tab, 1, "the Mesh Workspace is open");
     assert_eq!(app.run_monitoring.state, RunScreenState::Empty);
     assert_eq!(taken.load(Ordering::SeqCst), 0);
 
