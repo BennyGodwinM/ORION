@@ -776,9 +776,17 @@ fn main() {
             pressure_ratio,
             ambient_pressure,
             area_ratio,
+            plume_length,
+            plume_height,
         }) => {
             logging::init();
             let mut spec = meshing::nozzle_thrust::NozzleSpec::default();
+            if let Some(v) = plume_length {
+                spec.plume_length_exit_heights = v;
+            }
+            if let Some(v) = plume_height {
+                spec.plume_height_exit_heights = v;
+            }
             if let Some(v) = area_ratio {
                 spec.area_ratio = v;
                 spec.pressure_ratio = spec.design_pressure_ratio();

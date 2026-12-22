@@ -543,8 +543,129 @@ impl MeshViewport {
         let bbox = mesh.bounding_box();
         self.camera.pivot = bbox.center();
         let extent = bbox.extent(0).max(bbox.extent(1)).max(bbox.extent(2));
-        self.camera.distance = (extent * 2.0).max(1.0);
+        // A model of any size is framed from twice its largest extent: a floor of one unit made
+        // every model smaller than about half a unit (a case in metres: a 0.1 m wedge) draw as a
+        // dot.
+        self.camera.distance = if extent > 0.0 { extent * 2.0 } else { 1.0 };
         self.home = Some(self.camera);
+    }
+
+    /// Tests (ADV-04/06/11 checks): draws what the view holds with ORION's own mesh pipeline
+    /// into the probe's 1920 x 1080 target, seen from `yaw` and `pitch` (radians), and reads the
+    /// picture back. `None` when there is no Vulkan adapter (lavapipe in the cloud container).
+    #[cfg(test)]
+    pub(crate) fn render_image(&mut self, yaw: f32, pitch: f32) -> Option<egui::ColorImage> {
+        let probe = crate::gpu_probe::GpuProbe::new()?;
+        let resources = GpuResources::new(&probe.device, crate::gpu_probe::FORMAT);
+        let [w, h] = crate::gpu_probe::TARGET;
+        self.camera.yaw = yaw;
+        self.camera.pitch = pitch;
+        probe.queue.write_buffer(
+            &resources.uniform_buffer,
+            0,
+            bytemuck::bytes_of(&CameraUniform {
+                view_proj: self
+                    .camera
+                    .view_proj(w as f32 / h as f32)
+                    .to_cols_array_2d(),
+                clip: [0.0; 4],
+            }),
+        );
+        let vertices = probe
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("render_image_vertices"),
+                contents: bytemuck::cast_slice(&self.vertex_data),
+                usage: wgpu::BufferUsages::VERTEX,
+            });
+        let readback = probe.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("render_image_readback"),
+            size: u64::from(w) * u64::from(h) * 4,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = probe
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("render_image"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &probe.view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color {
+                            r: 0.05,
+                            g: 0.06,
+                            b: 0.08,
+                            a: 1.0,
+                        }),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            pass.set_pipeline(&resources.pipeline);
+            pass.set_bind_group(0, &resources.bind_group, &[]);
+            pass.set_vertex_buffer(0, vertices.slice(..));
+            pass.draw(0..self.vertex_data.len() as u32, 0..1);
+        }
+        encoder.copy_texture_to_buffer(
+            wgpu::ImageCopyTexture {
+                texture: probe.target_texture(),
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::ImageCopyBuffer {
+                buffer: &readback,
+                layout: wgpu::ImageDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(w * 4),
+                    rows_per_image: Some(h),
+                },
+            },
+            wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+        );
+        probe.queue.submit(std::iter::once(encoder.finish()));
+        let slice = readback.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |_| {});
+        probe.wait();
+        let data = slice.get_mapped_range();
+        let image = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &data);
+        drop(data);
+        readback.unmap();
+        let mut image = image;
+        // The outlines are painted by egui over the picture in the app; here they are drawn into
+        // it, two pixels wide.
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w as f32, h as f32));
+        for (points, color) in &self.outlines {
+            for pair in points.windows(2) {
+                let (Some(a), Some(b)) = (
+                    self.camera.world_to_screen(pair[0], rect),
+                    self.camera.world_to_screen(pair[1], rect),
+                ) else {
+                    continue;
+                };
+                let steps = ((b - a).length().ceil() as usize).max(1);
+                for i in 0..=steps {
+                    let p = a + (b - a) * (i as f32 / steps as f32);
+                    for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                        let (x, y) = (p.x as i32 + dx, p.y as i32 + dy);
+                        if x >= 0 && y >= 0 && (x as u32) < w && (y as u32) < h {
+                            image.pixels[y as usize * w as usize + x as usize] = *color;
+                        }
+                    }
+                }
+            }
+        }
+        Some(image)
     }
 
     /// UIX-34: what the last right-click met.
