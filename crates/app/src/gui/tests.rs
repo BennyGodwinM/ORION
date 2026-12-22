@@ -1848,7 +1848,7 @@ fn test_import_opens_native_filtered_dialog() {
     }
 }
 
-// ---- Epic notBBDU: History & Trust (S-06) Change History ------------------------------
+// ---- Epic notBBDU: History & Trust Change History ------------------------------
 
 use crate::screens::case_setup_wizard::field_id;
 use crate::screens::history_trust::{
@@ -2098,7 +2098,7 @@ fn replay_without(
 }
 
 /// TOR-06-4WlJ8AX — Given a case with zero recorded changes, When the user opens History &
-/// Trust (S-06), Then it should display "No changes recorded yet for this case."
+/// Trust, Then it should display "No changes recorded yet for this case."
 #[test]
 fn test_tor_06_4wlj8ax_zero_changes_renders_exact_empty_text() {
     let dir = unique_dir("history-empty");
@@ -2122,7 +2122,7 @@ fn test_tor_06_4wlj8ax_zero_changes_renders_exact_empty_text() {
 
 /// TOR-06-euXu5ZG — Given 50 scripted edits have been made to a case (typed into Case Setup's
 /// fields and committed with Enter, as a user would), When the user opens the Change History
-/// table on History & Trust (S-06), Then it should list all 50 edits in order, And each row
+/// table on History & Trust, Then it should list all 50 edits in order, And each row
 /// should show the field, old value, new value, and timestamp.
 #[test]
 fn test_tor_06_euxu5zg_fifty_wizard_edits_listed_in_order_with_field_old_new_time() {
@@ -2672,7 +2672,7 @@ fn test_mesh_override_row_offers_no_suppress() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// ---- Epic YptOlU9: Run & Monitoring (S-04) ----------------------------------------------
+// ---- Epic YptOlU9: Run & Monitoring ----------------------------------------------
 
 use crate::screens::run_monitoring::{
     EMPTY_STATE_TEXT as S04_EMPTY_TEXT, RESUME_BUTTON, RUN_BUTTON, STOP_BUTTON,
@@ -2731,7 +2731,7 @@ fn record_opened_logs(app: &mut OrionApp) -> Arc<Mutex<Vec<PathBuf>>> {
 
 /// Given a validated case ready to solve: a project whose Case Setup is solved (the Run &
 /// Monitor tab is enabled), its case written (`system/controlDict` present), single-core, with
-/// Run & Monitoring (S-04) showing.
+/// Run & Monitoring showing.
 /// PHY-23: the initial fields and schemes a case needs to pass the pre-run check (no mesh
 /// patches, so no boundary conditions are needed).
 fn write_runnable_case_files(case_dir: &std::path::Path) {
@@ -2822,7 +2822,7 @@ fn repaint_delay(output: &egui::FullOutput) -> Duration {
 }
 
 /// TOR-04-62vW5Nx — Given a case with no run started yet, When the user opens Run &
-/// Monitoring (S-04), Then it displays "No run started yet.", And a "Run" button is visible
+/// Monitoring, Then it displays "No run started yet.", And a "Run" button is visible
 /// (and is a working button: clicking it starts the solver).
 #[test]
 fn test_tor_04_62vw5nx_empty_state_shows_exact_text_and_a_run_button() {
@@ -2849,7 +2849,7 @@ fn test_tor_04_62vw5nx_empty_state_shows_exact_text_and_a_run_button() {
 }
 
 /// TOR-04-alxx3vv — Given a validated case ready to solve, When the user clicks "Run" on Run &
-/// Monitoring (S-04), Then the residual plot adds a new point within 1 second of each solver
+/// Monitoring, Then the residual plot adds a new point within 1 second of each solver
 /// iteration: every frame polls the solver (and asks to be repainted within 100 ms while it
 /// runs), and the frame that receives an iteration's output plots that iteration.
 #[test]
@@ -3487,7 +3487,7 @@ fn test_tor_04_j9u9mft_stop_at_iteration_500_ends_process_and_resumes() {
 
 /// TOR-04-TOXhzlQ — Given a run whose residuals are decreasing toward the convergence
 /// criterion, When the criterion is met, Then S-04 marks the run "Converged", And
-/// Post-Processing (S-05) opens automatically — even when another tab is showing.
+/// Post-Processing opens automatically — even when another tab is showing.
 #[test]
 fn test_tor_04_toxhzlq_converged_run_is_marked_and_opens_post_processing() {
     let (dir, name, case_dir, mut app, ctx) = s04_app("s04-converge");
@@ -3515,7 +3515,7 @@ fn test_tor_04_toxhzlq_converged_run_is_marked_and_opens_post_processing() {
         }
     }
     let post_output = post_output.expect("Post-Processing never opened");
-    // And Post-Processing (S-05) opened automatically, on the converged case.
+    // And Post-Processing opened automatically, on the converged case.
     assert_eq!(app.active_tab, 4);
     assert!(
         painted(&post_output, "Post-Processing"),
@@ -4146,7 +4146,7 @@ fn test_s04_run_history_reachable_at_minimum_window() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// ---- Post-Processing (S-05) -----------------------------------------------------------------
+// ---- Post-Processing -----------------------------------------------------------------
 
 use crate::screens::post_processing::{
     fixtures, format_number, ADD_CUT_PLANE_LABEL, CANCEL_LABEL, EMPTY_TEXT, EXPORT_REPORT_LABEL,
@@ -4288,7 +4288,7 @@ fn add_cut_plane_and_click(
 
 /// TOR-05-jOrfkkV — Given a completed OpenFOAM case run from a plain WSL terminal, not
 /// through the application (hand-written OpenFOAM files, no Run History record, no app
-/// metadata), When the user opens that case's project in Post-Processing (S-05), Then the
+/// metadata), When the user opens that case's project in Post-Processing, Then the
 /// final time directory's fields are readable and displayed: every field's min / max / mean
 /// with its units, and the case's mesh in the viewport coloured by the pressure field.
 #[test]
@@ -4337,7 +4337,7 @@ fn test_tor_05_jorfkkv_external_case_fields_are_displayed_on_mesh_and_summary() 
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// TOR-05-z7SkUGs — Given a converged run open in Post-Processing (S-05), When the user clicks
+/// TOR-05-z7SkUGs — Given a converged run open in Post-Processing, When the user clicks
 /// "Add Cut Plane" then clicks a point on it in the 3D viewport, Then the point readout
 /// displays the field values at that exact point (the affine reference fields' analytic
 /// values there, in their units).
@@ -4601,8 +4601,8 @@ fn test_file_menu_has_export_report_with_ctrl_e() {
 
 /// TOR-05-QgkX7gX — Given no run has converged yet (none at all; or the latest run still
 /// running, failed, or stopped — even with complete fields already on disk), When the user
-/// opens Post-Processing (S-05), Then it displays "No converged run to inspect yet.", And a
-/// link to Run & Monitoring (S-04) is visible — and takes the user there.
+/// opens Post-Processing, Then it displays "No converged run to inspect yet.", And a
+/// link to Run & Monitoring is visible — and takes the user there.
 #[test]
 fn test_tor_05_qgkx7gx_empty_state_until_a_run_converges_links_to_run_monitor() {
     use run_control::history::RunStatusRecord;
@@ -4640,7 +4640,7 @@ fn test_tor_05_qgkx7gx_empty_state_until_a_run_converges_links_to_run_monitor() 
 }
 
 /// TOR-05-NdYX1ws — Given a run whose final time directory is still being written (p written,
-/// U not yet), When the user opens Post-Processing (S-05) for that run, Then it displays the
+/// U not yet), When the user opens Post-Processing for that run, Then it displays the
 /// named error, And a "Retry" button is visible — which, once the write finishes, loads it.
 #[test]
 fn test_tor_05_ndyx1ws_half_written_time_directory_shows_error_and_retry_loads() {
@@ -6104,7 +6104,7 @@ fn assert_cell_matches(key: &(String, String, String), got: &[String; 3], expect
 }
 
 /// TOR-05-vVxfHwY — Given a converged run with the wall patches "wing" and "fuselage", solved
-/// with force and moment monitoring switched on in Case Setup, open in Post-Processing (S-05),
+/// with force and moment monitoring switched on in Case Setup, open in Post-Processing,
 /// When the user opens the Force Breakdown table, Then the table lists "wing", "fuselage", and
 /// "Total", each with pressure, viscous, and total force components and moments about the
 /// moment centre set in Case Setup, And each value equals the matching value in the case's
@@ -7933,7 +7933,7 @@ fn select_derived_field(ctx: &egui::Context, app: &mut OrionApp, label: &str) {
 }
 
 /// TOR-05-qfryvEN — Given a converged 10-cell reference case with a known analytic velocity
-/// and pressure field, open in Post-Processing (S-05), When the user opens the field selector,
+/// and pressure field, open in Post-Processing, When the user opens the field selector,
 /// Then "Total pressure", "Vorticity", "Q-criterion", "Wall shear stress", and "y+" are listed
 /// (read from the rendered drop-down), And each of those fields, when displayed — selected,
 /// then read by clicking each cell centre on the cut plane in the viewport — equals the
@@ -8047,7 +8047,7 @@ fn test_tor_05_qfryven_field_selector_lists_derived_fields_matching_analytic_val
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// ---- Epic 5VCJdAl: Settings > OpenFOAM (S-07) in the app ------------------------------------
+// ---- Epic 5VCJdAl: Settings > OpenFOAM in the app ------------------------------------
 
 use crate::screens::openfoam_settings::{
     missing_chosen_text, OpenFoamChoice as Choice, Refusal, SETTINGS_TITLE,
@@ -8213,7 +8213,7 @@ fn native_menu_strings_of(hmenu: isize) -> Vec<String> {
 }
 
 /// TOR-04-tELvvgt — Given the application open on any workflow tab, When the user chooses File >
-/// Settings…, Then Settings > OpenFOAM (S-07) opens, And the item shows no accelerator (the
+/// Settings…, Then Settings > OpenFOAM opens, And the item shows no accelerator (the
 /// native item's own label has no tab-separated shortcut, unlike File > Open Project…).
 #[test]
 fn test_tor_04_telvvgt_file_settings_opens_s07_without_accelerator() {
@@ -8254,7 +8254,7 @@ fn test_tor_04_telvvgt_file_settings_opens_s07_without_accelerator() {
 
 /// TOR-04-WPrADCJ — Given an error banner that names "Settings > OpenFOAM" (the solver could not
 /// start: WSL2 distribution not found), When the user activates its "Open Settings" action,
-/// Then Settings > OpenFOAM (S-07) opens, and closing it returns focus to that action.
+/// Then Settings > OpenFOAM opens, and closing it returns focus to that action.
 #[test]
 fn test_tor_04_wpradcj_open_settings_action_opens_s07() {
     let (dir, _, _, mut app, ctx) = s04_app("wpradcj");
@@ -9231,7 +9231,7 @@ fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 }
 
 /// TOR-04-FYjFDY2 / TOR-04-YpbpMsh, against the real solvers — Given a validated case set up
-/// once in the Case Setup Wizard (S-03) (one wizard state: the same case definition), When the
+/// once in the Case Setup Wizard (one wizard state: the same case definition), When the
 /// user meshes and runs it with OpenFOAM v2406 chosen, and again with OpenFOAM 11 chosen (the
 /// app's own Mesh button, Case Setup write, and Run, through the real WSL2 bridge), Then each
 /// solver exits 0 and its log ends with "End", the v2406 log names "simpleFoam", the 11 log
@@ -9999,7 +9999,7 @@ fn test_tor_04_mvwryn1_b7idm8a_real_headless_runs_use_the_resolved_installation(
 
 /// Epic 5VCJdAl review (no silent fallback): a solver whose `Time = …` lines cannot be read as
 /// iterations (an engine solver's `Time = 12 CAD`) gets a visible notice on Run & Monitoring
-/// (S-04) saying residuals cannot be read and convergence cannot be detected.
+/// saying residuals cannot be read and convergence cannot be detected.
 #[test]
 fn test_s04_shows_a_notice_when_residuals_cannot_be_read() {
     let (dir, _, _, mut app, ctx) = s04_app("cad-notice");
@@ -10354,7 +10354,7 @@ fn test_issue_57_undo_past_a_remesh_that_changed_the_mesh_is_refused_and_f5_does
         banner.display_text(),
         "Cannot undo: the mesh on disk is from a different mesh run than the one this step \
          shows, and undo cannot bring a mesh back. To use other mesh settings, change them on \
-         the Mesh Workspace (S-02) and click Re-mesh."
+         the Mesh Workspace and click Re-mesh."
     );
     let output = shown(&ctx, &mut app, &[banner.problem.as_str()]);
     assert!(painted(&output, &banner.next_action));
@@ -10742,9 +10742,7 @@ fn test_issue_57_undo_never_overwrites_a_hand_edit() {
         "Cannot undo: this step needs the Case Setup files written again, and 0/U changed \
          outside ORION since it last wrote it."
     );
-    assert!(banner
-        .next_action
-        .contains("click Solve on Case Setup (S-03)"));
+    assert!(banner.next_action.contains("click Solve on Case Setup"));
     assert_eq!(
         std::fs::read_to_string(case_dir.join("0/U")).unwrap(),
         hand,
@@ -11428,7 +11426,7 @@ fn test_issue_49_geometry_mesh_and_core_count_edits_are_recorded_in_order() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Issue #100 (TOR-02-5mrbAla): on the Mesh Workspace (S-02), the Box zone row's bounds follow
+/// Issue #100 (TOR-02-5mrbAla): on the Mesh Workspace, the Box zone row's bounds follow
 /// the S-01 box. Moving or resizing the box (same box count, same geometry) shows the new
 /// bounds on the next frame.
 #[test]
@@ -12057,10 +12055,7 @@ fn test_issue_83_mesh_refused_for_invalid_s01_box_or_chord_names_the_field_and_f
             banner.starts_with(&format!("Cannot mesh: {expected}")),
             "{label}: {banner}"
         );
-        assert!(
-            banner.contains("Geometry Workspace (S-01)"),
-            "{label}: {banner}"
-        );
+        assert!(banner.contains("Geometry Workspace"), "{label}: {banner}");
         assert!(!banner.contains("written"), "{label}: {banner}");
         assert!(
             observations.lock().unwrap().is_empty(),
@@ -13404,7 +13399,7 @@ fn test_issue_149_a_history_entry_the_project_never_got_is_noted() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// ---- Issue #73: Settings > General (S-08) — theme, default unit, autosave interval -------------
+// ---- Issue #73: Settings > General — theme, default unit, autosave interval -------------
 
 use crate::screens::general_settings::{
     GeneralSettings, GeneralSettingsScreen, ThemeChoice, AUTOSAVE_ERROR, GENERAL_PAGE_LABEL,
@@ -13432,7 +13427,7 @@ fn drawn_dark(ctx: &egui::Context) -> bool {
     ctx.style().visuals.dark_mode
 }
 
-/// TOR-01-6l9iSS9 — Given Settings > General (S-08) is open and the theme is "Dark", When the
+/// TOR-01-6l9iSS9 — Given Settings > General is open and the theme is "Dark", When the
 /// user chooses "Light" and activates "Save", Then within 1 second the application draws in the
 /// light theme, with no restart, And after the user closes and relaunches the application,
 /// Settings > General shows "Light" and the application draws in the light theme.
@@ -14944,7 +14939,7 @@ fn move_panel(app: &mut OrionApp, panel: &str, to: &str, how: TabInsert) {
 }
 
 /// TOR-01-2br2JLj — Given 10 scripted moves have docked, resized and tabbed the 3D Viewport,
-/// Model Tree, Properties and Log panels on the Geometry Workspace (S-01), When the user closes
+/// Model Tree, Properties and Log panels on the Geometry Workspace, When the user closes
 /// and relaunches the application, Then every panel is in the same dock position as before, And
 /// within 1 pixel of its size and position before the restart (the real state file, the same
 /// window size).
@@ -21552,6 +21547,7 @@ mod edit_geometry;
 
 // REL-06: Windows ending the session writes the recovery copy at once.
 mod button_audit;
+mod design_tools_flow;
 mod graphics_contrast_scan;
 mod large_model;
 mod panel_options_audit;

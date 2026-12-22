@@ -47,7 +47,7 @@ pub struct OutOfDate {
 }
 
 /// The mark's next action, as the screens and the refusal word it.
-pub const NEXT_ACTION: &str = "click \"Mesh\" on the Mesh Workspace (S-02)";
+pub const NEXT_ACTION: &str = "click \"Mesh\" on the Mesh Workspace";
 
 /// The heading every screen shows over the notice.
 pub const NOTICE_HEADING: &str = "Mesh out of date";
@@ -364,13 +364,13 @@ mod tests {
         assert_eq!(
             notice,
             "The mesh is out of date: change #4 (Domain upstream (chords)) was suppressed. \
-             Next: click \"Mesh\" on the Mesh Workspace (S-02)."
+             Next: click \"Mesh\" on the Mesh Workspace."
         );
         assert!(mark.flag_detail().contains("change #4"));
         let refusal = mark.refusal_text();
         assert!(refusal.contains("change #4"), "{refusal}");
         assert!(
-            refusal.contains("click \"Mesh\" on the Mesh Workspace (S-02)"),
+            refusal.contains("click \"Mesh\" on the Mesh Workspace"),
             "{refusal}"
         );
         assert!(OutOfDate::new(5, "x")

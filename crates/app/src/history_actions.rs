@@ -104,7 +104,7 @@ fn refused(request: &HistoryRequest, reason: impl std::fmt::Display) -> ErrorBan
             "Could not {}: {reason}. The case and its change history were left unchanged.",
             verb(request)
         ),
-        "Choose another change in History & Trust (S-06), or reopen the screen so the list is \
+        "Choose another change in History & Trust, or reopen the screen so the list is \
          read again.",
         "Dismiss",
     )
@@ -160,8 +160,7 @@ fn check(request: &HistoryRequest, log: &ChangeLog) -> Result<(), ErrorBanner> {
             if let change_history::Suppressibility::Cannot(reason) = log.suppressibility(*id, None)
             {
                 let next = if log.dependents_closure(*id).is_empty() {
-                    "Choose another change, or reopen History & Trust (S-06) and try again."
-                        .to_string()
+                    "Choose another change, or reopen History & Trust and try again.".to_string()
                 } else {
                     format!(
                         "Choose \"Suppress with its dependents\" to suppress change #{id} \
@@ -769,7 +768,7 @@ pub fn interrupted_banner() -> ErrorBanner {
         "The last session stopped in the middle of a roll-back or suppression. The project, its \
          change history and its snapshots were put back to how they were before it began, and no \
          part of it was applied.",
-        "Open History & Trust (S-06) and do it again if you still want it.",
+        "Open History & Trust and do it again if you still want it.",
         "Dismiss",
     )
 }

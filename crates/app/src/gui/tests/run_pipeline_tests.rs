@@ -254,6 +254,12 @@ fn test_run_01_load_template_never_overwrites_a_case() {
 /// ran with no further step: mesh made and checked, decomposed (more than one core), solved,
 /// reconstructed, and the final results written.
 fn real_one_button_run(cores: u32, label: &str) {
+    let (dir, _) = real_one_button_case(cores, label);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `real_one_button_run`, keeping the project folder: returns it and the case folder.
+fn real_one_button_case(cores: u32, label: &str) -> (PathBuf, PathBuf) {
     let dir = unique_dir(label);
     let case_dir = dir.join("case");
     let mut app = test_app();
@@ -360,7 +366,7 @@ fn real_one_button_run(cores: u32, label: &str) {
         "{label}: {:?}",
         app.run_monitoring.error
     );
-    let _ = std::fs::remove_dir_all(&dir);
+    (dir, case_dir)
 }
 
 /// RUN-01.1 / RUN-01.2 — one press of Run on the pitzDaily template, serial.
@@ -375,4 +381,109 @@ fn test_run_01_real_one_press_runs_every_stage_on_one_core() {
 #[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 (nightly validation)"]
 fn test_run_01_real_one_press_runs_every_stage_on_four_cores() {
     real_one_button_run(4, "run01-real-4cores");
+}
+
+/// (p, U flattened) of the latest time of a case, and that time's name.
+fn latest_p_u(case: &Path) -> (String, Vec<f64>, Vec<f64>) {
+    let time = post_processing::field_reader::find_latest_time_dir(case).expect("a time dir");
+    let cells = std::fs::read_to_string(case.join("constant/polyMesh/owner"))
+        .ok()
+        .and_then(|t| {
+            t.lines()
+                .find_map(|l| l.split("nCells:").nth(1))
+                .and_then(|r| r.split_whitespace().next())
+                .and_then(|n| n.trim_matches('"').parse::<usize>().ok())
+        })
+        .expect("cell count in the owner header");
+    let fields = post_processing::field_reader::read_result_fields(&time).expect("fields");
+    let p = fields.scalar_values("p", cells).expect("p");
+    let u = fields
+        .vector_values("U", cells)
+        .expect("U")
+        .into_iter()
+        .flatten()
+        .collect();
+    (
+        time.file_name().unwrap().to_string_lossy().into_owned(),
+        p,
+        u,
+    )
+}
+
+/// INT-02.1 — Given the pitzDaily template run by one press of Run in the app, and the same
+/// template run by `run-script` with no GUI, Then the final time, every p value and every U
+/// value are identical (difference 0), `orion compare` of the two reports 0 and the script's
+/// case exports with `export-case`.
+#[test]
+#[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 (nightly validation)"]
+fn test_int_02_real_script_run_equals_the_gui_run() {
+    let (gui_dir, gui_case) = real_one_button_case(1, "int02-gui");
+    // The script side: the same template, copied by the same backend, run by run-script.
+    let dir = unique_dir("int02-script");
+    let base = dir.join("base");
+    let installation = wsl2_bridge::OpenFoamInstallation::new(
+        "Ubuntu",
+        "/usr/lib/openfoam/openfoam2406",
+        wsl2_bridge::OpenFoamVersion::V2406,
+    );
+    let mut backend = wsl2_bridge::Wsl2Bridge::for_installation(&installation);
+    crate::run_pipeline::clone_template(
+        &mut backend,
+        &installation,
+        &base,
+        &std::sync::atomic::AtomicBool::new(false),
+    )
+    .expect("the template is copied");
+    std::fs::create_dir_all(dir.join("project")).unwrap();
+    let sweep = dir.join("sweep.toml");
+    std::fs::write(
+        &sweep,
+        format!(
+            "project = \"{}\"\nbase_case = \"{}\"\nconcurrency = 1\n\n[[combinations]]\n",
+            dir.join("project/P.orion.json").display(),
+            base.display()
+        ),
+    )
+    .unwrap();
+    let state = dir.join("app-state.json");
+    std::fs::write(&state, "{}").unwrap();
+    let options = crate::cli::HeadlessOptions {
+        openfoam: Some("Ubuntu:v2406".to_string()),
+        app_state: Some(state),
+        ..Default::default()
+    };
+    let code = crate::cli::run_script(sweep.to_str().unwrap(), &options);
+    assert_eq!(code, 0, "the script run completes");
+    let script_case = dir.join("sweep-variants/case-0001");
+    let (gui_time, gui_p, gui_u) = latest_p_u(&gui_case);
+    let (script_time, script_p, script_u) = latest_p_u(&script_case);
+    assert_eq!(gui_time, script_time, "the same final time");
+    assert_eq!(gui_p.len(), script_p.len());
+    let worst = |a: &[f64], b: &[f64]| {
+        a.iter()
+            .zip(b)
+            .map(|(x, y)| (x - y).abs())
+            .fold(0.0, f64::max)
+    };
+    eprintln!(
+        "INT-02: final time {gui_time}, max |dp| {:e}, max |dU| {:e}",
+        worst(&gui_p, &script_p),
+        worst(&gui_u, &script_u)
+    );
+    assert_eq!(
+        worst(&gui_p, &script_p),
+        0.0,
+        "p differs between GUI and script"
+    );
+    assert_eq!(
+        worst(&gui_u, &script_u),
+        0.0,
+        "U differs between GUI and script"
+    );
+    assert_eq!(crate::cli::compare(&gui_case, &script_case, None), 0);
+    let exported = dir.join("exported");
+    assert_eq!(crate::cli::export_case(&script_case, &exported), 0);
+    assert!(exported.join("system/controlDict").is_file());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&gui_dir);
 }

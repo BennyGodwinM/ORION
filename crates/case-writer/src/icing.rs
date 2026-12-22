@@ -388,7 +388,7 @@ pub fn kinematic_cloud_properties(case: &DropletCase) -> String {
         d[2] * case.speed_m_s,
     ]);
     format!(
-        "{}// ORION: droplet cloud for ice accretion preparation (ADV-32).\n\
+        "{}// ORION: droplet cloud for ice accretion preparation.\n\
          // {}\n// {}\n// {}\n// {}\n// {}\n\
          solution\n{{\n    active          true;\n    coupled         false;\n    transient       yes;\n    cellValueSourceCorrection off;\n    maxCo           0.3;\n\n    sourceTerms\n    {{\n        schemes\n        {{\n        }}\n    }}\n\n    interpolationSchemes\n    {{\n        rho             cell;\n        U               cellPoint;\n        thermo:mu       cell;\n    }}\n\n    integrationSchemes\n    {{\n        U               Euler;\n    }}\n}}\n\n\
          constantProperties\n{{\n    rho0            {};\n    constantVolume  true;\n}}\n\n\

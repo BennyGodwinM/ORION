@@ -1,4 +1,4 @@
-//! The Geometry Workspace (S-01) — import an STL, run the watertight check and repair, name
+//! The Geometry Workspace — import an STL, run the watertight check and repair, name
 //! patches from a selection, and define a domain/refinement box (Epic 5SBgt9C). The reference
 //! screen the walking skeleton (Epic mVeMcNZ) proved every baseline UX/Tool Hygiene requirement
 //! on now carries the real geometry capability.
@@ -645,7 +645,7 @@ pub struct GeometryWorkspace {
     /// focus (the dock's tab bodies are not disabled by the modal's `add_enabled_ui`).
     pub modal_open: bool,
 
-    /// TOR-02-LHT4CV6: the material point the Mesh Workspace (S-02) checks before meshing.
+    /// TOR-02-LHT4CV6: the material point the Mesh Workspace checks before meshing.
     pub material_point: [f32; 3],
 
     /// TOR-01-puC1MPt / TOR-01-15Ha9W0: the "Wrap Surface" panel's state.

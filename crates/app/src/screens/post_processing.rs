@@ -1,4 +1,4 @@
-//! The Post-Processing screen (S-05) — reads a converged run's result fields straight from
+//! The Post-Processing screen — reads a converged run's result fields straight from
 //! disk (never from any in-app run metadata, so a case solved from a plain WSL terminal reads
 //! identically to one solved through the GUI), shows them on the case's own mesh and as a
 //! per-field summary, lets the user add a cut plane and read the field values at a picked
@@ -55,7 +55,7 @@ pub use volume::{
     VOLUME_OPACITY_LABEL, VOLUME_STRENGTH_LABEL,
 };
 
-/// TOR-05-QgkX7gX: the Empty state's text and its link to Run & Monitoring (S-04).
+/// TOR-05-QgkX7gX: the Empty state's text and its link to Run & Monitoring.
 /// MON-20: low quality keeps one cell in this many (25 percent).
 pub const LOW_QUALITY_STRIDE: usize = 4;
 /// MON-20: the live view's low-quality checkbox.
@@ -1073,7 +1073,7 @@ pub struct PostProcessing {
     /// with when it started (for the Loading state's elapsed time and Cancel).
     reconstruct: Option<(RunSession, Instant)>,
 
-    /// TOR-07-6iiNBJ9: the credibility record attached from History & Trust (S-06) with
+    /// TOR-07-6iiNBJ9: the credibility record attached from History & Trust with
     /// "Attach to Report", as report lines. Shown in the Report Preview and written into the
     /// exported report.
     pub attached_credibility: Option<Vec<String>>,

@@ -556,7 +556,7 @@ mod tests {
         }
     }
 
-    /// UX Baseline "Contrast" (S-05): the viewport's placeholder text clears 4.5:1, and the
+    /// UX Baseline "Contrast": the viewport's placeholder text clears 4.5:1, and the
     /// cut-plane outline and picked-point marker (non-text graphics) clear 3:1, against the
     /// viewport canvas, in both themes.
     #[test]

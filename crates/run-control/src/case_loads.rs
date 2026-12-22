@@ -214,7 +214,7 @@ impl CaseLoads {
     fn common_comments(&self) -> Vec<String> {
         let r = &self.references;
         let mut c = vec![
-            format!("ORION v{ORION_VERSION} surface loads (ADV-27 / MIL-11); SI units"),
+            format!("ORION v{ORION_VERSION} surface loads; SI units"),
             OpenFoamIdentity::comment(self.openfoam.as_ref()),
             format!(
                 "converged: {}",
