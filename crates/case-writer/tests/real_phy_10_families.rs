@@ -4,7 +4,7 @@
 //! agrees: at Mach 0.03 the compressible gauge pressure divided by the freestream density is
 //! the incompressible kinematic pressure.
 //!
-//! Opt-in: `ORION_PHY10_BASE` = a meshed pitzDaily copy (the tutorial after `blockMesh`, no `0/`),
+//! Opt-in: `ORION_PHY10_BASE` = a meshed pitzDaily copy (the tutorial after `blockMesh`, no `0/`, and without the `#includeFunc streamlines` line of its `controlDict`, which names a field the laminar family does not solve),
 //! `ORION_PHY10_OUT` = an empty folder, `ORION_OPENFOAM_BASHRC` = the installation's
 //! `etc/bashrc` (e.g. /usr/lib/openfoam/openfoam2406/etc/bashrc), then
 //! `cargo test -p case-writer --test real_phy_10_families -- --ignored --nocapture`.
