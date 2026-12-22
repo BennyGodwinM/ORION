@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block main %}
+<article class="article home">
+  <header class="hero">
+    <p class="eyebrow"><span>User guide</span><span class="status-tag">v{{ cfg.version }}</span></p>
+    <h1 id="top">{{ cfg.title }}</h1>
+    <p class="lede">{{ cfg.subtitle }}.</p>
+    <p class="hero-text">{{ cfg.description }}</p>
+    <div class="hero-actions">
+      {% if first %}<a class="btn btn-primary" href="{{ first.page }}">Start reading</a>{% endif %}
+      {% for d in downloads %}<a class="btn" href="{{ d.href }}" download>{{ d.label }} <span class="btn-meta">{{ d.meta }}</span></a>{% endfor %}
+    </div>
+  </header>
+  <div class="prose">
+    {% for c in nav.front %}
+    <h2 class="visually-hidden">Front matter</h2>
+    <ul class="contents"><li><a href="{{ c.page }}">{{ c.title_html|safe }}</a>{% if c.summary %}<span class="contents-sum">{{ c.summary }}</span>{% endif %}</li></ul>
+    {% endfor %}
+    {% for part in nav.parts if part.chapters %}
+    <section class="contents-part">
+      <h2><span class="part-num">Part {{ part.number }}</span> {{ part.title }}</h2>
+      <ul class="contents">
+        {% for c in part.chapters %}<li><a href="{{ c.page }}"><span class="num">{{ c.number }}</span> {{ c.title_html|safe }}</a>{% if c.summary %}<span class="contents-sum">{{ c.summary }}</span>{% endif %}</li>{% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+    {% if nav.appendices or nav.back %}
+    <section class="contents-part">
+      <h2>Appendices and back matter</h2>
+      <ul class="contents">
+        {% for c in nav.appendices %}<li><a href="{{ c.page }}"><span class="num">{{ c.number }}</span> {{ c.title_html|safe }}</a></li>{% endfor %}
+        {% for c in nav.back %}<li><a href="{{ c.page }}">{{ c.title_html|safe }}</a></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+</article>
+{% endblock %}

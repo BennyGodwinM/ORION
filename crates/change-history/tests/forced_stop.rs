@@ -19,11 +19,11 @@ fn entry(n: u64) -> ChangeEntry {
 
 /// The child's work: appends forever, printing each finished count.
 fn child(dir: &Path) {
-    let mut n = 0;
+    let mut n = 1;
     loop {
-        n += 1;
         append_entry(dir, "demo", &entry(n)).expect("append");
         println!("{n}");
+        n += 1;
     }
 }
 

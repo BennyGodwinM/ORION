@@ -7,7 +7,7 @@ license.workspace = true
 [dependencies]
 case-writer = { path = "../case-writer" }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [dev-dependencies]
 geometry = { path = "../geometry" }
-serde_json = "1"

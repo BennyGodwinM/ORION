@@ -32,6 +32,7 @@ use crate::theme::{self, Mode};
 use crate::view_menu::ViewCommand;
 use crate::viewport::MeshViewport;
 use crate::widgets::error_banner::{take_open_settings_request, ErrorBanner};
+use crate::widgets::group::GroupExt;
 use crate::window_placement;
 use egui_dock::{DockArea, DockState, Node, NodeIndex, TabViewer};
 use muda::accelerator::{Accelerator, Code, Modifiers};
@@ -514,6 +515,13 @@ struct PersistedState {
     /// UIX-33: the Model Tree groups the user collapsed (`project_tree::group_key`).
     #[serde(default)]
     collapsed_tree_groups: Vec<String>,
+    /// UIX-33: every other collapsible group's open or closed state the user chose
+    /// (`widgets::group`), by group key.
+    #[serde(default)]
+    group_states: std::collections::BTreeMap<String, bool>,
+    /// UIX-26: where each floating panel's window is: x, y, width, height in points.
+    #[serde(default)]
+    floating_panels: std::collections::BTreeMap<String, [f32; 4]>,
     /// UIX-32: the workflow bar shows icons only (View > Compact Toolbar).
     #[serde(default)]
     compact_toolbar: bool,
@@ -579,11 +587,11 @@ fn restored_layout(saved: Option<&serde_json::Value>) -> DockState<String> {
     let Some(saved) = saved else {
         return default_dock_layout();
     };
-    match serde_json::from_value::<DockState<String>>(saved.clone()) {
-        Ok(layout) if layout_has_each_panel_once(&layout) => layout,
+    match serde_json::from_value::<DockState<String>>(layouts::reopen_windows(saved.clone())) {
+        Ok(layout) if layout_is_usable(&layout) => layout,
         Ok(_) => {
             tracing::warn!(
-                "the saved dock layout does not hold each panel exactly once; using the default \
+                "the saved dock layout holds an unknown or repeated panel; using the default \
                  layout"
             );
             default_dock_layout()
@@ -597,6 +605,22 @@ fn restored_layout(saved: Option<&serde_json::Value>) -> DockState<String> {
     }
 }
 
+/// UIX-26: a layout the user can have: each panel at most once (a hidden panel is simply not in
+/// it), no panel the app does not know, and every active tab in range. Docked and floating
+/// panels both count.
+fn layout_is_usable(layout: &DockState<String>) -> bool {
+    let mut tabs: Vec<&str> = layout.iter_all_tabs().map(|(_, t)| t.as_str()).collect();
+    tabs.sort_unstable();
+    let unique = tabs.windows(2).all(|w| w[0] != w[1]);
+    let known = tabs.iter().all(|t| DOCK_PANELS.contains(t));
+    let active_in_range = layout.iter_all_nodes().all(|(_, node)| match node {
+        Node::Leaf { tabs, active, .. } => active.0 < tabs.len(),
+        _ => true,
+    });
+    unique && known && active_in_range
+}
+
+#[cfg(test)]
 fn layout_has_each_panel_once(layout: &DockState<String>) -> bool {
     let mut tabs: Vec<&str> = layout.iter_all_tabs().map(|(_, t)| t.as_str()).collect();
     tabs.sort_unstable();
@@ -677,6 +701,13 @@ struct HistoryJob {
     /// The case as it was, for the undo stack.
     before: ProjectState,
     request: crate::history_requests::HistoryRequest,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// UIX-27 audit: every shortcut-bound command `run_bound_command` was asked to run.
+    static FIRED_BOUND: std::cell::RefCell<Vec<crate::keymap::Bound>> =
+        const { std::cell::RefCell::new(Vec::new()) };
 }
 
 struct OrionApp {
@@ -862,6 +893,12 @@ struct OrionApp {
     droplets: crate::screens::droplet_tracking::DropletForm,
     /// ADV-36 / ADV-37 / ADV-38: the Pipe flow section under the Droplet tracking section.
     pipe_flow: crate::screens::pipe_flow::PipeForm,
+    adv_templates: crate::screens::advanced_templates::TemplateForm,
+    /// NUM-11 / INT-12 / INT-14 / PRJ-03 / NUM-08: the Study panel's design, optimization, branch
+    /// and comparison tools.
+    design_tools: crate::screens::design_tools::DesignTools,
+    /// PRJ-02: what was written into the case folder of a project started from a template.
+    template_note: Option<crate::screens::template_picker::TemplateNote>,
     /// Set when the switch confirmation is cancelled: the restored banner's action takes focus.
     refocus_project_banner: bool,
     /// Issue #57: the last Undo/Redo refusal put in `project_banner`, so the next successful
@@ -892,6 +929,13 @@ struct OrionApp {
     tour: crate::tour::Tour,
     /// UIX-33: the Model Tree groups the user collapsed, kept across restarts.
     collapsed_tree_groups: std::collections::BTreeSet<String>,
+    /// UIX-26: a Float, Dock or Hide chosen from a panel tab's menu this frame, applied once the
+    /// dock has been drawn.
+    pending_panel_action: Option<(String, layouts::PanelAction)>,
+    /// UIX-26: where each floating panel's window was last drawn (x, y, width, height).
+    floating_panels: std::collections::BTreeMap<String, [f32; 4]>,
+    /// UIX-33: the other collapsible groups' state, kept across restarts.
+    group_states: crate::widgets::group::GroupStore,
     /// UIX-32: icons only in the workflow bar.
     compact_toolbar: bool,
     /// UIX-28: the command palette (Ctrl+Shift+P).
@@ -919,6 +963,13 @@ struct OrionApp {
     /// TOR-02-beIdTso: makes the backend each mesh run is driven through — the real WSL2
     /// bridge; tests substitute the stub backend here and drive the very same screen code.
     mesh_backend: SolverBackendFactory,
+    /// RUN-01: the stage the one-button run is at while it meshes ahead of the solver.
+    pipeline: Option<crate::run_pipeline::PipelineStage>,
+    /// RUN-01: whether the Run screen's "no mesh yet" hint shows, read from the case folder at
+    /// most twice a second (a frame does no file work).
+    needs_mesh_hint: Option<(Instant, bool)>,
+    /// RUN-01: the pitzDaily template copy running on its worker thread, with its stop flag.
+    template_load: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
     /// Epic 5VCJdAl: Settings > OpenFOAM (S-07) — the chosen installation every mesh, run and
     /// study uses.
     openfoam: OpenFoamSettings,
@@ -991,6 +1042,8 @@ struct OrionApp {
     export_note: Option<String>,
     /// MIL-07: the open project's handling marking and its editor (History & Trust).
     marking: crate::screens::handling_marking::MarkingEditor,
+    /// PRJ-10 / PRJ-11: notes, tags and search (History & Trust).
+    notes_panel: Box<crate::screens::project_notes::NotesPanel>,
     /// REL-07: the project's kept versions (History & Trust).
     versions: crate::screens::project_versions::VersionsPanel,
     /// RUN-10: the user's run queue (Run & Monitoring).
@@ -1274,6 +1327,29 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
         tab.clone().into()
     }
 
+    /// UIX-26: right-click a panel's tab to float it, dock it back, or hide it (the tab's close
+    /// button hides it too; View > Layouts… shows it again).
+    fn context_menu(
+        &mut self,
+        ui: &mut egui::Ui,
+        tab: &mut Self::Tab,
+        surface: egui_dock::SurfaceIndex,
+        _node: NodeIndex,
+    ) {
+        let floating = surface != egui_dock::SurfaceIndex::main();
+        let choice = if floating {
+            ("Dock panel", layouts::PanelAction::Dock)
+        } else {
+            ("Float panel", layouts::PanelAction::Float)
+        };
+        for (label, action) in [choice, ("Hide panel", layouts::PanelAction::Hide)] {
+            if ui.button(label).clicked() {
+                self.app.pending_panel_action = Some((tab.clone(), action));
+                ui.close_menu();
+            }
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Self::Tab) {
         match tab.as_str() {
             "3D Viewport" => self.app.render_geometry_workspace(ui),
@@ -1418,7 +1494,8 @@ impl OrionApp {
         reduced_motion: bool,
         instance_guard: Option<single_instance::InstanceGuard>,
     ) -> Self {
-        let dock_state = restored_layout(persisted.layout.as_ref());
+        let mut dock_state = restored_layout(persisted.layout.as_ref());
+        layouts::place_floating(&mut dock_state, &persisted.floating_panels);
         let mut last_saved = persisted.clone();
         last_saved.layout = layout_to_json(&dock_state);
         let geometry = GeometryWorkspace::default();
@@ -1519,6 +1596,9 @@ impl OrionApp {
             study_results: Default::default(),
             droplets: Default::default(),
             pipe_flow: Default::default(),
+            adv_templates: Default::default(),
+            design_tools: Default::default(),
+            template_note: None,
             switch_confirm_banner: None,
             refocus_project_banner: false,
             undo_refusal: None,
@@ -1533,6 +1613,11 @@ impl OrionApp {
             dock_state,
             named_layouts: persisted.named_layouts.clone(),
             collapsed_tree_groups: persisted.collapsed_tree_groups.iter().cloned().collect(),
+            pending_panel_action: None,
+            floating_panels: persisted.floating_panels.clone(),
+            group_states: std::sync::Arc::new(std::sync::Mutex::new(
+                persisted.group_states.clone(),
+            )),
             compact_toolbar: persisted.compact_toolbar,
             palette: Default::default(),
             layouts_window: layouts::LayoutsWindow::default(),
@@ -1552,6 +1637,9 @@ impl OrionApp {
             mesh_backend: Box::new(|installation| {
                 Box::new(wsl2_bridge::Wsl2Bridge::for_installation(installation))
             }),
+            pipeline: None,
+            needs_mesh_hint: None,
+            template_load: None,
             openfoam: OpenFoamSettings::new(
                 default_installation_probe(),
                 persisted.openfoam.clone(),
@@ -1606,6 +1694,7 @@ impl OrionApp {
                     .pick_file()
             }),
             marking: Default::default(),
+            notes_panel: Default::default(),
             versions: Default::default(),
             case_export_dialog: Box::new(export_case_dialog),
             export_note: None,
@@ -1713,6 +1802,12 @@ impl OrionApp {
             monitor_layouts: self.run_monitoring.saved_layouts.clone(),
             named_layouts: self.named_layouts.clone(),
             collapsed_tree_groups: self.collapsed_tree_groups.iter().cloned().collect(),
+            floating_panels: self.floating_panels.clone(),
+            group_states: self
+                .group_states
+                .lock()
+                .map(|g| g.clone())
+                .unwrap_or_default(),
             compact_toolbar: self.compact_toolbar,
             tour_done: self.tour.done,
         }
@@ -1762,6 +1857,10 @@ impl OrionApp {
                 crate::window_min_size::grow_to_min_client(hwnd, MIN_WINDOW_SIZE);
                 // Issue #66: taskbar Close / Alt+F4 / any WM_CLOSE works while minimized.
                 crate::window_close::restore_minimized_on_close(hwnd);
+                // REL-06: Windows ending the session writes a recovery copy first.
+                let session_ctx = ctx.clone();
+                crate::session_end::set_wake(Box::new(move || session_ctx.request_repaint()));
+                crate::session_end::watch(hwnd);
                 let router = self.menu_router(ctx, Box::new(move || post_close_message(hwnd)));
                 muda::MenuEvent::set_event_handler(Some(move |event| router.route(event)));
                 self.wake_on_write_failure(ctx);
@@ -3254,6 +3353,17 @@ impl OrionApp {
                 "Dismiss",
             ));
         }
+        // PRJ-01: a project folder that was zipped, moved and opened elsewhere has run records
+        // pointing at the old place; they are pointed at this folder and saved that way.
+        if crate::save_as::relocate_run_history(&mut self.run_monitoring.history, &dir, &name) {
+            if let Err(e) = self
+                .run_monitoring
+                .history
+                .save(&dir.join(run_history_file_name(&name)))
+            {
+                tracing::warn!("the moved run history could not be saved: {e}");
+            }
+        }
         // PRJ-01 / ARC-07: each project meshes and solves in its own case folder, inside the
         // project folder. Work already in flight keeps the folder it started in (the mesher and
         // the solver session hold their own copy of the path).
@@ -3529,6 +3639,37 @@ impl OrionApp {
         self.recovery_generation = self.recovery_generation.next();
     }
 
+    /// REL-06: Windows is ending the session (shutdown, restart, sign-out). Writes a recovery
+    /// copy of the open project's unsaved changes at once — ignoring the autosave interval —
+    /// finishes every pending write, and lets Windows go on. Nothing is asked and the project
+    /// file is not written: the lock file stays, so the next launch finds the unclean end and
+    /// offers the recovery copy, exactly as after a forced stop.
+    fn save_for_session_end(&mut self) {
+        tracing::info!("Windows is ending the session: writing a recovery copy first");
+        self.flush_state_history();
+        if self.autosave_active() {
+            if let (Some(dir), Some(name)) = (
+                self.open_project_dir.clone(),
+                self.open_project_name.clone(),
+            ) {
+                let state = self.current_project_state();
+                self.writer
+                    .write_recovery_segment(&dir, &name, state, self.recovery_generation);
+                self.recovery_generation = self.recovery_generation.next();
+                self.autosaved_fingerprint = Some(self.last_fingerprint);
+                self.last_autosave = Instant::now();
+            }
+        }
+        self.writer.flush();
+        self.save_state_if_changed();
+        if let Some(saver) = &mut self.state_saver {
+            saver.flush();
+        }
+        if let Some(hwnd) = self.hwnd {
+            crate::session_end::finished(hwnd);
+        }
+    }
+
     /// The one condition both autosaving and scheduling the next autosave use: a project is open
     /// and no Recover Project? decision is pending. Were the two to differ, a frame could be
     /// scheduled for an autosave that never runs — and, overdue forever, repaint nonstop.
@@ -3677,6 +3818,11 @@ impl OrionApp {
         ctx: &egui::Context,
         wgpu_render_state: Option<&egui_wgpu::RenderState>,
     ) {
+        if crate::session_end::take() {
+            self.save_for_session_end();
+        }
+        // UIX-33: the collapsible groups read and record their state in the app's store.
+        crate::widgets::group::provide(ctx, &self.group_states);
         // TOR-01-vMMxqON: restore the saved window placement, then track the live one.
         self.sync_window_placement();
         // UIX-36: the Geometry screen's 3D view draws with the same GPU state.
@@ -3751,6 +3897,7 @@ impl OrionApp {
         // is showing, so its plot, history record, and convergence never wait on S-04 being
         // open — and a convergence opens Post-Processing from wherever the user is.
         self.poll_active_run(ctx);
+        self.drive_pipeline(ctx);
 
         // Keyboard & focus: a modal dialog disables every other control so Tab can only move
         // between the dialog's own controls.
@@ -4055,6 +4202,10 @@ impl OrionApp {
                         DockArea::new(&mut dock_state)
                             .style(dock_style)
                             .show_inside(ui, &mut GeometryDockViewer { app });
+                        if let Some((panel, action)) = app.pending_panel_action.take() {
+                            layouts::apply_panel_action(&mut dock_state, &panel, action);
+                        }
+                        layouts::note_floating(ui.ctx(), &dock_state, &mut app.floating_panels);
                         app.dock_state = dock_state;
                         return;
                     }
@@ -4100,7 +4251,7 @@ impl OrionApp {
             if app.run_monitoring.render_restart_confirm(ctx)
                 && !app.run_monitoring.process_unconfirmed()
             {
-                app.start_solver_run();
+                app.press_run();
             }
             if active_tab == 5 {
                 app.lend_legacy_snapshots();
@@ -4160,8 +4311,7 @@ impl OrionApp {
                         "{ABOUT_LIBRARIES_HEADING} ({})",
                         libraries.len()
                     ))
-                    .id_source("about_libraries")
-                    .show(ui, |ui| {
+                    .show_remembered(ui, "gui/about_libraries", |ui| {
                         egui::ScrollArea::vertical()
                             .max_height(220.0)
                             .show(ui, |ui| {
@@ -4175,6 +4325,24 @@ impl OrionApp {
                                         }
                                     },
                                 );
+                            });
+                    });
+                    // UIX-29: the fonts and pictures the build carries, with their licences.
+                    let assets = bundled_assets();
+                    egui::CollapsingHeader::new(format!(
+                        "{ABOUT_ASSETS_HEADING} ({})",
+                        assets.len()
+                    ))
+                    .id_source("about_assets")
+                    .show_remembered(ui, "about/assets", |ui| {
+                        egui::Grid::new("about_assets_grid")
+                            .striped(true)
+                            .show(ui, |ui| {
+                                for (asset, source, licence) in &assets {
+                                    ui.label(*asset).on_hover_text(format!("From {source}"));
+                                    ui.label(*licence);
+                                    ui.end_row();
+                                }
                             });
                     });
                     let close = ui
@@ -4209,6 +4377,9 @@ impl OrionApp {
                 .show(ctx, &mut self.named_layouts, &self.dock_state);
         if let Some(layout) = layouts_action.apply {
             self.dock_state = layout;
+        }
+        if let Some((panel, action)) = layouts_action.panel {
+            layouts::apply_panel_action(&mut self.dock_state, &panel, action);
         }
 
         // TOR-04-WPrADCJ: an "Open Settings" action on any banner this frame opens S-07, with
@@ -4280,7 +4451,10 @@ impl OrionApp {
 /// as a pure function so the filter configuration is testable without opening a real dialog
 /// (which would block waiting on a human).
 fn geometry_import_filter() -> (&'static str, &'static [&'static str]) {
-    ("Geometry", &["stl", "step", "stp"])
+    (
+        "Geometry",
+        &["stl", "step", "stp", "igs", "iges", "obj", "ply"],
+    )
 }
 
 /// Desktop conventions: the native "Open Project…" dialog's filter.
@@ -4383,6 +4557,25 @@ const ABOUT_LIBRARIES_HEADING: &str = "Open-source libraries and their licences"
 /// INT-19: the libraries the shipped build uses (name, version, SPDX licence), generated from
 /// the dependency graph and checked by `spec-check`'s `third_party_licences` test.
 const THIRD_PARTY_LICENCES: &str = include_str!("third_party_licences.txt");
+
+/// UIX-29: the About window's heading for fonts and pictures.
+const ABOUT_ASSETS_HEADING: &str = "Fonts and pictures and their licences";
+
+/// UIX-29 / INT-19: fonts, icon sets and pictures the build carries (asset, source, licence),
+/// checked against what is shipped by `tests/brand_scan.rs`.
+const BUNDLED_ASSETS: &str = include_str!("bundled_assets.txt");
+
+fn bundled_assets() -> Vec<(&'static str, &'static str, &'static str)> {
+    BUNDLED_ASSETS
+        .lines()
+        .map(|l| l.trim_end_matches('\r'))
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter_map(|l| {
+            let mut parts = l.split('\t');
+            Some((parts.next()?, parts.next()?, parts.next()?))
+        })
+        .collect()
+}
 
 fn third_party_libraries() -> Vec<(&'static str, &'static str, &'static str)> {
     THIRD_PARTY_LICENCES
@@ -4821,7 +5014,7 @@ impl OrionApp {
 
         if cfg!(debug_assertions)
             && ui
-                .button("Simulate WSL2 error (debug)")
+                .button("Simulate WSL2 error")
                 .on_hover_text("Debug builds only: shows the error shown when WSL2 is not found")
                 .clicked()
         {
@@ -5009,7 +5202,7 @@ impl OrionApp {
         }
         // GEO-13: the typed refinement shapes are drawn over the geometry at their typed size,
         // before meshing too (the viewport shows then whenever there is a shape to draw).
-        let outlines = self.mesh.resolution.outlines();
+        let outlines = self.mesh.outlines();
         let tokens = crate::theme::tokens_for(ui.visuals());
         let zone_color = crate::theme::color32(tokens.cut_plane);
         let shell_color = crate::theme::color32(tokens.mesh_highlight);
@@ -5103,6 +5296,9 @@ impl OrionApp {
         }
         if action.check_only {
             self.start_check_only();
+        }
+        if action.load_template {
+            self.start_template_load();
         }
         if action.rerun_interrupted {
             self.start_interrupted_rerun();
@@ -5253,6 +5449,9 @@ impl OrionApp {
         // PHY-28: Export cases (CSV)… asks where to save, then writes the preview table.
         if std::mem::take(&mut study.matrix.export_request) {
             if let Some(path) = (self.study_csv_dialog)("study-cases.csv") {
+                let stamp = self.study_export_stamp();
+                let study = &mut self.case_setup.study;
+                study.matrix.stamp = stamp;
                 study.matrix.export_csv_to(&study.set, &path);
             }
         }
@@ -5277,16 +5476,18 @@ impl OrionApp {
         }
         if std::mem::take(&mut self.study_results.export_request) {
             if let Some(path) = (self.study_csv_dialog)("study-results.csv") {
+                self.study_results.stamp = self.study_export_stamp();
                 self.study_results.export_csv_to(&path);
             }
         }
         // MIL-08: Export derivatives (CSV)….
         if std::mem::take(&mut self.study_results.derivatives.export_request) {
             if let Some(path) = (self.study_csv_dialog)("stability-derivatives.csv") {
+                self.study_results.stamp = self.study_export_stamp();
                 self.study_results.export_derivatives_to(&path);
             }
         }
-        // NUM-12: Load measured data (CSV)… and Export differences (CSV)….
+        // NUM-12: Load measured data… and Export differences (CSV)….
         if std::mem::take(&mut self.study_results.measured_request) {
             if let Some(path) = (self.study_csv_open_dialog)("Choose measured data (CSV)") {
                 self.study_results.load_measured(&path);
@@ -5294,15 +5495,17 @@ impl OrionApp {
         }
         if std::mem::take(&mut self.study_results.differences_export_request) {
             if let Some(path) = (self.study_csv_dialog)("measured-differences.csv") {
+                self.study_results.stamp = self.study_export_stamp();
                 self.study_results.export_differences_to(&path);
             }
         }
-        // INT-13: Merge with another study (CSV)… asks for the other table, then where to save.
+        // INT-13: Merge another study… asks for the other table, then where to save.
         if std::mem::take(&mut self.study_results.merge_request) {
             if let Some(other) =
                 (self.study_csv_open_dialog)("Choose another study's results table")
             {
                 if let Some(out) = (self.study_csv_dialog)("study-results-merged.csv") {
+                    self.study_results.stamp = self.study_export_stamp();
                     self.study_results.merge_csv_to(&name, &other, &out);
                 }
             }
@@ -5332,6 +5535,68 @@ impl OrionApp {
                     self.pipe_flow.target = text;
                 }
             }
+        }
+        // ADV-03 / ADV-09 / ADV-17 / ADV-29 / ADV-30 / ADV-40: advanced physics templates.
+        ui.add_space(8.0);
+        if self.adv_templates.render(ui, &self.mesh.case_dir, &options) {
+            tracing::info!("advanced template case written");
+        }
+        if std::mem::take(&mut self.adv_templates.choose_request) {
+            if let Some(dir) = (self.map_source_dialog)() {
+                self.adv_templates.target = dir.to_string_lossy().into_owned(); // path-ok: the folder field holds the path the user picked, not a message
+            }
+        }
+        // NUM-11 / INT-12 / INT-14 / PRJ-03 / NUM-08: design, optimization, branch and comparison.
+        ui.add_space(8.0);
+        self.render_design_tools(ui);
+    }
+
+    /// The Study panel's "Study design and optimization" section and what it asks of the app:
+    /// a place to save a table, a folder to branch into, the design as the study's cases, and
+    /// comparison cases for the run queue.
+    fn render_design_tools(&mut self, ui: &mut egui::Ui) {
+        let parameter_names: Vec<String> = self
+            .case_setup
+            .study
+            .set
+            .parameters
+            .iter()
+            .map(|p| p.name.clone())
+            .collect();
+        let results = match &self.study_results.state {
+            crate::screens::study_results::ResultsState::Populated(r) => Some(r.clone()),
+            _ => None,
+        };
+        let options = self.study_results.options.clone();
+        let inputs = crate::screens::design_tools::Inputs {
+            case_dir: &self.mesh.case_dir,
+            results: results.as_ref(),
+            parameter_names,
+            wizard: &self.case_setup.wizard,
+            unit: self.case_setup.length_unit,
+            view: &options,
+        };
+        self.design_tools.render(ui, &inputs);
+        if let Some(request) = self.design_tools.csv_request.take() {
+            if let Some(path) = (self.study_csv_dialog)(request.default_name()) {
+                let stamp = self.study_export_stamp();
+                self.design_tools.save(request, &path, &stamp);
+            }
+        }
+        if std::mem::take(&mut self.design_tools.branch_choose_request) {
+            if let Some(dir) = (self.map_source_dialog)() {
+                let text = dir.to_string_lossy().into_owned(); // path-ok: the folder field holds the path the user picked, not a message
+                self.design_tools.branch_target = text;
+            }
+        }
+        if let Some((cases, labels)) = self.design_tools.use_cases.take() {
+            self.case_setup
+                .study
+                .matrix
+                .set_envelope_cases(&cases, labels);
+        }
+        for (dir, label) in std::mem::take(&mut self.design_tools.queue_cases) {
+            self.run_queue.queue.add_with_name(dir, label);
         }
     }
 
@@ -5763,18 +6028,42 @@ impl OrionApp {
             ui.label(note);
         }
         match self.run_monitoring.state {
+            RunScreenState::Empty if self.pipeline.is_some() => {
+                // RUN-01: the one-button run is meshing; the solver starts by itself after.
+                ui.label(crate::run_pipeline::MESHING_BEFORE_RUN_TEXT);
+                ui.spinner();
+                if ui.button("Cancel").clicked() {
+                    self.cancel_pipeline();
+                }
+                if self.pipeline == Some(crate::run_pipeline::PipelineStage::Cancelling) {
+                    ui.label("Stopping the mesher\u{2026}");
+                }
+            }
             RunScreenState::Empty => {
+                let hint_is_fresh = self
+                    .needs_mesh_hint
+                    .is_some_and(|(at, _)| at.elapsed() < std::time::Duration::from_millis(500));
+                if !hint_is_fresh {
+                    let needs = crate::run_pipeline::needs_block_mesh(&self.mesh.case_dir);
+                    self.needs_mesh_hint = Some((Instant::now(), needs));
+                }
+                if self.needs_mesh_hint.is_some_and(|(_, needs)| needs) {
+                    ui.label(crate::run_pipeline::NEEDS_MESH_TEXT);
+                }
                 let run_button = RunMonitoring::render_empty_state(
                     ui,
                     !self.run_monitoring.process_unconfirmed(),
                 );
                 self.run_monitoring.take_restored_focus(ui, &run_button);
                 if run_button.clicked() {
-                    self.start_solver_run();
+                    self.press_run();
                 }
                 let settings_action = self.run_monitoring.render_run_settings(ui);
                 if settings_action.apply_convergence_clicked {
                     self.run_monitoring.submit_convergence_criterion();
+                }
+                if settings_action.preview_decomposition_clicked {
+                    self.start_decomposition_preview();
                 }
                 history_action = Some(self.run_monitoring.render_run_history(ui));
             }
@@ -5794,10 +6083,12 @@ impl OrionApp {
                     // An "Open Settings" refusal action opens S-07 instead (TOR-04-WPrADCJ).
                     if banner.ui(ui).clicked() && !banner.opens_settings() {
                         self.run_monitoring.error = None;
-                        if banner.action_label == currency::GO_TO_MESH_LABEL {
+                        if banner.action_label == currency::GO_TO_MESH_LABEL
+                            || banner.action_label == crate::run_pipeline::OPEN_MESH_LABEL
+                        {
                             self.leave_refused_run_for_mesh_workspace();
                         } else {
-                            self.start_solver_run();
+                            self.press_run();
                         }
                     }
                 }
@@ -5805,6 +6096,9 @@ impl OrionApp {
                 let settings_action = self.run_monitoring.render_run_settings(ui);
                 if settings_action.apply_convergence_clicked {
                     self.run_monitoring.submit_convergence_criterion();
+                }
+                if settings_action.preview_decomposition_clicked {
+                    self.start_decomposition_preview();
                 }
                 history_action = Some(self.run_monitoring.render_run_history(ui));
             }
@@ -5816,8 +6110,11 @@ impl OrionApp {
                 if action.kill_now_clicked {
                     self.run_monitoring.kill_now();
                 }
+                if action.pause_toggle_clicked {
+                    self.run_monitoring.toggle_pause();
+                }
                 if action.run_clicked && !self.run_monitoring.process_unconfirmed() {
-                    self.start_solver_run();
+                    self.press_run();
                 }
                 // MON-12: Export residuals / force coefficients (CSV or PNG) ask where to save.
                 if let Some((kind, format)) = self.run_monitoring.plot_export.request.take() {
@@ -5830,6 +6127,8 @@ impl OrionApp {
                         }
                     };
                     if let Some(path) = chosen {
+                        let case_dir = self.run_monitoring.case_dir.clone();
+                        self.run_monitoring.plot_export.stamp = self.export_stamp(&case_dir);
                         self.run_monitoring.export_plot_to(
                             ui.ctx(),
                             kind,
@@ -5864,7 +6163,7 @@ impl OrionApp {
                         "Dismiss",
                     ));
                 } else {
-                    self.start_solver_run();
+                    self.press_run();
                 }
             }
         }
@@ -5883,9 +6182,8 @@ impl OrionApp {
         let (_, case_name) = self.project_dir_and_name();
         let live = &mut self.live_view;
         egui::CollapsingHeader::new("Live field view")
-            .id_source("live_field_view")
             .default_open(false)
-            .show(ui, |ui| {
+            .show_remembered(ui, "gui/live_field_view", |ui| {
                 live.tick(&case_dir, &case_name, now);
                 live.render(ui, render_state, now);
                 if running || live.screen.loading_time().is_some() {
@@ -5993,11 +6291,10 @@ impl OrionApp {
                 .map(|(i, r)| {
                     N::new(
                         format!("{} · {:?}", r.id, r.status),
-                        vec![E::new(
-                            "Open solver log",
-                            C::OpenRunLog(i),
-                            r.log_path.is_some(),
-                        )],
+                        vec![
+                            open("Open Run & Monitor", 3),
+                            E::new("Open solver log", C::OpenRunLog(i), r.log_path.is_some()),
+                        ],
                     )
                 })
                 .collect(),
@@ -6326,7 +6623,7 @@ impl OrionApp {
             return;
         }
         self.active_tab = 3;
-        self.start_solver_run();
+        self.press_run();
     }
 
     /// Desktop conventions: Run > Stop / Shift+F5 — stops the in-flight run.
@@ -6341,6 +6638,18 @@ impl OrionApp {
     /// re-read each time the tab is entered, then re-dispatched on its own state. A
     /// suppression/restoration applies its rebuilt values to the live Case Setup (and so to
     /// the project file and the case written next).
+    /// PRJ-10 / PRJ-11: the notes, tags and search section (its own function
+    /// so the History & Trust frame stays small).
+    #[inline(never)]
+    fn render_notes_panel(&mut self, ui: &mut egui::Ui) {
+        if let (Some(dir), Some(name)) = (
+            self.open_project_dir.clone(),
+            self.open_project_name.clone(),
+        ) {
+            self.notes_panel.render(ui, &dir, &name);
+        }
+    }
+
     fn render_history_trust(&mut self, ui: &mut egui::Ui) {
         // Epic czhzI0d (TOR-06-7j3FtMm): the credibility record follows the out-of-date mark.
         self.sync_out_of_date_flags();
@@ -6365,6 +6674,9 @@ impl OrionApp {
         if self.history_trust.credibility.visible {
             let facts = self.setup_facts();
             self.history_trust.credibility.set_setup_facts(facts);
+            // NUM-15: the mesh's checkMesh rows.
+            let checks = (!self.mesh.checks().is_empty()).then(|| self.mesh.checks().to_vec());
+            self.history_trust.credibility.set_mesh_checks(checks);
         }
         HistoryTrust::scroll_area().show(ui, |ui| {
             self.render_history_trust_change_log(ui);
@@ -6378,6 +6690,8 @@ impl OrionApp {
             if let Some(marking) = self.marking.render(ui) {
                 self.save_marking(marking);
             }
+            // PRJ-10 / PRJ-11: notes, tags and search.
+            self.render_notes_panel(ui);
             // REL-07: the kept autosaves and saves, each restorable.
             if let (Some(dir), Some(name)) = (
                 self.open_project_dir.clone(),
@@ -6388,6 +6702,13 @@ impl OrionApp {
                 }
             }
         });
+        // MIL-04: the measured data set loaded in Study Results goes into every report, with
+        // its pedigree.
+        let measured = match &self.study_results.measured {
+            Some(Ok(table)) => Some(table.clone()),
+            _ => None,
+        };
+        self.history_trust.credibility.set_measured_data(measured);
         // TOR-07-6iiNBJ9: "Attach to Report" puts the record into the Post-Processing (S-05)
         // Report Preview and the exported report.
         if let Some(lines) = self.history_trust.credibility.attach_request.take() {
@@ -6407,7 +6728,7 @@ impl OrionApp {
                 );
             }
         }
-        // FAA-04: "Export validation and analysis report…" asks where to save.
+        // FAA-04: "Export FAA report…" asks where to save.
         if std::mem::take(&mut self.history_trust.credibility.faa_export_request) {
             if let Some(path) = (self.vv_report_dialog)("validation-and-analysis-report.md") {
                 let base = self.mesh.case_dir.clone();
@@ -6638,19 +6959,25 @@ impl OrionApp {
                 // PST-05: Export line (CSV)… asks where to save the sampled line.
                 if std::mem::take(&mut self.post_processing.line_export_request) {
                     if let Some(path) = (self.line_csv_dialog)("line.csv") {
+                        self.post_processing.stamp =
+                            self.export_stamp(&self.post_processing.case_dir.clone());
                         self.post_processing.export_line_to(&path);
                     }
                 }
-                // PST-13: Export VTK… / Export cell values (CSV)… ask where to save.
+                // PST-13: Export VTK… / Export cell values… ask where to save.
                 if std::mem::take(&mut self.post_processing.vtk_export_request) {
                     let name = format!("{}.vtu", self.post_processing.case_name);
                     if let Some(path) = (self.vtk_save_dialog)(&name) {
+                        self.post_processing.stamp =
+                            self.export_stamp(&self.post_processing.case_dir.clone());
                         self.post_processing.export_vtk_to(&path);
                     }
                 }
                 if std::mem::take(&mut self.post_processing.image_export_request) {
                     let name = format!("{}.png", self.post_processing.case_name);
                     if let Some(path) = (self.image_save_dialog)(&name) {
+                        self.post_processing.stamp =
+                            self.export_stamp(&self.post_processing.case_dir.clone());
                         self.post_processing.begin_image_export(ui.ctx(), path, now);
                     }
                 }
@@ -6658,6 +6985,8 @@ impl OrionApp {
                 // PST-12: Export animation… asks for the folder the frames go to.
                 if std::mem::take(&mut self.post_processing.animation_request) {
                     if let Some(folder) = (self.animation_dialog)("") {
+                        self.post_processing.stamp =
+                            self.export_stamp(&self.post_processing.case_dir.clone());
                         self.post_processing.begin_animation(ui.ctx(), folder, now);
                     }
                 }
@@ -6685,6 +7014,8 @@ impl OrionApp {
                 if std::mem::take(&mut self.post_processing.cell_csv_export_request) {
                     let name = format!("{}-cells.csv", self.post_processing.case_name);
                     if let Some(path) = (self.cell_csv_dialog)(&name) {
+                        self.post_processing.stamp =
+                            self.export_stamp(&self.post_processing.case_dir.clone());
                         self.post_processing.export_cell_values_to(&path);
                     }
                 }
@@ -6765,6 +7096,37 @@ impl OrionApp {
         }
     }
 
+    /// MIL-03 / MIL-07: the identity of `case_dir`'s configuration and the project's marking,
+    /// for a plot image or data table exported from that case.
+    fn export_stamp(&self, case_dir: &std::path::Path) -> crate::export_stamp::ExportStamp {
+        crate::export_stamp::ExportStamp::new(
+            Some(crate::config_identity(
+                case_dir,
+                self.openfoam.usable().ok().as_ref(),
+            )),
+            self.marking.saved.clone(),
+        )
+    }
+
+    /// MIL-03 / MIL-07: the same for a study's exports: the inputs hash covers every case
+    /// folder of the study (the base case's alone when the study has no case folders yet).
+    fn study_export_stamp(&self) -> crate::export_stamp::ExportStamp {
+        let base = self.mesh.case_dir.clone();
+        let (project_dir, name) = self.project_dir_and_name();
+        let study_dir = crate::study_run::study_dir(&project_dir, &name);
+        let folders: Vec<String> = match &self.study_results.state {
+            crate::screens::study_results::ResultsState::Populated(r) => {
+                r.cases.iter().map(|c| c.folder.clone()).collect()
+            }
+            _ => Vec::new(),
+        };
+        let mut identity = crate::config_identity(&base, self.openfoam.usable().ok().as_ref());
+        if !folders.is_empty() {
+            identity.inputs_sha256 = crate::export_stamp::study_inputs_sha256(&study_dir, &folders);
+        }
+        crate::export_stamp::ExportStamp::new(Some(identity), self.marking.saved.clone())
+    }
+
     /// File > Export Report… / Ctrl+E: exports from Post-Processing when it shows a case, and
     /// otherwise says why nothing was exported and what to do.
     fn export_report_command(&mut self) {
@@ -6818,6 +7180,185 @@ impl OrionApp {
     /// case directory Case Setup already wrote, recording the run under the current project's
     /// own Run History file. Also how Retry and Resume run the case again: a stopped case's
     /// `controlDict` already says `startFrom latestTime;`.
+    /// RUN-06: "Preview decomposition" — splits a scratch copy of the mesh in the background and
+    /// shows the balance. A missing installation or mesh is shown in the preview area.
+    fn start_decomposition_preview(&mut self) {
+        use crate::screens::run_monitoring::DecompositionPreviewState;
+        let installation = match self.openfoam.usable() {
+            Ok(installation) => installation,
+            Err(refusal) => {
+                self.run_monitoring.decomposition_preview =
+                    DecompositionPreviewState::Failed(format!(
+                        "{}. Open Settings > OpenFOAM to choose an installation",
+                        refusal.banner().problem.trim_end_matches('.')
+                    ));
+                return;
+            }
+        };
+        let cores = self.run_monitoring.cores.value.unwrap_or(1);
+        if cores < 2 {
+            self.run_monitoring.decomposition_preview = DecompositionPreviewState::Failed(
+                "a decomposition needs 2 or more cores. Raise the core count".to_string(),
+            );
+            return;
+        }
+        let backend = (self.solver_backend)(&installation);
+        self.run_monitoring.start_decomposition_preview(
+            self.mesh.case_dir.clone(),
+            installation.distribution.clone(),
+            cores,
+            backend,
+        );
+    }
+
+    /// RUN-01: the Run button, F5 and every other "start the run" entry. A case that has no mesh
+    /// but a blockMeshDict (the pitzDaily template) is meshed first (blockMesh, checkMesh, on a
+    /// background thread with the Run screen showing progress and Cancel); when the mesh passes
+    /// the quality gate the solver starts by itself, and the session decomposes, solves and
+    /// reconstructs. Any other case starts the solver at once.
+    fn press_run(&mut self) {
+        if self.pipeline.is_some() {
+            return;
+        }
+        if crate::run_pipeline::needs_block_mesh(&self.mesh.case_dir) {
+            self.start_pipeline_mesh();
+            return;
+        }
+        self.start_solver_run();
+    }
+
+    /// RUN-01: the meshing stage of a one-button run.
+    fn start_pipeline_mesh(&mut self) {
+        let installation = match self.openfoam.usable() {
+            Ok(installation) => installation,
+            Err(refusal) => {
+                self.run_monitoring.show_refusal(refusal.banner());
+                return;
+            }
+        };
+        let backend = (self.mesh_backend)(&installation);
+        if self.mesh.begin_block_mesh(&installation, move || backend) {
+            self.pipeline = Some(crate::run_pipeline::PipelineStage::Meshing);
+        } else {
+            self.run_monitoring.show_refusal(ErrorBanner::new(
+                "The run could not start: the mesher is still busy.",
+                "Wait for it to end on the Mesh tab, then click Run again.",
+                "Dismiss",
+            ));
+        }
+    }
+
+    /// RUN-01: every frame — moves a one-button run on from meshing to the solver, or stops it
+    /// with the reason on the Run screen; takes the template copy's result.
+    fn drive_pipeline(&mut self, ctx: &egui::Context) {
+        self.poll_template_load(ctx);
+        use crate::run_pipeline::PipelineStage;
+        let Some(stage) = self.pipeline else {
+            return;
+        };
+        if !self.mesh.poll_mesh() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            return;
+        }
+        self.pipeline = None;
+        if stage == PipelineStage::Cancelling {
+            return;
+        }
+        if self.mesh.state == crate::screens::mesh_workspace::ScreenState::Error {
+            let problem = self.mesh.error.as_ref().map_or_else(
+                || "The mesh could not be made.".to_string(),
+                |banner| banner.problem.clone(),
+            );
+            self.run_monitoring.show_refusal(ErrorBanner::new(
+                format!("The run did not start: {problem}"),
+                "Open the Mesh tab to read the log and fix the case, then click Run again.",
+                crate::run_pipeline::OPEN_MESH_LABEL,
+            ));
+            return;
+        }
+        self.start_solver_run();
+    }
+
+    /// RUN-01: the Cancel button of the meshing stage.
+    fn cancel_pipeline(&mut self) {
+        if self.pipeline.is_some() {
+            self.pipeline = Some(crate::run_pipeline::PipelineStage::Cancelling);
+            self.mesh.cancel_mesh();
+        }
+    }
+
+    /// RUN-01: "Copy pitzDaily template" — copies the chosen OpenFOAM's pitzDaily tutorial into
+    /// the project's case folder on a worker thread, refusing a folder that holds a case.
+    fn start_template_load(&mut self) {
+        if self.template_load.is_some() {
+            return;
+        }
+        if let Some(reason) = crate::run_pipeline::template_refusal(&self.mesh.case_dir) {
+            self.mesh.error = Some(ErrorBanner::new(
+                reason,
+                "Choose an empty case folder.",
+                "Dismiss",
+            ));
+            self.mesh.state = crate::screens::mesh_workspace::ScreenState::Error;
+            return;
+        }
+        let installation = match self.openfoam.usable() {
+            Ok(installation) => installation,
+            Err(refusal) => {
+                self.mesh.show_refusal(refusal.banner());
+                return;
+            }
+        };
+        let backend = (self.solver_backend)(&installation);
+        let case_dir = self.mesh.case_dir.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut backend = backend;
+            let result = crate::run_pipeline::clone_template(
+                &mut *backend,
+                &installation,
+                &case_dir,
+                &std::sync::atomic::AtomicBool::new(false),
+            );
+            let _ = tx.send(result);
+        });
+        self.template_load = Some(rx);
+    }
+
+    fn poll_template_load(&mut self, ctx: &egui::Context) {
+        let Some(rx) = &self.template_load else {
+            return;
+        };
+        let result = match rx.try_recv() {
+            Ok(result) => result,
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                return;
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                Err("The template copy stopped without a result. Load it again.".to_string())
+            }
+        };
+        self.template_load = None;
+        match result {
+            Ok(()) => {
+                tracing::info!("the pitzDaily template was copied into the case");
+                // A tutorial is a complete case, so the Run tab opens: Run meshes it, then solves.
+                self.case_setup.solved = true;
+                self.mesh.template_loaded();
+            }
+            Err(reason) => {
+                tracing::warn!("the pitzDaily template could not be copied");
+                self.mesh.error = Some(ErrorBanner::new(
+                    reason,
+                    "Load the template again.",
+                    "Dismiss",
+                ));
+                self.mesh.state = crate::screens::mesh_workspace::ScreenState::Error;
+            }
+        }
+    }
+
     fn start_solver_run(&mut self) {
         // TOR-06-CGM1u0g: no solver starts on a mesh a suppression or roll-back made out of
         // date; the message names the change and says to mesh again.
@@ -7213,6 +7754,12 @@ impl OrionApp {
             self.start_save_as();
         }
 
+        if let Some(note) = &self.template_note {
+            if crate::screens::template_picker::render_note(ui, note) {
+                self.template_note = None;
+            }
+        }
+
         let project_before = self.geometry.project.clone();
         let had_project_before = project_before.is_some();
         if self.geometry.new_project_dialog_open {
@@ -7232,6 +7779,7 @@ impl OrionApp {
             if let Some(project) = self.geometry.project.clone() {
                 let dir = self.geometry.project_dir.clone();
                 self.open_project(dir, project.name.clone());
+                self.write_pending_template();
                 // `create_project_file` wrote a bare `project::Project` (name/units only);
                 // overwrite it with the full `ProjectState` immediately so the file's schema is
                 // `ProjectState` from the moment of creation onward.
@@ -7245,6 +7793,24 @@ impl OrionApp {
                 self.switch_to_new_project(project, project_before);
             }
         }
+    }
+
+    /// PRJ-02: a project started from a template gets the template written into its case folder
+    /// (the folder `open_project` has just chosen); what was written, or why not, is kept for the
+    /// note under the project buttons. An empty project clears an older note.
+    fn write_pending_template(&mut self) {
+        self.template_note = self.geometry.take_pending_template().map(|template| {
+            match crate::case_templates::write_template(&self.mesh.case_dir, template) {
+                Ok(written) => {
+                    tracing::info!("case template {} written", template.slug());
+                    crate::screens::template_picker::TemplateNote::written(written)
+                }
+                Err(problems) => {
+                    tracing::warn!("case template {} not written", template.slug());
+                    crate::screens::template_picker::TemplateNote::failed(template, &problems)
+                }
+            }
+        });
     }
 
     /// Issue #138: the "New Project" dialog created `project` while another project was open.
@@ -7312,6 +7878,7 @@ impl OrionApp {
         self.case_setup.rebaseline_history();
         let dir = self.geometry.project_dir.clone();
         self.open_project(dir, name);
+        self.write_pending_template();
         self.undo = project_store::undo::UndoStack::new();
         self.resync_snapshot();
         // `create_project_file` wrote a bare `project::Project`; overwrite it with the full
@@ -8143,6 +8710,8 @@ impl OrionApp {
     /// as before; every other command is held to the same availability as the palette.
     fn run_bound_command(&mut self, bound: crate::keymap::Bound, ctx: &egui::Context) {
         use crate::command_palette::CommandId as C;
+        #[cfg(test)]
+        FIRED_BOUND.with(|f| f.borrow_mut().push(bound));
         match bound {
             crate::keymap::Bound::Palette => self.palette.open(ctx),
             crate::keymap::Bound::Command(id) => {

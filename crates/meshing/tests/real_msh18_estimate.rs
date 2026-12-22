@@ -239,6 +239,7 @@ fn mesh_one(
     let domain = DomainBox {
         upstream_chords: 10.0,
         downstream_chords: 10.0,
+        ..Default::default()
     };
     let mut settings: MeshSettings = default_settings(surface, patches);
     settings.stages.add_layers = layers;

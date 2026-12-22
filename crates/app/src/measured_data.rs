@@ -109,6 +109,22 @@ pub struct MeasuredTable {
     pub rows: Vec<Vec<f64>>,
 }
 
+impl MeasuredTable {
+    /// MIL-04: the lines every report that uses this data set carries: the file's name, each
+    /// pedigree item given, then the missing-pedigree mark when any item is missing (none for
+    /// a full pedigree).
+    pub fn pedigree_report_lines(&self) -> Vec<String> {
+        let mut lines = vec![format!("Measured data set {}:", self.file_name)];
+        lines.extend(
+            self.pedigree
+                .comment_lines()
+                .into_iter()
+                .map(|l| format!("  {}", l.trim_start_matches("# "))),
+        );
+        lines
+    }
+}
+
 /// Splits one line into fields on the file's separator.
 fn fields(line: &str, separator: Option<char>) -> Vec<String> {
     match separator {
@@ -235,7 +251,7 @@ pub fn interpolate(points: &[[f64; 2]], x: f64) -> Option<f64> {
     }
     points.windows(2).find_map(|w| {
         let ([x0, y0], [x1, y1]) = (w[0], w[1]);
-        (x0 < x && x < x1).then(|| y0 + (y1 - y0) * (x - x0) / (x1 - x0))
+        (x0 < x && x < x1).then_some(y0 + (y1 - y0) * (x - x0) / (x1 - x0))
     })
 }
 

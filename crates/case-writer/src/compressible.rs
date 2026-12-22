@@ -22,6 +22,44 @@ use std::path::Path;
 /// (OpenFOAM v2406, 1830 steps). Writing 90 percent of the limit keeps every step below it.
 pub const COURANT_MARGIN: f64 = 0.9;
 
+/// PHY-06: the share of the user's Courant limit written as `maxCo` by the wizard's PIMPLE
+/// families (`pimpleFoam`, `rhoPimpleFoam`). Their step is set from the Courant number of the
+/// step before, and the flow's start-up (a uniform field accelerating round the step) raises the
+/// Courant number past `maxCo` over the first steps: pitzDaily at `maxCo` 1 peaks at 1.04
+/// (pimpleFoam) and 1.12 (rhoPimpleFoam) on OpenFOAM v2406. 80 percent of the limit keeps every step below it.
+pub const PIMPLE_COURANT_MARGIN: f64 = 0.8;
+
+/// PHY-06: the further share of `PIMPLE_COURANT_MARGIN` kept for a second-order time scheme
+/// (backward, Crank-Nicolson) on `rhoPimpleFoam`: the start-up pressure wave of the uniform start
+/// is not damped as Euler damps it, so a step's Courant number jumps to 2.2 times `maxCo` (1.78
+/// at `maxCo` 0.8 with backward on pitzDaily, v2406). Half of the share held it to 0.82.
+pub const SECOND_ORDER_COMPRESSIBLE_SHARE: f64 = 0.5;
+
+/// PHY-06: the share of the user's first time step written as `deltaT` when the step is adjustable.
+/// The first step of a uniform start moves the fluid from rest to a pressure-projected field whose
+/// peak velocity (round the step's corner) is 3.5 to 4.5 times the one the solver sees before the
+/// step; `deltaT` is scaled by the Courant number only from that unprojected field, so the first
+/// step alone ran at 1.04 (pimpleFoam) with `maxCo` 0.8. A fifth of the step keeps it below the
+/// limit; the solver then grows the step by up to 20 percent per step to the Courant target.
+pub const START_STEP_FRACTION: f64 = 0.2;
+
+/// The `maxCo` the wizard writes for the user's Courant limit on a PIMPLE family
+/// (`PIMPLE_COURANT_MARGIN` of it), rounded to 6 significant digits. A second-order time scheme
+/// on a compressible family only gets half of that (`SECOND_ORDER_COMPRESSIBLE_SHARE`).
+pub fn written_pimple_max_courant(
+    limit: f64,
+    compressible: bool,
+    second_order_time_scheme: bool,
+) -> f64 {
+    let share = if compressible && second_order_time_scheme {
+        PIMPLE_COURANT_MARGIN * SECOND_ORDER_COMPRESSIBLE_SHARE
+    } else {
+        PIMPLE_COURANT_MARGIN
+    };
+    let v = limit * share;
+    format!("{v:.6e}").parse().unwrap_or(v)
+}
+
 /// The universal gas constant, J/(kmol K) (OpenFOAM's value).
 pub const UNIVERSAL_GAS_CONSTANT: f64 = crate::gas_properties::RR;
 

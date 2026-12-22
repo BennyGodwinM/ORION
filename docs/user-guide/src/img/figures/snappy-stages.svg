@@ -1,0 +1,417 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="sf-fig" viewBox="0 0 840 330" width="840" height="330" role="img" aria-labelledby="t d">
+<title id="t">The three snappyHexMesh stages</title>
+<desc id="d">Three square panels in a row showing a circular body in a background mesh. In the first, cells near the surface are split and cells inside the body removed, leaving a stair-stepped boundary. In the second, boundary points are moved onto the smooth surface. In the third, three thin prism layers are added next to the wall.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="accf"/></marker>
+</defs>
+<text x="20" y="24" text-anchor="start" class="b">1  Castellated mesh</text>
+<g transform="translate(20 44)">
+<rect width="250" height="250" class="thin"/>
+<g>
+<rect x="0" y="0" width="50" height="50" class="thin"/>
+<rect x="0" y="50" width="50" height="50" class="thin"/>
+<rect x="0" y="100" width="50" height="50" class="thin"/>
+<rect x="0" y="150" width="50" height="50" class="thin"/>
+<rect x="0" y="200" width="50" height="50" class="thin"/>
+<rect x="50" y="0" width="50" height="50" class="thin"/>
+<rect x="50" y="50" width="25.0" height="25.0" class="thin"/>
+<rect x="50" y="75.0" width="25.0" height="25.0" class="thin"/>
+<rect x="75.0" y="50" width="25.0" height="25.0" class="thin"/>
+<rect x="75.0" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="62.5" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="62.5" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="62.5" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="62.5" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="150" width="25.0" height="25.0" class="thin"/>
+<rect x="50" y="175.0" width="25.0" height="25.0" class="thin"/>
+<rect x="75.0" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="175.0" width="25.0" height="25.0" class="thin"/>
+<rect x="50" y="200" width="50" height="50" class="thin"/>
+<rect x="100" y="0" width="50" height="50" class="thin"/>
+<rect x="100" y="50" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="62.5" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="50" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="62.5" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="50" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="62.5" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="50" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="62.5" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="175.0" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="187.5" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="175.0" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="187.5" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="175.0" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="187.5" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="175.0" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="187.5" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="200" width="50" height="50" class="thin"/>
+<rect x="150" y="0" width="50" height="50" class="thin"/>
+<rect x="150" y="50" width="25.0" height="25.0" class="thin"/>
+<rect x="150" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="50" width="25.0" height="25.0" class="thin"/>
+<rect x="175.0" y="75.0" width="25.0" height="25.0" class="thin"/>
+<rect x="162.5" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="187.5" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="187.5" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="187.5" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="187.5" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="175.0" width="25.0" height="25.0" class="thin"/>
+<rect x="175.0" y="150" width="25.0" height="25.0" class="thin"/>
+<rect x="175.0" y="175.0" width="25.0" height="25.0" class="thin"/>
+<rect x="150" y="200" width="50" height="50" class="thin"/>
+<rect x="200" y="0" width="50" height="50" class="thin"/>
+<rect x="200" y="50" width="50" height="50" class="thin"/>
+<rect x="200" y="100" width="50" height="50" class="thin"/>
+<rect x="200" y="150" width="50" height="50" class="thin"/>
+<rect x="200" y="200" width="50" height="50" class="thin"/>
+</g>
+<circle cx="125" cy="125" r="42" class="acc dash"/>
+</g>
+<text x="20" y="312" text-anchor="start" class="s">split cells, remove those inside</text>
+<line x1="274" y1="169.0" x2="291" y2="169.0" class="ln" marker-end="url(#ar)"/>
+<text x="295" y="24" text-anchor="start" class="b">2  Snap to surface</text>
+<g transform="translate(295 44)">
+<rect width="250" height="250" class="thin"/>
+<clipPath id="c1"><path clip-rule="evenodd" d="M0 0H250V250H0Z M83 125a42 42 0 1 0 84 0a42 42 0 1 0 -84 0Z"/></clipPath>
+<g clip-path="url(#c1)">
+<rect x="0" y="0" width="50" height="50" class="thin"/>
+<rect x="0" y="50" width="50" height="50" class="thin"/>
+<rect x="0" y="100" width="50" height="50" class="thin"/>
+<rect x="0" y="150" width="50" height="50" class="thin"/>
+<rect x="0" y="200" width="50" height="50" class="thin"/>
+<rect x="50" y="0" width="50" height="50" class="thin"/>
+<rect x="50" y="50" width="25.0" height="25.0" class="thin"/>
+<rect x="50" y="75.0" width="25.0" height="25.0" class="thin"/>
+<rect x="75.0" y="50" width="25.0" height="25.0" class="thin"/>
+<rect x="75.0" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="62.5" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="62.5" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="62.5" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="62.5" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="150" width="25.0" height="25.0" class="thin"/>
+<rect x="50" y="175.0" width="25.0" height="25.0" class="thin"/>
+<rect x="75.0" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="175.0" width="25.0" height="25.0" class="thin"/>
+<rect x="50" y="200" width="50" height="50" class="thin"/>
+<rect x="100" y="0" width="50" height="50" class="thin"/>
+<rect x="100" y="50" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="62.5" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="50" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="62.5" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="50" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="62.5" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="50" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="62.5" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="100" width="25.0" height="25.0" class="thin"/>
+<rect x="100" y="125.0" width="25.0" height="25.0" class="thin"/>
+<rect x="125.0" y="100" width="25.0" height="25.0" class="thin"/>
+<rect x="125.0" y="125.0" width="25.0" height="25.0" class="thin"/>
+<rect x="100" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="175.0" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="187.5" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="175.0" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="187.5" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="175.0" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="187.5" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="175.0" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="187.5" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="200" width="50" height="50" class="thin"/>
+<rect x="150" y="0" width="50" height="50" class="thin"/>
+<rect x="150" y="50" width="25.0" height="25.0" class="thin"/>
+<rect x="150" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="50" width="25.0" height="25.0" class="thin"/>
+<rect x="175.0" y="75.0" width="25.0" height="25.0" class="thin"/>
+<rect x="150" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="187.5" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="187.5" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="187.5" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="187.5" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="175.0" width="25.0" height="25.0" class="thin"/>
+<rect x="175.0" y="150" width="25.0" height="25.0" class="thin"/>
+<rect x="175.0" y="175.0" width="25.0" height="25.0" class="thin"/>
+<rect x="150" y="200" width="50" height="50" class="thin"/>
+<rect x="200" y="0" width="50" height="50" class="thin"/>
+<rect x="200" y="50" width="50" height="50" class="thin"/>
+<rect x="200" y="100" width="50" height="50" class="thin"/>
+<rect x="200" y="150" width="50" height="50" class="thin"/>
+<rect x="200" y="200" width="50" height="50" class="thin"/>
+</g>
+<circle cx="125" cy="125" r="42" class="body"/>
+</g>
+<text x="295" y="312" text-anchor="start" class="s">move boundary points onto the surface</text>
+<line x1="549" y1="169.0" x2="566" y2="169.0" class="ln" marker-end="url(#ar)"/>
+<text x="570" y="24" text-anchor="start" class="b">3  Add layers</text>
+<g transform="translate(570 44)">
+<rect width="250" height="250" class="thin"/>
+<clipPath id="c2"><path clip-rule="evenodd" d="M0 0H250V250H0Z M67.04 125a57.96 57.96 0 1 0 115.92 0a57.96 57.96 0 1 0 -115.92 0Z"/></clipPath>
+<g clip-path="url(#c2)">
+<rect x="0" y="0" width="50" height="50" class="thin"/>
+<rect x="0" y="50" width="50" height="50" class="thin"/>
+<rect x="0" y="100" width="50" height="50" class="thin"/>
+<rect x="0" y="150" width="50" height="50" class="thin"/>
+<rect x="0" y="200" width="50" height="50" class="thin"/>
+<rect x="50" y="0" width="50" height="50" class="thin"/>
+<rect x="50" y="50" width="25.0" height="25.0" class="thin"/>
+<rect x="50" y="75.0" width="25.0" height="25.0" class="thin"/>
+<rect x="75.0" y="50" width="25.0" height="25.0" class="thin"/>
+<rect x="75.0" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="62.5" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="62.5" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="62.5" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="62.5" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="50" y="150" width="25.0" height="25.0" class="thin"/>
+<rect x="50" y="175.0" width="25.0" height="25.0" class="thin"/>
+<rect x="75.0" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="87.5" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="75.0" y="175.0" width="25.0" height="25.0" class="thin"/>
+<rect x="50" y="200" width="50" height="50" class="thin"/>
+<rect x="100" y="0" width="50" height="50" class="thin"/>
+<rect x="100" y="50" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="62.5" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="50" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="62.5" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="50" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="62.5" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="50" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="62.5" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="100" width="25.0" height="25.0" class="thin"/>
+<rect x="100" y="125.0" width="25.0" height="25.0" class="thin"/>
+<rect x="125.0" y="100" width="25.0" height="25.0" class="thin"/>
+<rect x="125.0" y="125.0" width="25.0" height="25.0" class="thin"/>
+<rect x="100" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="175.0" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="187.5" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="175.0" width="12.5" height="12.5" class="thin"/>
+<rect x="112.5" y="187.5" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="175.0" width="12.5" height="12.5" class="thin"/>
+<rect x="125.0" y="187.5" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="175.0" width="12.5" height="12.5" class="thin"/>
+<rect x="137.5" y="187.5" width="12.5" height="12.5" class="thin"/>
+<rect x="100" y="200" width="50" height="50" class="thin"/>
+<rect x="150" y="0" width="50" height="50" class="thin"/>
+<rect x="150" y="50" width="25.0" height="25.0" class="thin"/>
+<rect x="150" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="75.0" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="87.5" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="50" width="25.0" height="25.0" class="thin"/>
+<rect x="175.0" y="75.0" width="25.0" height="25.0" class="thin"/>
+<rect x="150" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="187.5" y="100" width="12.5" height="12.5" class="thin"/>
+<rect x="187.5" y="112.5" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="175.0" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="187.5" y="125.0" width="12.5" height="12.5" class="thin"/>
+<rect x="187.5" y="137.5" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="150" width="12.5" height="12.5" class="thin"/>
+<rect x="162.5" y="162.5" width="12.5" height="12.5" class="thin"/>
+<rect x="150" y="175.0" width="25.0" height="25.0" class="thin"/>
+<rect x="175.0" y="150" width="25.0" height="25.0" class="thin"/>
+<rect x="175.0" y="175.0" width="25.0" height="25.0" class="thin"/>
+<rect x="150" y="200" width="50" height="50" class="thin"/>
+<rect x="200" y="0" width="50" height="50" class="thin"/>
+<rect x="200" y="50" width="50" height="50" class="thin"/>
+<rect x="200" y="100" width="50" height="50" class="thin"/>
+<rect x="200" y="150" width="50" height="50" class="thin"/>
+<rect x="200" y="200" width="50" height="50" class="thin"/>
+</g>
+<circle cx="125" cy="125" r="42" class="body"/>
+<circle cx="125" cy="125" r="46.00" class="thin"/>
+<circle cx="125" cy="125" r="51.20" class="thin"/>
+<circle cx="125" cy="125" r="57.96" class="thin"/>
+<line x1="167.0" y1="125.0" x2="183.0" y2="125.0" class="thin"/>
+<line x1="166.5" y1="131.6" x2="182.2" y2="134.1" class="thin"/>
+<line x1="164.9" y1="138.0" x2="180.1" y2="142.9" class="thin"/>
+<line x1="162.4" y1="144.1" x2="176.6" y2="151.3" class="thin"/>
+<line x1="159.0" y1="149.7" x2="171.9" y2="159.1" class="thin"/>
+<line x1="154.7" y1="154.7" x2="166.0" y2="166.0" class="thin"/>
+<line x1="149.7" y1="159.0" x2="159.1" y2="171.9" class="thin"/>
+<line x1="144.1" y1="162.4" x2="151.3" y2="176.6" class="thin"/>
+<line x1="138.0" y1="164.9" x2="142.9" y2="180.1" class="thin"/>
+<line x1="131.6" y1="166.5" x2="134.1" y2="182.2" class="thin"/>
+<line x1="125.0" y1="167.0" x2="125.0" y2="183.0" class="thin"/>
+<line x1="118.4" y1="166.5" x2="115.9" y2="182.2" class="thin"/>
+<line x1="112.0" y1="164.9" x2="107.1" y2="180.1" class="thin"/>
+<line x1="105.9" y1="162.4" x2="98.7" y2="176.6" class="thin"/>
+<line x1="100.3" y1="159.0" x2="90.9" y2="171.9" class="thin"/>
+<line x1="95.3" y1="154.7" x2="84.0" y2="166.0" class="thin"/>
+<line x1="91.0" y1="149.7" x2="78.1" y2="159.1" class="thin"/>
+<line x1="87.6" y1="144.1" x2="73.4" y2="151.3" class="thin"/>
+<line x1="85.1" y1="138.0" x2="69.9" y2="142.9" class="thin"/>
+<line x1="83.5" y1="131.6" x2="67.8" y2="134.1" class="thin"/>
+<line x1="83.0" y1="125.0" x2="67.0" y2="125.0" class="thin"/>
+<line x1="83.5" y1="118.4" x2="67.8" y2="115.9" class="thin"/>
+<line x1="85.1" y1="112.0" x2="69.9" y2="107.1" class="thin"/>
+<line x1="87.6" y1="105.9" x2="73.4" y2="98.7" class="thin"/>
+<line x1="91.0" y1="100.3" x2="78.1" y2="90.9" class="thin"/>
+<line x1="95.3" y1="95.3" x2="84.0" y2="84.0" class="thin"/>
+<line x1="100.3" y1="91.0" x2="90.9" y2="78.1" class="thin"/>
+<line x1="105.9" y1="87.6" x2="98.7" y2="73.4" class="thin"/>
+<line x1="112.0" y1="85.1" x2="107.1" y2="69.9" class="thin"/>
+<line x1="118.4" y1="83.5" x2="115.9" y2="67.8" class="thin"/>
+<line x1="125.0" y1="83.0" x2="125.0" y2="67.0" class="thin"/>
+<line x1="131.6" y1="83.5" x2="134.1" y2="67.8" class="thin"/>
+<line x1="138.0" y1="85.1" x2="142.9" y2="69.9" class="thin"/>
+<line x1="144.1" y1="87.6" x2="151.3" y2="73.4" class="thin"/>
+<line x1="149.7" y1="91.0" x2="159.1" y2="78.1" class="thin"/>
+<line x1="154.7" y1="95.3" x2="166.0" y2="84.0" class="thin"/>
+<line x1="159.0" y1="100.3" x2="171.9" y2="90.9" class="thin"/>
+<line x1="162.4" y1="105.9" x2="176.6" y2="98.7" class="thin"/>
+<line x1="164.9" y1="112.0" x2="180.1" y2="107.1" class="thin"/>
+<line x1="166.5" y1="118.4" x2="182.2" y2="115.9" class="thin"/>
+</g>
+<text x="570" y="312" text-anchor="start" class="s">extrude prism layers from the wall</text>
+</svg>

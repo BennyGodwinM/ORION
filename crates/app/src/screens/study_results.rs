@@ -5,6 +5,7 @@
 //! text: loading, empty (no study yet), error, and populated.
 
 use crate::study_results::{results_csv, series, StudyResults};
+use crate::widgets::group::GroupExt;
 use egui::Ui;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -16,7 +17,7 @@ pub const LOADING_TEXT: &str = "Reading the study's results…";
 pub const REFRESH_LABEL: &str = "Refresh";
 pub const EXPORT_LABEL: &str = "Export results (CSV)…";
 /// NUM-12: loads a measured-data CSV to compare with the plotted results.
-pub const MEASURED_LABEL: &str = "Load measured data (CSV)…";
+pub const MEASURED_LABEL: &str = "Load measured data…";
 /// NUM-12: takes the measured data off the plot.
 pub const MEASURED_REMOVE_LABEL: &str = "Remove measured data";
 /// NUM-12: the difference table's heading.
@@ -24,7 +25,7 @@ pub const DIFFERENCE_HEADING: &str = "Difference from measured data";
 /// NUM-12: saves the difference table.
 pub const DIFFERENCE_EXPORT_LABEL: &str = "Export differences (CSV)…";
 /// INT-13: merges this study's table with another study's exported table into a new file.
-pub const MERGE_LABEL: &str = "Merge with another study (CSV)…";
+pub const MERGE_LABEL: &str = "Merge another study…";
 /// PHY-34: what an out-of-date case's row says after its folder name.
 pub const OUT_OF_DATE: &str = "out of date";
 
@@ -95,12 +96,14 @@ pub struct StudyResultsView {
     pub y: String,
     /// Set when Export results is pressed; the app asks where to save.
     pub export_request: bool,
-    /// INT-13: Merge with another study (CSV)… was pressed (the GUI asks for the files).
+    /// INT-13: Merge another study… was pressed (the GUI asks for the files).
     pub merge_request: bool,
     pub export_note: Option<Result<String, String>>,
+    /// MIL-03 / MIL-07: the identity and marking every export carries; set before an export.
+    pub stamp: crate::export_stamp::ExportStamp,
     /// NUM-12: the measured data on the plot, or why the chosen file could not be read.
     pub measured: Option<Result<crate::measured_data::MeasuredTable, String>>,
-    /// NUM-12: Load measured data (CSV)… was pressed (the GUI asks for the file).
+    /// NUM-12: Load measured data… was pressed (the GUI asks for the file).
     pub measured_request: bool,
     /// NUM-12: Export differences (CSV)… was pressed (the GUI asks where to save).
     pub differences_export_request: bool,
@@ -316,7 +319,10 @@ impl StudyResultsView {
                     _ => None,
                 };
                 let csv = crate::study_results::results_csv_with(r, compare.as_ref());
-                match project_store::atomic_write::atomic_write(path, csv.as_bytes()) {
+                match project_store::atomic_write::atomic_write(
+                    path,
+                    self.stamp.csv(&csv).as_bytes(),
+                ) {
                     Ok(()) => Ok(format!(
                         "Exported {} to {name}.",
                         crate::screens::study_matrix::cases_text(r.cases.len())
@@ -430,7 +436,10 @@ impl StudyResultsView {
                     &self.y,
                     parts.as_ref(),
                 ));
-                match project_store::atomic_write::atomic_write(path, csv.as_bytes()) {
+                match project_store::atomic_write::atomic_write(
+                    path,
+                    self.stamp.csv(&csv).as_bytes(),
+                ) {
                     Ok(()) => Ok(format!("Exported {} differences to {name}.", rows.len())),
                     Err(e) => Err(format!(
                         "Could not write {name} ({e}). Choose a folder you can write to, then \
@@ -498,7 +507,7 @@ impl StudyResultsView {
         );
         let csv = study_merge::table_csv(&merged.table);
         self.export_note = Some(
-            match project_store::atomic_write::atomic_write(out, csv.as_bytes()) {
+            match project_store::atomic_write::atomic_write(out, self.stamp.csv(&csv).as_bytes()) {
                 Ok(()) => Ok(study_merge::outcome_text(&merged, &name(out))),
                 Err(e) => Err(format!(
                     "Could not write {} ({e}). Choose a folder you can write to, then merge \
@@ -511,14 +520,13 @@ impl StudyResultsView {
 
     /// Draws the section; `dir` is the study folder (a press of Refresh reads it again).
     pub fn render(&mut self, ui: &mut Ui, dir: &Path) {
-        let header = egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
-            .id_source("study_results_section")
-            .default_open(true);
+        let header =
+            egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading()).default_open(true);
         if let Some(header) =
             self.options
                 .collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
         {
-            header.show(ui, |ui| self.render_body(ui, dir));
+            header.show_remembered(ui, "study_results/results", |ui| self.render_body(ui, dir));
         }
     }
 
@@ -668,9 +676,8 @@ impl StudyResultsView {
             }
         });
         egui::CollapsingHeader::new(DIFFERENCE_HEADING)
-            .id_source("study_results_differences")
             .default_open(true)
-            .show(ui, |ui| {
+            .show_remembered(ui, "study_results/differences", |ui| {
                 if ui
                     .button(DIFFERENCE_EXPORT_LABEL)
                     .on_hover_text("Save the differences between cases as a CSV file")
@@ -741,9 +748,10 @@ impl StudyResultsView {
     /// NUM-09: how each case's numerical uncertainty of the plotted coefficient was combined from
     /// its mesh, iteration and time-step parts (a part with no estimate is named as such).
     fn render_numerical_uncertainty(ui: &mut Ui, r: &StudyResults, coefficient: &str) {
-        egui::CollapsingHeader::new(NUMERICAL_UNCERTAINTY_HEADING)
-            .id_source("study_results_num09")
-            .show(ui, |ui| {
+        egui::CollapsingHeader::new(NUMERICAL_UNCERTAINTY_HEADING).show_remembered(
+            ui,
+            "study_results/numerical_uncertainty",
+            |ui| {
                 ui.label(format!(
                     "Numerical uncertainty of {coefficient}: u_num is the root sum of squares of a \
                      mesh part, an iteration part and a time-step part. The mesh part is the \
@@ -766,7 +774,8 @@ impl StudyResultsView {
                     };
                     ui.label(format!("{}: {text}", case.folder));
                 }
-            });
+            },
+        );
     }
 
     fn render_populated(&mut self, ui: &mut Ui, r: &StudyResults, error: egui::Color32) {
@@ -983,7 +992,10 @@ impl StudyResultsView {
             _ => None,
         };
         self.export_note = Some(match self.derivatives.export_text(references) {
-            Some(text) => match project_store::atomic_write::atomic_write(path, text.as_bytes()) {
+            Some(text) => match project_store::atomic_write::atomic_write(
+                path,
+                self.stamp.csv(&text).as_bytes(),
+            ) {
                 Ok(()) => Ok(format!("Exported the derivatives to {name}.")),
                 Err(e) => Err(format!(
                     "Could not write {name} ({e}). Choose a folder you can write to, then \
@@ -1180,6 +1192,91 @@ mod tests {
             );
             assert!(csv.contains("# source: tunnel"), "{csv}");
         }
+    }
+
+    /// MIL-03 / MIL-07: a study's exported tables (results, differences, merge) carry the
+    /// identity (the inputs hash covers every case) and the project's marking; the merge still
+    /// reads a stamped table, and one changed character in a case's input changes the hash.
+    #[test]
+    fn test_mil_03_mil_07_study_exports_carry_identity_and_marking() {
+        use project_store::marking::{Distribution, HandlingMarking};
+        let tmp = crate::study_results::TestDir::new();
+        let dir = tmp.path().join("p.study");
+        for (n, alpha) in [("case-001", 2), ("case-002", 4)] {
+            let case = dir.join(n);
+            std::fs::create_dir_all(case.join("postProcessing/fc/0")).unwrap();
+            std::fs::create_dir_all(case.join("system")).unwrap();
+            std::fs::write(case.join("system/controlDict"), "endTime 10;\n").unwrap();
+            std::fs::write(
+                case.join(crate::study_run::CASE_RECORD),
+                format!(r#"{{"label":"alpha = {alpha}","parameters":{{"alpha":{alpha}.0}}}}"#),
+            )
+            .unwrap();
+            std::fs::write(
+                case.join("postProcessing/fc/0/forceCoeffs.dat"),
+                "# Time Cm Cd Cl\n5 0.01 0.02 0.3\n",
+            )
+            .unwrap();
+        }
+        let mut view = StudyResultsView::default();
+        view.refresh(&dir, None);
+        while view.state == ResultsState::Loading {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            view.poll();
+        }
+        let folders: Vec<String> = ["case-001", "case-002"].map(String::from).to_vec();
+        let dir_ref = dir.as_path();
+        let stamp = {
+            let dir = dir_ref;
+            let identity = post_processing::provenance::ConfigIdentity {
+                orion_version: "0.1.0".into(),
+                build_id: "abc123".into(),
+                openfoam: Some("OpenFOAM v2406".into()),
+                wsl_distribution: Some("Ubuntu".into()),
+                inputs_sha256: crate::export_stamp::study_inputs_sha256(dir, &folders),
+            };
+            let marking = HandlingMarking {
+                distribution: Some(Distribution::D),
+                reason: "Administrative use".into(),
+                date: "2026-12-22".into(),
+                office: "AFLCMC/XYZ".into(),
+                export_control: true,
+                ..Default::default()
+            };
+            crate::export_stamp::ExportStamp::new(Some(identity), marking)
+        };
+        view.stamp = stamp;
+        let out = tmp.path().join("results.csv");
+        view.export_csv_to(&out);
+        let csv = std::fs::read_to_string(&out).unwrap();
+        let hash = crate::export_stamp::study_inputs_sha256(&dir, &folders).unwrap();
+        for needle in [
+            "v0.1.0",
+            "abc123",
+            "OpenFOAM v2406",
+            "Ubuntu",
+            hash.as_str(),
+        ] {
+            assert!(csv.contains(needle), "{needle} missing:\n{csv}");
+        }
+        assert!(csv.starts_with("# DISTRIBUTION STATEMENT D."), "{csv}");
+        // The stamped table is still an ORION study table: merging it works.
+        let merged = tmp.path().join("merged.csv");
+        view.merge_csv_to("this", &out, &merged);
+        assert!(
+            matches!(&view.export_note, Some(Ok(_))),
+            "{:?}",
+            view.export_note
+        );
+        assert!(std::fs::read_to_string(&merged)
+            .unwrap()
+            .contains("DISTRIBUTION STATEMENT D"));
+        // One character in one case's input changes the hash.
+        std::fs::write(dir.join("case-002/system/controlDict"), "endTime 11;\n").unwrap();
+        assert_ne!(
+            hash,
+            crate::export_stamp::study_inputs_sha256(&dir, &folders).unwrap()
+        );
     }
 
     /// MIL-12: with measured data loaded, the table export has a `<coefficient> comparison

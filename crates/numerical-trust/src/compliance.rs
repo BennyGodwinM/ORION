@@ -88,9 +88,9 @@ mod tests {
     fn test_faa_01_lines_name_the_claim_and_an_empty_link_shows_none() {
         let lines = link().lines();
         assert_eq!(lines[0], "Compliance claim:");
-        assert!(lines.contains(&"- Regulation: 14 CFR 25.301(b)".to_string()));
-        assert!(lines.contains(&"- Means of compliance: analysis".to_string()));
-        assert!(lines.contains(&"- Plan item: CP-4.2 Wing loads".to_string()));
+        assert!(lines.iter().any(|i| i == "- Regulation: 14 CFR 25.301(b)"));
+        assert!(lines.iter().any(|i| i == "- Means of compliance: analysis"));
+        assert!(lines.iter().any(|i| i == "- Plan item: CP-4.2 Wing loads"));
         assert!(ComplianceLink::default().lines().is_empty());
         assert!(link().problem().is_none());
     }

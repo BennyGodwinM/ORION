@@ -1,0 +1,7 @@
+# Written by ORION v0.1.0 (build 093d824ebbd6). Paste into the AVIDES project file (or merge this table)
+# to size with this CFD polar. Full polar: polar.json / polar.csv next to this file.
+[aero_cfd]
+cd0 = 0.012614
+k1 = 0.037235
+cl_alpha_per_deg = 0.095883
+source = "ORION v0.1.0 CFD polar, 5 cases, alpha 0.00 to 8.00 deg, 2026-12-22T05:02:40Z"

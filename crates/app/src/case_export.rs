@@ -521,7 +521,7 @@ mod tests {
             ".orion-run.lock",
         ] {
             assert!(!dest.join(gone).exists(), "{gone}");
-            assert!(report.left_out.contains(&gone.to_string()), "{gone}");
+            assert!(report.left_out.iter().any(|i| i == gone), "{gone}");
         }
         assert_eq!(report.files_copied, 6);
         // The include that named this case's own folder now uses $FOAM_CASE.

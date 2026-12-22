@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block main %}
+<article class="article">
+  <header class="article-head">
+    <p class="eyebrow">{% if page.part %}<span>Part {{ page.part.number }}</span><span class="sep" aria-hidden="true">/</span>{% endif %}{% if page.chapter.label %}<span>{{ page.chapter.label }}</span>{% elif page.chapter.kind == 'front' %}<span>Front matter</span>{% else %}<span>{{ page.chapter.kind|capitalize }}</span>{% endif %}{% if page.chapter.status %}<span class="status-tag" data-status="{{ page.chapter.status }}">{{ page.chapter.status }}</span>{% endif %}</p>
+    <h1 id="{{ page.chapter.slug }}">{{ page.chapter.title_html|safe }}</h1>
+    {% if page.chapter.summary %}<p class="lede">{{ page.chapter.summary }}</p>{% endif %}
+  </header>
+
+  {% if page.toc|length > 1 %}
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul>{% for t in page.toc %}<li class="toc-l{{ t.level }}"><a href="#{{ t.id }}">{{ t.text }}</a></li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+
+  <div class="prose">
+{{ page.html|safe }}
+  </div>
+
+  <footer class="article-foot">
+    {% if page.edit_url %}<p class="edit-link"><a href="{{ page.edit_url }}">Edit this page on GitHub</a></p>{% endif %}
+    <nav class="pager" aria-label="Previous and next page">
+      {% if page.prev %}<a class="pager-prev" rel="prev" href="{{ page.prev.page }}"><span class="pager-dir">Previous</span><span class="pager-title">{% if page.prev.label %}{{ page.prev.label }}: {% endif %}{{ page.prev.title_html|safe }}</span></a>{% else %}<span></span>{% endif %}
+      {% if page.next %}<a class="pager-next" rel="next" href="{{ page.next.page }}"><span class="pager-dir">Next</span><span class="pager-title">{% if page.next.label %}{{ page.next.label }}: {% endif %}{{ page.next.title_html|safe }}</span></a>{% endif %}
+    </nav>
+  </footer>
+</article>
+{% endblock %}
+
+{% block rail %}
+<aside class="rail" aria-label="On this page">
+  {% if page.toc %}
+  <nav class="toc" aria-label="On this page">
+    <h2 class="toc-title">On this page</h2>
+    <ul>{% for t in page.toc %}<li class="toc-l{{ t.level }}"><a href="#{{ t.id }}">{{ t.text }}</a></li>{% endfor %}</ul>
+  </nav>
+  {% endif %}
+</aside>
+{% endblock %}
