@@ -538,7 +538,7 @@
 <h2 data-number="16.9" id="s04-run-monitoring-the-plots"><span class="header-section-number">16.9</span> The plots<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-the-plots">#</a></h2>
 <p>The <strong>Residual</strong> plot shows the residual of each solved field against iteration, with one line per field; for a transient run it takes one sample per time step. <strong>Residual shown</strong> switches between the initial residual (before each solve) and the final one (after it). The checkboxes under <strong>Show residuals</strong> hide or show a field’s line at once. The plots are interactive: drag to pan, scroll to zoom, hover a line to read the exact stored value, and <strong>Reset view</strong> (or a double click) fits the plot to all values again. They update as new samples arrive, from files read without disturbing the solver that is still writing them.</p>
 <p>The plots export from the buttons under each: <strong>Export residuals (CSV)…</strong> and <strong>Export residual plot…</strong>, and the same for force coefficients, continuity errors and field minimum and maximum.</p>
-<p>Further plots appear when the solver wrote the data: <strong>Continuity errors</strong> and <strong>Time step continuity error</strong>, <strong>Field minimum and maximum</strong> (switched on by the function object in Case Setup), <strong>Probes</strong> and <strong>Surface averages</strong>.</p>
+<p>Further plots appear when the solver wrote the data: <strong>Continuity errors</strong> (the axis reads “Continuity error”), <strong>Field minimum and maximum</strong> (switched on by the function object in Case Setup), <strong>Probes</strong> and <strong>Surface averages</strong>.</p>
 <p><strong>Probes.</strong> Under <strong>Probes</strong>, <strong>Add probe at x y z (metres)</strong> adds a probe during a run; probes can be removed again. The probed values are plotted per probe.</p>
 <p><strong>Monitoring layouts.</strong> Type a <strong>Layout name</strong> and click <strong>Save layout</strong> to keep the current arrangement of plots (which are shown, residual kind). Saving over an existing name asks <strong>Replace layout</strong> or <strong>Keep existing layout</strong>. <strong>Delete layout</strong> asks before deleting (<strong>Keep layout</strong> is the safe choice).</p>
 <p><strong>Live field view.</strong> The folded <strong>Live field view</strong> shows the fields of the latest time directory, following the solver while it runs and showing the final time after it ends. Large cases use a low-quality live view to stay responsive.</p>
@@ -767,7 +767,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>0be36ebc7</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>6094ea8f5</code></p>
   </div>
 </footer>
 

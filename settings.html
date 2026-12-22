@@ -215,7 +215,7 @@
 
   <div class="prose">
 
-<p>Settings are modal pages. Open the first with <strong>File &gt; Settings…</strong> (or the <strong>Open Settings</strong> action on a banner); it opens on <strong>Settings &gt; OpenFOAM</strong>. Each page links to the others with buttons, and the command palette opens any of them by name:</p>
+<p>Settings are modal pages. Open the first with <strong>File &gt; Settings…</strong> (or the <strong>Open Settings</strong> action on a banner); it opens on <strong>Settings &gt; OpenFOAM</strong>. A tab strip under each page’s heading (OpenFOAM, General, Shortcuts, All settings, Theme) switches to the others, marking the page you are on, and the command palette opens any of them by name:</p>
 <div class="table-wrap"><table data-num="20.1" id="tbl:settings-pages">
 <caption><span class="caption-label">TBL 20.1</span> Settings pages.</caption>
 
@@ -234,22 +234,22 @@
 </tr>
 <tr class="even">
 <td><strong>Settings &gt; General</strong></td>
-<td><strong>General settings…</strong>, or <strong>General Settings…</strong> in the palette</td>
+<td>The <strong>General</strong> tab, or <strong>General Settings…</strong> in the palette</td>
 <td>Theme, default unit, autosave interval, notification sound.</td>
 </tr>
 <tr class="odd">
 <td><strong>Settings &gt; Shortcuts</strong></td>
-<td><strong>Keyboard shortcuts…</strong></td>
+<td>The <strong>Shortcuts</strong> tab</td>
 <td>Every keyboard shortcut, rebindable (<a class="xref xref-sec" href="settings.html#sec:settings-shortcuts">Section 20.4</a>).</td>
 </tr>
 <tr class="even">
 <td><strong>Settings &gt; All settings</strong></td>
-<td><strong>All settings…</strong></td>
+<td>The <strong>All settings</strong> tab</td>
 <td>Every application setting in one searchable list (<a class="xref xref-sec" href="settings.html#sec:settings-all">Section 20.3</a>).</td>
 </tr>
 <tr class="odd">
 <td><strong>Settings &gt; Theme</strong></td>
-<td><strong>Theme file…</strong></td>
+<td>The <strong>Theme</strong> tab</td>
 <td>The colours of the interface (<a class="xref xref-sec" href="settings.html#sec:settings-theme">Section 20.5</a>).</td>
 </tr>
 </tbody>
@@ -398,7 +398,7 @@
 </table></div>
 <h3 data-number="20.2.1" id="settings-procedure-change-the-theme"><span class="header-section-number">20.2.1</span> Procedure: change the theme<a aria-label="Link to this section" class="headerlink" href="#settings-procedure-change-the-theme">#</a></h3>
 <ol type="1">
-<li>Open <strong>File &gt; Settings…</strong>, then <strong>General settings…</strong>.</li>
+<li>Open <strong>File &gt; Settings…</strong>, then the <strong>General</strong> tab.</li>
 <li>Under <strong>Theme</strong>, choose Dark, Light or Follow system.</li>
 <li>Click <strong>Save</strong>.</li>
 </ol>
@@ -443,7 +443,7 @@
 <h2 data-number="20.3" id="sec:settings-all"><span class="header-section-number">20.3</span> Settings &gt; All settings<a aria-label="Link to this section" class="headerlink" href="#sec:settings-all">#</a></h2>
 <p>This page lists all 20 application settings, grouped as <strong>General</strong>, <strong>Run &amp; Monitor</strong> and <strong>Post-Processing</strong>, with the same values as the other pages. Use it to reach a setting by name.</p>
 <ol type="1">
-<li>Open <strong>All settings…</strong> from <strong>Settings &gt; General</strong>, or run <strong>All Settings…</strong> from the command palette.</li>
+<li>Open the <strong>All settings</strong> tab of any Settings page, or run <strong>All Settings…</strong> from the command palette.</li>
 <li>Type part of a name or a group in <strong>Search settings</strong>. With no match the page says <code>No setting matches that search. Clear the search box to see all.</code></li>
 <li>Edit the value. Each row shows <code>Accepts: …</code> under the field, and a <strong>Reset</strong> button that returns that one setting to its default.</li>
 <li>Click <strong>Save</strong>.</li>
@@ -592,7 +592,7 @@ Wall-time limit (minutes) = 720</code></pre></div>
 <h2 data-number="20.4" id="sec:settings-shortcuts"><span class="header-section-number">20.4</span> Settings &gt; Shortcuts<a aria-label="Link to this section" class="headerlink" href="#sec:settings-shortcuts">#</a></h2>
 <p>This page lists every command with its shortcut so you can change it. Chapter 28 has the default keys.</p>
 <ol type="1">
-<li>Open <strong>Keyboard shortcuts…</strong> from <strong>Settings &gt; General</strong>.</li>
+<li>Open the <strong>Shortcuts</strong> tab of any Settings page.</li>
 <li>Type part of a command name in <strong>Search commands</strong> to narrow the list.</li>
 <li>Click the shortcut field of a command and type the new shortcut, for example <code>Ctrl+Shift+K</code> or <code>F7</code>. Type <code>none</code> to remove a shortcut.</li>
 <li>Click <strong>Save</strong>.</li>
@@ -603,7 +603,7 @@ Wall-time limit (minutes) = 720</code></pre></div>
 <h2 data-number="20.5" id="sec:settings-theme"><span class="header-section-number">20.5</span> Settings &gt; Theme<a aria-label="Link to this section" class="headerlink" href="#sec:settings-theme">#</a></h2>
 <p>This page edits the interface colours as text. Every colour is one line of <code>theme.txt</code>, in the form <code>token = #RRGGBB</code>, for example <code>dark.paper = #0C0E12</code> or <code>light.accent = #1F5FBF</code>. Tokens exist for the dark and light themes (<code>dark.…</code>, <code>light.…</code>), for the six series colours of failed metrics (<code>failed_metric.1</code> to <code>failed_metric.6</code>) and for each colour map (<code>map.&lt;name&gt;.&lt;n&gt;</code>). Lines that start with <code>#</code> are comments, and a token you leave out keeps its built-in colour. The page lists every token name under <strong>Token names</strong>.</p>
 <ol type="1">
-<li>Open <strong>Theme file…</strong> from <strong>Settings &gt; General</strong>.</li>
+<li>Open the <strong>Theme</strong> tab of any Settings page.</li>
 <li>Edit the text in <strong>Theme file text</strong>.</li>
 <li>Click <strong>Apply</strong>.</li>
 </ol>
@@ -729,7 +729,7 @@ Settings that belong to one screen sit on that screen, not on the pages above. E
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>0be36ebc7</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>6094ea8f5</code></p>
   </div>
 </footer>
 
