@@ -46,6 +46,10 @@ pub const STOP_BUTTON: &str = "Stop";
 pub const KILL_NOW_BUTTON: &str = "Stop now";
 /// TOR-04-J9U9MFT: the button a stopped run offers to continue from its last time directory.
 pub const RESUME_BUTTON: &str = "Resume";
+/// RUN-07: freezes a running solver without losing its state.
+pub const PAUSE_BUTTON: &str = "Pause";
+/// RUN-07: lets a paused run go on (not the Resume of a stopped run, `RESUME_BUTTON`).
+pub const CONTINUE_BUTTON: &str = "Continue";
 
 /// RUN-09: the title of the confirmation shown before a restart clears later results.
 pub const CLEAR_RESULTS_DIALOG_TITLE: &str = "Clear later results?";
@@ -335,6 +339,8 @@ pub struct PopulatedAction {
     pub stop_clicked: bool,
     /// Issue #101 review: "Stop now" while the run is stopping.
     pub kill_now_clicked: bool,
+    /// RUN-07: Pause (while running) or Continue (while paused).
+    pub pause_toggle_clicked: bool,
     /// TOR-04-J9U9MFT: Resume (after Stop) or Run (after a finished run) — start the solver
     /// again from the case's latest time directory.
     pub run_clicked: bool,
@@ -2341,6 +2347,35 @@ impl RunMonitoring {
         }
     }
 
+    /// RUN-07: whether the run is paused (frozen, not stopped).
+    pub fn is_paused(&self) -> bool {
+        self.session.as_ref().is_some_and(|s| s.is_paused())
+    }
+
+    /// RUN-07: Pause a running solver, or Continue a paused one. A signal that could not be sent
+    /// shows its reason and the next action in the run message; the run is left as it was.
+    pub fn toggle_pause(&mut self) {
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        if session.status != RunStatus::Running || session.is_stopping() {
+            return;
+        }
+        let result = if session.is_paused() {
+            session.unpause()
+        } else {
+            session.pause()
+        };
+        if let Err(problem) = result {
+            tracing::error!("run could not be paused or continued");
+            self.run_message = Some(ErrorBanner::new(
+                format!("The run state did not change: {problem}"),
+                "Try again, or use Stop.",
+                "Dismiss",
+            ));
+        }
+    }
+
     /// Issue #101 review: whether "Stop now" is on offer (the run is stopping, not yet killed).
     pub fn can_kill_now(&self) -> bool {
         self.session.as_ref().is_some_and(|s| s.can_kill_now())
@@ -2654,6 +2689,11 @@ impl RunMonitoring {
         let iteration = self.samples().last().map(|s| s.iteration);
         match (self.run_status(), iteration) {
             (None, _) => EMPTY_STATE_TEXT.to_string(),
+            // RUN-07: a frozen run says so whatever stage it was in.
+            (Some(RunStatus::Running), Some(i)) if self.is_paused() => {
+                format!("Iteration {i} · Status: Paused")
+            }
+            (Some(RunStatus::Running), None) if self.is_paused() => "Status: Paused".to_string(),
             // Issue #84: a parallel run's decompose and reconstruct stages are named.
             (Some(RunStatus::Running), i) if self.stage_text().is_some() => {
                 let stage = self.stage_text().unwrap_or_default();
@@ -3002,6 +3042,23 @@ impl RunMonitoring {
                         );
                 if stop.clicked() {
                     action.stop_clicked = true;
+                }
+                // RUN-07: Pause freezes the solver where it is; Continue lets it go on.
+                if !self.is_stopping() {
+                    let (label, hint) = if self.is_paused() {
+                        (
+                            CONTINUE_BUTTON,
+                            "Let the paused solver go on from where it stopped",
+                        )
+                    } else {
+                        (
+                            PAUSE_BUTTON,
+                            "Freeze the solver where it is, without stopping it",
+                        )
+                    };
+                    if ui.button(label).on_hover_text(hint).clicked() {
+                        action.pause_toggle_clicked = true;
+                    }
                 }
                 // Issue #101 review / RUN-07: Stop waits for the solver's final write; it can be
                 // cut short with an immediate stop.
@@ -4390,6 +4447,114 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         // The focused control is Stop now: Enter on it asks to kill.
         let (_, action) = frame(&mut screen, vec![key(egui::Key::Enter)]);
         assert!(action.kill_now_clicked, "focus landed on Stop now");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// RUN-07: Pause and Continue are on offer while the run is running; Pause freezes the
+    /// solver (the status line says Paused and the button turns into Continue), Continue lets it
+    /// go on, Stop on a paused run still ends it, and neither is on offer once the run has
+    /// ended. A pause that cannot be sent shows its reason and the next action.
+    #[test]
+    fn test_run_07_pause_and_continue_buttons_follow_the_run() {
+        let mut screen = RunMonitoring {
+            cores: CoreCountField::fixed(1),
+            ..RunMonitoring::default()
+        };
+        let dir = unique_dir("run07-pause");
+        std::fs::create_dir_all(&dir).unwrap();
+        let backend = StubBackend::new().with_delay_polls(1_000_000);
+        let pauses = backend.pauses();
+        screen.begin_run(
+            &dir,
+            dir.join("test.runs.json"),
+            "2026-11-23T09:14:00Z".to_string(),
+            &test_install(),
+            || Box::new(backend),
+        );
+        let drawn = |screen: &mut RunMonitoring| -> Vec<String> {
+            let ctx = egui::Context::default();
+            let mut texts = Vec::new();
+            for _ in 0..2 {
+                let output = ctx.run(egui::RawInput::default(), |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        screen.render_populated_state(ui);
+                    });
+                });
+                texts = output
+                    .shapes
+                    .iter()
+                    .filter_map(|c| match &c.shape {
+                        egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                        _ => None,
+                    })
+                    .collect();
+            }
+            texts
+        };
+        let texts = drawn(&mut screen);
+        assert!(
+            texts.iter().any(|t| t == PAUSE_BUTTON),
+            "Pause while running"
+        );
+        assert!(!texts.iter().any(|t| t == CONTINUE_BUTTON));
+
+        screen.toggle_pause();
+        assert!(screen.is_paused());
+        assert_eq!(screen.status_text(), "Status: Paused");
+        let texts = drawn(&mut screen);
+        assert!(
+            texts.iter().any(|t| t == CONTINUE_BUTTON),
+            "Continue while paused"
+        );
+        assert!(!texts.iter().any(|t| t == PAUSE_BUTTON));
+        assert!(
+            texts.iter().any(|t| t == STOP_BUTTON),
+            "Stop stays on offer"
+        );
+
+        screen.toggle_pause();
+        assert!(!screen.is_paused());
+        assert_eq!(*pauses.lock().unwrap(), vec![true, false]);
+
+        // Stop on a paused run resumes the solver first, then ends it.
+        screen.toggle_pause();
+        screen.stop();
+        assert!(!screen.is_paused());
+        assert_eq!(*pauses.lock().unwrap(), vec![true, false, true, false]);
+        let texts = drawn(&mut screen);
+        assert!(
+            !texts
+                .iter()
+                .any(|t| t == PAUSE_BUTTON || t == CONTINUE_BUTTON),
+            "neither is on offer while stopping"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // A pause that cannot be sent: the run goes on, with the reason and the next action.
+        let mut screen = RunMonitoring {
+            cores: CoreCountField::fixed(1),
+            ..RunMonitoring::default()
+        };
+        let dir = unique_dir("run07-pause-fails");
+        std::fs::create_dir_all(&dir).unwrap();
+        let backend = StubBackend::new()
+            .with_delay_polls(1_000_000)
+            .with_pause_failing("wsl.exe could not run");
+        screen.begin_run(
+            &dir,
+            dir.join("test.runs.json"),
+            "2026-11-23T09:14:00Z".to_string(),
+            &test_install(),
+            || Box::new(backend),
+        );
+        screen.toggle_pause();
+        assert!(!screen.is_paused());
+        let message = screen.run_message.as_ref().expect("a message");
+        assert!(
+            message.problem.contains("could not be paused"),
+            "{}",
+            message.problem
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
