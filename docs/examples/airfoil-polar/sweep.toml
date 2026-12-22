@@ -1,0 +1,18 @@
+project = "NACA 0012 polar.orion.json"
+base_case = "naca0012-base"
+concurrency = 2
+
+[[combinations]]
+alpha_deg = 0.0
+
+[[combinations]]
+alpha_deg = 2.0
+
+[[combinations]]
+alpha_deg = 4.0
+
+[[combinations]]
+alpha_deg = 6.0
+
+[[combinations]]
+alpha_deg = 8.0

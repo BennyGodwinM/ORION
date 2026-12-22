@@ -509,6 +509,7 @@ fn main() {
             radial_cells,
             cells_per_sector,
             radial_grading,
+            plane,
             overwrite,
         }) => {
             logging::init();
@@ -523,6 +524,7 @@ fn main() {
                     cells_per_sector,
                     radial_grading,
                 },
+                plane == "xz",
                 overwrite,
             ));
         }

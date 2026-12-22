@@ -1,0 +1,34 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      omega;
+}
+
+dimensions [0 0 -1 0 0 0 0];
+
+internalField uniform 33.54101966249685;
+
+boundaryField
+{
+    airfoil
+    {
+        type omegaWallFunction;
+        value uniform 33.54101966249685;
+    }
+    farfield
+    {
+        type inletOutlet;
+        inletValue uniform 33.54101966249685;
+        value uniform 33.54101966249685;
+    }
+    front
+    {
+        type empty;
+    }
+    back
+    {
+        type empty;
+    }
+}
