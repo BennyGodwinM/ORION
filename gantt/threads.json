@@ -1,22 +1,17 @@
 [
   {
-    "title": "Validate advanced flow cases (part 3)",
-    "state": "working",
-    "updated": "2026-12-22T12:07:30Z"
-  },
-  {
     "title": "Refresh Gantt, README and contracts",
     "state": "working",
-    "updated": "2026-12-22T12:07:28Z"
+    "updated": "2026-12-22T16:09:24Z"
   },
   {
     "title": "Advance run control (part 7)",
     "state": "working",
-    "updated": "2026-12-22T12:04:42Z"
+    "updated": "2026-12-22T16:04:17Z"
   },
   {
-    "title": "Add rotor cases",
+    "title": "Validate advanced flow cases (part 4)",
     "state": "working",
-    "updated": "2026-12-22T12:02:36Z"
+    "updated": "2026-12-22T16:04:01Z"
   }
 ]

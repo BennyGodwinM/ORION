@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-22T12:07:58Z",
+ "generated": "2026-12-22T16:09:52Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "6094ea8",
+ "develop_sha": "4c10396",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,10 +972,13 @@
  "trace": {
   "rows": 390,
   "status": {
-   "In progress": 46,
-   "Not started": 38,
-   "Passing": 305,
-   "In progress (MSH-17.1 literal limit unreachable, see 7.4)": 1
+   "In progress": 42,
+   "Not started": 33,
+   "Passing": 311,
+   "In progress (MSH-17.1 literal limit unreachable, see 7.4)": 1,
+   "In progress (RUN-15.1 met on a CPU-only machine; no GPU or AmgX build to run a case, see 7.4)": 1,
+   "In progress (CGNS and VTK files read with the same cell count; results to CGNS only on the command line, see 7.4)": 1,
+   "In progress (SU2 mesh, configuration, runner and comparison built; the real SU2 run is not done, see 7.4)": 1
   },
   "families": {
    "ADV": {
@@ -9232,21 +9235,81 @@
    "title": "feat(adv-21,22,24): several rotors, blade pitch parameter, fan curve",
    "url": "https://github.com/BennyGodwinM/ORION/pull/626",
    "created": "2026-12-22T10:54:09Z",
-   "merged": null,
-   "closed": null,
+   "merged": "2026-12-22T15:49:23Z",
+   "closed": "2026-12-22T15:49:24Z",
    "draft": false,
    "base": "develop",
    "head": "claude/project-thread-3lk3ne",
    "author": "BennyGodwinM",
-   "state": "open",
+   "state": "merged",
    "kind": "mvp",
-   "landed": null
+   "landed": "develop"
   },
   {
    "number": 627,
    "title": "Add VTK and CGNS mesh round trips, SU2 case tools and GPU option probe",
    "url": "https://github.com/BennyGodwinM/ORION/pull/627",
    "created": "2026-12-22T12:04:18Z",
+   "merged": "2026-12-22T13:24:37Z",
+   "closed": "2026-12-22T13:24:38Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-42bd52",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 628,
+   "title": "docs: refresh README status (develop 6094ea8)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/628",
+   "created": "2026-12-22T12:08:13Z",
+   "merged": "2026-12-22T12:08:21Z",
+   "closed": "2026-12-22T12:08:21Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/readme-status-1222c",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 629,
+   "title": "Show wall heat flux, Stanton number and the shock in the viewport; add the nozzle plume (ADV-04, ADV-06, ADV-11)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/629",
+   "created": "2026-12-22T12:42:00Z",
+   "merged": "2026-12-22T13:09:01Z",
+   "closed": "2026-12-22T13:09:01Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-saom5e",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 630,
+   "title": "Validate ADV-19 line, ADV-10 ramp inlet, ADV-18 hover rotor, ADV-25 prescribed motion",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/630",
+   "created": "2026-12-22T14:52:53Z",
+   "merged": null,
+   "closed": null,
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-oelk12",
+   "author": "BennyGodwinM",
+   "state": "open",
+   "kind": "mvp",
+   "landed": null
+  },
+  {
+   "number": 631,
+   "title": "INT-11: record real SU2 comparison, SU2 version from banner",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/631",
+   "created": "2026-12-22T15:26:19Z",
    "merged": null,
    "closed": null,
    "draft": false,
@@ -11505,7 +11568,7 @@
   "2026-12-18": 34,
   "2026-12-19": 86,
   "2026-12-21": 85,
-  "2026-12-22": 338
+  "2026-12-22": 358
  },
  "annotations": [
   {
@@ -11551,24 +11614,19 @@
  ],
  "threads": [
   {
-   "title": "Validate advanced flow cases (part 3)",
-   "state": "working",
-   "updated": "2026-12-22T12:07:30Z"
-  },
-  {
    "title": "Refresh Gantt, README and contracts",
    "state": "working",
-   "updated": "2026-12-22T12:07:28Z"
+   "updated": "2026-12-22T16:09:24Z"
   },
   {
    "title": "Advance run control (part 7)",
    "state": "working",
-   "updated": "2026-12-22T12:04:42Z"
+   "updated": "2026-12-22T16:04:17Z"
   },
   {
-   "title": "Add rotor cases",
+   "title": "Validate advanced flow cases (part 4)",
    "state": "working",
-   "updated": "2026-12-22T12:02:36Z"
+   "updated": "2026-12-22T16:04:01Z"
   }
  ]
 }
