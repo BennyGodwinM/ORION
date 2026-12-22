@@ -4734,25 +4734,10 @@ impl OrionApp {
             self.openfoam.open_screen(Some(invoker));
         }
         // S-07 is drawn over whichever tab is open. A changed choice is saved below.
-        let settings_action = self.openfoam.render(ctx);
-        if settings_action.open_general {
-            self.general.open_screen(settings_action.invoker);
-        }
-        // Issue #73: Settings > General, the page beside Settings > OpenFOAM. Each hands
-        // the control that opened the pages to the other, so closing either returns focus to it.
-        let general_action = self.general.render(ctx);
-        if general_action.open_openfoam {
-            self.openfoam.open_screen(general_action.invoker);
-        }
-        if general_action.open_shortcuts {
-            self.open_shortcuts_screen(general_action.invoker);
-        }
-        if general_action.open_all_settings {
-            self.open_all_settings_screen(general_action.invoker);
-        }
-        if general_action.open_theme {
-            self.open_theme_screen(general_action.invoker);
-        }
+        let _settings_action = self.openfoam.render(ctx);
+        // Settings pages: the tab strip on each page asks for another page; this page closes,
+        // the other opens, and the control that opened Settings keeps the focus hand-over.
+        let _general_action = self.general.render(ctx);
         let theme_action = self.theme_screen.render(ctx);
         self.handle_theme_action(theme_action, ctx);
         self.sync_general_into_settings();
@@ -4775,6 +4760,9 @@ impl OrionApp {
             self.shortcuts
                 .show_keymap(&self.keymap, self.keymap_problems.clone());
             self.shortcuts.notice = Some("Shortcuts reloaded from shortcuts.txt.".to_string());
+        }
+        if let Some(page) = crate::widgets::settings_nav::take_request(ctx) {
+            self.switch_settings_page(page);
         }
         // BAS-16: the first-start check's guide, once the startup detection has settled.
         self.setup_guide.update(&self.openfoam.detection);
@@ -5625,6 +5613,8 @@ impl OrionApp {
         // before this, the unit reached the Mesh Workspace only when a run started).
         // Issue #101 review: a mesher that could not be confirmed stopped marks the case; the
         // way back is offered here too (the Run & Monitor tab may not be reachable).
+        // Cards read best at a line length of about a screen, not across a 4K window.
+        ui.set_max_width(ui.available_width().min(1200.0));
         if crate::widgets::unconfirmed_banner::show(ui, &self.mesh.case_dir) {
             self.run_monitoring.acknowledge_process_gone();
         }
@@ -5699,7 +5689,15 @@ impl OrionApp {
                 .pick_topology()
                 .map(|t| std::sync::Arc::as_ptr(&t) as usize);
             self.mesh_statistics.follow(mesh_key);
-            if populated && self.mesh_statistics.render(ui) {
+            let start_statistics = populated
+                && crate::widgets::shell::card(ui, None, |ui| {
+                    ui.visuals_mut().indent_has_left_vline = false;
+                    self.mesh_statistics.render(ui)
+                });
+            if populated {
+                ui.add_space(8.0);
+            }
+            if start_statistics {
                 let topology = self
                     .mesh
                     .pick_topology()
@@ -5781,8 +5779,12 @@ impl OrionApp {
         // MSH-19: and the physics type chosen there.
         self.mesh
             .set_physics(self.case_setup.wizard.physics.map(|p| p.physics));
-        self.mesh.render_guidance(ui);
-        self.mesh.render_yplus_calculator(ui);
+        crate::widgets::shell::card(ui, None, |ui| {
+            ui.visuals_mut().indent_has_left_vline = false;
+            self.mesh.render_guidance(ui);
+        });
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, None, |ui| self.mesh.render_yplus_calculator(ui));
     }
 
     /// TOR-03-gpGbgWg / TOR-03-tJKl1WO / TOR-03-IKDRVS2 / TOR-03-sQ3UyPe / TOR-03-2PuprqL /
@@ -6467,6 +6469,8 @@ impl OrionApp {
         render_state: Option<&egui_wgpu::RenderState>,
     ) {
         let mut history_action = None;
+        // Cards read best at a line length of about a screen, not across a 4K window.
+        ui.set_max_width(ui.available_width().min(1300.0));
         // REL-16: the stored times shown are those of the open project's case.
         self.run_monitoring.project_case_dir = Some(self.mesh.case_dir.clone());
         // Epic czhzI0d (TOR-06-7j3FtMm / TOR-06-CGM1u0g): the out-of-date-mesh text.
@@ -6527,7 +6531,9 @@ impl OrionApp {
                 if settings_action.preview_decomposition_clicked {
                     self.start_decomposition_preview();
                 }
-                history_action = Some(self.run_monitoring.render_run_history(ui));
+                history_action = Some(crate::widgets::shell::card(ui, None, |ui| {
+                    self.run_monitoring.render_run_history(ui)
+                }));
             }
             RunScreenState::Loading => {
                 let elapsed = self
@@ -6563,7 +6569,9 @@ impl OrionApp {
                 if settings_action.preview_decomposition_clicked {
                     self.start_decomposition_preview();
                 }
-                history_action = Some(self.run_monitoring.render_run_history(ui));
+                history_action = Some(crate::widgets::shell::card(ui, None, |ui| {
+                    self.run_monitoring.render_run_history(ui)
+                }));
             }
             RunScreenState::Populated => {
                 let action = self.run_monitoring.render_populated_state(ui);
@@ -6605,23 +6613,27 @@ impl OrionApp {
                     .plot_export
                     .poll_image(ui.ctx(), std::time::Instant::now());
                 self.render_live_field_view(ui, render_state);
-                history_action = Some(self.run_monitoring.render_run_history(ui));
+                history_action = Some(crate::widgets::shell::card(ui, None, |ui| {
+                    self.run_monitoring.render_run_history(ui)
+                }));
             }
         }
-        ui.separator();
-        self.render_run_queue(ui);
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, None, |ui| self.render_run_queue(ui));
         if matches!(
             self.run_monitoring.state,
             RunScreenState::Empty | RunScreenState::Error
         ) {
-            ui.separator();
-            if self
-                .run_monitoring
-                .render_remote_settings(ui)
-                .cluster_run_clicked
-            {
-                self.start_cluster_run();
-            }
+            ui.add_space(8.0);
+            crate::widgets::shell::card(ui, None, |ui| {
+                if self
+                    .run_monitoring
+                    .render_remote_settings(ui)
+                    .cluster_run_clicked
+                {
+                    self.start_cluster_run();
+                }
+            });
         }
         if let Some(action) = history_action {
             if let Some(index) = action.open_log {
@@ -7367,6 +7379,8 @@ impl OrionApp {
         ui: &mut egui::Ui,
         render_state: Option<&egui_wgpu::RenderState>,
     ) {
+        // Cards read best at a line length of about a screen, not across a 4K window.
+        ui.set_max_width(ui.available_width().min(1600.0));
         let now = self.now();
         let case_dir = self.mesh.case_dir.clone();
         let (_, case_name) = self.project_dir_and_name();
@@ -9454,6 +9468,26 @@ impl OrionApp {
                         .to_string(),
                 );
             }
+        }
+    }
+
+    /// Closes whichever Settings page is open and opens `page`, handing it the control that
+    /// opened Settings so that closing it returns focus there.
+    fn switch_settings_page(&mut self, page: crate::widgets::settings_nav::SettingsPage) {
+        use crate::widgets::settings_nav::SettingsPage as P;
+        let invoker = self
+            .openfoam
+            .hand_over()
+            .or_else(|| self.general.hand_over())
+            .or_else(|| self.shortcuts.hand_over())
+            .or_else(|| self.all_settings.hand_over())
+            .or_else(|| self.theme_screen.hand_over());
+        match page {
+            P::OpenFoam => self.openfoam.open_screen(invoker),
+            P::General => self.general.open_screen(invoker),
+            P::Shortcuts => self.open_shortcuts_screen(invoker),
+            P::AllSettings => self.open_all_settings_screen(invoker),
+            P::Theme => self.open_theme_screen(invoker),
         }
     }
 

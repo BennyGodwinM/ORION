@@ -30,7 +30,7 @@ Every other command has no default shortcut. You can give it one (see below). Wh
 
 ### Change a shortcut
 
-1. Open **File > Settings…**, then **Keyboard shortcuts…** (or run **Keyboard Shortcuts…** from the palette).
+1. Open **File > Settings…**, then the **Shortcuts** tab (or run **Keyboard Shortcuts…** from the palette).
 2. Find the command with **Search commands**.
 3. Type the new shortcut in its field, for example `Ctrl+Shift+K` or `F7`, or `none` to remove it.
 4. Click **Save**.

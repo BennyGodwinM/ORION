@@ -4,15 +4,15 @@ title: "Settings"
 
 # Settings {#sec:settings}
 
-Settings are modal pages. Open the first with **File > Settings…** (or the **Open Settings** action on a banner); it opens on **Settings > OpenFOAM**. Each page links to the others with buttons, and the command palette opens any of them by name:
+Settings are modal pages. Open the first with **File > Settings…** (or the **Open Settings** action on a banner); it opens on **Settings > OpenFOAM**. A tab strip under each page's heading (OpenFOAM, General, Shortcuts, All settings, Theme) switches to the others, marking the page you are on, and the command palette opens any of them by name:
 
 | Page | Opened by | What it holds |
 |---|---|---|
 | **Settings > OpenFOAM** | **File > Settings…** | The OpenFOAM installation to drive. |
-| **Settings > General** | **General settings…**, or **General Settings…** in the palette | Theme, default unit, autosave interval, notification sound. |
-| **Settings > Shortcuts** | **Keyboard shortcuts…** | Every keyboard shortcut, rebindable (@sec:settings-shortcuts). |
-| **Settings > All settings** | **All settings…** | Every application setting in one searchable list (@sec:settings-all). |
-| **Settings > Theme** | **Theme file…** | The colours of the interface (@sec:settings-theme). |
+| **Settings > General** | The **General** tab, or **General Settings…** in the palette | Theme, default unit, autosave interval, notification sound. |
+| **Settings > Shortcuts** | The **Shortcuts** tab | Every keyboard shortcut, rebindable (@sec:settings-shortcuts). |
+| **Settings > All settings** | The **All settings** tab | Every application setting in one searchable list (@sec:settings-all). |
+| **Settings > Theme** | The **Theme** tab | The colours of the interface (@sec:settings-theme). |
 
 : Settings pages. {#tbl:settings-pages}
 
@@ -91,7 +91,7 @@ This page holds the settings most people change. Changes take effect when you cl
 
 ### Procedure: change the theme
 
-1. Open **File > Settings…**, then **General settings…**.
+1. Open **File > Settings…**, then the **General** tab.
 2. Under **Theme**, choose Dark, Light or Follow system.
 3. Click **Save**.
 
@@ -121,7 +121,7 @@ The interval bounds the work a crash can lose. A crash costs at most that many s
 
 This page lists all 20 application settings, grouped as **General**, **Run & Monitor** and **Post-Processing**, with the same values as the other pages. Use it to reach a setting by name.
 
-1. Open **All settings…** from **Settings > General**, or run **All Settings…** from the command palette.
+1. Open the **All settings** tab of any Settings page, or run **All Settings…** from the command palette.
 2. Type part of a name or a group in **Search settings**. With no match the page says `No setting matches that search. Clear the search box to see all.`
 3. Edit the value. Each row shows `Accepts: …` under the field, and a **Reset** button that returns that one setting to its default.
 4. Click **Save**.
@@ -169,7 +169,7 @@ Wall-time limit (minutes) = 720
 
 This page lists every command with its shortcut so you can change it. Chapter 28 has the default keys.
 
-1. Open **Keyboard shortcuts…** from **Settings > General**.
+1. Open the **Shortcuts** tab of any Settings page.
 2. Type part of a command name in **Search commands** to narrow the list.
 3. Click the shortcut field of a command and type the new shortcut, for example `Ctrl+Shift+K` or `F7`. Type `none` to remove a shortcut.
 4. Click **Save**.
@@ -184,7 +184,7 @@ The file `%APPDATA%\ORION\shortcuts.txt` stores only your differences from the d
 
 This page edits the interface colours as text. Every colour is one line of `theme.txt`, in the form `token = #RRGGBB`, for example `dark.paper = #0C0E12` or `light.accent = #1F5FBF`. Tokens exist for the dark and light themes (`dark.…`, `light.…`), for the six series colours of failed metrics (`failed_metric.1` to `failed_metric.6`) and for each colour map (`map.<name>.<n>`). Lines that start with `#` are comments, and a token you leave out keeps its built-in colour. The page lists every token name under **Token names**.
 
-1. Open **Theme file…** from **Settings > General**.
+1. Open the **Theme** tab of any Settings page.
 2. Edit the text in **Theme file text**.
 3. Click **Apply**.
 

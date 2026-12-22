@@ -413,7 +413,7 @@ fn scan_populated(mode: Mode) -> Vec<String> {
                 ),
             );
             assert!(
-                !shown.iter().any(|t| t == "Go to Run & Monitor"),
+                !shown.iter().any(|t| t == "Go to Run"),
                 "no result is on screen: {shown:?}"
             );
             if tab == 3 && !converge {

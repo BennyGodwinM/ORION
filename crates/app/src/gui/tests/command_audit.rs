@@ -139,7 +139,7 @@ fn test_uix_33_a_panel_group_the_user_opens_is_open_after_a_restart() {
     let key = "mesh_workspace/meshing_guidance";
     let heading = crate::screens::mesh_workspace::GUIDANCE_HEADING;
     let (dir, file) = temp_state_file("uix33-panel-group");
-    let size = egui::vec2(1920.0, 1080.0);
+    let size = egui::vec2(1920.0, 2400.0);
     let mut app = launch_with(&file);
     let ctx = egui::Context::default();
     ctx.style_mut(|s| s.animation_time = 0.0);
