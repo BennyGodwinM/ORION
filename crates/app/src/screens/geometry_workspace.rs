@@ -107,12 +107,21 @@ pub enum ImportFailure {
     Stl(StlError),
     /// GEO-02: the STEP reader could not read or tessellate the file.
     Step(step_import::StepImportError),
+    /// GEO-03: the file is an IGES file the CAD reader could not read.
+    Iges(step_import::StepImportError),
+    /// GEO-03: an OBJ or PLY file (`format` names which) could not be read.
+    MeshFile {
+        format: &'static str,
+        error: geometry::mesh_file::MeshFileError,
+    },
 }
 
 /// GEO-02: what a STEP import found: the schema and face count from the file, and the
 /// tessellation the CAD kernel made at the user's tolerance.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StepImportSummary {
+    /// GEO-03: `true` when the file was IGES (read by the same CAD helper as STEP).
+    pub iges: bool,
     pub schema: Option<step_import::StepSchema>,
     /// `ADVANCED_FACE` entities in the file (each face definition once).
     pub file_face_entities: usize,
@@ -122,11 +131,14 @@ pub struct StepImportSummary {
 impl StepImportSummary {
     /// The line the Geometry panel shows after a STEP import.
     pub fn text(&self) -> String {
-        let schema = self
-            .schema
-            .as_ref()
-            .map(|s| format!("STEP {s}"))
-            .unwrap_or_else(|| "STEP".to_string());
+        let schema = if self.iges {
+            "IGES".to_string()
+        } else {
+            self.schema
+                .as_ref()
+                .map(|s| format!("STEP {s}"))
+                .unwrap_or_else(|| "STEP".to_string())
+        };
         let r = &self.report;
         let mut text = format!(
             "{schema} · {} CAD faces · {} · tessellated at {} mm: largest deviation {:.4} mm ({})",
@@ -158,8 +170,26 @@ fn import_step(
     cancelled: &AtomicBool,
 ) -> Result<(TriangleMesh, StepImportSummary), ImportFailure> {
     use step_import::StepImportError as E;
-    let header = step_import::read_header(path).map_err(ImportFailure::Step)?;
-    let helper = step_import::helper_path().ok_or(ImportFailure::Step(E::HelperMissing))?;
+    // GEO-03: IGES goes through the same helper; its failures are reported as IGES ones.
+    let iges = step_import::is_iges_extension(path);
+    let fail = |e: E| {
+        if iges {
+            ImportFailure::Iges(e)
+        } else {
+            ImportFailure::Step(e)
+        }
+    };
+    let header = if iges {
+        step_import::read_iges_header(path)
+            .map(|()| step_import::StepHeader {
+                schema: None,
+                advanced_faces: 0,
+            })
+            .map_err(fail)?
+    } else {
+        step_import::read_header(path).map_err(fail)?
+    };
+    let helper = step_import::helper_path().ok_or_else(|| fail(E::HelperMissing))?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
@@ -173,13 +203,14 @@ fn import_step(
         angle_deg: step_import::DEFAULT_ANGLE_DEG,
     };
     let result = step_import::run(&helper, &request, cancelled)
-        .map_err(ImportFailure::Step)
+        .map_err(fail)
         .and_then(|report| {
             let mesh =
                 geometry::stl::parse_cancelable(&surface, cancelled).map_err(ImportFailure::Stl)?;
             Ok((
                 mesh,
                 StepImportSummary {
+                    iges,
                     schema: header.schema,
                     file_face_entities: header.advanced_faces,
                     report,
@@ -785,7 +816,7 @@ impl GeometryWorkspace {
     pub fn unsupported_format_error() -> ErrorBanner {
         ErrorBanner::new(
             "Could not import this file: unsupported format.",
-            "Choose an STL or STEP file.",
+            "Choose an STL, STEP, IGES, OBJ or PLY file.",
             RETRY_LABEL,
         )
     }
@@ -794,8 +825,12 @@ impl GeometryWorkspace {
     /// enters the Loading state, so the UI keeps drawing (spinner, Cancel) while a large STL is
     /// parsed and checked. An unsupported extension fails immediately (TOR-01-UcNx2Rb).
     pub fn begin_import(&mut self, path: &std::path::Path) {
-        let is_step = step_import::is_step_extension(path);
-        if !is_step && !geometry::stl::is_supported_extension(path) {
+        // GEO-03: STEP and IGES go through the OpenCASCADE helper; OBJ and PLY and STL are
+        // parsed in-process.
+        let is_step = step_import::is_step_extension(path) || step_import::is_iges_extension(path);
+        let is_obj = geometry::obj::is_supported_extension(path);
+        let is_ply = geometry::ply::is_supported_extension(path);
+        if !is_step && !is_obj && !is_ply && !geometry::stl::is_supported_extension(path) {
             self.error = Some(Self::unsupported_format_error());
             self.state = ScreenState::Error;
             return;
@@ -812,6 +847,20 @@ impl GeometryWorkspace {
                 import_step(&path, step_tolerance_mm, &cancelled).map(|(mesh, summary)| {
                     step = Some(summary);
                     mesh
+                })
+            } else if is_obj {
+                geometry::obj::parse_cancelable(&path, &cancelled).map_err(|error| {
+                    ImportFailure::MeshFile {
+                        format: "OBJ",
+                        error,
+                    }
+                })
+            } else if is_ply {
+                geometry::ply::parse_cancelable(&path, &cancelled).map_err(|error| {
+                    ImportFailure::MeshFile {
+                        format: "PLY",
+                        error,
+                    }
                 })
             } else {
                 geometry::stl::parse_cancelable(&path, &cancelled).map_err(ImportFailure::Stl)
@@ -950,18 +999,43 @@ impl GeometryWorkspace {
                 self.error = None;
                 self.state = ScreenState::Populated;
             }
-            Err(ImportFailure::Step(step_import::StepImportError::Cancelled)) => {
+            Err(
+                ImportFailure::Step(step_import::StepImportError::Cancelled)
+                | ImportFailure::Iges(step_import::StepImportError::Cancelled)
+                | ImportFailure::MeshFile {
+                    error: geometry::mesh_file::MeshFileError::Cancelled,
+                    ..
+                },
+            ) => {
                 self.state = ScreenState::Empty;
             }
-            Err(ImportFailure::Step(e)) => {
-                tracing::error!("geometry: STEP import failed: {e}");
+            Err(failure @ (ImportFailure::Step(_) | ImportFailure::Iges(_))) => {
+                let (label, e) = match failure {
+                    ImportFailure::Iges(e) => ("IGES", e),
+                    ImportFailure::Step(e) => ("STEP", e),
+                    _ => unreachable!("only CAD failures reach this arm"),
+                };
+                tracing::error!("geometry: {label} import failed: {e}");
                 let mut problem = e.to_string();
                 if let Some(first) = problem.get_mut(0..1) {
                     first.make_ascii_lowercase();
                 }
                 self.error = Some(ErrorBanner::new(
-                    format!("Could not import this STEP file: {problem}."),
+                    format!("Could not import this {label} file: {problem}."),
                     e.next_action(),
+                    RETRY_LABEL,
+                ));
+                self.state = ScreenState::Error;
+            }
+            Err(ImportFailure::MeshFile { format, error }) => {
+                tracing::error!("geometry: {format} import failed: {error}");
+                let mut problem = error.to_string();
+                if let Some(first) = problem.get_mut(0..1) {
+                    first.make_ascii_lowercase();
+                }
+                self.error = Some(ErrorBanner::new(
+                    format!("Could not import this {format} file: {problem}."),
+                    format!("Export the geometry again as a valid {format} file, or as STL, and import that."),
                     RETRY_LABEL,
                 ));
                 self.state = ScreenState::Error;
@@ -1762,9 +1836,9 @@ impl GeometryWorkspace {
     /// rendering path, not a duplicate. Returns (label response, button response).
     pub fn render_empty_state(ui: &mut egui::Ui) -> (egui::Response, egui::Response) {
         let label = ui.label(Self::empty_state_text());
-        let button = ui
-            .button(Self::empty_state_button_label())
-            .on_hover_text("Choose an STL or STEP file to import as the geometry of this project");
+        let button = ui.button(Self::empty_state_button_label()).on_hover_text(
+            "Choose an STL, STEP, IGES, OBJ or PLY file to import as the geometry of this project",
+        );
         (label, button)
     }
 
@@ -2941,7 +3015,7 @@ endsolid cube
     /// populate a mesh.
     #[test]
     fn test_import_from_path_rejects_unsupported_extension() {
-        let path = write_temp_stl("not an stl", "obj");
+        let path = write_temp_stl("not an stl", "xyz");
         let mut screen = GeometryWorkspace::default();
 
         screen.import_from_path(&path);
@@ -2951,7 +3025,7 @@ endsolid cube
         let banner = screen.error.expect("error banner should be set");
         assert_eq!(
             banner.display_text(),
-            "Could not import this file: unsupported format. Choose an STL or STEP file."
+            "Could not import this file: unsupported format. Choose an STL, STEP, IGES, OBJ or PLY file."
         );
         assert_eq!(banner.action_label, RETRY_LABEL);
 

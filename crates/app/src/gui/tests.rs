@@ -1829,7 +1829,7 @@ fn test_second_launch_focuses_first_invariant_documented() {
     assert!(!single_instance::should_show_window(false));
 }
 
-/// TOR-01-3pa5mhK: "Import Geometry…" opens the native file dialog filtered to STL/STEP.
+/// TOR-01-3pa5mhK: "Import Geometry…" opens the native file dialog filtered to STL/STEP/IGES/OBJ/PLY.
 /// The dialog itself is native OS chrome (confirmed by manual/visual review per
 /// CLAUDE.md's Verification & Quality Gates); this checks the filter configuration feeding
 /// it.
@@ -1839,6 +1839,10 @@ fn test_import_opens_native_filtered_dialog() {
     assert_eq!(name, "Geometry");
     assert!(extensions.contains(&"stl"));
     assert!(extensions.contains(&"step"));
+    // GEO-03: IGES, OBJ and PLY are offered too.
+    for ext in ["stp", "igs", "iges", "obj", "ply"] {
+        assert!(extensions.contains(&ext), "{ext}");
+    }
 }
 
 // ---- Epic notBBDU: History & Trust (S-06) Change History ------------------------------
