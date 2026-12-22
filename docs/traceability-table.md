@@ -475,7 +475,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Not started |
 | NUM-14 | P1  | 6   | A    | Help text limits sections                                                                                              | Passing |
 | NUM-15 | P1  | 6   | S    | Credibility record of a run                                                                                            | Passing |
-| NUM-16 | P2  | 7   | V    | Flat plate                                                                                                             | Not started |
+| NUM-16 | P2  | 7   | V    | Flat plate                                                                                                             | Passing |
 | NUM-17 | P0  | 6   | F    | Field with injected negative value                                                                                     | Passing     |
 | NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Not started |
 | NUM-19 | P0  | 6   | A    | Validation library script                                                                                              | Passing |
