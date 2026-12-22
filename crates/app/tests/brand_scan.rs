@@ -342,13 +342,27 @@ fn test_uix_29_every_picture_and_font_is_orions_own() {
     }
 }
 
+#[cfg(windows)]
+const HOST: &str = "x86_64-pc-windows-msvc";
+#[cfg(not(windows))]
+const HOST: &str = "x86_64-unknown-linux-gnu";
+
 /// The fonts egui builds into ORION, read from the egui crate actually used (`cargo metadata`),
 /// are each listed with a licence, and each licence file is in the installer.
 #[test]
 fn test_uix_29_every_built_in_font_is_listed_with_its_licence() {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let output = std::process::Command::new(cargo)
-        .args(["metadata", "--format-version", "1", "--offline"])
+        // Fonts do not depend on the platform; filtering to the build machine's own target keeps
+        // the check working where only that platform's crates are downloaded (offline containers).
+        .args([
+            "metadata",
+            "--format-version",
+            "1",
+            "--offline",
+            "--filter-platform",
+            HOST,
+        ])
         .current_dir(root())
         .output()
         .expect("cargo metadata runs");
