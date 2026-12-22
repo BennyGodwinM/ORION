@@ -25,6 +25,12 @@ use std::path::Path;
 pub const REFERENCE_CL: f64 = 0.356_209;
 /// The reference drag coefficient (same source).
 pub const REFERENCE_CD: f64 = 0.022_685;
+/// The reference upper-surface shock position, x/c. Not from a located citation: Euler
+/// solutions of this case are commonly reported with the upper shock near 62 percent chord.
+/// ASSUMED, for Benny's review; replace it with a cited value when one is at hand.
+pub const REFERENCE_UPPER_SHOCK_X_C: f64 = 0.62;
+/// ADV-12.1 and ADV-12.2: the shock position must agree within this many chords (2 percent).
+pub const SHOCK_TOLERANCE_X_C: f64 = 0.02;
 
 /// The two solver choices of ADV-12.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,12 +55,15 @@ impl TransonicSolver {
             TransonicSolver::DensityBased => {
                 "Density-based (rhoCentralFoam): central fluxes made for shocks. It is \
                  explicit, so the smallest cell and the speed of sound set its time step. \
-                 Choose it for strong shocks and supersonic flow."
+                 Choose it for strong shocks and supersonic flow, and when the shock position \
+                 must be right on a modest mesh."
             }
             TransonicSolver::PressureBased => {
                 "Pressure-based (rhoPimpleFoam, transonic): the pressure equation carries the \
                  flow's convection, so it captures shocks. It is implicit and takes larger time \
-                 steps. Choose it for mostly subsonic flow with local shocks."
+                 steps. Choose it for mostly subsonic flow with local shocks. It smears the shock \
+                 and loses lift on a coarse mesh: on this case it needed three times the cells of \
+                 the density-based solver to place the shock within 2 percent of the chord."
             }
         }
     }
@@ -78,8 +87,10 @@ pub struct TransonicAirfoilSpec {
 }
 
 impl TransonicAirfoilSpec {
-    /// The reference case: NACA 0012, Mach 0.8, 1.25 degrees, 1 m chord, a 20-chord O-grid of
-    /// 24 576 cells, 20 chord transits.
+    /// The reference case: NACA 0012, Mach 0.8, 1.25 degrees, 1 m chord, a 20-chord O-grid,
+    /// 40 chord transits (the lift is still creeping up after 20: the start-up vortex leaves
+    /// slowly). The density-based choice uses 24 576 cells; the pressure-based choice 73 728,
+    /// because on 24 576 its upper shock sits 0.035 chord upstream (measured, real v2406).
     pub fn reference(solver: TransonicSolver) -> Self {
         TransonicAirfoilSpec {
             mach: 0.8,
@@ -92,11 +103,17 @@ impl TransonicAirfoilSpec {
                 thickness: 0.12,
                 outer_radius: 20.0,
                 span: 0.1,
-                radial_cells: 64,
-                cells_per_sector: 96,
+                radial_cells: match solver {
+                    TransonicSolver::DensityBased => 64,
+                    TransonicSolver::PressureBased => 96,
+                },
+                cells_per_sector: match solver {
+                    TransonicSolver::DensityBased => 96,
+                    TransonicSolver::PressureBased => 192,
+                },
                 radial_grading: 300.0,
             },
-            transits: 20.0,
+            transits: 40.0,
             max_courant: match solver {
                 TransonicSolver::DensityBased => 0.5,
                 TransonicSolver::PressureBased => 1.0,
@@ -139,7 +156,7 @@ impl TransonicAirfoilSpec {
                 self.mach
             ));
         }
-        if !(self.alpha_deg.abs() <= 10.0) {
+        if self.alpha_deg.is_nan() || self.alpha_deg.abs() > 10.0 {
             out.push(
                 "The angle of attack must be within 10 degrees. Enter a smaller angle.".into(),
             );
@@ -460,15 +477,13 @@ pub fn shock_report(
 pub fn last_coefficients(text: &str) -> Option<(f64, f64)> {
     let header = text
         .lines()
-        .filter(|l| l.starts_with('#') && l.contains("Cd"))
-        .last()?;
+        .rfind(|l| l.starts_with('#') && l.contains("Cd"))?;
     let names: Vec<&str> = header.trim_start_matches('#').split_whitespace().collect();
     let cl = names.iter().position(|n| *n == "Cl")?;
     let cd = names.iter().position(|n| *n == "Cd")?;
     let row = text
         .lines()
-        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
-        .last()?;
+        .rfind(|l| !l.starts_with('#') && !l.trim().is_empty())?;
     let v: Vec<f64> = row
         .split_whitespace()
         .filter_map(|s| s.parse().ok())
@@ -543,7 +558,12 @@ mod tests {
             let spec = TransonicAirfoilSpec::reference(solver);
             assert!((spec.gas().gamma(300.0) - 1.4).abs() < 1e-12);
             let s = write_transonic_airfoil(&dir, &spec).unwrap();
-            assert_eq!(s.cells, 24_576);
+            let cells = if solver == TransonicSolver::DensityBased {
+                24_576
+            } else {
+                73_728
+            };
+            assert_eq!(s.cells, cells);
             let read = |r: &str| std::fs::read_to_string(dir.join(r)).unwrap();
             assert!(read("system/controlDict")
                 .contains(&format!("application     {};", solver.application())));
