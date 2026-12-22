@@ -69,7 +69,7 @@ fn test_no_shipped_text_shows_a_requirement_or_screen_code() {
 #[test]
 fn test_the_code_finder_finds_codes_and_only_codes() {
     assert_eq!(
-        code_in_parentheses("on the Mesh Workspace."),
+        code_in_parentheses("on the Mesh Workspace (S-02)."),
         Some("(S-02)")
     );
     assert_eq!(
