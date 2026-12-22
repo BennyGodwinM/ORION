@@ -4294,7 +4294,7 @@ impl OrionApp {
                         assets.len()
                     ))
                     .id_source("about_assets")
-                    .show(ui, |ui| {
+                    .show_remembered(ui, "about/assets", |ui| {
                         egui::Grid::new("about_assets_grid")
                             .striped(true)
                             .show(ui, |ui| {
