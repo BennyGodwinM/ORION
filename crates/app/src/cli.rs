@@ -1053,6 +1053,72 @@ pub enum Command {
         #[arg(long, default_value_t = 1.225)]
         density: f64,
     },
+    /// ADV-14: write a flat plate with boundary-layer transition (the ERCOFTAC T3A case,
+    /// `simpleFoam` with the kOmegaSSTLM transition model) into CASE from the freestream
+    /// turbulence level. Run `blockMesh` and `simpleFoam` there, then `postProcess -func
+    /// writeCellCentres -latestTime`; the same command with `--report` prints the transition
+    /// point (skin-friction minimum) against the empirical correlations. Exit 0 on success, 1
+    /// when an input is invalid or the run is missing (stderr names the fix).
+    FlatPlate {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the transition point instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Freestream turbulence intensity, percent (default 3.3).
+        #[arg(long, value_name = "PERCENT")]
+        tu: Option<f64>,
+        /// Freestream speed, m/s (default 5.4).
+        #[arg(long, value_name = "M_S")]
+        speed: Option<f64>,
+        /// Plate length, m (default 1.2).
+        #[arg(long, value_name = "M")]
+        length: Option<f64>,
+        /// Streamwise cell size, m (default 0.0025).
+        #[arg(long, value_name = "M")]
+        cell_x: Option<f64>,
+    },
+    /// ADV-19: write an actuator disk (OpenFOAM's actuationDiskSource in an axisymmetric wedge,
+    /// `simpleFoam`) into CASE from the thrust coefficient. Run `blockMesh` and `simpleFoam`
+    /// there, then `postProcess -func writeCellCentres -latestTime` and `postProcess -func
+    /// writeCellVolumes -latestTime`; the same command with `--report` prints the thrust the
+    /// solution delivers (a momentum balance around the disk) against the set value, and the
+    /// velocity through the disk against momentum theory. Exit 0 on success, 1 when an input is
+    /// invalid or the run is missing (stderr names the fix).
+    ActuatorDisk {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the thrust instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Thrust coefficient, above 0 and below 1 (default 0.75).
+        #[arg(long)]
+        ct: Option<f64>,
+        /// Freestream speed, m/s (default 10).
+        #[arg(long, value_name = "M_S")]
+        speed: Option<f64>,
+        /// Disk radius, m (default 1).
+        #[arg(long, value_name = "M")]
+        radius: Option<f64>,
+    },
+    /// ADV-25: write a sphere falling in still air (axisymmetric wedge, `pimpleFoam` with
+    /// OpenFOAM's six-degree-of-freedom rigid body motion, held on the axis) into CASE. Run
+    /// `blockMesh` and `pimpleFoam` there (about 8 minutes); the same command with `--report`
+    /// prints the terminal speed the sphere reaches against the drag balance. Exit 0 on success,
+    /// 1 when an input is invalid or the run is missing (stderr names the fix).
+    FallingSphere {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the terminal speed instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Sphere diameter, m (default 0.0001).
+        #[arg(long, value_name = "M")]
+        diameter: Option<f64>,
+        /// Sphere density, kg/m3 (default 120).
+        #[arg(long, value_name = "KG_M3")]
+        density: Option<f64>,
+    },
     /// ADV-11: write a converging-diverging nozzle (planar half-nozzle, inviscid rhoCentralFoam,
     /// total-pressure inlet, supersonic exit) into CASE from the nozzle pressure ratio and the
     /// ambient conditions. Run `blockMesh` and `rhoCentralFoam` there, then the same command with
@@ -3118,6 +3184,179 @@ pub fn blunt_body(
                 spec.speed_m_s(),
                 spec.end_time_s(),
                 billig_cylinder_standoff(spec.mach)
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-14: `orion flat-plate` — see `Command::FlatPlate`.
+pub fn flat_plate(
+    case: &std::path::Path,
+    spec: &meshing::flat_plate_transition::PlateSpec,
+    report: bool,
+) -> i32 {
+    use meshing::flat_plate_transition::{
+        case_report, solved_time, write_plate, T3A_EXPERIMENT_X_M,
+    };
+    if report {
+        let Ok(time) = solved_time(case) else {
+            eprintln!(
+                "Error: the case has no solved time folder. Run blockMesh and simpleFoam in it first."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        };
+        return match case_report(case, &time, spec) {
+            Ok(r) => {
+                let at =
+                    |v: Option<f64>| v.map_or("not reached".to_string(), |x| format!("{x:.3} m"));
+                println!(
+                    "flat-plate: transition at x {:.3} m (Re_theta {:.0}, Tu {:.2} percent)",
+                    r.x_transition_m, r.re_theta_at_transition, r.tu_at_transition_percent
+                );
+                println!(
+                    "flat-plate: Mayle correlation {} ({} percent), Langtry-Menter {}, Abu-Ghannam and Shaw {}",
+                    at(r.x_mayle_m),
+                    r.error_percent().map_or("no".to_string(), |e| format!("{e:+.1}")),
+                    at(r.x_langtry_menter_m),
+                    at(r.x_abu_ghannam_shaw_m)
+                );
+                println!(
+                    "flat-plate: T3A experiment {T3A_EXPERIMENT_X_M:.3} m ({:+.1} percent; valid for the default conditions only)",
+                    r.experiment_error_percent()
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_plate(case, spec) {
+        Ok(()) => {
+            let (na, nb) = spec.cells_x();
+            println!(
+                "flat-plate: {} cells, inlet k {:.4e} m2/s2, omega {:.1} 1/s, Re_L {:.3e}",
+                (na + nb) * spec.ny,
+                spec.k_inlet(),
+                spec.omega_inlet(),
+                spec.reynolds_length()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-19: `orion actuator-disk` — see `Command::ActuatorDisk`.
+pub fn actuator_disk(
+    case: &std::path::Path,
+    spec: &meshing::actuator_disk::DiskSpec,
+    report: bool,
+) -> i32 {
+    use meshing::actuator_disk::{case_report, solved_time, write_disk};
+    if report {
+        let Ok(time) = solved_time(case) else {
+            eprintln!(
+                "Error: the case has no solved time folder. Run blockMesh and simpleFoam in it first."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        };
+        return match case_report(case, &time, spec) {
+            Ok(r) => {
+                println!(
+                    "actuator-disk: thrust {:.2} against the set {:.2} per unit density ({:+.2} percent)",
+                    r.thrust_by_plane
+                        .iter()
+                        .find(|(d, _)| (*d - 1.0).abs() < 1e-9)
+                        .map_or(f64::NAN, |(_, t)| *t),
+                    r.set_thrust,
+                    r.thrust_error_percent()
+                );
+                println!(
+                    "actuator-disk: velocity through the disk is {:.3} of momentum theory ({:.2} m/s)",
+                    r.disk_velocity_ratio,
+                    spec.disk_velocity_m_s()
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_disk(case, spec) {
+        Ok(()) => {
+            println!(
+                "actuator-disk: Ct {}, induction {:.3}, set thrust {:.2} per unit density, disk velocity {:.2} m/s",
+                spec.thrust_coefficient,
+                spec.induction(),
+                spec.set_thrust(),
+                spec.disk_velocity_m_s()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-25: `orion falling-sphere` — see `Command::FallingSphere`.
+pub fn falling_sphere(
+    case: &std::path::Path,
+    spec: &meshing::falling_sphere::SphereSpec,
+    report: bool,
+) -> i32 {
+    use meshing::falling_sphere::{case_report, write_sphere};
+    if report {
+        return match case_report(case, spec) {
+            Ok(r) => {
+                println!(
+                    "falling-sphere: terminal speed {:.5} m/s (Reynolds number {:.3}), fell {:.1} diameters, acceleration left {:.2} percent of gravity",
+                    r.terminal_m_s,
+                    r.reynolds,
+                    r.fallen_diameters,
+                    100.0 * r.residual_acceleration
+                );
+                println!(
+                    "falling-sphere: drag balance {:.5} m/s with Schiller-Naumann ({:+.2} percent), {:.5} m/s with Oseen ({:+.2} percent)",
+                    r.schiller_naumann_m_s,
+                    r.error_percent(),
+                    r.oseen_m_s,
+                    r.oseen_error_percent()
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_sphere(case, spec) {
+        Ok(()) => {
+            println!(
+                "falling-sphere: drag balance speed {:.5} m/s, relaxation time {:.2e} s, end time {:.2e} s",
+                spec.terminal_speed(meshing::falling_sphere::cd_schiller_naumann),
+                spec.relaxation_time_s(),
+                spec.end_time_s()
             );
             EXIT_SUCCESS
         }
@@ -6157,6 +6396,63 @@ mod tests {
             ..BluntSpec::default()
         };
         assert_eq!(blunt_body(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-14: `orion flat-plate` writes the case, reports a missing run as 1 and a turbulence
+    /// level out of range as 1.
+    #[test]
+    fn test_adv_14_flat_plate_command() {
+        use meshing::flat_plate_transition::PlateSpec;
+        let dir = std::env::temp_dir().join(format!("orion-plate-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = PlateSpec::default();
+        assert_eq!(flat_plate(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("system/blockMeshDict").exists());
+        assert_eq!(flat_plate(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let bad = PlateSpec {
+            tu_percent: 40.0,
+            ..spec
+        };
+        assert_eq!(flat_plate(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-19: `orion actuator-disk` writes the case, reports a missing run as 1 and a thrust
+    /// coefficient of 1 or more as 1.
+    #[test]
+    fn test_adv_19_actuator_disk_command() {
+        use meshing::actuator_disk::DiskSpec;
+        let dir = std::env::temp_dir().join(format!("orion-disk-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = DiskSpec::default();
+        assert_eq!(actuator_disk(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("constant/fvOptions").exists());
+        assert_eq!(actuator_disk(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let bad = DiskSpec {
+            thrust_coefficient: 1.0,
+            ..spec
+        };
+        assert_eq!(actuator_disk(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-25: `orion falling-sphere` writes the case, reports a missing run as 1 and a sphere
+    /// lighter than air as 1.
+    #[test]
+    fn test_adv_25_falling_sphere_command() {
+        use meshing::falling_sphere::SphereSpec;
+        let dir = std::env::temp_dir().join(format!("orion-sphere-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = SphereSpec::default();
+        assert_eq!(falling_sphere(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("constant/dynamicMeshDict").exists());
+        assert_eq!(falling_sphere(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let bad = SphereSpec {
+            sphere_density_kg_m3: 1.0,
+            ..spec
+        };
+        assert_eq!(falling_sphere(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
         std::fs::remove_dir_all(&dir).ok();
     }
 

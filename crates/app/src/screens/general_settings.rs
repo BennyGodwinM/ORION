@@ -22,15 +22,12 @@ pub const NOTIFICATION_SOUND_LABEL: &str = "Play a sound with run notifications"
 pub const AUTOSAVE_LABEL: &str = "Autosave interval (seconds)";
 pub const SAVE_LABEL: &str = "Save";
 pub const CLOSE_LABEL: &str = "Close";
-/// Switches to Settings > OpenFOAM.
-pub const OPENFOAM_PAGE_LABEL: &str = "OpenFOAM settings…";
-/// Switches from Settings > OpenFOAM to this page.
-/// Opens Settings > Shortcuts (UIX-27).
-pub const SHORTCUTS_PAGE_LABEL: &str = "Keyboard shortcuts…";
-/// Opens Settings > All settings (UIX-27).
-pub const ALL_SETTINGS_PAGE_LABEL: &str = "All settings…";
-pub const THEME_PAGE_LABEL: &str = "Theme file…";
-pub const GENERAL_PAGE_LABEL: &str = "General settings…";
+/// The Settings tabs' texts (see `widgets::settings_nav`).
+pub const OPENFOAM_PAGE_LABEL: &str = "OpenFOAM";
+pub const SHORTCUTS_PAGE_LABEL: &str = "Shortcuts";
+pub const ALL_SETTINGS_PAGE_LABEL: &str = "All settings";
+pub const THEME_PAGE_LABEL: &str = "Theme";
+pub const GENERAL_PAGE_LABEL: &str = "General";
 
 /// The autosave interval's allowed range, in seconds: REL-01 promises a crash loses at most the
 /// last 60 seconds of edits (TOR-08-jXiRL4l).
@@ -132,18 +129,6 @@ pub fn parse_autosave_seconds(text: &str) -> Result<u32, String> {
 pub struct GeneralAction {
     /// "Save" stored new settings — apply and persist them.
     pub saved: bool,
-    /// "OpenFOAM settings…" was pressed: the shell closes this screen and opens S-07, handing it
-    /// `invoker`.
-    pub open_openfoam: bool,
-    /// "Keyboard shortcuts…" was pressed: the shell opens Settings > Shortcuts (UIX-27).
-    pub open_shortcuts: bool,
-    /// "All settings…" was pressed: the shell opens Settings > All settings (UIX-27).
-    pub open_all_settings: bool,
-    /// "Theme file…" was pressed: the shell opens Settings > Theme (UIX-25).
-    pub open_theme: bool,
-    /// The control that opened the pages, passed on to S-07 so closing it returns focus there
-    /// (UX Baseline "Keyboard & focus").
-    pub invoker: Option<egui::Id>,
 }
 
 pub struct GeneralSettingsScreen {
@@ -183,6 +168,13 @@ impl GeneralSettingsScreen {
     /// The id of the interval field (tests and the focus on a refused value).
     pub fn interval_field_id() -> egui::Id {
         egui::Id::new("general_settings_autosave_interval")
+    }
+
+    /// Closes the page for a switch to another Settings page, and returns the control that
+    /// opened Settings so the next page hands focus back to it when it closes.
+    pub fn hand_over(&mut self) -> Option<egui::Id> {
+        self.open = false;
+        self.return_focus.take()
     }
 
     /// Opens the screen on the stored values; `invoker` (the control that opened the settings
@@ -237,18 +229,16 @@ impl GeneralSettingsScreen {
             return action;
         }
         let mut order: Vec<egui::Id> = Vec::new();
-        let mut shortcuts = false;
-        let mut all_settings = false;
-        let mut theme_page = false;
-        let (mut save, mut close, mut openfoam) = (
-            false,
-            ctx.input(|i| i.key_pressed(egui::Key::Escape)),
-            false,
-        );
+        let (mut save, mut close) = (false, ctx.input(|i| i.key_pressed(egui::Key::Escape)));
         modal::backdrop(ctx, "general_settings_backdrop");
         modal::dialog_window(GENERAL_TITLE).show(ctx, |ui| {
             ui.set_max_width(520.0);
             ui.heading(GENERAL_TITLE);
+            crate::widgets::settings_nav::show(
+                ui,
+                crate::widgets::settings_nav::SettingsPage::General,
+                &mut order,
+            );
             ui.add_space(6.0);
 
             ui.label(egui::RichText::new(THEME_LABEL).strong());
@@ -303,11 +293,7 @@ impl GeneralSettingsScreen {
             ui.horizontal(|ui| {
                 let s = ui.button(SAVE_LABEL);
                 let c = ui.button(CLOSE_LABEL);
-                let o = ui.button(OPENFOAM_PAGE_LABEL);
-                let k = ui.button(SHORTCUTS_PAGE_LABEL);
-                let a = ui.button(ALL_SETTINGS_PAGE_LABEL);
-                let t = ui.button(THEME_PAGE_LABEL);
-                order.extend([s.id, c.id, o.id, k.id, a.id, t.id]);
+                order.extend([s.id, c.id]);
                 if self.needs_initial_focus {
                     // The safe control first: closing changes nothing.
                     if c.has_focus() {
@@ -318,34 +304,13 @@ impl GeneralSettingsScreen {
                 }
                 save |= s.clicked();
                 close |= c.clicked();
-                openfoam |= o.clicked();
-                shortcuts |= k.clicked();
-                all_settings |= a.clicked();
-                theme_page |= t.clicked();
             });
         });
         self.modal_focus.cycle(ctx, &order);
         if save && self.save() {
             action.saved = true;
         }
-        if theme_page {
-            action.open_theme = true;
-            action.invoker = self.return_focus.take();
-            self.open = false;
-        } else if all_settings {
-            action.open_all_settings = true;
-            action.invoker = self.return_focus.take();
-            self.open = false;
-        } else if shortcuts {
-            action.open_shortcuts = true;
-            action.invoker = self.return_focus.take();
-            self.open = false;
-        } else if openfoam {
-            // Hands the invoker over to Settings > OpenFOAM, which gives it focus when closed.
-            action.open_openfoam = true;
-            action.invoker = self.return_focus.take();
-            self.open = false;
-        } else if close {
+        if close {
             self.open = false;
             if let Some(id) = self.return_focus.take() {
                 ctx.memory_mut(|m| m.request_focus(id));

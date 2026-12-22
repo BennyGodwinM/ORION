@@ -74,6 +74,9 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("venturi-case", "Write a venturi cavitation case"),
             ("nozzle-case", "Write a converging-diverging nozzle case"),
             ("wedge-shock", "Write a Mach 3 wedge oblique-shock case"),
+            ("flat-plate", "Write a flat plate transition case (T3A)"),
+            ("actuator-disk", "Write an actuator disk case"),
+            ("falling-sphere", "Write a sphere falling in still air case"),
             (
                 "su2-case",
                 "Write an SU2 mesh and configuration from a case",

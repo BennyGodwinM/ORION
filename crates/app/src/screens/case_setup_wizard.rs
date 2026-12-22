@@ -2755,132 +2755,143 @@ impl CaseSetupWizard {
     /// TOR-03-sQ3UyPe: the review step's "Solve" button, disabled until every step's fields
     /// validate — checked against all of them, not just the currently visible step.
     fn render_review_step(&mut self, ui: &mut egui::Ui) -> bool {
-        for assignment in &self.wizard.patch_roles {
-            let role = match (assignment.constraint_type(), assignment.role) {
-                (Some(constraint), _) => constraint.to_string(),
-                (None, Some(role)) => role.label().to_string(),
-                (None, None) => "not assigned".to_string(),
-            };
-            ui.label(format!("{} — {role}", assignment.patch_name));
-        }
-        for (id, label, unit) in [
-            (FieldId::InletVelocity, "Inlet velocity", ""),
-            (FieldId::TurbulenceIntensity, "Turbulence intensity", "%"),
-            (
-                FieldId::TurbulenceLengthScale,
-                "Turbulence length scale",
-                "",
-            ),
-            (FieldId::KinematicViscosity, "Kinematic viscosity", ""),
-            (
-                FieldId::FreestreamTemperature,
-                "Freestream temperature",
-                "K",
-            ),
-            (FieldId::FreestreamPressure, "Freestream pressure", ""),
-            (FieldId::Gravity, "Gravity", "m/s^2"),
-            (FieldId::WallTemperature, "Wall temperature", "K"),
-            (FieldId::FuelMassFraction, "Fuel mass fraction", ""),
-            (FieldId::IgnitionTemperature, "Ignition temperature", "K"),
-            (FieldId::AngleOfAttack, "Angle of attack", "deg"),
-            (FieldId::Sideslip, "Sideslip angle", "deg"),
-        ] {
-            // Gravity and the wall temperature belong to a buoyant family only.
-            if (id == FieldId::Gravity && !self.wizard.family().uses_gravity())
-                || (id == FieldId::WallTemperature && !self.wizard.family().is_buoyant())
-                || (id == FieldId::KinematicViscosity && self.wizard.family().has_fixed_fluid())
-                || (matches!(id, FieldId::FuelMassFraction | FieldId::IgnitionTemperature)
-                    && !self.wizard.family().is_reacting())
-            {
-                continue;
+        crate::widgets::shell::card(ui, Some("Patches"), |ui| {
+            for assignment in &self.wizard.patch_roles {
+                let role = match (assignment.constraint_type(), assignment.role) {
+                    (Some(constraint), _) => constraint.to_string(),
+                    (None, Some(role)) => role.label().to_string(),
+                    (None, None) => "not assigned".to_string(),
+                };
+                ui.label(format!("{} — {role}", assignment.patch_name));
             }
-            // A laminar family has no turbulence inputs; an LES case only the ones it uses.
-            if (!self.wizard.uses_turbulence_intensity() && id == FieldId::TurbulenceIntensity)
-                || (!self.wizard.uses_turbulence_length_scale()
-                    && id == FieldId::TurbulenceLengthScale)
-            {
-                continue;
-            }
-            // PHY-10: the freestream state only for a compressible family.
-            if matches!(
-                id,
-                FieldId::FreestreamTemperature | FieldId::FreestreamPressure
-            ) && !self.wizard.family().is_compressible()
-            {
-                continue;
-            }
-            let unit = self.wizard.unit_of(id).unwrap_or(unit);
-            let text = self.text_of(id).trim();
-            let text = if text.is_empty() { "—" } else { text };
-            ui.label(format!("{label}: {text} {unit}"));
-        }
-        ui.label(if self.wizard.family().is_laminar() {
-            "Turbulence model: none (laminar)".to_string()
-        } else if self.wizard.family().is_des() {
-            format!(
-                "DES: {}{} model, averaging from {} s, inflow turbulence: {}",
-                self.wizard.schemes.turbulence_model.name(),
-                self.wizard.des.variant.suffix(),
-                match self.wizard.les.averaging_start_text.trim() {
-                    "" => "—",
-                    t => t,
-                },
-                self.wizard.les.inflow.label()
-            )
-        } else if self.wizard.family().is_les() {
-            format!(
-                "LES: {} model, {} filter width, averaging from {} s, inflow turbulence: {}",
-                self.wizard.les.sgs_model.name(),
-                self.wizard.les.delta.name(),
-                match self.wizard.les.averaging_start_text.trim() {
-                    "" => "—",
-                    t => t,
-                },
-                self.wizard.les.inflow.label()
-            )
-        } else {
-            format!(
-                "Turbulence model: {}",
-                self.wizard.schemes.turbulence_model.name()
-            )
         });
-        for line in self.force_monitoring_review_lines() {
-            ui.label(line);
-        }
-        ui.label(self.function_objects_review_line());
-        let transient = self.wizard.family().is_transient();
-        let control_fields: &[(FieldId, &str)] = if transient {
-            &TRANSIENT_CONTROL_FIELDS
-        } else {
-            &SOLVER_CONTROL_FIELDS
-        };
-        let adjusts = self.wizard.family().adjusts_time_step();
-        for &(id, label) in control_fields
-            .iter()
-            .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
-        {
-            let text = self.text_of(id).trim();
-            ui.label(format!(
-                "{label}: {}",
-                if text.is_empty() { "—" } else { text }
-            ));
-        }
-        let (name, on) = if transient {
-            (
-                "Adjustable time step",
-                self.wizard.controls.adjust_time_step,
-            )
-        } else {
-            ("SIMPLEC", self.wizard.controls.simplec)
-        };
-        ui.label(format!("{name}: {}", if on { "on" } else { "off" }));
-        if transient {
-            ui.label(format!(
-                "{TIME_SCHEME_LABEL}: {}",
-                self.wizard.controls.time_scheme.label()
-            ));
-        }
-
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, Some("Flow conditions"), |ui| {
+            for (id, label, unit) in [
+                (FieldId::InletVelocity, "Inlet velocity", ""),
+                (FieldId::TurbulenceIntensity, "Turbulence intensity", "%"),
+                (
+                    FieldId::TurbulenceLengthScale,
+                    "Turbulence length scale",
+                    "",
+                ),
+                (FieldId::KinematicViscosity, "Kinematic viscosity", ""),
+                (
+                    FieldId::FreestreamTemperature,
+                    "Freestream temperature",
+                    "K",
+                ),
+                (FieldId::FreestreamPressure, "Freestream pressure", ""),
+                (FieldId::Gravity, "Gravity", "m/s^2"),
+                (FieldId::WallTemperature, "Wall temperature", "K"),
+                (FieldId::FuelMassFraction, "Fuel mass fraction", ""),
+                (FieldId::IgnitionTemperature, "Ignition temperature", "K"),
+                (FieldId::AngleOfAttack, "Angle of attack", "deg"),
+                (FieldId::Sideslip, "Sideslip angle", "deg"),
+            ] {
+                // Gravity and the wall temperature belong to a buoyant family only.
+                if (id == FieldId::Gravity && !self.wizard.family().uses_gravity())
+                    || (id == FieldId::WallTemperature && !self.wizard.family().is_buoyant())
+                    || (id == FieldId::KinematicViscosity && self.wizard.family().has_fixed_fluid())
+                    || (matches!(id, FieldId::FuelMassFraction | FieldId::IgnitionTemperature)
+                        && !self.wizard.family().is_reacting())
+                {
+                    continue;
+                }
+                // A laminar family has no turbulence inputs; an LES case only the ones it uses.
+                if (!self.wizard.uses_turbulence_intensity() && id == FieldId::TurbulenceIntensity)
+                    || (!self.wizard.uses_turbulence_length_scale()
+                        && id == FieldId::TurbulenceLengthScale)
+                {
+                    continue;
+                }
+                // PHY-10: the freestream state only for a compressible family.
+                if matches!(
+                    id,
+                    FieldId::FreestreamTemperature | FieldId::FreestreamPressure
+                ) && !self.wizard.family().is_compressible()
+                {
+                    continue;
+                }
+                let unit = self.wizard.unit_of(id).unwrap_or(unit);
+                let text = self.text_of(id).trim();
+                let text = if text.is_empty() { "—" } else { text };
+                ui.label(format!("{label}: {text} {unit}"));
+            }
+        });
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, Some("Model and outputs"), |ui| {
+            ui.label(if self.wizard.family().is_laminar() {
+                "Turbulence model: none (laminar)".to_string()
+            } else if self.wizard.family().is_des() {
+                format!(
+                    "DES: {}{} model, averaging from {} s, inflow turbulence: {}",
+                    self.wizard.schemes.turbulence_model.name(),
+                    self.wizard.des.variant.suffix(),
+                    match self.wizard.les.averaging_start_text.trim() {
+                        "" => "—",
+                        t => t,
+                    },
+                    self.wizard.les.inflow.label()
+                )
+            } else if self.wizard.family().is_les() {
+                format!(
+                    "LES: {} model, {} filter width, averaging from {} s, inflow turbulence: {}",
+                    self.wizard.les.sgs_model.name(),
+                    self.wizard.les.delta.name(),
+                    match self.wizard.les.averaging_start_text.trim() {
+                        "" => "—",
+                        t => t,
+                    },
+                    self.wizard.les.inflow.label()
+                )
+            } else {
+                format!(
+                    "Turbulence model: {}",
+                    self.wizard.schemes.turbulence_model.name()
+                )
+            });
+            for line in self.force_monitoring_review_lines() {
+                ui.label(line);
+            }
+            ui.label(self.function_objects_review_line());
+        });
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, Some("Solver controls"), |ui| {
+            let transient = self.wizard.family().is_transient();
+            let control_fields: &[(FieldId, &str)] = if transient {
+                &TRANSIENT_CONTROL_FIELDS
+            } else {
+                &SOLVER_CONTROL_FIELDS
+            };
+            let adjusts = self.wizard.family().adjusts_time_step();
+            for &(id, label) in control_fields
+                .iter()
+                .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
+            {
+                let text = self.text_of(id).trim();
+                ui.label(format!(
+                    "{label}: {}",
+                    if text.is_empty() { "—" } else { text }
+                ));
+            }
+            let (name, on) = if transient {
+                (
+                    "Adjustable time step",
+                    self.wizard.controls.adjust_time_step,
+                )
+            } else {
+                ("SIMPLEC", self.wizard.controls.simplec)
+            };
+            ui.label(format!("{name}: {}", if on { "on" } else { "off" }));
+            if transient {
+                ui.label(format!(
+                    "{TIME_SCHEME_LABEL}: {}",
+                    self.wizard.controls.time_scheme.label()
+                ));
+            }
+        });
+        ui.add_space(8.0);
         ui.separator();
         use crate::screens::raw_file_editor::RawEditAction;
         // UIX-37: manual dictionary edits are advanced options, hidden until the toggle is on.
@@ -2921,12 +2932,15 @@ impl CaseSetupWizard {
                 ui.colored_label(ui.visuals().error_fg_color, &error.message);
             }
         }
-        let solve = crate::widgets::skippable::add_enabled_skippable(
-            ui,
-            all_valid,
-            egui::Button::new("Solve"),
-        )
-        .on_hover_text("Write the case and start the solver");
+        // An unavailable Solve is a plain button: egui fades a disabled accent fill below the
+        // contrast the label needs.
+        let solve_button = if all_valid {
+            crate::widgets::shell::primary_button(ui, "Solve")
+        } else {
+            egui::Button::new("Solve")
+        };
+        let solve = crate::widgets::skippable::add_enabled_skippable(ui, all_valid, solve_button)
+            .on_hover_text("Write the case and start the solver");
         self.solve_button_id = Some(solve.id);
         solve.clicked() && all_valid
     }
@@ -3013,9 +3027,7 @@ impl CaseSetupWizard {
                 self.render_numerics_step(ui)
             }),
             WizardStep::Review => {
-                let solve_clicked = crate::widgets::shell::card(ui, Some("Review"), |ui| {
-                    self.render_review_step(ui)
-                });
+                let solve_clicked = self.render_review_step(ui);
                 ui.add_space(6.0);
                 if ui
                     .button("Back")
