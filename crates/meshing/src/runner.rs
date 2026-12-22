@@ -748,7 +748,9 @@ fn run_sequence(
     }
     // RUN-02: a check-only run keeps the mesh it checks.
     let cleared = if check_only {
-        Ok(())
+        // PRJ-03: a mesh shared with another case by hard links is made private before any
+        // mesh tool can write into it.
+        project_store::case_copy::break_mesh_links(case_dir).map(|_| ())
     } else {
         clear_previous_mesh(case_dir)
     };
