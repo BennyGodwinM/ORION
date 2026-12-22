@@ -21674,6 +21674,7 @@ mod edit_geometry;
 // REL-06: Windows ending the session writes the recovery copy at once.
 #[cfg(debug_assertions)]
 mod button_audit;
+#[cfg(debug_assertions)]
 mod design_tools_flow;
 #[cfg(debug_assertions)]
 mod graphics_contrast_scan;
