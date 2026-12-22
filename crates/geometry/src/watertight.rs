@@ -23,23 +23,51 @@ fn edge_key(a: u32, b: u32) -> (u32, u32) {
     }
 }
 
+/// Every edge of every triangle as `min << 32 | max`, sorted: equal keys are one edge, and the
+/// length of a run of equal keys is the number of triangles sharing it. A sort of plain integers
+/// is several times faster than counting in a `HashMap`, which matters at 10 million triangles
+/// (GEO-16).
+fn sorted_edge_keys(mesh: &TriangleMesh) -> Vec<u64> {
+    let mut keys = Vec::with_capacity(mesh.triangles.len() * 3);
+    for tri in &mesh.triangles {
+        for i in 0..3 {
+            let (a, b) = edge_key(tri[i], tri[(i + 1) % 3]);
+            keys.push(u64::from(a) << 32 | u64::from(b));
+        }
+    }
+    keys.sort_unstable();
+    keys
+}
+
+/// The length of each run of equal keys in `keys` (sorted).
+fn run_lengths(keys: &[u64]) -> impl Iterator<Item = (u64, usize)> + '_ {
+    let mut start = 0;
+    std::iter::from_fn(move || {
+        if start >= keys.len() {
+            return None;
+        }
+        let key = keys[start];
+        let mut end = start + 1;
+        while end < keys.len() && keys[end] == key {
+            end += 1;
+        }
+        let length = end - start;
+        start = end;
+        Some((key, length))
+    })
+}
+
 /// Finds every open-edge loop in the mesh. An edge shared by exactly one triangle is a boundary
 /// edge; boundary edges are grouped into loops by connectivity (two boundary edges are in the
 /// same loop if they share a vertex, transitively).
 pub fn open_edge_loops(mesh: &TriangleMesh) -> Vec<OpenEdgeLoop> {
-    let mut edge_count: HashMap<(u32, u32), u32> = HashMap::new();
-    for tri in &mesh.triangles {
-        for i in 0..3 {
-            let a = tri[i];
-            let b = tri[(i + 1) % 3];
-            *edge_count.entry(edge_key(a, b)).or_insert(0) += 1;
-        }
-    }
+    open_edge_loops_from_keys(&sorted_edge_keys(mesh))
+}
 
-    let boundary_edges: Vec<(u32, u32)> = edge_count
-        .into_iter()
+fn open_edge_loops_from_keys(keys: &[u64]) -> Vec<OpenEdgeLoop> {
+    let boundary_edges: Vec<(u32, u32)> = run_lengths(keys)
         .filter(|&(_, count)| count == 1)
-        .map(|(edge, _)| edge)
+        .map(|(key, _)| ((key >> 32) as u32, key as u32))
         .collect();
 
     // Adjacency: vertex -> the indices (into `boundary_edges`) of the boundary edges touching
@@ -151,26 +179,24 @@ pub struct WatertightReport {
     pub self_intersections: usize,
 }
 
-/// GEO-06: runs every watertight check on `mesh`.
+/// GEO-06: runs every watertight check on `mesh`. The two edge checks share one sorted list of
+/// edges.
 pub fn watertight_report(mesh: &TriangleMesh) -> WatertightReport {
+    let keys = sorted_edge_keys(mesh);
     WatertightReport {
-        open_edge_loops: open_edge_loops(mesh).len(),
-        non_manifold_edges: non_manifold_edges(mesh),
+        open_edge_loops: open_edge_loops_from_keys(&keys).len(),
+        non_manifold_edges: non_manifold_in_keys(&keys),
         self_intersections: self_intersecting_pairs(mesh),
     }
 }
 
 /// GEO-06: edges shared by more than two triangles.
 pub fn non_manifold_edges(mesh: &TriangleMesh) -> usize {
-    let mut edge_count: HashMap<(u32, u32), u32> = HashMap::new();
-    for tri in &mesh.triangles {
-        for i in 0..3 {
-            *edge_count
-                .entry(edge_key(tri[i], tri[(i + 1) % 3]))
-                .or_insert(0) += 1;
-        }
-    }
-    edge_count.values().filter(|&&c| c > 2).count()
+    non_manifold_in_keys(&sorted_edge_keys(mesh))
+}
+
+fn non_manifold_in_keys(keys: &[u64]) -> usize {
+    run_lengths(keys).filter(|&(_, count)| count > 2).count()
 }
 
 type V3 = [f64; 3];
@@ -282,7 +308,11 @@ pub fn self_intersecting_pairs(mesh: &TriangleMesh) -> usize {
     let cell = extent / per_axis;
     let index =
         |x: f64, k: usize| (((x - lo[k]) / cell).floor().max(0.0) as i64).min(per_axis as i64 - 1);
-    let mut grid: HashMap<[i64; 3], Vec<usize>> = HashMap::new();
+    // The grid as a flat list of (cell, triangle) entries sorted by cell: no per-cell
+    // allocation, and a run of equal cells is one cell's members (GEO-16: 10 million triangles).
+    let per = per_axis as i64;
+    let cell_id = |c: [i64; 3]| ((c[0] * per + c[1]) * per + c[2]) as u64;
+    let mut entries: Vec<(u64, u32)> = Vec::with_capacity(n + n / 2);
     for (i, (a, b)) in boxes.iter().enumerate() {
         let (i0, i1) = (
             [index(a[0], 0), index(a[1], 1), index(a[2], 2)],
@@ -291,39 +321,69 @@ pub fn self_intersecting_pairs(mesh: &TriangleMesh) -> usize {
         for x in i0[0]..=i1[0] {
             for y in i0[1]..=i1[1] {
                 for z in i0[2]..=i1[2] {
-                    grid.entry([x, y, z]).or_default().push(i);
+                    entries.push((cell_id([x, y, z]), i as u32));
                 }
             }
         }
     }
-    let mut count = 0;
-    for (key, members) in &grid {
-        for (m, &i) in members.iter().enumerate() {
-            for &j in &members[m + 1..] {
-                let (a, b) = (&boxes[i], &boxes[j]);
-                if (0..3).any(|k| a.1[k] < b.0[k] || b.1[k] < a.0[k]) {
-                    continue;
-                }
-                // Count each pair once: in the cell holding the low corner of the box overlap.
-                let corner = [
-                    index(a.0[0].max(b.0[0]), 0),
-                    index(a.0[1].max(b.0[1]), 1),
-                    index(a.0[2].max(b.0[2]), 2),
-                ];
-                if corner != *key {
-                    continue;
-                }
-                let (ti, tj) = (mesh.triangles[i], mesh.triangles[j]);
-                if ti.iter().any(|v| tj.contains(v)) {
-                    continue;
-                }
-                if triangles_intersect(tris[i], tris[j], eps) {
-                    count += 1;
+    entries.sort_unstable();
+    // Cell boundaries, then the cells shared out over the machine's cores.
+    let mut starts = vec![0usize];
+    for k in 1..entries.len() {
+        if entries[k].0 != entries[k - 1].0 {
+            starts.push(k);
+        }
+    }
+    starts.push(entries.len());
+    let cells = starts.len() - 1;
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |t| t.get())
+        .min(cells.max(1));
+    let chunk = cells.div_ceil(threads).max(1);
+    let count_cells = |from: usize, to: usize| -> usize {
+        let mut count = 0;
+        for cell in from..to {
+            let members = &entries[starts[cell]..starts[cell + 1]];
+            let key = members[0].0;
+            for (m, &(_, i)) in members.iter().enumerate() {
+                let i = i as usize;
+                for &(_, j) in &members[m + 1..] {
+                    let j = j as usize;
+                    let (a, b) = (&boxes[i], &boxes[j]);
+                    if (0..3).any(|k| a.1[k] < b.0[k] || b.1[k] < a.0[k]) {
+                        continue;
+                    }
+                    // Count each pair once: in the cell holding the low corner of the box overlap.
+                    let corner = [
+                        index(a.0[0].max(b.0[0]), 0),
+                        index(a.0[1].max(b.0[1]), 1),
+                        index(a.0[2].max(b.0[2]), 2),
+                    ];
+                    if cell_id(corner) != key {
+                        continue;
+                    }
+                    let (ti, tj) = (mesh.triangles[i], mesh.triangles[j]);
+                    if ti.iter().any(|v| tj.contains(v)) {
+                        continue;
+                    }
+                    if triangles_intersect(tris[i], tris[j], eps) {
+                        count += 1;
+                    }
                 }
             }
         }
-    }
-    count
+        count
+    };
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..threads)
+            .map(|t| {
+                let (from, to) = (t * chunk, ((t + 1) * chunk).min(cells));
+                let count_cells = &count_cells;
+                scope.spawn(move || count_cells(from, to.max(from)))
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).sum()
+    })
 }
 
 #[cfg(test)]
