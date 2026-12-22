@@ -334,13 +334,24 @@ fn files_text(
         // PHY-10: v2406 reads the gas from thermophysicalProperties, OpenFOAM 11 from
         // physicalProperties; the text is the same.
         Some(thermo) => {
-            let text = |object| thermophysical_properties_text(object, inputs, &thermo);
+            let text = |object| {
+                if state.family().is_buoyant() {
+                    buoyant_thermophysical_properties_text(object, inputs, &thermo)
+                } else {
+                    thermophysical_properties_text(object, inputs, &thermo)
+                }
+            };
             files.push((
                 "constant/thermophysicalProperties",
                 text("thermophysicalProperties"),
             ));
             files.push(("constant/physicalProperties", text("physicalProperties")));
         }
+    }
+    if let (Some(thermo), Ok(Some(buoyancy))) = (thermo, state.buoyancy_inputs()) {
+        files.push(("constant/g", gravity_text(buoyancy.gravity_m_s2)));
+        files.push(("constant/pRef", p_ref_text(thermo.pressure_pa)));
+        files.push(("0/p_rgh", p_rgh_field_text(state, thermo.pressure_pa)));
     }
     files.extend([
         (
@@ -946,7 +957,7 @@ fn fv_schemes_text(state: &WizardState) -> String {
         };
         (
             format!(
-                "    div(phi,e) {div};\n    div(phi,K) {div};\n    div(phi,Ekp) {div};\n    \
+                "    div(phi,e) {div};\n    div(phi,h) {div};\n    div(phi,K) {div};\n    div(phi,Ekp) {div};\n    \
                  div(phid,p) Gauss upwind;\n    div(phiv,p) Gauss upwind;\n    \
                  div((phi|interpolate(rho)),p) {upwind};\n"
             ),
@@ -1135,10 +1146,24 @@ fn family_fv_solution_text(
     let family = state.family();
     let mut fields: Vec<&str> = state.transported_turbulence_fields().to_vec();
     let _ = model;
-    if family.is_compressible() {
+    if family.is_buoyant() {
+        // buoyantPimpleFoam solves the enthalpy and `p_rgh`.
+        fields.push("h");
+        fields.push("p_rgh");
+    } else if family.is_compressible() {
         fields.push("e");
     }
-    let mut solvers = state.linear_solvers.solvers_text(&fields);
+    let mut solvers = state.linear_solvers.solvers_text(
+        &fields
+            .iter()
+            .copied()
+            .filter(|f| *f != "p_rgh")
+            .collect::<Vec<_>>(),
+    );
+    if family.is_buoyant() {
+        // `p_rgh` is solved like `p`.
+        solvers.push_str("    p_rgh\n    {\n        $p;\n    }\n");
+    }
     if family.is_compressible() {
         solvers.push_str("    \"rho.*\"\n    {\n        solver diagonal;\n    }\n");
     }
@@ -1157,10 +1182,18 @@ fn family_fv_solution_text(
     } else {
         ""
     };
-    let p_ref = if family.is_compressible() {
-        ""
+    let p_ref = if family.is_buoyant() {
+        // The reference level of `p_rgh` when no patch fixes it.
+        let p = state
+            .thermo_inputs()
+            .ok()
+            .flatten()
+            .map_or(101_325.0, |t| t.pressure_pa);
+        format!("    momentumPredictor yes;\n    pRefCell 0;\n    pRefValue {p};\n")
+    } else if family.is_compressible() {
+        String::new()
     } else {
-        "    pRefCell 0;\n    pRefValue 0;\n"
+        "    pRefCell 0;\n    pRefValue 0;\n".to_string()
     };
     let marker =
         crate::initial_conditions::marker(state.initial_condition, state.map_source.as_deref());
@@ -1365,6 +1398,13 @@ fn pressure_field_text(state: &WizardState) -> String {
         Ok(Some(thermo)) => ("[1 -1 -2 0 0 0 0]", thermo.pressure_pa.to_string()),
         _ => ("[0 2 -2 0 0 0 0]", "0".to_string()),
     };
+    // buoyantPimpleFoam: `p` is derived from `p_rgh` and the density, so it is `calculated`.
+    if state.family().is_buoyant() {
+        let boundary = patch_boundary_entries(state, |_| {
+            format!("        type calculated;\n        value uniform {value};\n")
+        });
+        return field_file("volScalarField", "p", dims, &value, boundary);
+    }
     let boundary = patch_boundary_entries_by(state, |assignment, role| {
         let condition = assignment
             .chosen_condition(BoundaryField::Pressure)
@@ -1374,16 +1414,80 @@ fn pressure_field_text(state: &WizardState) -> String {
     field_file("volScalarField", "p", dims, &value, boundary)
 }
 
+/// The text of `constant/g`.
+fn gravity_text(g: [f64; 3]) -> String {
+    format!(
+        "{header}dimensions [0 1 -2 0 0 0 0];\nvalue {};\n",
+        foam_vector(g),
+        header = foam_file_header("uniformDimensionedVectorField", "g"),
+    )
+}
+
+/// OpenFOAM 11 reads the reference pressure of the hydrostatic split from `constant/pRef`.
+fn p_ref_text(p: f64) -> String {
+    format!(
+        "{header}dimensions [1 -1 -2 0 0 0 0];\nvalue {p};\n",
+        header = foam_file_header("uniformDimensionedScalarField", "pRef"),
+    )
+}
+
+/// `p_rgh`, the pressure less the hydrostatic part, Pa: the wizard's pressure types for `p`
+/// map as zero-gradient types to `fixedFluxPressure` (the flux balances the weight at a wall
+/// or inlet) and fixed types to `prghPressure` (the pressure of the outside fluid).
+fn p_rgh_field_text(state: &WizardState, p: f64) -> String {
+    let boundary = patch_boundary_entries_by(state, |assignment, role| {
+        let condition = assignment
+            .chosen_condition(BoundaryField::Pressure)
+            .unwrap_or_else(|| BoundaryField::Pressure.role_default(role));
+        match condition {
+            FieldCondition::FixedValue | FieldCondition::FreestreamPressure => format!(
+                "        type prghPressure;\n        p uniform {p};\n        value uniform {p};\n"
+            ),
+            _ => format!("        type fixedFluxPressure;\n        value uniform {p};\n"),
+        }
+    });
+    field_file(
+        "volScalarField",
+        "p_rgh",
+        "[1 -1 -2 0 0 0 0]",
+        &p.to_string(),
+        boundary,
+    )
+}
+
+/// buoyantPimpleFoam: air as a perfect gas of constant properties, solved for its enthalpy
+/// (`heRhoThermo`, as OpenFOAM's hotRoom tutorial), with the reference pressure of the
+/// hydrostatic split.
+fn buoyant_thermophysical_properties_text(
+    object: &str,
+    inputs: &PhysicalInputs,
+    thermo: &crate::wizard_state::ThermoInputs,
+) -> String {
+    let text = thermophysical_properties_text(object, inputs, thermo)
+        .replace("sensibleInternalEnergy", "sensibleEnthalpy")
+        .replace("hePsiThermo", "heRhoThermo");
+    format!("{text}\npRef {};\n", thermo.pressure_pa)
+}
+
 /// PHY-10: the static temperature, K: fixed at the freestream value on inlets, `inletOutlet`
 /// on outlets and freestream patches, adiabatic (`zeroGradient`) walls.
 fn temperature_field_text(state: &WizardState, t: f64) -> String {
+    // A buoyant family's walls are held at the user's wall temperature, if they gave one.
+    let wall_temperature = state
+        .buoyancy_inputs()
+        .ok()
+        .flatten()
+        .and_then(|b| b.wall_temperature_k);
     let boundary = patch_boundary_entries(state, |role| {
         match role {
         PatchRole::Inlet => format!("        type fixedValue;\n        value uniform {t};\n"),
         PatchRole::Outlet | PatchRole::Freestream => format!(
             "        type inletOutlet;\n        inletValue uniform {t};\n        value uniform {t};\n"
         ),
-        PatchRole::Wall => "        type zeroGradient;\n".to_string(),
+        PatchRole::Wall => match wall_temperature {
+            Some(w) => format!("        type fixedValue;\n        value uniform {w};\n"),
+            None => "        type zeroGradient;\n".to_string(),
+        },
     }
     });
     field_file(
@@ -1872,6 +1976,9 @@ mod tests {
             state.freestream_temperature_text = "288.15".into();
             state.freestream_pressure_text = "101325".into();
         }
+        if family.is_buoyant() {
+            state.gravity_text = crate::wizard_state::DEFAULT_GRAVITY_TEXT.into();
+        }
         state
     }
 
@@ -1968,6 +2075,50 @@ mod tests {
         for file in ["0/alphat", "0/nut", "0/k", "0/epsilon"] {
             assert!(!dir.join(file).exists(), "{file}");
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PHY-10: a buoyant case runs buoyantPimpleFoam / fluid: `constant/g`, `p_rgh` with
+    /// `fixedFluxPressure` walls and a `prghPressure` outlet, `p` calculated, the enthalpy
+    /// solved (`heRhoThermo`), a fixed wall temperature when the user gives one.
+    #[test]
+    fn test_phy_10_buoyant_case_has_gravity_and_p_rgh() {
+        let dir = meshed_case_dir("phy10-buoyant");
+        let mut state = family_state(SolverFamily::TransientBuoyantRans);
+        state.gravity_text = "0 0 -9.81".into();
+        state.wall_temperature_text = "310".into();
+        assert!(state.all_errors(M).is_empty(), "{:?}", state.all_errors(M));
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        assert_eq!(
+            top_level(&control, "application").as_deref(),
+            Some("buoyantPimpleFoam")
+        );
+        assert_eq!(top_level(&control, "solver").as_deref(), Some("fluid"));
+        assert!(read(&dir, "constant/g").contains("value (0 0 -9.81);"));
+        assert!(read(&dir, "constant/pRef").contains("value 101325;"));
+        let thermo = read(&dir, "constant/thermophysicalProperties");
+        assert!(thermo.contains("heRhoThermo") && thermo.contains("sensibleEnthalpy"));
+        assert!(thermo.contains("pRef 101325;"), "{thermo}");
+        let p_rgh = read(&dir, "0/p_rgh");
+        assert!(p_rgh.contains("type fixedFluxPressure;"), "{p_rgh}");
+        assert!(p_rgh.contains("type prghPressure;"), "{p_rgh}");
+        assert!(read(&dir, "0/p").contains("type calculated;"));
+        assert!(read(&dir, "0/T").contains("type fixedValue;\n        value uniform 310;"));
+        let solution = read(&dir, "system/fvSolution");
+        assert!(
+            solution.contains("p_rghFinal") && solution.contains("hFinal"),
+            "{solution}"
+        );
+        assert!(solution.contains("momentumPredictor yes;"));
+        assert!(read(&dir, "system/fvSchemes").contains("div(phi,h)"));
+        // No gravity is refused with the fix.
+        state.gravity_text = "0 0 0".into();
+        let errors = state.all_errors(M);
+        assert!(
+            errors.iter().any(|e| e.message.contains("Gravity")),
+            "{errors:?}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

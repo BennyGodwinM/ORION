@@ -28,17 +28,21 @@ pub enum SolverFamily {
     /// supersonic and hypersonic flow, laminar (no turbulence model), perfect gas, marched in
     /// time.
     TransientDensityBasedLaminar,
+    /// `buoyantPimpleFoam` (OpenFOAM 11 `fluid`): transient compressible RANS with gravity,
+    /// solving `p_rgh` (the pressure less the hydrostatic part) and the enthalpy.
+    TransientBuoyantRans,
 }
 
 impl SolverFamily {
     /// Every family, in the order the selector lists them.
-    pub const ALL: [SolverFamily; 6] = [
+    pub const ALL: [SolverFamily; 7] = [
         SolverFamily::SteadyIncompressibleRans,
         SolverFamily::TransientIncompressibleRans,
         SolverFamily::SteadyCompressibleRans,
         SolverFamily::TransientCompressibleRans,
         SolverFamily::TransientIncompressibleLaminar,
         SolverFamily::TransientDensityBasedLaminar,
+        SolverFamily::TransientBuoyantRans,
     ];
 
     /// UIX-03: whether this family is the one the physics wizard's answers call for, so the
@@ -68,7 +72,14 @@ impl SolverFamily {
             SolverFamily::TransientDensityBasedLaminar => {
                 "Transient hypersonic laminar (rhoCentralFoam)"
             }
+            SolverFamily::TransientBuoyantRans => "Transient buoyant RANS (buoyantPimpleFoam)",
         }
+    }
+
+    /// Gravity acts on the flow: the pressure is split into `p_rgh` and the hydrostatic part,
+    /// the energy is the enthalpy and a gravity vector is an input.
+    pub fn is_buoyant(self) -> bool {
+        matches!(self, SolverFamily::TransientBuoyantRans)
     }
 
     /// Whether the solver can grow and shrink its time step to a Courant limit: `icoFoam`
@@ -102,6 +113,7 @@ impl SolverFamily {
                 | SolverFamily::TransientCompressibleRans
                 | SolverFamily::TransientIncompressibleLaminar
                 | SolverFamily::TransientDensityBasedLaminar
+                | SolverFamily::TransientBuoyantRans
         )
     }
 
@@ -113,6 +125,7 @@ impl SolverFamily {
             SolverFamily::SteadyCompressibleRans
                 | SolverFamily::TransientCompressibleRans
                 | SolverFamily::TransientDensityBasedLaminar
+                | SolverFamily::TransientBuoyantRans
         )
     }
 
@@ -135,6 +148,7 @@ impl SolverFamily {
             SolverFamily::TransientCompressibleRans => "rhoPimpleFoam",
             SolverFamily::TransientIncompressibleLaminar => "icoFoam",
             SolverFamily::TransientDensityBasedLaminar => "rhoCentralFoam",
+            SolverFamily::TransientBuoyantRans => "buoyantPimpleFoam",
         }
     }
 
@@ -156,6 +170,11 @@ impl SolverFamily {
             == (P::Incompressible, T::Transient, Tu::Laminar)
         {
             return Some(SolverFamily::TransientIncompressibleLaminar);
+        }
+        if (choice.physics, choice.time, choice.turbulence)
+            == (P::HeatTransfer, T::Transient, Tu::Rans)
+        {
+            return Some(SolverFamily::TransientBuoyantRans);
         }
         // Hypersonic: the density-based solver, which marches in time even toward a steady
         // state, laminar (no turbulence model).
@@ -632,6 +651,9 @@ pub enum FieldId {
     /// PHY-10: a compressible family's freestream temperature (K) and pressure.
     FreestreamTemperature,
     FreestreamPressure,
+    /// A buoyant family's gravity vector (m/s^2) and optional wall temperature (K).
+    Gravity,
+    WallTemperature,
 }
 
 /// What a `FieldError` is about.
@@ -828,6 +850,20 @@ pub struct WizardState {
     /// unit system's pressure unit.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub freestream_pressure_text: String,
+    /// A buoyant family's gravity vector `x y z` in m/s^2.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub gravity_text: String,
+    /// A buoyant family's wall temperature in K; blank leaves the walls adiabatic.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub wall_temperature_text: String,
+}
+
+/// A buoyant family's validated gravity and wall temperature.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BuoyancyInputs {
+    pub gravity_m_s2: [f64; 3],
+    /// `None`: the walls are adiabatic.
+    pub wall_temperature_k: Option<f64>,
 }
 
 /// PHY-21: the optional function objects, each off until the user picks it.
@@ -1585,6 +1621,9 @@ impl WizardState {
             .unwrap_or_default();
         self.reference_lengths_in_project_unit = true;
         // PHY-10: a compressible family starts from the ISA sea-level freestream.
+        if self.family().is_buoyant() {
+            self.gravity_text = DEFAULT_GRAVITY_TEXT.to_string();
+        }
         if self.family().is_compressible() {
             self.freestream_temperature_text = ISA_SEA_LEVEL_TEMPERATURE_TEXT.to_string();
             self.freestream_pressure_text =
@@ -1702,7 +1741,47 @@ impl WizardState {
         errors.extend(self.function_objects_config(unit).err().unwrap_or_default());
         errors.extend(self.wall_treatment_error());
         errors.extend(self.thermo_inputs().err().unwrap_or_default());
+        errors.extend(self.buoyancy_inputs().err().unwrap_or_default());
         errors
+    }
+
+    /// A buoyant family's validated gravity vector (m/s^2, not zero: no gravity is no
+    /// buoyancy, and a `p_rgh` case with none is the wrong solver) and wall temperature in K
+    /// (`None` when blank: adiabatic walls); `Ok(None)` for any other family.
+    pub fn buoyancy_inputs(&self) -> Result<Option<BuoyancyInputs>, Vec<FieldError>> {
+        if !self.family().is_buoyant() {
+            return Ok(None);
+        }
+        let gravity = match parse_vector(&self.gravity_text) {
+            Some(g) if g.iter().any(|c| *c != 0.0) => Ok(g),
+            _ => Err(FieldError::field(
+                FieldId::Gravity,
+                format!(
+                    "Gravity must be three numbers x y z in m/s^2, not all zero. Enter a vector \
+                     such as '{DEFAULT_GRAVITY_TEXT}' (standard gravity pulling toward -y)."
+                ),
+            )),
+        };
+        let wall = if self.wall_temperature_text.trim().is_empty() {
+            Ok(None)
+        } else {
+            parse_positive(
+                &self.wall_temperature_text,
+                FieldId::WallTemperature,
+                "Wall temperature",
+                "K",
+                "310",
+                None,
+            )
+            .map(Some)
+        };
+        match (gravity, wall) {
+            (Ok(gravity_m_s2), Ok(wall_temperature_k)) => Ok(Some(BuoyancyInputs {
+                gravity_m_s2,
+                wall_temperature_k,
+            })),
+            (g, w) => Err([g.err(), w.err()].into_iter().flatten().collect()),
+        }
     }
 
     /// ADV-13: the warning for a compressible family below Mach 0.3, once the inlet speed and
@@ -1710,7 +1789,7 @@ impl WizardState {
     pub fn low_mach_warning(&self) -> Option<LowMachWarning> {
         let family = self.family();
         // The density-based solver is the right one at any Mach number it is chosen for.
-        if !family.is_compressible() || family.is_density_based() {
+        if !family.is_compressible() || family.is_density_based() || family.is_buoyant() {
             return None;
         }
         let speed = self.physical_inputs().ok()?.inlet_velocity_mps;
@@ -2453,6 +2532,16 @@ pub const THERMO_HISTORY_FIELDS: [(FieldId, &str); 2] = [
     (FieldId::FreestreamPressure, "Freestream pressure"),
 ];
 
+/// PHY-10: the change-history names of a buoyant family's gravity and wall temperature,
+/// recorded only while the family is buoyant.
+pub const BUOYANT_HISTORY_FIELDS: [(FieldId, &str); 2] = [
+    (FieldId::Gravity, "Gravity (m/s^2)"),
+    (FieldId::WallTemperature, "Wall temperature (K)"),
+];
+
+/// The gravity written when a buoyant case is started: standard gravity pulling toward -y.
+pub const DEFAULT_GRAVITY_TEXT: &str = "0 -9.81 0";
+
 /// PHY-10: the change-history name of the adjustable time step choice.
 pub const ADJUST_TIME_STEP_FIELD: &str = "Adjust time step to the Courant limit";
 
@@ -2637,6 +2726,11 @@ impl WizardState {
                 values.push((name.to_string(), self.field_text(*id).to_string()));
             }
         }
+        if self.family().is_buoyant() {
+            for (id, name) in &BUOYANT_HISTORY_FIELDS {
+                values.push((name.to_string(), self.field_text(*id).to_string()));
+            }
+        }
         for (i, name) in FUNCTION_OBJECT_FIELDS.iter().enumerate() {
             values.push((
                 name.to_string(),
@@ -2676,6 +2770,7 @@ impl WizardState {
         if let Some((id, _)) = TRANSIENT_HISTORY_FIELDS
             .iter()
             .chain(THERMO_HISTORY_FIELDS.iter())
+            .chain(BUOYANT_HISTORY_FIELDS.iter())
             .find(|(_, name)| *name == field)
         {
             *self.field_text_mut(*id) = value.to_string();
@@ -2869,6 +2964,8 @@ impl WizardState {
             FieldId::WriteInterval => &self.controls.write_interval_text,
             FieldId::FreestreamTemperature => &self.freestream_temperature_text,
             FieldId::FreestreamPressure => &self.freestream_pressure_text,
+            FieldId::Gravity => &self.gravity_text,
+            FieldId::WallTemperature => &self.wall_temperature_text,
         }
     }
 
@@ -2907,6 +3004,8 @@ impl WizardState {
             FieldId::WriteInterval => &mut self.controls.write_interval_text,
             FieldId::FreestreamTemperature => &mut self.freestream_temperature_text,
             FieldId::FreestreamPressure => &mut self.freestream_pressure_text,
+            FieldId::Gravity => &mut self.gravity_text,
+            FieldId::WallTemperature => &mut self.wall_temperature_text,
         }
     }
 }

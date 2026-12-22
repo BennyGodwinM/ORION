@@ -21274,5 +21274,13 @@ mod shortcut_audit;
 mod command_audit;
 // UIX-26: float and hide a panel; 10 moves restore after a restart.
 mod panel_layout_audit;
+// UIX-09: each zone type shows in the 3D view at its size and position.
+mod zone_display_audit;
+// UIX-34: 20 object types open a menu in under 100 ms.
+mod menu_audit;
+// UIX-35: 10 known points read back coordinates and field values.
+mod query_audit;
+// UIX-18: states are not shown by colour alone.
+mod greyscale_audit;
 // REL-04: frame times while a 500 MB project autosaves (ignored; run in release).
 mod autosave_load;
