@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dir: ['C:\a1\orion', 'D:\b2\src']
+        dir: ['a1/orion', 'b2/deeper/src']
     defaults:
       run:
         shell: pwsh
