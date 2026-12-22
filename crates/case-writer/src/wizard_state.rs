@@ -31,11 +31,14 @@ pub enum SolverFamily {
     /// `buoyantPimpleFoam` (OpenFOAM 11 `fluid`): transient compressible RANS with gravity,
     /// solving `p_rgh` (the pressure less the hydrostatic part) and the enthalpy.
     TransientBuoyantRans,
+    /// `interFoam` (OpenFOAM 11 `incompressibleVoF`): laminar, transient flow of water and air
+    /// with a free surface (volume of fluid), gravity and surface tension.
+    TransientVofLaminar,
 }
 
 impl SolverFamily {
     /// Every family, in the order the selector lists them.
-    pub const ALL: [SolverFamily; 7] = [
+    pub const ALL: [SolverFamily; 8] = [
         SolverFamily::SteadyIncompressibleRans,
         SolverFamily::TransientIncompressibleRans,
         SolverFamily::SteadyCompressibleRans,
@@ -43,6 +46,7 @@ impl SolverFamily {
         SolverFamily::TransientIncompressibleLaminar,
         SolverFamily::TransientDensityBasedLaminar,
         SolverFamily::TransientBuoyantRans,
+        SolverFamily::TransientVofLaminar,
     ];
 
     /// UIX-03: whether this family is the one the physics wizard's answers call for, so the
@@ -73,7 +77,18 @@ impl SolverFamily {
                 "Transient hypersonic laminar (rhoCentralFoam)"
             }
             SolverFamily::TransientBuoyantRans => "Transient buoyant RANS (buoyantPimpleFoam)",
+            SolverFamily::TransientVofLaminar => "Transient free-surface laminar (interFoam)",
         }
+    }
+
+    /// Volume of fluid: water and air with a sharp interface (`alpha.water`).
+    pub fn is_vof(self) -> bool {
+        matches!(self, SolverFamily::TransientVofLaminar)
+    }
+
+    /// A gravity vector is an input (constant/g).
+    pub fn uses_gravity(self) -> bool {
+        self.is_buoyant() || self.is_vof()
     }
 
     /// Gravity acts on the flow: the pressure is split into `p_rgh` and the hydrostatic part,
@@ -101,6 +116,7 @@ impl SolverFamily {
             self,
             SolverFamily::TransientIncompressibleLaminar
                 | SolverFamily::TransientDensityBasedLaminar
+                | SolverFamily::TransientVofLaminar
         )
     }
 
@@ -114,6 +130,7 @@ impl SolverFamily {
                 | SolverFamily::TransientIncompressibleLaminar
                 | SolverFamily::TransientDensityBasedLaminar
                 | SolverFamily::TransientBuoyantRans
+                | SolverFamily::TransientVofLaminar
         )
     }
 
@@ -149,6 +166,7 @@ impl SolverFamily {
             SolverFamily::TransientIncompressibleLaminar => "icoFoam",
             SolverFamily::TransientDensityBasedLaminar => "rhoCentralFoam",
             SolverFamily::TransientBuoyantRans => "buoyantPimpleFoam",
+            SolverFamily::TransientVofLaminar => "interFoam",
         }
     }
 
@@ -156,6 +174,8 @@ impl SolverFamily {
     pub fn of11_module(self) -> &'static str {
         if self.is_density_based() {
             "shockFluid"
+        } else if self.is_vof() {
+            "incompressibleVoF"
         } else if self.is_compressible() {
             "fluid"
         } else {
@@ -170,6 +190,11 @@ impl SolverFamily {
             == (P::Incompressible, T::Transient, Tu::Laminar)
         {
             return Some(SolverFamily::TransientIncompressibleLaminar);
+        }
+        if (choice.physics, choice.time, choice.turbulence)
+            == (P::Multiphase, T::Transient, Tu::Laminar)
+        {
+            return Some(SolverFamily::TransientVofLaminar);
         }
         if (choice.physics, choice.time, choice.turbulence)
             == (P::HeatTransfer, T::Transient, Tu::Rans)
@@ -1621,7 +1646,7 @@ impl WizardState {
             .unwrap_or_default();
         self.reference_lengths_in_project_unit = true;
         // PHY-10: a compressible family starts from the ISA sea-level freestream.
-        if self.family().is_buoyant() {
+        if self.family().uses_gravity() {
             self.gravity_text = DEFAULT_GRAVITY_TEXT.to_string();
         }
         if self.family().is_compressible() {
@@ -1749,7 +1774,7 @@ impl WizardState {
     /// buoyancy, and a `p_rgh` case with none is the wrong solver) and wall temperature in K
     /// (`None` when blank: adiabatic walls); `Ok(None)` for any other family.
     pub fn buoyancy_inputs(&self) -> Result<Option<BuoyancyInputs>, Vec<FieldError>> {
-        if !self.family().is_buoyant() {
+        if !self.family().uses_gravity() {
             return Ok(None);
         }
         let gravity = match parse_vector(&self.gravity_text) {
@@ -1762,7 +1787,7 @@ impl WizardState {
                 ),
             )),
         };
-        let wall = if self.wall_temperature_text.trim().is_empty() {
+        let wall = if self.wall_temperature_text.trim().is_empty() || !self.family().is_buoyant() {
             Ok(None)
         } else {
             parse_positive(
@@ -2431,15 +2456,20 @@ impl WizardState {
             )
             .map(si(Quantity::Length))
         };
-        let nu = parse_positive(
-            &self.kinematic_viscosity_text,
-            FieldId::KinematicViscosity,
-            "Kinematic viscosity",
-            sys.unit(Quantity::KinematicViscosity),
-            &example_in(sys, Quantity::KinematicViscosity, 1.5e-5),
-            None,
-        )
-        .map(si(Quantity::KinematicViscosity));
+        // Free-surface flow of water and air: the viscosities are the two fluids' own.
+        let nu = if self.family().is_vof() {
+            Ok(VOF_WATER_NU)
+        } else {
+            parse_positive(
+                &self.kinematic_viscosity_text,
+                FieldId::KinematicViscosity,
+                "Kinematic viscosity",
+                sys.unit(Quantity::KinematicViscosity),
+                &example_in(sys, Quantity::KinematicViscosity, 1.5e-5),
+                None,
+            )
+            .map(si(Quantity::KinematicViscosity))
+        };
         match (velocity, intensity, length, nu) {
             (Ok(u), Ok(i), Ok(l), Ok(nu)) => Ok(PhysicalInputs {
                 inlet_velocity_mps: u,
@@ -2538,6 +2568,14 @@ pub const BUOYANT_HISTORY_FIELDS: [(FieldId, &str); 2] = [
     (FieldId::Gravity, "Gravity (m/s^2)"),
     (FieldId::WallTemperature, "Wall temperature (K)"),
 ];
+
+/// Water at 20 C: kinematic viscosity (m^2/s), density (kg/m^3) and, with air's, the surface
+/// tension (N/m) of the free-surface (interFoam) case.
+pub const VOF_WATER_NU: f64 = 1e-6;
+pub const VOF_WATER_RHO: f64 = 1000.0;
+pub const VOF_AIR_NU: f64 = 1.48e-5;
+pub const VOF_AIR_RHO: f64 = 1.0;
+pub const VOF_SURFACE_TENSION: f64 = 0.07;
 
 /// The gravity written when a buoyant case is started: standard gravity pulling toward -y.
 pub const DEFAULT_GRAVITY_TEXT: &str = "0 -9.81 0";
@@ -2726,8 +2764,11 @@ impl WizardState {
                 values.push((name.to_string(), self.field_text(*id).to_string()));
             }
         }
-        if self.family().is_buoyant() {
+        if self.family().uses_gravity() {
             for (id, name) in &BUOYANT_HISTORY_FIELDS {
+                if *id == FieldId::WallTemperature && !self.family().is_buoyant() {
+                    continue;
+                }
                 values.push((name.to_string(), self.field_text(*id).to_string()));
             }
         }
