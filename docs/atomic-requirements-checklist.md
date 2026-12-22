@@ -88,8 +88,8 @@ The specification and the reference cases give the limits. Where the specificati
 | BAS-08.1 | Maximum UI frame time during import, meshing, and solving | less than 50 | ms | Profiler | \[ \] |
 | BAS-09.1 | Numeric fields with no unit shown | equal to 0 | fields | UI audit script | \[ \] |
 | BAS-09.2 | SI to Imperial conversion error | less than 0.001 | percent | Table-driven test | \[ \] |
-| BAS-10.1 | Invalid inputs accepted | equal to 0 of 30 | inputs | Invalid-input test run | \[ \] |
-| BAS-10.2 | Files written after a rejected input | equal to 0 | files | Directory comparison | \[ \] |
+| BAS-10.1 | Invalid inputs accepted | equal to 0 of 30 | inputs | Invalid-input test run | \[x\] |
+| BAS-10.2 | Files written after a rejected input | equal to 0 | files | Directory comparison | \[x\] |
 | BAS-11.1 | Total log size after rotation | at most 100 | MB | Generate logs until rotation | \[ \] |
 | BAS-12.1 | Settings lost after restart | equal to 0 | settings | Change all, restart, compare | \[ \] |
 | BAS-13.1 | Setup fields with no tooltip | equal to 0 | fields | Lint check in CI | \[ \] |
@@ -189,8 +189,8 @@ The specification and the reference cases give the limits. Where the specificati
 | MSH-01.1 | Mesh types that pass checkMesh with zero failed checks | equal to 5 of 5 | types | Mesh the same body five ways | \[ \] |
 | MSH-02.1 | O-grid expansion ratio difference from the dictionary | equal to 0 | ratio | Compare mesh and dictionary | \[ \] |
 | MSH-02.2 | Failed checkMesh checks on the O-grid | equal to 0 | checks | Run checkMesh | \[ \] |
-| MSH-03.1 | motorBike cell count difference from the expected count | less than 10 | percent | Count cells | \[ \] |
-| MSH-03.2 | Failed checkMesh checks on motorBike | equal to 0 | checks | Run checkMesh | \[ \] |
+| MSH-03.1 | motorBike cell count difference from the expected count | less than 10 | percent | Count cells | \[x\] |
+| MSH-03.2 | Failed checkMesh checks on motorBike | equal to 0 | checks | Run checkMesh | \[x\] |
 | MSH-04.1 | Polyhedral cells with more than 6 faces after conversion | at least 1 | cells | Count cells by face number | \[ \] |
 | MSH-04.2 | Solver iterations completed on the polyhedral mesh | at least 1 | iterations | Run one iteration | \[ \] |
 | MSH-05.1 | Tutorial runs that finish on a Gmsh-made mesh | equal to 1 | runs | Import and run | \[ \] |
@@ -367,18 +367,18 @@ The specification and the reference cases give the limits. Where the specificati
 | --- | --- | --- | --- | --- | --- |
 | RUN-01.1 | Manual steps needed on the pitzDaily template | equal to 0 | steps | Press Run and watch | \[ \] |
 | RUN-01.2 | Pipeline stages that fail to complete | equal to 0 of 5 | stages | Read the stage log | \[ \] |
-| RUN-02.1 | Stages that leave an invalid case when run alone | equal to 0 of 4 | stages | Validate after each | \[ \] |
+| RUN-02.1 | Stages that leave an invalid case when run alone | equal to 0 of 4 | stages | Validate after each | \[x\] |
 | RUN-03.1 | OpenFOAM versions detected correctly | equal to 2 of 2 | versions | v2406 and 11 machines | \[ \] |
 | RUN-04.1 | Lines for which pitzDaily fails to complete | equal to 0 of 2 | lines | Run on both lines | \[ \] |
-| RUN-05.1 | Processors made by a 4-core decomposition | equal to 4 | processors | Count directories | \[ \] |
-| RUN-05.2 | Default core count difference from physical cores minus one | equal to 0 | cores | Read the default | \[ \] |
-| RUN-05.3 | Reconstructed result difference from serial | within the solver tolerance (error ÷ tolerance at most 1.0) | ratio | Compare fields | \[ \] |
+| RUN-05.1 | Processors made by a 4-core decomposition | equal to 4 | processors | Count directories | \[x\] |
+| RUN-05.2 | Default core count difference from physical cores minus one | equal to 0 | cores | Read the default | \[x\] |
+| RUN-05.3 | Reconstructed result difference from serial | within the solver tolerance (error ÷ tolerance at most 1.0) | ratio | Compare fields | \[x\] |
 | RUN-06.1 | Load imbalance difference from an independent calculation | less than 1 | percent | Independent script | \[ \] |
-| RUN-07.1 | Time to a restartable directory after a graceful stop | less than 10 | s | Timer | \[ \] |
-| RUN-07.2 | Time to end all solver processes after an immediate stop | less than 3 | s | Timer | \[ \] |
-| RUN-07.3 | Orphan processes after an immediate stop | equal to 0 | processes | List processes | \[ \] |
-| RUN-08.1 | Delay for an end-time change to take effect | at most 1 | write interval | Change during a run | \[ \] |
-| RUN-08.2 | End-time changes missing from the history | equal to 0 | changes | Read the history | \[ \] |
+| RUN-07.1 | Time to a restartable directory after a graceful stop | less than 10 | s | Timer | \[x\] |
+| RUN-07.2 | Time to end all solver processes after an immediate stop | less than 3 | s | Timer | \[x\] |
+| RUN-07.3 | Orphan processes after an immediate stop | equal to 0 | processes | List processes | \[x\] |
+| RUN-08.1 | Delay for an end-time change to take effect | at most 1 | write interval | Change during a run | \[x\] |
+| RUN-08.2 | End-time changes missing from the history | equal to 0 | changes | Read the history | \[x\] |
 | RUN-09.1 | Restart options that start from the wrong time | equal to 0 of 3 | options | Read the first log line | \[ \] |
 | RUN-10.1 | Queued cases that run out of order | equal to 0 of 8 | cases | Read the run order | \[ \] |
 | RUN-10.2 | Cancelled cases that start | equal to 0 | cases | Cancel and watch | \[ \] |
@@ -679,8 +679,8 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-17.1 | Injected negative values not found | equal to 0 | values | Inject one | \[ \] |
 | NUM-18.1 | Left-right force ratio difference from 1 | within 0.5 | percent | Symmetric cylinder | \[ \] |
 | NUM-19.1 | Library cases with a missing source, tolerance, or basis | equal to 0 | cases | Library script | \[ \] |
-| NUM-20.1 | Fields filled in each reference case definition | equal to 5 of 5 fields (source, citation, quantity, tolerance with unit, tolerance basis) | fields | A script reads every definition of the next phase on the day before it starts | \[ \] |
-| NUM-20.2 | Reference cases of the next phase without a definition | equal to 0 cases | cases | A script lists the propeller, ramp inlet, nozzle, store separation, and flexible flap cases and counts the missing ones | \[ \] |
+| NUM-20.1 | Fields filled in each reference case definition | equal to 5 of 5 fields (source, citation, quantity, tolerance with unit, tolerance basis) | fields | A script reads every definition of the next phase on the day before it starts | \[x\] |
+| NUM-20.2 | Reference cases of the next phase without a definition | equal to 0 cases | cases | A script lists the propeller, ramp inlet, nozzle, store separation, and flexible flap cases and counts the missing ones | \[x\] |
 
 ## 7. Integration, Verification, and Standards Checks (INT, VER, MIL, FAA)
 
@@ -715,8 +715,8 @@ In this section, a check marked with the word "published" uses the reference val
 | INT-19.2 | Licences not approved by a reviewer | equal to 0 | licences | Review | \[ \] |
 | INT-20.1 | Places missing the OpenFOAM notice (About window, installer) | equal to 0 of 2 | places | Read both | \[ \] |
 | INT-21.1 | Projects that use a different installation from the one selected | equal to 0 | projects | Select and run | \[ \] |
-| INT-22.1 | pitzDaily workflow steps that fail with the network off | equal to 0 | steps | Run offline | \[ \] |
-| INT-23.1 | Outgoing project data during a full workflow | equal to 0 | bytes | Network monitor | \[ \] |
+| INT-22.1 | pitzDaily workflow steps that fail with the network off | equal to 0 | steps | Run offline | \[x\] |
+| INT-23.1 | Outgoing project data during a full workflow | equal to 0 | bytes | Network monitor | \[x\] |
 | INT-24.1 | Network connections opened in locked mode | equal to 0 | connections | Network monitor | \[ \] |
 
 ### 7.2 Performance, Verification, and Release (VER)

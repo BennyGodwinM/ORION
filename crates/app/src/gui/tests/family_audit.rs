@@ -100,8 +100,9 @@ fn test_uix_03_family_selector_offers_only_fitting_families() {
         }
     }
     assert_eq!(
-        offered_any, 4,
-        "PHY-10: steady or transient, incompressible or compressible RANS each fit one family"
+        offered_any, 5,
+        "PHY-10: steady or transient, incompressible or compressible RANS, and laminar transient \
+         incompressible, each fit one family"
     );
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);

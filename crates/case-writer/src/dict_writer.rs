@@ -305,6 +305,9 @@ fn files_text(
     let turbulence = inflow_turbulence(inputs);
     // Validated by the caller; `None` for an incompressible family.
     let thermo = state.thermo_inputs().ok().flatten();
+    if state.family().is_laminar() {
+        return laminar_files_text(state, inputs, settings);
+    }
 
     let mut files: Vec<(&str, String)> = vec![
         ("system/fvSchemes", fv_schemes_text(state)),
@@ -372,6 +375,49 @@ fn files_text(
     }
 
     files
+}
+
+/// PHY-10: the files of a laminar incompressible family (`icoFoam`): the same fluid, fields
+/// and schemes as the RANS families, with no turbulence model, `nut` or turbulence fields.
+/// OpenFOAM 11's `incompressibleFluid` module reads `momentumTransport` (`laminar`) where
+/// v2406's `icoFoam` reads none; both are written.
+fn laminar_files_text(
+    state: &WizardState,
+    inputs: &PhysicalInputs,
+    settings: &SolverSettings,
+) -> Vec<(&'static str, String)> {
+    vec![
+        ("system/fvSchemes", fv_schemes_text(state)),
+        (
+            "system/fvSolution",
+            fv_solution_text(state.schemes.turbulence_model, settings, state),
+        ),
+        (
+            "constant/transportProperties",
+            transport_properties_text(inputs),
+        ),
+        (
+            "constant/physicalProperties",
+            physical_properties_text(inputs),
+        ),
+        (
+            "constant/momentumTransport",
+            laminar_transport_text("momentumTransport"),
+        ),
+        (
+            "constant/turbulenceProperties",
+            laminar_transport_text("turbulenceProperties"),
+        ),
+        ("0/U", velocity_field_text(state, inputs, settings)),
+        ("0/p", pressure_field_text(state)),
+    ]
+}
+
+fn laminar_transport_text(object: &str) -> String {
+    format!(
+        "{header}simulationType laminar;\n",
+        header = foam_file_header("dictionary", object),
+    )
 }
 
 /// The Wall-role patches — the patches the force function objects integrate over.
@@ -858,9 +904,7 @@ fn fv_schemes_text(state: &WizardState) -> String {
         "steadyState"
     };
     let turbulence_div: String = state
-        .schemes
-        .turbulence_model
-        .transported_fields()
+        .transported_turbulence_fields()
         .iter()
         .map(|f| format!("    div(phi,{f}) {div};\n"))
         .collect();
@@ -1016,7 +1060,8 @@ fn family_fv_solution_text(
     state: &WizardState,
 ) -> String {
     let family = state.family();
-    let mut fields: Vec<&str> = model.transported_fields().to_vec();
+    let mut fields: Vec<&str> = state.transported_turbulence_fields().to_vec();
+    let _ = model;
     if family.is_compressible() {
         fields.push("e");
     }
@@ -1056,8 +1101,14 @@ fn family_fv_solution_text(
         let pimple = format!(
             "{{\n    nOuterCorrectors 1;\n    nCorrectors 2;\n    nNonOrthogonalCorrectors 0;\n{p_ref}{p_limits}}}\n"
         );
+        // `icoFoam` reads its pressure-velocity loop as `PISO`.
+        let piso = if family.is_laminar() {
+            format!("PISO\n{pimple}\n")
+        } else {
+            String::new()
+        };
         return format!(
-            "{header}solvers\n{{\n{solvers}}}\n\nPIMPLE\n{pimple}\n\
+            "{header}solvers\n{{\n{solvers}}}\n\n{piso}PIMPLE\n{pimple}\n\
              relaxationFactors\n{{\n    equations\n    {{\n        \".*\" 1;\n    }}\n}}\n{marker}"
         );
     }
@@ -1758,6 +1809,47 @@ mod tests {
             rest.starts_with(' ')
                 .then(|| rest.trim().trim_end_matches(';').to_string())
         })
+    }
+
+    /// PHY-10: a laminar transient incompressible case runs icoFoam (OpenFOAM 11:
+    /// incompressibleFluid with laminar momentum transport): PISO, no turbulence model, no
+    /// `nut` or turbulence fields, and no turbulence input asked for.
+    #[test]
+    fn test_phy_10_laminar_incompressible_case_has_no_turbulence() {
+        let dir = meshed_case_dir("phy10-ico");
+        let mut state = family_state(SolverFamily::TransientIncompressibleLaminar);
+        // Laminar: the turbulence inputs are not asked for.
+        state.turbulence_intensity_text.clear();
+        state.turbulence_length_scale_text.clear();
+        assert!(state.all_errors(M).is_empty(), "{:?}", state.all_errors(M));
+        state.controls.end_time_text = "0.5".into();
+        state.controls.time_step_text = "5e-3".into();
+        state.controls.write_interval_text = "0.1".into();
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        assert_eq!(
+            top_level(&control, "application").as_deref(),
+            Some("icoFoam")
+        );
+        assert_eq!(
+            top_level(&control, "solver").as_deref(),
+            Some("incompressibleFluid")
+        );
+        let solution = read(&dir, "system/fvSolution");
+        assert!(solution.contains("PISO\n{\n    nOuterCorrectors 1;\n    nCorrectors 2;"));
+        assert!(solution.contains("pFinal"), "{solution}");
+        assert!(!solution.contains("epsilon") && !solution.contains("nuTilda"));
+        let schemes = read(&dir, "system/fvSchemes");
+        assert!(!schemes.contains("div(phi,k)"), "{schemes}");
+        for file in ["0/nut", "0/k", "0/epsilon", "0/omega", "0/nuTilda", "0/T"] {
+            assert!(!dir.join(file).exists(), "{file}");
+        }
+        for object in ["momentumTransport", "turbulenceProperties"] {
+            let text = read(&dir, &format!("constant/{object}"));
+            assert!(text.contains("simulationType laminar;"), "{text}");
+        }
+        assert!(read(&dir, "0/U").contains("class       volVectorField"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// PHY-10: a transient incompressible case runs pimpleFoam / incompressibleFluid, marched
