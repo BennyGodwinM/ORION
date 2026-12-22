@@ -1,0 +1,29 @@
+# Measured characteristic of the benchmark fan FAN-01: a low-pressure axial fan in a short duct,
+# 9 blades (NACA 4510), 495 mm diameter, 1486 rpm, ISO 5801 inlet-chamber test.
+# Column 1: volume flow, m3/s. Column 2: total-to-static pressure rise, Pa (chamber static
+# pressure against ambient). File characteristic_n1ug.h5, key volumetric_flow_in_m3_per_s and
+# p_chamber_static_in_Pa, rounded to 4 and 2 decimals.
+# Source: Benchmark-Dataset FAN-01, European Acoustics Association (EAA) benchmark platform,
+# Zenodo https://doi.org/10.5281/zenodo.8418341 (licence CC BY 4.0); described in
+# arXiv:2211.12014, "Dataset FAN-01: Revisiting the EAA Benchmark for a low-pressure axial fan".
+flow_m3_s,total_to_static_rise_pa
+0.1994,252.84
+0.2918,245.86
+0.3897,238.25
+0.4963,225.41
+0.6061,204.61
+0.6927,181.77
+0.8035,139.15
+0.8973,135.15
+0.9940,134.68
+1.0898,137.10
+1.1861,137.92
+1.3056,133.67
+1.4032,126.46
+1.4941,115.80
+1.5928,103.24
+1.6998,85.87
+1.8039,63.95
+1.9072,42.78
+1.9946,24.66
+2.0787,6.79

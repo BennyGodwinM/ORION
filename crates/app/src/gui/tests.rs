@@ -21574,6 +21574,45 @@ fn test_phy_25_set_hinge_binds_a_flap_to_its_patch() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// ADV-22 — Given a blade pitch parameter with a hinge, When Case Setup shows its row, Then the
+/// rotor row (number of blades, rotor centre, rotor axis) is on screen inside the 1024-wide
+/// window with the blade patch named by a text field; Set hinge starts a pitch with 3 blades.
+#[test]
+fn test_adv_22_blade_pitch_shows_its_rotor_row_inside_the_window() {
+    let (dir, mut app, ctx) = parameters_app("adv22-rotor-row");
+    WINDOW_SIZE.with(|s| s.set(TALL_WINDOW));
+    add_parameter(&mut app, "pitch", study::ParameterKind::BladePitch, "0", "");
+    app.geometry.patches.patches.push(geometry::patch::Patch {
+        name: "blade1".to_string(),
+        face_indices: vec![0],
+        kind: geometry::patch::PatchKind::Wall,
+    });
+    let output = frames_until_visible(&ctx, &mut app, &["Set hinge"]);
+    click(&ctx, &mut app, &output, "Set hinge");
+    let hinge = app.case_setup.study.set.parameters[0]
+        .hinge
+        .clone()
+        .unwrap();
+    assert_eq!(hinge.blades, 3);
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &["Number of blades", "Rotor axis", "Blade patch name"],
+    );
+    for label in ["Number of blades", "Rotor axis", "Blade patch name"] {
+        let r = rect_of(&output, label);
+        assert!(
+            r.min.x >= 0.0 && r.max.x <= SCREEN.x,
+            "{label} is at {r:?}, outside the window"
+        );
+    }
+    assert!(text_list(&output)
+        .iter()
+        .any(|t| t.starts_with("Rotor centre (")));
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PHY-25 — Given a millimetre project and a flap hinged at x = 0.25 m, When Case Setup shows
 /// the hinge row, Then the hinge point reads 250 in "Hinge point (mm)" (the project's unit), and
 /// the stored point stays exactly 0.25 m while it is not edited.

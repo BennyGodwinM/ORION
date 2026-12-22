@@ -12,6 +12,7 @@ pub mod divergence;
 pub mod eta;
 pub mod export_provenance;
 pub mod failure_cause;
+pub mod fan_curve;
 pub mod field_min_max;
 pub mod force_coeffs;
 pub mod history;

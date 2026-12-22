@@ -126,6 +126,16 @@ fn is_bound(set: &ParameterSet, p: &study::Parameter) -> bool {
 /// setting, or a parameter the study varies cannot change the case yet.
 pub fn parameter_blocker(set: &ParameterSet, cases: &[StudyCase]) -> Option<String> {
     for p in &set.parameters {
+        // ADV-22: the blades of a blade pitch are placed about the rotor axis.
+        if let (ParameterKind::BladePitch, Some(h)) = (p.kind, &p.hinge) {
+            if h.blades >= 2 && h.rotor_axis.iter().all(|c| *c == 0.0) {
+                return Some(format!(
+                    "Parameter '{}' has a rotor axis with no direction. Enter a rotor axis such \
+                     as 0 0 1 on its row in Parameters.",
+                    p.name
+                ));
+            }
+        }
         let varies = cases
             .iter()
             .any(|c| c.values.get(&p.name) != cases[0].values.get(&p.name));
@@ -216,17 +226,28 @@ pub fn deflections(
 ) -> Vec<(meshing::control_surface::Hinge, f64)> {
     set.parameters
         .iter()
-        .filter_map(|p| {
-            let h = p.hinge.as_ref()?;
-            let degrees = *case.values.get(&p.name)?;
-            Some((
-                meshing::control_surface::Hinge {
-                    patch: h.patch.clone(),
-                    point_m: h.point_m,
-                    direction: h.axis,
-                },
-                degrees,
-            ))
+        .flat_map(|p| {
+            let (Some(h), Some(degrees)) = (p.hinge.as_ref(), case.values.get(&p.name)) else {
+                return Vec::new();
+            };
+            let single = meshing::control_surface::Hinge {
+                patch: h.patch.clone(),
+                point_m: h.point_m,
+                direction: h.axis,
+            };
+            // ADV-22: a blade pitch turns every blade about its own axis.
+            let hinges = if p.kind == ParameterKind::BladePitch {
+                meshing::control_surface::blade_hinges(
+                    &single,
+                    h.blades,
+                    h.rotor_point_m,
+                    h.rotor_axis,
+                )
+                .unwrap_or_else(|_| vec![single])
+            } else {
+                vec![single]
+            };
+            hinges.into_iter().map(|h| (h, *degrees)).collect()
         })
         .collect()
 }
@@ -689,6 +710,7 @@ mod tests {
             patch: "flap".into(),
             point_m: [0.7, 0.0, 0.0],
             axis: [0.0, 1.0, 0.0],
+            ..Hinge::new("")
         });
         assert_eq!(parameter_blocker(&set, &cases), None);
         let dir = root.path().join("p.study");
@@ -738,5 +760,35 @@ mod tests {
                 serde_json::from_slice(&std::fs::read(p.dir.join(CASE_RECORD)).unwrap()).unwrap();
             assert_eq!(record["parameters"]["flap"], angle);
         }
+    }
+
+    /// ADV-22: a blade pitch of 2 degrees on a 3-blade rotor is three deflections of 2 degrees,
+    /// one per blade patch (`blade1` to `blade3`), each about the first blade's pitch axis turned
+    /// 120 degrees about the rotor axis; a rotor axis with no direction is refused with the fix.
+    #[test]
+    fn test_adv_22_blade_pitch_makes_one_deflection_per_blade() {
+        let mut set = ParameterSet::default();
+        set.add(Parameter::new("pitch", ParameterKind::BladePitch, 2.0))
+            .unwrap();
+        let mut hinge = Hinge::new("blade");
+        hinge.blades = 3;
+        hinge.axis = [1.0, 0.0, 0.0];
+        set.parameters[0].hinge = Some(hinge);
+        let matrix = StudyMatrix::FullFactorial {
+            factors: vec![Factor::new("pitch", &[0.0, 2.0])],
+        };
+        let cases = matrix.cases(&set).unwrap();
+        assert_eq!(parameter_blocker(&set, &cases), None);
+        let moves = deflections(&set, &cases[1]);
+        assert_eq!(moves.len(), 3);
+        let patches: Vec<&str> = moves.iter().map(|(h, _)| h.patch.as_str()).collect();
+        assert_eq!(patches, ["blade1", "blade2", "blade3"]);
+        assert!(moves.iter().all(|(_, deg)| *deg == 2.0));
+        let (c, s) = (120f64.to_radians().cos(), 120f64.to_radians().sin());
+        let second = moves[1].0.direction;
+        assert!((second[0] - c).abs() < 1e-12 && (second[1] - s).abs() < 1e-12);
+        set.parameters[0].hinge.as_mut().unwrap().rotor_axis = [0.0; 3];
+        let refused = parameter_blocker(&set, &cases).unwrap();
+        assert!(refused.contains("rotor axis"), "{refused}");
     }
 }

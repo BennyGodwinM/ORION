@@ -225,6 +225,28 @@ fn test_uix_04_every_hard_option_shows_its_help_button() {
     app.case_setup.study.options_view.show_advanced = true;
     add_parameter(&mut app, "alpha", study::ParameterKind::Alpha, "0", "");
     add_parameter(&mut app, "flap", study::ParameterKind::Flap, "0", "");
+    // ADV-22: a blade pitch with a hinge shows its rotor row.
+    add_parameter(&mut app, "pitch", study::ParameterKind::BladePitch, "0", "");
+    if let Some(p) = app
+        .case_setup
+        .study
+        .set
+        .parameters
+        .iter_mut()
+        .find(|p| p.name == "pitch")
+    {
+        let mut hinge = study::Hinge::new("blade");
+        hinge.blades = 3;
+        p.hinge = Some(hinge);
+    }
+    settle_and_collect(&ctx, &mut app, &mut clock, &mut shown);
+    // It is taken out again so the headings below sit where they did without it.
+    app.case_setup
+        .study
+        .set
+        .parameters
+        .retain(|p| p.name != "pitch");
+    settle_and_collect(&ctx, &mut app, &mut clock, &mut shown);
     settle_and_collect(&ctx, &mut app, &mut clock, &mut shown);
     for heading in [
         crate::screens::study_derivatives::HEADING,

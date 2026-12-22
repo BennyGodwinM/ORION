@@ -74,20 +74,17 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("venturi-case", "Write a venturi cavitation case"),
             ("nozzle-case", "Write a converging-diverging nozzle case"),
             ("wedge-shock", "Write a Mach 3 wedge oblique-shock case"),
+            ("blunt-body", "Write a Mach 10 blunt body case"),
+            (
+                "multi-rotor",
+                "Write a case with several rotors at their own speeds",
+            ),
             ("flat-plate", "Write a flat plate transition case (T3A)"),
             ("actuator-disk", "Write an actuator disk case"),
-            (
-                "actuator-line",
-                "Write an actuator line (lifting line) case",
-            ),
             ("falling-sphere", "Write a sphere falling in still air case"),
             (
                 "hover-rotor",
                 "Write the Caradonna-Tung hovering rotor case",
-            ),
-            (
-                "ramp-inlet",
-                "Write a two-ramp inlet case (read with inlet-analysis)",
             ),
             (
                 "su2-case",
@@ -129,6 +126,12 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
         "Read results",
         &[
             ("compare", "Compare two runs as a difference field"),
+            ("fan-curve", "Print a fan curve from solved cases"),
+            ("rotor-performance", "Print a rotor's performance"),
+            (
+                "rotor-sweep",
+                "Make the cases of a rotor sweep, or plot their curve",
+            ),
             ("average", "Time average and RMS of a transient run"),
             ("spectrum", "Frequency spectrum of a probe signal"),
             (

@@ -28,6 +28,44 @@ pub struct Hinge {
     pub direction: [f64; 3],
 }
 
+/// ADV-22: the pitch hinges of a rotor's `blades` blades. Blade k (k = 1..N) is the patch
+/// `<hinge.patch>k`; its pitch axis is `hinge`'s axis turned by (k - 1) x 360 / N degrees about
+/// the rotor axis (through `rotor_point_m`, direction `rotor_axis`), so one pitch angle turns every
+/// blade the same way about its own axis. Fewer than 2 blades give `hinge` itself. The error
+/// names the problem and the next action.
+pub fn blade_hinges(
+    hinge: &Hinge,
+    blades: u32,
+    rotor_point_m: [f64; 3],
+    rotor_axis: [f64; 3],
+) -> Result<Vec<Hinge>, String> {
+    if blades < 2 {
+        return Ok(vec![hinge.clone()]);
+    }
+    let add = |a: [f64; 3], b: [f64; 3]| [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+    (0..blades)
+        .map(|k| {
+            let turn = geometry::transform::rotation_about_line(
+                rotor_point_m,
+                rotor_axis,
+                360.0 * f64::from(k) / f64::from(blades),
+            )
+            .ok_or_else(|| {
+                "The rotor axis has no direction. Enter a rotor axis such as 0 0 1 in the blade \
+                 pitch parameter's settings."
+                    .to_string()
+            })?;
+            let point = turn.apply(hinge.point_m);
+            let tip = turn.apply(add(hinge.point_m, hinge.direction));
+            Ok(Hinge {
+                patch: format!("{}{}", hinge.patch, k + 1),
+                point_m: point,
+                direction: [tip[0] - point[0], tip[1] - point[1], tip[2] - point[2]],
+            })
+        })
+        .collect()
+}
+
 /// `x y z` → numbers.
 fn parse3(text: &str) -> Option<[f64; 3]> {
     let v: Vec<f64> = text
@@ -312,6 +350,90 @@ mod tests {
             ..hinge
         };
         assert!(deflect(&dir, &bad, 5.0).unwrap_err().contains("hinge axis"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// ADV-22: a pitch change of 2 degrees on a 3-blade rotor turns each blade by 2 degrees
+    /// about its own pitch axis (measured within 0.01 degrees), every blade the same way, and
+    /// the hub points on each pitch axis stay where they were. The blades are flat plates
+    /// radiating from the rotor axis (z), 120 degrees apart, each from r = 0.1 to 1.
+    #[test]
+    fn test_adv_22_pitch_change_turns_each_blade_about_its_own_axis() {
+        let dir = std::env::temp_dir().join(format!("orion-pitch-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("constant/triSurface")).unwrap();
+        let blades = 3u32;
+        let plate = |k: u32| {
+            let th = (360.0 * f64::from(k) / f64::from(blades)).to_radians();
+            let r = [th.cos(), th.sin(), 0.0];
+            let t = [-th.sin(), th.cos(), 0.0];
+            // Radial span 0.1..1, chord 0.2 across (tangential), blade lying in z = 0.
+            let at = |s: f64, c: f64| [r[0] * s + t[0] * c, r[1] * s + t[1] * c, 0.0];
+            [at(0.1, -0.1), at(1.0, -0.1), at(1.0, 0.1), at(0.1, 0.1)]
+        };
+        let mut stl = String::new();
+        for k in 0..blades {
+            let q = plate(k);
+            stl.push_str(&format!("solid blade{}\n", k + 1));
+            facet(&mut stl, q[0], q[1], q[2]);
+            facet(&mut stl, q[0], q[2], q[3]);
+            stl.push_str(&format!("endsolid blade{}\n", k + 1));
+        }
+        std::fs::write(dir.join(SURFACE_FILE), &stl).unwrap();
+        // The first blade lies along +x: its pitch axis is the x axis through the hub.
+        let first = Hinge {
+            patch: "blade".into(),
+            point_m: [0.0; 3],
+            direction: [1.0, 0.0, 0.0],
+        };
+        let hinges = blade_hinges(&first, blades, [0.0; 3], [0.0, 0.0, 1.0]).unwrap();
+        assert_eq!(hinges.len(), 3);
+        for h in &hinges {
+            assert_eq!(deflect(&dir, h, 2.0).unwrap(), 6);
+        }
+        let after = std::fs::read_to_string(dir.join(SURFACE_FILE)).unwrap();
+        for (k, h) in hinges.iter().enumerate() {
+            let name = format!("blade{}", k + 1);
+            let before_v = vertices_of(&stl, &name);
+            let after_v = vertices_of(&after, &name);
+            let normal = |v: &[[f64; 3]]| unit(cross(sub(v[1], v[0]), sub(v[2], v[0])));
+            let (n0, n1) = (normal(&before_v), normal(&after_v));
+            let angle = (n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2])
+                .clamp(-1.0, 1.0)
+                .acos()
+                .to_degrees();
+            assert!((angle - 2.0).abs() < 0.01, "{name} turned {angle} degrees");
+            // The turn is about the blade's own axis: the normals' change is along it, and the
+            // sense is the same for every blade (right-handed about its axis).
+            let along = unit(cross(n0, n1));
+            let axis = unit(h.direction);
+            let dot = along[0] * axis[0] + along[1] * axis[1] + along[2] * axis[2];
+            assert!((dot - 1.0).abs() < 1e-9, "{name}: axis dot {dot}");
+            // The inner edge is on the pitch axis' foot at the hub: points on the axis stay.
+            for (p, q) in before_v.iter().zip(&after_v) {
+                let cross_axis = cross(sub(*p, h.point_m), axis);
+                let off = cross_axis.iter().map(|c| c * c).sum::<f64>().sqrt();
+                let moved = sub(*p, *q).iter().map(|c| c * c).sum::<f64>().sqrt();
+                if off < 1e-12 {
+                    assert!(moved < 1e-12, "{name}: axis point moved {moved}");
+                }
+                // Every point keeps its distance from the axis.
+                let off_after = cross(sub(*q, h.point_m), axis)
+                    .iter()
+                    .map(|c| c * c)
+                    .sum::<f64>()
+                    .sqrt();
+                assert!((off - off_after).abs() < 1e-12);
+            }
+        }
+        // One blade or none: the hinge itself; a bad rotor axis names the fix.
+        assert_eq!(
+            blade_hinges(&first, 1, [0.0; 3], [0.0; 3]).unwrap(),
+            vec![first.clone()]
+        );
+        assert!(blade_hinges(&first, 3, [0.0; 3], [0.0; 3])
+            .unwrap_err()
+            .contains("rotor axis"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
