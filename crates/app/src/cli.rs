@@ -961,6 +961,30 @@ pub enum Command {
         #[arg(long)]
         restore: bool,
     },
+    /// INT-17: make a case write only the data you choose: cutting planes of the named fields
+    /// every `--every` steps (VTK in `postProcessing/inSituSlices`), and the full fields once at
+    /// the end of the run (or every `--full-every` steps), so a large case does not fill the
+    /// disk. `--off` removes the slices and puts the earlier write settings back. Exit 0, 1
+    /// when the case cannot be changed, 2 for an invalid invocation.
+    InSituCase {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// A cutting plane: `NAME=PX,PY,PZ:NX,NY,NZ` (a point on it, then its normal). Repeat.
+        #[arg(long = "slice", value_name = "NAME=P:N")]
+        slices: Vec<String>,
+        /// A field to sample on every slice (repeat, or comma separated).
+        #[arg(long = "field", value_name = "FIELD", value_delimiter = ',')]
+        fields: Vec<String>,
+        /// Write the slices every this many time steps.
+        #[arg(long, value_name = "STEPS", default_value_t = 50)]
+        every: u32,
+        /// Write the full fields every this many steps instead of once, at the end.
+        #[arg(long, value_name = "STEPS")]
+        full_every: Option<u32>,
+        /// Remove the slices and put the earlier write settings back.
+        #[arg(long)]
+        off: bool,
+    },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
     #[command(hide = true)]

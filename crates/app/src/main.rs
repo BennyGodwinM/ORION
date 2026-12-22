@@ -358,6 +358,37 @@ fn main() {
                 }
             }
         }
+        Some(Command::InSituCase {
+            case,
+            slices,
+            fields,
+            every,
+            full_every,
+            off,
+        }) => {
+            logging::init();
+            match app::in_situ_case::run(&app::in_situ_case::Request {
+                case: &case,
+                slices: &slices,
+                fields: &fields,
+                every,
+                full_every,
+                off,
+            }) {
+                Ok(text) => {
+                    println!("{text}");
+                    std::process::exit(EXIT_SUCCESS);
+                }
+                Err((invalid, e)) => {
+                    eprintln!("Error: {e}");
+                    std::process::exit(if invalid {
+                        cli::EXIT_INVALID_INVOCATION
+                    } else {
+                        cli::EXIT_OPERATIONAL_FAILURE
+                    });
+                }
+            }
+        }
         Some(Command::StudyDerivatives {
             study,
             out,

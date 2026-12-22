@@ -14,6 +14,7 @@ pub mod gui;
 pub mod help_page;
 pub mod history_actions;
 pub mod history_requests;
+pub mod in_situ_case;
 pub mod keymap;
 pub mod known_problems;
 pub mod logging;

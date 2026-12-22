@@ -14,6 +14,7 @@ pub mod gas_properties;
 pub mod heated_plate;
 pub mod ice_shape;
 pub mod icing;
+pub mod in_situ;
 pub mod initial_conditions;
 pub mod linear_solvers;
 pub mod passive_scalar;
