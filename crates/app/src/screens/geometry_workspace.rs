@@ -4188,7 +4188,8 @@ endsolid cube
         assert!(
             screen
                 .geometry_tree_lines()
-                .contains(&"Refinement box 1".to_string()),
+                .iter()
+                .any(|i: &String| i == "Refinement box 1"),
             "the refinement region appears in the geometry tree"
         );
         assert_eq!(screen.refinement_box_labels(), vec!["Refinement box 1"]);
