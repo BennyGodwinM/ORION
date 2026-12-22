@@ -17,7 +17,7 @@ pub const LOADING_TEXT: &str = "Reading the study's results…";
 pub const REFRESH_LABEL: &str = "Refresh";
 pub const EXPORT_LABEL: &str = "Export results (CSV)…";
 /// NUM-12: loads a measured-data CSV to compare with the plotted results.
-pub const MEASURED_LABEL: &str = "Load measured data (CSV)…";
+pub const MEASURED_LABEL: &str = "Load measured data…";
 /// NUM-12: takes the measured data off the plot.
 pub const MEASURED_REMOVE_LABEL: &str = "Remove measured data";
 /// NUM-12: the difference table's heading.
@@ -25,7 +25,7 @@ pub const DIFFERENCE_HEADING: &str = "Difference from measured data";
 /// NUM-12: saves the difference table.
 pub const DIFFERENCE_EXPORT_LABEL: &str = "Export differences (CSV)…";
 /// INT-13: merges this study's table with another study's exported table into a new file.
-pub const MERGE_LABEL: &str = "Merge with another study (CSV)…";
+pub const MERGE_LABEL: &str = "Merge another study…";
 /// PHY-34: what an out-of-date case's row says after its folder name.
 pub const OUT_OF_DATE: &str = "out of date";
 
@@ -96,14 +96,14 @@ pub struct StudyResultsView {
     pub y: String,
     /// Set when Export results is pressed; the app asks where to save.
     pub export_request: bool,
-    /// INT-13: Merge with another study (CSV)… was pressed (the GUI asks for the files).
+    /// INT-13: Merge another study… was pressed (the GUI asks for the files).
     pub merge_request: bool,
     pub export_note: Option<Result<String, String>>,
     /// MIL-03 / MIL-07: the identity and marking every export carries; set before an export.
     pub stamp: crate::export_stamp::ExportStamp,
     /// NUM-12: the measured data on the plot, or why the chosen file could not be read.
     pub measured: Option<Result<crate::measured_data::MeasuredTable, String>>,
-    /// NUM-12: Load measured data (CSV)… was pressed (the GUI asks for the file).
+    /// NUM-12: Load measured data… was pressed (the GUI asks for the file).
     pub measured_request: bool,
     /// NUM-12: Export differences (CSV)… was pressed (the GUI asks where to save).
     pub differences_export_request: bool,

@@ -47,7 +47,7 @@ Add your own with the **Add assumption** field (for example "Landing gear and an
 
 ## Compliance claim
 
-The **Compliance claim** form links a run to a claim in a certification plan. It has four labelled fields: **14 CFR section and paragraph**, **Means of compliance**, **Plan or checklist item** and **Statement**. Click **Link run to claim** to save it for the selected run, **Remove claim** to clear it. The section, plan item and statement are required. The claim appears in the V&V report, the validation and analysis report and the evidence package. ORION does not check that the paragraph or the means are the right ones for your program.
+The **Compliance claim** form links a run to a claim in a certification plan. It has four labelled fields: **14 CFR section and paragraph**, **Means of compliance**, **Plan or checklist item** and **Statement**. Click **Link to claim** to save it for the selected run, **Remove claim** to clear it. The section, plan item and statement are required. The claim appears in the V&V report, the validation and analysis report and the evidence package. ORION does not check that the paragraph or the means are the right ones for your program.
 
 ## Handling marking
 
@@ -75,7 +75,7 @@ All report buttons are in the Compliance claim area of the Credibility Record ca
 
 **Export V&V report…** writes a Markdown file in the layout of MIL-STD-3022 with Change 1 (DID DI-MSSM-81752). It has eight parts: date and author of each activity; application and model versions; intended use; acceptability criteria; activities done; data sources with their dates; results; and limitations, risks and assumptions. A part with nothing to report reads `Not provided.`; ORION does not invent content.
 
-**Export validation and analysis report…** writes a Markdown report in the pattern of AC 20-146A with Change 1 (certification by analysis), made from the same data: the model, the validation tests and results against the acceptance criteria, the limits of the model, and the analysis results with their numerical uncertainty. With no validation basis the report says that no validation comparison was done.
+**Export FAA report…** writes a Markdown report in the pattern of AC 20-146A with Change 1 (certification by analysis), made from the same data: the model, the validation tests and results against the acceptance criteria, the limits of the model, and the analysis results with their numerical uncertainty. With no validation basis the report says that no validation comparison was done.
 
 ## Evidence package
 

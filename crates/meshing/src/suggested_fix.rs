@@ -255,7 +255,7 @@ pub fn layer_check_illegal_faces(log: &str) -> Vec<u64> {
 /// `Extruding N out of M faces` line; `None` when layers did not run.
 fn wall_face_coverage_percent(log: &str) -> Option<f64> {
     let c = crate::layer_coverage::parse_wall_face_coverage(log)?;
-    (c.total_faces > 0).then(|| 100.0 * c.extruded_faces as f64 / c.total_faces as f64)
+    (c.total_faces > 0).then_some(100.0 * c.extruded_faces as f64 / c.total_faces as f64)
 }
 
 /// The share (percent) of wall faces snappyHexMesh set out to extrude in its first layer
@@ -268,7 +268,7 @@ pub fn first_iteration_coverage_percent(log: &str) -> Option<f64> {
         let (extruded, rest) = rest.split_once(" out of ")?;
         let (total, _) = rest.split_once(" faces")?;
         let (e, t): (f64, f64) = (extruded.trim().parse().ok()?, total.trim().parse().ok()?);
-        (t > 0.0).then(|| 100.0 * e / t)
+        (t > 0.0).then_some(100.0 * e / t)
     })
 }
 

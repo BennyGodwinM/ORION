@@ -212,7 +212,7 @@ A bad entry shows `Enter a number for <field>.` next to the field. The pivot and
 
 ## Naming patches
 
-A patch is a named set of triangles. You name patches by selecting faces and clicking **Name selection as patch…**.
+A patch is a named set of triangles. You name patches by selecting faces and clicking **Name as patch…**.
 
 ### Selecting faces
 
@@ -241,7 +241,7 @@ The line `N face(s) selected` shows the count.
 ### Procedure: name a patch
 
 1. Select faces.
-2. Click **Name selection as patch…** (greyed out until something is selected), or right-click the view or a face row and choose **Name as patch…** (the first item of the view's context menu).
+2. Click **Name as patch…** (greyed out until something is selected), or right-click the view or a face row and choose **Name as patch…** (the first item of the view's context menu).
 3. In the **Name as patch** dialog, type a **Patch name**. The dialog repeats the face count.
 4. Click **Create** (or **Cancel**; Escape also cancels).
 

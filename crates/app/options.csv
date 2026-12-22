@@ -21,6 +21,7 @@ mesh.feature_angle,Mesh Workspace,Feature edges,Feature edge angle,basic
 case.raw_files,Case Setup,Manual dictionary edits,Generated files (preview and edit),advanced
 run.cores,Run & Monitor,Parallel run,Core count,basic
 run.decomposition,Run & Monitor,Parallel run,Decomposition method,basic
+run.decomposition_preview,Run & Monitor,Parallel run,Preview decomposition,basic
 run.divergence_guard,Run & Monitor,Guards and warnings,Stop if the run diverges,basic
 run.divergence_limit,Run & Monitor,Guards and warnings,Residual limit,basic
 run.courant_warning,Run & Monitor,Guards and warnings,Warn above Courant number,basic
@@ -61,6 +62,7 @@ geo.upstream,Geometry,Domain & Refinement,Upstream (chords),basic
 geo.downstream,Geometry,Domain & Refinement,Downstream (chords),basic
 geo.refinement_box,Geometry,Domain & Refinement,Refinement boxes,basic
 geo.material_point,Geometry,Material point,Material point,basic
+geo.clip_plane,Geometry,Clip plane,Clip plane,basic
 geo.measure_model,Geometry,Measure,Bounding box area and volume,basic
 geo.measure_points,Geometry,Measure,Distance and angle between picked points,basic
 study.param_name,Study,Parameters,Parameter name,basic

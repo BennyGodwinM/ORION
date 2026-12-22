@@ -289,7 +289,12 @@ pub fn parse_sweep_file(path: &Path) -> Result<SweepFile, SweepError> {
         }
     }
 
-    let sweep_dir = path.parent().unwrap_or_else(|| Path::new(""));
+    // A sweep file named by its bare file name (`orion --headless sweep.toml` run in its own
+    // folder) has an empty parent: that is the current folder, not a missing one.
+    let sweep_dir = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
     let resolve = |p: PathBuf| {
         if p.is_absolute() {
             p

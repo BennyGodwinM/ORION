@@ -232,7 +232,7 @@ Each entry gives the symptom, the cause and the fix. Where a message appears on 
 
 **Cause.** The 2D box selection takes every face whose centre falls in the rectangle as seen in the view, at all depths, including faces behind the ones you see.
 
-**Fix.** Press Escape to clear the selection. Turn the view (view cube or X, Y, Z) so the faces you want are separated from the others, or use a 3D pick mode (Face, Part or Box region), then check the face count in the face list before **Name selection as patch…**. Ctrl-click a face to add or remove it.
+**Fix.** Press Escape to clear the selection. Turn the view (view cube or X, Y, Z) so the faces you want are separated from the others, or use a 3D pick mode (Face, Part or Box region), then check the face count in the face list before **Name as patch…**. Ctrl-click a face to add or remove it.
 
 ### 38. Patch name is refused
 
