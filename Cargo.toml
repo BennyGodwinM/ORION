@@ -16,8 +16,10 @@ members = [
     "crates/readme-status",
     "crates/study",
     "crates/step-import",
+    "crates/release-update",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
+license = "MIT"

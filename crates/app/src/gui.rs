@@ -4585,6 +4585,7 @@ impl OrionApp {
                     ui.set_max_width(ABOUT_DIALOG_WIDTH);
                     ui.label(about_dialog_version_text());
                     ui.label(format!("Theme: {}", self.general.saved.theme.label()));
+                    ui.add(egui::Label::new(ABOUT_ORION_LICENCE).wrap());
                     // INT-20 / TOR-01-6mzIe5M: the OpenFOAM licence notice.
                     for line in ABOUT_OPENFOAM_NOTICE {
                         ui.add(egui::Label::new(line).wrap());
@@ -4877,6 +4878,9 @@ fn third_party_libraries() -> Vec<(&'static str, &'static str, &'static str)> {
 
 /// The width the About dialog's text wraps at — inside the 1024 x 768 minimum window.
 const ABOUT_DIALOG_WIDTH: f32 = 440.0;
+
+/// The licence ORION itself is released under (the `LICENSE` file; `license` in Cargo.toml).
+const ABOUT_ORION_LICENCE: &str = "ORION is released under the MIT License.";
 
 /// INT-20 / TOR-01-6mzIe5M: what the About dialog says about OpenFOAM — its licence (version 3
 /// or later), that it runs as a separate program, that ORION is not endorsed, and whose

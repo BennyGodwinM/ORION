@@ -500,7 +500,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-13 | P1  | 6   | U    | Two merged studies                    | Passing     |
 | INT-14 | P2  | 8b  | V    | Held-out surrogate case               | Passing     |
 | INT-15 | P1  | 8a  | S    | Test cluster                          | Not started |
-| INT-16 | P2  | 8a  | S    | Container image run                   | Not started |
+| INT-16 | P2  | 8a  | S    | Container image run                   | Passing     |
 | INT-17 | P1  | 7   | R    | Case with in-situ slices              | Not started |
 | INT-18 | P1  | 7   | R    | Compressed vs plain case              | Not started |
 | INT-19 | P0  | 9   | A    | About window licence list             | In progress |
@@ -530,11 +530,11 @@ A row with two codes, for example I+S, needs both tests to pass.
 | VER-14 | P2  | 9   | S    | Forced crash consent prompt                                                           | Not started |
 | VER-15 | P0  | 9   | A    | Licence scan                                                                          | In progress |
 | VER-16 | P0  | 9   | A    | Windows signature check on installer and executables (certificate ordered in Phase 0) | Not started |
-| VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | Not started |
+| VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | In progress |
 | VER-18 | P0  | 9   | S    | One project per earlier released version, backup check                                | In progress |
 | VER-19 | P1  | 0   | A    | Two builds on two machines, checksum compare                                          | Not started |
 | VER-20 | P1  | 9   | A    | Release check of example results per solver type and application                      | Not started |
-| VER-21 | P1  | 9   | S    | Release script run on a clean runner from one tag                                     | Not started |
+| VER-21 | P1  | 9   | S    | Release script run on a clean runner from one tag                                     | In progress |
 | VER-22 | P1  | 9   | S    | 24-hour network trace with each of the 3 update sources                               | Not started |
 | VER-23 | P1  | 9   | S    | 10 scripted updates, with and without an active run                                   | Not started |
 | VER-24 | P2  | 9   | S    | Test feed of 5 stable and 5 preview releases                                          | Not started |
