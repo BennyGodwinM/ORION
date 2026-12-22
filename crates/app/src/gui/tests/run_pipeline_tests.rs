@@ -366,6 +366,10 @@ fn real_one_button_case(cores: u32, label: &str) -> (PathBuf, PathBuf) {
         "{label}: {:?}",
         app.run_monitoring.error
     );
+    if std::env::var_os("ORION_KEEP_CASE").is_some() {
+        // Save writes the project's state, so that the app can reopen the finished run.
+        assert!(app.save_project());
+    }
     (dir, case_dir)
 }
 
@@ -486,4 +490,74 @@ fn test_int_02_real_script_run_equals_the_gui_run() {
     assert!(exported.join("system/controlDict").is_file());
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&gui_dir);
+}
+
+/// NUM-16 — Given the pitzDaily template solved by one press of Run, with the wall shear stress
+/// written, When the Force Comparison section's work is started in Post-Processing along x, Then
+/// the surface-integrated and the momentum-balance totals agree within 3 percent, the viscous
+/// force is the real one, and the same numbers come out of the library the CLI uses.
+#[test]
+#[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 (nightly validation)"]
+fn test_num_16_real_gui_force_comparison_on_pitz_daily() {
+    use crate::screens::post_processing::RunSignal;
+    let (dir, case) = real_one_button_case(1, "num16-gui");
+    let shear = std::process::Command::new("simpleFoam")
+        .args(["-postProcess", "-func", "wallShearStress", "-latestTime"])
+        .arg("-case")
+        .arg(&case)
+        .current_dir(&case)
+        .output()
+        .expect("simpleFoam starts (source the OpenFOAM v2406 bashrc first)");
+    assert!(shear.status.success(), "wallShearStress failed");
+    let mut app = test_app();
+    app.post_processing.open(
+        &case,
+        "pitzDaily",
+        RunSignal::NoRecord,
+        std::time::Instant::now(),
+    );
+    for _ in 0..600 {
+        app.post_processing.poll();
+        if app.post_processing.state == crate::screens::post_processing::ScreenState::Populated {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert_eq!(
+        app.post_processing.state,
+        crate::screens::post_processing::ScreenState::Populated
+    );
+    // pitzDaily is incompressible: p is kinematic, so the density is asked for (1 for p/rho).
+    app.post_processing.force_cmp.start(&case, false);
+    while app.post_processing.force_cmp.poll() {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let c = app
+        .post_processing
+        .force_cmp
+        .result
+        .clone()
+        .expect("a result")
+        .expect("a comparison");
+    eprintln!(
+        "{}",
+        c.report(post_processing::domain_balance::ForceMethod::MomentumBalance)
+    );
+    assert!(c.viscous_included);
+    assert!(
+        c.difference_percent < 3.0,
+        "the two totals differ by {} percent",
+        c.difference_percent
+    );
+    let direct = post_processing::domain_balance::domain_balance(&case, 1.0, false)
+        .unwrap()
+        .momentum
+        .force_comparison([1.0, 0.0, 0.0])
+        .unwrap();
+    assert_eq!(c, direct);
+    if std::env::var_os("ORION_KEEP_CASE").is_some() {
+        eprintln!("project kept in {}", dir.display());
+    } else {
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
