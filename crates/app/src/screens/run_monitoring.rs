@@ -351,6 +351,48 @@ pub struct PopulatedAction {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct RunSettingsAction {
     pub apply_convergence_clicked: bool,
+    /// RUN-06: "Preview decomposition" was clicked; the app starts the preview.
+    pub preview_decomposition_clicked: bool,
+}
+
+/// RUN-06: what the decomposition preview area shows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum DecompositionPreviewState {
+    /// Nothing has been previewed and the case has no processor folders.
+    #[default]
+    Empty,
+    /// A preview is running on a scratch copy of the mesh.
+    Loading,
+    /// The preview could not be made: the problem and the next action.
+    Failed(String),
+    /// The preview, as report lines, and where it came from.
+    Ready { lines: Vec<String>, source: String },
+}
+
+/// RUN-06: the message a finished preview thread sends back.
+pub type DecompositionPreviewResult =
+    Result<run_control::decomposition_preview::DecompositionPreview, String>;
+
+/// RUN-06: a decomposition imbalance above this many percent gets a warning line.
+/// RUN-06: the preview button's label.
+pub const DECOMPOSITION_PREVIEW_LABEL: &str = "Preview decomposition";
+
+pub const IMBALANCE_WARNING_PERCENT: f64 = 10.0;
+
+/// RUN-06: the preview as the lines the panel shows; a high imbalance adds a warning.
+pub fn preview_lines(p: &run_control::decomposition_preview::DecompositionPreview) -> Vec<String> {
+    let mut lines = p.stats.report_lines();
+    if p.stats.imbalance_percent() > IMBALANCE_WARNING_PERCENT {
+        lines.insert(
+            1,
+            format!(
+                "Warning: the busiest processor has {:.1} % more cells than the average, so the \
+                 other cores wait for it. Choose the scotch method or fewer cores.",
+                p.stats.imbalance_percent()
+            ),
+        );
+    }
+    lines
 }
 
 /// MON-08: the window a coefficient's tolerance is judged over when no monitored convergence
@@ -490,6 +532,10 @@ pub struct RunMonitoring {
     pub decomposition: case_writer::dict_writer::DecompositionMethod,
     /// The case `decomposition` was last read from.
     decomposition_case: Option<PathBuf>,
+    /// RUN-06: what the "Preview decomposition" area shows.
+    pub decomposition_preview: DecompositionPreviewState,
+    /// RUN-06: where a running preview sends its result.
+    pub decomposition_preview_rx: Option<std::sync::mpsc::Receiver<DecompositionPreviewResult>>,
     /// TOR-04-vLvHbD1: the monitored-quantity convergence criterion the user has configured, if
     /// any — applied to the session on `begin_run`.
     pub convergence_criterion: Option<ConvergenceCriterion>,
@@ -653,6 +699,8 @@ impl Default for RunMonitoring {
             cores: CoreCountField::detect(),
             decomposition: Default::default(),
             decomposition_case: None,
+            decomposition_preview: DecompositionPreviewState::Empty,
+            decomposition_preview_rx: None,
             convergence_criterion: None,
             convergence_quantity: MonitoredQuantity::Cd,
             convergence_tolerance_percent: "0.1".to_string(),
@@ -2754,6 +2802,72 @@ impl RunMonitoring {
         self.decomposition =
             case_writer::dict_writer::read_decomposition_method(case_dir).unwrap_or_default();
         self.decomposition_case = Some(case_dir.to_path_buf());
+        // RUN-06: a case that was already decomposed shows its processor folders' balance.
+        self.decomposition_preview =
+            match run_control::decomposition_preview::read_processor_dirs(case_dir) {
+                Ok(stats) => DecompositionPreviewState::Ready {
+                    lines: stats.report_lines(),
+                    source: "from the case's processor folders".to_string(),
+                },
+                Err(_) => DecompositionPreviewState::Empty,
+            };
+        self.decomposition_preview_rx = None;
+    }
+
+    /// RUN-06: takes a finished preview's result (called every frame while one runs).
+    pub fn poll_decomposition_preview(&mut self) {
+        let Some(rx) = &self.decomposition_preview_rx else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(Ok(preview)) => {
+                self.decomposition_preview = DecompositionPreviewState::Ready {
+                    lines: preview_lines(&preview),
+                    source: "previewed on a scratch copy of the mesh".to_string(),
+                };
+                self.decomposition_preview_rx = None;
+            }
+            Ok(Err(why)) => {
+                self.decomposition_preview = DecompositionPreviewState::Failed(why);
+                self.decomposition_preview_rx = None;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.decomposition_preview = DecompositionPreviewState::Failed(
+                    "the preview stopped without a result; click Preview decomposition again"
+                        .to_string(),
+                );
+                self.decomposition_preview_rx = None;
+            }
+        }
+    }
+
+    /// RUN-06: starts a preview on a worker thread with `backend`; the result arrives through
+    /// `poll_decomposition_preview`.
+    pub fn start_decomposition_preview(
+        &mut self,
+        case_dir: PathBuf,
+        distribution: String,
+        cores: u32,
+        mut backend: Box<dyn Backend + Send>,
+    ) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let method = self.decomposition;
+        self.decomposition_preview = DecompositionPreviewState::Loading;
+        self.decomposition_preview_rx = Some(rx);
+        std::thread::spawn(move || {
+            let cancel = std::sync::atomic::AtomicBool::new(false);
+            let result = run_control::decomposition_preview::preview(
+                backend.as_mut(),
+                &distribution,
+                &case_dir,
+                &std::env::temp_dir(),
+                cores,
+                method,
+                &cancel,
+            );
+            let _ = tx.send(result);
+        });
     }
 
     /// RUN-05: writes a changed method into the case at once, so it is kept with the project.
@@ -2787,7 +2901,7 @@ impl RunMonitoring {
         ui.label("Run settings");
         view.header(ui, PANEL);
         view.section(ui, PANEL, "Parallel run", |ui| {
-            self.render_parallel_run(ui);
+            self.render_parallel_run(ui, &mut action);
         });
         view.section(ui, PANEL, "Guards and warnings", |ui| {
             self.render_guards_and_warnings(ui);
@@ -2803,7 +2917,7 @@ impl RunMonitoring {
     }
 
     /// RUN-05 / TOR-04-RGQuJRC: the core count and the decomposition method.
-    fn render_parallel_run(&mut self, ui: &mut egui::Ui) {
+    fn render_parallel_run(&mut self, ui: &mut egui::Ui, action: &mut RunSettingsAction) {
         ui.horizontal(|ui| {
             self.cores.ui(ui, "Core count", run_core_count_field_id());
             crate::option_help::button(ui, "run.cores");
@@ -2831,6 +2945,57 @@ impl RunMonitoring {
         });
         if self.decomposition != before {
             self.save_decomposition();
+        }
+        self.render_decomposition_preview(ui, action);
+    }
+
+    /// RUN-06: the "Preview decomposition" button and its result: the cells on each core, the
+    /// load imbalance and the faces at processor boundaries. Loading, empty, failed and ready
+    /// states each say so in text.
+    fn render_decomposition_preview(&mut self, ui: &mut egui::Ui, action: &mut RunSettingsAction) {
+        self.poll_decomposition_preview();
+        let cores = self.cores.value.unwrap_or(1);
+        let running = self.decomposition_preview == DecompositionPreviewState::Loading;
+        ui.horizontal(|ui| {
+            let response = ui.button(DECOMPOSITION_PREVIEW_LABEL).on_hover_text(
+                "Splits a scratch copy of the mesh with the chosen method and core count; the \
+                 case is not changed.",
+            );
+            if response.clicked() && !running {
+                action.preview_decomposition_clicked = true;
+            }
+            crate::option_help::button(ui, "run.decomposition_preview");
+        });
+        match &self.decomposition_preview {
+            DecompositionPreviewState::Empty if cores < 2 => {
+                ui.label("No decomposition preview: set the core count to 2 or more.");
+            }
+            DecompositionPreviewState::Empty => {
+                ui.label(
+                    "No decomposition preview yet. Click Preview decomposition to see how the \
+                     mesh splits across the cores.",
+                );
+            }
+            DecompositionPreviewState::Loading => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label("Previewing the decomposition on a scratch copy of the mesh…");
+                });
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(100));
+            }
+            DecompositionPreviewState::Failed(why) => {
+                ui.colored_label(
+                    ui.visuals().error_fg_color,
+                    format!("Could not preview the decomposition: {why}."),
+                );
+            }
+            DecompositionPreviewState::Ready { lines, source } => {
+                ui.label(format!("Decomposition ({source}):"));
+                for line in lines {
+                    ui.label(line);
+                }
+            }
         }
     }
 
@@ -5384,6 +5549,201 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
             .contains("leave it empty for no cap"));
         assert!(memory_cap_problem("0").is_some());
         assert_eq!(memory_cap_problem(" "), None);
+    }
+
+    /// RUN-06: a backend that, like `decomposePar`, leaves `processorN` folders (with their
+    /// owner and boundary files) in the `-case` folder.
+    struct DecomposingBackend {
+        cells: Vec<u64>,
+        started: bool,
+    }
+
+    impl Backend for DecomposingBackend {
+        fn start(
+            &mut self,
+            _distribution: &str,
+            program: &str,
+            args: &[String],
+        ) -> Result<(), wsl2_bridge::BackendError> {
+            assert_eq!(program, "decomposePar");
+            let at = args.iter().position(|a| a == "-case").unwrap();
+            let case = PathBuf::from(&args[at + 1]);
+            for (n, cells) in self.cells.iter().enumerate() {
+                let mesh = case.join(format!("processor{n}/constant/polyMesh"));
+                std::fs::create_dir_all(&mesh).unwrap();
+                std::fs::write(
+                    mesh.join("owner"),
+                    format!(
+                        "FoamFile\n{{\n    note \"nPoints:1  nCells:{cells}  nFaces:1\";\n}}\n"
+                    ),
+                )
+                .unwrap();
+                std::fs::write(
+                    mesh.join("boundary"),
+                    "1\n(\n    procBoundary0to1\n    {\n        type processor;\n        \
+                     nFaces 20;\n    }\n)\n",
+                )
+                .unwrap();
+            }
+            self.started = true;
+            Ok(())
+        }
+        fn poll_output(&mut self) -> Vec<String> {
+            Vec::new()
+        }
+        fn try_wait(&mut self) -> Option<Result<i32, wsl2_bridge::BackendError>> {
+            self.started.then_some(Ok(0))
+        }
+        fn cancel(&mut self) -> Result<(), wsl2_bridge::BackendError> {
+            Ok(())
+        }
+    }
+
+    fn preview_screen_text(screen: &mut RunMonitoring) -> String {
+        let ctx = egui::Context::default();
+        let mut text = String::new();
+        for _ in 0..2 {
+            let output = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    screen.render_decomposition_preview(ui, &mut RunSettingsAction::default());
+                });
+            });
+            text = output
+                .shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+        }
+        text
+    }
+
+    /// RUN-06: the preview area has an empty, a loading, a failed and a ready state, each said
+    /// in text; a finished preview shows the cells on each processor, the load imbalance and the
+    /// faces at processor boundaries, equal to a count made from the same numbers; a high
+    /// imbalance is warned about.
+    #[test]
+    fn test_run_06_preview_states_and_numbers() {
+        let case = unique_dir("run06");
+        std::fs::create_dir_all(case.join("constant/polyMesh")).unwrap();
+        let mut screen = RunMonitoring {
+            cores: CoreCountField::fixed(4),
+            ..RunMonitoring::default()
+        };
+        assert!(preview_screen_text(&mut screen).contains("No decomposition preview yet"));
+        screen.cores = CoreCountField::fixed(1);
+        assert!(preview_screen_text(&mut screen).contains("set the core count to 2 or more"));
+        screen.cores = CoreCountField::fixed(4);
+
+        screen.decomposition_preview = DecompositionPreviewState::Loading;
+        assert!(preview_screen_text(&mut screen).contains("Previewing the decomposition"));
+        screen.decomposition_preview =
+            DecompositionPreviewState::Failed("the case has no mesh".to_string());
+        assert!(preview_screen_text(&mut screen)
+            .contains("Could not preview the decomposition: the case has no mesh."));
+
+        // Without a boundary file the preview refuses, naming the next action.
+        screen.start_decomposition_preview(
+            case.clone(),
+            "Ubuntu".to_string(),
+            4,
+            Box::new(DecomposingBackend {
+                cells: vec![],
+                started: false,
+            }),
+        );
+        for _ in 0..500 {
+            screen.poll_decomposition_preview();
+            if screen.decomposition_preview != DecompositionPreviewState::Loading {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(matches!(
+            &screen.decomposition_preview,
+            DecompositionPreviewState::Failed(w) if w.contains("run the mesh first")
+        ));
+
+        std::fs::write(case.join("constant/polyMesh/boundary"), "0\n(\n)\n").unwrap();
+        let cells = vec![108u64, 92, 100, 100];
+        screen.start_decomposition_preview(
+            case.clone(),
+            "Ubuntu".to_string(),
+            4,
+            Box::new(DecomposingBackend {
+                cells: cells.clone(),
+                started: false,
+            }),
+        );
+        assert_eq!(
+            screen.decomposition_preview,
+            DecompositionPreviewState::Loading
+        );
+        for _ in 0..1000 {
+            screen.poll_decomposition_preview();
+            if screen.decomposition_preview != DecompositionPreviewState::Loading {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let text = preview_screen_text(&mut screen);
+        assert!(
+            text.contains("4 processors, 400 cells, load imbalance 8.00 %"),
+            "{text}"
+        );
+        assert!(
+            text.contains("processor 0: 108 cells, 20 processor faces"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("Warning"),
+            "8 % is not above the warning limit: {text}"
+        );
+        // The case itself is untouched: the preview ran on a scratch copy.
+        assert!(!case.join("processor0").exists());
+
+        let skewed = run_control::decomposition_preview::DecompositionPreview {
+            stats: run_control::decomposition_preview::DecompositionStats {
+                processors: [150u64, 50]
+                    .iter()
+                    .map(|c| run_control::decomposition_preview::ProcessorStats {
+                        cells: *c,
+                        processor_faces: 10,
+                        neighbours: 1,
+                    })
+                    .collect(),
+            },
+            independent_imbalance_percent: None,
+            reported_imbalance_percent: None,
+        };
+        let lines = preview_lines(&skewed);
+        assert!(lines[1].starts_with("Warning: the busiest processor has 50.0 % more cells"));
+        let _ = std::fs::remove_dir_all(&case);
+    }
+
+    /// RUN-06: a case that was already decomposed shows its processor folders' balance when it
+    /// is opened.
+    #[test]
+    fn test_run_06_existing_processor_folders_are_shown_on_open() {
+        let case = unique_dir("run06-open");
+        for (n, cells) in [100u64, 100].iter().enumerate() {
+            let mesh = case.join(format!("processor{n}/constant/polyMesh"));
+            std::fs::create_dir_all(&mesh).unwrap();
+            std::fs::write(mesh.join("owner"), format!("note \"nCells:{cells}\";\n")).unwrap();
+            std::fs::write(mesh.join("boundary"), "0\n(\n)\n").unwrap();
+        }
+        let mut screen = RunMonitoring::default();
+        screen.load_decomposition_for(&case);
+        assert!(matches!(
+            &screen.decomposition_preview,
+            DecompositionPreviewState::Ready { lines, source }
+                if lines[0].contains("2 processors, 200 cells, load imbalance 0.00 %")
+                    && source.contains("processor folders")
+        ));
+        let _ = std::fs::remove_dir_all(&case);
     }
 
     #[test]
