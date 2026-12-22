@@ -21620,3 +21620,5 @@ fn test_prj_02_new_project_from_a_template_writes_the_case_folder() {
         .exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+// BAS-08: the UI frame time stays under 50 ms during import, meshing and solving.
+mod frame_time_audit;
