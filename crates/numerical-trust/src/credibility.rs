@@ -1,5 +1,6 @@
-//! The simulation credibility record (NUM-15): mesh convergence, iterative convergence,
-//! code-verification basis, and validation basis — every item always listed, a missing one
+//! The simulation credibility record (NUM-15): the mesh checks, the convergence report (mesh and
+//! iterative), the uncertainty, and the validation comparison (basis and measured-data
+//! comparison), plus the code-verification basis — every item always listed, a missing one
 //! marked "Not Done" rather than left out. TOR-07-96GojK7 / TOR-07-vX3k9qZ / TOR-07-6iiNBJ9.
 
 use crate::reference_library::{self, ReferenceCase};
@@ -20,23 +21,35 @@ pub const OUT_OF_DATE_MESH_FLAG: &str = "Built on an out-of-date mesh";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ItemKind {
+    /// NUM-15: the mesh's checkMesh quality checks.
+    MeshChecks,
     MeshConvergence,
     IterativeConvergence,
+    /// NUM-15 / NUM-09: the numerical uncertainty of the run's coefficients.
+    Uncertainty,
     CodeVerificationBasis,
     ValidationBasis,
+    /// NUM-15 / NUM-12: the comparison of the result with measured data.
+    ValidationComparison,
 }
 
 impl ItemKind {
-    pub const ALL: [ItemKind; 4] = [
+    pub const ALL: [ItemKind; 7] = [
+        ItemKind::MeshChecks,
         ItemKind::MeshConvergence,
         ItemKind::IterativeConvergence,
+        ItemKind::Uncertainty,
         ItemKind::CodeVerificationBasis,
         ItemKind::ValidationBasis,
+        ItemKind::ValidationComparison,
     ];
 
     /// The S-06 wireframe's row labels.
     pub fn label(self) -> &'static str {
         match self {
+            ItemKind::MeshChecks => "Mesh checks",
+            ItemKind::Uncertainty => "Uncertainty",
+            ItemKind::ValidationComparison => "Validation comparison",
             ItemKind::MeshConvergence => "Mesh convergence (GCI)",
             ItemKind::IterativeConvergence => "Iterative convergence",
             ItemKind::CodeVerificationBasis => "Code verification basis",
@@ -81,7 +94,7 @@ pub struct CredibilityItem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CredibilityRecord {
     pub run_id: String,
-    /// Always all four items, in `ItemKind::ALL` order.
+    /// Always every item of `ItemKind::ALL`, in that order.
     pub items: Vec<CredibilityItem>,
     /// TOR-06-7j3FtMm: set when the results were built on an out-of-date mesh — the sentence
     /// naming the change (see `OUT_OF_DATE_MESH_FLAG`); `None` while the mesh is current.
@@ -102,7 +115,7 @@ impl CredibilityRecord {
         self.items
             .iter()
             .find(|i| i.kind == kind)
-            .expect("a credibility record always lists all four items")
+            .expect("a credibility record always lists every item")
     }
 
     /// TOR-06-7j3FtMm: this record with the out-of-date-mesh flag set (or cleared).
@@ -253,7 +266,79 @@ pub const NO_STUDY_REASON: &str = "no completed convergence study for this case"
 pub const LEGACY_STUDY_REASON: &str = "the latest convergence study was saved by an earlier \
      ORION version that did not record its run; start a new study";
 
-/// TOR-07-96GojK7: builds the four-item record for `run`. Mesh convergence comes from `mesh`
+/// NUM-15: the evidence the application holds for a run beyond the run history and the study
+/// store: the three items below are `Done` only when the text is given.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RunEvidence {
+    /// The mesh's checkMesh checks, when a mesh was checked.
+    pub mesh_checks: Option<Vec<meshing::quality_parser::QualityCheck>>,
+    /// The run's numerical-uncertainty lines (`NumericalUncertainty` one per coefficient).
+    pub uncertainty: Vec<String>,
+    /// A measured-data set the result was compared with: (file name, rows).
+    pub measured_comparison: Option<(String, usize)>,
+}
+
+/// NUM-15: the mesh-checks item: Done with the pass count (and the failing checks by name), Not
+/// Done when no mesh was checked.
+pub fn mesh_checks_status(checks: Option<&[meshing::quality_parser::QualityCheck]>) -> ItemStatus {
+    let gating: Vec<_> = match checks {
+        Some(c) => c.iter().filter(|c| c.advisory.is_none()).collect(),
+        None => Vec::new(),
+    };
+    if gating.is_empty() {
+        return ItemStatus::not_done_because("no checkMesh result for this mesh; run the mesh");
+    }
+    let passed = gating.iter().filter(|c| c.passed).count();
+    let failed: Vec<&str> = gating
+        .iter()
+        .filter(|c| !c.passed)
+        .map(|c| c.name.as_str())
+        .collect();
+    if failed.is_empty() {
+        ItemStatus::Done(format!("Done — {passed} of {} checks passed", gating.len()))
+    } else {
+        ItemStatus::Done(format!(
+            "Done — {passed} of {} checks passed; failed: {}",
+            gating.len(),
+            failed.join(", ")
+        ))
+    }
+}
+
+/// NUM-15: the uncertainty item: Done when at least one coefficient has a combined numerical
+/// uncertainty (a line `... numerical uncertainty <value> (...)`), Not Done otherwise.
+pub fn uncertainty_status(lines: &[String]) -> ItemStatus {
+    let quantified: Vec<&String> = lines
+        .iter()
+        .filter(|l| l.contains("numerical uncertainty") && !l.contains("unquantified"))
+        .collect();
+    if quantified.is_empty() {
+        return ItemStatus::not_done_because(
+            "no coefficient of this run has a numerical uncertainty; run a mesh convergence \
+             study or write force coefficients",
+        );
+    }
+    ItemStatus::Done(format!(
+        "Done — {} of {} coefficients quantified",
+        quantified.len(),
+        lines.len()
+    ))
+}
+
+/// NUM-15: the validation-comparison item: Done when a measured-data set was compared.
+pub fn comparison_status(measured: Option<&(String, usize)>) -> ItemStatus {
+    match measured {
+        Some((file, rows)) => ItemStatus::Done(format!(
+            "Done — compared with measured data {file} ({rows} rows)"
+        )),
+        None => ItemStatus::not_done_because(
+            "no measured data was loaded for a comparison; load a CSV in Study Results",
+        ),
+    }
+}
+
+/// TOR-07-96GojK7: builds the record for `run` with no evidence beyond the study and the bases
+/// (`build_record_with` takes the rest). Mesh convergence comes from `mesh`
 /// (`StudyStore::mesh_study_for_run`): Done only for a completed study that covers this very
 /// run; otherwise Not Done, saying why — no study, a study of another run, or a study saved
 /// before studies recorded their run (issue #40). Iterative convergence comes from the run's
@@ -263,6 +348,17 @@ pub fn build_record(
     run: &RunRecord,
     mesh: MeshStudy<'_>,
     bases: &RunBases,
+) -> Result<CredibilityRecord, UnknownReference> {
+    build_record_with(run, mesh, bases, &RunEvidence::default())
+}
+
+/// NUM-15: the full record for `run`: every item of `ItemKind::ALL`, each Done only when its
+/// evidence exists and Not Done (with the reason) otherwise.
+pub fn build_record_with(
+    run: &RunRecord,
+    mesh: MeshStudy<'_>,
+    bases: &RunBases,
+    evidence: &RunEvidence,
 ) -> Result<CredibilityRecord, UnknownReference> {
     let mesh = match mesh {
         MeshStudy::Covers(s) if s.is_complete() && s.run_id.as_deref() == Some(&run.id) => {
@@ -290,10 +386,13 @@ pub fn build_record(
         ItemStatus::NotDone
     };
     let statuses = [
+        mesh_checks_status(evidence.mesh_checks.as_deref()),
         mesh,
         iterative,
+        uncertainty_status(&evidence.uncertainty),
         basis_status(&bases.code_verification)?,
         basis_status(&bases.validation)?,
+        comparison_status(evidence.measured_comparison.as_ref()),
     ];
     Ok(CredibilityRecord {
         run_id: run.id.clone(),
@@ -441,10 +540,13 @@ pub(crate) mod tests {
         assert_eq!(
             labels,
             [
+                "Mesh checks",
                 "Mesh convergence (GCI)",
                 "Iterative convergence",
+                "Uncertainty",
                 "Code verification basis",
-                "Validation basis"
+                "Validation basis",
+                "Validation comparison"
             ]
         );
         assert!(record.item(ItemKind::MeshConvergence).status.is_done());
@@ -464,11 +566,11 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn test_record_with_nothing_done_still_lists_all_four_items() {
+    fn test_record_with_nothing_done_still_lists_every_item() {
         let mut run = converged_run("run-1");
         run.status = RunStatusRecord::Finished;
         let record = build_record(&run, MeshStudy::NoStudy, &RunBases::default()).unwrap();
-        assert_eq!(record.items.len(), 4);
+        assert_eq!(record.items.len(), ItemKind::ALL.len());
         assert!(record
             .items
             .iter()
@@ -524,8 +626,8 @@ pub(crate) mod tests {
         .unwrap();
         let lines = record.report_lines();
         assert_eq!(lines[0], "Credibility record — run run-7");
-        assert_eq!(lines.len(), 5);
-        assert_eq!(lines[4], "Validation basis: Not Done");
+        assert_eq!(lines.len(), 1 + ItemKind::ALL.len());
+        assert_eq!(lines[6], "Validation basis: Not Done");
     }
 
     /// TOR-06-7j3FtMm: a record built on an out-of-date mesh says so in its report lines, right
@@ -550,7 +652,7 @@ pub(crate) mod tests {
             .clone()
             .with_out_of_date_mesh(Some(detail.to_string()));
         let lines = flagged.report_lines();
-        assert_eq!(lines.len(), 6);
+        assert_eq!(lines.len(), 2 + ItemKind::ALL.len());
         assert_eq!(lines[1], format!("{OUT_OF_DATE_MESH_FLAG}: {detail}"));
 
         let mut attached = record.report_lines();
@@ -566,6 +668,64 @@ pub(crate) mod tests {
         );
         apply_flag_to_lines(&mut attached, None);
         assert_eq!(attached, record.report_lines());
+    }
+
+    /// NUM-15: every item shows Not Done (with a reason where one is known) until its evidence
+    /// exists, and Done with the evidence's own text once it does.
+    #[test]
+    fn test_num_15_each_new_item_is_not_done_until_its_evidence_exists() {
+        use meshing::quality_parser::QualityCheck;
+        let run = converged_run("run-7");
+        let empty = build_record(&run, MeshStudy::NoStudy, &RunBases::default()).unwrap();
+        for kind in [
+            ItemKind::MeshChecks,
+            ItemKind::Uncertainty,
+            ItemKind::ValidationComparison,
+        ] {
+            assert!(
+                empty.item(kind).status.text().starts_with(NOT_DONE),
+                "{kind:?}"
+            );
+        }
+        let check = |name: &str, passed: bool| QualityCheck {
+            name: name.to_string(),
+            passed,
+            ..Default::default()
+        };
+        let advisory = QualityCheck {
+            advisory: Some(true),
+            ..check("Concave cells", true)
+        };
+        let evidence = RunEvidence {
+            mesh_checks: Some(vec![
+                check("Skewness", true),
+                check("Non-orthogonality", false),
+                advisory,
+            ]),
+            uncertainty: vec![
+                "CD 0.03: numerical uncertainty 0.001 (mesh)".to_string(),
+                "CL 0.1: numerical uncertainty unquantified (none)".to_string(),
+            ],
+            measured_comparison: Some(("tunnel.csv".to_string(), 100)),
+        };
+        let record =
+            build_record_with(&run, MeshStudy::NoStudy, &RunBases::default(), &evidence).unwrap();
+        assert_eq!(
+            record.item(ItemKind::MeshChecks).status.text(),
+            "Done — 1 of 2 checks passed; failed: Non-orthogonality"
+        );
+        assert_eq!(
+            record.item(ItemKind::Uncertainty).status.text(),
+            "Done — 1 of 2 coefficients quantified"
+        );
+        assert_eq!(
+            record.item(ItemKind::ValidationComparison).status.text(),
+            "Done — compared with measured data tunnel.csv (100 rows)"
+        );
+        // The mesh has no checks: Not Done says so and names the next action.
+        assert!(mesh_checks_status(Some(&[]))
+            .text()
+            .contains("run the mesh"));
     }
 
     #[test]

@@ -674,7 +674,7 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-12.2 | Difference table values that differ from a hand calculation | equal to 0 | values | Compare | \[ \] |
 | NUM-13.1 | Library cases that fail to run and compare in one step | equal to 0 | cases | Run the library | \[ \] |
 | NUM-14.1 | Solvers and models with no limits section in help | equal to 0 | entries | Help text audit | \[x\] |
-| NUM-15.1 | Credibility record items missing or not marked | equal to 0 of 4 | items | Read a record | \[ \] |
+| NUM-15.1 | Credibility record items missing or not marked | equal to 0 of 4 | items | Read a record | \[x\] |
 | NUM-16.1 | Momentum-balance drag difference from surface-integrated drag | within 3 | percent | Flat plate | \[ \] |
 | NUM-17.1 | Injected negative values not found | equal to 0 | values | Inject one | \[ \] |
 | NUM-18.1 | Left-right force ratio difference from 1 | within 0.5 | percent | Symmetric cylinder | \[ \] |

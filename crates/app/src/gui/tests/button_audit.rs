@@ -7,6 +7,9 @@
 use super::tooltip_audit::{controls, frame_at, walk_screens};
 use crate::widgets::tool_button::{label_word_count, TOOLTIP_DELAY_SECONDS};
 
+/// UIX-32.3: the tooltip delay is under 500 ms.
+const _: () = assert!(TOOLTIP_DELAY_SECONDS < 0.5);
+
 /// Words in a button's label; the "…" that marks a button opening a dialog is not a word.
 fn words(label: &str) -> usize {
     label_word_count(label.trim_end_matches('…').trim_end_matches("...").trim())
@@ -75,10 +78,6 @@ fn test_uix_32_every_button_has_a_label_of_three_words_or_fewer() {
 /// reach shows a tooltip, and it shows in under 500 ms of the pointer resting on it.
 #[test]
 fn test_uix_32_every_button_shows_a_tooltip_in_compact_mode() {
-    assert!(
-        TOOLTIP_DELAY_SECONDS < 0.5,
-        "the tooltip delay is {TOOLTIP_DELAY_SECONDS} s"
-    );
     let mut screens = 0;
     let mut buttons = 0;
     let mut bad = Vec::new();

@@ -299,7 +299,9 @@ mod tests {
                                     == (P::Incompressible, T::Transient, Tu::Laminar)
                                 || (c.physics, c.turbulence) == (P::Hypersonic, Tu::Laminar)
                                 || (c.physics, c.time, c.turbulence)
-                                    == (P::HeatTransfer, T::Transient, Tu::Rans),
+                                    == (P::HeatTransfer, T::Transient, Tu::Rans)
+                                || (c.physics, c.time, c.turbulence)
+                                    == (P::Multiphase, T::Transient, Tu::Laminar),
                             "{c:?}"
                         );
                     }
@@ -318,8 +320,8 @@ mod tests {
         // PHY-10: steady and transient, incompressible and compressible RANS, and laminar
         // transient incompressible (icoFoam), and laminar hypersonic (rhoCentralFoam, steady or
         // transient: it marches in time either way), and transient buoyant RANS
-        // (buoyantPimpleFoam).
-        assert_eq!(written, 8);
+        // (buoyantPimpleFoam), and laminar transient free-surface flow (interFoam).
+        assert_eq!(written, 9);
     }
 }
 

@@ -319,6 +319,55 @@ pub fn rebase_run_history(
     }
 }
 
+/// PRJ-01: the project folder was moved (zipped, copied to another drive or machine and opened
+/// there): a run record's case folder and log, written as absolute paths of the old place, are
+/// pointed at the same place inside the folder the project is open in now. A path is recognised
+/// by the project's own case folder (`<name>.case`) or study folder (`<name>.study`) in it, from
+/// either kind of path separator (a folder zipped on Windows can be opened elsewhere); paths
+/// already inside `dir`, or that name neither folder, are left as they are. Returns whether any
+/// path changed.
+pub fn relocate_run_history(
+    history: &mut run_control::history::RunHistory,
+    dir: &Path,
+    name: &str,
+) -> bool {
+    let owned: Vec<std::ffi::OsString> = [
+        crate::project::case_dir(dir, name),
+        crate::study_run::study_dir(dir, name),
+    ]
+    .iter()
+    .filter_map(|p| p.file_name().map(|n| n.to_os_string()))
+    .collect();
+    let mut changed = false;
+    let mut relocate = |path: &mut Option<PathBuf>| {
+        let Some(p) = path else { return };
+        if p.starts_with(dir) {
+            return;
+        }
+        // path-ok: split into components to find the project's own folder; never shown.
+        let text = p.to_string_lossy().into_owned();
+        let parts: Vec<&str> = text.split(['/', '\\']).collect();
+        let Some(at) = parts
+            .iter()
+            // path-ok: compared with the folder names, never shown.
+            .position(|c| owned.iter().any(|o| o.to_string_lossy() == *c))
+        else {
+            return;
+        };
+        let moved = parts[at..]
+            .iter()
+            .filter(|c| !c.is_empty())
+            .fold(dir.to_path_buf(), |acc, c| acc.join(c));
+        *p = moved;
+        changed = true;
+    };
+    for record in &mut history.records {
+        relocate(&mut record.case_dir);
+        relocate(&mut record.log_path);
+    }
+    changed
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -484,5 +533,55 @@ mod tests {
             history.records[0].log_path.as_deref(),
             Some(Path::new("q/b.case/log.simpleFoam"))
         );
+    }
+
+    /// PRJ-01: run records written on another machine (Windows or Linux paths) are pointed at the
+    /// folder the project is open in; paths that name neither of its folders stay.
+    #[test]
+    fn test_prj_01_relocate_run_history_handles_either_separator() {
+        use run_control::history::{RunHistory, RunRecord};
+        let record = |case: &str, log: &str| RunRecord {
+            inputs: None,
+            id: "run-1".into(),
+            started_at: "2026-12-11T10:00:00Z".into(),
+            status: run_control::history::RunStatusRecord::Converged,
+            source: run_control::history::RunSource::Interactive,
+            log_path: Some(PathBuf::from(log)),
+            locked: false,
+            case_dir: Some(PathBuf::from(case)),
+            final_iteration: Some(10),
+            solver_process: None,
+            summary: Default::default(),
+        };
+        let mut history = RunHistory::default();
+        history.records.push(record(
+            r"C:\Users\ann\projects\Wing Study.case",
+            r"C:\Users\ann\projects\Wing Study.case\log.simpleFoam",
+        ));
+        history.records.push(record(
+            "/home/ann/runs/Wing Study.study/case-002",
+            "/somewhere/else/log.txt",
+        ));
+        let dir = Path::new("/mnt/data/moved");
+        assert!(relocate_run_history(&mut history, dir, "Wing Study"));
+        let r = &history.records;
+        assert_eq!(
+            r[0].case_dir.as_deref(),
+            Some(dir.join("Wing Study.case").as_path())
+        );
+        assert_eq!(
+            r[0].log_path.as_deref(),
+            Some(dir.join("Wing Study.case").join("log.simpleFoam").as_path())
+        );
+        assert_eq!(
+            r[1].case_dir.as_deref(),
+            Some(dir.join("Wing Study.study").join("case-002").as_path())
+        );
+        assert_eq!(
+            r[1].log_path.as_deref(),
+            Some(Path::new("/somewhere/else/log.txt"))
+        );
+        // Already in place: nothing changes.
+        assert!(!relocate_run_history(&mut history, dir, "Wing Study"));
     }
 }
