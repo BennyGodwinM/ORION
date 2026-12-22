@@ -133,23 +133,23 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                | Status      |
 |--------|-----|-----|------|-----------------------------------------------|-------------|
-| GEO-01 | P0  | 2   | U+R  | 1-million-triangle binary STL                 | In progress |
+| GEO-01 | P0  | 2   | U+R  | 1-million-triangle binary STL                 | Passing     |
 | GEO-02 | P0  | 8a  | U+V  | Reference STEP assembly                       | Passing     |
-| GEO-03 | P1  | 8a  | U    | One file per format                           | Not started |
+| GEO-03 | P1  | 8a  | U    | One file per format                           | Passing     |
 | GEO-04 | P0  | 2   | U    | 1000 mm part, unit selection                  | Passing     |
 | GEO-05 | P0  | 2   | P    | Rotation and inverse rotation                 | Passing     |
 | GEO-06 | P0  | 2   | U    | STL with 5 injected holes, clean sphere       | Passing     |
-| GEO-07 | P1  | 2   | U    | STL with 5 injected holes                     | In progress |
-| GEO-08 | P0  | 2   | G    | 10 named face groups                          | In progress |
-| GEO-09 | P0  | 2   | U    | Unit cube                                     | In progress |
+| GEO-07 | P1  | 2   | U    | STL with 5 injected holes                     | Passing     |
+| GEO-08 | P0  | 2   | G    | 10 named face groups                          | Passing     |
+| GEO-09 | P0  | 2   | U    | Unit cube                                     | Passing     |
 | GEO-10 | P0  | 2   | U    | Unit cube                                     | Passing     |
-| GEO-11 | P1  | 8a  | U    | Unit cube and unit sphere                     | Not started |
-| GEO-12 | P0  | 2   | U+G  | 10 chord upstream, 20 chord downstream domain | In progress |
+| GEO-11 | P1  | 8a  | U    | Unit cube and unit sphere                     | Passing     |
+| GEO-12 | P0  | 2   | U+G  | 10 chord upstream, 20 chord downstream domain | Passing     |
 | GEO-13 | P0  | 2   | U    | Typed-size shapes                             | Passing     |
 | GEO-14 | P1  | 7   | R    | Sphere clip plane at 60 FPS                   | In progress |
 | GEO-15 | P2  | 8a  | U    | Block with cylinder subtract                  | Not started |
 | GEO-16 | P1  | 8a  | R    | 10-million-triangle STL                       | In progress |
-| GEO-17 | P0  | 2   | P    | 50 chained geometry edits                     | In progress |
+| GEO-17 | P0  | 2   | P    | 50 chained geometry edits                     | Passing     |
 
 ### 3.2 Mesh Types and Dimensionality (MSH-01 to MSH-08)
 
@@ -375,7 +375,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-06 | P0  | 9   | S    | Scripted tooltip test                                                       | In progress |
 | UIX-07 | P1  | 9   | S    | First-start tour                                                            | Passing     |
 | UIX-08 | P1  | 9   | S    | Usability test, 5 new users                                                 | Not started |
-| UIX-09 | P0  | 5   | S    | Zone display size check                                                     | In progress |
+| UIX-09 | P0  | 5   | S    | Zone display size check                                                     | Passing |
 | UIX-10 | P1  | 9   | A    | Terminology audit                                                           | In progress |
 | UIX-11 | P0  | 3   | S    | History panel rollback                                                      | Passing     |
 | UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | Passing     |
@@ -400,7 +400,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-31 | P1  | 1   | A    | Icon audit, 12 common icons, 5-user naming test                             | In progress |
 | UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | In progress |
 | UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | Passing |
-| UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | In progress |
+| UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | Passing |
 | UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | In progress |
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
 | UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | In progress |
@@ -473,12 +473,12 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-11 | P2  | 6   | U    | Linear test function                                                                                                   | Not started |
 | NUM-12 | P0  | 6   | S    | CSV of 100 measured points                                                                                             | Passing     |
 | NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Not started |
-| NUM-14 | P1  | 6   | A    | Help text limits sections                                                                                              | Not started |
+| NUM-14 | P1  | 6   | A    | Help text limits sections                                                                                              | Passing |
 | NUM-15 | P1  | 6   | S    | Credibility record of a run                                                                                            | In progress |
 | NUM-16 | P2  | 7   | V    | Flat plate                                                                                                             | Not started |
 | NUM-17 | P0  | 6   | F    | Field with injected negative value                                                                                     | Passing     |
 | NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Not started |
-| NUM-19 | P0  | 6   | A    | Validation library script                                                                                              | In progress |
+| NUM-19 | P0  | 6   | A    | Validation library script                                                                                              | Passing |
 | NUM-20 | P0  | 6   | S    | Definition record of each reference case, including propeller, ramp inlet, nozzle, store separation, and flexible flap | Passing     |
 
 ### 6.3 Integration and Toolchain (INT)
@@ -548,7 +548,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | Passing     |
 | MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | Passing |
 | MIL-05 | P1  | 6   | U    | Steady RANS run with a symmetry plane              | Passing     |
-| MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | In progress |
+| MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | Passing     |
 | MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | Passing     |
 | MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Passing     |
 | MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Passing     |
@@ -556,7 +556,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | Passing     |
 | MIL-12 | P1  | 6   | U    | Exported study table                               | Passing     |
 | MIL-13 | P1  | 9   | A    | Hazard log review                                  | Passing     |
-| MIL-14 | P1  | 9   | A    | Release package                                    | In progress |
+| MIL-14 | P1  | 9   | A    | Release package                                    | Passing     |
 | MIL-15 | P2  | 9   | S    | Standard-user install, file-system monitor         | In progress |
 
 ### 6.6 FAA Certification Support (FAA)
@@ -571,7 +571,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Passing     |
 | FAA-07 | P1  | 9   | A    | Release notes review                               | Passing     |
 | FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | Passing     |
-| FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | In progress |
+| FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | Passing     |
 | FAA-10 | P2  | 6   | S    | Envelope with 6 corner points at 2 altitudes       | Passing     |
 | FAA-11 | P2  | 8b  | I    | Ice-accretion case record and exported shape       | Passing     |
 

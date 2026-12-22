@@ -63,6 +63,7 @@ fn real_msh_35_vtk_export_has_the_mesh_cell_count() {
             &DomainBox {
                 upstream_chords: 5.0,
                 downstream_chords: 5.0,
+                ..Default::default()
             },
             &[],
             &patches,

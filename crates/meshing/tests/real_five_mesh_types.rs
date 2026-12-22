@@ -262,6 +262,7 @@ fn real_msh_01_same_body_in_five_mesh_types_each_passes_check_mesh() {
         &DomainBox {
             upstream_chords: 5.0,
             downstream_chords: 5.0,
+            ..Default::default()
         },
         &[],
         &patches,
