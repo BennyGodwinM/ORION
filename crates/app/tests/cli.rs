@@ -297,7 +297,10 @@ fn test_tor_04_dotqk8z_a_failed_case_exits_1() {
 /// cancel tests (a Ctrl+C cannot be sent to a child process portably).
 #[test]
 fn test_tor_04_dotqk8z_a_timed_out_case_exits_1() {
-    let (folder, output) = run_stub_outcomes("dotqk8z-timeout", "hang,complete", Some(0.001));
+    // The "hang" case never ends, so any limit stops it; the limit must still be long enough for
+    // the "complete" case's stub to start and finish on a slow Windows runner (0.001 minutes,
+    // 60 ms, timed out that one too). 0.05 minutes is 3 s.
+    let (folder, output) = run_stub_outcomes("dotqk8z-timeout", "hang,complete", Some(0.05));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
     assert!(
