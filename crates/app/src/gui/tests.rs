@@ -18058,6 +18058,165 @@ fn test_tor_08_ikpl4la_save_as_copies_the_project_and_switches_to_it() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Every file under `root` as (path relative to it, bytes).
+fn folder_contents(root: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    fn walk(root: &Path, dir: &Path, out: &mut std::collections::BTreeMap<String, Vec<u8>>) {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(root, &path, out);
+            } else {
+                let rel = path
+                    .strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.insert(rel, std::fs::read(&path).unwrap());
+            }
+        }
+    }
+    let mut out = Default::default();
+    walk(root, root, &mut out);
+    out
+}
+
+/// PRJ-01 — Given a project with a case, a converged run, a change history with snapshots and
+/// saved edits, When its folder is zipped, the original folder is gone, and the zip is unpacked
+/// into a different folder (another machine), Then the project opens there with no banner, the
+/// zip holds every file the project had (0 missing), the saved state, change history and run
+/// history are as they were, every snapshot the history names can be read, and the run
+/// record's case folder and log are the unpacked copy's, which exist.
+#[test]
+fn test_prj_01_a_zipped_project_folder_opens_complete_in_another_place() {
+    let dir = unique_dir("prj01-src");
+    let name = "Zip Study";
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, name);
+    let case_dir = crate::project::case_dir(&dir, name);
+    std::fs::create_dir_all(case_dir.join("system")).unwrap();
+    std::fs::write(
+        case_dir.join("system/controlDict"),
+        "application     simpleFoam;\nstartFrom       startTime;\nstopAt          endTime;\n\
+         endTime         1000;\nwriteControl    timeStep;\nwriteInterval   1;\n",
+    )
+    .unwrap();
+    write_runnable_case_files(&case_dir);
+    app.case_setup.solved = true;
+    app.run_monitoring.cores.set(1);
+    app.mesh.cores.set(1);
+    app.active_tab = 3;
+    app.with_undo_snapshot(|app| app.geometry.domain.downstream_chords = 37.0);
+    let backend = StubBackend::new()
+        .with_output_per_poll(vec![
+            iteration_lines(1, 0.5, 0.5),
+            iteration_lines(2, 0.000005, 0.00005),
+        ])
+        .with_exit_code(0);
+    queue_stub_backends(&mut app, vec![backend]);
+    let ctx = egui::Context::default();
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    for _ in 0..20 {
+        frame(&ctx, &mut app, vec![]);
+        if app.active_tab == 4 {
+            break;
+        }
+    }
+    assert_eq!(app.active_tab, 4, "the run converged");
+    assert!(app.save_project());
+    app.flush_state_history();
+    drop(app);
+    let history = change_history::ChangeLog::load(&dir, name).unwrap();
+    assert!(!history.is_empty(), "the edit is in the change history");
+    let made = folder_contents(&dir);
+    assert!(made.keys().any(|k| k.starts_with("Zip Study.case/")));
+
+    // Zip the folder, remove it, and unpack the zip elsewhere. (With no zip tool installed the
+    // folder is copied file for file, which is what a zip holds.)
+    let elsewhere = unique_dir("prj01-dst");
+    let moved = elsewhere.join("copied from the other machine");
+    let archive = elsewhere.join("project.zip");
+    let zipped = std::process::Command::new("zip")
+        .args(["-q", "-r"])
+        .arg(&archive)
+        .arg(".")
+        .current_dir(&dir)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    let unpacked = zipped
+        && std::process::Command::new("unzip")
+            .arg("-q")
+            .arg(&archive)
+            .arg("-d")
+            .arg(&moved)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+    if !unpacked {
+        for (rel, bytes) in &made {
+            let to = moved.join(rel);
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::write(to, bytes).unwrap();
+        }
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+    let missing: Vec<&String> = {
+        let got = folder_contents(&moved);
+        made.keys()
+            .filter(|k| got.get(*k) != made.get(*k))
+            .collect()
+    };
+    assert!(
+        missing.is_empty(),
+        "missing or changed after zip: {missing:?}"
+    );
+
+    let mut there = test_app();
+    there.load_project(&moved, name).unwrap();
+    assert!(there.project_banner.is_none(), "{:?}", there.project_banner);
+    assert_eq!(there.geometry.domain.downstream_chords, 37.0);
+    assert_eq!(there.mesh.case_dir, crate::project::case_dir(&moved, name));
+    assert_eq!(
+        change_history::ChangeLog::load(&moved, name)
+            .unwrap()
+            .entries(),
+        history.entries()
+    );
+    let snapshotter = there.snapshotter.as_ref().expect("snapshots open");
+    for (n, entry) in history.entries().iter().enumerate() {
+        if entry.snapshot.is_some() {
+            assert!(
+                snapshotter.load(n as u64 + 1).is_ok(),
+                "snapshot of change {} is missing",
+                n + 1
+            );
+        }
+    }
+    let record = &there.run_monitoring.history.records[0];
+    let record_case = record.case_dir.as_ref().expect("the run's case folder");
+    assert!(
+        record_case.starts_with(&moved) && record_case.is_dir(),
+        "{record_case:?}"
+    );
+    if let Some(log) = &record.log_path {
+        assert!(log.starts_with(&moved) && log.is_file(), "{log:?}");
+    }
+    // The moved run history was saved, so no file of the project still names the old place.
+    drop(there);
+    let old = dir.to_string_lossy().into_owned();
+    let named: Vec<String> = folder_contents(&moved)
+        .into_iter()
+        .filter(|(_, bytes)| String::from_utf8_lossy(bytes).contains(&old))
+        .map(|(k, _)| k)
+        .collect();
+    assert!(
+        named.is_empty(),
+        "files that still name the old folder: {named:?}"
+    );
+    let _ = std::fs::remove_dir_all(&elsewhere);
+}
+
 /// The on-screen rect of the dock leaf holding `panel` after the last frame.
 fn panel_rect(app: &OrionApp, panel: &str) -> egui::Rect {
     app.dock_state
@@ -21274,5 +21433,13 @@ mod shortcut_audit;
 mod command_audit;
 // UIX-26: float and hide a panel; 10 moves restore after a restart.
 mod panel_layout_audit;
+// UIX-09: each zone type shows in the 3D view at its size and position.
+mod zone_display_audit;
+// UIX-34: 20 object types open a menu in under 100 ms.
+mod menu_audit;
+// UIX-35: 10 known points read back coordinates and field values.
+mod query_audit;
+// UIX-18: states are not shown by colour alone.
+mod greyscale_audit;
 // REL-04: frame times while a 500 MB project autosaves (ignored; run in release).
 mod autosave_load;

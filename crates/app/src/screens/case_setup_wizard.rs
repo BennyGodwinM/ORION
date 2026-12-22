@@ -354,6 +354,8 @@ fn field_help(id: FieldId) -> Option<&'static str> {
         FieldId::WriteInterval => "case.write_interval",
         FieldId::FreestreamTemperature => "case.freestream_temperature",
         FieldId::FreestreamPressure => "case.freestream_pressure",
+        FieldId::Gravity => "case.gravity",
+        FieldId::WallTemperature => "case.wall_temperature",
     })
 }
 
@@ -1241,20 +1243,40 @@ impl CaseSetupWizard {
             })
             .into_iter()
             .flatten();
+        // A buoyant family's gravity vector and (optional) wall temperature follow.
+        let buoyancy = [
+            (
+                self.wizard.family().uses_gravity(),
+                FieldId::Gravity,
+                "Gravity (m/s^2, x y z)",
+            ),
+            (
+                self.wizard.family().is_buoyant(),
+                FieldId::WallTemperature,
+                "Wall temperature (K, blank: adiabatic walls)",
+            ),
+        ]
+        .into_iter()
+        .filter(|(shown, ..)| *shown)
+        .map(|(_, id, label)| (id, label.to_string()));
         let fields: Vec<(FieldId, String)> = fields[..4]
             .iter()
             .cloned()
             .chain(thermo)
+            .chain(buoyancy)
             .chain(fields[4..].iter().cloned())
             .collect();
         // A laminar family (icoFoam) has no turbulence inputs.
         let laminar = self.wizard.family().is_laminar();
+        // A free-surface family (interFoam) uses water and air as they are.
+        let vof = self.wizard.family().is_vof();
         for (id, label) in fields.into_iter().filter(|(id, _)| {
             !(laminar
                 && matches!(
                     id,
                     FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
                 ))
+                && !(vof && *id == FieldId::KinematicViscosity)
         }) {
             let label = label.as_str();
             let location = ErrorLocation::Field(id);
@@ -2206,9 +2228,18 @@ impl CaseSetupWizard {
                 "K",
             ),
             (FieldId::FreestreamPressure, "Freestream pressure", ""),
+            (FieldId::Gravity, "Gravity", "m/s^2"),
+            (FieldId::WallTemperature, "Wall temperature", "K"),
             (FieldId::AngleOfAttack, "Angle of attack", "deg"),
             (FieldId::Sideslip, "Sideslip angle", "deg"),
         ] {
+            // Gravity and the wall temperature belong to a buoyant family only.
+            if (id == FieldId::Gravity && !self.wizard.family().uses_gravity())
+                || (id == FieldId::WallTemperature && !self.wizard.family().is_buoyant())
+                || (id == FieldId::KinematicViscosity && self.wizard.family().is_vof())
+            {
+                continue;
+            }
             // A laminar family has no turbulence inputs.
             if self.wizard.family().is_laminar()
                 && matches!(

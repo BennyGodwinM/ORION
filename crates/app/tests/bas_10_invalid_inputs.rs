@@ -75,6 +75,7 @@ fn valid_state(family: SolverFamily) -> WizardState {
     }
     state.freestream_temperature_text = "288.15".into();
     state.freestream_pressure_text = "101325".into();
+    state.gravity_text = "0 -9.81 0".into();
     state.freestream_density_text = "1.225".into();
     state.reference_length_text = "1".into();
     state.reference_area_text = "1".into();
@@ -97,6 +98,7 @@ struct Case {
 const STEADY: SolverFamily = SolverFamily::SteadyIncompressibleRans;
 const TRANSIENT: SolverFamily = SolverFamily::TransientIncompressibleRans;
 const COMPRESSIBLE: SolverFamily = SolverFamily::SteadyCompressibleRans;
+const BUOYANT: SolverFamily = SolverFamily::TransientBuoyantRans;
 
 fn forces(s: &mut WizardState) {
     s.force_monitoring = true;
@@ -472,6 +474,23 @@ fn cases() -> Vec<Case> {
             FreestreamTemperature,
             "Freestream temperature",
             |s| { s.freestream_temperature_text = "-20".into() }
+        ),
+        case!("gravity of three zeros", BUOYANT, Gravity, "Gravity", |s| {
+            s.gravity_text = "0 0 0".into()
+        }),
+        case!(
+            "gravity with two components",
+            BUOYANT,
+            Gravity,
+            "Gravity",
+            |s| { s.gravity_text = "0 -9.81".into() }
+        ),
+        case!(
+            "wall temperature negative kelvin",
+            BUOYANT,
+            WallTemperature,
+            "Wall temperature",
+            |s| { s.wall_temperature_text = "-5".into() }
         ),
         case!(
             "absolute pressure negative",

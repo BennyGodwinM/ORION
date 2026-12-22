@@ -3219,11 +3219,19 @@ impl RunMonitoring {
                 }
             })
             .show(ui, |plot_ui| {
-                for field in &plotted {
+                let dark = plot_ui.ctx().style().visuals.dark_mode;
+                for (i, field) in plotted.iter().enumerate() {
                     let points = egui_plot::PlotPoints::from(
                         crate::screens::plot_series::to_log10(series.plotted_kind(kind, field)),
                     );
-                    plot_ui.line(egui_plot::Line::new(points).name(field));
+                    // UIX-18: lines differ in style and lightness, not only in hue.
+                    let (colour, style) = crate::screens::plot_series::residual_line(i, dark);
+                    plot_ui.line(
+                        egui_plot::Line::new(points)
+                            .name(field)
+                            .color(colour)
+                            .style(style),
+                    );
                 }
             });
         drop(series);

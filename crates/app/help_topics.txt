@@ -154,3 +154,19 @@ Where it is weak: it is a pressure-based solver, so it is best for subsonic and 
 module: Case Setup
 keywords: limits, weak, icofoam, laminar, transient, incompressible, solver, reynolds
 Where it is weak: it has no turbulence model, so it is only right for laminar flow (in a pipe, a Reynolds number below about 2000; for a bluff body, below a few hundred). At a higher Reynolds number the result is a coarse, under-resolved flow, not turbulence. The fluid is incompressible with a constant viscosity, so keep the Mach number below about 0.3. It has no energy equation, and the time step must keep the Courant number below 1.
+
+# Limits: Transient hypersonic laminar (rhoCentralFoam)
+module: Case Setup
+keywords: limits, weak, rhocentralfoam, hypersonic, laminar, shock, density-based, supersonic
+Where it is weak: it has no turbulence model, so boundary layers and wakes stay laminar. The result is wrong for turbulent flow at a high Reynolds number. The gas is a perfect gas with constant heat capacity and viscosity, so no real-gas, dissociation or high-temperature effects, which matter at hypersonic speed. The central flux scheme smears shocks over a few cells and is more diffusive than a Riemann solver. The time step follows the speed of sound plus the flow speed (Courant number below about 0.5). A low-speed flow therefore takes very many steps. A steady result is the end of a time march.
+
+# Limits: Transient buoyant RANS (buoyantPimpleFoam)
+module: Case Setup
+keywords: limits, weak, buoyantpimplefoam, buoyant, heat transfer, gravity, natural convection, solver
+Where it is weak: it is a pressure-based solver for low-speed flow, so strong shocks and supersonic flow are poorly captured. The gas is a perfect gas with constant heat capacity and viscosity. The walls are either adiabatic or at one fixed temperature. There is no radiation, no conduction into a solid and no varying wall temperature. The RANS turbulence model with wall functions is least reliable in weak, transitional natural convection. The heat transfer at a wall depends on the first cell height. Large temperature differences need small time steps, and a closed room takes a long physical time to reach a steady state.
+
+
+# Limits: Transient free-surface laminar (interFoam)
+module: Case Setup
+keywords: limits, weak, interfoam, free surface, vof, water, air, multiphase, solver
+Where it is weak: it has no turbulence model, so the flow in each phase stays laminar. The two fluids are fixed as water and air at 20 degrees C, with a surface tension of 0.07 N/m. Other liquids need the properties edited by hand. The interface is smeared over two to three cells, and a coarse mesh near it loses small droplets and thin films. The interface Courant number must stay below 1, so the time step is small and long runs are slow. The case starts full of air and the water enters at an inlet, so a fill level needs a setFields step.

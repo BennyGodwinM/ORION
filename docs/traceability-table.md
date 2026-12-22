@@ -114,13 +114,13 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
-| PRJ-01 | P0  | 1   | S    | Zip, move, open on clean machine         | In progress |
+| PRJ-01 | P0  | 1   | S    | Zip, move, open on clean machine         | Passing     |
 | PRJ-02 | P0  | 4   | S    | One template per solver family           | In progress |
 | PRJ-03 | P1  | 6   | R    | 2 GB case copy                           | Passing     |
 | PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | Passing     |
 | PRJ-05 | P0  | 3   | I    | Three runs, history vs logs              | Passing     |
 | PRJ-06 | P1  | 8a  | S    | motorBike import                         | Not started |
-| PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | In progress |
+| PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | Passing     |
 | PRJ-08 | P0  | 1   | S    | Scripted right-click menus               | Passing     |
 | PRJ-09 | P0  | 2   | U+V  | Flat plate reference area change         | Passing     |
 | PRJ-10 | P2  | 9   | S    | Notes persistence                        | Not started |
@@ -249,14 +249,14 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
-| PHY-14 | P0  | 2   | I    | Smoke test of every offered type         | In progress |
+| PHY-14 | P0  | 2   | I    | Smoke test of every offered type         | Passing     |
 | PHY-15 | P0  | 4   | U    | Standard atmosphere table, 10,000 m      | Passing     |
 | PHY-16 | P0  | 2   | U    | Alpha 5 degrees, beta 2 degrees          | Passing     |
-| PHY-17 | P0  | 4   | S    | Coarse-to-fine mapping case              | In progress |
-| PHY-18 | P0  | 4   | S    | Three scheme presets on tutorial         | In progress |
-| PHY-19 | P0  | 4   | S    | One tutorial per family                  | In progress |
-| PHY-20 | P0  | 2   | V    | Flat plate                               | In progress |
-| PHY-21 | P0  | 2   | G+S  | pitzDaily controlDict                    | In progress |
+| PHY-17 | P0  | 4   | S    | Coarse-to-fine mapping case              | Passing     |
+| PHY-18 | P0  | 4   | S    | Three scheme presets on tutorial         | Passing     |
+| PHY-19 | P0  | 4   | S    | One tutorial per family                  | Passing     |
+| PHY-20 | P0  | 2   | V    | Flat plate                               | Passing     |
+| PHY-21 | P0  | 2   | G+S  | pitzDaily controlDict                    | Passing     |
 | PHY-22 | P0  | 2   | U    | Syntax error in raw editor               | Passing     |
 | PHY-23 | P0  | 2   | U    | Case with one missing boundary condition | Passing     |
 
@@ -280,7 +280,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                       | Status      |
 |--------|-----|-----|------|--------------------------------------|-------------|
-| PHY-35 | P0  | 3   | P    | 200 scripted edits                   | In progress |
+| PHY-35 | P0  | 3   | P    | 200 scripted edits                   | Passing     |
 | PHY-36 | P0  | 3   | P+S  | 10-change history, suppress change 3 | Passing     |
 | PHY-37 | P0  | 3   | U    | Patch creation suppressed            | Passing     |
 | PHY-38 | P0  | 3   | P    | Rollback then undo                   | Passing     |
@@ -375,7 +375,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-06 | P0  | 9   | S    | Scripted tooltip test                                                       | In progress |
 | UIX-07 | P1  | 9   | S    | First-start tour                                                            | Passing     |
 | UIX-08 | P1  | 9   | S    | Usability test, 5 new users                                                 | Not started |
-| UIX-09 | P0  | 5   | S    | Zone display size check                                                     | In progress |
+| UIX-09 | P0  | 5   | S    | Zone display size check                                                     | Passing |
 | UIX-10 | P1  | 9   | A    | Terminology audit                                                           | In progress |
 | UIX-11 | P0  | 3   | S    | History panel rollback                                                      | Passing     |
 | UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | Passing     |
@@ -400,7 +400,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-31 | P1  | 1   | A    | Icon audit, 12 common icons, 5-user naming test                             | In progress |
 | UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | In progress |
 | UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | Passing |
-| UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | In progress |
+| UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | Passing |
 | UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | In progress |
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
 | UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | In progress |
@@ -470,11 +470,11 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-08 | P1  | 6   | S    | Three-scheme study                                                                                                     | Passing     |
 | NUM-09 | P1  | 6   | U    | Reference case with known errors                                                                                       | Passing     |
 | NUM-10 | P1  | 6   | S    | Three-turbulence-model study                                                                                           | Passing     |
-| NUM-11 | P2  | 6   | U    | Linear test function                                                                                                   | Not started |
+| NUM-11 | P2  | 6   | U    | Linear test function                                                                                                   | Passing     |
 | NUM-12 | P0  | 6   | S    | CSV of 100 measured points                                                                                             | Passing     |
 | NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Not started |
 | NUM-14 | P1  | 6   | A    | Help text limits sections                                                                                              | Passing |
-| NUM-15 | P1  | 6   | S    | Credibility record of a run                                                                                            | In progress |
+| NUM-15 | P1  | 6   | S    | Credibility record of a run                                                                                            | Passing |
 | NUM-16 | P2  | 7   | V    | Flat plate                                                                                                             | Not started |
 | NUM-17 | P0  | 6   | F    | Field with injected negative value                                                                                     | Passing     |
 | NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Not started |
@@ -496,9 +496,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-09 | P1  | 8a  | I    | Mesh round trip through each format   | In progress |
 | INT-10 | P1  | 8a  | S    | Exported CGNS and VTK in ParaView     | In progress |
 | INT-11 | P2  | 8b  | V    | Reference compressible case in SU2    | Not started |
-| INT-12 | P2  | 8b  | S    | Optimizer with 20 evaluations         | Not started |
+| INT-12 | P2  | 8b  | S    | Optimizer with 20 evaluations         | Passing     |
 | INT-13 | P1  | 6   | U    | Two merged studies                    | Passing     |
-| INT-14 | P2  | 8b  | V    | Held-out surrogate case               | Not started |
+| INT-14 | P2  | 8b  | V    | Held-out surrogate case               | Passing     |
 | INT-15 | P1  | 8a  | S    | Test cluster                          | Not started |
 | INT-16 | P2  | 8a  | S    | Container image run                   | Not started |
 | INT-17 | P1  | 7   | R    | Case with in-situ slices              | Not started |

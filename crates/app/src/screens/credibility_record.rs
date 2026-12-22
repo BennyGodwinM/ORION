@@ -6,7 +6,7 @@
 use crate::widgets::error_banner::ErrorBanner;
 use numerical_trust::assumptions::{self, SetupFacts};
 use numerical_trust::credibility::{
-    build_record, CredibilityRecord, CredibilityStore, ItemStatus, RunBases,
+    build_record_with, CredibilityRecord, CredibilityStore, ItemStatus, RunBases,
 };
 use numerical_trust::criteria::{
     measured_coefficients, parse_criterion, CriterionField, Measured, Quantity, ToleranceUnit,
@@ -94,6 +94,9 @@ pub struct CredibilityPanel {
     /// MIL-04: the measured data set loaded in Study Results, set by the app; the reports cite
     /// it with its pedigree and mark a missing one.
     pub measured_data: Option<crate::measured_data::MeasuredTable>,
+    /// NUM-15: the checkMesh rows of the project's mesh, set by the app; `None` until the mesh
+    /// was checked.
+    pub mesh_checks: Option<Vec<meshing::quality_parser::QualityCheck>>,
 }
 
 /// MIL-02: the "Add criterion" form's fields and its last errors (each next to its field).
@@ -223,7 +226,8 @@ impl CredibilityPanel {
                 _ => None,
             },
         );
-        match build_record(run, study, &self.bases()) {
+        let evidence = self.evidence();
+        match build_record_with(run, study, &self.bases(), &evidence) {
             Ok(record) => {
                 self.record = Some(
                     record
@@ -241,6 +245,60 @@ impl CredibilityPanel {
                     "Clear bases",
                 ));
             }
+        }
+    }
+
+    /// NUM-15: what the app holds for the selected run beyond the run history: the mesh's
+    /// checkMesh rows, the coefficients' uncertainty lines, and the measured-data set.
+    fn evidence(&self) -> numerical_trust::credibility::RunEvidence {
+        numerical_trust::credibility::RunEvidence {
+            mesh_checks: self.mesh_checks.clone(),
+            uncertainty: self.analysis.clone(),
+            measured_comparison: self
+                .measured_data
+                .as_ref()
+                .map(|t| (t.file_name.clone(), t.rows.len())),
+        }
+    }
+
+    /// NUM-15: the mesh's checks (or the measured data) changed; the shown record's items follow.
+    pub fn refresh_evidence(&mut self) {
+        use numerical_trust::credibility::{
+            comparison_status, mesh_checks_status, uncertainty_status, ItemKind,
+        };
+        let evidence = self.evidence();
+        if let Some(record) = &mut self.record {
+            for item in &mut record.items {
+                match item.kind {
+                    ItemKind::MeshChecks => {
+                        item.status = mesh_checks_status(evidence.mesh_checks.as_deref());
+                    }
+                    ItemKind::Uncertainty => {
+                        item.status = uncertainty_status(&evidence.uncertainty);
+                    }
+                    ItemKind::ValidationComparison => {
+                        item.status = comparison_status(evidence.measured_comparison.as_ref());
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// NUM-15: sets the mesh's checks, refreshing the record when they changed.
+    pub fn set_mesh_checks(&mut self, checks: Option<Vec<meshing::quality_parser::QualityCheck>>) {
+        if self.mesh_checks != checks {
+            self.mesh_checks = checks;
+            self.refresh_evidence();
+        }
+    }
+
+    /// NUM-15: sets the measured-data set the result is compared with, refreshing the record
+    /// when it changed.
+    pub fn set_measured_data(&mut self, table: Option<crate::measured_data::MeasuredTable>) {
+        if self.measured_data != table {
+            self.measured_data = table;
+            self.refresh_evidence();
         }
     }
 
@@ -1171,6 +1229,52 @@ pub(crate) mod tests {
             }
         }
         text
+    }
+
+    /// NUM-15: the card lists the mesh checks, the convergence items, the uncertainty and the
+    /// validation comparison; each reads Not Done until its evidence arrives (the mesh's
+    /// checkMesh rows, a measured-data set), then Done.
+    #[test]
+    fn test_num_15_card_lists_every_item_and_marks_missing_ones_not_done() {
+        let root = unique_dir("cred-num15");
+        let base = root.join("case");
+        let studies = project_with_converged_run(&root, &base);
+        let mut panel = CredibilityPanel::default();
+        panel.open(&root, "proj", &studies, &base);
+        panel.visible = true;
+        let text = render_text(&mut panel, &studies, &base);
+        for label in ["Mesh checks", "Uncertainty", "Validation comparison"] {
+            assert!(text.contains(label), "{label}: {text}");
+        }
+        let status = |p: &CredibilityPanel, k: ItemKind| {
+            p.record.as_ref().unwrap().item(k).status.text().to_string()
+        };
+        assert!(status(&panel, ItemKind::MeshChecks).starts_with("Not Done"));
+        assert!(status(&panel, ItemKind::ValidationComparison).starts_with("Not Done"));
+
+        panel.set_mesh_checks(Some(vec![meshing::quality_parser::QualityCheck {
+            name: "Skewness".to_string(),
+            passed: true,
+            ..Default::default()
+        }]));
+        panel.set_measured_data(Some(
+            crate::measured_data::parse_measured("x,y\n0,1\n1,2\n", "tunnel.csv").unwrap(),
+        ));
+        assert_eq!(
+            status(&panel, ItemKind::MeshChecks),
+            "Done — 1 of 1 checks passed"
+        );
+        assert_eq!(
+            status(&panel, ItemKind::ValidationComparison),
+            "Done — compared with measured data tunnel.csv (2 rows)"
+        );
+        // A rebuild keeps the evidence.
+        panel.rebuild(&studies, &base);
+        assert!(status(&panel, ItemKind::MeshChecks).starts_with("Done"));
+        // Clearing the data marks the item Not Done again.
+        panel.set_measured_data(None);
+        assert!(status(&panel, ItemKind::ValidationComparison).starts_with("Not Done"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// TOR-07-96GojK7: Given a run with mesh convergence and iterative convergence complete,

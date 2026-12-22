@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="sf-fig" viewBox="0 0 720 262" width="720" height="262" role="img" aria-labelledby="t d">
+<title id="t">Layout of the snapshot store in a project</title>
+<desc id="d">A folder containing one JSON snapshot per recorded change. Each snapshot points to a single blob file named by the SHA-256 hash of the geometry. A journal file, drawn dashed, exists only while a rollback is in progress.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="accf"/></marker>
+</defs>
+<text x="20" y="26" text-anchor="start" class="b">&lt;project&gt;.snapshots/</text>
+<rect x="20" y="50" width="96" height="40" rx="4" class="box"/>
+<text x="68" y="66" text-anchor="middle" class="s">snapshots/</text>
+<text x="68" y="82" text-anchor="middle">S1.json</text>
+<line x1="68" y1="90" x2="160" y2="152" class="thin" marker-end="url(#ar)"/>
+<rect x="130" y="50" width="96" height="40" rx="4" class="box"/>
+<text x="178" y="66" text-anchor="middle" class="s">snapshots/</text>
+<text x="178" y="82" text-anchor="middle">S2.json</text>
+<line x1="178" y1="90" x2="215" y2="152" class="thin" marker-end="url(#ar)"/>
+<rect x="240" y="50" width="96" height="40" rx="4" class="box"/>
+<text x="288" y="66" text-anchor="middle" class="s">snapshots/</text>
+<text x="288" y="82" text-anchor="middle">S3.json</text>
+<line x1="288" y1="90" x2="270" y2="152" class="thin" marker-end="url(#ar)"/>
+<rect x="350" y="50" width="96" height="40" rx="4" class="box"/>
+<text x="398" y="66" text-anchor="middle" class="s">snapshots/</text>
+<text x="398" y="82" text-anchor="middle">S4.json</text>
+<line x1="398" y1="90" x2="325" y2="152" class="thin" marker-end="url(#ar)"/>
+<text x="468" y="70" text-anchor="start" class="s">…and so on, one per recorded change:</text>
+<text x="468" y="86" text-anchor="start" class="s">text, no absolute paths, small</text>
+<rect x="132" y="152" width="200" height="50" rx="5" class="box tint"/>
+<text x="232" y="172" text-anchor="middle" class="b">blobs/&lt;sha256&gt;.bin</text>
+<text x="232" y="190" text-anchor="middle" class="s">the geometry, stored once</text>
+<rect x="440" y="152" width="250" height="50" rx="5" class="box dash"/>
+<text x="565" y="172" text-anchor="middle" class="b">journal.json</text>
+<text x="565" y="190" text-anchor="middle" class="s">present only while a rollback is in progress</text>
+<text x="20" y="240" text-anchor="start" class="s">Each snapshot names the geometry by the hash of its content. Ten snapshots, one copy.</text>
+</svg>

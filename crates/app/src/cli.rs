@@ -855,6 +855,102 @@ pub enum Command {
         #[arg(long, value_name = "A,B", value_delimiter = ',', default_value = "stability,body", value_parser = ["body", "stability", "wind"])]
         axes: Vec<String>,
     },
+    /// NUM-11: write a Latin hypercube design (a simple uncertainty-propagation sample) over the
+    /// parameters given with `--var`, as a CSV of `--samples` rows, one column per parameter.
+    ///
+    /// `--var alpha=-2:8` is uniform between the two limits; `--var speed=normal:40:2` is normal
+    /// with that mean and standard deviation. Each parameter's range is cut into `--samples`
+    /// equally likely strata, each used once, and the columns are paired so they are nearly
+    /// uncorrelated; the same `--seed` gives the same design. The sample has exactly each
+    /// parameter's mean and variance. Run the rows as an explicit-list study, then
+    /// `orion propagate-uncertainty` gives the output's mean and variance. Exit 0 when OUT was
+    /// written, 1 when the design is invalid or OUT cannot be written, 2 for an invalid
+    /// invocation.
+    LhsDesign {
+        /// A sampled parameter: NAME=LOW:HIGH or NAME=normal:MEAN:STDDEV (repeat for each).
+        #[arg(long = "var", value_name = "SPEC", required = true)]
+        vars: Vec<String>,
+        /// The number of samples (cases).
+        #[arg(long, value_name = "N", default_value_t = 100)]
+        samples: usize,
+        /// The random seed.
+        #[arg(long, value_name = "N", default_value_t = 1)]
+        seed: u64,
+        /// The CSV to write.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+    },
+    /// NUM-11: the mean and variance of one coefficient over the finished cases of a study that
+    /// ran a Latin hypercube design. stdout gets one line. Exit 0 on success, 1 when the study
+    /// cannot be read or has fewer than 2 results, 2 for an invalid invocation.
+    PropagateUncertainty {
+        /// The study folder (`<project name>.study`).
+        study: std::path::PathBuf,
+        /// The coefficient column, for example `Cd`.
+        #[arg(long, value_name = "NAME")]
+        coefficient: String,
+    },
+    /// INT-12: optimize parameters against an objective, with a fixed number of evaluations.
+    ///
+    /// `--var alpha=-2:8` gives each parameter's bounds. Every evaluation runs the program given
+    /// with `--evaluator` (plus each `--evaluator-arg`), which receives the parameters as
+    /// `NAME=VALUE` arguments and writes the objective to minimize as the last line of its
+    /// output (it can run a solver case: see `orion branch-case`). The search is ORION's
+    /// built-in Nelder-Mead simplex, or, with `--tool`, an open-source optimizer or
+    /// design-of-experiments program that talks to ORION in JSON lines on its standard input and
+    /// output (the protocol is in the study crate's `optimize` module documentation). stdout gets
+    /// every evaluation and the best one as CSV; `--out` also writes it. Exit 0 on success, 1
+    /// when an evaluation or the tool fails, 2 for an invalid invocation.
+    Optimize {
+        /// A parameter and its bounds: NAME=LOW:HIGH (repeat for each).
+        #[arg(long = "var", value_name = "SPEC", required = true)]
+        vars: Vec<String>,
+        /// The evaluator program.
+        #[arg(long, value_name = "PROGRAM")]
+        evaluator: String,
+        /// An argument for the evaluator, before the parameters (repeatable).
+        #[arg(long = "evaluator-arg", value_name = "ARG", allow_hyphen_values = true)]
+        evaluator_args: Vec<String>,
+        /// The number of evaluations.
+        #[arg(long, value_name = "N", default_value_t = 20)]
+        evals: usize,
+        /// Stop early when every simplex vertex is within this of the best, in every parameter's
+        /// own unit (built-in optimizer only; 0 uses all evaluations).
+        #[arg(long, value_name = "TOL", default_value_t = 0.0)]
+        tolerance: f64,
+        /// An external optimizer program to search instead of the built-in one.
+        #[arg(long, value_name = "PROGRAM")]
+        tool: Option<String>,
+        /// An argument for the external optimizer (repeatable).
+        #[arg(long = "tool-arg", value_name = "ARG", allow_hyphen_values = true)]
+        tool_args: Vec<String>,
+        /// Also write the evaluations to this CSV.
+        #[arg(long, value_name = "FILE")]
+        out: Option<std::path::PathBuf>,
+    },
+    /// INT-14: build a surrogate table of one coefficient from a finished study (cubic radial
+    /// basis interpolation with a linear trend over the study's varied parameters) and print its
+    /// model error: each case predicted from all the others (leave one out), as a percent of the
+    /// coefficient's range and of its own value. With `--at alpha=3,flap=7` it also prints the
+    /// surrogate's value there (and says when that is outside the study's range). `--table`
+    /// writes the cases with their leave-one-out errors. Exit 0 on success, 1 when the study
+    /// cannot give a surrogate, 2 for an invalid invocation.
+    Surrogate {
+        /// The study folder (`<project name>.study`).
+        study: std::path::PathBuf,
+        /// The coefficient column, for example `Cl`.
+        #[arg(long, value_name = "NAME")]
+        coefficient: String,
+        /// The parameters to interpolate over, comma separated (default: every varied one).
+        #[arg(long, value_name = "A,B", value_delimiter = ',')]
+        params: Vec<String>,
+        /// A point to predict: NAME=VALUE,NAME=VALUE.
+        #[arg(long, value_name = "POINT", allow_hyphen_values = true)]
+        at: Option<String>,
+        /// Write the cases and their leave-one-out errors to this CSV.
+        #[arg(long, value_name = "FILE")]
+        table: Option<std::path::PathBuf>,
+    },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
     #[command(hide = true)]
@@ -2250,6 +2346,153 @@ pub fn forward_step_case(args: &ForwardStepArgs) -> i32 {
             for p in problems {
                 eprintln!("Error: {p}");
             }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+fn write_text(path: &std::path::Path, text: &str) -> Result<(), i32> {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    project_store::atomic_write::atomic_write(path, text.as_bytes()).map_err(|e| {
+        eprintln!("Error: could not write {name} ({e}). Choose a folder you can write to.");
+        EXIT_OPERATIONAL_FAILURE
+    })
+}
+
+/// NUM-11: `orion lhs-design` — see `Command::LhsDesign`.
+pub fn lhs_design(vars: &[String], samples: usize, seed: u64, out: &std::path::Path) -> i32 {
+    let variables: Result<Vec<_>, String> = vars
+        .iter()
+        .map(|v| crate::study_design::parse_variable(v))
+        .collect();
+    let csv = variables.and_then(|v| crate::study_design::design_csv(&v, samples, seed));
+    match csv {
+        Ok(csv) => match write_text(out, &csv) {
+            Ok(()) => {
+                println!(
+                    "wrote a Latin hypercube design of {samples} samples over {} parameter{} (seed {seed})",
+                    vars.len(),
+                    if vars.len() == 1 { "" } else { "s" }
+                );
+                EXIT_SUCCESS
+            }
+            Err(code) => code,
+        },
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// NUM-11: `orion propagate-uncertainty` — see `Command::PropagateUncertainty`.
+pub fn propagate_uncertainty(study: &std::path::Path, coefficient: &str) -> i32 {
+    let text = crate::study_results::read_study(study)
+        .and_then(|r| crate::study_design::propagation_text(&r, coefficient));
+    match text {
+        Ok(t) => {
+            println!("{t}");
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// INT-12: `orion optimize` — see `Command::Optimize`.
+#[allow(clippy::too_many_arguments)]
+pub fn optimize(
+    vars: &[String],
+    evaluator: &str,
+    evaluator_args: &[String],
+    evals: usize,
+    tolerance: f64,
+    tool: Option<&str>,
+    tool_args: &[String],
+    out: Option<&std::path::Path>,
+) -> i32 {
+    let bounds: Result<Vec<_>, String> = vars
+        .iter()
+        .map(|v| crate::study_design::parse_bound(v))
+        .collect();
+    let bounds = match bounds {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let mut count = 0usize;
+    let mut evaluate = |values: &std::collections::BTreeMap<String, f64>| {
+        count += 1;
+        let result = crate::study_design::run_evaluator(evaluator, evaluator_args, values);
+        match &result {
+            Ok(v) => eprintln!("evaluation {count} of {evals}: objective {v}"),
+            Err(e) => eprintln!("evaluation {count} of {evals} failed: {e}"),
+        }
+        result
+    };
+    let found = match tool {
+        Some(program) => study::optimize::run_external(
+            program,
+            tool_args,
+            &bounds,
+            evals,
+            std::time::Duration::from_secs(3600),
+            &mut evaluate,
+        ),
+        None => study::optimize::nelder_mead(&bounds, None, evals, tolerance, &mut evaluate),
+    };
+    match found {
+        Ok(f) => {
+            let csv = f.csv();
+            print!("{csv}");
+            if let Some(path) = out {
+                if let Err(code) = write_text(path, &csv) {
+                    return code;
+                }
+            }
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// INT-14: `orion surrogate` — see `Command::Surrogate`.
+pub fn surrogate(
+    study: &std::path::Path,
+    coefficient: &str,
+    params: &[String],
+    at: Option<&str>,
+    table: Option<&std::path::Path>,
+) -> i32 {
+    let run = || -> Result<(String, String), String> {
+        let results = crate::study_results::read_study(study)?;
+        let s = crate::study_design::fit_surrogate(&results, coefficient, params)?;
+        let at = at.map(crate::study_design::parse_point).transpose()?;
+        let text = crate::study_design::surrogate_text(&s, coefficient, at.as_ref())?;
+        Ok((text, s.table_csv()))
+    };
+    match run() {
+        Ok((text, csv)) => {
+            if let Some(path) = table {
+                if let Err(code) = write_text(path, &csv) {
+                    return code;
+                }
+            }
+            println!("{text}");
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
             EXIT_OPERATIONAL_FAILURE
         }
     }

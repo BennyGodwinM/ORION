@@ -201,6 +201,8 @@ pub const CELL_SET_LABEL: &str = "Cell set";
 pub const NO_CELL_SET: &str = "None";
 
 /// MSH-21 / MSH-22: the guidance section's heading and the LES input's label.
+/// The viewport outline of the rotating zone (UIX-09).
+pub const ROTATING_ZONE_OUTLINE: &str = "Rotating zone";
 pub const GUIDANCE_HEADING: &str = "Meshing guidance";
 pub const LES_LENGTH_SCALE_LABEL: &str = "Integral length scale L11";
 /// MSH-23: the interface band field's caption.
@@ -2282,6 +2284,32 @@ impl MeshWorkspace {
 
     /// MSH-26: the zone a project save records: the fields as they stand if they parse,
     /// otherwise the last good one.
+    /// UIX-09 / GEO-13: what the viewport draws for the zones typed so far: the refinement
+    /// shapes and shells (`MeshResolutionFields::outlines`) and, when the rotating zone is
+    /// switched on and its fields parse, the rotating cylinder (named "Rotating zone"): its
+    /// axis through the origin, `extent` long and centred on the origin, `radius` wide.
+    pub fn outlines(&self) -> Vec<(String, Vec<meshing::zone_outline::Polyline>)> {
+        let mut out = self.resolution.outlines();
+        if !self.rotor_enabled {
+            return out;
+        }
+        let Ok(zone) = self.rotor_fields.parse() else {
+            return out;
+        };
+        let length = zone.axis.iter().map(|v| v * v).sum::<f64>().sqrt();
+        if !(length > 0.0 && length.is_finite() && zone.extent > 0.0 && zone.radius > 0.0) {
+            return out;
+        }
+        let half = zone.extent / 2.0;
+        let end =
+            |sign: f64| [0, 1, 2].map(|k| zone.origin[k] + sign * half * zone.axis[k] / length);
+        out.push((
+            ROTATING_ZONE_OUTLINE.to_string(),
+            meshing::zone_outline::cylinder_outline(end(-1.0), end(1.0), zone.radius),
+        ));
+        out
+    }
+
     fn rotor_for_save(&self) -> Option<meshing::rotor_zone::RotorZone> {
         if !self.rotor_enabled {
             return None;
