@@ -112,6 +112,8 @@ fn test_restores_size_position_clamped() {
         monitor_layouts: Default::default(),
         named_layouts: Vec::new(),
         collapsed_tree_groups: Vec::new(),
+        group_states: Default::default(),
+        floating_panels: Default::default(),
         compact_toolbar: false,
         tour_done: false,
     };
@@ -14787,16 +14789,14 @@ fn test_tor_01_2br2jlj_the_dock_layout_is_restored_within_a_pixel() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Issue #124 — a saved layout that cannot be used (not the four panels, once each; not a layout
-/// at all) is not used: the default layout comes up, and the next save replaces the bad one.
+/// Issue #124 — a saved layout that cannot be used (a panel twice; not a layout at all) is not
+/// used (UIX-26: a layout that hides panels is usable, see `panel_layout_audit`): the default layout comes up, and the next save replaces the bad one.
 #[test]
 fn test_issue_124_an_unusable_saved_layout_gives_the_default_layout() {
     let default = layout_to_json(&default_dock_layout());
-    let missing_panels = layout_to_json(&DockState::new(vec!["Log".to_string()]));
     let mut twice = default_dock_layout();
     twice.push_to_focused_leaf("Log".to_string());
     for (what, saved) in [
-        ("a layout with one panel", missing_panels),
         ("a panel twice", layout_to_json(&twice)),
         (
             "not a layout",
@@ -15621,6 +15621,8 @@ pub(crate) fn populated_persisted_state_json() -> serde_json::Value {
             layout: serde_json::json!("an opaque egui_dock value"),
         }],
         collapsed_tree_groups: vec!["project/Mesh".to_string()],
+        group_states: Default::default(),
+        floating_panels: Default::default(),
         compact_toolbar: true,
         tour_done: true,
     };
@@ -21117,5 +21119,9 @@ mod icon_label_audit;
 // UIX-03: Case Setup shows only the chosen solver family's controls.
 mod family_audit;
 mod shortcut_audit;
+// UIX-33: the command audit (groups, 3 clicks, 3 levels).
+mod command_audit;
+// UIX-26: float and hide a panel; 10 moves restore after a restart.
+mod panel_layout_audit;
 // REL-04: frame times while a 500 MB project autosaves (ignored; run in release).
 mod autosave_load;

@@ -32,6 +32,7 @@ use crate::theme::{self, Mode};
 use crate::view_menu::ViewCommand;
 use crate::viewport::MeshViewport;
 use crate::widgets::error_banner::{take_open_settings_request, ErrorBanner};
+use crate::widgets::group::GroupExt;
 use crate::window_placement;
 use egui_dock::{DockArea, DockState, Node, NodeIndex, TabViewer};
 use muda::accelerator::{Accelerator, Code, Modifiers};
@@ -514,6 +515,13 @@ struct PersistedState {
     /// UIX-33: the Model Tree groups the user collapsed (`project_tree::group_key`).
     #[serde(default)]
     collapsed_tree_groups: Vec<String>,
+    /// UIX-33: every other collapsible group's open or closed state the user chose
+    /// (`widgets::group`), by group key.
+    #[serde(default)]
+    group_states: std::collections::BTreeMap<String, bool>,
+    /// UIX-26: where each floating panel's window is: x, y, width, height in points.
+    #[serde(default)]
+    floating_panels: std::collections::BTreeMap<String, [f32; 4]>,
     /// UIX-32: the workflow bar shows icons only (View > Compact Toolbar).
     #[serde(default)]
     compact_toolbar: bool,
@@ -579,11 +587,11 @@ fn restored_layout(saved: Option<&serde_json::Value>) -> DockState<String> {
     let Some(saved) = saved else {
         return default_dock_layout();
     };
-    match serde_json::from_value::<DockState<String>>(saved.clone()) {
-        Ok(layout) if layout_has_each_panel_once(&layout) => layout,
+    match serde_json::from_value::<DockState<String>>(layouts::reopen_windows(saved.clone())) {
+        Ok(layout) if layout_is_usable(&layout) => layout,
         Ok(_) => {
             tracing::warn!(
-                "the saved dock layout does not hold each panel exactly once; using the default \
+                "the saved dock layout holds an unknown or repeated panel; using the default \
                  layout"
             );
             default_dock_layout()
@@ -597,6 +605,22 @@ fn restored_layout(saved: Option<&serde_json::Value>) -> DockState<String> {
     }
 }
 
+/// UIX-26: a layout the user can have: each panel at most once (a hidden panel is simply not in
+/// it), no panel the app does not know, and every active tab in range. Docked and floating
+/// panels both count.
+fn layout_is_usable(layout: &DockState<String>) -> bool {
+    let mut tabs: Vec<&str> = layout.iter_all_tabs().map(|(_, t)| t.as_str()).collect();
+    tabs.sort_unstable();
+    let unique = tabs.windows(2).all(|w| w[0] != w[1]);
+    let known = tabs.iter().all(|t| DOCK_PANELS.contains(t));
+    let active_in_range = layout.iter_all_nodes().all(|(_, node)| match node {
+        Node::Leaf { tabs, active, .. } => active.0 < tabs.len(),
+        _ => true,
+    });
+    unique && known && active_in_range
+}
+
+#[cfg(test)]
 fn layout_has_each_panel_once(layout: &DockState<String>) -> bool {
     let mut tabs: Vec<&str> = layout.iter_all_tabs().map(|(_, t)| t.as_str()).collect();
     tabs.sort_unstable();
@@ -893,6 +917,13 @@ struct OrionApp {
     tour: crate::tour::Tour,
     /// UIX-33: the Model Tree groups the user collapsed, kept across restarts.
     collapsed_tree_groups: std::collections::BTreeSet<String>,
+    /// UIX-26: a Float, Dock or Hide chosen from a panel tab's menu this frame, applied once the
+    /// dock has been drawn.
+    pending_panel_action: Option<(String, layouts::PanelAction)>,
+    /// UIX-26: where each floating panel's window was last drawn (x, y, width, height).
+    floating_panels: std::collections::BTreeMap<String, [f32; 4]>,
+    /// UIX-33: the other collapsible groups' state, kept across restarts.
+    group_states: crate::widgets::group::GroupStore,
     /// UIX-32: icons only in the workflow bar.
     compact_toolbar: bool,
     /// UIX-28: the command palette (Ctrl+Shift+P).
@@ -1275,6 +1306,29 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
         tab.clone().into()
     }
 
+    /// UIX-26: right-click a panel's tab to float it, dock it back, or hide it (the tab's close
+    /// button hides it too; View > Layouts… shows it again).
+    fn context_menu(
+        &mut self,
+        ui: &mut egui::Ui,
+        tab: &mut Self::Tab,
+        surface: egui_dock::SurfaceIndex,
+        _node: NodeIndex,
+    ) {
+        let floating = surface != egui_dock::SurfaceIndex::main();
+        let choice = if floating {
+            ("Dock panel", layouts::PanelAction::Dock)
+        } else {
+            ("Float panel", layouts::PanelAction::Float)
+        };
+        for (label, action) in [choice, ("Hide panel", layouts::PanelAction::Hide)] {
+            if ui.button(label).clicked() {
+                self.app.pending_panel_action = Some((tab.clone(), action));
+                ui.close_menu();
+            }
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Self::Tab) {
         match tab.as_str() {
             "3D Viewport" => self.app.render_geometry_workspace(ui),
@@ -1419,7 +1473,8 @@ impl OrionApp {
         reduced_motion: bool,
         instance_guard: Option<single_instance::InstanceGuard>,
     ) -> Self {
-        let dock_state = restored_layout(persisted.layout.as_ref());
+        let mut dock_state = restored_layout(persisted.layout.as_ref());
+        layouts::place_floating(&mut dock_state, &persisted.floating_panels);
         let mut last_saved = persisted.clone();
         last_saved.layout = layout_to_json(&dock_state);
         let geometry = GeometryWorkspace::default();
@@ -1535,6 +1590,11 @@ impl OrionApp {
             dock_state,
             named_layouts: persisted.named_layouts.clone(),
             collapsed_tree_groups: persisted.collapsed_tree_groups.iter().cloned().collect(),
+            pending_panel_action: None,
+            floating_panels: persisted.floating_panels.clone(),
+            group_states: std::sync::Arc::new(std::sync::Mutex::new(
+                persisted.group_states.clone(),
+            )),
             compact_toolbar: persisted.compact_toolbar,
             palette: Default::default(),
             layouts_window: layouts::LayoutsWindow::default(),
@@ -1715,6 +1775,12 @@ impl OrionApp {
             monitor_layouts: self.run_monitoring.saved_layouts.clone(),
             named_layouts: self.named_layouts.clone(),
             collapsed_tree_groups: self.collapsed_tree_groups.iter().cloned().collect(),
+            floating_panels: self.floating_panels.clone(),
+            group_states: self
+                .group_states
+                .lock()
+                .map(|g| g.clone())
+                .unwrap_or_default(),
             compact_toolbar: self.compact_toolbar,
             tour_done: self.tour.done,
         }
@@ -3679,6 +3745,8 @@ impl OrionApp {
         ctx: &egui::Context,
         wgpu_render_state: Option<&egui_wgpu::RenderState>,
     ) {
+        // UIX-33: the collapsible groups read and record their state in the app's store.
+        crate::widgets::group::provide(ctx, &self.group_states);
         // TOR-01-vMMxqON: restore the saved window placement, then track the live one.
         self.sync_window_placement();
         // UIX-36: the Geometry screen's 3D view draws with the same GPU state.
@@ -4057,6 +4125,10 @@ impl OrionApp {
                         DockArea::new(&mut dock_state)
                             .style(dock_style)
                             .show_inside(ui, &mut GeometryDockViewer { app });
+                        if let Some((panel, action)) = app.pending_panel_action.take() {
+                            layouts::apply_panel_action(&mut dock_state, &panel, action);
+                        }
+                        layouts::note_floating(ui.ctx(), &dock_state, &mut app.floating_panels);
                         app.dock_state = dock_state;
                         return;
                     }
@@ -4161,8 +4233,7 @@ impl OrionApp {
                         "{ABOUT_LIBRARIES_HEADING} ({})",
                         libraries.len()
                     ))
-                    .id_source("about_libraries")
-                    .show(ui, |ui| {
+                    .show_remembered(ui, "gui/about_libraries", |ui| {
                         egui::ScrollArea::vertical()
                             .max_height(220.0)
                             .show(ui, |ui| {
@@ -4210,6 +4281,9 @@ impl OrionApp {
                 .show(ctx, &mut self.named_layouts, &self.dock_state);
         if let Some(layout) = layouts_action.apply {
             self.dock_state = layout;
+        }
+        if let Some((panel, action)) = layouts_action.panel {
+            layouts::apply_panel_action(&mut self.dock_state, &panel, action);
         }
 
         // TOR-04-WPrADCJ: an "Open Settings" action on any banner this frame opens S-07, with
@@ -5831,6 +5905,9 @@ impl OrionApp {
                 if action.kill_now_clicked {
                     self.run_monitoring.kill_now();
                 }
+                if action.pause_toggle_clicked {
+                    self.run_monitoring.toggle_pause();
+                }
                 if action.run_clicked && !self.run_monitoring.process_unconfirmed() {
                     self.start_solver_run();
                 }
@@ -5900,9 +5977,8 @@ impl OrionApp {
         let (_, case_name) = self.project_dir_and_name();
         let live = &mut self.live_view;
         egui::CollapsingHeader::new("Live field view")
-            .id_source("live_field_view")
             .default_open(false)
-            .show(ui, |ui| {
+            .show_remembered(ui, "gui/live_field_view", |ui| {
                 live.tick(&case_dir, &case_name, now);
                 live.render(ui, render_state, now);
                 if running || live.screen.loading_time().is_some() {

@@ -2933,6 +2933,7 @@ dependencies = [
  "case-writer",
  "geometry",
  "post-processing",
+ "project-store",
  "serde",
  "stub-backend",
  "wsl2-bridge",

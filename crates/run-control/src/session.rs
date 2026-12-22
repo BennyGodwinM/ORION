@@ -250,6 +250,9 @@ pub struct RunSession {
     pub wall_time_limit: Option<std::time::Duration>,
     /// RUN-11: when the solver started solving (for the wall-time limit).
     solving_since: std::time::Instant,
+    /// RUN-07: when the run was paused (`pause`), until `unpause`. A paused run's time does not
+    /// count against the wall-time limit.
+    paused_since: Option<std::time::Instant>,
     /// RUN-11: set once the wall-time limit stopped the run — the limit's text.
     pub wall_time_reached: Option<String>,
     /// RUN-11: the memory cap in bytes for the solver and everything it started; above it the
@@ -1067,6 +1070,20 @@ impl RunSession {
         if let Some(reason) = wsl2_bridge::unconfirmed_refusal(case_dir) {
             return Err(BackendError::ProcessError(reason));
         }
+        // PRJ-03: a solver only reads the mesh, so a mesh shared with another case by hard
+        // links stays shared — except when the case moves its mesh (a dynamicMeshDict), which
+        // rewrites constant/polyMesh in place: the links are broken first.
+        if ["constant", "system"]
+            .iter()
+            .any(|d| case_dir.join(d).join("dynamicMeshDict").is_file())
+        {
+            project_store::case_copy::break_mesh_links(case_dir).map_err(|e| {
+                BackendError::ProcessError(format!(
+                    "the case's mesh could not be made private before the run ({e}). Check that \
+                     the case folder is writable and has free space, then try again."
+                ))
+            })?;
+        }
         // Before anything runs: the coefficient files an earlier run left behind.
         let force_coeffs_tail = ForceCoeffsTail::ignoring_existing(case_dir);
         let field_min_max_tail = crate::field_min_max::FieldMinMaxTail::ignoring_existing(case_dir);
@@ -1361,6 +1378,7 @@ impl RunSession {
             diverged: None,
             wall_time_limit: None,
             solving_since: std::time::Instant::now(),
+            paused_since: None,
             wall_time_reached: None,
             memory_limit: None,
             memory_limit_reached: None,
@@ -1982,7 +2000,10 @@ impl RunSession {
         let Some(limit) = self.wall_time_limit else {
             return false;
         };
-        if self.wall_time_reached.is_some() || self.solving_since.elapsed() < limit {
+        if self.wall_time_reached.is_some()
+            || self.paused_since.is_some()
+            || self.solving_since.elapsed() < limit
+        {
             return false;
         }
         let text = crate::eta::duration_text(limit.as_secs_f64());
@@ -2072,6 +2093,50 @@ impl RunSession {
         }
     }
 
+    /// RUN-07: Pause — freezes the solver and everything it started (the backend's `pause`)
+    /// without losing any state; the run stays `Running` and `is_paused` until `unpause`. Does
+    /// nothing unless the run is running and not stopping. An `Err` names what failed and the
+    /// next action; the run goes on running.
+    pub fn pause(&mut self) -> Result<(), String> {
+        if self.status != RunStatus::Running || self.is_stopping() || self.paused_since.is_some() {
+            return Ok(());
+        }
+        self.backend.pause().map_err(|e| {
+            format!(
+                "the run could not be paused ({}). It is still running; use Stop to end it.",
+                e.describe()
+            )
+        })?;
+        self.paused_since = Some(std::time::Instant::now());
+        self.log_text
+            .push_str("ORION: Paused; the solver is frozen until Resume\n");
+        Ok(())
+    }
+
+    /// RUN-07: lets a paused run go on. Does nothing when the run is not paused. An `Err` names
+    /// what failed; the run then stays paused.
+    pub fn unpause(&mut self) -> Result<(), String> {
+        let Some(since) = self.paused_since else {
+            return Ok(());
+        };
+        self.backend.unpause().map_err(|e| {
+            format!(
+                "the run could not be resumed ({}). Use Stop to end it, then start it again.",
+                e.describe()
+            )
+        })?;
+        self.paused_since = None;
+        self.solving_since += since.elapsed();
+        self.log_text
+            .push_str("ORION: Resumed; the solver goes on from where it was paused\n");
+        Ok(())
+    }
+
+    /// RUN-07: whether the run is paused (frozen, not stopped).
+    pub fn is_paused(&self) -> bool {
+        self.status == RunStatus::Running && self.paused_since.is_some()
+    }
+
     /// RUN-07: Stop with a final write — asks the solver itself to write the current time and
     /// end (`stopAt writeNow;`; OpenFOAM re-reads a modified controlDict at its next time step),
     /// so the case restarts from the time it had reached. The run stays `Running` and
@@ -2083,6 +2148,8 @@ impl RunSession {
         if self.status != RunStatus::Running || self.is_stopping() {
             return Ok(());
         }
+        // A frozen solver would never see the request.
+        self.unpause()?;
         if self.stage == Stage::Solving && self.original_stop_at.is_none() {
             match set_stop_at(&self.case_dir, Some("writeNow")) {
                 Ok(original) => {
@@ -2121,6 +2188,8 @@ impl RunSession {
         if self.status != RunStatus::Running || self.is_stopping() {
             return Ok(());
         }
+        // A frozen process does not act on SIGTERM until it is continued.
+        self.unpause()?;
         self.restore_stop_at();
         let cancel_result = self.begin_stopping(AfterStop::Stopped);
         cancel_result.map_err(|e| {
@@ -2773,6 +2842,75 @@ mod tests {
         assert_eq!(iterations, vec![1, 2, 3]);
         assert_eq!(session.status, RunStatus::Finished);
         assert!(session.log_text().contains("reconnected to simpleFoam"));
+    }
+
+    /// RUN-07: Pause freezes the run without ending it, Resume lets it go on, and the log says
+    /// both; pausing twice or resuming an unpaused run changes nothing.
+    #[test]
+    fn test_run_07_pause_and_resume_freeze_and_continue_the_run() {
+        let dir = unique_dir("run07-pause");
+        let backend = StubBackend::new()
+            .with_output(residual_lines(3))
+            .with_delay_polls(50)
+            .with_exit_code(0);
+        let pauses = backend.pauses();
+        let mut session = RunSession::start(&v2406(), &dir, Box::new(backend), 1).unwrap();
+        assert!(!session.is_paused());
+        session.unpause().unwrap();
+        assert!(pauses.lock().unwrap().is_empty(), "nothing to resume yet");
+
+        session.pause().unwrap();
+        session.pause().unwrap();
+        assert!(session.is_paused());
+        assert_eq!(session.status, RunStatus::Running, "paused is not stopped");
+        assert!(session.log_text().contains("Paused"));
+        assert_eq!(*pauses.lock().unwrap(), vec![true], "one signal only");
+
+        session.unpause().unwrap();
+        assert!(!session.is_paused());
+        assert!(session.log_text().contains("Resumed"));
+        assert_eq!(*pauses.lock().unwrap(), vec![true, false]);
+        while session.status == RunStatus::Running {
+            session.poll();
+        }
+        assert_eq!(session.status, RunStatus::Finished);
+    }
+
+    /// RUN-07: a frozen solver would never see "stopAt writeNow" or act on SIGTERM, so every
+    /// way of stopping resumes it first; a pause that fails says what to do and the run goes on
+    /// unpaused.
+    #[test]
+    fn test_run_07_stopping_a_paused_run_resumes_it_first() {
+        for stop_with_final_write in [true, false] {
+            let dir = unique_dir("run07-stop-paused");
+            let backend = StubBackend::new().with_delay_polls(50).with_exit_code(0);
+            let pauses = backend.pauses();
+            let mut session = RunSession::start(&v2406(), &dir, Box::new(backend), 1).unwrap();
+            session.pause().unwrap();
+            if stop_with_final_write {
+                session.stop_with_final_write().unwrap();
+            } else {
+                session.cancel().unwrap();
+            }
+            assert_eq!(
+                *pauses.lock().unwrap(),
+                vec![true, false],
+                "resumed before stopping (final write: {stop_with_final_write})"
+            );
+            assert!(!session.is_paused());
+        }
+
+        let dir = unique_dir("run07-pause-fails");
+        let backend = StubBackend::new()
+            .with_delay_polls(50)
+            .with_pause_failing("the solver has not started yet");
+        let mut session = RunSession::start(&v2406(), &dir, Box::new(backend), 1).unwrap();
+        let error = session.pause().unwrap_err();
+        assert!(
+            error.contains("could not be paused") && error.contains("use Stop"),
+            "{error}"
+        );
+        assert!(!session.is_paused());
     }
 
     /// RUN-02 "post only": a parallel run's results are reconstructed alone — only

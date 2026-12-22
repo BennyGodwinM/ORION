@@ -10,6 +10,7 @@
 
 pub mod atomic_write;
 pub mod autosave;
+pub mod case_copy;
 pub mod disk_space;
 pub mod lock;
 pub mod marking;
