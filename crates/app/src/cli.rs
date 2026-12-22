@@ -967,7 +967,58 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         table: Option<std::path::PathBuf>,
     },
-<<<<<<< HEAD
+    /// PRJ-10: add a note or tags to a project, one of its study cases or one of its runs, or show
+    /// them. They are kept in `NAME.notes.json` beside the project file and found by `orion
+    /// search`. `--on project` (the default), `--on case:case-004` or `--on run:run-1`; `--text`
+    /// replaces the note (an empty text clears it); `--add-tag` and `--remove-tag` can be
+    /// repeated. With none of the three, the note and tags are printed. Exit 0 on success, 1 when
+    /// the project has no project file in DIR, a tag or note is invalid, or the file cannot be
+    /// written (stderr names the fix; nothing is written), 2 for an invalid invocation.
+    Note {
+        /// The folder holding the project file (`NAME.orion.json`).
+        dir: std::path::PathBuf,
+        /// The project's name.
+        name: String,
+        /// What the note is on: `project`, `case:<folder>` or `run:<id>`.
+        #[arg(long, value_name = "WHAT", default_value = "project")]
+        on: String,
+        /// The note text (replaces any note; empty clears it).
+        #[arg(long, value_name = "TEXT")]
+        text: Option<String>,
+        /// A tag to add (repeatable).
+        #[arg(long = "add-tag", value_name = "TAG")]
+        add_tags: Vec<String>,
+        /// A tag to remove (repeatable).
+        #[arg(long = "remove-tag", value_name = "TAG")]
+        remove_tags: Vec<String>,
+    },
+    /// PRJ-11: search the projects in DIR, their study cases and their runs by name, tag, date or
+    /// solver; the notes (PRJ-10) are searched too. Every option given must match. stdout gets
+    /// one tab-separated line per match (kind, project, id, date, solver, tags, label or first
+    /// line of the note) and then the count. Exit 0 (also for no match), 1 when DIR cannot be
+    /// read or a date is invalid, 2 for an invalid invocation.
+    Search {
+        /// The folder holding the projects.
+        dir: std::path::PathBuf,
+        /// Words that must all appear (any case) in the name, label, id, tags or notes.
+        #[arg(long, value_name = "WORDS", default_value = "")]
+        text: String,
+        /// A tag the item must carry (repeatable; all must match).
+        #[arg(long = "tag", value_name = "TAG")]
+        tags: Vec<String>,
+        /// The solver the item's controlDict names, for example `simpleFoam`.
+        #[arg(long, value_name = "SOLVER")]
+        solver: Option<String>,
+        /// Only items dated on or after this day (YYYY-MM-DD).
+        #[arg(long, value_name = "DATE")]
+        since: Option<String>,
+        /// Only items dated on or before this day (YYYY-MM-DD).
+        #[arg(long, value_name = "DATE")]
+        until: Option<String>,
+        /// Only this kind: `project`, `case` or `run`.
+        #[arg(long, value_name = "KIND", value_parser = ["project", "case", "run"])]
+        kind: Option<String>,
+    },
     /// INT-18: compress the stored time folders of a case (gzip, the form OpenFOAM reads), or
     /// with `--restore` expand them again. The first and the latest time and small files stay
     /// as they are. Without `--apply` nothing is changed: the command says what it would do.
@@ -1071,59 +1122,6 @@ pub enum Command {
         /// `slurm` or `pbs`.
         #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
         scheduler: String,
-=======
-    /// PRJ-10: add a note or tags to a project, one of its study cases or one of its runs, or show
-    /// them. They are kept in `NAME.notes.json` beside the project file and found by `orion
-    /// search`. `--on project` (the default), `--on case:case-004` or `--on run:run-1`; `--text`
-    /// replaces the note (an empty text clears it); `--add-tag` and `--remove-tag` can be
-    /// repeated. With none of the three, the note and tags are printed. Exit 0 on success, 1 when
-    /// the project has no project file in DIR, a tag or note is invalid, or the file cannot be
-    /// written (stderr names the fix; nothing is written), 2 for an invalid invocation.
-    Note {
-        /// The folder holding the project file (`NAME.orion.json`).
-        dir: std::path::PathBuf,
-        /// The project's name.
-        name: String,
-        /// What the note is on: `project`, `case:<folder>` or `run:<id>`.
-        #[arg(long, value_name = "WHAT", default_value = "project")]
-        on: String,
-        /// The note text (replaces any note; empty clears it).
-        #[arg(long, value_name = "TEXT")]
-        text: Option<String>,
-        /// A tag to add (repeatable).
-        #[arg(long = "add-tag", value_name = "TAG")]
-        add_tags: Vec<String>,
-        /// A tag to remove (repeatable).
-        #[arg(long = "remove-tag", value_name = "TAG")]
-        remove_tags: Vec<String>,
-    },
-    /// PRJ-11: search the projects in DIR, their study cases and their runs by name, tag, date or
-    /// solver; the notes (PRJ-10) are searched too. Every option given must match. stdout gets
-    /// one tab-separated line per match (kind, project, id, date, solver, tags, label or first
-    /// line of the note) and then the count. Exit 0 (also for no match), 1 when DIR cannot be
-    /// read or a date is invalid, 2 for an invalid invocation.
-    Search {
-        /// The folder holding the projects.
-        dir: std::path::PathBuf,
-        /// Words that must all appear (any case) in the name, label, id, tags or notes.
-        #[arg(long, value_name = "WORDS", default_value = "")]
-        text: String,
-        /// A tag the item must carry (repeatable; all must match).
-        #[arg(long = "tag", value_name = "TAG")]
-        tags: Vec<String>,
-        /// The solver the item's controlDict names, for example `simpleFoam`.
-        #[arg(long, value_name = "SOLVER")]
-        solver: Option<String>,
-        /// Only items dated on or after this day (YYYY-MM-DD).
-        #[arg(long, value_name = "DATE")]
-        since: Option<String>,
-        /// Only items dated on or before this day (YYYY-MM-DD).
-        #[arg(long, value_name = "DATE")]
-        until: Option<String>,
-        /// Only this kind: `project`, `case` or `run`.
-        #[arg(long, value_name = "KIND", value_parser = ["project", "case", "run"])]
-        kind: Option<String>,
->>>>>>> origin/develop
     },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
@@ -2732,23 +2730,6 @@ pub fn surrogate(
     }
 }
 
-<<<<<<< HEAD
-/// INT-15: prints a `cluster_cli` result: the text on stdout and exit 0, or the problem on
-/// stderr and exit 2 (an invalid value) or 1 (the work failed).
-pub fn print_cluster_result(result: Result<String, crate::cluster_cli::Failure>) -> i32 {
-    match result {
-        Ok(text) => {
-            println!("{text}");
-            EXIT_SUCCESS
-        }
-        Err((invalid, e)) => {
-            eprintln!("Error: {e}");
-            if invalid {
-                EXIT_INVALID_INVOCATION
-            } else {
-                EXIT_OPERATIONAL_FAILURE
-            }
-=======
 /// PRJ-10: `orion note` — see `Command::Note`.
 pub fn note(
     dir: &std::path::Path,
@@ -2818,13 +2799,10 @@ pub fn note(
         Err(e) => {
             eprintln!("Error: {e}");
             EXIT_OPERATIONAL_FAILURE
->>>>>>> origin/develop
         }
     }
 }
 
-<<<<<<< HEAD
-=======
 /// PRJ-11: `orion search` — see `Command::Search`.
 pub fn search(
     dir: &std::path::Path,
@@ -2861,7 +2839,25 @@ pub fn search(
     EXIT_SUCCESS
 }
 
->>>>>>> origin/develop
+/// INT-15: prints a `cluster_cli` result: the text on stdout and exit 0, or the problem on
+/// stderr and exit 2 (an invalid value) or 1 (the work failed).
+pub fn print_cluster_result(result: Result<String, crate::cluster_cli::Failure>) -> i32 {
+    match result {
+        Ok(text) => {
+            println!("{text}");
+            EXIT_SUCCESS
+        }
+        Err((invalid, e)) => {
+            eprintln!("Error: {e}");
+            if invalid {
+                EXIT_INVALID_INVOCATION
+            } else {
+                EXIT_OPERATIONAL_FAILURE
+            }
+        }
+    }
+}
+
 /// MIL-08: `orion study-derivatives` — see `Command::StudyDerivatives`.
 #[allow(clippy::too_many_arguments)]
 pub fn study_derivatives(
