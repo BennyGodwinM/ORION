@@ -75,6 +75,9 @@ pub struct FunctionObjectsConfig {
     pub residual_fields: Option<Vec<String>>,
     /// Time-average p and U.
     pub field_average: bool,
+    /// PHY-03: the simulated time (s) the averaging starts at (`timeStart`); `None` averages
+    /// from the first step. An LES case also averages the fluctuations of U (`prime2Mean`).
+    pub field_average_start: Option<f64>,
     /// The patches p and U are sampled on (VTK surfaces); `None` = not selected.
     pub surface_patches: Option<Vec<String>>,
     /// MON-07: the fields whose minimum and maximum are written every iteration; `None` = not
@@ -132,17 +135,28 @@ pub fn residuals_text(fields: &[String], dialect: ResidualsDialect) -> String {
 
 /// The `fieldAverage` entry: the running mean of U and p.
 pub fn field_average_text() -> String {
-    let lines = [
-        "type            fieldAverage;",
-        "libs            (\"libfieldFunctionObjects.so\");",
-        "writeControl    writeTime;",
-        "fields",
-        "(",
-        "    U { mean on; prime2Mean off; base time; }",
-        "    p { mean on; prime2Mean off; base time; }",
-        ");",
-    ]
-    .map(str::to_string);
+    field_average_text_from(None)
+}
+
+/// The `fieldAverage` entry averaging from simulated time `start` (s) on (`timeStart`), also
+/// the fluctuations of U (`prime2Mean`: the resolved Reynolds stresses) when a start is given.
+pub fn field_average_text_from(start: Option<f64>) -> String {
+    let mut lines = vec![
+        "type            fieldAverage;".to_string(),
+        "libs            (\"libfieldFunctionObjects.so\");".to_string(),
+        "writeControl    writeTime;".to_string(),
+    ];
+    if let Some(start) = start {
+        lines.push(format!("timeStart       {start};"));
+    }
+    let prime2 = if start.is_some() { "on" } else { "off" };
+    lines.extend([
+        "fields".to_string(),
+        "(".to_string(),
+        format!("    U {{ mean on; prime2Mean {prime2}; base time; }}"),
+        "    p { mean on; prime2Mean off; base time; }".to_string(),
+        ");".to_string(),
+    ]);
     entry_text(FIELD_AVERAGE_ENTRY, &lines)
 }
 
@@ -239,7 +253,11 @@ pub fn apply_function_objects(text: &str, config: &FunctionObjectsConfig) -> Str
         );
     }
     if config.field_average {
-        text = add(text, FIELD_AVERAGE_ENTRY, field_average_text());
+        text = add(
+            text,
+            FIELD_AVERAGE_ENTRY,
+            field_average_text_from(config.field_average_start),
+        );
     }
     if let Some(patches) = &config.surface_patches {
         text = add(text, SURFACES_ENTRY, surfaces_text(patches));
@@ -396,6 +414,7 @@ mod tests {
             probes: Some(vec![[0.1, 0.0, 0.0], [0.2, 0.0, 0.05]]),
             residual_fields: Some(vec!["p".into(), "U".into(), "k".into(), "omega".into()]),
             field_average: true,
+            field_average_start: None,
             surface_patches: Some(vec!["wing".into(), "flap".into()]),
             min_max_fields: Some(vec!["p".into(), "U".into(), "k".into()]),
             surface_average_patches: Some(vec!["inlet".into(), "outlet".into()]),

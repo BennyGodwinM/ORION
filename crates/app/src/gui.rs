@@ -894,6 +894,8 @@ struct OrionApp {
     /// ADV-36 / ADV-37 / ADV-38: the Pipe flow section under the Droplet tracking section.
     pipe_flow: crate::screens::pipe_flow::PipeForm,
     adv_templates: crate::screens::advanced_templates::TemplateForm,
+    /// PRJ-02: what was written into the case folder of a project started from a template.
+    template_note: Option<crate::screens::template_picker::TemplateNote>,
     /// Set when the switch confirmation is cancelled: the restored banner's action takes focus.
     refocus_project_banner: bool,
     /// Issue #57: the last Undo/Redo refusal put in `project_banner`, so the next successful
@@ -1592,6 +1594,7 @@ impl OrionApp {
             droplets: Default::default(),
             pipe_flow: Default::default(),
             adv_templates: Default::default(),
+            template_note: None,
             switch_confirm_banner: None,
             refocus_project_banner: false,
             undo_refusal: None,
@@ -7691,6 +7694,12 @@ impl OrionApp {
             self.start_save_as();
         }
 
+        if let Some(note) = &self.template_note {
+            if crate::screens::template_picker::render_note(ui, note) {
+                self.template_note = None;
+            }
+        }
+
         let project_before = self.geometry.project.clone();
         let had_project_before = project_before.is_some();
         if self.geometry.new_project_dialog_open {
@@ -7710,6 +7719,7 @@ impl OrionApp {
             if let Some(project) = self.geometry.project.clone() {
                 let dir = self.geometry.project_dir.clone();
                 self.open_project(dir, project.name.clone());
+                self.write_pending_template();
                 // `create_project_file` wrote a bare `project::Project` (name/units only);
                 // overwrite it with the full `ProjectState` immediately so the file's schema is
                 // `ProjectState` from the moment of creation onward.
@@ -7723,6 +7733,24 @@ impl OrionApp {
                 self.switch_to_new_project(project, project_before);
             }
         }
+    }
+
+    /// PRJ-02: a project started from a template gets the template written into its case folder
+    /// (the folder `open_project` has just chosen); what was written, or why not, is kept for the
+    /// note under the project buttons. An empty project clears an older note.
+    fn write_pending_template(&mut self) {
+        self.template_note = self.geometry.take_pending_template().map(|template| {
+            match crate::case_templates::write_template(&self.mesh.case_dir, template) {
+                Ok(written) => {
+                    tracing::info!("case template {} written", template.slug());
+                    crate::screens::template_picker::TemplateNote::written(written)
+                }
+                Err(problems) => {
+                    tracing::warn!("case template {} not written", template.slug());
+                    crate::screens::template_picker::TemplateNote::failed(template, &problems)
+                }
+            }
+        });
     }
 
     /// Issue #138: the "New Project" dialog created `project` while another project was open.
@@ -7790,6 +7818,7 @@ impl OrionApp {
         self.case_setup.rebaseline_history();
         let dir = self.geometry.project_dir.clone();
         self.open_project(dir, name);
+        self.write_pending_template();
         self.undo = project_store::undo::UndoStack::new();
         self.resync_snapshot();
         // `create_project_file` wrote a bare `project::Project`; overwrite it with the full
