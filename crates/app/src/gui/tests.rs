@@ -2797,6 +2797,13 @@ fn s04_app_named(
     (dir, name, case_dir, app, egui::Context::default())
 }
 
+/// The Run & Monitor sections are cards, so the screen is taller than the standard test window,
+/// and text below the window's edge is not painted: tests that look a control up by its painted
+/// text ask for a tall window first.
+fn tall_window() {
+    WINDOW_SIZE.with(|s| s.set(egui::vec2(SCREEN.x, 2600.0)));
+}
+
 /// Presses and releases the pointer on `label` over three frames; the click lands in the
 /// release frame. Returns that frame (nothing further has run).
 fn press_and_release(
@@ -3100,6 +3107,7 @@ fn test_mon_07_continuity_and_field_range_plots_follow_the_log() {
         CELL_COUNT_LABEL, CONTINUITY_EMPTY_TEXT, FIELD_RANGE_EMPTY_TEXT,
     };
     let (dir, _, _, mut app, ctx) = s04_app("s04-mon07");
+    tall_window();
     let batches: Vec<Vec<String>> = (1..=10)
         .map(|i| {
             let mut lines = iteration_lines(i, 0.1, 0.2);
@@ -4750,7 +4758,7 @@ fn test_tor_05_qgkx7gx_empty_state_until_a_run_converges_links_to_run_monitor() 
     let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[EMPTY_TEXT, GO_TO_RUN_LINK]);
     assert_eq!(EMPTY_TEXT, "No converged run to inspect yet.");
     assert!(painted(&output, "No converged run to inspect yet."));
-    assert!(painted(&output, "Go to Run & Monitor"));
+    assert!(painted(&output, "Go to Run"));
     click_text_at(&ctx, &mut app, TALL_WINDOW, &output, GO_TO_RUN_LINK);
     assert_eq!(app.active_tab, 3, "the link opens Run & Monitoring");
 
@@ -5799,6 +5807,7 @@ fn write_converging_force_coeffs(case_dir: &Path) {
 /// settings and clicks Apply.
 fn apply_cd_criterion(ctx: &egui::Context, app: &mut OrionApp) {
     use crate::screens::run_monitoring::{convergence_field_id, ConvergenceField};
+    tall_window();
     let output = frames_until_visible(ctx, app, &["Stop on monitored quantity"]);
     let output = click(ctx, app, &output, "Stop on monitored quantity");
     assert!(app.run_monitoring.convergence_enabled);
@@ -11198,13 +11207,21 @@ enum Clip {
 
 /// Issue #125: every painted text that loses part of itself, and how — cut at a side, cut
 /// through vertically, or elided (`Galley::elided`, what `.truncate()` produces).
+/// The text egui's debug overlay (`show_interactive_widgets`) paints when the pointer rests on
+/// a widget: the list of widgets under it and the egui source line that printed it. It is a
+/// tool of the audits, not screen text.
+pub(super) fn is_egui_debug_text(text: &str) -> bool {
+    text.starts_with("Widgets in order")
+        || (text.contains("egui-0.") && text.contains("context.rs:"))
+}
+
 fn clipped_texts(output: &egui::FullOutput) -> Vec<(Clip, String)> {
     fn walk(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<(Clip, String)>) {
         match shape {
             egui::Shape::Text(t) => {
                 let rect = t.galley.rect.translate(t.pos.to_vec2());
                 let text = t.galley.text().to_string();
-                if text.trim().is_empty() {
+                if text.trim().is_empty() || is_egui_debug_text(&text) {
                     return;
                 }
                 let visible_rows = rect.max.y > clip.min.y && rect.min.y < clip.max.y;
@@ -13091,11 +13108,11 @@ fn test_int_19_about_lists_every_library_and_licence() {
 }
 
 /// UIX-29: Help > About lists the fonts and pictures the build carries, with their licences
-/// (the egui default fonts, ORION's own artwork).
+/// (the egui default fonts, Inter, JetBrains Mono, ORION's own artwork).
 #[test]
 fn test_uix_29_about_lists_fonts_and_pictures_with_licences() {
     let assets = bundled_assets();
-    assert_eq!(assets.len(), 6, "{assets:?}");
+    assert_eq!(assets.len(), 8, "{assets:?}");
     assert!(assets
         .iter()
         .any(|(a, _, l)| *a == "Noto Emoji font" && *l == "OFL-1.1"));
@@ -16057,6 +16074,7 @@ fn test_issue_123_controls_away_from_a_gutter_keep_their_snap() {
 
     // S-04's "Stop on monitored quantity" checkbox.
     let (dir, _name, _case, mut app, ctx) = s04_app("issue123-snap-checkbox");
+    tall_window();
     frame(&ctx, &mut app, vec![]);
     let output = frame(&ctx, &mut app, vec![]);
     let label = rect_of(&output, "Stop on monitored quantity");
@@ -22055,3 +22073,4 @@ mod terminology_audit;
 
 // INT-07: the link to the CAD file and the offer to update the geometry.
 mod cad_link;
+mod mesh_export;

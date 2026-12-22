@@ -105,14 +105,50 @@ pub const CONTROL_RADIUS: f32 = 6.0;
 /// Corner radius (points) of windows and dialogs (AVIDES: `RADIUS + 2`).
 pub const WINDOW_RADIUS: f32 = 10.0;
 
+/// The text face of the interface (Inter) and of logs and numbers (JetBrains Mono), both
+/// under the SIL Open Font License (see `assets/brand/fonts`, `bundled_assets.txt`). egui's
+/// built-in fonts stay behind them for the glyphs they lack (emoji, symbols).
+const INTER_REGULAR: &[u8] = include_bytes!("../../../assets/brand/fonts/Inter-Regular.ttf");
+const JETBRAINS_MONO_REGULAR: &[u8] =
+    include_bytes!("../../../assets/brand/fonts/JetBrainsMono-Regular.ttf");
+
+/// Puts Inter first in the proportional family and JetBrains Mono first in the monospace one.
+pub fn install_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert(
+        "Inter".to_owned(),
+        egui::FontData::from_static(INTER_REGULAR),
+    );
+    fonts.font_data.insert(
+        "JetBrains Mono".to_owned(),
+        egui::FontData::from_static(JETBRAINS_MONO_REGULAR).tweak(egui::FontTweak {
+            scale: 0.92,
+            ..Default::default()
+        }),
+    );
+    for (family, name) in [
+        (egui::FontFamily::Proportional, "Inter"),
+        (egui::FontFamily::Monospace, "JetBrains Mono"),
+    ] {
+        fonts
+            .families
+            .entry(family)
+            .or_default()
+            .insert(0, name.to_owned());
+    }
+    ctx.set_fonts(fonts);
+}
+
 /// Spacing and type scale shared with AVIDES (`theme::apply`): 13.5 pt body, 19 pt headings,
 /// 8x6 item spacing, 10x4 button padding, 24 pt control height. Applied once at startup; it is
 /// independent of the light/dark choice. It leaves `animation_time` and `tooltip_delay` alone,
 /// which reduced motion (TOR-01-xluKxx4) and UIX-32 own.
 pub fn apply_style(ctx: &egui::Context) {
     use egui::{FontId, TextStyle};
+    install_fonts(ctx);
     ctx.style_mut(|s| {
         s.spacing.item_spacing = egui::vec2(8.0, 6.0);
+        s.spacing.text_edit_width = 300.0;
         s.spacing.button_padding = egui::vec2(10.0, 4.0);
         s.spacing.interact_size.y = s.spacing.interact_size.y.max(24.0);
         s.spacing.window_margin = egui::Margin::same(12.0);

@@ -5,6 +5,7 @@ pub mod group;
 pub mod modal;
 pub mod out_of_date_notice;
 pub mod selectable;
+pub mod settings_nav;
 pub mod shell;
 pub mod skippable;
 pub mod tool_button;

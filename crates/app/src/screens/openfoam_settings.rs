@@ -172,12 +172,6 @@ pub fn native_folder_picker() -> Option<PathBuf> {
 pub struct SettingsAction {
     /// The chosen installation changed (Save, or the automatic choice) — persist it.
     pub choice_changed: bool,
-    /// "General settings…" was pressed (issue #73): the shell closes this screen and opens
-    /// Settings > General.
-    pub open_general: bool,
-    /// The control that opened this screen, passed on to S-08 so that closing it returns focus
-    /// there (UX Baseline "Keyboard & focus").
-    pub invoker: Option<egui::Id>,
 }
 
 pub struct OpenFoamSettings {
@@ -301,7 +295,6 @@ impl OpenFoamSettings {
                 }));
                 SettingsAction {
                     choice_changed: self.choose_single_installation(),
-                    ..SettingsAction::default()
                 }
             }
             WorkerResult::Folder {
@@ -378,6 +371,13 @@ impl OpenFoamSettings {
             }
             DetectionState::Done(_) => Err(Refusal::NoneFound),
         }
+    }
+
+    /// Closes the page for a switch to another Settings page, and returns the control that
+    /// opened Settings so the next page hands focus back to it when it closes.
+    pub fn hand_over(&mut self) -> Option<egui::Id> {
+        self.open = false;
+        self.return_focus.take()
     }
 
     /// Opens the screen; `invoker` gets focus back when it closes. A fresh detection runs
@@ -565,13 +565,17 @@ impl OpenFoamSettings {
         let mut browse = false;
         let mut refresh = false;
         let mut save = false;
-        let mut general = false;
         let mut close_id = None;
         let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         modal::backdrop(ctx, "openfoam_settings_backdrop");
         modal::dialog_window(SETTINGS_TITLE).show(ctx, |ui| {
             ui.set_max_width(720.0);
             ui.heading(SETTINGS_TITLE);
+            crate::widgets::settings_nav::show(
+                ui,
+                crate::widgets::settings_nav::SettingsPage::OpenFoam,
+                &mut order,
+            );
             ui.label(
                 "Choose the OpenFOAM installation that meshing, solver runs, convergence studies \
                  and headless runs use.",
@@ -602,10 +606,8 @@ impl OpenFoamSettings {
                 for busy_button in [&b, &r, &s] {
                     crate::widgets::skippable::hand_focus_to(busy_button, &c);
                 }
-                let g = ui.button(crate::screens::general_settings::GENERAL_PAGE_LABEL);
-                order.extend([b.id, r.id, s.id, c.id, g.id]);
+                order.extend([b.id, r.id, s.id, c.id]);
                 close_id = Some(c.id);
-                general |= g.clicked();
                 if self.needs_initial_focus {
                     // The safe control first: closing changes nothing. Asked again until it
                     // holds (a new window's first frame only sizes itself).
@@ -641,12 +643,7 @@ impl OpenFoamSettings {
         if save && self.save() {
             action.choice_changed = true;
         }
-        if general {
-            // Hands the invoker over to Settings > General, which gives it focus when closed.
-            action.open_general = true;
-            action.invoker = self.return_focus.take();
-            self.open = false;
-        } else if close {
+        if close {
             self.close_screen(ctx);
         }
         action

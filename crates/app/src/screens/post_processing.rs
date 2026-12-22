@@ -65,7 +65,7 @@ pub const LOW_QUALITY_STRIDE: usize = 4;
 /// MON-20: the live view's low-quality checkbox.
 pub const LOW_QUALITY_LABEL: &str = "Low-quality view (at most 25 percent of the cells)";
 pub const EMPTY_TEXT: &str = "No converged run to inspect yet.";
-pub const GO_TO_RUN_LINK: &str = "Go to Run & Monitor";
+pub const GO_TO_RUN_LINK: &str = "Go to Run";
 pub const LOADING_TEXT: &str = "Loading fields…";
 pub const CANCEL_LABEL: &str = "Cancel";
 pub const RETRY_LABEL: &str = "Retry";
@@ -1258,8 +1258,8 @@ pub fn load_error_banner(error: CaseLoadError) -> ErrorBanner {
                 "Could not read the case: {file} is compressed (.gz), which ORION does not \
                  read."
             ),
-            "Set writeCompression off in system/controlDict and run the case again, or \
-             uncompress the files with gunzip, then retry.",
+            "Click Expand compressed files under Disk use on Run & Monitor, or set \
+             writeCompression off in system/controlDict and run the case again, then retry.",
         ),
         CaseLoadError::UnsupportedLayout(file) => (
             format!(
@@ -3305,10 +3305,12 @@ impl PostProcessing {
     /// TOR-05-QgkX7gX: the Empty state's exact text and link. Returns whether the link was
     /// clicked (the caller switches to Run & Monitor).
     pub fn render_empty_state(ui: &mut egui::Ui) -> bool {
-        ui.label(EMPTY_TEXT);
-        crate::widgets::selectable::link(ui, GO_TO_RUN_LINK)
-            .on_hover_text("Open Run & Monitor to start the solver (Ctrl+4)")
-            .clicked()
+        crate::widgets::shell::card(ui, None, |ui| {
+            ui.label(EMPTY_TEXT);
+            ui.add(crate::widgets::shell::primary_button(ui, GO_TO_RUN_LINK))
+                .on_hover_text("Open Run & Monitor to start the solver (Ctrl+4)")
+                .clicked()
+        })
     }
 
     /// UX Baseline "Screen states" / "Progress feedback": the Loading state — its text and a
@@ -4155,11 +4157,62 @@ impl PostProcessing {
     ) {
         // UIX-37: the view controls are grouped in collapsible sections with a search box;
         // each option is listed in options.csv.
-        const PANEL: &str = "Post-Processing";
         let mut view = std::mem::take(&mut self.options_view);
-        view.header(ui, PANEL);
-        view.section(ui, PANEL, "Colour", |ui| self.render_colour_controls(ui));
+        // On a wide window the view stands on the left with the tools in cards on its right; on a
+        // narrow one everything stacks (the tools first, as before).
+        const SIDE_BY_SIDE_FROM: f32 = 1100.0;
+        const GAP: f32 = 12.0;
+        const SIDE_BY_SIDE_VIEW_HEIGHT: f32 = 560.0;
+        let total = ui.available_width();
+        if total >= SIDE_BY_SIDE_FROM {
+            let left = (total * 0.6).round();
+            let right = total - left - GAP;
+            ui.horizontal_top(|ui| {
+                ui.allocate_ui_with_layout(
+                    egui::vec2(left, 0.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        ui.set_width(left);
+                        let before = viewport.fixed_height;
+                        viewport.fixed_height = Some(SIDE_BY_SIDE_VIEW_HEIGHT);
+                        self.field_view_scene(ui, viewport, render_state);
+                        viewport.fixed_height = before;
+                    },
+                );
+                ui.add_space(GAP);
+                ui.allocate_ui_with_layout(
+                    egui::vec2(right, 0.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        ui.set_width(right);
+                        self.field_view_colour(ui, &mut view);
+                        self.field_view_tools(ui, &view);
+                    },
+                );
+            });
+        } else {
+            self.field_view_colour(ui, &mut view);
+            self.field_view_scene(ui, viewport, render_state);
+            self.field_view_tools(ui, &view);
+        }
+        self.options_view = view;
+    }
 
+    /// The search box and the Colour section of the field view.
+    fn field_view_colour(&mut self, ui: &mut egui::Ui, view: &mut crate::option_panel::PanelView) {
+        const PANEL: &str = "Post-Processing";
+        view.header(ui, PANEL);
+        ui.add_space(6.0);
+        view.section_card(ui, PANEL, "Colour", |ui| self.render_colour_controls(ui));
+    }
+
+    /// The 3D view with its colour bar, legend and cut-plane line.
+    fn field_view_scene(
+        &mut self,
+        ui: &mut egui::Ui,
+        viewport: &mut MeshViewport,
+        render_state: Option<&egui_wgpu::RenderState>,
+    ) {
         let response = viewport.ui_with_response(ui, render_state);
         let rect = response.rect;
         self.viewport_rect = Some(rect);
@@ -4184,7 +4237,13 @@ impl PostProcessing {
         if let Some(text) = self.cut_plane_text() {
             ui.label(format!("Cut plane: {text}"));
         }
-        view.section(ui, PANEL, "Cut plane", |ui| {
+    }
+
+    /// The cut plane, iso-surface, volume rendering and streamline sections (cards) and the
+    /// lines that say what each drew.
+    fn field_view_tools(&mut self, ui: &mut egui::Ui, view: &crate::option_panel::PanelView) {
+        const PANEL: &str = "Post-Processing";
+        view.section_card(ui, PANEL, "Cut plane", |ui| {
             if self.cut_plane.is_some() {
                 self.render_plane_inputs(ui);
                 self.render_vector_inputs(ui);
@@ -4196,19 +4255,19 @@ impl PostProcessing {
                 );
             }
         });
-        view.section(ui, PANEL, "Iso-surface", |ui| {
+        view.section_card(ui, PANEL, "Iso-surface", |ui| {
             self.render_iso_inputs(ui);
             if let Some(line) = &self.view.iso_line {
                 ui.label(line);
             }
         });
-        view.section(ui, PANEL, "Volume rendering", |ui| {
+        view.section_card(ui, PANEL, "Volume rendering", |ui| {
             self.render_volume_inputs(ui);
             if let Some(line) = &self.view.volume_line {
                 ui.label(line);
             }
         });
-        view.section(ui, PANEL, "Streamlines", |ui| {
+        view.section_card(ui, PANEL, "Streamlines", |ui| {
             self.render_streamline_inputs(ui);
             if let Some(line) = &self.view.streamlines_line {
                 ui.label(line);
@@ -4226,7 +4285,6 @@ impl PostProcessing {
         if let Some(line) = &self.view.contours_line {
             ui.label(line);
         }
-        self.options_view = view;
     }
 
     /// TOR-05-jOrfkkV / TOR-05-z7SkUGs / TOR-05-7Bqk6Wh: the Populated state — actions, run
@@ -4241,7 +4299,8 @@ impl PostProcessing {
         render_state: Option<&egui_wgpu::RenderState>,
     ) -> PopulatedAction {
         let mut action = PopulatedAction::default();
-        ui.horizontal(|ui| {
+        // Nine buttons do not fit a narrow window in one row: they wrap rather than run off it.
+        ui.horizontal_wrapped(|ui| {
             if ui.button(ADD_CUT_PLANE_LABEL).clicked() {
                 self.add_cut_plane();
             }
@@ -4328,6 +4387,7 @@ impl PostProcessing {
 
         self.render_field_view(ui, viewport, render_state);
 
+        ui.add_space(8.0);
         ui.label(PICK_HINT);
         if let Some(message) = &self.pick_message {
             ui.colored_label(ui.visuals().error_fg_color, message);
@@ -4336,42 +4396,47 @@ impl PostProcessing {
             ui.label(line);
             ui.label(SAMPLING_NOTE);
         }
+        ui.add_space(8.0);
 
-        ui.separator();
-        ui.label(
-            egui::RichText::new(format!(
-                "Fields at time {} (final time directory)",
-                self.time_name
-            ))
-            .strong(),
-        );
-        for line in &self.view.summary_lines {
-            ui.label(line);
+        crate::widgets::shell::card(ui, None, |ui| {
+            ui.label(
+                egui::RichText::new(format!(
+                    "Fields at time {} (final time directory)",
+                    self.time_name
+                ))
+                .strong(),
+            );
+            for line in &self.view.summary_lines {
+                ui.label(line);
+            }
+        });
+        ui.add_space(8.0);
+        if self.nonphysical.is_some() {
+            crate::widgets::shell::card(ui, None, |ui| self.render_nonphysical_check(ui));
+            ui.add_space(8.0);
         }
-
-        ui.separator();
-        self.render_nonphysical_check(ui);
-
-        ui.separator();
-        ui.label(egui::RichText::new("Report Preview").strong());
-        for line in self.report_preview_lines() {
-            ui.label(line);
-        }
-
-        ui.separator();
-        self.render_field_selector(ui);
-        ui.separator();
-        if self.render_force_breakdown(ui) {
-            action.reload = true;
-        }
-        ui.separator();
-        self.render_force_comparison(ui);
-        ui.separator();
-        self.render_wall_check(ui);
-        ui.separator();
-        self.render_surface_pressure(ui);
-        ui.separator();
-        self.render_line_plot(ui);
+        crate::widgets::shell::card(ui, None, |ui| {
+            ui.label(egui::RichText::new("Report Preview").strong());
+            for line in self.report_preview_lines() {
+                ui.label(line);
+            }
+        });
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, None, |ui| self.render_field_selector(ui));
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, None, |ui| {
+            if self.render_force_breakdown(ui) {
+                action.reload = true;
+            }
+        });
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, None, |ui| self.render_force_comparison(ui));
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, None, |ui| self.render_wall_check(ui));
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, None, |ui| self.render_surface_pressure(ui));
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, None, |ui| self.render_line_plot(ui));
         action
     }
 
