@@ -289,9 +289,9 @@ impl PeriodicityCheck {
         } else {
             out.push_str(
                 "NOT PERIODIC: a periodic setup gave a result that is not periodic. Usual causes: \
-                 the two patches do not mirror each other (check the mesh with 'checkMesh'), the \
-                 solver did not converge, a field file was edited by hand, or the result is from \
-                 a different mesh. Run the solver again on a checked mesh.\n",
+                 the two patches do not mirror each other (check the mesh with 'checkMesh'). The \
+                 solver may not have converged. A field file may have been edited by hand. The \
+                 result may be from a different mesh. Run the solver again on a checked mesh.\n",
             );
         }
         out
