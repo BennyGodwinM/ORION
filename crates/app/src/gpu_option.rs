@@ -41,11 +41,9 @@ impl GpuSupport {
     pub fn describe(&self) -> String {
         match (&self.gpu, &self.library) {
             (Some(gpu), Some(lib)) => format!("GPU solver option available: {gpu} with {lib}"),
-            (None, _) => {
-                "No GPU solver option: no NVIDIA GPU answered nvidia-smi. The solvers run \
+            (None, _) => "No GPU solver option: no GPU answered nvidia-smi. The solvers run \
                           on the CPU"
-                    .to_string()
-            }
+                .to_string(),
             (Some(gpu), None) => format!(
                 "No GPU solver option: {gpu} is present, but the OpenFOAM installation has no \
                  AmgX library (libamgx*.so). Build OpenFOAM with the AmgX plug-in to enable it"
@@ -111,7 +109,7 @@ mod tests {
         let none = GpuSupport::from_probe(None, &[]);
         assert!(!none.available());
         assert!(
-            none.describe().contains("no NVIDIA GPU"),
+            none.describe().contains("no GPU answered"),
             "{}",
             none.describe()
         );

@@ -864,7 +864,7 @@ pub enum Command {
     },
     /// RUN-15: say whether a GPU solver option is available.
     ///
-    /// It is available when an NVIDIA GPU answers `nvidia-smi` and the OpenFOAM installation has
+    /// It is available when a GPU answers `nvidia-smi` and the OpenFOAM installation has
     /// an AmgX library (`libamgx*.so`). On a machine with no GPU the answer is "none" and the
     /// application shows no GPU option. Exit 0.
     GpuOptions {
