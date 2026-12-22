@@ -24,16 +24,21 @@ pub enum SolverFamily {
     /// `icoFoam` (OpenFOAM 11 `incompressibleFluid` with laminar momentum transport): laminar
     /// transient incompressible flow with the PISO loop, no turbulence model.
     TransientIncompressibleLaminar,
+    /// `rhoCentralFoam` (OpenFOAM 11 `shockFluid`): the density-based central-scheme solver for
+    /// supersonic and hypersonic flow, laminar (no turbulence model), perfect gas, marched in
+    /// time.
+    TransientDensityBasedLaminar,
 }
 
 impl SolverFamily {
     /// Every family, in the order the selector lists them.
-    pub const ALL: [SolverFamily; 5] = [
+    pub const ALL: [SolverFamily; 6] = [
         SolverFamily::SteadyIncompressibleRans,
         SolverFamily::TransientIncompressibleRans,
         SolverFamily::SteadyCompressibleRans,
         SolverFamily::TransientCompressibleRans,
         SolverFamily::TransientIncompressibleLaminar,
+        SolverFamily::TransientDensityBasedLaminar,
     ];
 
     /// UIX-03: whether this family is the one the physics wizard's answers call for, so the
@@ -60,13 +65,32 @@ impl SolverFamily {
             SolverFamily::TransientIncompressibleLaminar => {
                 "Transient incompressible laminar (icoFoam)"
             }
+            SolverFamily::TransientDensityBasedLaminar => {
+                "Transient hypersonic laminar (rhoCentralFoam)"
+            }
         }
+    }
+
+    /// Whether the solver can grow and shrink its time step to a Courant limit: `icoFoam`
+    /// cannot (every step is the time step the user sets).
+    pub fn adjusts_time_step(self) -> bool {
+        !matches!(self, SolverFamily::TransientIncompressibleLaminar)
+    }
+
+    /// `rhoCentralFoam`: solves the conserved density, momentum and energy with a central flux
+    /// scheme instead of a pressure-velocity loop.
+    pub fn is_density_based(self) -> bool {
+        matches!(self, SolverFamily::TransientDensityBasedLaminar)
     }
 
     /// No turbulence model: the momentum equation is solved as is, so the turbulence inputs
     /// (intensity, length scale, model, wall treatment) and the turbulence fields do not exist.
     pub fn is_laminar(self) -> bool {
-        matches!(self, SolverFamily::TransientIncompressibleLaminar)
+        matches!(
+            self,
+            SolverFamily::TransientIncompressibleLaminar
+                | SolverFamily::TransientDensityBasedLaminar
+        )
     }
 
     /// Marched in time: `Euler` time derivative, a time step and a Courant limit, no
@@ -77,6 +101,7 @@ impl SolverFamily {
             SolverFamily::TransientIncompressibleRans
                 | SolverFamily::TransientCompressibleRans
                 | SolverFamily::TransientIncompressibleLaminar
+                | SolverFamily::TransientDensityBasedLaminar
         )
     }
 
@@ -85,7 +110,9 @@ impl SolverFamily {
     pub fn is_compressible(self) -> bool {
         matches!(
             self,
-            SolverFamily::SteadyCompressibleRans | SolverFamily::TransientCompressibleRans
+            SolverFamily::SteadyCompressibleRans
+                | SolverFamily::TransientCompressibleRans
+                | SolverFamily::TransientDensityBasedLaminar
         )
     }
 
@@ -107,12 +134,15 @@ impl SolverFamily {
             SolverFamily::SteadyCompressibleRans => "rhoSimpleFoam",
             SolverFamily::TransientCompressibleRans => "rhoPimpleFoam",
             SolverFamily::TransientIncompressibleLaminar => "icoFoam",
+            SolverFamily::TransientDensityBasedLaminar => "rhoCentralFoam",
         }
     }
 
     /// The OpenFOAM 11 `foamRun` solver module (`controlDict` `solver`).
     pub fn of11_module(self) -> &'static str {
-        if self.is_compressible() {
+        if self.is_density_based() {
+            "shockFluid"
+        } else if self.is_compressible() {
             "fluid"
         } else {
             "incompressibleFluid"
@@ -126,6 +156,11 @@ impl SolverFamily {
             == (P::Incompressible, T::Transient, Tu::Laminar)
         {
             return Some(SolverFamily::TransientIncompressibleLaminar);
+        }
+        // Hypersonic: the density-based solver, which marches in time even toward a steady
+        // state, laminar (no turbulence model).
+        if (choice.physics, choice.turbulence) == (P::Hypersonic, Tu::Laminar) {
+            return Some(SolverFamily::TransientDensityBasedLaminar);
         }
         if choice.turbulence != Tu::Rans {
             return None;
@@ -1628,7 +1663,8 @@ impl WizardState {
     /// the freestream temperature are valid. `None` otherwise.
     pub fn low_mach_warning(&self) -> Option<LowMachWarning> {
         let family = self.family();
-        if !family.is_compressible() {
+        // The density-based solver is the right one at any Mach number it is chosen for.
+        if !family.is_compressible() || family.is_density_based() {
             return None;
         }
         let speed = self.physical_inputs().ok()?.inlet_velocity_mps;
@@ -1689,14 +1725,19 @@ impl WizardState {
             "1e-4",
             None,
         );
-        let co = parse_positive(
-            &c.max_courant_text,
-            FieldId::MaxCourant,
-            "Maximum Courant number",
-            "(no unit)",
-            "1",
-            Some(MAX_COURANT),
-        );
+        // A fixed-step family (icoFoam) has no Courant limit to ask for.
+        let co = if self.family().adjusts_time_step() {
+            parse_positive(
+                &c.max_courant_text,
+                FieldId::MaxCourant,
+                "Maximum Courant number",
+                "(no unit)",
+                "1",
+                Some(MAX_COURANT),
+            )
+        } else {
+            Ok(1.0)
+        };
         let write = parse_positive(
             &c.write_interval_text,
             FieldId::WriteInterval,
@@ -1735,7 +1776,7 @@ impl WizardState {
                     time_step_s: dt,
                     max_courant: co,
                     write_interval_s: write,
-                    adjust_time_step: c.adjust_time_step,
+                    adjust_time_step: c.adjust_time_step && self.family().adjusts_time_step(),
                 }))
             }
             (end, dt, co, write) => Err([end.err(), dt.err(), co.err(), write.err()]

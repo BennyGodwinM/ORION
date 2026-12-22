@@ -183,7 +183,12 @@ pub fn write_case(
             let control_dict = set_top_level_entry(
                 control_dict,
                 "maxCo",
-                &crate::compressible::written_pimple_max_courant(t.max_courant).to_string(),
+                &if state.family().is_density_based() {
+                    crate::compressible::written_max_courant(t.max_courant)
+                } else {
+                    crate::compressible::written_pimple_max_courant(t.max_courant)
+                }
+                .to_string(),
             );
             let control_dict = set_top_level_entry(
                 control_dict,
@@ -381,20 +386,36 @@ fn laminar_files_text(
     inputs: &PhysicalInputs,
     settings: &SolverSettings,
 ) -> Vec<(&'static str, String)> {
-    vec![
+    let thermo = state.thermo_inputs().ok().flatten();
+    let mut files = vec![
         ("system/fvSchemes", fv_schemes_text(state)),
         (
             "system/fvSolution",
             fv_solution_text(state.schemes.turbulence_model, settings, state),
         ),
-        (
-            "constant/transportProperties",
-            transport_properties_text(inputs),
-        ),
-        (
-            "constant/physicalProperties",
-            physical_properties_text(inputs),
-        ),
+    ];
+    match thermo {
+        None => {
+            files.push((
+                "constant/transportProperties",
+                transport_properties_text(inputs),
+            ));
+            files.push((
+                "constant/physicalProperties",
+                physical_properties_text(inputs),
+            ));
+        }
+        // `rhoCentralFoam`: a perfect gas (internal energy), as the compressible RANS families.
+        Some(thermo) => {
+            let text = |object| thermophysical_properties_text(object, inputs, &thermo);
+            files.push((
+                "constant/thermophysicalProperties",
+                text("thermophysicalProperties"),
+            ));
+            files.push(("constant/physicalProperties", text("physicalProperties")));
+        }
+    }
+    files.extend([
         (
             "constant/momentumTransport",
             laminar_transport_text("momentumTransport"),
@@ -405,7 +426,11 @@ fn laminar_files_text(
         ),
         ("0/U", velocity_field_text(state, inputs, settings)),
         ("0/p", pressure_field_text(state)),
-    ]
+    ]);
+    if let Some(thermo) = thermo {
+        files.push(("0/T", temperature_field_text(state, thermo.temperature_k)));
+    }
+    files
 }
 
 fn laminar_transport_text(object: &str) -> String {
@@ -881,6 +906,9 @@ fn bounded(div_scheme: &str) -> String {
 
 fn fv_schemes_text(state: &WizardState) -> String {
     let family = state.family();
+    if family.is_density_based() {
+        return density_based_fv_schemes_text(state);
+    }
     // PHY-10: steady convection is written `bounded`; a transient family's is the scheme as
     // typed (less any `bounded`), marched with first-order implicit Euler.
     let div = if family.is_transient() {
@@ -945,6 +973,48 @@ fn fv_schemes_text(state: &WizardState) -> String {
     )
 }
 
+/// PHY-10: `fvSchemes` of `rhoCentralFoam`: the Kurganov flux scheme, Euler in time and a
+/// van Leer reconstruction of `rho`, `U` and `T`, as the forwardStep tutorial; the user's
+/// gradient and Laplacian schemes are kept (the convection one has no meaning here: the flux
+/// scheme and its reconstruction are the convection).
+fn density_based_fv_schemes_text(state: &WizardState) -> String {
+    format!(
+        "{header}fluxScheme Kurganov;\n\n\
+         ddtSchemes\n{{\n    default Euler;\n}}\n\n\
+         gradSchemes\n{{\n    default {grad};\n}}\n\n\
+         divSchemes\n{{\n    default none;\n    div(tauMC) Gauss linear;\n}}\n\n\
+         laplacianSchemes\n{{\n    default {laplacian};\n}}\n\n\
+         interpolationSchemes\n{{\n    default linear;\n    reconstruct(rho) vanLeer;\n    \
+         reconstruct(U) vanLeerV;\n    reconstruct(T) vanLeer;\n}}\n\n\
+         snGradSchemes\n{{\n    default {sn_grad};\n}}\n",
+        header = foam_file_header("dictionary", "fvSchemes"),
+        grad = state.schemes.grad_scheme.trim(),
+        laplacian = state.schemes.laplacian_scheme.trim(),
+        sn_grad = sn_grad_scheme(&state.schemes.laplacian_scheme),
+    )
+}
+
+/// PHY-10: `fvSolution` of `rhoCentralFoam`: the conserved fields are updated explicitly
+/// (`diagonal`), `U` and the energy `e` solved implicitly with Gauss-Seidel as the forwardStep
+/// tutorial; one outer corrector.
+fn density_based_fv_solution_text(state: &WizardState) -> String {
+    let marker =
+        crate::initial_conditions::marker(state.initial_condition, state.map_source.as_deref());
+    let marker = if marker.is_empty() {
+        String::new()
+    } else {
+        format!("\n{marker}")
+    };
+    format!(
+        "{header}solvers\n{{\n    \"(rho|rhoU|rhoE)\"\n    {{\n        solver diagonal;\n    }}\n\n    \
+         U\n    {{\n        solver smoothSolver;\n        smoother GaussSeidel;\n        nSweeps 2;\n        \
+         tolerance 1e-09;\n        relTol 0;\n    }}\n\n    \
+         e\n    {{\n        $U;\n        tolerance 1e-10;\n        relTol 0;\n    }}\n}}\n\n\
+         PIMPLE\n{{\n    nOuterCorrectors 1;\n}}\n{marker}",
+        header = foam_file_header("dictionary", "fvSolution"),
+    )
+}
+
 /// PHY-18: the surface-normal gradient scheme that matches the Laplacian's non-orthogonal
 /// correction (`Gauss linear limited corrected 0.5` → `limited corrected 0.5`), so the two
 /// agree; `corrected` for a Laplacian that is not `Gauss linear <correction>`.
@@ -978,6 +1048,9 @@ fn fv_solution_text(
     let potential_flow =
         state.initial_condition == crate::initial_conditions::InitialCondition::PotentialFlow;
     let family = state.family();
+    if family.is_density_based() {
+        return density_based_fv_solution_text(state);
+    }
     if family.is_transient() || family.is_compressible() {
         return family_fv_solution_text(model, settings, state);
     }
@@ -1830,6 +1903,13 @@ mod tests {
             top_level(&control, "solver").as_deref(),
             Some("incompressibleFluid")
         );
+        // icoFoam cannot adapt its step: every step is the user's, written on run time.
+        assert_eq!(top_level(&control, "deltaT").as_deref(), Some("0.005"));
+        assert_eq!(top_level(&control, "adjustTimeStep").as_deref(), Some("no"));
+        assert_eq!(
+            top_level(&control, "writeControl").as_deref(),
+            Some("runTime")
+        );
         let solution = read(&dir, "system/fvSolution");
         assert!(solution.contains("PISO\n{\n    nOuterCorrectors 1;\n    nCorrectors 2;"));
         assert!(solution.contains("pFinal"), "{solution}");
@@ -1844,6 +1924,45 @@ mod tests {
             assert!(text.contains("simulationType laminar;"), "{text}");
         }
         assert!(read(&dir, "0/U").contains("class       volVectorField"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PHY-10: a hypersonic laminar case runs rhoCentralFoam (OpenFOAM 11: shockFluid): the
+    /// Kurganov flux scheme with a van Leer reconstruction, explicit conserved fields, a perfect
+    /// gas in internal energy, `T` but no `alphat`, `nut` or turbulence field.
+    #[test]
+    fn test_phy_10_density_based_case_is_rhocentralfoam() {
+        let dir = meshed_case_dir("phy10-central");
+        let mut state = family_state(SolverFamily::TransientDensityBasedLaminar);
+        state.turbulence_intensity_text.clear();
+        state.turbulence_length_scale_text.clear();
+        state.controls.max_courant_text = "0.2".into();
+        assert!(state.all_errors(M).is_empty(), "{:?}", state.all_errors(M));
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        for (key, want) in [
+            ("application", "rhoCentralFoam"),
+            ("solver", "shockFluid"),
+            ("maxCo", "0.18"),
+        ] {
+            assert_eq!(top_level(&control, key).as_deref(), Some(want), "{key}");
+        }
+        let schemes = read(&dir, "system/fvSchemes");
+        assert!(schemes.contains("fluxScheme Kurganov;"), "{schemes}");
+        assert!(schemes.contains("reconstruct(U) vanLeerV;"));
+        assert!(!schemes.contains("div(phi,U)"));
+        let solution = read(&dir, "system/fvSolution");
+        assert!(solution.contains("\"(rho|rhoU|rhoE)\""), "{solution}");
+        assert!(!solution.contains("SIMPLE") && !solution.contains("pFinal"));
+        let thermo = read(&dir, "constant/thermophysicalProperties");
+        assert!(
+            thermo.contains("energy          sensibleInternalEnergy;"),
+            "{thermo}"
+        );
+        assert!(dir.join("0/T").is_file());
+        for file in ["0/alphat", "0/nut", "0/k", "0/epsilon"] {
+            assert!(!dir.join(file).exists(), "{file}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

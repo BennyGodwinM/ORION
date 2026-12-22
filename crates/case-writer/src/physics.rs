@@ -296,7 +296,8 @@ mod tests {
                             (matches!(c.physics, P::Incompressible | P::Compressible)
                                 && c.turbulence == Tu::Rans)
                                 || (c.physics, c.time, c.turbulence)
-                                    == (P::Incompressible, T::Transient, Tu::Laminar),
+                                    == (P::Incompressible, T::Transient, Tu::Laminar)
+                                || (c.physics, c.turbulence) == (P::Hypersonic, Tu::Laminar),
                             "{c:?}"
                         );
                     }
@@ -313,8 +314,9 @@ mod tests {
         assert_eq!(invalid, 20);
         assert_eq!(valid, 36);
         // PHY-10: steady and transient, incompressible and compressible RANS, and laminar
-        // transient incompressible (icoFoam).
-        assert_eq!(written, 5);
+        // transient incompressible (icoFoam), and laminar hypersonic (rhoCentralFoam, steady or
+        // transient: it marches in time either way).
+        assert_eq!(written, 7);
     }
 }
 
