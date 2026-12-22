@@ -377,7 +377,8 @@ fn test_menu_items_display_accelerators() {
 
 // ---- app-level egui harness ------------------------------------------------------------
 
-const SCREEN: egui::Vec2 = egui::vec2(1280.0, 900.0);
+// The window the harness lays out at. 960 high: the top bar, the workflow steps and the next-step bar take 120 points of chrome that the old workflow bar did not.
+const SCREEN: egui::Vec2 = egui::vec2(1280.0, 960.0);
 
 fn unique_dir(label: &str) -> PathBuf {
     static COUNTER: AtomicU32 = AtomicU32::new(0);
@@ -16589,9 +16590,10 @@ fn test_issue_183_focus_lands_on_the_open_tab_after_a_confirmed_discard() {
     );
     assert!(!app.unrecorded_confirm_open, "the dialog closed");
     let landed = focused_rect(&ctx).expect("focus did not go nowhere");
-    // The workflow bar is the top row (y 2 to 20); its first tab is the window's first control.
+    // The workflow steps are the second row (below the top bar, y 44 to 88); the window's first
+    // control is the Project button in the top bar.
     assert!(
-        landed.max.y < 30.0 && landed.min.x > 150.0,
+        landed.min.y > 40.0 && landed.max.y < 100.0 && landed.min.x > 100.0,
         "focus is on the open (second) workflow tab, not the first control: {landed:?}"
     );
     // The next Tab goes on from there rather than restarting at the first control.
@@ -18555,7 +18557,13 @@ fn test_uix_32_compact_toolbar_tooltips_and_labels() {
         let node = update
             .nodes
             .iter()
-            .find(|(_, n)| n.name() == Some(*tab))
+            .find(|(_, n)| {
+                // The step's name is "<tab>: <state>"; the status bar also says "Mesh: ...", so
+                // only a node in the bars at the top counts.
+                n.name()
+                    .is_some_and(|name| name.starts_with(&format!("{tab}: ")))
+                    && n.bounds().is_some_and(|b| b.y1 < 100.0)
+            })
             .unwrap_or_else(|| panic!("{tab} keeps its accessible name"));
         let rect = node.1.bounds().expect("on screen");
         let centre = egui::pos2(
@@ -18702,8 +18710,9 @@ fn test_uix_27_the_file_and_the_screen_hold_the_same_values() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// UIX-02 / UIX-18: the workflow bar says, in words, how each step stands: a new project shows
-/// all five not started, and the line follows the project (here: a solved setup is complete).
+/// UIX-02 / UIX-18: each workflow step says, in words under its name, how it stands: a new
+/// project shows all five "not started", and the words follow the project (here: a solved setup
+/// is "complete").
 #[test]
 fn test_uix_02_workflow_bar_shows_each_step_state_in_words() {
     let (dir, file) = temp_state_file("uix02-bar");
@@ -18711,18 +18720,22 @@ fn test_uix_02_workflow_bar_shows_each_step_state_in_words() {
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, vec![]);
     let out = frame(&ctx, &mut app, vec![]);
-    assert!(
-        painted(
-            &out,
-            "Workflow steps  ·  Geometry: not started  ·  Mesh: not started  ·  Case Setup: \
-             not started  ·  Run & Monitor: not started  ·  Post-Processing: not started"
-        ),
-        "{:?}",
-        text_list(&out)
-    );
+    let words = |out: &egui::FullOutput, word: &str| {
+        text_list(out).iter().filter(|t| t.as_str() == word).count()
+    };
+    for tab in &WORKFLOW_TABS[..5] {
+        assert!(
+            painted(&out, tab),
+            "{tab} is on the bar: {:?}",
+            text_list(&out)
+        );
+    }
+    assert_eq!(words(&out, "not started"), 5, "{:?}", text_list(&out));
+    assert_eq!(words(&out, "complete"), 0);
     app.case_setup.solved = true;
     let out = frame(&ctx, &mut app, vec![]);
-    assert!(painted_containing(&out, "Case Setup: complete"));
+    assert_eq!(words(&out, "complete"), 1, "{:?}", text_list(&out));
+    assert_eq!(words(&out, "not started"), 4);
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
 }
