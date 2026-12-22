@@ -232,14 +232,14 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                      | Status      |
 |--------|-----|-----|------|-------------------------------------|-------------|
 | PHY-01 | P0  | 2   | U    | Table of all wizard combinations    | Passing     |
-| PHY-02 | P0  | 4   | S    | UI control audit per family         | Not started |
+| PHY-02 | P0  | 4   | S    | UI control audit per family         | Passing     |
 | PHY-03 | P0  | 4   | G    | LES case without averaging time     | Passing     |
 | PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Passing     |
 | PHY-05 | P0  | 2   | U    | Inlet turbulence hand calculation   | Passing     |
 | PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | Passing     |
 | PHY-07 | P0  | 2   | G    | motorBike fvSolution                | Passing     |
 | PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Passing     |
-| PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Not started |
+| PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Passing     |
 | PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | In progress |
 | PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Passing     |
 | PHY-12 | P0  | 4   | S    | Accepted recommendation             | Passing     |
