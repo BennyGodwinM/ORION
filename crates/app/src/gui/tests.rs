@@ -13392,7 +13392,11 @@ fn test_tor_01_6l9iss9_the_theme_applies_without_a_restart_and_survives_a_restar
     click(&ctx, &mut app, &output, "Save");
     assert!(!drawn_dark(&ctx), "the light theme is drawn");
     assert_eq!(app.mode, Mode::Light);
-    assert!(started.elapsed() < Duration::from_secs(1));
+    // 1 s is the requirement, measured in an optimized build; an unoptimized build on a loaded
+    // CI machine is several times slower (the Windows runner took over 1 s here), so there the
+    // check only catches a hang.
+    let limit = if cfg!(debug_assertions) { 10 } else { 1 };
+    assert!(started.elapsed() < Duration::from_secs(limit));
     force_stop_launch(app);
 
     let mut app = launch_with(&file);
