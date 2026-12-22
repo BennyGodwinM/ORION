@@ -21502,11 +21502,8 @@ mod greyscale_audit;
 // REL-04: frame times while a 500 MB project autosaves (ignored; run in release).
 mod autosave_load;
 mod button_audit;
-<<<<<<< HEAD
 mod large_model;
-=======
 mod graphics_contrast_scan;
->>>>>>> origin/develop
 mod panel_options_audit;
 mod rebind_audit;
 mod theme_switch_audit;
