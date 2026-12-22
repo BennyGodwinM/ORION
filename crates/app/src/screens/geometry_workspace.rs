@@ -567,6 +567,12 @@ pub struct GeometryWorkspace {
     /// PRJ-02: the template of the project just created; `gui.rs` takes it
     /// (`take_pending_template`) and writes it into the project's case folder.
     pub pending_template: Option<crate::case_templates::CaseTemplate>,
+    /// INT-05: the solver template a plugin adds, chosen in the same list (it clears the other
+    /// choice), and the one of the project just created.
+    pub new_project_plugin_template: Option<crate::plugins::Addition>,
+    pub pending_plugin_template: Option<crate::plugins::Addition>,
+    /// INT-05: the plugins found when the dialog opened (`None`: read again on the next frame).
+    pub plugins_found: Option<crate::plugins::Loaded>,
     /// GEO-04: the unit the next imported file is read in (`None`: the file's own, else the
     /// project's).
     pub import_unit: Option<Units>,
@@ -635,6 +641,11 @@ pub struct GeometryWorkspace {
     pub preview_drag_start: Option<egui::Pos2>,
     pub patches: PatchSet,
     pub patch_naming_dialog_open: bool,
+    /// UIX-15: the face list shows only the rows in view, so the Up and Down keys on a row move the
+    /// focus (and the view) to the next row; this is the row to focus on the next frame.
+    pub face_list_goto: Option<u32>,
+    /// The rows the face list drew on the last frame (first, one past the last).
+    pub face_list_visible: (u32, u32),
     pub new_patch_name: String,
 
     /// TOR-01-Mni3Uff / TOR-01-uyJdbzz: the domain box (sized in chord multiples of the
@@ -757,6 +768,9 @@ impl Default for GeometryWorkspace {
             new_project_units: Units::Millimeters,
             new_project_template: None,
             pending_template: None,
+            new_project_plugin_template: None,
+            pending_plugin_template: None,
+            plugins_found: None,
             import_unit: None,
             import_note: None,
             step_tolerance_mm: step_import::DEFAULT_TOLERANCE_MM,
@@ -786,6 +800,8 @@ impl Default for GeometryWorkspace {
             preview_drag_start: None,
             patches: PatchSet::default(),
             patch_naming_dialog_open: false,
+            face_list_goto: None,
+            face_list_visible: (0, 0),
             new_patch_name: String::new(),
             domain: DomainBox {
                 upstream_chords: 10.0,
@@ -917,12 +933,19 @@ impl GeometryWorkspace {
         });
         self.project_just_created = true;
         self.pending_template = self.new_project_template;
+        self.pending_plugin_template = self.new_project_plugin_template.clone();
         Ok(())
     }
 
     /// PRJ-02: the template to write into the case folder of the project just created, once.
     pub fn take_pending_template(&mut self) -> Option<crate::case_templates::CaseTemplate> {
         self.pending_template.take()
+    }
+
+    /// INT-05: the plugin solver template to write into the case folder of the project just
+    /// created, once.
+    pub fn take_pending_plugin_template(&mut self) -> Option<crate::plugins::Addition> {
+        self.pending_plugin_template.take()
     }
 
     /// Issue #138: `true` once, after the dialog has created a project file — the signal for the
@@ -2043,7 +2066,27 @@ impl GeometryWorkspace {
             .response
             .labelled_by(units_label.id)
             .on_hover_text("The length unit geometry is measured in for this project");
-        crate::screens::template_picker::show(ui, &mut self.new_project_template);
+        let found = self
+            .plugins_found
+            .get_or_insert_with(crate::plugins::load_installed);
+        let templates = found.templates();
+        let problems = found.problems.len()
+            + found
+                .plugins
+                .iter()
+                .map(|p| p.problems.len())
+                .sum::<usize>();
+        crate::screens::template_picker::show(
+            ui,
+            &mut self.new_project_template,
+            &mut self.new_project_plugin_template,
+            &templates,
+        );
+        if problems > 0 {
+            ui.weak(format!(
+                "{problems} plugin problem(s). Run 'orion plugins' in a terminal to read them."
+            ));
+        }
         ui.horizontal(|ui| {
             if ui
                 .button("Create")
@@ -2512,32 +2555,66 @@ impl GeometryWorkspace {
                 .map(|m| m.triangles.len())
                 .unwrap_or(0);
             let row_height = ui.spacing().interact_size.y;
-            egui::ScrollArea::vertical()
+            let mut area = egui::ScrollArea::vertical()
                 .max_height(140.0)
-                .id_source("geometry_face_list")
-                .show_rows(ui, row_height, triangle_count, |ui, rows| {
-                    for face in rows.map(|r| r as u32) {
-                        let selected = self.selected_faces.contains(&face);
-                        let response = crate::widgets::selectable::selectable_label(
-                            ui,
-                            selected,
-                            format!("face {face}"),
-                        );
-                        if response.clicked() {
-                            let add = ui.input(|i| i.modifiers.command);
-                            self.select_face(face, add);
-                        }
-                        response.context_menu(|ui| {
-                            if !self.selected_faces.contains(&face) {
-                                self.select_face(face, false);
-                            }
-                            if ui.button("Name as patch…").clicked() {
-                                self.patch_naming_dialog_open = true;
-                                ui.close_menu();
-                            }
-                        });
+                .id_source("geometry_face_list");
+            // A row that is not drawn cannot take the focus: bring it into view first.
+            if let Some(goto) = self.face_list_goto {
+                let (first, end) = self.face_list_visible;
+                if goto < first || goto >= end.saturating_sub(1) {
+                    let step = row_height + ui.spacing().item_spacing.y;
+                    area = area.vertical_scroll_offset(goto as f32 * step);
+                }
+            }
+            // The row to focus on the next frame (set now, it would move the focus twice).
+            let mut next_goto = None;
+            area.show_rows(ui, row_height, triangle_count, |ui, rows| {
+                self.face_list_visible = (rows.start as u32, rows.end as u32);
+                for face in rows.clone().map(|r| r as u32) {
+                    let selected = self.selected_faces.contains(&face);
+                    let response = crate::widgets::selectable::selectable_label(
+                        ui,
+                        selected,
+                        format!("face {face}"),
+                    );
+                    if self.face_list_goto == Some(face) {
+                        response.request_focus();
+                        self.face_list_goto = None;
                     }
-                });
+                    if response.has_focus() {
+                        // Up and Down walk the list (the rows out of view are not drawn, so
+                        // Tab alone would never reach them).
+                        let last = triangle_count.saturating_sub(1) as u32;
+                        let (up, down) = ui.input_mut(|i| {
+                            (
+                                i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp),
+                                i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown),
+                            )
+                        });
+                        if down && face < last {
+                            next_goto = Some(face + 1);
+                        } else if up && face > 0 {
+                            next_goto = Some(face - 1);
+                        }
+                    }
+                    if response.clicked() {
+                        let add = ui.input(|i| i.modifiers.command);
+                        self.select_face(face, add);
+                    }
+                    response.context_menu(|ui| {
+                        if !self.selected_faces.contains(&face) {
+                            self.select_face(face, false);
+                        }
+                        if ui.button("Name as patch…").clicked() {
+                            self.patch_naming_dialog_open = true;
+                            ui.close_menu();
+                        }
+                    });
+                }
+            });
+            if next_goto.is_some() {
+                self.face_list_goto = next_goto;
+            }
             if crate::widgets::skippable::add_enabled_skippable(
                 ui,
                 !self.selected_faces.is_empty(),

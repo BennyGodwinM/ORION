@@ -701,8 +701,12 @@ impl ConvergenceStudyPanel {
         let extrapolated_color = ui.visuals().warn_fg_color;
         egui_plot::Plot::new(("convergence_plot", label))
             .height(180.0)
-            .x_axis_label("Cell size h = N^(-1/d)")
+            .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
+                ui,
+                "Cell size h = N^(-1/d)",
+            )])
             .y_axis_label(label)
+            .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
             .allow_scroll(false)
             .allow_drag(false)
             .include_x(0.0)

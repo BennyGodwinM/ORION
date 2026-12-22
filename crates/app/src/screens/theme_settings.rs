@@ -155,7 +155,7 @@ impl ThemeScreen {
                         edit.request_focus();
                     }
                 });
-            egui::CollapsingHeader::new(TOKENS_HEADING)
+            let tokens = egui::CollapsingHeader::new(TOKENS_HEADING)
                 .default_open(false)
                 .show_remembered(ui, "theme_settings/token_names", |ui| {
                     ui.label(format!(
@@ -168,6 +168,7 @@ impl ThemeScreen {
                         ui.monospace(name);
                     }
                 });
+            order.push(tokens.header_response.id);
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
                 let a = ui.button(APPLY_LABEL);

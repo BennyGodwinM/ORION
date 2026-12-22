@@ -9,9 +9,9 @@ download and open in ORION, and short videos that walk through the same steps as
 in this part of the guide.
 
 ::: note {title="What is real in this chapter"}
-Both examples were run end to end, with real OpenFOAM v2406 and the real ORION program, before they were
-published, and the numbers in each `README.md` are the numbers that run gave. The video is a real screen
-recording of ORION, but of the **Linux development build running in a virtual display**, because that is
+All three examples were run end to end, with real OpenFOAM v2406 and the real ORION program, before they were
+published, and the numbers in each `README.md` are the numbers that run gave. The videos are real screen
+recordings of ORION, but of the **Linux development build running in a virtual display**, because that is
 where it could be recorded. The window frame, the file dialog and the font rendering therefore look
 different from Windows. The ORION screens, the clicks and the results are the same. A Windows recording
 will replace it when one is available.
@@ -26,6 +26,7 @@ first: it lists every file, the settings, the expected results and the known lim
 | --- | --- | --- |
 | **Quick start: a box in a wind tunnel.** The 12-triangle STL file from the quick start, the settings to type in, and the results to expect (about 113,660 cells, converged at about iteration 85). About 2 KB. | [Quick start](03-quickstart.md) | [orion-example-quickstart.zip](https://bennygodwinm.github.io/ORION/static/downloads/orion-example-quickstart.zip) |
 | **2D NACA 0012 lift polar.** A finished case with its 14,000-cell mesh, a five-angle sweep (0 to 8 degrees) that runs headless, and the verified polar (CL, CD, Cm) to compare with. About 0.9 MB. | [Example 2: NACA 0012](33-example-airfoil-2d-naca0012.md), [Reproducible headless study](37-example-reproducible-study-headless.md) | [orion-example-airfoil-polar.zip](https://bennygodwinm.github.io/ORION/static/downloads/orion-example-airfoil-polar.zip) |
+| **Finite wing with sectional loads.** A half NACA 0012 wing (span 2 m, chord 1 m, 110,865 tetrahedra) as a Gmsh mesh, the setup as text, an angle-of-attack study of 0, 4 and 8 degrees that runs from the app, and the verified results: CL 0.0008, 0.257, 0.503 and the lift of 20 spanwise strips (`orion export-loads`). About 5 MB. | [Reproducible headless study](37-example-reproducible-study-headless.md) | [orion-example-finite-wing.zip](https://bennygodwinm.github.io/ORION/static/downloads/orion-example-finite-wing.zip) |
 
 ### Running the airfoil polar
 
@@ -52,11 +53,14 @@ the sweep stops at 8. The `README.md` in the ZIP explains both.
 
 | Video | Follows chapter | Link |
 | --- | --- | --- |
-| **Quick start, start to finish** (about 3.5 minutes, with captions). Imports the STL, names the wing patch, places the material point, meshes, sets up the case, runs it with a stop on converged forces, and opens the field view and the force breakdown. | [Quick start](03-quickstart.md) | [orion-quickstart.mp4](https://bennygodwinm.github.io/ORION/static/downloads/orion-quickstart.mp4) (3.9 MB, MP4, H.264) |
+| **Quick start, start to finish** (about 3 minutes, with captions). Imports the STL, names the wing patch, places the material point, meshes, sets up the case, runs it with a stop on converged forces, and opens the field view and the force breakdown. | [Quick start](03-quickstart.md) | [orion-quickstart.mp4](https://bennygodwinm.github.io/ORION/static/downloads/orion-quickstart.mp4) (MP4, H.264) |
+| **Finite wing, in the app** (about 3.5 minutes, with captions). Creates a project in metres, imports `wing.msh`, imports the setup, adds an alpha study of 0, 4 and 8 degrees, runs three cases at once, reads the study results, then exports the sectional loads in a terminal. | [Reproducible headless study](37-example-reproducible-study-headless.md) | [orion-finite-wing.mp4](https://bennygodwinm.github.io/ORION/static/downloads/orion-finite-wing.mp4) (MP4, H.264) |
+| **Airfoil polar, in a terminal** (about 1.3 minutes, with captions). Runs the five-angle sweep with `orion --headless`, exports the polar and compares it with the verified numbers. It is a terminal video because the app cannot load this example's mesh yet. | [Example 2: NACA 0012](33-example-airfoil-2d-naca0012.md) | [orion-airfoil-polar.mp4](https://bennygodwinm.github.io/ORION/static/downloads/orion-airfoil-polar.mp4) (MP4, H.264) |
 
-The long waits (meshing about 23 seconds, solving about 17 seconds) are shown at 2 to 3 times speed
-with a visible "faster" badge. Nothing else is cut or sped up. The first and last frames say it is the
-Linux build in a virtual display.
+Long waits (meshing, solving, the study queue) are shown sped up with a visible "SPED UP" badge. Nothing else is cut or
+sped up. The first frame of each video says it is the Linux build in a virtual display, and the airfoil video's last
+frame says what the app cannot do for that example yet. Each video was checked frame by frame for text that is cut off
+before it was published.
 
 ## Reporting a problem with an example
 

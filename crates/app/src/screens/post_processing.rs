@@ -4940,8 +4940,12 @@ impl PostProcessing {
                         ui.label(line_summary(samples.len(), missing, &label));
                         egui_plot::Plot::new("line_plot")
                             .height(220.0)
-                            .x_axis_label("Distance along the line (m)")
+                            .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
+                                ui,
+                                "Distance along the line (m)",
+                            )])
                             .y_axis_label(label.as_str())
+                            .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
                             .show(ui, |p| {
                                 p.line(
                                     egui_plot::Line::new(egui_plot::PlotPoints::from(

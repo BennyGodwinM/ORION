@@ -305,6 +305,39 @@ Reads the written definition of each reference case of an implementation phase a
 
 Option: `--phase <0-9|8a|8b>`; without it every case is read.
 
+## Actions and plugins
+
+### record-actions
+
+Writes the actions made in a project as one plain-text script. Every change the app makes is already in the project's change history with a snapshot of the case after it; this file holds them in order, each with the writes it made and a checksum of the case after it. An imported geometry goes in a folder named like the script with `.objects` added.
+
+Arguments: `<PROJECT_DIR> <NAME>` and `--out <FILE>` (an existing file is never overwritten). Exit 1 when the project has no recorded changes or a change was made before snapshots were kept.
+
+### replay-actions
+
+Replays a script into a new project and records the same history. Each action's result is checked against the recorded one, and a script that was edited stops at the first action that differs. With `--write-case <CASE>` the Case Setup files are written into a meshed case folder as the Solve button writes them, so two sessions can be compared file by file.
+
+Arguments: `<SCRIPT> <PROJECT_DIR> <NAME>`. Exit 2 for a script that cannot be read or a project name already in use, 1 for an action that does not give the recorded case.
+
+```text
+orion record-actions C:\projects wing --out C:\scripts\wing-session.json
+orion replay-actions C:\scripts\wing-session.json C:\projects wing-copy --write-case C:\projects\wing-copy.case
+```
+
+### plugins
+
+A plugin is a folder of plain files with a `plugin.toml`, in `%APPDATA%\ORION\plugins` (or the folder named by `ORION_PLUGINS` or `--plugins`). It holds no code, so installing one runs nothing. A plugin can add solver templates, which show in the New Project list and in `new-case`, and mesh recipes. `orion plugins` lists what is installed, one line per part, and prints each problem with its fix on stderr. A plugin that names a post-processing tool or a report is listed with a note that this version does not read it; the rest of it works. `docs/examples/sample-plugin` is a working sample: a lid-driven cavity template and a finer-mesh recipe.
+
+### apply-mesh-recipe
+
+Copies a mesh recipe's files into a case's `system` folder. A file the case already has is kept unless `--replace` is given. Arguments: `<CASE> <PLUGIN>/<RECIPE>`; exit 1 when the case cannot take it, 2 for an unknown recipe.
+
+```text
+orion plugins
+orion new-case C:\cases\cavity --template plugin:sample/cavity
+orion apply-mesh-recipe C:\cases\cavity sample/cavity-40 --replace
+```
+
 ## Write meshes
 
 These commands write a `system/blockMeshDict` into `<CASE>` (made if missing). Run `blockMesh` there afterwards. `stdout` gets the file written and `blocks <n> cells <m>`. They exit 1 on an out-of-range input or an existing dictionary without `--overwrite`.
@@ -327,7 +360,7 @@ These commands write a complete case into `<CASE>` and print the quantities to c
 
 | Command | Writes | Main options |
 | --- | --- | --- |
-| `new-case` | A ready-made case template: `external-aero` (NACA 0012 at 4 degrees, kOmegaSST), `internal-flow` (a straight water pipe) or `icing-prep` (a cylinder in a 50 m/s stream, with `droplets.json`). Each runs with `blockMesh` and `simpleFoam` and no edit; prints the steps. | `<CASE>`, `--template <NAME>`; `--list` prints the names |
+| `new-case` | A ready-made case template: `external-aero` (NACA 0012 at 4 degrees, kOmegaSST), `internal-flow` (a straight water pipe) or `icing-prep` (a cylinder in a 50 m/s stream, with `droplets.json`). Each runs with `blockMesh` and `simpleFoam` and no edit; prints the steps. | `<CASE>`, `--template <NAME>` (or `plugin:<plugin>/<template>`); `--list` prints the names, plugin templates too; `--plugins <DIR>` |
 | `pipe-case` | An axisymmetric `simpleFoam` straight-pipe case; prints the Reynolds number, Moody friction factor and predicted pressure drop. | `--diameter`, `--length` (m, required); `--flow-rate` or `--pressure-drop` (one of them); `--fluid water\|air` or `--density` with `--viscosity`; `--roughness`; `--power-law-consistency` with `--power-law-index` and `--density` (laminar); `--developed-inlet` (pipe of at least 4 diameters); `--tracer-core <0-1>` |
 | `bend-case` | A 90 degree pipe bend with straight pipes before and after; prints Reynolds number and friction factor. | `--diameter`, `--bend-radius` (at least the diameter), `--inlet-length`, `--outlet-length`, `--flow-rate` (all required); `--fluid` (default water) |
 | `venturi-case` | An axisymmetric `interPhaseChangeFoam` venturi cavitation case; prints throat velocity and the Bernoulli throat pressure. | `--inlet-diameter` (0.05), `--throat-diameter` (0.025), `--converging-length`, `--diverging-length` (0.1), `--inlet-velocity` (4.5), `--outlet-pressure` (100000) |

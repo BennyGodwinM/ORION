@@ -462,6 +462,11 @@ const WORKFLOW_KEYS: [egui::Key; 6] = [
 /// UIX-32: View > Compact Toolbar switches the workflow bar to icons only.
 const COMPACT_TOOLBAR_MENU_TEXT: &str = "Compact Toolbar";
 
+/// The heading of the optional tools at the bottom of Case Setup.
+const ADDON_TOOLS_HEADING: &str = "Studies and add-on tools (optional)";
+/// What is inside it, so nobody has to open it to find out.
+const ADDON_TOOLS_NOTE: &str = "Not needed for a single case. Vary parameters across many cases (Study), track droplets, set up pipe flow, or write an advanced physics template.";
+
 const WORKFLOW_TABS: [&str; 6] = [
     "Geometry",
     "Mesh",
@@ -1035,6 +1040,13 @@ struct OrionApp {
     setup_file_open_dialog: ReportPathPicker,
     /// ORN-C-004: asks for a design-point file to import (a native picker; tests substitute one).
     design_point_dialog: ReportPathPicker,
+    /// ADV-34: asks for one chemistry file, given a title naming it (a native picker; tests
+    /// substitute one).
+    chemistry_dialog: ReportPathPicker,
+    /// ADV-34: a CHEMKIN conversion running on a worker thread.
+    chemkin_load: Option<
+        std::sync::mpsc::Receiver<Result<case_writer::chemistry_import::ImportedChemistry, String>>,
+    >,
     /// PRJ-07: asks where to export the case — given the default folder name, returns the new
     /// folder to create (a native folder picker; tests substitute a scratch folder).
     case_export_dialog: ReportPathPicker,
@@ -1702,6 +1714,8 @@ impl OrionApp {
             }),
             setup_file_save_dialog: Box::new(|name| setup_file_dialog(name, true)),
             setup_file_open_dialog: Box::new(|name| setup_file_dialog(name, false)),
+            chemistry_dialog: Box::new(|title| rfd::FileDialog::new().set_title(title).pick_file()),
+            chemkin_load: None,
             design_point_dialog: Box::new(|name| {
                 rfd::FileDialog::new()
                     .add_filter("Design point (JSON)", &["json"])
@@ -2081,6 +2095,19 @@ impl OrionApp {
     /// The next-step bar: one sentence on what to do now and, when another step is ready, the
     /// button that opens it.
     fn next_step(&self) -> NextStep {
+        let mut step = self.next_step_buttons();
+        // The sentence names the exact thing to do and why a locked step is locked
+        // (`workflow_state::next_step`); a step with errors keeps its own warning.
+        let has_errors = self.workflow_states().get(self.active_tab)
+            == Some(&crate::workflow_state::StepState::HasErrors);
+        if self.active_tab < 5 && !has_errors {
+            step.message = self.next_step_text();
+        }
+        step
+    }
+
+    /// The tab the next-step button opens, and a generic sentence for it.
+    fn next_step_buttons(&self) -> NextStep {
         use crate::workflow_state::StepState;
         const HINTS: [&str; 5] = [
             "Import a geometry file, then check it for open edges.",
@@ -2169,6 +2196,33 @@ impl OrionApp {
             setup_solved: self.case_setup.solved,
             run: self.run_monitoring.run_status(),
             results,
+        })
+    }
+
+    /// The line "Next: ..." under the workflow bar.
+    fn next_step_text(&self) -> String {
+        type MeshState = crate::screens::mesh_workspace::ScreenState;
+        crate::workflow_state::next_step(&crate::workflow_state::NextInputs {
+            project_open: self.open_project_name.is_some(),
+            geometry_imported: self.geometry.imported_mesh.is_some(),
+            geometry_open_edges: self.geometry.imported_mesh.is_some()
+                && self.geometry.watertight_loop_count > 0
+                && self.geometry.pending_repair.is_none(),
+            patches_named: self.geometry.patches.patches.len(),
+            mesh_running: self.mesh.state == MeshState::Loading,
+            mesh_made: self.mesh.last_outcome.is_some(),
+            mesh_failed: self
+                .mesh
+                .last_outcome
+                .as_ref()
+                .is_some_and(|o| o.stage_failed.is_some()),
+            setup_unlocked: self.mesh.case_setup_unlocked(),
+            setup_started: self.case_setup.state
+                != crate::screens::case_setup_wizard::ScreenState::Empty,
+            setup_solved: self.case_setup.solved,
+            run: self.run_monitoring.run_status(),
+            results_shown: self.post_processing.state
+                == crate::screens::post_processing::ScreenState::Populated,
         })
     }
 
@@ -3377,6 +3431,8 @@ impl OrionApp {
 
     fn open_new_project_dialog(&mut self) {
         self.geometry.new_project_dialog_open = true;
+        // INT-05: plugins installed since the last time are listed.
+        self.geometry.plugins_found = None;
         // Issue #73 (TOR-01-9BmPO3r): the unit set in Settings > General is preselected.
         self.geometry.new_project_units = self.general.saved.default_unit;
         // Issue #53: a fresh dialog — an error from an earlier, cancelled attempt is not shown
@@ -5640,6 +5696,9 @@ impl OrionApp {
                 self.case_setup.import_setup_from(&path);
             }
         }
+        if let Some(request) = self.case_setup.chemistry_request.take() {
+            self.handle_chemistry_request(request);
+        }
         if std::mem::take(&mut self.case_setup.design_point_request) {
             if let Some(path) = (self.design_point_dialog)("model.design-point.json") {
                 self.case_setup.import_design_point_from(&path);
@@ -5652,6 +5711,19 @@ impl OrionApp {
             }
         }
         ui.add_space(8.0);
+        // The four steps above are all one case needs. The study, droplet, pipe and advanced
+        // template tools are optional, so they sit in one group that starts closed.
+        egui::CollapsingHeader::new(ADDON_TOOLS_HEADING)
+            .default_open(false)
+            .show_remembered(ui, "case_setup/addon_tools", |ui| {
+                ui.weak(ADDON_TOOLS_NOTE);
+                self.render_case_setup_addons(ui);
+            });
+    }
+
+    /// The optional tools of the Case Setup tab: the Study panel and its results, droplet
+    /// tracking, pipe flow and the advanced physics templates.
+    fn render_case_setup_addons(&mut self, ui: &mut egui::Ui) {
         self.case_setup.study.patches = self
             .geometry
             .patches
@@ -7525,6 +7597,7 @@ impl OrionApp {
     /// with the reason on the Run screen; takes the template copy's result.
     fn drive_pipeline(&mut self, ctx: &egui::Context) {
         self.poll_template_load(ctx);
+        self.poll_chemkin_load(ctx);
         use crate::run_pipeline::PipelineStage;
         let Some(stage) = self.pipeline else {
             return;
@@ -7558,6 +7631,108 @@ impl OrionApp {
             self.pipeline = Some(crate::run_pipeline::PipelineStage::Cancelling);
             self.mesh.cancel_mesh();
         }
+    }
+
+    /// ADV-34: an Import chemistry button of Case Setup was pressed: asks for the files, then
+    /// imports them (OpenFOAM files now; a CHEMKIN mechanism on a worker thread).
+    fn handle_chemistry_request(
+        &mut self,
+        request: crate::screens::case_setup_wizard::ChemistryRequest,
+    ) {
+        use crate::screens::case_setup_wizard::ChemistryRequest;
+        match request {
+            ChemistryRequest::OpenFoamFiles => {
+                let Some(reactions) =
+                    (self.chemistry_dialog)("Chemistry: choose the reactions file")
+                else {
+                    return;
+                };
+                let Some(thermo) = (self.chemistry_dialog)(
+                    "Chemistry: choose the thermo file (thermo.compressibleGas)",
+                ) else {
+                    return;
+                };
+                self.case_setup.import_chemistry_from(&reactions, &thermo);
+            }
+            ChemistryRequest::Chemkin => {
+                if self.chemkin_load.is_some() {
+                    return;
+                }
+                let Some(mechanism) =
+                    (self.chemistry_dialog)("CHEMKIN: choose the mechanism file (chem.inp)")
+                else {
+                    return;
+                };
+                let Some(thermo) =
+                    (self.chemistry_dialog)("CHEMKIN: choose the thermodynamics file (therm.dat)")
+                else {
+                    return;
+                };
+                let Some(transport) = (self.chemistry_dialog)(
+                    "CHEMKIN: choose the transport file (OpenFOAM dictionary format)",
+                ) else {
+                    return;
+                };
+                let installation = match self.openfoam.usable() {
+                    Ok(installation) => installation,
+                    Err(refusal) => {
+                        self.case_setup.chemistry_note = Some(Err(format!(
+                            "{} {}",
+                            refusal.banner().problem,
+                            refusal.banner().next_action
+                        )));
+                        return;
+                    }
+                };
+                let backend = (self.solver_backend)(&installation);
+                let files = crate::chemkin_import::ChemkinFiles {
+                    mechanism,
+                    thermo,
+                    transport,
+                };
+                let name = files
+                    .mechanism
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let mut backend = backend;
+                    let result = crate::chemkin_import::import_chemkin(
+                        &mut *backend,
+                        &installation,
+                        &files,
+                        &std::env::temp_dir(),
+                        &std::sync::atomic::AtomicBool::new(false),
+                    );
+                    let _ = tx.send(result);
+                });
+                self.chemkin_load = Some(rx);
+                self.case_setup.chemistry_note = Some(Ok(format!(
+                    "Converting {name} with chemkinToFoam. This takes a few seconds."
+                )));
+            }
+        }
+    }
+
+    /// ADV-34: takes the CHEMKIN conversion's result once the worker thread is done.
+    fn poll_chemkin_load(&mut self, ctx: &egui::Context) {
+        let Some(rx) = &self.chemkin_load else {
+            return;
+        };
+        let result = match rx.try_recv() {
+            Ok(result) => result,
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                return;
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                Err("The CHEMKIN conversion stopped without a result. Import it again.".to_string())
+            }
+        };
+        self.chemkin_load = None;
+        self.case_setup
+            .apply_chemistry_import(result, "the CHEMKIN mechanism");
     }
 
     /// RUN-01: "Copy pitzDaily template" — copies the chosen OpenFOAM's pitzDaily tutorial into
@@ -8092,6 +8267,24 @@ impl OrionApp {
     /// (the folder `open_project` has just chosen); what was written, or why not, is kept for the
     /// note under the project buttons. An empty project clears an older note.
     fn write_pending_template(&mut self) {
+        if let Some(plugin) = self.geometry.take_pending_plugin_template() {
+            self.template_note = Some(
+                match crate::plugins::write_template(&self.mesh.case_dir, &plugin) {
+                    Ok(written) => {
+                        tracing::info!("plugin case template {} written", plugin.name());
+                        crate::screens::template_picker::TemplateNote::written_plugin(written)
+                    }
+                    Err(problems) => {
+                        tracing::warn!("plugin case template {} not written", plugin.name());
+                        crate::screens::template_picker::TemplateNote::failed(
+                            &plugin.title,
+                            &problems,
+                        )
+                    }
+                },
+            );
+            return;
+        }
         self.template_note = self.geometry.take_pending_template().map(|template| {
             match crate::case_templates::write_template(&self.mesh.case_dir, template) {
                 Ok(written) => {
@@ -8100,7 +8293,10 @@ impl OrionApp {
                 }
                 Err(problems) => {
                     tracing::warn!("case template {} not written", template.slug());
-                    crate::screens::template_picker::TemplateNote::failed(template, &problems)
+                    crate::screens::template_picker::TemplateNote::failed(
+                        template.label(),
+                        &problems,
+                    )
                 }
             }
         });

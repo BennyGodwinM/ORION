@@ -105,6 +105,25 @@ pub const POTENTIAL_FLOW_NOTE: &str = "Each run that starts from the beginning f
     potentialFoam, which replaces the uniform U and p in 0/ with a potential-flow solution. A \
     resumed run keeps the fields it reached.";
 
+/// ADV-34: which Import chemistry button of a reacting case was pressed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChemistryRequest {
+    /// OpenFOAM `reactions` and thermo files.
+    OpenFoamFiles,
+    /// A CHEMKIN mechanism, converted by `chemkinToFoam`.
+    Chemkin,
+}
+
+/// ADV-34: the Chemistry section's heading and buttons.
+pub const CHEMISTRY_HEADING: &str = "Chemistry";
+pub const CHEMISTRY_IMPORT_LABEL: &str = "Import OpenFOAM chemistry...";
+pub const CHEMISTRY_CHEMKIN_LABEL: &str = "Import CHEMKIN mechanism...";
+pub const CHEMISTRY_REFERENCE_LABEL: &str = "Reference flame chemistry";
+pub const CHEMISTRY_BUILTIN_LABEL: &str = "Built-in chemistry";
+/// What the Chemistry section says while the built-in chemistry is in use.
+pub const CHEMISTRY_BUILTIN_TEXT: &str =
+    "Built-in chemistry: one-step methane and air (OpenFOAM's counterFlowFlame2D tutorial).";
+
 #[derive(Default)]
 pub struct CaseSetupWizard {
     /// PHY-17: set when Choose previous case is pressed; the app asks for the folder.
@@ -118,6 +137,10 @@ pub struct CaseSetupWizard {
     /// the last import set, one line per value with where it came from.
     pub design_point_request: bool,
     pub design_point_note: Option<Result<Vec<String>, String>>,
+    /// ADV-34: an Import chemistry button was pressed (the app asks for the files), and what
+    /// the last chemistry change did.
+    pub chemistry_request: Option<ChemistryRequest>,
+    pub chemistry_note: Option<Result<String, String>>,
     /// PHY-11 / PHY-12: Help Me Choose (its answers and last recommendation).
     pub help: HelpMeChoose,
     /// The Case Setup files as ORION last left them (kept by `gui.rs`); a file that
@@ -1079,6 +1102,163 @@ impl CaseSetupWizard {
         self.design_point_note = Some(Ok(lines));
     }
 
+    /// ADV-34: the Chemistry section of a reacting case: what is in use, and the buttons that
+    /// import a mechanism (OpenFOAM files or CHEMKIN), use the reference flame's, or go back to
+    /// the built-in one. The import itself is done by the app (it asks for the files).
+    fn render_chemistry(&mut self, ui: &mut egui::Ui) {
+        egui::CollapsingHeader::new(CHEMISTRY_HEADING)
+            .default_open(true)
+            .show_remembered(ui, "case_setup/chemistry", |ui| {
+                match &self.wizard.imported_chemistry {
+                    Some(c) => {
+                        ui.label(c.summary());
+                        let candidates: Vec<String> =
+                            c.fuel_candidates().iter().map(|s| s.to_string()).collect();
+                        let mut fuel = c.fuel.clone();
+                        egui::ComboBox::from_label("Fuel species")
+                            .selected_text(fuel.as_str())
+                            .show_ui(ui, |ui| {
+                                for name in &candidates {
+                                    crate::widgets::selectable::selectable_value(
+                                        ui,
+                                        &mut fuel,
+                                        name.clone(),
+                                        name,
+                                    );
+                                }
+                            });
+                        if fuel != c.fuel {
+                            let mut changed = c.clone();
+                            changed.fuel = fuel;
+                            self.set_chemistry(Some(changed), "fuel species changed");
+                        }
+                    }
+                    None => {
+                        ui.label(CHEMISTRY_BUILTIN_TEXT);
+                    }
+                }
+                ui.horizontal_wrapped(|ui| {
+                    if ui
+                        .button(CHEMISTRY_IMPORT_LABEL)
+                        .on_hover_text("Choose a reactions file and its thermo file")
+                        .clicked()
+                    {
+                        self.chemistry_request = Some(ChemistryRequest::OpenFoamFiles);
+                    }
+                    if ui
+                        .button(CHEMISTRY_CHEMKIN_LABEL)
+                        .on_hover_text("Convert a CHEMKIN mechanism with chemkinToFoam")
+                        .clicked()
+                    {
+                        self.chemistry_request = Some(ChemistryRequest::Chemkin);
+                    }
+                    if ui
+                        .button(CHEMISTRY_REFERENCE_LABEL)
+                        .on_hover_text("One-step methane tuned to a flame speed of 0.36 m/s")
+                        .clicked()
+                    {
+                        self.set_chemistry(
+                            Some(case_writer::chemistry_import::reference_flame()),
+                            "reference flame chemistry",
+                        );
+                    }
+                    let imported = self.wizard.imported_chemistry.is_some();
+                    if crate::widgets::skippable::add_enabled_skippable(
+                        ui,
+                        imported,
+                        egui::Button::new(CHEMISTRY_BUILTIN_LABEL),
+                    )
+                    .on_hover_text("Go back to the built-in one-step methane chemistry")
+                    .clicked()
+                    {
+                        self.set_chemistry(None, "built-in chemistry");
+                    }
+                });
+                match &self.chemistry_note {
+                    Some(Ok(note)) => {
+                        ui.label(note.as_str());
+                    }
+                    Some(Err(e)) => {
+                        ui.colored_label(ui.visuals().error_fg_color, e.as_str());
+                    }
+                    None => {}
+                }
+            });
+    }
+
+    /// ADV-34: makes `chemistry` (or the built-in one, for `None`) the case's chemistry, records
+    /// the change in the change history and sends a written case back to Solve.
+    pub fn set_chemistry(
+        &mut self,
+        chemistry: Option<case_writer::chemistry_import::ImportedChemistry>,
+        source: &str,
+    ) {
+        let describe = |c: &Option<case_writer::chemistry_import::ImportedChemistry>| {
+            c.as_ref()
+                .map_or_else(|| "built-in".to_string(), |c| c.summary())
+        };
+        let (old, new) = (
+            describe(&self.wizard.imported_chemistry),
+            describe(&chemistry),
+        );
+        if old == new && self.wizard.imported_chemistry == chemistry {
+            return;
+        }
+        if self.committed_values.is_none() {
+            self.rebaseline_history();
+        }
+        self.wizard.imported_chemistry = chemistry;
+        let mut entry = ChangeEntry::field_edit("Chemistry".to_string(), old, new.clone());
+        entry.justification = Some(format!("Chemistry: {source}"));
+        self.pending_history.push(entry);
+        if self.solved {
+            self.solved = false;
+            self.show_step_errors = false;
+        }
+        self.chemistry_note = Some(Ok(format!(
+            "Chemistry changed ({source}). Press Solve to write the case again."
+        )));
+    }
+
+    /// ADV-34: imports the OpenFOAM `reactions` and thermo files at the two paths, checking them
+    /// first; a failure leaves the case's chemistry as it was and says what to fix.
+    pub fn import_chemistry_from(&mut self, reactions: &Path, thermo: &Path) {
+        let read = |path: &Path| {
+            std::fs::read_to_string(path).map_err(|e| {
+                format!(
+                    "Could not read {} ({e}). Choose a file you can open.",
+                    file_name_of(path)
+                )
+            })
+        };
+        let result = read(reactions).and_then(|r| {
+            let t = read(thermo)?;
+            case_writer::chemistry_import::import_chemistry(&r, &t).map_err(|e| {
+                format!(
+                    "Could not import {} and {}: {e}",
+                    file_name_of(reactions),
+                    file_name_of(thermo)
+                )
+            })
+        });
+        self.apply_chemistry_import(result, &file_name_of(reactions));
+    }
+
+    /// ADV-34: the result of an import (OpenFOAM files or CHEMKIN) reaches the case, or its
+    /// error reaches the screen.
+    pub fn apply_chemistry_import(
+        &mut self,
+        result: Result<case_writer::chemistry_import::ImportedChemistry, String>,
+        source: &str,
+    ) {
+        match result {
+            Ok(chemistry) => {
+                self.set_chemistry(Some(chemistry), &format!("imported from {source}"))
+            }
+            Err(e) => self.chemistry_note = Some(Err(e)),
+        }
+    }
+
     /// INT-06: writes the setup to `path` as text, with a note saying what happened.
     pub fn export_setup_to(&mut self, path: &Path) {
         let name = file_name_of(path);
@@ -1417,11 +1597,15 @@ impl CaseSetupWizard {
         .filter(|(shown, ..)| *shown)
         .map(|(_, id, label)| (id, label.to_string()));
         // A reacting family's inflow mixture and starting gas temperature follow.
+        let fuel_label = format!(
+            "Fuel mass fraction ({}, 0 to 0.3)",
+            self.wizard
+                .imported_chemistry
+                .as_ref()
+                .map_or("methane", |c| c.fuel.as_str())
+        );
         let reacting = [
-            (
-                FieldId::FuelMassFraction,
-                "Fuel mass fraction (methane, 0 to 0.3)",
-            ),
+            (FieldId::FuelMassFraction, fuel_label.as_str()),
             (
                 FieldId::IgnitionTemperature,
                 "Ignition temperature (K, gas in the domain at the start)",
@@ -1496,6 +1680,9 @@ impl CaseSetupWizard {
             });
 
         self.render_flow_calculator(ui);
+        if self.wizard.family().is_reacting() {
+            self.render_chemistry(ui);
+        }
         egui::CollapsingHeader::new("Force monitoring")
             .default_open(true)
             .show_remembered(ui, "case_setup/force_monitoring", |ui| {
@@ -5313,5 +5500,72 @@ mod help_me_choose_tests {
         assert!(!help.accepted);
         help.accept(&mut choice);
         assert_eq!(choice.physics, PhysicsType::Hypersonic);
+    }
+}
+
+#[cfg(test)]
+mod chemistry_import_tests {
+    use super::*;
+    use case_writer::reacting_chemistry::{REACTIONS_BODY, THERMO_BODY};
+
+    fn write(name: &str, text: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("orion-adv34-ui-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(name);
+        std::fs::write(&path, text).unwrap();
+        path
+    }
+
+    /// ADV-34: importing the two files sets the chemistry, records it in the change history and
+    /// sends a solved case back to Solve.
+    #[test]
+    fn test_adv_34_import_sets_the_chemistry_and_records_the_change() {
+        let mut wizard = CaseSetupWizard {
+            solved: true,
+            ..Default::default()
+        };
+        let r = write("reactions", REACTIONS_BODY);
+        let t = write("thermo.compressibleGas", THERMO_BODY);
+        wizard.import_chemistry_from(&r, &t);
+        let c = wizard.wizard.imported_chemistry.as_ref().expect("imported");
+        assert_eq!(c.species.len(), 5);
+        assert!(!wizard.solved, "Solve writes the case again");
+        let entries = wizard.take_pending_history();
+        let entry = entries
+            .iter()
+            .find(|e| e.field.as_deref() == Some("Chemistry"))
+            .unwrap();
+        assert_eq!(entry.old_value.as_deref(), Some("built-in"));
+        assert!(entry.new_value.as_deref().unwrap().contains("5 species"));
+        assert!(matches!(wizard.chemistry_note, Some(Ok(_))));
+        // Back to the built-in chemistry.
+        wizard.set_chemistry(None, "built-in chemistry");
+        assert!(wizard.wizard.imported_chemistry.is_none());
+    }
+
+    /// ADV-34: a bad file keeps the chemistry as it was and says what to fix, next to the button.
+    #[test]
+    fn test_adv_34_a_bad_import_keeps_the_chemistry_and_names_the_fix() {
+        let mut wizard = CaseSetupWizard::default();
+        let r = write(
+            "bad-reactions",
+            "species ( O2 N2 XX );\nreactions { a { } }",
+        );
+        let t = write("bad-thermo", THERMO_BODY);
+        wizard.import_chemistry_from(&r, &t);
+        assert!(wizard.wizard.imported_chemistry.is_none());
+        let Some(Err(e)) = &wizard.chemistry_note else {
+            panic!("an error is shown");
+        };
+        assert!(
+            e.contains("bad-reactions") && e.contains("import again"),
+            "{e}"
+        );
+        let missing = std::path::Path::new("/no/such/reactions");
+        wizard.import_chemistry_from(missing, &t);
+        let Some(Err(e)) = &wizard.chemistry_note else {
+            panic!("an error is shown");
+        };
+        assert!(e.contains("Choose a file you can open"), "{e}");
     }
 }
