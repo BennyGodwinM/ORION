@@ -11194,6 +11194,74 @@ fn clipped_texts(output: &egui::FullOutput) -> Vec<(Clip, String)> {
     out
 }
 
+/// ADV-34: the Chemistry section of a reacting case at the 1024 x 768 minimum window, with an
+/// imported mechanism and a long error under the buttons: every part is on screen and no text
+/// is cut short or elided.
+#[test]
+fn test_adv_34_chemistry_section_is_shown_and_not_clipped_at_the_minimum_window() {
+    let dir = unique_dir("adv34-chemistry-ui");
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, "Chemistry UI");
+    let ctx = egui::Context::default();
+    ctx.style_mut(|s| s.debug.show_interactive_widgets = true);
+    app.active_tab = 2;
+    WINDOW_SIZE.with(|s| s.set(MIN_CLIENT));
+    app.case_setup.start(
+        SolverFamily::TransientReactingLaminar,
+        &[MeshPatch {
+            name: "domain".to_string(),
+            patch_type: Some("patch".to_string()),
+        }],
+    );
+    app.case_setup.step_index = 1;
+    // Built-in chemistry first.
+    frame(&ctx, &mut app, vec![]);
+    let output = frame(&ctx, &mut app, vec![]);
+    let words = text_list(&output);
+    for want in [
+        "Chemistry",
+        crate::screens::case_setup_wizard::CHEMISTRY_BUILTIN_TEXT,
+        crate::screens::case_setup_wizard::CHEMISTRY_IMPORT_LABEL,
+        crate::screens::case_setup_wizard::CHEMISTRY_CHEMKIN_LABEL,
+        crate::screens::case_setup_wizard::CHEMISTRY_REFERENCE_LABEL,
+        crate::screens::case_setup_wizard::CHEMISTRY_BUILTIN_LABEL,
+    ] {
+        assert!(
+            words.iter().any(|w| w == want),
+            "{want:?} not shown: {words:?}"
+        );
+    }
+    // An imported mechanism and a long error.
+    app.case_setup.set_chemistry(
+        Some(case_writer::chemistry_import::reference_flame()),
+        "test",
+    );
+    app.case_setup.chemistry_note = Some(Err(
+        "Could not import reactions-with-a-long-name.foam and thermo-with-a-long-name.foam: the \
+         species `XX` has no entry in the thermo file. Add its JANAF coefficients to the thermo \
+         file, or remove it from the reactions file, and import again."
+            .to_string(),
+    ));
+    frame(&ctx, &mut app, vec![]);
+    let output = frame(&ctx, &mut app, vec![]);
+    let words = text_list(&output);
+    for want in [
+        "Fuel species",
+        "Imported chemistry: 5 species, 1 reaction, fuel CH4",
+    ] {
+        assert!(
+            words.iter().any(|w| w == want),
+            "{want:?} not shown: {words:?}"
+        );
+    }
+    let clipped: Vec<_> = clipped_texts(&output)
+        .into_iter()
+        .filter(|(kind, _)| *kind != Clip::Vertical)
+        .collect();
+    assert!(clipped.is_empty(), "cut-off text: {clipped:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Issue #53 — Given every workflow screen with data on it, at the 1024 x 768 minimum window,
 /// Then no value or label is cut short at its field's or panel's edge, And (issue #53) no
 /// requirement ID is shown to the user.
