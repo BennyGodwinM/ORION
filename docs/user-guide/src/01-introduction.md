@@ -84,7 +84,7 @@ The "S-nn" numbers come from the product's screen inventory and are used in some
 1. **Start a project.** Click **New Project** on the Geometry tab (or press Ctrl+N), give it a name and a unit.
 2. **Choose OpenFOAM.** On the first start ORION looks for OpenFOAM in WSL2 and, if there is exactly one installation, chooses it. Otherwise open **File > Settings…** and pick one.
 3. **Import geometry.** Click **Import Geometry…** and choose a closed STL or STEP file. Fix open edges with **Repair** if the application reports loops.
-4. **Name the surface.** Select faces and use **Name selection as patch…**. Every surface you want to treat as a wall, or to refine, needs a patch name.
+4. **Name the surface.** Select faces and use **Name as patch…**. Every surface you want to treat as a wall, or to refine, needs a patch name.
 5. **Define the domain.** Accept the default domain (10 chords upstream, 20 downstream) or change it. Check that the **Material point** is in the air, not inside the body.
 6. **Mesh.** On the Mesh tab, click **Mesh**. Read the Mesh Check table. If a check fails, use **Apply and Re-mesh** or **Override…** with a justification.
 7. **Set up the case.** On Case Setup, choose a solver family, walk through the four steps and click **Solve**. This writes the case files.

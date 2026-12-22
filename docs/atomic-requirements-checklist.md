@@ -373,7 +373,7 @@ The specification and the reference cases give the limits. Where the specificati
 | RUN-05.1 | Processors made by a 4-core decomposition | equal to 4 | processors | Count directories | \[x\] |
 | RUN-05.2 | Default core count difference from physical cores minus one | equal to 0 | cores | Read the default | \[x\] |
 | RUN-05.3 | Reconstructed result difference from serial | within the solver tolerance (error ÷ tolerance at most 1.0) | ratio | Compare fields | \[x\] |
-| RUN-06.1 | Load imbalance difference from an independent calculation | less than 1 | percent | Independent script | \[ \] |
+| RUN-06.1 | Load imbalance difference from an independent calculation | less than 1 | percent | Independent script | \[x\] |
 | RUN-07.1 | Time to a restartable directory after a graceful stop | less than 10 | s | Timer | \[x\] |
 | RUN-07.2 | Time to end all solver processes after an immediate stop | less than 3 | s | Timer | \[x\] |
 | RUN-07.3 | Orphan processes after an immediate stop | equal to 0 | processes | List processes | \[x\] |
@@ -675,7 +675,7 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-13.1 | Library cases that fail to run and compare in one step | equal to 0 | cases | Run the library | \[ \] |
 | NUM-14.1 | Solvers and models with no limits section in help | equal to 0 | entries | Help text audit | \[x\] |
 | NUM-15.1 | Credibility record items missing or not marked | equal to 0 of 4 | items | Read a record | \[x\] |
-| NUM-16.1 | Momentum-balance drag difference from surface-integrated drag | within 3 | percent | Flat plate | \[ \] |
+| NUM-16.1 | Momentum-balance drag difference from surface-integrated drag | within 3 | percent | Flat plate | \[x\] |
 | NUM-17.1 | Injected negative values not found | equal to 0 | values | Inject one | \[ \] |
 | NUM-18.1 | Left-right force ratio difference from 1 | within 0.5 | percent | Symmetric cylinder | \[ \] |
 | NUM-19.1 | Library cases with a missing source, tolerance, or basis | equal to 0 | cases | Library script | \[x\] |

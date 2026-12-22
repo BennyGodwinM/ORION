@@ -205,7 +205,7 @@ Snapshots survive a restart and a forced stop. They are written with the same cr
 
 ## Rollback
 
-**[Rolling back]{.idx}** returns the case to the state it had after a chosen change. You click **Roll back to here** on that row.
+**[Rolling back]{.idx}** returns the case to the state it had after a chosen change. You click **Roll back here** on that row.
 
 ### What happens
 
@@ -230,7 +230,7 @@ A rollback is refused, and the case stays unchanged, when:
 - the target is already rolled back;
 - the target is the latest change, because there is nothing to roll back.
 
-The row then shows **Roll back to here** disabled, with `Cannot roll back to here: <reason>` under it (@tbl:s06-rollback-reasons).
+The row then shows **Roll back here** disabled, with `Cannot roll back to here: <reason>` under it (@tbl:s06-rollback-reasons).
 
 ### Undo rollback
 

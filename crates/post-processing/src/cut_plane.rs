@@ -236,7 +236,7 @@ pub fn plane_corners(plane: CutPlane, (min, max): ([f64; 3], [f64; 3])) -> Vec<[
     points
 }
 
-/// The centre of `plane` within the box — the keyboard pick target ("Pick at Plane Centre"):
+/// The centre of `plane` within the box — the keyboard pick target ("Pick plane centre"):
 /// the middle of the clipped polygon, or the box centre projected onto the plane when the
 /// plane misses the box.
 pub fn plane_centre(plane: CutPlane, (min, max): ([f64; 3], [f64; 3])) -> [f64; 3] {

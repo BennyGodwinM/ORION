@@ -152,7 +152,7 @@ A 96-sided polygon is a geometry approximation of the circle. The mesh will reso
 2. **Import Geometry…**, choose `cylinder.stl`. The tree should read 384 triangles and a watertight check of 0 open-edge loops.
 3. In the 2D top-down preview drag a box around the outline, right-click, **Name as patch…**, "Patch name" `cylinder`, **Create**. The tree reads "Patch cylinder — 384 faces".
 
-Splitting the end caps into their own patches would give force contributions of the sides and ends separately in the Force Breakdown table. Select the cap faces from the face list (Ctrl-click adds a face), click **Name selection as patch…** and name them, then name the rest of the surface as another patch.
+Splitting the end caps into their own patches would give force contributions of the sides and ends separately in the Force Breakdown table. Select the cap faces from the face list (Ctrl-click adds a face), click **Name as patch…** and name them, then name the rest of the surface as another patch.
 
 ### 2.3 Domain
 
@@ -373,7 +373,7 @@ Step 3 (Numerics) at defaults and Step 4 (Review) as usual. The written `endTime
 
 Judge the run on the force history, not on the word "Converged". A steady RANS solution of an unsteady flow often either converges to a symmetric attached recirculation (which has no shedding), or fails to converge and the force coefficients oscillate with an amplitude that does not decay. In the second case the oscillation is a numerical echo of the physical shedding, and neither its period nor its amplitude is a prediction. Typical behaviour; not recorded for this case.
 
-In Post-Processing open the **Field** selector, choose **y+**, add a cut plane, and read values at a few points with **Pick at Plane Centre**. Expect lower values on the front face and in the lee than the planning figure of 22, because the planning figure assumes a flat plate.
+In Post-Processing open the **Field** selector, choose **y+**, add a cut plane, and read values at a few points with **Pick plane centre**. Expect lower values on the front face and in the lee than the planning figure of 22, because the planning figure assumes a flat plate.
 
 ## 6. What if it goes wrong
 

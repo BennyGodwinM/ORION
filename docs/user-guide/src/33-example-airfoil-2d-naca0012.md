@@ -299,7 +299,7 @@ Because the wing is never rotated, the chord ORION measures (the X extent of the
 
 ### 2.3 Name the wing patch
 
-1. In the 2D top-down preview, drag a box around the whole wing outline (or select the faces in the face list and click **Name selection as patch…**).
+1. In the 2D top-down preview, drag a box around the whole wing outline (or select the faces in the face list and click **Name as patch…**).
 2. Right-click the selection and choose **Name as patch…**. In the "Name as patch" dialog type `wing` in "Patch name" and click **Create**.
 
 The tree now reads "Patch wing — 480 faces". The patch is the whole wing surface and is the only wall. In Case Setup it will have the Wall role. Splitting the tip cap or the root cap into their own patches would give you a force breakdown per patch; select those faces separately from the face list and name them the same way.
@@ -653,7 +653,7 @@ If you have the coefficient history, the last row of `coefficient.dat` (v2406) o
 
 ### 6.4 Check $y^+$
 
-In Post-Processing open **Colour by**, then the **Field** selector, and choose **y+** (this field needs a valid kinematic viscosity). Click **Add Cut Plane** on the mid-span plane and use **Pick at Plane Centre** or click in the viewport to read the field value on the wing surface at a few chordwise positions. The planning value was 96 at level 6 and 192 at level 5; expect real values to scatter around the plan, lower near the leading edge and higher over the suction peak. If most of the wing is below 30 or above 300, change the surface level and re-mesh.
+In Post-Processing open **Colour by**, then the **Field** selector, and choose **y+** (this field needs a valid kinematic viscosity). Click **Add Cut Plane** on the mid-span plane and use **Pick plane centre** or click in the viewport to read the field value on the wing surface at a few chordwise positions. The planning value was 96 at level 6 and 192 at level 5; expect real values to scatter around the plan, lower near the leading edge and higher over the suction peak. If most of the wing is below 30 or above 300, change the surface level and re-mesh.
 
 ## 7. The polar
 

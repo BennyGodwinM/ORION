@@ -151,7 +151,7 @@ If you see `Could not import this file: unsupported format. Choose an STL or STE
 The mesher refines and treats as a wall only a surface that has a patch name. Give the whole box one name.
 
 1. In the 3D view, drag a rectangle that completely encloses the box (the line under the view says `Drag a rectangle to box-select faces (top view); right-click to name them.`). The text below the view reads `12 face(s) selected`.
-2. Click **Name selection as patch…**.
+2. Click **Name as patch…**.
 3. In the **Name as patch** dialog, type `wing` in **Patch name** and click **Create**.
 
 **Expected result.** The **Patch types** section lists `wing — 12 face(s)` with the type **Wall**, and the Model Tree shows `Patch 'wing' (12 faces)`. Leave the type at **Wall**: Case Setup starts from it.
@@ -249,7 +249,7 @@ You can click **Stop** at any time. The run then reads `Status: Stopped (resumab
 
 1. On **Post-Processing**, read the line `Run 1 · Converged at iteration N`.
 2. Click **Add Cut Plane**. A coloured field appears. Use **Colour by** to change the field.
-3. Click in the viewport to read a value at that point. **Pick at Plane Centre** reads the value at the middle of the plane.
+3. Click in the viewport to read a value at that point. **Pick plane centre** reads the value at the middle of the plane.
 4. Open **Force Breakdown** to see the pressure, viscous and total force on `wing`.
 5. Click **Export Report…**, choose a folder, keep the file type **PDF report** or pick **Text report**, and open the file it writes.
 
