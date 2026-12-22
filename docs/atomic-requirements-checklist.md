@@ -574,7 +574,7 @@ In this section, a check marked with the word "published" uses the reference val
 
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
-| ADV-01.1 | Real-gas stand-off distance difference from the perfect-gas result, in the published direction | equal to the published sign (sign match, 1 of 1) | direction | Mach 10 blunt body | \[ \] |
+| ADV-01.1 | Real-gas stand-off distance difference from the perfect-gas result, in the published direction | equal to the published sign (sign match, 1 of 1) | direction | Mach 10 blunt body | \[x\] |
 | ADV-02.1 | Nonequilibrium warnings at Mach 12 and 30 km | equal to 1 | warnings | Run the case | \[ \] |
 | ADV-02.2 | Nonequilibrium warnings at Mach 2 | equal to 0 | warnings | Run the case | \[ \] |
 | ADV-03.1 | Air viscosity error at 300 K | less than 0.5 | percent | Published values | \[ \] |

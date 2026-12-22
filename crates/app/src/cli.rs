@@ -863,6 +863,34 @@ pub enum Command {
         #[arg(long)]
         cell: Option<f64>,
     },
+    /// ADV-01: write a Mach 10 blunt body (a half cylinder in a hypersonic stream, inviscid
+    /// rhoCentralFoam) into CASE, in a perfect gas or in air with a specific heat that rises with
+    /// temperature. Run `blockMesh`, `rhoCentralFoam` and `postProcess -func writeCellCentres
+    /// -latestTime` there, then the same command with `--report` reads the shock stand-off distance
+    /// on the stagnation line and prints it against Billig's perfect-gas correlation. Exit 0 on
+    /// success, 1 when an input is invalid or the run is missing (stderr names the fix).
+    BluntBody {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the stand-off instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// The gas: `perfect` (gamma 1.4, default) or `variable-cp` (JANAF air, no dissociation).
+        #[arg(long, default_value = "perfect")]
+        gas: String,
+        /// The flux: `kurganov` (default) or `tadmor`.
+        #[arg(long, default_value = "kurganov")]
+        flux: String,
+        /// Freestream Mach number (default 10).
+        #[arg(long)]
+        mach: Option<f64>,
+        /// Cells round the body (default 120).
+        #[arg(long)]
+        round_cells: Option<u32>,
+        /// Cells outward from the body (default 80).
+        #[arg(long)]
+        outward_cells: Option<u32>,
+    },
     /// ADV-11: write a converging-diverging nozzle (planar half-nozzle, inviscid rhoCentralFoam,
     /// total-pressure inlet, supersonic exit) into CASE from the nozzle pressure ratio and the
     /// ambient conditions. Run `blockMesh` and `rhoCentralFoam` there, then the same command with
@@ -2603,6 +2631,67 @@ pub fn wedge_shock(
                 "wedge-shock: U {:.1} m/s, end time {:.4e} s, theory: shock angle {beta:.2} degrees, pressure ratio {ratio:.3}",
                 spec.speed_m_s(),
                 spec.end_time_s()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-01: `orion blunt-body` — see `Command::BluntBody`.
+pub fn blunt_body(
+    case: &std::path::Path,
+    spec: &meshing::blunt_body::BluntSpec,
+    report: bool,
+) -> i32 {
+    use meshing::blunt_body::{billig_cylinder_standoff, case_report, write_blunt_body};
+    if report {
+        let Some(time) = latest_time_folder(case) else {
+            eprintln!(
+                "Error: the case has no solved time folder. Run blockMesh and rhoCentralFoam in it first."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        };
+        return match case_report(case, &time, spec) {
+            Ok(r) => {
+                let billig = billig_cylinder_standoff(spec.mach);
+                println!(
+                    "blunt-body: stand-off {:.4} radii (Billig perfect gas {billig:.4}, {:+.1} percent), density ratio across the shock {:.2}",
+                    r.standoff_radii,
+                    (r.standoff_radii / billig - 1.0) * 100.0,
+                    r.density_ratio
+                );
+                println!(
+                    "blunt-body: carbuncles {} (flux {})",
+                    r.carbuncles,
+                    spec.flux.keyword()
+                );
+                if r.carbuncles > 0 {
+                    eprintln!(
+                        "Warning: {}",
+                        meshing::blunt_body::carbuncle_advice(spec.flux)
+                    );
+                }
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_blunt_body(case, spec) {
+        Ok(()) => {
+            println!(
+                "blunt-body: U {:.1} m/s, end time {:.4e} s, Billig perfect-gas stand-off {:.4} radii",
+                spec.speed_m_s(),
+                spec.end_time_s(),
+                billig_cylinder_standoff(spec.mach)
             );
             EXIT_SUCCESS
         }
@@ -5402,6 +5491,33 @@ mod tests {
             ..spec
         };
         assert_eq!(wedge_shock(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-01: `orion blunt-body` writes the case in both gases, and reports a missing run and an
+    /// invalid Mach number as 1.
+    #[test]
+    fn test_adv_01_blunt_body_command() {
+        use meshing::blunt_body::{BluntGas, BluntSpec};
+        let dir = std::env::temp_dir().join(format!("orion-blunt-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = BluntSpec::default();
+        assert_eq!(blunt_body(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("system/blockMeshDict").exists());
+        assert_eq!(blunt_body(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let real = BluntSpec {
+            gas: BluntGas::VariableCp,
+            ..BluntSpec::default()
+        };
+        assert_eq!(blunt_body(&dir, &real, false), EXIT_SUCCESS);
+        let thermo =
+            std::fs::read_to_string(dir.join("constant/thermophysicalProperties")).unwrap();
+        assert!(thermo.contains("janaf"));
+        let bad = BluntSpec {
+            mach: 2.0,
+            ..BluntSpec::default()
+        };
+        assert_eq!(blunt_body(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
         std::fs::remove_dir_all(&dir).ok();
     }
 

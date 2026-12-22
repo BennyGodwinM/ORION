@@ -514,6 +514,48 @@ fn main() {
             }
             std::process::exit(cli::wedge_shock(&case, &spec, report));
         }
+        Some(Command::BluntBody {
+            case,
+            report,
+            gas,
+            flux,
+            mach,
+            round_cells,
+            outward_cells,
+        }) => {
+            logging::init();
+            let gas = match gas.as_str() {
+                "perfect" => meshing::blunt_body::BluntGas::Perfect,
+                "variable-cp" => meshing::blunt_body::BluntGas::VariableCp,
+                other => {
+                    eprintln!("Error: unknown gas '{other}'. Use perfect or variable-cp.");
+                    std::process::exit(2);
+                }
+            };
+            let flux = match flux.as_str() {
+                "kurganov" => meshing::blunt_body::FluxScheme::Kurganov,
+                "tadmor" => meshing::blunt_body::FluxScheme::Tadmor,
+                other => {
+                    eprintln!("Error: unknown flux '{other}'. Use kurganov or tadmor.");
+                    std::process::exit(2);
+                }
+            };
+            let mut spec = meshing::blunt_body::BluntSpec {
+                gas,
+                flux,
+                ..meshing::blunt_body::BluntSpec::default()
+            };
+            if let Some(v) = mach {
+                spec.mach = v;
+            }
+            if let Some(v) = round_cells {
+                spec.tangential_cells = v;
+            }
+            if let Some(v) = outward_cells {
+                spec.radial_cells = v;
+            }
+            std::process::exit(cli::blunt_body(&case, &spec, report));
+        }
         Some(Command::NozzleCase {
             case,
             report,
