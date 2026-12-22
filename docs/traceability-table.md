@@ -492,7 +492,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-05 | P1  | 8a  | S    | Sample plugin                         | Passing     |
 | INT-06 | P0  | 8a  | G    | Two setups differing in one value     | Passing     |
 | INT-07 | P1  | 8a  | S    | One-dimension CAD change              | Passing     |
-| INT-08 | P1  | 8a  | U    | Named dimension changed by 10 percent | Not started |
+| INT-08 | P1  | 8a  | U    | Named dimension changed by 10 percent | Passing     |
 | INT-09 | P1  | 8a  | I    | Mesh round trip through each format   | In progress |
 | INT-10 | P1  | 8a  | S    | Exported CGNS and VTK in ParaView     | In progress |
 | INT-11 | P2  | 8b  | V    | Reference compressible case in SU2    | Not started |
