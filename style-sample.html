@@ -309,9 +309,9 @@
 <p>Link to another chapter with a relative Markdown link, <code>[the preface](00-preface.md)</code>, or to a heading in it with <code>[text](00-preface.md#sec:conventions)</code>. Both work in the web edition and the PDF. Link to an external page with a normal URL; it is marked as external in the web edition.</p>
 <h2 data-number="41.5" id="sec:style-tables"><span class="header-section-number">41.5</span> Tables<a aria-label="Link to this section" class="headerlink" href="#sec:style-tables">#</a></h2>
 <p>Tables use pipe syntax, with the caption on the line after and an identifier in braces.</p>
-<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Markdown</span></div><div class="sourceCode" id="cb4"><pre class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb4-1"><a aria-hidden="true" href="#cb4-1" tabindex="-1"></a>| Kind      | Colour | Use                    |</span>
-<span id="cb4-2"><a aria-hidden="true" href="#cb4-2" tabindex="-1"></a>|:----------|:-------|:-----------------------|</span>
-<span id="cb4-3"><a aria-hidden="true" href="#cb4-3" tabindex="-1"></a>| Note      | blue   | Neutral information    |</span>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Markdown</span></div><div class="sourceCode" id="cb4"><pre class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb4-1"><a aria-hidden="true" href="#cb4-1" tabindex="-1"></a><span class="pp">|</span> Kind      <span class="pp">|</span> Colour <span class="pp">|</span> Use                    <span class="pp">|</span></span>
+<span id="cb4-2"><a aria-hidden="true" href="#cb4-2" tabindex="-1"></a><span class="pp">|:----------|:-------|:-----------------------|</span></span>
+<span id="cb4-3"><a aria-hidden="true" href="#cb4-3" tabindex="-1"></a><span class="pp">|</span> Note      <span class="pp">|</span> blue   <span class="pp">|</span> Neutral information    <span class="pp">|</span></span>
 <span id="cb4-4"><a aria-hidden="true" href="#cb4-4" tabindex="-1"></a></span>
 <span id="cb4-5"><a aria-hidden="true" href="#cb4-5" tabindex="-1"></a>Table: Callout kinds and the colour each is drawn with. {#tbl:style-callouts}</span></code></pre></div></div>
 <div class="table-wrap"><table data-num="41.1" id="tbl:style-callouts">
@@ -361,7 +361,7 @@
 </div>
 <p>For several aligned lines use the <code>aligned</code> environment, which the build passes to both the web renderer and LaTeX unchanged. The incompressible momentum and continuity equations are:</p>
 <div class="equation" data-num="41.2" id="eq:style-ns">
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right"><mfrac><mrow><mi>∂</mi><mi class="v">𝐮</mi></mrow><mrow><mi>∂</mi><mi class="v">t</mi></mrow></mfrac><mo>+</mo><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">𝐮</mi><mo>⋅</mo><mi>∇</mi><mo form="postfix" stretchy="true">)</mo></mrow><mi class="v">𝐮</mi></mtd><mtd columnalign="left" style="text-align: left"><mo>=</mo><mo>−</mo><mfrac><mn>1</mn><mi class="v">ρ</mi></mfrac><mi>∇</mi><mi class="v">p</mi><mo>+</mo><mi class="v">ν</mi><msup><mi>∇</mi><mn>2</mn></msup><mi class="v">𝐮</mi><mo>+</mo><mi class="v">𝐟</mi><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right"><mi>∇</mi><mo>⋅</mo><mi class="v">𝐮</mi></mtd><mtd columnalign="left" style="text-align: left"><mo>=</mo><mn>0</mn><mi>.</mi></mtd></mtr></mtable><annotation encoding="application/x-tex">
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtable><mtr><mtd columnalign="right" style="text-align: right"><mfrac><mrow><mi>∂</mi><mi class="v">𝐮</mi></mrow><mrow><mi>∂</mi><mi class="v">t</mi></mrow></mfrac><mo>+</mo><mrow><mo form="prefix" stretchy="true">(</mo><mi class="v">𝐮</mi><mo>⋅</mo><mi>∇</mi><mo form="postfix" stretchy="true">)</mo></mrow><mi class="v">𝐮</mi></mtd><mtd columnalign="left" style="text-align: left"><mo>=</mo><mi>−</mi><mfrac><mn>1</mn><mi class="v">ρ</mi></mfrac><mi>∇</mi><mi class="v">p</mi><mo>+</mo><mi class="v">ν</mi><msup><mi>∇</mi><mn>2</mn></msup><mi class="v">𝐮</mi><mo>+</mo><mi class="v">𝐟</mi><mo>,</mo></mtd></mtr><mtr><mtd columnalign="right" style="text-align: right"><mi>∇</mi><mo>⋅</mo><mi class="v">𝐮</mi></mtd><mtd columnalign="left" style="text-align: left"><mo>=</mo><mn>0</mn><mi>.</mi></mtd></mtr></mtable><annotation encoding="application/x-tex">
 \begin{aligned}
 \frac{\partial \mathbf{u}}{\partial t} + (\mathbf{u}\cdot\nabla)\mathbf{u}
   &amp;= -\frac{1}{\rho}\nabla p + \nu \nabla^2 \mathbf{u} + \mathbf{f}, \\
@@ -411,12 +411,12 @@ The imbalance left in an equation after the solver’s latest iteration.
 </ol>
 <h2 data-number="41.11" id="sec:style-build"><span class="header-section-number">41.11</span> Building and checking<a aria-label="Link to this section" class="headerlink" href="#sec:style-build">#</a></h2>
 <p>The build command takes one or more of <code>--html</code>, <code>--latex</code>, <code>--pdf</code> or <code>--all</code>. It exits non-zero and names the file when it finds a missing image, an unresolved cross-reference, a chapter listed in <code>guide.yaml</code> but absent, a broken internal link, a figure without a caption or a citation key that is not in the bibliography. Run it before you push; the same checks run in the repository’s CI.</p>
-<aside class="footnotes footnotes-end-of-document" id="footnotes" role="doc-endnotes">
+<section aria-label="Footnotes" class="footnotes footnotes-end-of-document" id="footnotes" role="doc-endnotes">
 <hr/>
 <ol>
 <li id="fn1"><p>Footnotes appear at the foot of the page in the PDF and at the end of the chapter in the web edition.<a class="footnote-back" href="#fnref1" role="doc-backlink">↩︎</a></p></li>
 </ol>
-</aside>
+</section>
 
   </div>
 
@@ -445,7 +445,7 @@ The imbalance left in an equation after the solver’s latest iteration.
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
   </div>
 </footer>
 

@@ -482,8 +482,8 @@
 </tbody>
 </table></div>
 <p>The run counts as converged when, over the last <code>Window</code> samples,</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mo>max</mo><mo>−</mo><mo>min</mo></mrow><mrow><mo>max</mo><mrow><mo form="prefix" stretchy="true">(</mo><mrow><mo form="prefix" stretchy="true">|</mo><mtext mathvariant="normal">mean</mtext><mo form="postfix" stretchy="true">|</mo></mrow><mo>,</mo><mspace width="0.278em"></mspace><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><mo form="postfix" stretchy="true">)</mo></mrow></mrow></mfrac><mo>×</mo><mn>100</mn><mo>&lt;</mo><mtext mathvariant="normal">Tolerance</mtext><mi>.</mi></mrow><annotation encoding="application/x-tex">\frac{\max - \min}{\max(|\text{mean}|,\; 10^{-6})} \times 100 &lt; \text{Tolerance}.</annotation></semantics></math></p>
-<p>The floor of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><annotation encoding="application/x-tex">10^{-6}</annotation></semantics></math> on the denominator lets a quantity that oscillates around zero (typical for Cm) be judged on its absolute spread. When the rule fires, ORION asks the solver to write once more (<code>stopAt writeNow</code>), waits up to 120 seconds for it to finish, then marks the run <code>Converged — &lt;quantity&gt;</code>. If the final write cannot be requested or times out, the solver is stopped instead, a note says so (for example <code>The solver did not finish its final write within 120 s, so it was stopped; it resumes from its last written time directory.</code>), and the run still ends as converged.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mo>max</mo><mo>−</mo><mo>min</mo></mrow><mrow><mo>max</mo><mrow><mo form="prefix" stretchy="true">(</mo><mrow><mo form="prefix" stretchy="true">|</mo><mtext mathvariant="normal">mean</mtext><mo form="postfix" stretchy="true">|</mo></mrow><mo>,</mo><mspace width="0.278em"></mspace><msup><mn>10</mn><mrow><mi>−</mi><mn>6</mn></mrow></msup><mo form="postfix" stretchy="true">)</mo></mrow></mrow></mfrac><mo>×</mo><mn>100</mn><mo>&lt;</mo><mtext mathvariant="normal">Tolerance</mtext><mi>.</mi></mrow><annotation encoding="application/x-tex">\frac{\max - \min}{\max(|\text{mean}|,\; 10^{-6})} \times 100 &lt; \text{Tolerance}.</annotation></semantics></math></p>
+<p>The floor of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>6</mn></mrow></msup><annotation encoding="application/x-tex">10^{-6}</annotation></semantics></math> on the denominator lets a quantity that oscillates around zero (typical for Cm) be judged on its absolute spread. When the rule fires, ORION asks the solver to write once more (<code>stopAt writeNow</code>), waits up to 120 seconds for it to finish, then marks the run <code>Converged — &lt;quantity&gt;</code>. If the final write cannot be requested or times out, the solver is stopped instead, a note says so (for example <code>The solver did not finish its final write within 120 s, so it was stopped; it resumes from its last written time directory.</code>), and the run still ends as converged.</p>
 <div class="table-wrap"><table data-num="16.6" id="tbl:23-6-convergence-two-rules">
 <caption><span class="caption-label">TBL 16.6</span> Convergence: two rules.</caption>
 
@@ -767,7 +767,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>a39f1aae2</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
   </div>
 </footer>
 
