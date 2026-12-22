@@ -369,7 +369,7 @@
 <ul>
 <li><strong>Check mesh only</strong> runs the mesh checks on the existing mesh without meshing again.</li>
 <li>If ORION is closed while meshing runs, the next time the screen opens it shows <code>Meshing was interrupted</code> with the stage it had reached. <strong>Re-run same dictionaries</strong> runs meshing again with the dictionaries the cut-off run used; <strong>Dismiss</strong> hides the notice and changes no file.</li>
-<li><strong>Import mesh…</strong> opens a file dialog titled <code>Import a Gmsh or Fluent mesh</code> (filter <code>.msh</code>). The file’s first bytes tell Gmsh and Fluent apart. ORION converts it with <code>gmshToFoam</code> or <code>fluentMeshToFoam</code> and then runs <code>checkMesh -allGeometry</code> alone (no <code>blockMesh</code> or <code>snappyHexMesh</code>). The result goes through the same Mesh Check table and quality gate as any mesh.</li>
+<li><strong>Import mesh…</strong> opens a file dialog titled <code>Import a Gmsh or Fluent mesh</code> (filter <code>.msh</code>). The file’s first bytes tell Gmsh and Fluent apart. ORION converts it with <code>gmshToFoam</code> or <code>fluentMeshToFoam</code> and then runs <code>checkMesh -allGeometry</code> alone (no <code>blockMesh</code> or <code>snappyHexMesh</code>). The result goes through the same Mesh Check table and quality gate as any mesh. The converters write every patch as a plain <code>patch</code>, so ORION then sets the type from the patch name: <code>symmetry</code>, <code>symmetryPlane</code>, <code>empty</code> and <code>wedge</code> keep their own type, and <code>wall</code>, <code>walls</code>, <code>wall_*</code> and <code>*_wall</code> become walls. Name the patches in Gmsh accordingly (the finite-wing example uses <code>wing_wall</code> and <code>symmetry</code>).</li>
 </ul>
 <h3 data-number="14.5.2" id="s02-mesh-cancelling"><span class="header-section-number">14.5.2</span> Cancelling<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-cancelling">#</a></h3>
 <p>After ten seconds a <strong>Cancel</strong> button appears. Clicking it asks the mesher to stop; the screen shows <code>Stopping the mesher…</code> with a spinner and a <strong>Kill now</strong> button that ends the mesher and everything it started at once. A cancelled run returns to the Empty state and records no mesh.</p>
@@ -1026,7 +1026,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>4b30945ec</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>c39597832</code></p>
   </div>
 </footer>
 
