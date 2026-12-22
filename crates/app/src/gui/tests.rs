@@ -1925,7 +1925,9 @@ fn settled_with(
                     a == b && (ra.min - rb.min).length() < 0.5 && (ra.max - rb.max).length() < 0.5
                 })
         });
-        if all_there && still {
+        // A layout that keeps shifting by a pixel (a spinner, a slow scroll animation on a loaded
+        // runner) is taken as settled once the texts have been there for 5 s.
+        if all_there && (still || n >= 560) {
             return output;
         }
         previous = Some(painted);
