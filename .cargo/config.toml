@@ -1,6 +1,10 @@
+# OpenCASCADE's CMake files (built by the step-import crate) declare an old minimum CMake
+# version, which CMake 4 refuses. This lets them configure; it changes nothing else.
+#
 # The derived command-line parser (`Cli::command()`) builds every subcommand in
 # one function, and in a debug build that frame is about 2 MB. Test threads get
 # 2 MB by default, so a test that parses the command line overflowed the stack
 # once the parser reached its current size. 16 MB gives the tests room to grow.
 [env]
+CMAKE_POLICY_VERSION_MINIMUM = "3.5"
 RUST_MIN_STACK = "16777216"

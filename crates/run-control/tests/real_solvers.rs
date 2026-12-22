@@ -1129,3 +1129,428 @@ fn test_rel_15_real_stopped_and_resumed_run_matches_an_uninterrupted_run_on_both
         let _ = std::fs::remove_dir_all(&reference_dir);
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// REL-11 and REL-17 on the real solver: a run that outlives the app, reconnects with its whole
+// residual history, and the three ways the app can be closed during a solve.
+// ---------------------------------------------------------------------------------------------
+
+/// The installations to check. `ORION_REAL_ONLY=2406` (or `11`) limits a run to one version, for
+/// a machine that has only that version installed.
+fn real_installations() -> Vec<(OpenFoamInstallation, &'static str)> {
+    let only = std::env::var("ORION_REAL_ONLY").unwrap_or_default();
+    [
+        (
+            OpenFoamInstallation::new(
+                "Ubuntu",
+                "/usr/lib/openfoam/openfoam2406",
+                OpenFoamVersion::V2406,
+            ),
+            "/usr/lib/openfoam/openfoam2406/tutorials/incompressible/simpleFoam/pitzDaily",
+        ),
+        (
+            OpenFoamInstallation::new("Ubuntu", "/opt/openfoam11", OpenFoamVersion::V11),
+            "/opt/openfoam11/tutorials/incompressibleFluid/pitzDailySteady",
+        ),
+    ]
+    .into_iter()
+    .filter(|(i, _)| only.is_empty() || i.version.label().contains(&only))
+    .collect()
+}
+
+/// A meshed steady pitzDaily with no `residualControl` and no function objects, ending at
+/// `end_time` and writing every `write_interval` iterations.
+fn closing_case(
+    installation: &OpenFoamInstallation,
+    tutorial: &str,
+    name: &str,
+    end_time: u32,
+    write_interval: u32,
+) -> (PathBuf, PathBuf) {
+    let dir = case_dir(name);
+    prepare(installation, tutorial, &dir);
+    let case = dir.join("case");
+    remove_residual_control(&case);
+    remove_functions(&case);
+    set_end_and_write(&case, end_time, write_interval);
+    (dir, case)
+}
+
+fn set_end_and_write(case: &std::path::Path, end_time: u32, write_interval: u32) {
+    let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+    let control =
+        run_control::sweep::set_top_level_entry(&control, "endTime", &end_time.to_string())
+            .and_then(|c| {
+                run_control::sweep::set_top_level_entry(
+                    &c,
+                    "writeInterval",
+                    &write_interval.to_string(),
+                )
+            })
+            .expect("endTime and writeInterval set");
+    std::fs::write(case.join("system/controlDict"), control).unwrap();
+}
+
+/// The solver's log file in the case (`log.<solver>`, where a detached run writes it).
+fn solver_log(case: &std::path::Path) -> String {
+    let log = std::fs::read_dir(case)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("log.") && !n.ends_with(".bak"))
+        })
+        .expect("a detached run writes log.<solver> in the case");
+    std::fs::read_to_string(log).unwrap_or_default()
+}
+
+/// The iteration numbers in the solver log's `Time = N` lines.
+fn logged_iterations(log: &str) -> Vec<u32> {
+    log.lines()
+        .filter_map(|l| l.strip_prefix("Time = "))
+        .filter_map(|t| t.trim().trim_end_matches('s').parse().ok())
+        .collect()
+}
+
+/// Simulates the app dying while its solver runs: the app side of the connection (the wrapper
+/// that streams the log and waits for the exit code, `wsl.exe` on Windows) is killed at once,
+/// with no chance to clean up. The solver, in its own session, is not touched.
+fn kill_the_app_side(case_arg: &str) {
+    for pattern in [
+        format!("__sf_log.*{case_arg}"),
+        format!("tail .*{case_arg}"),
+    ] {
+        let _ = std::process::Command::new("pkill")
+            .args(["-KILL", "-f", "--", &pattern])
+            .status();
+    }
+}
+
+/// Whether a process named `program` is running with `case_arg` in its command line or as its
+/// working folder's case.
+fn solver_alive(case_arg: &str, program: &str) -> bool {
+    std::process::Command::new("pgrep")
+        .args(["-f", "--", &format!("^{program}.*{case_arg}|^{program}$")])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
+
+/// REL-11 on the real solver: a run started detached keeps solving after the app side of the
+/// connection is killed, `RunSession::reattach` shows live residuals again in under 5 seconds,
+/// and the rebuilt residual history has exactly the iterations the solver logged (no gap).
+#[test]
+#[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
+fn test_rel_11_real_solver_survives_the_app_and_reattach_has_no_gap() {
+    for (installation, tutorial) in real_installations() {
+        let label = installation.version.label();
+        let (_dir, case) =
+            closing_case(&installation, tutorial, &format!("rel11-{label}"), 700, 100);
+        let case_arg = wsl2_bridge::windows_to_wsl_path(&case).unwrap();
+
+        let mut session = RunSession::start_with(
+            &installation,
+            &case,
+            Box::new(Wsl2Bridge::for_installation(&installation)),
+            1,
+            true,
+        )
+        .expect("the detached run starts");
+        poll_until_samples(&mut session, label, 40);
+        let process = session
+            .solver_process()
+            .expect("a detached run reports its process");
+        let before = logged_iterations(&solver_log(&case)).len();
+
+        // The app stops: nothing of it is left to clean up.
+        drop(session);
+        kill_the_app_side(&case_arg);
+        std::thread::sleep(Duration::from_secs(2));
+        let after = logged_iterations(&solver_log(&case)).len();
+        assert!(
+            after > before || solver_log(&case).contains("\nEnd\n"),
+            "{label}: the solver did not carry on after the app stopped ({before} then {after})"
+        );
+
+        // The next start of the app connects again.
+        let asked = Instant::now();
+        let mut session = RunSession::reattach(
+            &installation,
+            &case,
+            Box::new(Wsl2Bridge::for_installation(&installation)),
+            1,
+            &process,
+        )
+        .expect("reconnects to the solver");
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while session.samples().is_empty() {
+            let _ = session.poll();
+            assert!(
+                Instant::now() < deadline,
+                "{label}: no residuals after reattach"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let reconnect_secs = asked.elapsed().as_secs_f64();
+        eprintln!("REL-11 {label}: live residuals again after {reconnect_secs:.2} s");
+        assert!(reconnect_secs < 5.0, "{label}: took {reconnect_secs} s");
+
+        poll_until_done(&mut session, label, Duration::from_secs(300));
+        assert!(
+            matches!(session.status, RunStatus::Finished | RunStatus::Converged),
+            "{label}: {:?}",
+            session.status
+        );
+        let logged = logged_iterations(&solver_log(&case));
+        let missing = logged.len().saturating_sub(session.samples().len());
+        eprintln!(
+            "REL-11 {label}: {} iterations in the solver log, {} residual points, {missing} missing",
+            logged.len(),
+            session.samples().len()
+        );
+        assert!(logged.len() >= 700, "{label}: ran to endTime");
+        assert_eq!(missing, 0, "{label}: the history has a gap");
+    }
+}
+
+/// What a close choice left behind and whether the case then restarts and runs on.
+fn assert_restartable(
+    installation: &OpenFoamInstallation,
+    case: &std::path::Path,
+    label: &str,
+    what: &str,
+) -> u32 {
+    let latest: u32 = time_dirs(case)
+        .last()
+        .expect("a time was written")
+        .parse()
+        .unwrap();
+    assert!(latest > 0, "{label} {what}: no time beyond 0 written");
+    // OpenFOAM writes a time only on a multiple of writeInterval, so end on one.
+    let end = latest.next_multiple_of(10) + 10;
+    set_end_and_write(case, end, 10);
+    // The Resume click: restart from the latest written time.
+    run_control::restart::apply_restart(case, &run_control::restart::RestartPoint::Latest, false)
+        .unwrap_or_else(|e| panic!("{label} {what}: {e}"));
+    let mut resumed = RunSession::start(
+        installation,
+        case,
+        Box::new(Wsl2Bridge::for_installation(installation)),
+        1,
+    )
+    .unwrap_or_else(|e| panic!("{label} {what}: the case does not restart: {e:?}"));
+    poll_until_done(&mut resumed, label, Duration::from_secs(300));
+    assert!(
+        matches!(resumed.status, RunStatus::Finished | RunStatus::Converged),
+        "{label} {what}: {:?}\n{}",
+        resumed.status,
+        resumed.log_text()
+    );
+    assert_eq!(
+        time_dirs(case).last().map(String::as_str),
+        Some(end.to_string().as_str()),
+        "{label} {what}: the restarted run did not reach {end}\n{}",
+        resumed
+            .log_text()
+            .lines()
+            .rev()
+            .take(25)
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+    assert_eq!(
+        resumed.samples().len() as u32,
+        end - latest,
+        "{label} {what}: restarted from {latest}"
+    );
+    latest
+}
+
+/// REL-17 on the real solver, each of the three choices the close dialog offers while a solve
+/// is running. Each case then restarts and carries on from where it was left.
+/// - Keep the solver running: the solver outlives the app and a later start of the app
+///   reconnects to it, still running.
+/// - Stop with a final write: the solver writes the time it had reached (the last `Time =` of
+///   its log is a time directory) and ends.
+/// - Stop immediately: the solver ends with no final write, so the newest time is the last
+///   regular write.
+#[test]
+#[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
+fn test_rel_17_real_each_close_choice_leaves_a_restartable_case() {
+    for (installation, tutorial) in real_installations() {
+        let label = installation.version.label();
+        let start = |case: &std::path::Path| {
+            RunSession::start_with(
+                &installation,
+                case,
+                Box::new(Wsl2Bridge::for_installation(&installation)),
+                1,
+                true,
+            )
+            .expect("the detached run starts")
+        };
+
+        // Keep the solver running.
+        let (_d, case) = closing_case(
+            &installation,
+            tutorial,
+            &format!("rel17-keep-{label}"),
+            100000,
+            50,
+        );
+        let case_arg = wsl2_bridge::windows_to_wsl_path(&case).unwrap();
+        let mut session = start(&case);
+        poll_until_samples(&mut session, label, 60);
+        let process = session.solver_process().expect("a detached process");
+        drop(session);
+        kill_the_app_side(&case_arg);
+        std::thread::sleep(Duration::from_secs(3));
+        assert!(
+            solver_alive(&case_arg, &process.program),
+            "{label}: the solver did not keep running"
+        );
+        let mut session = RunSession::reattach(
+            &installation,
+            &case,
+            Box::new(Wsl2Bridge::for_installation(&installation)),
+            1,
+            &process,
+        )
+        .expect("reconnects");
+        poll_until_samples(&mut session, label, 100);
+        assert_eq!(session.status, RunStatus::Running, "{label}: still running");
+        // Close again, this time with a final write, so the case can be restarted below.
+        session.stop_with_final_write().unwrap();
+        poll_until_done(&mut session, label, Duration::from_secs(120));
+        assert_eq!(session.status, RunStatus::Stopped, "{label}");
+        let from = assert_restartable(&installation, &case, label, "keep running");
+        eprintln!(
+            "REL-17 {label}: keep running -> reconnected, later stopped at {from}, restarted"
+        );
+
+        // Stop with a final write.
+        let (_d, case) = closing_case(
+            &installation,
+            tutorial,
+            &format!("rel17-final-{label}"),
+            100000,
+            50,
+        );
+        let mut session = start(&case);
+        poll_until_samples(&mut session, label, 70);
+        session.stop_with_final_write().unwrap();
+        poll_until_done(&mut session, label, Duration::from_secs(120));
+        assert_eq!(session.status, RunStatus::Stopped, "{label}");
+        let newest: u32 = time_dirs(&case).last().unwrap().parse().unwrap();
+        let reached = *logged_iterations(&solver_log(&case)).last().unwrap();
+        assert_eq!(
+            newest, reached,
+            "{label}: the final write is the time reached"
+        );
+        assert_ne!(
+            newest % 50,
+            0,
+            "{label}: {newest} is a regular write, not a final write"
+        );
+        let from = assert_restartable(&installation, &case, label, "final write");
+        eprintln!("REL-17 {label}: final write -> time {from}, restarted");
+
+        // Stop immediately.
+        let (_d, case) = closing_case(
+            &installation,
+            tutorial,
+            &format!("rel17-now-{label}"),
+            100000,
+            50,
+        );
+        let mut session = start(&case);
+        poll_until_samples(&mut session, label, 70);
+        session.cancel().unwrap();
+        poll_until_done(&mut session, label, Duration::from_secs(120));
+        assert_eq!(session.status, RunStatus::Stopped, "{label}");
+        let newest: u32 = time_dirs(&case).last().unwrap().parse().unwrap();
+        assert_eq!(
+            newest % 50,
+            0,
+            "{label}: stop now wrote only regular times, newest {newest}"
+        );
+        let from = assert_restartable(&installation, &case, label, "stop now");
+        eprintln!("REL-17 {label}: stop now -> last regular write {from}, restarted");
+    }
+}
+
+/// REL-06, the solving half, on the real solver: the machine goes down while a detached solve
+/// runs (everything of it killed at once, the solver included, as when Windows ends the
+/// session and the WSL2 virtual machine stops). At the next start the run is reported as ended
+/// without anyone watching — not as finished, not as still running — and the case restarts
+/// from the last time it wrote and runs on.
+#[test]
+#[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
+fn test_rel_06_real_solve_cut_off_by_the_machine_ending_leaves_a_resumable_case() {
+    for (installation, tutorial) in real_installations() {
+        let label = installation.version.label();
+        let (_d, case) = closing_case(
+            &installation,
+            tutorial,
+            &format!("rel06-{label}"),
+            100000,
+            50,
+        );
+        let case_arg = wsl2_bridge::windows_to_wsl_path(&case).unwrap();
+        let mut session = RunSession::start_with(
+            &installation,
+            &case,
+            Box::new(Wsl2Bridge::for_installation(&installation)),
+            1,
+            true,
+        )
+        .expect("the detached run starts");
+        poll_until_samples(&mut session, label, 120);
+        let process = session.solver_process().expect("a detached process");
+
+        // The machine ends: the app side and the solver's whole session at once.
+        drop(session);
+        kill_the_app_side(&case_arg);
+        let _ = std::process::Command::new("pkill")
+            .args(["-KILL", "-s", &process.pid.to_string()])
+            .status();
+        std::thread::sleep(Duration::from_secs(1));
+        assert!(
+            !solver_alive(&case_arg, &process.program),
+            "{label}: the solver survived"
+        );
+
+        // The next login: the app reconnects and says what happened.
+        let mut session = RunSession::reattach(
+            &installation,
+            &case,
+            Box::new(Wsl2Bridge::for_installation(&installation)),
+            1,
+            &process,
+        )
+        .expect("reconnecting to a process that is gone is not an error of its own");
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while session.status == RunStatus::Running {
+            let _ = session.poll();
+            assert!(Instant::now() < deadline, "{label}: still waiting");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(session.status, RunStatus::Failed, "{label}");
+        assert!(
+            session.samples().len() >= 120,
+            "{label}: the history up to the cut is shown ({} points)",
+            session.samples().len()
+        );
+        let from = assert_restartable(&installation, &case, label, "machine ended");
+        assert!(
+            from >= 100,
+            "{label}: restarts from a time written before the cut ({from})"
+        );
+        eprintln!(
+            "REL-06 {label}: cut off at about {} iterations, restarted from {from}",
+            session.samples().len()
+        );
+    }
+}
