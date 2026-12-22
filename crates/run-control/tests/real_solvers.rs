@@ -1331,6 +1331,9 @@ fn assert_restartable(
     // OpenFOAM writes a time only on a multiple of writeInterval, so end on one.
     let end = latest.next_multiple_of(10) + 10;
     set_end_and_write(case, end, 10);
+    // The Resume click: restart from the latest written time.
+    run_control::restart::apply_restart(case, &run_control::restart::RestartPoint::Latest, false)
+        .unwrap_or_else(|e| panic!("{label} {what}: {e}"));
     let mut resumed = RunSession::start(
         installation,
         case,
@@ -1475,5 +1478,79 @@ fn test_rel_17_real_each_close_choice_leaves_a_restartable_case() {
         );
         let from = assert_restartable(&installation, &case, label, "stop now");
         eprintln!("REL-17 {label}: stop now -> last regular write {from}, restarted");
+    }
+}
+
+/// REL-06, the solving half, on the real solver: the machine goes down while a detached solve
+/// runs (everything of it killed at once, the solver included, as when Windows ends the
+/// session and the WSL2 virtual machine stops). At the next start the run is reported as ended
+/// without anyone watching — not as finished, not as still running — and the case restarts
+/// from the last time it wrote and runs on.
+#[test]
+#[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
+fn test_rel_06_real_solve_cut_off_by_the_machine_ending_leaves_a_resumable_case() {
+    for (installation, tutorial) in real_installations() {
+        let label = installation.version.label();
+        let (_d, case) = closing_case(
+            &installation,
+            tutorial,
+            &format!("rel06-{label}"),
+            100000,
+            50,
+        );
+        let case_arg = wsl2_bridge::windows_to_wsl_path(&case).unwrap();
+        let mut session = RunSession::start_with(
+            &installation,
+            &case,
+            Box::new(Wsl2Bridge::for_installation(&installation)),
+            1,
+            true,
+        )
+        .expect("the detached run starts");
+        poll_until_samples(&mut session, label, 120);
+        let process = session.solver_process().expect("a detached process");
+
+        // The machine ends: the app side and the solver's whole session at once.
+        drop(session);
+        kill_the_app_side(&case_arg);
+        let _ = std::process::Command::new("pkill")
+            .args(["-KILL", "-s", &process.pid.to_string()])
+            .status();
+        std::thread::sleep(Duration::from_secs(1));
+        assert!(
+            !solver_alive(&case_arg, &process.program),
+            "{label}: the solver survived"
+        );
+
+        // The next login: the app reconnects and says what happened.
+        let mut session = RunSession::reattach(
+            &installation,
+            &case,
+            Box::new(Wsl2Bridge::for_installation(&installation)),
+            1,
+            &process,
+        )
+        .expect("reconnecting to a process that is gone is not an error of its own");
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while session.status == RunStatus::Running {
+            let _ = session.poll();
+            assert!(Instant::now() < deadline, "{label}: still waiting");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(session.status, RunStatus::Failed, "{label}");
+        assert!(
+            session.samples().len() >= 120,
+            "{label}: the history up to the cut is shown ({} points)",
+            session.samples().len()
+        );
+        let from = assert_restartable(&installation, &case, label, "machine ended");
+        assert!(
+            from >= 100,
+            "{label}: restarts from a time written before the cut ({from})"
+        );
+        eprintln!(
+            "REL-06 {label}: cut off at about {} iterations, restarted from {from}",
+            session.samples().len()
+        );
     }
 }
