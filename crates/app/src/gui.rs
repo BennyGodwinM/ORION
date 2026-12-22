@@ -5081,7 +5081,7 @@ impl OrionApp {
         }
         // GEO-13: the typed refinement shapes are drawn over the geometry at their typed size,
         // before meshing too (the viewport shows then whenever there is a shape to draw).
-        let outlines = self.mesh.resolution.outlines();
+        let outlines = self.mesh.outlines();
         let tokens = crate::theme::tokens_for(ui.visuals());
         let zone_color = crate::theme::color32(tokens.cut_plane);
         let shell_color = crate::theme::color32(tokens.mesh_highlight);
@@ -6077,11 +6077,10 @@ impl OrionApp {
                 .map(|(i, r)| {
                     N::new(
                         format!("{} · {:?}", r.id, r.status),
-                        vec![E::new(
-                            "Open solver log",
-                            C::OpenRunLog(i),
-                            r.log_path.is_some(),
-                        )],
+                        vec![
+                            open("Open Run & Monitor", 3),
+                            E::new("Open solver log", C::OpenRunLog(i), r.log_path.is_some()),
+                        ],
                     )
                 })
                 .collect(),
