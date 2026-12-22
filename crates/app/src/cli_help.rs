@@ -49,6 +49,14 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("bend-case", "Write a 90 degree pipe bend case"),
             ("venturi-case", "Write a venturi cavitation case"),
             (
+                "hypersonic-plate",
+                "Write the reference hypersonic flat plate case",
+            ),
+            (
+                "transonic-airfoil",
+                "Write the reference transonic airfoil case",
+            ),
+            (
                 "forward-step-case",
                 "Write a forward-facing step case (compressible)",
             ),
@@ -368,7 +376,7 @@ mod tests {
     fn test_the_top_level_help_is_short_and_grouped() {
         let page = command().render_long_help().to_string();
         assert!(page.contains("Run cases:") && page.contains("Projects:"));
-        assert!(page.lines().count() < 90, "{} lines", page.lines().count());
+        assert!(page.lines().count() < 100, "{} lines", page.lines().count());
         // The command listing: one short line per command.
         for line in page
             .lines()
