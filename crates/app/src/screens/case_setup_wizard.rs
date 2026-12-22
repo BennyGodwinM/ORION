@@ -1215,7 +1215,9 @@ impl CaseSetupWizard {
             self.solved = false;
             self.show_step_errors = false;
         }
-        self.chemistry_note = Some(Ok(format!("{new}. Press Solve to write the case again.")));
+        self.chemistry_note = Some(Ok(format!(
+            "Chemistry changed ({source}). Press Solve to write the case again."
+        )));
     }
 
     /// ADV-34: imports the OpenFOAM `reactions` and thermo files at the two paths, checking them
