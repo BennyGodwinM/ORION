@@ -597,6 +597,27 @@ pub enum Command {
         #[arg(long, default_value = "cylinder")]
         body: String,
     },
+    /// RUN-06: a preview of how CASE's mesh splits across CORES processors with a METHOD
+    /// (scotch, simple or hierarchical): decomposes a scratch copy of the mesh (the case is not
+    /// touched) and prints, on stdout, the cells on each processor, the load imbalance (the
+    /// busiest processor's cells above the average, in percent) and the faces at processor
+    /// boundaries; the independent count from `cellDecomposition` and `decomposePar`'s own
+    /// imbalance go to stderr. Exit 0 on success, 1 when the mesh is missing or decomposePar
+    /// fails, 2 for an invalid input (fewer than 2 cores, an unknown method).
+    DecompositionPreview {
+        /// The meshed case folder.
+        case: std::path::PathBuf,
+        /// The number of processors (2 or more).
+        #[arg(long)]
+        cores: u32,
+        /// The method: scotch, simple or hierarchical.
+        #[arg(long, default_value = "scotch")]
+        method: String,
+        /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
+        /// OpenFOAM).
+        #[arg(long, value_name = "DISTRIBUTION:VERSION")]
+        openfoam: Option<String>,
+    },
     /// NUM-06: a time-step convergence study of a transient CASE (already meshed): three copies
     /// in a new `time-step-study-<n>` folder beside it, with time steps DT, RATIO x DT and
     /// RATIO^2 x DT (adjustTimeStep off, same end time), each solved in turn; then the chosen
@@ -2051,6 +2072,66 @@ pub fn compare_study(
                 cs::TABLE_FILE,
                 cs::PLOT_FILE
             );
+            EXIT_SUCCESS
+        }
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// RUN-06: `orion decomposition-preview` — see `Command::DecompositionPreview`.
+pub fn decomposition_preview(
+    case: &std::path::Path,
+    cores: u32,
+    method: &str,
+    openfoam: Option<&str>,
+) -> i32 {
+    use case_writer::dict_writer::DecompositionMethod;
+    let Some(method) = DecompositionMethod::from_keyword(&method.to_ascii_lowercase()) else {
+        eprintln!("Error: unknown method '{method}'. Use --method scotch, simple or hierarchical.");
+        return EXIT_INVALID_INVOCATION;
+    };
+    if cores < 2 {
+        eprintln!("Error: --cores {cores} is too few. Give 2 or more processors.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let saved: SavedState = crate::state_file::StateFile::in_app_data()
+        .and_then(|f| f.load())
+        .unwrap_or_default();
+    let installation = match resolve_installation(
+        openfoam,
+        &saved.openfoam,
+        &wsl2_bridge::installation::WslProbe,
+    ) {
+        Ok(installation) => installation,
+        Err(refusal) => {
+            eprintln!("{}", refusal.message);
+            return refusal.exit_code;
+        }
+    };
+    let mut bridge = wsl2_bridge::Wsl2Bridge::for_installation(&installation);
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    match run_control::decomposition_preview::preview(
+        &mut bridge,
+        &installation.distribution,
+        case,
+        &std::env::temp_dir(),
+        cores,
+        method,
+        &cancel,
+    ) {
+        Ok(p) => {
+            for line in p.stats.report_lines() {
+                println!("{line}");
+            }
+            if let Some(i) = p.independent_imbalance_percent {
+                eprintln!("Independent count from cellDecomposition: {i:.4} %.");
+            }
+            if let Some(r) = p.reported_imbalance_percent {
+                eprintln!("decomposePar reports: {r:.4} %.");
+            }
             EXIT_SUCCESS
         }
         Err(why) => {
@@ -3913,6 +3994,27 @@ mod tests {
 
     /// MSH-20: `orion shock-check` exits 2 for an unknown body and 1 for a case it cannot
     /// read or a Mach number with no shock.
+    /// RUN-06: `orion decomposition-preview` parses, and refuses an invalid input before it
+    /// touches OpenFOAM: fewer than 2 cores or an unknown method exit 2.
+    #[test]
+    fn test_run_06_decomposition_preview_arguments_and_exit_codes() {
+        let cli = Cli::try_parse_from(["orion", "decomposition-preview", "case", "--cores", "4"])
+            .unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::DecompositionPreview { cores: 4, ref method, .. }) if method == "scotch"
+        ));
+        let case = std::path::Path::new("case");
+        assert_eq!(
+            decomposition_preview(case, 1, "scotch", None),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            decomposition_preview(case, 4, "metis", None),
+            EXIT_INVALID_INVOCATION
+        );
+    }
+
     #[test]
     fn test_msh_20_shock_check_exit_codes() {
         let missing = std::env::temp_dir().join("orion-shock-check-missing-case");

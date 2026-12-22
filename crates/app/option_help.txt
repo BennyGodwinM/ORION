@@ -414,6 +414,12 @@ does: scotch splits it automatically to keep the parts equal and the shared face
 normal: scotch, for almost every case.
 risk: A poor split leaves some cores waiting for the others, which slows the whole run.
 
+[run.decomposition_preview] Preview decomposition
+what: Shows how the chosen method splits this mesh across the chosen cores, before the run starts.
+does: Splits a scratch copy of the mesh, so your case is not changed. It shows the cells on each core and the load imbalance, which is how far the busiest core is above the average. It also shows the faces shared between cores.
+normal: An imbalance of a few percent or less; scotch usually gives it.
+risk: A high imbalance (more than about 10 percent) makes the other cores wait for the busiest one; try scotch, or fewer cores.
+
 [run.divergence_guard] Stop if the run diverges
 what: A guard that stops the run when a residual grows past a limit.
 does: Stops the solver and keeps the last good time, so a diverging run does not use hours or fill the disk.
