@@ -68,4 +68,16 @@ second. CPU time and resident memory are read from `/proc/self` every minute. Th
 ORION's own work (frame logic and egui tessellation); GPU command submission on Windows is
 not part of it (**Substitute**).
 
-RESULTS_PLACEHOLDER
+**Result (3,600 s, 20 variables, 11,992 iterations):** 3.25 percent of one core (limit 5),
+resident memory 32 MB at the start of the run, 140 MB at its end and at its peak (limit 200),
+frame 12 ms at the end. The repaint pace (`live_repaint_interval`, 30 times the frame cost)
+kept the CPU share constant at 3.2 to 3.3 percent as the history grew.
+
+**Limit to know about:** memory grows about 9 KB per iteration (about 4.6 KB for each residual
+sample's two 20-entry maps, 2.6 KB for the 22 log lines each iteration prints, the rest is
+plot caches). The 200 MB limit is therefore reached near 22,000 iterations. A stress run at
+about 13 iterations a second (7 KB per iteration then) was at 130 MB after 11,000 iterations.
+A run that adds more than about 6 iterations a second with 20 variables for a whole hour would
+pass 200 MB. A compact sample (shared field names, values in one array) and a log kept on
+disk past the last few megabytes would fix it; neither is built.
+

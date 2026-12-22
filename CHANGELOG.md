@@ -21,8 +21,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   MON-10.1 stays In progress (ORION's share of a frame is about 1 ms, the fill needs a GPU).
   New `gpu_probe` test helper; opt-in with `ORION_REAL_GPU=1`.
   `docs/verification/monitoring-measurements-2026-12-22.md`.
-- MON-09: opt-in one-hour test of the monitoring view with 20 variables (CPU time and memory from
-  `/proc/self`), `StubBackend::with_output_generator`. Release builds of the app's tests compile
+- MON-09 (Passing, substitute): a one-hour run of the monitoring view with 20 variables and about
+  5 iterations a second used 3.25 percent of one core (limit 5) and 140 MB at the end (limit 200),
+  measured from `/proc/self` without a GPU. Memory grows about 9 KB an iteration, so the limit
+  holds up to roughly 22,000 iterations in the hour. Opt-in test
+  `test_mon_09_one_hour_run_with_20_variables_cpu_and_memory`; `StubBackend::with_output_generator`. Release builds of the app's tests compile
   again (the audits that need egui's debug-only `style.debug` are debug-build only).
 - ARC-07 (Passing, OpenFOAM v2406): real test `real_arc07_an_orion_made_case_runs_unedited_from_a_plain_terminal` has Case Setup write the pitzDaily case (steady incompressible RANS) over blockMesh's mesh, exports it with `export_case` (what `orion export-case` does), checks that no exported file is hidden, a lock file or read-only and that the control, scheme, solution and field files are plain OpenFOAM dictionaries, then runs `simpleFoam` unedited from a bare shell that only sources OpenFOAM's bashrc (it ends with `End`, no `FOAM FATAL`) and the exported `Allrun` unedited on a second export. 12.7 s on 4 cores
 - ARC-05 (Passing): `test_arc_05_gui_input_delay_stays_under_100_ms_and_a_stopped_solver_shows_a_failure_state` handles an input event in every frame of a 60-poll run and measures each frame (slowest 6.4 ms against the 100 ms limit), then the solver process ends with code 139: the failure banner and Retry show, and the next input frame takes 2.5 ms. The solver is the stub backend; the same check with a real solver on Windows is not run (flagged for review)
