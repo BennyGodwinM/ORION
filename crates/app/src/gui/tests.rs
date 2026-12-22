@@ -21557,3 +21557,5 @@ mod panel_options_audit;
 mod rebind_audit;
 mod session_end_audit;
 mod theme_switch_audit;
+// BAS-08: the UI frame time stays under 50 ms during import, meshing and solving.
+mod frame_time_audit;
