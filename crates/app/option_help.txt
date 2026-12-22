@@ -743,3 +743,21 @@ what: Whether the inlet adds random fluctuations to the mean velocity (turbulent
 does: Sizes the fluctuations from the turbulence intensity, so the flow does not enter as a smooth stream.
 normal: Random fluctuations when the inflow should be turbulent; none when the flow develops its own turbulence.
 risk: The fluctuations are random in space and time, so they decay quickly: a long inlet section, or a precursor run, gives a more realistic inflow.
+
+[case.des_variant] DES variant
+what: Which detached-eddy model sits on the RANS model: DES, DDES or IDDES.
+does: Writes the model as SpalartAllmarasDDES, kOmegaSSTIDDES and so on, with the filter width that variant needs.
+normal: DDES, which shields the boundary layer from switching to LES; IDDES for wall-modelled LES of attached flow.
+risk: Plain DES can switch to LES inside a boundary layer on a fine mesh and separate the flow too early.
+
+[case.separated_cell_size] Separated-region cell size
+what: The size of the cells in the region where the flow separates and the eddies are resolved.
+does: Only used for a warning: compared with the shear-layer thickness it tells you if the mesh is too coarse for the eddy-resolving branch.
+normal: A twentieth of the shear-layer thickness or smaller. Leave blank to skip the check.
+risk: Cells much larger than that leave the model in its RANS mode in the shear layer (the grey area) and the result is a URANS result.
+
+[case.shear_layer_thickness] Shear-layer thickness
+what: The thickness of the shear layer that springs from the separation point, such as the layer behind a step or over a stalled wing.
+does: Only used for a warning, with the separated-region cell size.
+normal: A rough estimate from the geometry, for example the step height. Leave blank to skip the check.
+risk: An estimate that is too large hides a mesh that is too coarse.

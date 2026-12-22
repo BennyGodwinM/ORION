@@ -234,7 +234,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-01 | P0  | 2   | U    | Table of all wizard combinations    | Passing     |
 | PHY-02 | P0  | 4   | S    | UI control audit per family         | Not started |
 | PHY-03 | P0  | 4   | G    | LES case without averaging time     | Passing     |
-| PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Not started |
+| PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Passing     |
 | PHY-05 | P0  | 2   | U    | Inlet turbulence hand calculation   | Passing     |
 | PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | Passing     |
 | PHY-07 | P0  | 2   | G    | motorBike fvSolution                | Passing     |
