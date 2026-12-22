@@ -246,7 +246,7 @@
 <p><strong>Steps.</strong></p>
 <ol type="1">
 <li>Select faces: in the 2D top-down preview drag a box around them, or in the 3D view use a pick mode (Point, Edge, Face, Cell, Part or Box region); the picks feed the same face selection, which the face list of the Patches section shows.</li>
-<li>Right-click the selection in the preview and choose <strong>Name as patch…</strong>, or click <strong>Name selection as patch…</strong> in the Patches section.</li>
+<li>Right-click the selection in the preview and choose <strong>Name as patch…</strong>, or click <strong>Name as patch…</strong> in the Patches section.</li>
 <li>In “Name as patch”, type the “Patch name” and click <strong>Create</strong>.</li>
 </ol>
 <p><strong>Check.</strong> The tree gains “Patch NAME — N faces”, with N the number of faces you intended.</p>
@@ -542,12 +542,12 @@ k = \tfrac32 (U I)^2,\quad
 <p><strong>Why it works.</strong> The case is rebuilt by replaying every recorded change except #N. The suppression is a new row; nothing is deleted. Rows that cannot be suppressed say why in the Status column. Suppressing a geometry, patch, domain or mesh-setting edit marks the mesh out of date.</p>
 <h3 data-number="28.5.2" id="short-recipes-recipe-23-roll-back-to-change-n-and-undo-available"><span class="header-section-number">28.5.2</span> Recipe 23: Roll back to change #N and undo <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-23-roll-back-to-change-n-and-undo-available">#</a></h3>
 <p><strong>Goal.</strong> Return the whole case to the state after an earlier change.</p>
-<p><strong>Steps.</strong> Click <strong>Roll back to here</strong> on change #N and confirm with <strong>Roll back</strong> (Cancel is the default). The later changes stay listed, marked “Rolled back”, and a new row reads “Rolled back to change #N”. Click <strong>Undo rollback</strong> on that row to return to the state before the rollback; it is offered until you make the next edit.</p>
+<p><strong>Steps.</strong> Click <strong>Roll back here</strong> on change #N and confirm with <strong>Roll back</strong> (Cancel is the default). The later changes stay listed, marked “Rolled back”, and a new row reads “Rolled back to change #N”. Click <strong>Undo rollback</strong> on that row to return to the state before the rollback; it is offered until you make the next edit.</p>
 <p><strong>Check.</strong> A state comparison finds 0 differences from the target state (TOR-06-emazp5M, TOR-06-q2GCtyK).</p>
 <p><strong>Why it works.</strong> A snapshot of the case is kept after each recorded change, and the roll-back restores it. The mesh is marked out of date if the rollback changes anything it was built from, and the solver refuses to run until you click <strong>Mesh</strong> (TOR-06-CGM1u0g).</p>
 <h3 data-number="28.5.3" id="short-recipes-recipe-24-attach-the-credibility-record-to-a-report-available"><span class="header-section-number">28.5.3</span> Recipe 24: Attach the credibility record to a report <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-24-attach-the-credibility-record-to-a-report-available">#</a></h3>
 <p><strong>Goal.</strong> State in the report what has and has not been shown.</p>
-<p><strong>Steps.</strong> History &amp; Trust: select the run, click <strong>View Credibility Record</strong>, read the four items (Mesh convergence (GCI), Iterative convergence, Code verification basis, Validation basis), choose a basis from the library only if it is true for the case, click <strong>Attach to Report</strong>. The toast reads “Credibility record attached to the report.” Before attaching, you can record the “Intended use and acceptability criteria” and list assumptions with <strong>Add assumption</strong>. In Post-Processing, check the Report Preview, then <strong>Export Report…</strong> (Ctrl+E). From History &amp; Trust, <strong>Export V&amp;V report…</strong>, <strong>Export validation and analysis report…</strong> and <strong>Export evidence package…</strong> write the supporting files; <code>orion import-evidence</code> checks and re-opens a package.</p>
+<p><strong>Steps.</strong> History &amp; Trust: select the run, click <strong>View Credibility Record</strong>, read the four items (Mesh convergence (GCI), Iterative convergence, Code verification basis, Validation basis), choose a basis from the library only if it is true for the case, click <strong>Attach to Report</strong>. The toast reads “Credibility record attached to the report.” Before attaching, you can record the “Intended use and acceptability criteria” and list assumptions with <strong>Add assumption</strong>. In Post-Processing, check the Report Preview, then <strong>Export Report…</strong> (Ctrl+E). From History &amp; Trust, <strong>Export V&amp;V report…</strong>, <strong>Export FAA report…</strong> and <strong>Export evidence package…</strong> write the supporting files; <code>orion import-evidence</code> checks and re-opens a package.</p>
 <p><strong>Check.</strong> An item that has not been done reads “Not Done” with a reason. With no run the card reads “No runs yet — run the solver to create a credibility record.”</p>
 <p><strong>Why it works.</strong> The record is computed from what exists; it never fills an item for you. Library entries carry tolerances (for example, the Roache grid convergence data set: 1 % on the GCI and observed order).</p>
 <h3 data-number="28.5.4" id="short-recipes-recipe-25-recover-after-a-crash-available"><span class="header-section-number">28.5.4</span> Recipe 25: Recover after a crash <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#short-recipes-recipe-25-recover-after-a-crash-available">#</a></h3>
@@ -584,7 +584,7 @@ k = \tfrac32 (U I)^2,\quad
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
   </div>
 </footer>
 

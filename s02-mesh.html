@@ -368,7 +368,7 @@
 <h3 data-number="14.5.1" id="s02-mesh-check-only-interrupted-runs-and-importing-a-mesh"><span class="header-section-number">14.5.1</span> Check only, interrupted runs, and importing a mesh<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-check-only-interrupted-runs-and-importing-a-mesh">#</a></h3>
 <ul>
 <li><strong>Check mesh only</strong> runs the mesh checks on the existing mesh without meshing again.</li>
-<li>If ORION is closed while meshing runs, the next time the screen opens it shows <code>Meshing was interrupted</code> with the stage it had reached. <strong>Re-run with the same dictionaries</strong> runs meshing again with the dictionaries the cut-off run used; <strong>Dismiss</strong> hides the notice and changes no file.</li>
+<li>If ORION is closed while meshing runs, the next time the screen opens it shows <code>Meshing was interrupted</code> with the stage it had reached. <strong>Re-run same dictionaries</strong> runs meshing again with the dictionaries the cut-off run used; <strong>Dismiss</strong> hides the notice and changes no file.</li>
 <li><strong>Import mesh…</strong> opens a file dialog titled <code>Import a Gmsh or Fluent mesh</code> (filter <code>.msh</code>). The file’s first bytes tell Gmsh and Fluent apart. ORION converts it with <code>gmshToFoam</code> or <code>fluentMeshToFoam</code> and then runs <code>checkMesh -allGeometry</code> alone (no <code>blockMesh</code> or <code>snappyHexMesh</code>). The result goes through the same Mesh Check table and quality gate as any mesh.</li>
 </ul>
 <h3 data-number="14.5.2" id="s02-mesh-cancelling"><span class="header-section-number">14.5.2</span> Cancelling<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-cancelling">#</a></h3>
@@ -871,7 +871,7 @@
 <h2 data-number="14.14" id="s02-mesh-snappyhexmesh-stages-rotating-zones-and-adaptive-refinement"><span class="header-section-number">14.14</span> snappyHexMesh stages, rotating zones and adaptive refinement<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-snappyhexmesh-stages-rotating-zones-and-adaptive-refinement">#</a></h2>
 <p><strong>snappyHexMesh stages.</strong> Three switches: <strong>Castellated mesh</strong>, <strong>Snap to surface</strong> and <strong>Add boundary layers</strong>. Snapping and layers act on the castellated mesh, so turning castellation off turns them off, and turning either of them on turns castellation back on. With castellation off, <code>Only the blockMesh background mesh is made.</code> Below them are <strong>Convert to polyhedral cells (polyDualMesh)</strong> (<code>After meshing, polyDualMesh replaces the cells with polyhedra; checkMesh then checks them.</code>) and <strong>Write the mesh for ParaView (foamToVTK)</strong>.</p>
 <p><strong>Rotor zone (MRF).</strong> <strong>Add a rotating zone</strong> adds a single rotating cell zone for a multiple-reference-frame solution. Fields: <strong>Rotor zone name</strong>, <strong>Origin x/y/z</strong>, <strong>Axis x/y/z</strong>, <strong>Zone radius</strong>, <strong>Zone extent along the axis</strong>, <strong>Rotation rate</strong> (in <code>rpm</code> or <code>rad/s</code>) and <strong>Non-rotating patches (comma-separated)</strong>. A bad value shows its problem beside the field.</p>
-<p><strong>Rotating zones (AMI).</strong> <strong>Add a rotating zone (AMI)</strong> adds a zone for a transient sliding-mesh solution (up to 8 zones). Each has the same fields without the non-rotating patches, plus <strong>Interface refinement level</strong> (default 2, at most 6).</p>
+<p><strong>Rotating zones (AMI).</strong> <strong>Add AMI zone</strong> adds a zone for a transient sliding-mesh solution (up to 8 zones). Each has the same fields without the non-rotating patches, plus <strong>Interface refinement level</strong> (default 2, at most 6).</p>
 <p><strong>Adaptive refinement.</strong> <strong>Refine the mesh while the solver runs</strong> refines the mesh during the run where the solution needs it. Fields: <strong>Refinement field</strong> (default <code>p</code>), <strong>Lower refine level</strong>, <strong>Upper refine level</strong>, <strong>Refine interval (steps)</strong>, <strong>Maximum cell count</strong> (default 200,000), <strong>Buffer layers</strong>, <strong>Most refinement levels</strong>, and <strong>Unrefine where the field is smooth</strong> with <strong>Unrefine below</strong>. OpenFOAM can split every cell in one step, so ORION writes <code>maxCells</code> as one eighth of the maximum cell count; the mesh then never has more cells than the maximum. It is not used together with rotating AMI zones.</p>
 <p><strong>Feature edges.</strong> <strong>Feature edge angle (deg)</strong> (1 to 179) is the angle between two faces above which snappyHexMesh treats their shared edge as a feature to follow. Until you change it the screen shows its default.</p>
 <h2 data-number="14.15" id="s02-mesh-boundary-layers"><span class="header-section-number">14.15</span> Boundary layers<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-boundary-layers">#</a></h2>
@@ -915,7 +915,7 @@
 </tbody>
 </table></div>
 <p>The note under the fields says <code>Default: 3 layers, expansion 1.2, final layer 0.3, minimum 0.1 (OpenFOAM motorBike tutorial values).</code> The fields are drag values and limit their range as you type.</p>
-<p>The layer settings are relative to the cell size unless you size the first layer from the y-plus calculator below. Then a line shows the absolute first-layer thickness, and <strong>Size layers relative to the cell</strong> goes back to the relative settings.</p>
+<p>The layer settings are relative to the cell size unless you size the first layer from the y-plus calculator below. Then a line shows the absolute first-layer thickness, and <strong>Relative layer size</strong> goes back to the relative settings.</p>
 <h2 data-number="14.16" id="s02-mesh-y-plus-calculator"><span class="header-section-number">14.16</span> y-plus calculator<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-y-plus-calculator">#</a></h2>
 <p>The <strong>y-plus calculator</strong> estimates the first-layer thickness for a target y-plus. Its target field follows the wall treatment you chose in Case Setup (50 for wall functions, 1 for a resolved wall) until you type your own.</p>
 <div class="table-wrap"><table data-num="14.17" id="tbl:21-16-y-plus-calculator">
@@ -949,7 +949,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>Click <strong>Calculate</strong>. The result is <code>First-layer thickness: X m</code>. The statement under the button gives the method: <code>Uses the flat-plate skin-friction estimate Cf = 0.026 Re^(-1/7).</code> The target is the y-plus at the outer face of the first layer; OpenFOAM’s <code>yPlus</code> is read at the cell centre and shows half of it. For example, 50 m/s, 1 m, density 1.225, viscosity 1.5e-5 and a target of 1 give 7.693e-6 m. <strong>Use as first layer thickness</strong> copies the result into the boundary-layer settings and turns <strong>Add boundary layers</strong> on. An invalid field shows an error next to it, naming the field and unit, and takes focus.</p>
+<p>Click <strong>Calculate</strong>. The result is <code>First-layer thickness: X m</code>. The statement under the button gives the method: <code>Uses the flat-plate skin-friction estimate Cf = 0.026 Re^(-1/7).</code> The target is the y-plus at the outer face of the first layer; OpenFOAM’s <code>yPlus</code> is read at the cell centre and shows half of it. For example, 50 m/s, 1 m, density 1.225, viscosity 1.5e-5 and a target of 1 give 7.693e-6 m. <strong>Set first layer</strong> copies the result into the boundary-layer settings and turns <strong>Add boundary layers</strong> on. An invalid field shows an error next to it, naming the field and unit, and takes focus.</p>
 <p>This is a flat-plate estimate. On bodies with strong pressure gradients or separated flow the real y-plus differs. Check y-plus after the run, using the derived field <strong>y+</strong> on the Post-Processing screen.</p>
 <h2 data-number="14.17" id="s02-mesh-meshing-guidance"><span class="header-section-number">14.17</span> Meshing guidance<a aria-label="Link to this section" class="headerlink" href="#s02-mesh-meshing-guidance">#</a></h2>
 <p>The folded <strong>Meshing guidance</strong> section follows your Case Setup answers. For RANS it gives the first-cell y+ target for the chosen wall treatment. For LES and DES, type the <strong>Integral length scale L11</strong> to get the cell size that resolves 80 % of the turbulent kinetic energy. For other solver families it adds family guidance, such as the interface band thickness and the fluid and solid cell sizes at an interface, and the leading-edge cell size from the <strong>Chord length</strong>. Until you answer the Physics questions on Case Setup, it says so.</p>
@@ -996,7 +996,7 @@
 <li>Raising levels to 8 or 9 on a large body. The mesh needs tens of millions of cells; the limit on shells is 50,000,000 cells.</li>
 <li>Forgetting that re-meshing locks Case Setup. After re-meshing you must click <strong>Solve</strong> again.</li>
 <li>Leaving the default material point inside or on the body.</li>
-<li>Forgetting that <strong>Use as first layer thickness</strong> is a choice: until you click it, the calculator changes nothing.</li>
+<li>Forgetting that <strong>Set first layer</strong> is a choice: until you click it, the calculator changes nothing.</li>
 </ul>
 
   </div>
@@ -1026,7 +1026,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
   </div>
 </footer>
 

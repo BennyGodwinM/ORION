@@ -366,7 +366,7 @@ n_x = \lceil 31000/500 \rceil = 62,\quad n_y = \lceil 20100/500 \rceil = 41,\qua
 <figcaption><span class="caption-label">FIG 33.1</span> History &amp; Trust with the Change History table, the Mesh Convergence / GCI Study region and the Credibility Record card.</figcaption>
 </figure>
 <p>With a case that has no recorded edits, the table reads “No changes recorded yet for this case.” <code>AVAILABLE</code>.</p>
-<p>Read the Status column of <a class="xref xref-fig" href="example-design-iteration-with-history.html#fig:hist-main">Figure 33.1</a> <code>AVAILABLE</code> (TOR-06-cBTXGNl). Every row states in text whether it can be suppressed: “Can be suppressed”, or “Cannot be suppressed: <reason>”, for example “Cannot be suppressed: change #7 depends on it” or “Cannot be suppressed: it records a decision, not a value that can be rebuilt” on a mesh-run row. The Actions column holds <strong>Suppress this change</strong> and <strong>Roll back to here</strong>.</reason></p>
+<p>Read the Status column of <a class="xref xref-fig" href="example-design-iteration-with-history.html#fig:hist-main">Figure 33.1</a> <code>AVAILABLE</code> (TOR-06-cBTXGNl). Every row states in text whether it can be suppressed: “Can be suppressed”, or “Cannot be suppressed: <reason>”, for example “Cannot be suppressed: change #7 depends on it” or “Cannot be suppressed: it records a decision, not a value that can be rebuilt” on a mesh-run row. The Actions column holds <strong>Suppress this change</strong> and <strong>Roll back here</strong>.</reason></p>
 <h2 data-number="33.5" id="example-design-iteration-with-history-3-suppress-an-edit"><span class="header-section-number">33.5</span> 3. Suppress an edit<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-3-suppress-an-edit">#</a></h2>
 <p><strong>Situation.</strong> Change #12 raised the turbulence intensity from 1 % to 5 %. After a solve the drag moved by more than the tolerance and you suspect the new intensity. You want the case without it.</p>
 <h3 data-number="33.5.1" id="example-design-iteration-with-history-3-1-steps-available"><span class="header-section-number">33.5.1</span> 3.1 Steps <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-3-1-steps-available">#</a></h3>
@@ -419,7 +419,7 @@ n_x = \lceil 31000/500 \rceil = 62,\quad n_y = \lceil 20100/500 \rceil = 41,\qua
 <p><strong>Situation.</strong> Changes #5 to #12 were a mistake from start to end: you changed the model, the speed and the monitoring at once and cannot say which broke the result. You want the case as it was after #4.</p>
 <h3 data-number="33.8.1" id="example-design-iteration-with-history-6-1-steps"><span class="header-section-number">33.8.1</span> 6.1 Steps<a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-6-1-steps">#</a></h3>
 <ol type="1">
-<li>On the row for change #4 click <strong>Roll back to here</strong>. The dialog “Roll back to change #4?” names the change and says “Changes #5 to #12 stay listed, marked”Rolled back” and not applied.”</li>
+<li>On the row for change #4 click <strong>Roll back here</strong>. The dialog “Roll back to change #4?” names the change and says “Changes #5 to #12 stay listed, marked”Rolled back” and not applied.”</li>
 <li>Click <strong>Roll back</strong>. The case equals the state it had after change #4; the requirement is that a state comparison finds 0 differences.</li>
 <li>Changes #5 to #12 stay in the table, each marked “Rolled back” and not applied. A new row reads “Rolled back to change #4” with the time (TOR-06-nwapp4B).</li>
 <li>Make a new edit, for example set Inlet velocity to 25. It is recorded after the rollback row (TOR-06-9hxOvqI). The “Rolled back” rows stay for audit, and none of them offers a control to apply it by itself.</li>
@@ -445,7 +445,7 @@ n_x = \lceil 31000/500 \rceil = 62,\quad n_y = \lceil 20100/500 \rceil = 41,\qua
 </div>
 <h2 data-number="33.9" id="example-design-iteration-with-history-7-operations-the-application-refuses-available"><span class="header-section-number">33.9</span> 7. Operations the application refuses <code>AVAILABLE</code><a aria-label="Link to this section" class="headerlink" href="#example-design-iteration-with-history-7-operations-the-application-refuses-available">#</a></h2>
 <ul>
-<li><strong>While a job runs</strong> (TOR-06-xudsVCW): during a mesh or solver run, “Roll back to here”, “Suppress this change”, “Restore this change” and “Undo rollback” are disabled and the case stays unchanged. A notice at the top reads “Suppressing and rolling back are unavailable while a job runs” and “The solver run is running. Stop it on Run &amp; Monitor (S-04) — or wait for it to finish — then try again.”</li>
+<li><strong>While a job runs</strong> (TOR-06-xudsVCW): during a mesh or solver run, “Roll back here”, “Suppress this change”, “Restore this change” and “Undo rollback” are disabled and the case stays unchanged. A notice at the top reads “Suppressing and rolling back are unavailable while a job runs” and “The solver run is running. Stop it on Run &amp; Monitor (S-04) — or wait for it to finish — then try again.”</li>
 <li><strong>After a crash during a rollback</strong> (TOR-06-1nZkFiD): on relaunch the case equals the state before the rollback began, with 0 differences, and no change of the interrupted rollback is partly applied. A banner says “The last session stopped in the middle of a roll-back or suppression. …”. The rollback is all-or-nothing.</li>
 <li><strong>A solve on an out-of-date mesh</strong> (section 5).</li>
 </ul>
@@ -543,7 +543,7 @@ n_x = \lceil 31000/500 \rceil = 62,\quad n_y = \lceil 20100/500 \rceil = 41,\qua
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
   </div>
 </footer>
 

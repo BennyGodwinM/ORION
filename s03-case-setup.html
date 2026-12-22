@@ -709,7 +709,7 @@
 </tr>
 </tbody>
 </table></div>
-<p><strong>Reset solver controls to defaults</strong> restores the controls above. <strong>Reset to defaults</strong> restores the schemes to the preset’s defaults.</p>
+<p><strong>Reset solver controls</strong> restores the controls above. <strong>Reset to defaults</strong> restores the schemes to the preset’s defaults.</p>
 <div class="table-wrap"><table data-num="15.11" id="tbl:22-10-step-3-numerics">
 <caption><span class="caption-label">TBL 15.11</span> Step 3: Numerics.</caption>
 
@@ -814,13 +814,13 @@
 <p>Every completed edit to a Case Setup field is recorded in the change history as a field edit: the field name, the old value and the new value, with a UTC timestamp. The field names follow the labels on screen, for example <code>Patch role (&lt;patch&gt;)</code>, <code>Inlet velocity (m/s)</code>, <code>Turbulence intensity (%)</code>, <code>Turbulence length scale (m)</code>, <code>Kinematic viscosity (m^2/s)</code>, <code>Moment centre X</code> (and Y, Z), <code>Freestream density (kg/m^3)</code>, <code>Reference length</code>, <code>Reference area</code>, <code>Drag direction</code>, <code>Lift direction</code>, <code>Monitor forces and moments</code>, <code>Turbulence model</code>, the scheme and solver-control fields, and each raw dictionary edit. An edit is recorded when you finish editing a field (leave it, click <strong>Next</strong>/<strong>Back</strong>, or press <strong>Solve</strong>), not on every keystroke. Chapter 25 shows how to read and suppress these entries.</p>
 <h2 data-number="15.12" id="s03-case-setup-setup-file-and-design-point-file"><span class="header-section-number">15.12</span> Setup file and design-point file<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-setup-file-and-design-point-file">#</a></h2>
 <p>Below the wizard, <strong>Export setup (text)…</strong> saves every Case Setup input as a text file (TOML, one setting per line, <code>case-setup.toml</code> by default) and <strong>Import setup (text)…</strong> loads one, so a setup can be diffed, kept under version control and reused. An import that cannot be applied says why and changes nothing.</p>
-<p><strong>Import design point (JSON)…</strong> reads an <code>orion-design-point/1</code> file written by another tool (for example <code>model.design-point.json</code> next to the geometry). It fills the reference area, reference length (chord), moment centre, freestream density, inlet velocity, kinematic viscosity, angle of attack and sideslip, lists each value with the file key it came from, and keeps that source as the justification of the change-history entry. Force monitoring is switched on when a reference value is set. Its format is described in <code>docs/contracts/design-point-format.md</code>.</p>
+<p><strong>Import design point…</strong> reads an <code>orion-design-point/1</code> file written by another tool (for example <code>model.design-point.json</code> next to the geometry). It fills the reference area, reference length (chord), moment centre, freestream density, inlet velocity, kinematic viscosity, angle of attack and sideslip, lists each value with the file key it came from, and keeps that source as the justification of the change-history entry. Force monitoring is switched on when a reference value is set. Its format is described in <code>docs/contracts/design-point-format.md</code>.</p>
 <h2 data-number="15.13" id="s03-case-setup-parametric-studies"><span class="header-section-number">15.13</span> Parametric studies<a aria-label="Link to this section" class="headerlink" href="#s03-case-setup-parametric-studies">#</a></h2>
 <p>Under the wizard, the Case Setup tab also holds the study panels, each in collapsible sections under a search box (<code>Search Study options</code>) and <strong>Show advanced options</strong>:</p>
 <ul>
 <li><strong>Parameters</strong>: <strong>Add parameter</strong> adds a named parameter of a kind (velocity, Mach number, altitude, alpha, beta, gamma, aileron, flap, elevator, rudder or gear) with a unit, range and optional expression. A control-surface parameter is bound to a hinged patch with <strong>Set hinge</strong>. Alpha and beta turn the inflow vector and the force axes together.</li>
 <li><strong>Study matrix</strong>: full factorial, one factor at a time, or an explicit list of cases (<strong>Add factor</strong>, <strong>Add case</strong>), previewed before use. <strong>Export cases (CSV)…</strong> writes the list. <strong>Run study</strong> makes one case folder per case and queues them for the run queue; flow-only studies share one mesh, and running a study again makes only new or out-of-date cases. <strong>Warm start</strong> starts each case from the nearest finished one.</li>
-<li><strong>Study results</strong>: the table and plot of the finished cases, <strong>Export results (CSV)…</strong>, <strong>Load measured data (CSV)…</strong> with the difference table, <strong>Merge with another study (CSV)…</strong>, and <strong>Remake out-of-date cases…</strong> (deletes and remakes with confirmation, <strong>Cancel</strong> being the default).</li>
+<li><strong>Study results</strong>: the table and plot of the finished cases, <strong>Export results (CSV)…</strong>, <strong>Load measured data…</strong> with the difference table, <strong>Merge another study…</strong>, and <strong>Remake out-of-date cases…</strong> (deletes and remakes with confirmation, <strong>Cancel</strong> being the default).</li>
 <li><strong>Stability and control derivatives</strong>: <strong>Compute derivatives</strong> from a study that varies a parameter, in body, stability or wind axes (the export has a fit residual), and <strong>Export derivatives (CSV)…</strong>.</li>
 <li><strong>Envelope load cases</strong>: <strong>Make load cases</strong> builds a flight-envelope matrix.</li>
 </ul>
@@ -1021,7 +1021,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
   </div>
 </footer>
 

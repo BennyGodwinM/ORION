@@ -329,7 +329,7 @@ T = \frac{1}{f} = 0.05\ \text{s}
 <li><strong>Import Geometry…</strong>, choose <code>cylinder.stl</code>. The tree should read 384 triangles and a watertight check of 0 open-edge loops.</li>
 <li>In the 2D top-down preview drag a box around the outline, right-click, <strong>Name as patch…</strong>, “Patch name” <code>cylinder</code>, <strong>Create</strong>. The tree reads “Patch cylinder — 384 faces”.</li>
 </ol>
-<p>Splitting the end caps into their own patches would give force contributions of the sides and ends separately in the Force Breakdown table. Select the cap faces from the face list (Ctrl-click adds a face), click <strong>Name selection as patch…</strong> and name them, then name the rest of the surface as another patch.</p>
+<p>Splitting the end caps into their own patches would give force contributions of the sides and ends separately in the Force Breakdown table. Select the cap faces from the face list (Ctrl-click adds a face), click <strong>Name as patch…</strong> and name them, then name the rest of the surface as another patch.</p>
 <h3 data-number="31.4.3" id="example-bluff-body-3d-2-3-domain"><span class="header-section-number">31.4.3</span> 2.3 Domain<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-2-3-domain">#</a></h3>
 <p>The application measures a chord as the X extent of the geometry. For a cylinder that is the diameter, 100 mm. Set “Upstream (chords)” to 50 and “Downstream (chords)” to 100. The upstream margin applies on the sides too.</p>
 <div class="table-wrap"><table data-num="31.1" id="tbl:cyl-domain">
@@ -608,7 +608,7 @@ k = 1.5\,(U I)^2 = 1.5\times(10\times0.01)^2 = 0.015\ \text{m}^2/\text{s}^2
 <li>After convergence the application switches to Post-Processing. Open <strong>Force Breakdown</strong>, “Along the case axes”. Compare the drag with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub><mspace width="0.167em"></mspace><msub><mi class="v">C</mi><mi class="v">D</mi></msub></mrow><annotation encoding="application/x-tex">q A_\text{ref}\,C_D</annotation></semantics></math> from CALC 34.2: one unit of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi class="v">C</mi><mi class="v">D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math> is 6.125 N.</li>
 </ol>
 <p>Judge the run on the force history, not on the word “Converged”. A steady RANS solution of an unsteady flow often either converges to a symmetric attached recirculation (which has no shedding), or fails to converge and the force coefficients oscillate with an amplitude that does not decay. In the second case the oscillation is a numerical echo of the physical shedding, and neither its period nor its amplitude is a prediction. Typical behaviour; not recorded for this case.</p>
-<p>In Post-Processing open the <strong>Field</strong> selector, choose <strong>y+</strong>, add a cut plane, and read values at a few points with <strong>Pick at Plane Centre</strong>. Expect lower values on the front face and in the lee than the planning figure of 22, because the planning figure assumes a flat plate.</p>
+<p>In Post-Processing open the <strong>Field</strong> selector, choose <strong>y+</strong>, add a cut plane, and read values at a few points with <strong>Pick plane centre</strong>. Expect lower values on the front face and in the lee than the planning figure of 22, because the planning figure assumes a flat plate.</p>
 <h2 data-number="31.8" id="example-bluff-body-3d-6-what-if-it-goes-wrong"><span class="header-section-number">31.8</span> 6. What if it goes wrong<a aria-label="Link to this section" class="headerlink" href="#example-bluff-body-3d-6-what-if-it-goes-wrong">#</a></h2>
 <div aria-label="Warning" class="admonition warning" role="note">
 <p class="admonition-title">Warning</p>
@@ -699,7 +699,7 @@ orion spectrum CylinderCrossFlow.case --field U --probe 0 --component y --from 0
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
   </div>
 </footer>
 

@@ -348,7 +348,7 @@ endsolid wingbox</code></pre></div></li>
 <p>The mesher refines and treats as a wall only a surface that has a patch name. Give the whole box one name.</p>
 <ol type="1">
 <li>In the 3D view, drag a rectangle that completely encloses the box (the line under the view says <code>Drag a rectangle to box-select faces (top view); right-click to name them.</code>). The text below the view reads <code>12 face(s) selected</code>.</li>
-<li>Click <strong>Name selection as patch…</strong>.</li>
+<li>Click <strong>Name as patch…</strong>.</li>
 <li>In the <strong>Name as patch</strong> dialog, type <code>wing</code> in <strong>Patch name</strong> and click <strong>Create</strong>.</li>
 </ol>
 <p><strong>Expected result.</strong> The <strong>Patch types</strong> section lists <code>wing — 12 face(s)</code> with the type <strong>Wall</strong>, and the Model Tree shows <code>Patch 'wing' (12 faces)</code>. Leave the type at <strong>Wall</strong>: Case Setup starts from it.</p>
@@ -457,7 +457,7 @@ endsolid wingbox</code></pre></div></li>
 <ol type="1">
 <li>On <strong>Post-Processing</strong>, read the line <code>Run 1 · Converged at iteration N</code>.</li>
 <li>Click <strong>Add Cut Plane</strong>. A coloured field appears. Use <strong>Colour by</strong> to change the field.</li>
-<li>Click in the viewport to read a value at that point. <strong>Pick at Plane Centre</strong> reads the value at the middle of the plane.</li>
+<li>Click in the viewport to read a value at that point. <strong>Pick plane centre</strong> reads the value at the middle of the plane.</li>
 <li>Open <strong>Force Breakdown</strong> to see the pressure, viscous and total force on <code>wing</code>.</li>
 <li>Click <strong>Export Report…</strong>, choose a folder, keep the file type <strong>PDF report</strong> or pick <strong>Text report</strong>, and open the file it writes.</li>
 </ol>
@@ -537,7 +537,7 @@ endsolid wingbox</code></pre></div></li>
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
   </div>
 </footer>
 

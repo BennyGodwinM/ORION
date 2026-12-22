@@ -327,7 +327,7 @@
 <ol type="1">
 <li>When the mesh is out of date, the notice <code>Mesh out of date</code> (Chapter 25).</li>
 <li>The time controls: <strong>Step back</strong>, <strong>Play</strong> / <strong>Pause</strong>, <strong>Step forward</strong> and the <strong>Time</strong> slider over the stored times, with <code>Time &lt;t&gt; (&lt;n&gt; of &lt;N&gt;)</code>.</li>
-<li>Buttons <strong>Add Cut Plane</strong>, <strong>Export Report…</strong> (hover text <code>Ctrl+E</code>), <strong>Pick at Plane Centre</strong>, <strong>Export VTK…</strong>, <strong>Export cell values (CSV)…</strong>, <strong>Export image (PNG)…</strong>, <strong>Export animation (PNG sequence)…</strong>, <strong>Export study animation (PNG sequence)…</strong>, <strong>Reload Results</strong>.</li>
+<li>Buttons <strong>Add Cut Plane</strong>, <strong>Export Report…</strong> (hover text <code>Ctrl+E</code>), <strong>Pick plane centre</strong>, <strong>Export VTK…</strong>, <strong>Export cell values…</strong>, <strong>Export image (PNG)…</strong>, <strong>Export animation…</strong>, <strong>Export study animation…</strong>, <strong>Reload Results</strong>.</li>
 <li>The fold <strong>Compare with another run</strong>.</li>
 <li>The run line, for example <code>Run 1 · Converged at iteration 312</code>, then any warning or report status.</li>
 <li>The view options, under a search box (<strong>Show advanced options</strong> reveals more): <strong>Colour</strong> (<strong>Colour by</strong>, <strong>Colour range</strong>, <strong>Colour map</strong>), <strong>Cut plane</strong>, <strong>Iso-surface</strong>, <strong>Volume rendering</strong> and <strong>Streamlines</strong>.</li>
@@ -345,10 +345,10 @@
 <li>Choose a field in <strong>Colour by</strong>. The mesh recolours and the legend shows the range.</li>
 <li>Click <strong>Add Cut Plane</strong>. A plane normal to Z is placed at the middle of the mesh bounds. The line <code>Cut plane: z = &lt;value&gt; m</code> gives its position in metres (1 m = 3.28 ft). There is one plane. To move it, open the <strong>Cut plane</strong> section: choose <strong>Normal</strong> X, Y or Z and type the <strong>Position (m)</strong>, or choose <strong>Custom</strong> and type the <strong>Origin (x, y, z) m</strong> and <strong>Normal vector (nx, ny, nz)</strong>. A wrong entry shows its error in text next to the field.</li>
 <li>Click a point in the viewport. The ray from your click is intersected with the plane, and the field value at that point is shown. If the ray misses the plane or leaves the mesh bounds, a message in the error colour says so.</li>
-<li>For keyboard use, click <strong>Pick at Plane Centre</strong>. It picks the centre point of the plane.</li>
+<li>For keyboard use, click <strong>Pick plane centre</strong>. It picks the centre point of the plane.</li>
 </ol>
 <p><strong>Expected result.</strong> A readout line with the picked point and the value, followed by <code>Point values are reconstructed linearly at the point from the cell whose centre is nearest it: the cell value plus its gradient times the offset.</code></p>
-<p>Without a cut plane, <strong>Pick at Plane Centre</strong> says to add one first.</p>
+<p>Without a cut plane, <strong>Pick plane centre</strong> says to add one first.</p>
 <h3 data-number="17.6.1" id="s05-post-processing-vectors-contours-iso-surface-streamlines-and-volume-rendering"><span class="header-section-number">17.6.1</span> Vectors, contours, iso-surface, streamlines and volume rendering<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-vectors-contours-iso-surface-streamlines-and-volume-rendering">#</a></h3>
 <p>Each is a section of the view options with a checkbox and its own field choice. All are drawn from the stored results and never change the case.</p>
 <div class="table-wrap"><table data-num="17.2" id="tbl:24-layers">
@@ -396,7 +396,7 @@
 <h3 data-number="17.6.3" id="s05-post-processing-the-3d-viewer-on-this-screen"><span class="header-section-number">17.6.3</span> The 3D viewer on this screen<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-the-3d-viewer-on-this-screen">#</a></h3>
 <p>The view is the 3D viewer of Chapter 4, with its toolbar and menus. The fields load in the background with the results and are listed by name in the viewer’s <strong>Colour</strong> menu (<code>p [Pa]</code>, <code>|U| [m/s]</code> and so on; a vector field is shown as its magnitude). The field chosen there and the one in <strong>Colour by</strong> are the same: changing either changes the other. The default colour map is Viridis; the <strong>Colour</strong> menu also sets the <strong>Map</strong>, <strong>Auto range</strong> or your own <strong>Min</strong> and <strong>Max</strong>, <strong>Log scale</strong> and <strong>Bands</strong>. With your own range, the legend under the view reads <code>Colour: &lt;field&gt; from &lt;min&gt; (low) to &lt;max&gt; (high) &lt;unit&gt; (range set in the view)</code>, adding <code>log scale</code> or <code>&lt;N&gt; bands</code> when set. Choose <strong>Solid colour</strong> or <strong>By patch</strong> to see the plain surface. The viewer’s own colour legend, scale bar, view cube and axis triad are under <strong>Display</strong>.</p>
 <p>The viewer’s <strong>Slice</strong> cuts through the mesh’s cells, coloured by the chosen field, once the volume mesh has loaded (a moment after the fields). <strong>Slice</strong> and <strong>Tools &gt; CLIP</strong> change the drawing only. They do not move the cut plane of <strong>Add Cut Plane</strong>, and a click reads values on the cut plane, not on the viewer’s slice.</p>
-<p>Enter or Space on the focused viewer picks at the centre of the view; on this screen that reads the value at the centre of the cut plane, as <strong>Pick at Plane Centre</strong> does.</p>
+<p>Enter or Space on the focused viewer picks at the centre of the view; on this screen that reads the value at the centre of the cut plane, as <strong>Pick plane centre</strong> does.</p>
 <h3 data-number="17.6.4" id="s05-post-processing-procedure-save-a-picture-of-the-view"><span class="header-section-number">17.6.4</span> Procedure: save a picture of the view<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-procedure-save-a-picture-of-the-view">#</a></h3>
 <ol type="1">
 <li>Set up the view: field, orientation, zoom.</li>
@@ -490,7 +490,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>The wall-axis system of the table can be changed. Under the table, <strong>Axis system</strong> chooses body axes (the case’s own x, y, z), stability axes or wind axes; for the last two type <strong>Angle of attack alpha (deg)</strong> and <strong>Sideslip beta (deg)</strong> (each between -180 and 180). <strong>Moment centre (x, y, z) m</strong>, <strong>Drag direction (x, y, z)</strong> and <strong>Lift direction (x, y, z)</strong> can be edited; <strong>Apply centre and axes</strong> recomputes the table and <strong>Use Case Setup values</strong> returns to the values of Case Setup. A line names the axes in use.</p>
+<p>The wall-axis system of the table can be changed. Under the table, <strong>Axis system</strong> chooses body axes (the case’s own x, y, z), stability axes or wind axes; for the last two type <strong>Angle of attack alpha (deg)</strong> and <strong>Sideslip beta (deg)</strong> (each between -180 and 180). <strong>Moment centre (x, y, z) m</strong>, <strong>Drag direction (x, y, z)</strong> and <strong>Lift direction (x, y, z)</strong> can be edited; <strong>Apply axes</strong> recomputes the table and <strong>Use setup values</strong> returns to the values of Case Setup. A line names the axes in use.</p>
 <h2 data-number="17.9" id="s05-post-processing-wall-treatment-check"><span class="header-section-number">17.9</span> Wall treatment check<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-wall-treatment-check">#</a></h2>
 <p>The fold <strong>Wall treatment check</strong> (its heading gives the percentage of wall faces out of range) compares the y+ of each wall patch with the range its wall model needs. The table has <strong>Patch</strong>, <strong>Wall model</strong>, <strong>Needs y+</strong>, <strong>y+ min to max</strong> and <strong>Faces out of range</strong>. The result line tells you what to change when faces are out of range: the first-layer height on the Mesh tab, or the wall treatment in Case Setup. A patch without a wall model with a known range is listed as <code>not checked: no known range</code>.</p>
 <h2 data-number="17.10" id="s05-post-processing-surface-pressure-force"><span class="header-section-number">17.10</span> Surface pressure force<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-surface-pressure-force">#</a></h2>
@@ -517,7 +517,7 @@
 <td>The mesh and the shown time’s cell fields as <code>&lt;case&gt;.vtu</code>, for ParaView.</td>
 </tr>
 <tr class="even">
-<td><strong>Export cell values (CSV)…</strong></td>
+<td><strong>Export cell values…</strong></td>
 <td>One row per cell: centre and every field.</td>
 </tr>
 <tr class="odd">
@@ -525,11 +525,11 @@
 <td>The 3D view as a picture; if the capture fails, use the Windows Snipping Tool (Win+Shift+S).</td>
 </tr>
 <tr class="even">
-<td><strong>Export animation (PNG sequence)…</strong></td>
+<td><strong>Export animation…</strong></td>
 <td>One PNG per stored time, to a folder you choose. Needs at least two stored times.</td>
 </tr>
 <tr class="odd">
-<td><strong>Export study animation (PNG sequence)…</strong></td>
+<td><strong>Export study animation…</strong></td>
 <td>One PNG per study case with results (Chapter 22). Needs at least two.</td>
 </tr>
 <tr class="even">
@@ -613,7 +613,7 @@
 <p><strong>Reload Results</strong> is the right action after you re-run the solver on the same project. The tab does not watch the folder for changes.</p>
 </div>
 <h2 data-number="17.18" id="s05-post-processing-keyboard-operation"><span class="header-section-number">17.18</span> Keyboard operation<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-keyboard-operation">#</a></h2>
-<p>All controls are reachable with Tab and Shift+Tab, and Space or Enter presses a button. <strong>Pick at Plane Centre</strong>, or Enter on the focused viewer, is the keyboard alternative to clicking a point: it reads the field at the centre of the cut plane. The viewer keys of <a class="xref xref-tbl" href="keyboard-shortcuts-accessibility.html#tbl:viewer-keys">Table 21.2</a> turn and fit the view. Ctrl+E exports the report from any tab (Chapter 28).</p>
+<p>All controls are reachable with Tab and Shift+Tab, and Space or Enter presses a button. <strong>Pick plane centre</strong>, or Enter on the focused viewer, is the keyboard alternative to clicking a point: it reads the field at the centre of the cut plane. The viewer keys of <a class="xref xref-tbl" href="keyboard-shortcuts-accessibility.html#tbl:viewer-keys">Table 21.2</a> turn and fit the view. Ctrl+E exports the report from any tab (Chapter 28).</p>
 <h2 data-number="17.19" id="s05-post-processing-worked-example-checking-a-drag-value"><span class="header-section-number">17.19</span> Worked example: checking a drag value<a aria-label="Link to this section" class="headerlink" href="#s05-post-processing-worked-example-checking-a-drag-value">#</a></h2>
 <p>You can verify the Force Breakdown against the Cd plot of Run &amp; Monitor with two numbers. Define the drag coefficient as</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi class="v">C</mi><mi class="v">D</mi></msub><mo>=</mo><mfrac><msub><mi class="v">F</mi><mi class="v">D</mi></msub><mrow><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mspace width="0.167em"></mspace><msubsup><mi class="v">U</mi><mi>∞</mi><mn>2</mn></msubsup><mspace width="0.167em"></mspace><msub><mi class="v">A</mi><mtext mathvariant="normal">ref</mtext></msub></mrow></mfrac></mrow><annotation encoding="application/x-tex">C_D = \frac{F_D}{\tfrac{1}{2}\,U_\infty^2\,A_\text{ref}}</annotation></semantics></math></p>
@@ -779,7 +779,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
   </div>
 </footer>
 

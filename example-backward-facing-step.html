@@ -458,7 +458,7 @@ y = \frac{y^+\nu}{u_\tau} = \frac{30 \times 10^{-5}}{0.477} = 0.63\ \text{mm}.
 <p>On <a class="xref xref-fig" href="example-backward-facing-step.html#fig:bfs-post">Figure 29.2</a>:</p>
 <ol type="1">
 <li>Use the <strong>Colour by</strong> list to colour the boundary by p or U.</li>
-<li>Click <strong>Add Cut Plane</strong> and then click a point on it in the viewport, or click <strong>Pick at Plane Centre</strong>. The readout line gives the field value at the picked point. The plane is set by its normal and position.</li>
+<li>Click <strong>Add Cut Plane</strong> and then click a point on it in the viewport, or click <strong>Pick plane centre</strong>. The readout line gives the field value at the picked point. The plane is set by its normal and position.</li>
 <li>Open the <strong>Field</strong> selector. The derived fields are Mach number, Total pressure, Vorticity, Q-criterion, Wall shear stress and y+. Select <strong>y+</strong> and compare the readout near the lower wall with your plan of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi class="v">y</mi><mo>+</mo></msup><mo>≈</mo><mn>30</mn></mrow><annotation encoding="application/x-tex">y^+ \approx 30</annotation></semantics></math>. The y+ is computed the way OpenFOAM’s <code>yPlus</code> utility computes it for each wall function, and a wall-treatment check compares each wall’s y+ with the range its wall model needs.</li>
 </ol>
 <p>Post-Processing derived fields use divided differences on the cell centres and assume a no-slip linear near-wall profile (design notes 57 and 80). That is good enough for a sanity check of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math> to within a factor, not for a publication-grade wall shear.</p>
@@ -764,7 +764,7 @@ e_{\text{ext}}^{21} = \left|\frac{\phi_{\text{ext}} - \phi_1}{\phi_{\text{ext}}}
 <p>A record that says “Validation basis: Not Done” is not a failure of the tool. It is the tool declining to certify what you have not done. Do not choose a library entry only to make the record green; the entry’s tolerance is stated on screen and a reviewer will read it.</p>
 </div>
 <p>Click <strong>Attach to Report</strong>. The line “Credibility record attached to the report.” appears for a few seconds, and the Report Preview on Post-Processing now carries the record. File &gt; Export Report… (Ctrl+E) writes the report.</p>
-<p>The card also holds a section “Intended use and acceptability criteria” (type the “Intended use” and add criteria with a “Reference value” and “Tolerance”, each judged Pass or Fail against the run), a register of assumptions (“Add assumption”), and the buttons <strong>Export V&amp;V report…</strong>, <strong>Export validation and analysis report…</strong> and <strong>Export evidence package…</strong>. An evidence package is a folder with a manifest of SHA-256 hashes; <code>orion import-evidence PACKAGE DEST</code> checks every hash and writes the case back, ready to run again with <code>./Allrun</code>.</p>
+<p>The card also holds a section “Intended use and acceptability criteria” (type the “Intended use” and add criteria with a “Reference value” and “Tolerance”, each judged Pass or Fail against the run), a register of assumptions (“Add assumption”), and the buttons <strong>Export V&amp;V report…</strong>, <strong>Export FAA report…</strong> and <strong>Export evidence package…</strong>. An evidence package is a folder with a manifest of SHA-256 hashes; <code>orion import-evidence PACKAGE DEST</code> checks every hash and writes the case back, ready to run again with <code>./Allrun</code>.</p>
 <h2 data-number="29.11" id="example-backward-facing-step-what-if-it-goes-wrong"><span class="header-section-number">29.11</span> What if it goes wrong<a aria-label="Link to this section" class="headerlink" href="#example-backward-facing-step-what-if-it-goes-wrong">#</a></h2>
 <div aria-label="Warning" class="admonition warning" role="note">
 <p class="admonition-title">Warning</p>
@@ -819,7 +819,7 @@ e_{\text{ext}}^{21} = \left|\frac{\phi_{\text{ext}} - \phi_1}{\phi_{\text{ext}}}
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
   </div>
 </footer>
 

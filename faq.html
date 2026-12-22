@@ -264,14 +264,14 @@
 <p><strong>Why is Post-Processing empty after a run?</strong></p>
 <p>The tab opens for a <code>Converged</code> run, or for results on disk with no run record (shown as “Run outside ORION”). After <code>Finished (not converged)</code> it shows no converged run to inspect.</p>
 <p><strong>Can I move the cut plane?</strong></p>
-<p>Yes. <strong>Add Cut Plane</strong> takes a normal and a position, and <strong>Pick at Plane Centre</strong> reads the values there. For other slices, export the result to VTK and open it in ParaView (<a href="paraview.html">ParaView and VTK export</a>).</p>
+<p>Yes. <strong>Add Cut Plane</strong> takes a normal and a position, and <strong>Pick plane centre</strong> reads the values there. For other slices, export the result to VTK and open it in ParaView (<a href="paraview.html">ParaView and VTK export</a>).</p>
 <h2 data-number="37.4" id="faq-history-undo-and-trust"><span class="header-section-number">37.4</span> History, undo and trust<a aria-label="Link to this section" class="headerlink" href="#faq-history-undo-and-trust">#</a></h2>
 <p><strong>How do I undo?</strong></p>
 <p>Press Ctrl+Z or choose <strong>Edit &gt; Undo</strong>. Redo is Ctrl+Y, Ctrl+Shift+Z or <strong>Edit &gt; Redo</strong>. Undo is refused while meshing or the solver runs, if the mesh on disk is from a different run, and if the case files were edited outside the program.</p>
 <p><strong>What can I suppress in History &amp; Trust?</strong></p>
 <p>Case Setup field edits and project edits (geometry, patches, domain, refinement boxes, material point, mesh settings, core count). Mesh runs, gate overrides and actions on the history cannot be. The <strong>Status</strong> column of each row says <code>Can be suppressed</code> or <code>Cannot be suppressed: &lt;reason&gt;</code> (<a href="s06-history-trust.html">History &amp; Trust</a>).</p>
 <p><strong>Can I roll the whole project back to an earlier change?</strong></p>
-<p>Yes. Click <strong>Roll back to here</strong> on the row of the change. Later changes stay listed, marked <code>Rolled back</code>. <strong>Undo rollback</strong> reverses it until you make the next edit (<a href="s06-history-trust.html">History &amp; Trust</a>).</p>
+<p>Yes. Click <strong>Roll back here</strong> on the row of the change. Later changes stay listed, marked <code>Rolled back</code>. <strong>Undo rollback</strong> reverses it until you make the next edit (<a href="s06-history-trust.html">History &amp; Trust</a>).</p>
 <p><strong>What is the GCI study?</strong></p>
 <p>A three-mesh study that estimates discretisation error with the Grid Convergence Index of Celik et al. <span class="citation" data-cites="celik2008">(<a href="bibliography.html#ref-celik2008" role="doc-biblioref">Celik et al. 2008</a>)</span>, with the safety factor 1.25.</p>
 <p><strong>Which tolerance does the study use?</strong></p>
@@ -321,7 +321,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
   </div>
 </footer>
 

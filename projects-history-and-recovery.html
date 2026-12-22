@@ -651,7 +651,7 @@
 <p>The History &amp; Trust screen shows the <strong>number of snapshots</strong> and the <strong>size of the store</strong> in megabytes (1 MB = <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mn>6</mn></msup><annotation encoding="application/x-tex">10^6</annotation></semantics></math> bytes), so that you can see when the store is growing.</p>
 <p>Snapshots survive a restart and a forced stop. They are written with the same crash-safe method as every other file.</p>
 <h2 data-number="11.7" id="projects-history-and-recovery-rollback"><span class="header-section-number">11.7</span> Rollback<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-rollback">#</a></h2>
-<p><strong><span class="idx" data-term="Rolling back" id="idx-projects-history-and-recovery-67">Rolling back</span></strong> returns the case to the state it had after a chosen change. You click <strong>Roll back to here</strong> on that row.</p>
+<p><strong><span class="idx" data-term="Rolling back" id="idx-projects-history-and-recovery-67">Rolling back</span></strong> returns the case to the state it had after a chosen change. You click <strong>Roll back here</strong> on that row.</p>
 <h3 data-number="11.7.1" id="projects-history-and-recovery-what-happens"><span class="header-section-number">11.7.1</span> What happens<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-what-happens">#</a></h3>
 <ol type="1">
 <li>The application checks that the rollback is allowed (below).</li>
@@ -785,7 +785,7 @@
 <li>the target is already rolled back;</li>
 <li>the target is the latest change, because there is nothing to roll back.</li>
 </ul>
-<p>The row then shows <strong>Roll back to here</strong> disabled, with <code>Cannot roll back to here: &lt;reason&gt;</code> under it (<a class="xref xref-tbl" href="s06-history-trust.html#tbl:s06-rollback-reasons">Table 18.6</a>).</p>
+<p>The row then shows <strong>Roll back here</strong> disabled, with <code>Cannot roll back to here: &lt;reason&gt;</code> under it (<a class="xref xref-tbl" href="s06-history-trust.html#tbl:s06-rollback-reasons">Table 18.6</a>).</p>
 <h3 data-number="11.7.3" id="projects-history-and-recovery-undo-rollback"><span class="header-section-number">11.7.3</span> Undo rollback<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-undo-rollback">#</a></h3>
 <p>Immediately after a rollback, <strong>Undo rollback</strong> restores the exact state from before it, using the <code>before_snapshot</code>. It appends a <code>rollback_undo</code> entry, “Undid the roll-back to change #N”. The option exists only while nothing but meta entries and recovery notes follow the rollback. A <strong>new edit ends it</strong>: after that the state before the rollback is no longer the parent of your current case.</p>
 <h3 data-number="11.7.4" id="projects-history-and-recovery-an-interrupted-rollback"><span class="header-section-number">11.7.4</span> An interrupted rollback<a aria-label="Link to this section" class="headerlink" href="#projects-history-and-recovery-an-interrupted-rollback">#</a></h3>
@@ -874,7 +874,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
   </div>
 </footer>
 

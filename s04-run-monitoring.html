@@ -537,7 +537,7 @@
 </div>
 <h2 data-number="16.9" id="s04-run-monitoring-the-plots"><span class="header-section-number">16.9</span> The plots<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-the-plots">#</a></h2>
 <p>The <strong>Residual</strong> plot shows the residual of each solved field against iteration, with one line per field; for a transient run it takes one sample per time step. <strong>Residual shown</strong> switches between the initial residual (before each solve) and the final one (after it). The checkboxes under <strong>Show residuals</strong> hide or show a field’s line at once. The plots are interactive: drag to pan, scroll to zoom, hover a line to read the exact stored value, and <strong>Reset view</strong> (or a double click) fits the plot to all values again. They update as new samples arrive, from files read without disturbing the solver that is still writing them.</p>
-<p>The plots export from the buttons under each: <strong>Export residuals (CSV)…</strong> and <strong>Export residual plot (PNG)…</strong>, and the same for force coefficients, continuity errors and field minimum and maximum.</p>
+<p>The plots export from the buttons under each: <strong>Export residuals (CSV)…</strong> and <strong>Export residual plot…</strong>, and the same for force coefficients, continuity errors and field minimum and maximum.</p>
 <p>Further plots appear when the solver wrote the data: <strong>Continuity errors</strong> and <strong>Time step continuity error</strong>, <strong>Field minimum and maximum</strong> (switched on by the function object in Case Setup), <strong>Probes</strong> and <strong>Surface averages</strong>.</p>
 <p><strong>Probes.</strong> Under <strong>Probes</strong>, <strong>Add probe at x y z (metres)</strong> adds a probe during a run; probes can be removed again. The probed values are plotted per probe.</p>
 <p><strong>Monitoring layouts.</strong> Type a <strong>Layout name</strong> and click <strong>Save layout</strong> to keep the current arrangement of plots (which are shown, residual kind). Saving over an existing name asks <strong>Replace layout</strong> or <strong>Keep existing layout</strong>. <strong>Delete layout</strong> asks before deleting (<strong>Keep layout</strong> is the safe choice).</p>
@@ -578,7 +578,7 @@
 </tbody>
 </table></div>
 <p><strong>Run warnings.</strong> The heading <strong>Run warnings</strong> collects what the run shows: residual growth, a high Courant number and negative values in fields that must be positive; it reads <code>No warnings.</code> when there are none. Queued runs and headless sweeps get the same guards and record their inputs.</p>
-<p><strong>Change run parameters.</strong> While a transient run is going, the fold <strong>Change run parameters</strong> lets you edit run parameters and click <strong>Apply to running solver</strong>; the solver reads the new values at its next time step and the change is recorded.</p>
+<p><strong>Change run parameters.</strong> While a transient run is going, the fold <strong>Change run parameters</strong> lets you edit run parameters and click <strong>Apply to solver</strong>; the solver reads the new values at its next time step and the change is recorded.</p>
 <h2 data-number="16.11" id="s04-run-monitoring-the-finished-run"><span class="header-section-number">16.11</span> The finished run<a aria-label="Link to this section" class="headerlink" href="#s04-run-monitoring-the-finished-run">#</a></h2>
 <p>When a run has ended, three folds appear under the controls.</p>
 <ul>
@@ -767,7 +767,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
   </div>
 </footer>
 

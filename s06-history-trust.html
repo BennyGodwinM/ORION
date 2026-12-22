@@ -302,7 +302,7 @@
 </tr>
 <tr class="even">
 <td><strong>Actions</strong></td>
-<td><strong>Suppress this change</strong> or <strong>Restore this change</strong>, and <strong>Roll back to here</strong>. A disabled <strong>Roll back to here</strong> has its reason under it: <code>Cannot roll back to here: &lt;reason&gt;</code>. The latest roll-back also has <strong>Undo rollback</strong>.</td>
+<td><strong>Suppress this change</strong> or <strong>Restore this change</strong>, and <strong>Roll back here</strong>. A disabled <strong>Roll back here</strong> has its reason under it: <code>Cannot roll back to here: &lt;reason&gt;</code>. The latest roll-back also has <strong>Undo rollback</strong>.</td>
 </tr>
 </tbody>
 </table></div>
@@ -448,7 +448,7 @@
 <h3 data-number="18.2.8" id="sec:s06-rollback"><span class="header-section-number">18.2.8</span> Procedure: roll back to a change<a aria-label="Link to this section" class="headerlink" href="#sec:s06-rollback">#</a></h3>
 <p>A roll-back returns the case to the state right after an earlier change. Later changes stay in the list, marked <code>Rolled back</code>, and are no longer applied.</p>
 <ol type="1">
-<li>In the row of the change, click <strong>Roll back to here</strong>.</li>
+<li>In the row of the change, click <strong>Roll back here</strong>.</li>
 <li>Read the dialog <strong>Roll back to change #N?</strong>: <code>This returns the case to the state right after change #N (&lt;description&gt;). Changes #a to #b stay listed, marked "Rolled back" and not applied. The roll-back is recorded as a new change-history entry, and "Undo rollback" returns the case to how it is now.</code></li>
 <li>Click <strong>Roll back</strong>. <strong>Cancel</strong> has focus when the dialog opens, and Escape cancels.</li>
 </ol>
@@ -458,7 +458,7 @@
 <figcaption><span class="caption-label">FIG 18.4</span> The roll-back confirmation.</figcaption>
 </figure>
 <p><em>Source: ORION 0.1.0, dark theme.</em></p>
-<p><strong>Roll back to here</strong> is disabled, with <code>Cannot roll back to here: &lt;reason&gt;</code> under it, when:</p>
+<p><strong>Roll back here</strong> is disabled, with <code>Cannot roll back to here: &lt;reason&gt;</code> under it, when:</p>
 <div class="table-wrap"><table data-num="18.6" id="tbl:s06-rollback-reasons">
 <caption><span class="caption-label">TBL 18.6</span> Roll-back refusals.</caption>
 
@@ -501,7 +501,7 @@
 <p>A suppression or roll-back that changes the geometry, patches, domain, refinement boxes, material point or mesh settings makes the existing mesh out of date. Mesh, Run &amp; Monitor and Post-Processing then show the heading <code>Mesh out of date</code> and <code>The mesh is out of date: change #4 (&lt;description&gt;) was suppressed. Next: click "Mesh" on the Mesh Workspace (S-02).</code> <strong>Run</strong> is refused with <code>Cannot run the solver: the mesh is out of date, because change #4 (…) was suppressed.</code> / <code>Next: click "Mesh" on the Mesh Workspace (S-02), then click Run again.</code> The credibility record of results built on that mesh carries <code>Built on an out-of-date mesh: …</code>.</p>
 <p>The mark clears after a new mesh run, or when the mesh inputs again match those the mesh was built from exactly (for example after you restore the change).</p>
 <h3 data-number="18.2.11" id="s06-history-trust-while-a-job-runs"><span class="header-section-number">18.2.11</span> While a job runs<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-while-a-job-runs">#</a></h3>
-<p>While a mesh run or the solver runs, a notice at the top reads <code>Suppressing and rolling back are unavailable while a job runs</code> and <code>&lt;job&gt; is running. Stop it on Run &amp; Monitor (S-04) — or wait for it to finish — then try again.</code> <strong>Suppress this change</strong>, <strong>Restore this change</strong>, <strong>Roll back to here</strong> and <strong>Undo rollback</strong> are disabled.</p>
+<p>While a mesh run or the solver runs, a notice at the top reads <code>Suppressing and rolling back are unavailable while a job runs</code> and <code>&lt;job&gt; is running. Stop it on Run &amp; Monitor (S-04) — or wait for it to finish — then try again.</code> <strong>Suppress this change</strong>, <strong>Restore this change</strong>, <strong>Roll back here</strong> and <strong>Undo rollback</strong> are disabled.</p>
 <div aria-label="Warning" class="admonition warning" role="note">
 <p class="admonition-title">Warning</p>
 <p>A suppression or roll-back rewrites the case. Results of runs already made do not change, and they no longer match the case. Run again afterwards.</p>
@@ -612,7 +612,7 @@
 <h3 data-number="18.4.2" id="s06-history-trust-assumptions-and-limitations"><span class="header-section-number">18.4.2</span> Assumptions and limitations<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-assumptions-and-limitations">#</a></h3>
 <p>The register lists what the results assume. Entries written from Case Setup and the mesh are tagged <code>(from setup)</code>: steady or transient flow, incompressible or compressible, isothermal, the constant kinematic viscosity, the RANS turbulence model, wall functions or a resolved wall, symmetry planes, a two-dimensional (<code>empty</code>) or axisymmetric (<code>wedge</code>) mesh. They follow the setup while the record is open. Add your own in <strong>Add assumption</strong> and click <strong>Add</strong> (tagged <code>(added)</code>); <strong>Remove</strong> deletes an entry you added. An empty or duplicate entry is refused with the reason next to the field.</p>
 <h3 data-number="18.4.3" id="s06-history-trust-compliance-claim-and-exports"><span class="header-section-number">18.4.3</span> Compliance claim and exports<a aria-label="Link to this section" class="headerlink" href="#s06-history-trust-compliance-claim-and-exports">#</a></h3>
-<p>Under <strong>Compliance claim (FAA-01)</strong> fill in <strong>14 CFR section and paragraph</strong>, <strong>Means of compliance</strong>, <strong>Plan or checklist item</strong> and <strong>Statement</strong>, then click <strong>Link run to claim</strong> to attach the claim to the chosen run. <strong>Remove claim</strong> removes it. Empty required fields are named next to the field. A run with none reads <code>This run has no compliance claim linked.</code></p>
+<p>Under <strong>Compliance claim (FAA-01)</strong> fill in <strong>14 CFR section and paragraph</strong>, <strong>Means of compliance</strong>, <strong>Plan or checklist item</strong> and <strong>Statement</strong>, then click <strong>Link to claim</strong> to attach the claim to the chosen run. <strong>Remove claim</strong> removes it. Empty required fields are named next to the field. A run with none reads <code>This run has no compliance claim linked.</code></p>
 <div class="table-wrap"><table data-num="18.8" id="tbl:s06-exports">
 <caption><span class="caption-label">TBL 18.8</span> Exports.</caption>
 
@@ -632,7 +632,7 @@
 <td>A Markdown verification and validation report for the run (default name <code>vv-report.md</code>). Message: <code>Exported the V&amp;V report to &lt;file&gt;.</code></td>
 </tr>
 <tr class="odd">
-<td><strong>Export validation and analysis report…</strong></td>
+<td><strong>Export FAA report…</strong></td>
 <td>A Markdown validation and analysis report for the run (default name <code>validation-and-analysis-report.md</code>) with the compliance claim.</td>
 </tr>
 <tr class="even">
@@ -888,7 +888,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
   </div>
 </footer>
 

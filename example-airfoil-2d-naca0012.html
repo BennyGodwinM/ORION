@@ -459,7 +459,7 @@ y_t = 5t\,(0.2969\sqrt{x} - 0.1260x - 0.3516x^2 + 0.2843x^3 - 0.1036x^4),\quad t
 </ol>
 <h3 data-number="30.4.3" id="example-airfoil-2d-naca0012-2-3-name-the-wing-patch"><span class="header-section-number">30.4.3</span> 2.3 Name the wing patch<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-2-3-name-the-wing-patch">#</a></h3>
 <ol type="1">
-<li>In the 2D top-down preview, drag a box around the whole wing outline (or select the faces in the face list and click <strong>Name selection as patch…</strong>).</li>
+<li>In the 2D top-down preview, drag a box around the whole wing outline (or select the faces in the face list and click <strong>Name as patch…</strong>).</li>
 <li>Right-click the selection and choose <strong>Name as patch…</strong>. In the “Name as patch” dialog type <code>wing</code> in “Patch name” and click <strong>Create</strong>.</li>
 </ol>
 <p>The tree now reads “Patch wing — 480 faces”. The patch is the whole wing surface and is the only wall. In Case Setup it will have the Wall role. Splitting the tip cap or the root cap into their own patches would give you a force breakdown per patch; select those faces separately from the face list and name them the same way.</p>
@@ -944,7 +944,7 @@ k = \tfrac32 (U I)^2
 <p><em>Source: CALC 33.5 and 33.6; <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi class="v">q</mi><mi class="v">S</mi><mi class="v">c</mi><mo>=</mo><mn>6</mn><mo>,</mo><mn>202</mn></mrow><annotation encoding="application/x-tex">qSc = 6{,}202</annotation></semantics></math> N·m. Status: <code>ARITHMETIC</code>.</em></p>
 <p>If you have the coefficient history, the last row of <code>coefficient.dat</code> (v2406) or <code>forceCoeffs.dat</code> (OpenFOAM 11) in the case’s <code>postProcessing</code> folder gives Cd, Cl and Cm directly; the header line shows the column order.</p>
 <h3 data-number="30.8.4" id="example-airfoil-2d-naca0012-6-4-check-y"><span class="header-section-number">30.8.4</span> 6.4 Check <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi class="v">y</mi><mo>+</mo></msup><annotation encoding="application/x-tex">y^+</annotation></semantics></math><a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-6-4-check-y">#</a></h3>
-<p>In Post-Processing open <strong>Colour by</strong>, then the <strong>Field</strong> selector, and choose <strong>y+</strong> (this field needs a valid kinematic viscosity). Click <strong>Add Cut Plane</strong> on the mid-span plane and use <strong>Pick at Plane Centre</strong> or click in the viewport to read the field value on the wing surface at a few chordwise positions. The planning value was 96 at level 6 and 192 at level 5; expect real values to scatter around the plan, lower near the leading edge and higher over the suction peak. If most of the wing is below 30 or above 300, change the surface level and re-mesh.</p>
+<p>In Post-Processing open <strong>Colour by</strong>, then the <strong>Field</strong> selector, and choose <strong>y+</strong> (this field needs a valid kinematic viscosity). Click <strong>Add Cut Plane</strong> on the mid-span plane and use <strong>Pick plane centre</strong> or click in the viewport to read the field value on the wing surface at a few chordwise positions. The planning value was 96 at level 6 and 192 at level 5; expect real values to scatter around the plan, lower near the leading edge and higher over the suction peak. If most of the wing is below 30 or above 300, change the surface level and re-mesh.</p>
 <h2 data-number="30.9" id="example-airfoil-2d-naca0012-7-the-polar"><span class="header-section-number">30.9</span> 7. The polar<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-7-the-polar">#</a></h2>
 <h3 data-number="30.9.1" id="example-airfoil-2d-naca0012-7-1-one-mesh-one-case-per-angle-the-study-panel"><span class="header-section-number">30.9.1</span> 7.1 One mesh, one case per angle: the Study panel<a aria-label="Link to this section" class="headerlink" href="#example-airfoil-2d-naca0012-7-1-one-mesh-one-case-per-angle-the-study-panel">#</a></h3>
 <p>A polar is the same case at several angles. The angle is a Case Setup input, so the mesh does not change from one angle to the next. The Study sections of Case Setup (Parameters, Study matrix, Study results) turn that into one action.</p>
@@ -1123,7 +1123,7 @@ k = \tfrac32 (U I)^2
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12fc6ea78</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
   </div>
 </footer>
 
