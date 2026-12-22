@@ -5,6 +5,7 @@
 //! text: loading, empty (no study yet), error, and populated.
 
 use crate::study_results::{results_csv, series, StudyResults};
+use crate::widgets::group::GroupExt;
 use egui::Ui;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -511,14 +512,13 @@ impl StudyResultsView {
 
     /// Draws the section; `dir` is the study folder (a press of Refresh reads it again).
     pub fn render(&mut self, ui: &mut Ui, dir: &Path) {
-        let header = egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
-            .id_source("study_results_section")
-            .default_open(true);
+        let header =
+            egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading()).default_open(true);
         if let Some(header) =
             self.options
                 .collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
         {
-            header.show(ui, |ui| self.render_body(ui, dir));
+            header.show_remembered(ui, "study_results/results", |ui| self.render_body(ui, dir));
         }
     }
 
@@ -668,9 +668,8 @@ impl StudyResultsView {
             }
         });
         egui::CollapsingHeader::new(DIFFERENCE_HEADING)
-            .id_source("study_results_differences")
             .default_open(true)
-            .show(ui, |ui| {
+            .show_remembered(ui, "study_results/differences", |ui| {
                 if ui
                     .button(DIFFERENCE_EXPORT_LABEL)
                     .on_hover_text("Save the differences between cases as a CSV file")
@@ -741,9 +740,10 @@ impl StudyResultsView {
     /// NUM-09: how each case's numerical uncertainty of the plotted coefficient was combined from
     /// its mesh, iteration and time-step parts (a part with no estimate is named as such).
     fn render_numerical_uncertainty(ui: &mut Ui, r: &StudyResults, coefficient: &str) {
-        egui::CollapsingHeader::new(NUMERICAL_UNCERTAINTY_HEADING)
-            .id_source("study_results_num09")
-            .show(ui, |ui| {
+        egui::CollapsingHeader::new(NUMERICAL_UNCERTAINTY_HEADING).show_remembered(
+            ui,
+            "study_results/numerical_uncertainty",
+            |ui| {
                 ui.label(format!(
                     "Numerical uncertainty of {coefficient}: u_num is the root sum of squares of a \
                      mesh part, an iteration part and a time-step part. The mesh part is the \
@@ -766,7 +766,8 @@ impl StudyResultsView {
                     };
                     ui.label(format!("{}: {text}", case.folder));
                 }
-            });
+            },
+        );
     }
 
     fn render_populated(&mut self, ui: &mut Ui, r: &StudyResults, error: egui::Color32) {

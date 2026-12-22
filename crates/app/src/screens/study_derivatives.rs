@@ -7,6 +7,7 @@
 
 use crate::stability_derivatives::{csv, derivatives, DerivativeGroup, DerivativeRequest};
 use crate::study_results::StudyResults;
+use crate::widgets::group::GroupExt;
 use egui::Ui;
 use post_processing::axis_systems::AxisSystem;
 
@@ -134,15 +135,13 @@ impl DerivativePanel {
     pub fn render(&mut self, ui: &mut Ui, r: &StudyResults, view: &crate::option_panel::PanelView) {
         self.ensure_defaults(r);
         let error = ui.visuals().error_fg_color;
-        let header = egui::CollapsingHeader::new(HEADING)
-            .id_source("study_derivatives_section")
-            .default_open(false);
+        let header = egui::CollapsingHeader::new(HEADING).default_open(false);
         let Some(header) =
             view.collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
         else {
             return;
         };
-        header.show(ui, |ui| {
+        header.show_remembered(ui, "study_derivatives/derivatives", |ui| {
             if r.with_results() == 0 || r.varied_parameters().is_empty() {
                 ui.label(NO_SWEEP_TEXT);
                 return;

@@ -7,6 +7,7 @@
 //! reader `orion flow-balance` uses: the mass flow of each patch, the balance error and the
 //! pressure drop and loss coefficient between two patches.
 
+use crate::widgets::group::GroupExt;
 use case_writer::pipe::{Fluid, PipeDrive, PipeSpec};
 use case_writer::pipe_bend::BendSpec;
 use egui::Ui;
@@ -408,15 +409,13 @@ impl PipeForm {
     ) -> bool {
         let mut written = false;
         let error = ui.visuals().error_fg_color;
-        let header = egui::CollapsingHeader::new(HEADING)
-            .id_source("pipe_flow_section")
-            .default_open(false);
+        let header = egui::CollapsingHeader::new(HEADING).default_open(false);
         let Some(header) =
             view.collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
         else {
             return false;
         };
-        header.show(ui, |ui| {
+        header.show_remembered(ui, "pipe_flow/pipe_flow", |ui| {
             ui.label(INTRO_TEXT);
             ui.horizontal_wrapped(|ui| {
                 let l = ui.label("Shape");

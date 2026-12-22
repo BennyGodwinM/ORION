@@ -392,14 +392,14 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-23 | P0  | 1   | S    | Theme switch timing, 10 OS theme changes                                    | In progress |
 | UIX-24 | P1  | 7   | A    | Contrast scan of 20 screens in 2 themes                                     | In progress |
 | UIX-25 | P1  | 7   | S    | 10-token theme file, 20 invalid theme files                                 | In progress |
-| UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | In progress |
+| UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | Passing |
 | UIX-27 | P1  | 7   | S    | 20 settings, 20 rebound commands, 10 conflicts                              | In progress |
 | UIX-28 | P1  | 7   | S    | Palette timing, 50 menu commands                                            | Passing     |
 | UIX-29 | P0  | 1   | A    | 1920 by 1080 screenshot, brand and icon licence scan                        | In progress |
 | UIX-30 | P1  | 7   | A    | Theme switch on 3D view, plots, wiki; 20-screen scan                        | In progress |
 | UIX-31 | P1  | 1   | A    | Icon audit, 12 common icons, 5-user naming test                             | In progress |
 | UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | In progress |
-| UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | In progress |
+| UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | Passing |
 | UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | In progress |
 | UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | In progress |
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |

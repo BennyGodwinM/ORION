@@ -11,6 +11,7 @@
 //! recorded as a change-history entry (field, old value, new value, timestamp), never once per
 //! keystroke. `gui.rs` drains them into the project's `.history.jsonl` each frame.
 
+use crate::widgets::group::GroupExt;
 use case_writer::atmosphere::{flow_condition_in, AtmosphereModel, FlowCondition, SpeedInput};
 use case_writer::initial_conditions::InitialCondition;
 use case_writer::units::{LengthUnit, Quantity, UnitSystem};
@@ -1512,9 +1513,8 @@ impl CaseSetupWizard {
     fn render_flow_calculator(&mut self, ui: &mut egui::Ui) {
         let units = self.wizard.unit_system;
         let length = units.unit(Quantity::Length);
-        let header = egui::CollapsingHeader::new("Flow condition calculator")
-            .id_source("case_setup_flow_calculator");
-        header.show(ui, |ui| {
+        let header = egui::CollapsingHeader::new("Flow condition calculator");
+        header.show_remembered(ui, "case_setup_wizard/flow_calculator", |ui| {
             if self.flow_calculator.reference_length_text.is_empty() {
                 if let Some(chord) = self.chord_m {
                     self.flow_calculator.reference_length_text =

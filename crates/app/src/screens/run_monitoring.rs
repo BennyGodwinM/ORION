@@ -12,6 +12,7 @@ use crate::screens::plot_export::{
 };
 use crate::widgets::core_count::CoreCountField;
 use crate::widgets::error_banner::ErrorBanner;
+use crate::widgets::group::GroupExt;
 use crate::widgets::skippable::add_enabled_skippable;
 use run_control::convergence::ConvergenceCriterion;
 use run_control::force_coeffs::MonitoredQuantity;
@@ -1369,27 +1370,31 @@ impl RunMonitoring {
         if !self.is_running() || self.is_stopping() {
             return;
         }
-        ui.collapsing("Change run parameters", |ui| {
-            egui::Grid::new("live_run_parameters").show(ui, |ui| {
-                for (index, parameter) in LiveParameter::ALL.into_iter().enumerate() {
-                    let label = ui.label(parameter.label());
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.live_values[index])
-                            .id(live_field_id(parameter))
-                            .desired_width(100.0),
-                    )
-                    .labelled_by(label.id);
-                    ui.end_row();
+        egui::CollapsingHeader::new("Change run parameters").show_remembered(
+            ui,
+            "run_monitoring/change_run_parameters",
+            |ui| {
+                egui::Grid::new("live_run_parameters").show(ui, |ui| {
+                    for (index, parameter) in LiveParameter::ALL.into_iter().enumerate() {
+                        let label = ui.label(parameter.label());
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.live_values[index])
+                                .id(live_field_id(parameter))
+                                .desired_width(100.0),
+                        )
+                        .labelled_by(label.id);
+                        ui.end_row();
+                    }
+                });
+                if let Some(error) = &self.live_error {
+                    ui.colored_label(ui.visuals().error_fg_color, error);
                 }
-            });
-            if let Some(error) = &self.live_error {
-                ui.colored_label(ui.visuals().error_fg_color, error);
-            }
-            if ui.button("Apply to running solver").clicked() {
-                self.apply_live_parameters();
-            }
-            ui.weak("The solver reads the new values at its next time step.");
-        });
+                if ui.button("Apply to running solver").clicked() {
+                    self.apply_live_parameters();
+                }
+                ui.weak("The solver reads the new values at its next time step.");
+            },
+        );
     }
 
     /// What is shown above the run controls: live parameters, warnings, live values and the status.
@@ -2469,9 +2474,8 @@ impl RunMonitoring {
         }
         let lines = report.lines();
         egui::CollapsingHeader::new(&lines[0])
-            .id_source("run_time_step_report")
             .default_open(false)
-            .show(ui, |ui| {
+            .show_remembered(ui, "run_monitoring/time_step_report", |ui| {
                 for line in lines.iter().skip(1) {
                     ui.label(line.trim_start());
                 }
@@ -2506,9 +2510,8 @@ impl RunMonitoring {
             return;
         };
         egui::CollapsingHeader::new(TRANSIENT_ANALYSIS_HEADING)
-            .id_source("run_transient_analysis")
             .default_open(false)
-            .show(ui, |ui| {
+            .show_remembered(ui, "run_monitoring/transient_analysis", |ui| {
                 ui.horizontal(|ui| {
                     let label = ui.label(AVERAGE_FROM_LABEL);
                     ui.add(
@@ -2549,9 +2552,8 @@ impl RunMonitoring {
             count(S::Diverging)
         );
         egui::CollapsingHeader::new(heading)
-            .id_source("run_value_states")
             .default_open(false)
-            .show(ui, |ui| {
+            .show_remembered(ui, "run_monitoring/value_states", |ui| {
                 egui::Grid::new("run_value_states_grid")
                     .striped(true)
                     .show(ui, |ui| {
@@ -3057,9 +3059,8 @@ impl RunMonitoring {
                 if report.passes { "PASS" } else { "FAIL" }
             );
             egui::CollapsingHeader::new(heading)
-                .id_source("run_convergence_report")
                 .default_open(false)
-                .show(ui, |ui| {
+                .show_remembered(ui, "run_monitoring/convergence_report", |ui| {
                     for line in report.lines().into_iter().skip(1) {
                         ui.label(line);
                     }
