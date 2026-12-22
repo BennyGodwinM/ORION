@@ -58,9 +58,11 @@ pub const PROBE_FIELD: &str = "Probe field";
 pub const COLOUR_MAP: &str = "Colour map";
 pub const COLOUR_RANGE: &str = "Colour range";
 pub const CONTOUR_LEVELS: &str = "Contour levels";
+/// INT-24: whether ORION may open a network connection (`network_policy`).
+pub const NETWORK_MODE: &str = "Network access";
 
 /// Every setting, in the order the screen and the file list them.
-pub const DEFS: [Def; 20] = [
+pub const DEFS: [Def; 21] = [
     Def {
         name: THEME,
         group: "General",
@@ -181,6 +183,12 @@ pub const DEFS: [Def; 20] = [
         group: "Post-Processing",
         kind: Kind::Whole(1, 50),
         default: "10",
+    },
+    Def {
+        name: NETWORK_MODE,
+        group: "General",
+        kind: Kind::Choice(&["Open", "Approved hosts only", "No network"]),
+        default: "Open",
     },
 ];
 
@@ -349,20 +357,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_uix_27_there_are_20_settings_with_valid_defaults() {
-        assert_eq!(DEFS.len(), 20);
+    fn test_uix_27_there_are_21_settings_with_valid_defaults() {
+        assert_eq!(DEFS.len(), 21);
         for d in &DEFS {
             assert_eq!(check(d, d.default).as_deref(), Ok(d.default), "{}", d.name);
         }
         let mut names: Vec<_> = DEFS.iter().map(|d| d.name).collect();
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), 20, "names are unique");
+        assert_eq!(names.len(), 21, "names are unique");
     }
 
     #[test]
     fn test_uix_27_the_file_and_the_values_round_trip_for_every_setting() {
-        // Change each of the 20 settings, write the file, read it back: the same values.
+        // Change each of the 21 settings, write the file, read it back: the same values.
         let changed = [
             "Dark",
             "in",

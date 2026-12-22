@@ -1,3 +1,4 @@
+pub mod cad_link_notice;
 pub mod core_count;
 pub mod error_banner;
 pub mod group;

@@ -1364,6 +1364,13 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
         }
     }
 
+    /// The panels wrap their text to their width and scroll down, never sideways.
+    fn scroll_bars(&self, tab: &Self::Tab) -> [bool; 2] {
+        // Imported geometry lays its view and its tools side by side, each scrolling on its own.
+        let own_layout = tab == "3D Viewport" && self.app.geometry.state == ScreenState::Populated;
+        [tab == "Log", !own_layout]
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Self::Tab) {
         match tab.as_str() {
             "3D Viewport" => self.app.render_geometry_workspace(ui),
@@ -3423,6 +3430,9 @@ impl OrionApp {
     }
 
     fn open_new_project_dialog(&mut self) {
+        // The dialog is drawn by the Geometry screen, so File > New project (Ctrl+N) from any
+        // other tab shows nothing unless that tab is brought forward.
+        self.active_tab = 0;
         self.geometry.new_project_dialog_open = true;
         // INT-05: plugins installed since the last time are listed.
         self.geometry.plugins_found = None;
@@ -3666,6 +3676,11 @@ impl OrionApp {
         // A loaded state is the starting point for change recording, not an edit.
         self.case_setup.rebaseline_history();
         self.open_project(dir.to_path_buf(), name.to_string());
+        // INT-07: the link to the CAD file the geometry was read from, saved beside the project.
+        self.geometry.cad_link = crate::cad_link::load(dir, name);
+        self.geometry.restore_parametric();
+        self.geometry.cad_check = crate::cad_link::Check::Unchanged;
+        self.geometry.cad_link_unsaved = false;
         self.undo = project_store::undo::UndoStack::new();
         self.resync_snapshot();
         // BAS-02: what was opened is what the project file holds.
@@ -4578,6 +4593,7 @@ impl OrionApp {
                     ui.set_max_width(ABOUT_DIALOG_WIDTH);
                     ui.label(about_dialog_version_text());
                     ui.label(format!("Theme: {}", self.general.saved.theme.label()));
+                    ui.add(egui::Label::new(ABOUT_ORION_LICENCE).wrap());
                     // INT-20 / TOR-01-6mzIe5M: the OpenFOAM licence notice.
                     for line in ABOUT_OPENFOAM_NOTICE {
                         ui.add(egui::Label::new(line).wrap());
@@ -4732,7 +4748,7 @@ impl OrionApp {
 fn geometry_import_filter() -> (&'static str, &'static [&'static str]) {
     (
         "Geometry",
-        &["stl", "step", "stp", "igs", "iges", "obj", "ply"],
+        &["stl", "step", "stp", "igs", "iges", "obj", "ply", "scad"],
     )
 }
 
@@ -4870,6 +4886,9 @@ fn third_party_libraries() -> Vec<(&'static str, &'static str, &'static str)> {
 
 /// The width the About dialog's text wraps at — inside the 1024 x 768 minimum window.
 const ABOUT_DIALOG_WIDTH: f32 = 440.0;
+
+/// The licence ORION itself is released under (the `LICENSE` file; `license` in Cargo.toml).
+const ABOUT_ORION_LICENCE: &str = "ORION is released under the MIT License.";
 
 /// INT-20 / TOR-01-6mzIe5M: what the About dialog says about OpenFOAM — its licence (version 3
 /// or later), that it runs as a separate program, that ORION is not endorsed, and whose
@@ -5236,7 +5255,35 @@ impl OrionApp {
         }
     }
 
+    /// INT-07: writes the CAD link beside the project file once there is a project to hold it.
+    fn save_cad_link_if_unsaved(&mut self) {
+        if !self.geometry.cad_link_unsaved {
+            return;
+        }
+        let (Some(dir), Some(name), Some(link)) = (
+            self.open_project_dir.clone(),
+            self.open_project_name.clone(),
+            self.geometry.cad_link.clone(),
+        ) else {
+            return;
+        };
+        match crate::cad_link::save(&dir, &name, &link) {
+            Ok(()) => self.geometry.cad_link_unsaved = false,
+            Err(e) => {
+                tracing::warn!("the link to the CAD file could not be saved: {e}");
+                // Not retried every frame.
+                self.geometry.cad_link_unsaved = false;
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn save_cad_link_if_unsaved_for_test(&mut self) {
+        self.save_cad_link_if_unsaved();
+    }
+
     fn render_geometry_workspace(&mut self, ui: &mut egui::Ui) {
+        self.save_cad_link_if_unsaved();
         match self.geometry.state {
             ScreenState::Empty => {
                 let (_label, button) = GeometryWorkspace::render_empty_state(ui);
@@ -5284,11 +5331,77 @@ impl OrionApp {
                 }
             }
             ScreenState::Populated => {
-                self.geometry.render_populated_state(ui);
+                // INT-07: the geometry's CAD file changed on disk (or went missing).
+                if self.geometry.look_at_cad_file() {
+                    ui.ctx().request_repaint();
+                }
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_secs(1));
+                let linked_name = self
+                    .geometry
+                    .cad_link
+                    .as_ref()
+                    .map(|l| l.file_name())
+                    .unwrap_or_default();
+                match crate::widgets::cad_link_notice::show(
+                    ui,
+                    &self.geometry.cad_check,
+                    &linked_name,
+                ) {
+                    Some(crate::widgets::cad_link_notice::Choice::Update) => {
+                        self.geometry.update_from_cad_file();
+                    }
+                    Some(crate::widgets::cad_link_notice::Choice::Keep) => {
+                        self.geometry.keep_geometry_over_cad_file();
+                    }
+                    None => {}
+                }
+                // The 3D view takes the panel; the tools stand in a column on its right. The
+                // view is laid out first, so Tab visits it before the tools.
+                let total = ui.available_rect_before_wrap().intersect(ui.clip_rect());
+                let gap = 12.0;
+                let tools_width = (total.width() * 0.34)
+                    .clamp(280.0, 420.0)
+                    .min(total.width() * 0.5);
+                let view_rect = egui::Rect::from_min_max(
+                    total.min,
+                    egui::pos2(total.max.x - tools_width - gap, total.max.y),
+                );
+                let tools_rect = egui::Rect::from_min_max(
+                    egui::pos2(total.max.x - tools_width, total.min.y),
+                    total.max,
+                );
+                ui.allocate_ui_at_rect(view_rect, |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_source("geometry_view_column")
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            // Nothing in the column may ask for more width than it has.
+                            ui.set_max_width(view_rect.width() - 14.0);
+                            self.geometry.render_populated(
+                                ui,
+                                crate::screens::geometry_workspace::PopulatedPart::Viewport,
+                            );
+                        });
+                });
+                ui.allocate_ui_at_rect(tools_rect, |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_source("geometry_tools_column")
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.set_max_width(tools_rect.width() - 14.0);
+                            self.geometry.render_populated(
+                                ui,
+                                crate::screens::geometry_workspace::PopulatedPart::Tools,
+                            );
+                        });
+                });
             }
         }
+        let show_buttons = self.geometry.state != ScreenState::Populated;
 
         if cfg!(debug_assertions)
+            && show_buttons
             && ui
                 .button("Simulate WSL2 error")
                 .on_hover_text("Debug builds only: shows the error shown when WSL2 is not found")
@@ -5297,7 +5410,7 @@ impl OrionApp {
             self.simulate_wsl2_error_debug(ui);
         }
 
-        self.render_project_buttons_and_new_project_dialog(ui);
+        self.render_project_buttons_and_new_project_dialog(ui, show_buttons);
     }
 
     /// UIX-36: the Mesh Workspace view picks from the geometry (its patches as parts) and,
@@ -5625,6 +5738,8 @@ impl OrionApp {
     /// The screen owns its whole state machine (including writing the case and showing a
     /// failed write's problem and next action) so its tests drive the exact same code path.
     fn render_case_setup_wizard(&mut self, ui: &mut egui::Ui) {
+        // Cards read best at a line length of about a screen, not across a 4K window.
+        ui.set_max_width(ui.available_width().min(1100.0));
         // TOR-03-vR41Xtr / TOR-03-M4puXO2: lengths are entered in the project's unit.
         self.case_setup.length_unit = self.geometry.length_units().map(Into::into);
         // Destructive actions: Solve asks before overwriting files edited outside ORION.
@@ -8116,7 +8231,20 @@ impl OrionApp {
         }
     }
 
-    fn render_project_buttons_and_new_project_dialog(&mut self, ui: &mut egui::Ui) {
+    fn render_project_buttons_and_new_project_dialog(
+        &mut self,
+        ui: &mut egui::Ui,
+        show_buttons: bool,
+    ) {
+        let mut new_project_button_id = ui.id().with(new_project_open_button_id());
+        if show_buttons {
+            new_project_button_id = self.render_project_buttons(ui);
+        }
+        self.render_project_notes_and_dialog(ui, new_project_button_id);
+    }
+
+    /// The New / Open / Save / Save as buttons of the start page; returns the New button's id.
+    fn render_project_buttons(&mut self, ui: &mut egui::Ui) -> egui::Id {
         // TOR-01-21o2j3S: the "New Project" button carries the stable id focus returns to when
         // the dialog it opens is closed — captured once here, used by the dialog closure below
         // in the same frame.
@@ -8153,7 +8281,14 @@ impl OrionApp {
         {
             self.start_save_as();
         }
+        new_project_button_id
+    }
 
+    fn render_project_notes_and_dialog(
+        &mut self,
+        ui: &mut egui::Ui,
+        new_project_button_id: egui::Id,
+    ) {
         if let Some(note) = &self.template_note {
             if crate::screens::template_picker::render_note(ui, note) {
                 self.template_note = None;
@@ -9717,6 +9852,12 @@ fn native_options() -> eframe::NativeOptions {
 
 /// Issue #53: what a launch says (problem, next action) when another ORION holds the
 /// single-instance lock but never answers — instead of exiting silently.
+/// INT-24: the second launch in locked mode.
+const LOCKED_INSTANCE_MESSAGE: (&str, &str) = (
+    "ORION is already running, and Network access is set to No network, so this launch cannot bring its window forward.",
+    "Switch to the running ORION window from the taskbar.",
+);
+
 const UNRESPONSIVE_INSTANCE_MESSAGE: (&str, &str) = (
     "ORION is already running, but its window did not respond.",
     "Close ORION (end it in Task Manager if no window is open), then start it again.",
@@ -9758,22 +9899,52 @@ pub fn run(app_data: Option<std::path::PathBuf>, backend: ExecutionBackend) {
     // TOR-01-mT5p854: acquire the single-instance lock before anything else. A second launch
     // signals the first instance and exits here — it never creates a window. Issue #53: a lock
     // still held by an instance that was just killed is waited out, not taken as a running one.
-    let mut instance_guard =
-        match single_instance::acquire_or_focus(&lock_name, single_instance::FOCUS_WAIT) {
-            single_instance::Launch::First(guard) => guard,
-            single_instance::Launch::Focused => return,
-            single_instance::Launch::Unresponsive => {
-                let (problem, next) = UNRESPONSIVE_INSTANCE_MESSAGE;
-                tracing::error!("{problem} {next}");
-                rfd::MessageDialog::new()
-                    .set_level(rfd::MessageLevel::Error)
-                    .set_title("ORION")
-                    .set_description(format!("{problem}\n\n{next}"))
-                    .set_buttons(rfd::MessageButtons::Ok)
-                    .show();
-                std::process::exit(1);
-            }
-        };
+    // INT-24: in locked mode (Network access = No network) no socket is opened.
+    let policy_dir = app_data
+        .clone()
+        .or_else(crate::network_policy::Policy::default_dir);
+    let policy = policy_dir.as_deref().map_or_else(
+        crate::network_policy::Policy::open,
+        crate::network_policy::Policy::load,
+    );
+    if let Some(dir) = policy_dir.as_deref() {
+        crate::access_log::record(
+            dir,
+            "started",
+            "gui",
+            &format!("network-access={}", policy.mode.label()),
+        );
+    }
+    let mut instance_guard = match single_instance::acquire_or_focus_with(
+        &lock_name,
+        single_instance::FOCUS_WAIT,
+        policy.allows_listener(),
+    ) {
+        single_instance::Launch::First(guard) => guard,
+        single_instance::Launch::Focused => return,
+        single_instance::Launch::RunningLocked => {
+            let (problem, next) = LOCKED_INSTANCE_MESSAGE;
+            tracing::error!("{problem} {next}");
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Info)
+                .set_title("ORION")
+                .set_description(format!("{problem}\n\n{next}"))
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
+            return;
+        }
+        single_instance::Launch::Unresponsive => {
+            let (problem, next) = UNRESPONSIVE_INSTANCE_MESSAGE;
+            tracing::error!("{problem} {next}");
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Error)
+                .set_title("ORION")
+                .set_description(format!("{problem}\n\n{next}"))
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
+            std::process::exit(1);
+        }
+    };
 
     let _ = eframe::run_native(
         APP_ID,

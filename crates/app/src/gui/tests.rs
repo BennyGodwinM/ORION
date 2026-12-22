@@ -605,7 +605,12 @@ fn frames_until_visible(
     app: &mut OrionApp,
     wanted: &[&str],
 ) -> egui::FullOutput {
-    for _ in 0..20 {
+    // 20 quick frames, then up to 5 s more: a result read on a background thread can take
+    // longer than 20 frames on a slow runner (a debug build on Windows CI).
+    for n in 0..520 {
+        if n >= 20 {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
         let output = frame(ctx, app, vec![]);
         let painted = text_list(&output);
         if wanted.iter().all(|w| painted.iter().any(|p| p == w)) {
@@ -1932,7 +1937,12 @@ fn settled_with(
         }
         previous = Some(painted);
     }
-    panic!("{wanted:?} never became visible and still");
+    let last: Vec<String> = previous
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(t, _)| t)
+        .collect();
+    panic!("{wanted:?} never became visible and still; the last frame painted {last:?}");
 }
 
 /// The rect of the row label `#n` in the Change History table (the leftmost exact match).
@@ -8120,6 +8130,20 @@ fn select_derived_field(ctx: &egui::Context, app: &mut OrionApp, label: &str) {
         .1;
     click_pos(ctx, app, TALL_WINDOW, entry.center());
     assert_eq!(app.post_processing.selected_field.label(), label);
+    // A derived field is computed on a background thread ("Computing <field> (n s so far)…");
+    // the readout appears only when it is done. A slow runner (a debug build on Windows CI) needs
+    // longer than the few frames the click returns after, so wait up to 30 s for it.
+    for _ in 0..3000 {
+        let output = frame_at(ctx, app, TALL_WINDOW, vec![]);
+        if !texts(&output)
+            .iter()
+            .any(|(t, _)| t.starts_with("Computing "))
+        {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("{label} was still computing after 30 s");
 }
 
 /// TOR-05-qfryvEN — Given a converged 10-cell reference case with a known analytic velocity
@@ -11612,7 +11636,7 @@ fn test_issue_49_geometry_mesh_and_core_count_edits_are_recorded_in_order() {
         (
             "Geometry",
             "—".into(),
-            "cube.stl · 12 triangles · 0 open-edge loops".into(),
+            "cube.stl · 12 triangles · extent 1 x 1 x 1 · 0 open-edge loops".into(),
         ),
         ("Patch 'wing'", "—".into(), "2 faces".into()),
         (
@@ -21947,3 +21971,6 @@ mod keyboard_audit;
 
 // UIX-10: terminology audit across menus, icons, tree and controls.
 mod terminology_audit;
+
+// INT-07: the link to the CAD file and the offer to update the geometry.
+mod cad_link;

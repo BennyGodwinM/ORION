@@ -306,7 +306,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | RUN-11 | P1  | 3   | I    | Wall-time limit                        | Passing     |
 | RUN-12 | P0  | 2   | F    | 6 injected failure types               | Passing     |
 | RUN-13 | P1  | 3   | F    | Deliberately unstable case             | Passing     |
-| RUN-14 | P2  | 8a  | S    | Test Slurm cluster                     | Not started |
+| RUN-14 | P2  | 8a  | S    | Test Slurm cluster                     | In progress |
 | RUN-15 | P2  | 8a  | S    | GPU-capable build                      | Not started |
 | RUN-16 | P1  | 3   | I    | Finish, fail, converge events          | In progress |
 | RUN-17 | P0  | 2   | I+R  | 1-million-line log                     | Passing     |
@@ -491,24 +491,24 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-04 | P1  | 8a  | S    | Recorded session of 50 actions        | Passing     |
 | INT-05 | P1  | 8a  | S    | Sample plugin                         | Passing     |
 | INT-06 | P0  | 8a  | G    | Two setups differing in one value     | Passing     |
-| INT-07 | P1  | 8a  | S    | One-dimension CAD change              | Not started |
-| INT-08 | P1  | 8a  | U    | Named dimension changed by 10 percent | Not started |
+| INT-07 | P1  | 8a  | S    | One-dimension CAD change              | Passing     |
+| INT-08 | P1  | 8a  | U    | Named dimension changed by 10 percent | Passing     |
 | INT-09 | P1  | 8a  | I    | Mesh round trip through each format   | In progress |
 | INT-10 | P1  | 8a  | S    | Exported CGNS and VTK in ParaView     | In progress |
 | INT-11 | P2  | 8b  | V    | Reference compressible case in SU2    | Not started |
 | INT-12 | P2  | 8b  | S    | Optimizer with 20 evaluations         | Passing     |
 | INT-13 | P1  | 6   | U    | Two merged studies                    | Passing     |
 | INT-14 | P2  | 8b  | V    | Held-out surrogate case               | Passing     |
-| INT-15 | P1  | 8a  | S    | Test cluster                          | Not started |
-| INT-16 | P2  | 8a  | S    | Container image run                   | Not started |
-| INT-17 | P1  | 7   | R    | Case with in-situ slices              | Not started |
-| INT-18 | P1  | 7   | R    | Compressed vs plain case              | Not started |
+| INT-15 | P1  | 8a  | S    | Test cluster                          | In progress |
+| INT-16 | P2  | 8a  | S    | Container image run                   | Passing     |
+| INT-17 | P1  | 7   | R    | Case with in-situ slices              | Passing     |
+| INT-18 | P1  | 7   | R    | Compressed vs plain case              | Passing     |
 | INT-19 | P0  | 9   | A    | About window licence list             | In progress |
 | INT-20 | P0  | 9   | A    | About window and installer notice     | In progress |
 | INT-21 | P1  | 8a  | I    | Two OpenFOAM installations            | In progress |
 | INT-22 | P0  | 9   | S    | pitzDaily with network off            | Passing |
 | INT-23 | P0  | 9   | A    | Network monitor during full workflow  | Passing |
-| INT-24 | P2  | 9   | A    | Locked mode                           | Not started |
+| INT-24 | P2  | 9   | A    | Locked mode                           | In progress |
 
 ### 6.4 Performance, Verification, and Release (VER)
 
@@ -530,11 +530,11 @@ A row with two codes, for example I+S, needs both tests to pass.
 | VER-14 | P2  | 9   | S    | Forced crash consent prompt                                                           | Not started |
 | VER-15 | P0  | 9   | A    | Licence scan                                                                          | In progress |
 | VER-16 | P0  | 9   | A    | Windows signature check on installer and executables (certificate ordered in Phase 0) | Not started |
-| VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | Not started |
+| VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | In progress |
 | VER-18 | P0  | 9   | S    | One project per earlier released version, backup check                                | In progress |
 | VER-19 | P1  | 0   | A    | Two builds on two machines, checksum compare                                          | Not started |
 | VER-20 | P1  | 9   | A    | Release check of example results per solver type and application                      | Not started |
-| VER-21 | P1  | 9   | S    | Release script run on a clean runner from one tag                                     | Not started |
+| VER-21 | P1  | 9   | S    | Release script run on a clean runner from one tag                                     | In progress |
 | VER-22 | P1  | 9   | S    | 24-hour network trace with each of the 3 update sources                               | Not started |
 | VER-23 | P1  | 9   | S    | 10 scripted updates, with and without an active run                                   | Not started |
 | VER-24 | P2  | 9   | S    | Test feed of 5 stable and 5 preview releases                                          | Not started |

@@ -607,10 +607,15 @@ impl CaseSetupWizard {
         match self.state {
             ScreenState::Empty => {
                 let physics = self.wizard.physics.get_or_insert(DEFAULT_PHYSICS);
-                render_physics_wizard(ui, physics, &mut self.help);
-                ui.separator();
+                crate::widgets::shell::card(ui, None, |ui| {
+                    render_physics_wizard(ui, physics, &mut self.help)
+                });
+                ui.add_space(8.0);
                 let choice = *physics;
-                if let Some(family) = Self::render_empty_state(ui, choice) {
+                let chosen = crate::widgets::shell::card(ui, None, |ui| {
+                    Self::render_empty_state(ui, choice)
+                });
+                if let Some(family) = chosen {
                     match mesh_patches(case_dir, geometry) {
                         Ok(patches) => {
                             self.chord_m = chord_m;
@@ -1397,19 +1402,6 @@ impl CaseSetupWizard {
                 )
             }
         }
-    }
-
-    fn render_step_meta(&self, ui: &mut egui::Ui) {
-        ui.label(format!(
-            "Step {} of {} · {} · {}",
-            self.step_index + 1,
-            STEPS.len(),
-            self.current_step().label(),
-            self.wizard
-                .solver_family
-                .map(|f| f.label())
-                .unwrap_or_default()
-        ));
     }
 
     /// The error to show next to `location`, if any: always for text the user typed, and for
@@ -3001,19 +2993,30 @@ impl CaseSetupWizard {
     /// Renders the current step and the Back/Next navigation; returns `true` once "Solve" is
     /// clicked on the Review step with everything valid.
     pub fn render_populated_state(&mut self, ui: &mut egui::Ui) -> bool {
-        self.render_step_meta(ui);
-        ui.separator();
+        let names: Vec<&str> = STEPS.iter().map(|s| s.label()).collect();
+        crate::widgets::shell::stepper(ui, &names, self.step_index);
+        ui.add_space(8.0);
 
         if self.current_step() == WizardStep::PatchRoles {
             self.render_family_change(ui);
         }
         match self.current_step() {
-            WizardStep::PatchRoles => self.render_patch_roles_step(ui),
-            WizardStep::BoundaryConditions => self.render_boundary_conditions_step(ui),
-            WizardStep::Numerics => self.render_numerics_step(ui),
+            WizardStep::PatchRoles => crate::widgets::shell::card(ui, Some("Patch roles"), |ui| {
+                self.render_patch_roles_step(ui)
+            }),
+            WizardStep::BoundaryConditions => {
+                crate::widgets::shell::card(ui, Some("Boundary conditions"), |ui| {
+                    self.render_boundary_conditions_step(ui)
+                })
+            }
+            WizardStep::Numerics => crate::widgets::shell::card(ui, Some("Numerics"), |ui| {
+                self.render_numerics_step(ui)
+            }),
             WizardStep::Review => {
-                let solve_clicked = self.render_review_step(ui);
-                ui.separator();
+                let solve_clicked = crate::widgets::shell::card(ui, Some("Review"), |ui| {
+                    self.render_review_step(ui)
+                });
+                ui.add_space(6.0);
                 if ui
                     .button("Back")
                     .on_hover_text("Go back to the previous step; what you entered is kept")
@@ -3025,7 +3028,7 @@ impl CaseSetupWizard {
             }
         }
 
-        ui.separator();
+        ui.add_space(6.0);
         ui.horizontal(|ui| {
             if self.step_index > 0
                 && ui
@@ -3036,7 +3039,7 @@ impl CaseSetupWizard {
                 self.go_back();
             }
             if ui
-                .button("Next")
+                .add(crate::widgets::shell::primary_button(ui, "Next"))
                 .on_hover_text("Check this step and go to the next one")
                 .clicked()
             {
@@ -3453,9 +3456,7 @@ mod tests {
             h.wizard.wizard.solver_family,
             Some(SolverFamily::SteadyIncompressibleRans)
         );
-        assert!(text_list(&output).contains(
-            &"Step 1 of 4 · Patch Roles · Steady incompressible RANS (simpleFoam)".to_string()
-        ));
+        assert!(text_list(&output).contains(&"1  Patch Roles".to_string()));
         let rows: Vec<&str> = h
             .wizard
             .wizard

@@ -57,6 +57,22 @@ pub struct ImportOutcome {
     /// ORN-C-002: what the design-point file next to the geometry says about its unit and axes
     /// (`None`: there is no such file).
     pub frame: Option<Result<SidecarFrame, String>>,
+    /// INT-07: the file's place and stamp when it was read.
+    pub source: Option<crate::cad_link::CadLink>,
+    /// INT-08: the named dimensions of a parametric model that was built.
+    pub model_dimensions: Option<Vec<crate::parametric_cad::Dimension>>,
+}
+
+/// INT-08: a parametric model the geometry was built from: its named dimensions, the values
+/// chosen for them, and the text being typed into their fields.
+#[derive(Clone, Debug, Default)]
+pub struct ParametricModel {
+    pub dimensions: Vec<crate::parametric_cad::Dimension>,
+    /// The values the geometry was built with (a dimension not listed has the model's own).
+    pub values: std::collections::BTreeMap<String, f64>,
+    pub edits: std::collections::BTreeMap<String, String>,
+    /// The first field whose text is not a number.
+    pub problem: Option<(String, String)>,
 }
 
 /// ORN-C-002: the unit and axes a design-point file (`<stem>.design-point.json`) states for the
@@ -114,6 +130,8 @@ pub enum ImportFailure {
         format: &'static str,
         error: geometry::mesh_file::MeshFileError,
     },
+    /// INT-08: the parametric model could not be built (the text names the fix).
+    Parametric(String),
 }
 
 /// GEO-02: what a STEP import found: the schema and face count from the file, and the
@@ -521,6 +539,17 @@ pub const RECOVER_COMPARE_HEADING: &str = "What Recover restores, compared with 
 /// REL-05: shown by Compare when the recovered state matches the last save.
 pub const RECOVER_COMPARE_SAME: &str = "No differences: the recovered state matches the last save.";
 
+/// Height kept under the 3D view for the box-select preview and the selection controls.
+const PREVIEW_PANEL_RESERVE: f32 = 300.0;
+
+/// Which part of the imported-geometry screen to draw.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PopulatedPart {
+    All,
+    Viewport,
+    Tools,
+}
+
 pub struct GeometryWorkspace {
     pub state: ScreenState,
     pub new_project_dialog_open: bool,
@@ -587,6 +616,14 @@ pub struct GeometryWorkspace {
     /// The imported geometry, once a `.stl` file has been read.
     pub imported_mesh: Option<TriangleMesh>,
     pub imported_file_name: Option<String>,
+    /// INT-07: the CAD file the geometry was read from, and what its last look found.
+    pub cad_link: Option<crate::cad_link::CadLink>,
+    /// INT-08: set when the geometry was built from a parametric model.
+    pub parametric: Option<ParametricModel>,
+    pub cad_check: crate::cad_link::Check,
+    /// Set when the link changed and has not been saved beside the project yet.
+    pub cad_link_unsaved: bool,
+    pub cad_last_look: Option<std::time::Instant>,
     /// TOR-01-aTvQGp0: the number of open-edge loops the watertight check last found.
     pub watertight_loop_count: usize,
     /// GEO-06: non-manifold edges and self-intersections of the imported geometry (`None`
@@ -771,6 +808,11 @@ impl Default for GeometryWorkspace {
             project: None,
             imported_mesh: None,
             imported_file_name: None,
+            cad_link: None,
+            parametric: None,
+            cad_check: crate::cad_link::Check::Unchanged,
+            cad_link_unsaved: false,
+            cad_last_look: None,
             watertight_loop_count: 0,
             geometry_defects: None,
             repair_report: None,
@@ -968,7 +1010,13 @@ impl GeometryWorkspace {
         let is_step = step_import::is_step_extension(path) || step_import::is_iges_extension(path);
         let is_obj = geometry::obj::is_supported_extension(path);
         let is_ply = geometry::ply::is_supported_extension(path);
-        if !is_step && !is_obj && !is_ply && !geometry::stl::is_supported_extension(path) {
+        let is_model = crate::parametric_cad::is_model_extension(path);
+        if !is_step
+            && !is_obj
+            && !is_ply
+            && !is_model
+            && !geometry::stl::is_supported_extension(path)
+        {
             self.error = Some(Self::unsupported_format_error());
             self.state = ScreenState::Error;
             return;
@@ -978,10 +1026,27 @@ impl GeometryWorkspace {
         self.import_cancelled.store(false, Ordering::Relaxed);
         let cancelled = Arc::clone(&self.import_cancelled);
         let step_tolerance_mm = self.step_tolerance_mm;
+        // INT-08: the values chosen for the model's dimensions (none for a model opened anew).
+        let model_values = match &self.parametric {
+            Some(_) if is_model && self.cad_link.as_ref().is_some_and(|l| l.path == path) => self
+                .parametric
+                .as_ref()
+                .map(|m| m.values.clone())
+                .unwrap_or_default(),
+            _ => std::collections::BTreeMap::new(),
+        };
         std::thread::spawn(move || {
             let mut defects = None;
             let mut step = None;
-            let parsed = if is_step {
+            let mut model_dimensions = None;
+            let parsed = if is_model {
+                crate::parametric_cad::build_mesh(&path, &model_values, &cancelled)
+                    .map(|(mesh, dims)| {
+                        model_dimensions = Some(dims);
+                        mesh
+                    })
+                    .map_err(ImportFailure::Parametric)
+            } else if is_step {
                 import_step(&path, step_tolerance_mm, &cancelled).map(|(mesh, summary)| {
                     step = Some(summary);
                     mesh
@@ -1015,12 +1080,18 @@ impl GeometryWorkspace {
             // GEO-02: the STEP reader converts the file's own unit and writes millimetres.
             let declared_unit = if is_step {
                 Some(Units::Millimeters)
+            } else if is_model {
+                None
             } else {
                 read_head(&path)
                     .as_deref()
                     .and_then(crate::screens::import_units::declared_unit)
             };
             let frame = read_sidecar_frame(&path);
+            // INT-07: the stamp is taken before the file is read again by the next check.
+            let source = crate::cad_link::stamp(&path)
+                .ok()
+                .map(|stamp| crate::cad_link::CadLink::new(path.clone(), stamp));
             // The receiver is gone if the user cancelled; nothing to report then.
             let _ = tx.send(ImportOutcome {
                 file_name,
@@ -1029,6 +1100,8 @@ impl GeometryWorkspace {
                 declared_unit,
                 defects,
                 frame,
+                source,
+                model_dimensions,
             });
         });
         self.pending_import = Some(rx);
@@ -1087,6 +1160,128 @@ impl GeometryWorkspace {
         }
     }
 
+    /// INT-07: looks at the linked CAD file at most once a second while the geometry is shown.
+    /// Returns `true` when the answer changed, so the screen repaints.
+    pub fn look_at_cad_file(&mut self) -> bool {
+        let Some(link) = self.cad_link.as_mut() else {
+            return false;
+        };
+        let linked_to_this_geometry = self
+            .imported_file_name
+            .as_deref()
+            .is_some_and(|n| n == link.file_name());
+        if !linked_to_this_geometry {
+            return false;
+        }
+        let now = std::time::Instant::now();
+        if self
+            .cad_last_look
+            .is_some_and(|t| now.duration_since(t) < std::time::Duration::from_secs(1))
+        {
+            return false;
+        }
+        self.cad_last_look = Some(now);
+        let found = link.check();
+        let changed = found != self.cad_check;
+        self.cad_check = found;
+        changed
+    }
+
+    /// INT-08: the dimension fields and the "Rebuild geometry" button of a parametric model.
+    pub fn render_model_dimensions(&mut self, ui: &mut egui::Ui) {
+        let Some(model) = self.parametric.as_mut() else {
+            ui.label("This geometry was not built from a parametric model.");
+            return;
+        };
+        ui.label("Change a dimension, then press Rebuild geometry.");
+        let mut first_bad = None;
+        for d in &model.dimensions {
+            let shown = model.values.get(&d.name).copied().unwrap_or(d.value);
+            let text = model
+                .edits
+                .entry(d.name.clone())
+                .or_insert_with(|| format!("{shown}"));
+            ui.horizontal(|ui| {
+                let label = ui.label(if d.note.is_empty() {
+                    d.name.clone()
+                } else {
+                    format!("{} ({})", d.name, d.note)
+                });
+                let response = ui
+                    .add(egui::TextEdit::singleline(text).desired_width(90.0))
+                    .labelled_by(label.id);
+                if text.trim().parse::<f64>().map_or(true, |v| !v.is_finite()) {
+                    ui.colored_label(
+                        ui.visuals().warn_fg_color,
+                        format!("{} needs a number.", d.name),
+                    );
+                    if first_bad.is_none() {
+                        first_bad = Some(response.id);
+                    }
+                }
+            });
+        }
+        let rebuild = ui.button("Rebuild geometry").clicked();
+        if rebuild {
+            match first_bad {
+                Some(id) => ui.memory_mut(|m| m.request_focus(id)),
+                None => {
+                    let values = model
+                        .edits
+                        .iter()
+                        .filter_map(|(n, t)| t.trim().parse::<f64>().ok().map(|v| (n.clone(), v)))
+                        .collect();
+                    model.values = values;
+                    self.update_from_cad_file();
+                }
+            }
+        }
+    }
+
+    /// INT-08: after a project opens, the model's dimensions come back from the file and the
+    /// link, so the fields show what the geometry was built with.
+    pub fn restore_parametric(&mut self) {
+        self.parametric = None;
+        let Some(link) = &self.cad_link else {
+            return;
+        };
+        if !crate::parametric_cad::is_model_extension(&link.path) {
+            return;
+        }
+        if let Ok(text) = std::fs::read_to_string(&link.path) {
+            self.parametric = Some(ParametricModel {
+                dimensions: crate::parametric_cad::dimensions(&text),
+                values: link.dimensions.clone(),
+                edits: Default::default(),
+                problem: None,
+            });
+        }
+    }
+
+    /// Test hook: the next frame looks at the CAD file at once.
+    #[cfg(test)]
+    pub fn expire_cad_look_timer(&mut self) {
+        self.cad_last_look = None;
+    }
+
+    /// INT-07: reads the CAD file again ("Update geometry"). The same import as the first
+    /// one runs, so the change history shows the new geometry; a patch or box set on the old
+    /// geometry is not kept (they belong to its faces), and Undo brings the old geometry back.
+    pub fn update_from_cad_file(&mut self) {
+        if let Some(path) = self.cad_link.as_ref().map(|l| l.path.clone()) {
+            self.begin_import(&path);
+        }
+    }
+
+    /// INT-07: keeps the geometry as it is and stops asking about the file's current content.
+    pub fn keep_geometry_over_cad_file(&mut self) {
+        if let Some(link) = self.cad_link.as_mut() {
+            link.accept_current();
+            self.cad_check = crate::cad_link::Check::Unchanged;
+            self.cad_link_unsaved = true;
+        }
+    }
+
     fn finish_import(&mut self, outcome: ImportOutcome) {
         self.pending_import = None;
         self.import_started_at = None;
@@ -1125,6 +1320,40 @@ impl GeometryWorkspace {
                 self.transforms.clear();
                 self.measure_points = [None; 3];
                 self.imported_file_name = outcome.file_name;
+                // INT-07: the geometry is linked to the file it came from; reading the same
+                // file again counts as an update.
+                let mut same_file = false;
+                if let Some(mut link) = outcome.source {
+                    if let Some(old) = &self.cad_link {
+                        if old.path == link.path {
+                            link.updates = old.updates + 1;
+                            same_file = true;
+                        }
+                    }
+                    self.cad_link = Some(link);
+                    self.cad_check = crate::cad_link::Check::Unchanged;
+                    self.cad_link_unsaved = true;
+                }
+                // INT-08: a model's dimensions are listed for editing; the values the geometry
+                // was built with are kept in the link, saved beside the project.
+                self.parametric = outcome.model_dimensions.map(|dimensions| {
+                    let kept = self.parametric.take().filter(|_| same_file);
+                    let values = kept.map(|m| m.values).unwrap_or_default();
+                    let values: std::collections::BTreeMap<String, f64> = values
+                        .into_iter()
+                        .filter(|(n, _)| dimensions.iter().any(|d| &d.name == n))
+                        .collect();
+                    ParametricModel {
+                        dimensions,
+                        values,
+                        edits: Default::default(),
+                        problem: None,
+                    }
+                });
+                if let (Some(link), Some(model)) = (self.cad_link.as_mut(), &self.parametric) {
+                    link.dimensions = model.values.clone();
+                    self.cad_link_unsaved = true;
+                }
                 self.repair_report = None;
                 self.patches = PatchSet::default();
                 // ORN-C-003: a STEP file with several bodies (an OpenVSP export has one per
@@ -1175,6 +1404,15 @@ impl GeometryWorkspace {
                 self.error = Some(ErrorBanner::new(
                     format!("Could not import this {format} file: {problem}."),
                     format!("Export the geometry again as a valid {format} file, or as STL, and import that."),
+                    RETRY_LABEL,
+                ));
+                self.state = ScreenState::Error;
+            }
+            Err(ImportFailure::Parametric(problem)) => {
+                tracing::error!("geometry: the parametric model failed: {problem}");
+                self.error = Some(ErrorBanner::new(
+                    "Could not build this model.",
+                    problem,
                     RETRY_LABEL,
                 ));
                 self.state = ScreenState::Error;
@@ -2400,6 +2638,19 @@ impl GeometryWorkspace {
     /// form — called by `gui.rs` and by this crate's tests, so a test exercising this function
     /// is exercising the real rendering path. Replaces this epic's predecessor's demo stub.
     pub fn render_populated_state(&mut self, ui: &mut egui::Ui) {
+        self.render_populated(ui, PopulatedPart::All);
+    }
+
+    /// The imported-geometry screen in two parts, so the dock can give the 3D view the space and
+    /// put the tools beside it: `Viewport` is the 3D view with its picking aids, `Tools` is
+    /// everything else (summary, repair, wrap, transform, clip, measure, patches, domain).
+    pub fn render_populated(&mut self, ui: &mut egui::Ui, part: PopulatedPart) {
+        let tools = part != PopulatedPart::Viewport;
+        let viewport = part != PopulatedPart::Tools;
+        if !tools {
+            self.render_populated_viewport(ui);
+            return;
+        }
         // UIX-37: the tools are grouped in collapsible sections with a search box; each option is
         // listed in options.csv.
         const PANEL: &str = "Geometry";
@@ -2496,6 +2747,13 @@ impl GeometryWorkspace {
         ui.separator();
         view.section(ui, PANEL, "Wrap surface", |ui| self.render_wrap_panel(ui));
 
+        if self.parametric.is_some() {
+            ui.separator();
+            view.section(ui, PANEL, "Model dimensions", |ui| {
+                self.render_model_dimensions(ui)
+            });
+        }
+
         ui.separator();
         view.section(ui, PANEL, "Transform", |ui| {
             if self.pending_repair.is_none() && self.pending_wrap.is_none() {
@@ -2508,18 +2766,10 @@ impl GeometryWorkspace {
             }
         });
 
-        ui.separator();
-        self.render_3d_view(ui);
-
-        ui.separator();
-        ui.label("Drag a rectangle to box-select faces (top view); right-click to name them.");
-        self.render_preview(ui);
-        ui.label(format!(
-            "{} face(s) selected",
-            format_count(self.selected_faces.len())
-        ));
-        // GEO-09: how a click selects faces (one face, a connected surface, or by feature angle).
-        self.face_select_ui(ui);
+        if viewport {
+            ui.separator();
+            self.render_populated_viewport(ui);
+        }
 
         ui.separator();
         view.section(ui, PANEL, "Clip plane", |ui| self.render_clip_panel(ui));
@@ -2757,7 +3007,7 @@ impl GeometryWorkspace {
 
         ui.separator();
         view.section(ui, PANEL, "Material point", |ui| {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("Material point (checked before meshing)");
                 crate::option_help::button(ui, "geo.material_point");
             });
@@ -2772,6 +3022,21 @@ impl GeometryWorkspace {
             });
         });
         self.options_view = view;
+    }
+
+    /// The 3D view, the box-select preview and the face-selection aids.
+    fn render_populated_viewport(&mut self, ui: &mut egui::Ui) {
+        self.render_3d_view(ui);
+
+        ui.separator();
+        ui.label("Drag a rectangle to box-select faces (top view); right-click to name them.");
+        self.render_preview(ui);
+        ui.label(format!(
+            "{} face(s) selected",
+            format_count(self.selected_faces.len())
+        ));
+        // GEO-09: how a click selects faces (one face, a connected surface, or by feature angle).
+        self.face_select_ui(ui);
     }
 
     /// GEO-11: the model's measurements, recomputed only when the mesh changes.
@@ -3131,6 +3396,8 @@ impl GeometryWorkspace {
             ));
         }
         let render_state = self.render_state.clone();
+        // The view takes the panel's height, leaving room for the box-select preview under it.
+        self.view.reserve_below = Some(PREVIEW_PANEL_RESERVE);
         self.view.ui_with_response(ui, render_state.as_ref());
         if self.view.pick_mode().is_none() {
             self.pick_armed = None;
@@ -3169,6 +3436,7 @@ impl GeometryWorkspace {
         ui.horizontal_wrapped(|ui| {
             ui.label("Face selection:");
             for m in FaceSelectMode::ALL {
+                crate::widgets::selectable::wrap_row_before(ui, m.label());
                 crate::widgets::selectable::selectable_value(ui, &mut mode, m, m.label())
                     .on_hover_text(m.hint());
             }
@@ -3276,7 +3544,7 @@ impl GeometryWorkspace {
         let Some(mesh) = &self.imported_mesh else {
             return;
         };
-        let size = egui::vec2(ui.available_width().clamp(200.0, 480.0), 220.0);
+        let size = egui::vec2(ui.available_width().clamp(200.0, 480.0), 150.0);
         let (response, painter) = ui.allocate_painter(size, egui::Sense::click_and_drag());
         let Some(bbox) = self.mesh_bounding_box() else {
             return;
