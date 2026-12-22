@@ -185,7 +185,7 @@ thread_local! {
     static DRAWN: std::cell::RefCell<Vec<DrawnIcon>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-fn record_drawn(icon: Icon, label: &str, label_shown: bool) {
+pub(crate) fn record_drawn(icon: Icon, label: &str, label_shown: bool) {
     DRAWN.with(|d| {
         let mut d = d.borrow_mut();
         // Bounded: only the audit drains it, so a long session keeps the last few hundred.
@@ -203,6 +203,16 @@ fn record_drawn(icon: Icon, label: &str, label_shown: bool) {
 /// The icons drawn on this thread since the last call, oldest first.
 pub fn take_drawn() -> Vec<DrawnIcon> {
     DRAWN.with(|d| std::mem::take(&mut *d.borrow_mut()))
+}
+
+/// Paints `icon` into `rect` (the workflow steps in `shell` draw their own pills round it).
+pub(crate) fn paint_icon_at(
+    painter: &egui::Painter,
+    icon: Icon,
+    rect: egui::Rect,
+    color: egui::Color32,
+) {
+    icon.paint(painter, rect, color);
 }
 
 fn paint_icon(ui: &mut egui::Ui, icon: Icon, color: egui::Color32) -> egui::Response {
