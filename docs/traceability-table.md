@@ -249,7 +249,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
-| PHY-14 | P0  | 2   | I    | Smoke test of every offered type         | In progress |
+| PHY-14 | P0  | 2   | I    | Smoke test of every offered type         | Passing     |
 | PHY-15 | P0  | 4   | U    | Standard atmosphere table, 10,000 m      | Passing     |
 | PHY-16 | P0  | 2   | U    | Alpha 5 degrees, beta 2 degrees          | Passing     |
 | PHY-17 | P0  | 4   | S    | Coarse-to-fine mapping case              | Passing     |
