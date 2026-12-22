@@ -677,7 +677,7 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-15.1 | Credibility record items missing or not marked | equal to 0 of 4 | items | Read a record | \[x\] |
 | NUM-16.1 | Momentum-balance drag difference from surface-integrated drag | within 3 | percent | Flat plate | \[x\] |
 | NUM-17.1 | Injected negative values not found | equal to 0 | values | Inject one | \[ \] |
-| NUM-18.1 | Left-right force ratio difference from 1 | within 0.5 | percent | Symmetric cylinder | \[ \] |
+| NUM-18.1 | Left-right force ratio difference from 1 | within 0.5 | percent | Symmetric cylinder | \[x\] |
 | NUM-19.1 | Library cases with a missing source, tolerance, or basis | equal to 0 | cases | Library script | \[x\] |
 | NUM-20.1 | Fields filled in each reference case definition | equal to 5 of 5 fields (source, citation, quantity, tolerance with unit, tolerance basis) | fields | A script reads every definition of the next phase on the day before it starts | \[x\] |
 | NUM-20.2 | Reference cases of the next phase without a definition | equal to 0 cases | cases | A script lists the propeller, ramp inlet, nozzle, store separation, and flexible flap cases and counts the missing ones | \[x\] |

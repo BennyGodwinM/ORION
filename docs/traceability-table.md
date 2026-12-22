@@ -477,7 +477,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-15 | P1  | 6   | S    | Credibility record of a run                                                                                            | Passing |
 | NUM-16 | P2  | 7   | V    | Flat plate                                                                                                             | Passing |
 | NUM-17 | P0  | 6   | F    | Field with injected negative value                                                                                     | Passing     |
-| NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Not started |
+| NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Passing |
 | NUM-19 | P0  | 6   | A    | Validation library script                                                                                              | Passing |
 | NUM-20 | P0  | 6   | S    | Definition record of each reference case, including propeller, ramp inlet, nozzle, store separation, and flexible flap | Passing     |
 
