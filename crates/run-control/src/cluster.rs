@@ -149,7 +149,7 @@ pub fn script(scheduler: Scheduler, spec: &JobSpec) -> Result<String, String> {
     }
     // OpenFOAM's bashrc is not safe under `set -e` (it runs commands that may fail), so it is
     // sourced first.
-    s.push_str("# Written by ORION (INT-15). Run from the case folder.\n");
+    s.push_str("# Written by ORION. Run from the case folder.\n");
     s.push_str(&format!("source {}\n", spec.bashrc));
     s.push_str("set -e\n");
     s.push_str(match scheduler {

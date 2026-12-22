@@ -2,6 +2,7 @@ pub mod access_log;
 pub mod action_script;
 pub mod app_settings;
 pub mod branch_case;
+pub mod cad_link;
 pub mod case_compression;
 pub mod case_export;
 pub mod case_files;
