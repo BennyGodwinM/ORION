@@ -294,7 +294,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                         | Status      |
 |--------|-----|-----|------|----------------------------------------|-------------|
 | RUN-01 | P0  | 2   | S    | pitzDaily                              | In progress |
-| RUN-02 | P0  | 2   | S    | pitzDaily, each stage alone            | In progress |
+| RUN-02 | P0  | 2   | S    | pitzDaily, each stage alone            | Passing |
 | RUN-03 | P0  | 0   | I    | OpenFOAM v2406 and OpenFOAM 11         | Passing     |
 | RUN-04 | P1  | 2   | G+S  | pitzDaily on both OpenFOAM lines       | Passing     |
 | RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | Passing |
