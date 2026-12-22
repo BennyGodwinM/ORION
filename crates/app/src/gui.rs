@@ -681,15 +681,31 @@ fn project_file_path(dir: &Path, name: &str) -> PathBuf {
     project_store::project_file::project_file_path(dir, name)
 }
 
-/// Renames a project saved before the rename to ORION (`<name>.stokesfoam.json`) to its ORION
-/// file name, so it opens like any other. A failure is logged; opening then reports the
-/// missing file as usual.
-fn migrate_legacy_project(dir: &Path, name: &str) {
+/// VER-18: backs up a project whose file an update would migrate (a StokesFOAM-era name or an
+/// older format version), then renames a project saved before the rename to ORION
+/// (`<name>.stokesfoam.json`) to its ORION file name, so it opens like any other. If the backup
+/// cannot be written nothing is migrated and the banner says what to do. A rename failure is
+/// logged; opening then reports the missing file as usual.
+fn migrate_legacy_project(dir: &Path, name: &str) -> Result<(), ErrorBanner> {
+    match project_store::format_backup::backup_before_migration(dir, name) {
+        Ok(Some(_)) => tracing::info!("backed up the project file before migrating it"),
+        Ok(None) => {}
+        Err(e) => {
+            tracing::error!("the project file could not be backed up: {e}");
+            return Err(ErrorBanner::new(
+                format!("Could not open project '{name}': its backup before updating failed."),
+                "Free disk space or make the project folder writable, then open it again. \
+                 Nothing was changed.",
+                "Dismiss",
+            ));
+        }
+    }
     match project_store::project_file::migrate_legacy_project_file(dir, name) {
         Ok(true) => tracing::info!("renamed a StokesFOAM project file to its ORION name"),
         Ok(false) => {}
         Err(e) => tracing::warn!("a StokesFOAM project file could not be renamed: {e}"),
     }
+    Ok(())
 }
 
 /// Epic czhzI0d: what a history action running on its background thread hands back — the
@@ -1751,22 +1767,26 @@ impl OrionApp {
         if let (Some(dir), Some(name)) = (&persisted.last_project_dir, &persisted.last_project_name)
         {
             if crate::project::name_problem(name).is_none() {
-                migrate_legacy_project(dir, name);
-                match project_store::lock::was_unclean_shutdown(&project_file_path(dir, name)) {
-                    Ok(true) => {
-                        tracing::warn!("unclean shutdown detected; offering recovery");
-                        app.pending_recovery = Some((dir.clone(), name.clone()));
-                        app.geometry.recover_dialog_open = true;
-                        app.geometry.recover_needs_initial_focus = true;
-                    }
-                    Ok(false) => {
-                        if let Err(banner) = app.load_project(dir, name) {
-                            app.project_banner = Some(banner);
+                match migrate_legacy_project(dir, name) {
+                    Err(banner) => app.project_banner = Some(banner),
+                    Ok(()) => match project_store::lock::was_unclean_shutdown(&project_file_path(
+                        dir, name,
+                    )) {
+                        Ok(true) => {
+                            tracing::warn!("unclean shutdown detected; offering recovery");
+                            app.pending_recovery = Some((dir.clone(), name.clone()));
+                            app.geometry.recover_dialog_open = true;
+                            app.geometry.recover_needs_initial_focus = true;
                         }
-                    }
-                    // Issue #149: a lock that cannot be examined is not "free": the project is
-                    // not opened on a guess.
-                    Err(e) => app.project_banner = Some(lock_unreadable_banner(name, &e)),
+                        Ok(false) => {
+                            if let Err(banner) = app.load_project(dir, name) {
+                                app.project_banner = Some(banner);
+                            }
+                        }
+                        // Issue #149: a lock that cannot be examined is not "free": the project is
+                        // not opened on a guess.
+                        Err(e) => app.project_banner = Some(lock_unreadable_banner(name, &e)),
+                    },
                 }
             }
         }
@@ -3564,7 +3584,7 @@ impl OrionApp {
     /// screen from it, and opens the project. On failure nothing is changed and the returned
     /// banner names the problem and the next action.
     fn load_project(&mut self, dir: &Path, name: &str) -> Result<(), ErrorBanner> {
-        migrate_legacy_project(dir, name);
+        migrate_legacy_project(dir, name)?;
         let path = project_file_path(dir, name);
         // Issue #149: a project another window holds open is not opened here — two windows
         // saving the same file would overwrite each other. (A lock this window holds is its own.)

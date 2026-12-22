@@ -19390,6 +19390,41 @@ fn test_orion_rename_opens_a_stokesfoam_project() {
     drop(app);
     let _ = std::fs::remove_dir_all(&dir);
 }
+/// VER-18: opening a StokesFOAM-era project backs it up first; when the backup cannot be
+/// written the project is not migrated and the banner names the next action.
+#[test]
+fn test_ver_18_open_backs_up_and_a_failed_backup_blocks_the_migration() {
+    let dir = unique_dir("ver18-open");
+    let name = "Old Wing";
+    let old_file = project_store::project_file::legacy_project_file_path(&dir, name);
+    let new_file = project_file_path(&dir, name);
+    let golden = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/golden/e6505f1/Wing Study.stokesfoam.json");
+    std::fs::copy(golden, &old_file).unwrap();
+    let original = std::fs::read(&old_file).unwrap();
+
+    std::fs::write(dir.join("backups"), "in the way").unwrap();
+    let mut app = test_app();
+    app.open_project_file(&old_file);
+    let banner = app.project_banner.take().expect("the open is refused");
+    assert!(banner.problem.contains("backup"), "{}", banner.problem);
+    assert!(old_file.is_file() && !new_file.exists(), "nothing migrated");
+
+    std::fs::remove_file(dir.join("backups")).unwrap();
+    app.open_project_file(&old_file);
+    assert!(app.project_banner.is_none(), "{:?}", app.project_banner);
+    assert!(new_file.is_file() && !old_file.exists());
+    let saved: Vec<_> = std::fs::read_dir(dir.join("backups")).unwrap().collect();
+    assert_eq!(saved.len(), 1);
+    assert_eq!(
+        std::fs::read(saved[0].as_ref().unwrap().path()).unwrap(),
+        original
+    );
+    eframe::App::on_exit(&mut app, None);
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Epic czhzI0d — the whole path through the window. Every edit is recorded with the snapshot of
 /// the case after it (numbered like the entry); a roll-back the History & Trust screen asks for is
 /// carried out on its own thread, applied to every screen, saved, recorded as its own entry, and
