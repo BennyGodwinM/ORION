@@ -54,6 +54,9 @@ jobs:
         run: cargo build --release -p app --bin orion
 
       - name: Build orion-step.exe (GEO-02 STEP reader, OpenCASCADE)
+        env:
+          # CMake 4 on the runner refuses OpenCASCADE's old cmake_minimum_required (< 3.5).
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
         run: |
           cargo build --release -p step-import --features occt --bin orion-step
           $line = (& target\release\orion-step.exe --version | Out-String).Trim()

@@ -54,6 +54,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.step_helper
     runs-on: windows-latest
     timeout-minutes: 120
+    env:
+      # CMake 4 on the runner refuses OpenCASCADE's old cmake_minimum_required (< 3.5).
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
