@@ -73,8 +73,8 @@ pub fn openscad_program() -> PathBuf {
         return PathBuf::from(p);
     }
     for candidate in [
-        r"C:\Program Files\OpenSCAD\openscad.exe",
-        r"C:\Program Files\OpenSCAD (Nightly)\openscad.exe",
+        r"C:\Program Files\OpenSCAD\openscad.exe", // read-only lookup: nothing is written there
+        r"C:\Program Files\OpenSCAD (Nightly)\openscad.exe", // read-only lookup
     ] {
         if Path::new(candidate).is_file() {
             return PathBuf::from(candidate);

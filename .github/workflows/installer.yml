@@ -143,7 +143,9 @@ jobs:
           $dir = $env:ORION_DIR
           # A real case written by the installed ORION, in the user's Documents.
           $project = "$([Environment]::GetFolderPath('MyDocuments'))\ORION uninstall test\pipe"
-          & "$dir\orion.exe" pipe-case $project --diameter 0.05 --length 1 --flow-rate 0.001 --fluid water
+          # orion.exe is a Windows-subsystem program (no console window): PowerShell does not wait
+          # for one, so pipe its output through Out-String to wait and to keep $LASTEXITCODE true.
+          & "$dir\orion.exe" pipe-case $project --diameter 0.05 --length 1 --flow-rate 0.001 --fluid water 2>&1 | Out-String | Write-Host
           if ($LASTEXITCODE) { throw "orion pipe-case failed" }
           # What the installed ORION wrote, so a missing case is visible in the log.
           Get-ChildItem -Recurse "$([Environment]::GetFolderPath('MyDocuments'))\ORION uninstall test" | Select-Object -First 30 -ExpandProperty FullName
@@ -229,7 +231,7 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target\installer\orion-$v-setup.exe dist\
           # orion.exe and orion-step.exe are delivered inside the installer; their hashes are listed too.
-          & target\release\orion.exe version-description dist\orion-$v-setup.exe target\release\orion.exe target\release\orion-step.exe dist\ORION-$v-tool-qualification-kit.md dist\ORION-$v-test-results.txt --out dist\ORION-$v-version-description.md
+          & target\release\orion.exe version-description dist\orion-$v-setup.exe target\release\orion.exe target\release\orion-step.exe dist\ORION-$v-tool-qualification-kit.md dist\ORION-$v-test-results.txt --out dist\ORION-$v-version-description.md 2>&1 | Out-String | Write-Host
           if ($LASTEXITCODE) { throw "version-description failed" }
           Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
