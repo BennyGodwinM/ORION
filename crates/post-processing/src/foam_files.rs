@@ -52,8 +52,8 @@ impl FileErrorKind {
                 "Check that the file exists and the case folder can be read, then retry"
             }
             FileErrorKind::Compressed => {
-                "Set writeCompression off in system/controlDict and run the case again (or \
-                 uncompress the file with gunzip), then retry"
+                "Expand the compressed files (Run & Monitor, Disk use), or set writeCompression off \
+                 in system/controlDict and run the case again, then retry"
             }
             FileErrorKind::Damaged => {
                 "The file is damaged or is not an OpenFOAM file. Run the case again (or mesh it \

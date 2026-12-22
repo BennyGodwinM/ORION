@@ -194,6 +194,8 @@ pub const RERUN_INTERRUPTED_LABEL: &str = "Re-run same dictionaries";
 pub const DISMISS_INTERRUPTED_LABEL: &str = "Dismiss";
 /// MSH-05: the control that imports a Gmsh or Fluent mesh file.
 pub const IMPORT_MESH_LABEL: &str = "Import mesh\u{2026}";
+/// INT-09 / INT-10: the control that writes the mesh to a Gmsh or VTK file.
+pub const EXPORT_MESH_LABEL: &str = "Export mesh\u{2026}";
 /// The tooltip of every Import mesh button.
 const IMPORT_MESH_TIP: &str = "Use a mesh made elsewhere (a Fluent .msh file) instead of meshing";
 pub const COLOUR_BY_CHECK_LABEL: &str = "Colour failed cells by check";
@@ -3228,6 +3230,8 @@ pub struct ScreenAction {
     /// MSH-05: "Import mesh…" was clicked: open a native `.msh` dialog and pass the file to
     /// `begin_import`.
     pub import_mesh: bool,
+    /// INT-09 / INT-10: "Export mesh…" was clicked: ask where to save and write the mesh.
+    pub export_mesh: bool,
     /// REL-08: "Re-run same dictionaries" was clicked after a cut-off run.
     pub rerun_interrupted: bool,
     /// RUN-01: "Copy pitzDaily template" was clicked: copy the installed tutorial into the case.
@@ -3336,6 +3340,15 @@ impl MeshWorkspace {
                             .clicked()
                         {
                             action.import_mesh = true;
+                        }
+                        if ui
+                            .button(EXPORT_MESH_LABEL)
+                            .on_hover_text(
+                                "Write this mesh to a Gmsh (.msh) or VTK (.vtu) file for other tools",
+                            )
+                            .clicked()
+                        {
+                            action.export_mesh = true;
                         }
                         action.browse_zone = self.render_settings(ui);
                     },

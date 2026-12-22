@@ -353,6 +353,8 @@ pub struct RunSettingsAction {
     pub apply_convergence_clicked: bool,
     /// RUN-06: "Preview decomposition" was clicked; the app starts the preview.
     pub preview_decomposition_clicked: bool,
+    /// RUN-14: "Run on cluster" was clicked; the app starts the cluster run.
+    pub cluster_run_clicked: bool,
 }
 
 /// RUN-06: what the decomposition preview area shows.
@@ -534,6 +536,12 @@ pub struct RunMonitoring {
     decomposition_case: Option<PathBuf>,
     /// RUN-06: what the "Preview decomposition" area shows.
     pub decomposition_preview: DecompositionPreviewState,
+    /// RUN-14: the cluster run section's values and progress.
+    pub cluster: crate::screens::cluster_run_panel::ClusterRunPanel,
+    /// The case folder the cluster and disk-use sections work on (set by the app each frame).
+    pub case_folder: Option<std::path::PathBuf>,
+    /// INT-18: the disk-use section.
+    pub disk: crate::screens::disk_use_panel::DiskUsePanel,
     /// RUN-06: where a running preview sends its result.
     pub decomposition_preview_rx: Option<std::sync::mpsc::Receiver<DecompositionPreviewResult>>,
     /// TOR-04-vLvHbD1: the monitored-quantity convergence criterion the user has configured, if
@@ -700,6 +708,9 @@ impl Default for RunMonitoring {
             decomposition: Default::default(),
             decomposition_case: None,
             decomposition_preview: DecompositionPreviewState::Empty,
+            cluster: Default::default(),
+            case_folder: None,
+            disk: Default::default(),
             decomposition_preview_rx: None,
             convergence_criterion: None,
             convergence_quantity: MonitoredQuantity::Cd,
@@ -2921,6 +2932,26 @@ impl RunMonitoring {
         });
         view.section(ui, PANEL, "Convergence", |ui| {
             self.render_convergence_settings(ui, &mut action);
+        });
+        self.options_view = view;
+        action
+    }
+
+    /// RUN-14 / INT-18: the Cluster run and Disk use sections. They stand below the queue, at
+    /// the end of the screen, so the controls above them keep their places.
+    pub fn render_remote_settings(&mut self, ui: &mut egui::Ui) -> RunSettingsAction {
+        const PANEL: &str = "Run & Monitor";
+        let mut action = RunSettingsAction::default();
+        let view = std::mem::take(&mut self.options_view);
+        view.section(ui, PANEL, "Cluster run", |ui| {
+            let case_ready = self
+                .case_folder
+                .as_ref()
+                .is_some_and(|c| c.join("system").is_dir());
+            action.cluster_run_clicked = self.cluster.render(ui, case_ready);
+        });
+        view.section(ui, PANEL, "Disk use", |ui| {
+            self.disk.render(ui, self.case_folder.as_deref());
         });
         self.options_view = view;
         action
