@@ -689,22 +689,28 @@ impl DesignTools {
                         self.make_design(&inputs.parameter_names);
                     }
                     let have = !self.lhs_cases.is_empty();
-                    if ui
-                        .add_enabled(have, egui::Button::new(LHS_USE_LABEL))
-                        .on_hover_text(
-                            "Replace the study's cases with the design's, as a list of cases",
-                        )
-                        .clicked()
+                    if crate::widgets::skippable::add_enabled_skippable(
+                        ui,
+                        have,
+                        egui::Button::new(LHS_USE_LABEL),
+                    )
+                    .on_hover_text(
+                        "Replace the study's cases with the design's, as a list of cases",
+                    )
+                    .clicked()
                     {
                         let labels = (1..=self.lhs_cases.len())
                             .map(|i| format!("sample {i} of {}", self.lhs_cases.len()))
                             .collect();
                         self.use_cases = Some((self.lhs_cases.clone(), labels));
                     }
-                    if ui
-                        .add_enabled(have, egui::Button::new(LHS_EXPORT_LABEL))
-                        .on_hover_text("Save the design as a table, one column per parameter")
-                        .clicked()
+                    if crate::widgets::skippable::add_enabled_skippable(
+                        ui,
+                        have,
+                        egui::Button::new(LHS_EXPORT_LABEL),
+                    )
+                    .on_hover_text("Save the design as a table, one column per parameter")
+                    .clicked()
                     {
                         self.csv_request = Some(CsvRequest::Design);
                     }
@@ -780,13 +786,13 @@ impl DesignTools {
                 {
                     self.fit(inputs.results);
                 }
-                    if ui
-                        .add_enabled(
-                            self.surrogate_table.is_some(),
-                            egui::Button::new(SURROGATE_EXPORT_LABEL),
-                        )
-                        .on_hover_text("Save the cases with their leave-one-out errors")
-                        .clicked()
+                    if crate::widgets::skippable::add_enabled_skippable(
+                        ui,
+                        self.surrogate_table.is_some(),
+                        egui::Button::new(SURROGATE_EXPORT_LABEL),
+                    )
+                    .on_hover_text("Save the cases with their leave-one-out errors")
+                    .clicked()
                     {
                         self.csv_request = Some(CsvRequest::Surrogate);
                     }
@@ -836,30 +842,36 @@ impl DesignTools {
                 );
                 let running = self.opt_job.is_some();
                 ui.horizontal_wrapped(|ui| {
-                    if ui
-                        .add_enabled(!running, egui::Button::new(OPTIMIZE_RUN_LABEL))
-                        .on_hover_text("Run the evaluator once per evaluation and keep the best")
-                        .clicked()
+                    if crate::widgets::skippable::add_enabled_skippable(
+                        ui,
+                        !running,
+                        egui::Button::new(OPTIMIZE_RUN_LABEL),
+                    )
+                    .on_hover_text("Run the evaluator once per evaluation and keep the best")
+                    .clicked()
                     {
                         let ctx = ui.ctx().clone();
                         self.start_search(&ctx);
                     }
-                    if ui
-                        .add_enabled(running, egui::Button::new(OPTIMIZE_STOP_LABEL))
-                        .on_hover_text("End the search after the evaluation in progress")
-                        .clicked()
+                    if crate::widgets::skippable::add_enabled_skippable(
+                        ui,
+                        running,
+                        egui::Button::new(OPTIMIZE_STOP_LABEL),
+                    )
+                    .on_hover_text("End the search after the evaluation in progress")
+                    .clicked()
                     {
                         if let Some(job) = &self.opt_job {
                             job.cancel.store(true, Ordering::Relaxed);
                         }
                     }
-                    if ui
-                        .add_enabled(
-                            self.opt_csv.is_some(),
-                            egui::Button::new(OPTIMIZE_EXPORT_LABEL),
-                        )
-                        .on_hover_text("Save every evaluation and the best one")
-                        .clicked()
+                    if crate::widgets::skippable::add_enabled_skippable(
+                        ui,
+                        self.opt_csv.is_some(),
+                        egui::Button::new(OPTIMIZE_EXPORT_LABEL),
+                    )
+                    .on_hover_text("Save every evaluation and the best one")
+                    .clicked()
                     {
                         self.csv_request = Some(CsvRequest::Optimization);
                     }
@@ -926,10 +938,13 @@ impl DesignTools {
                         self.branch_choose_request = true;
                     }
                 });
-                if ui
-                    .add_enabled(self.branch_job.is_none(), egui::Button::new(BRANCH_LABEL))
-                    .on_hover_text("Make the branch: a new case folder beside this one")
-                    .clicked()
+                if crate::widgets::skippable::add_enabled_skippable(
+                    ui,
+                    self.branch_job.is_none(),
+                    egui::Button::new(BRANCH_LABEL),
+                )
+                .on_hover_text("Make the branch: a new case folder beside this one")
+                .clicked()
                 {
                     let ctx = ui.ctx().clone();
                     self.start_branch(&ctx, inputs.case_dir);
@@ -974,8 +989,7 @@ impl DesignTools {
                     .labelled_by(l.id);
             });
             ui.horizontal_wrapped(|ui| {
-                if ui
-                    .add_enabled(
+                if crate::widgets::skippable::add_enabled_skippable(ui,
                         self.compare_job.is_none(),
                         egui::Button::new(COMPARE_MAKE_LABEL),
                     )
@@ -985,8 +999,7 @@ impl DesignTools {
                     let ctx = ui.ctx().clone();
                     self.start_compare(&ctx, inputs);
                 }
-                if ui
-                    .add_enabled(
+                if crate::widgets::skippable::add_enabled_skippable(ui,
                         self.compare_study.is_some(),
                         egui::Button::new(COMPARE_READ_LABEL),
                     )

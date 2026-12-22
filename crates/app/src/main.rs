@@ -311,6 +311,14 @@ fn main() {
                 density,
             ));
         }
+        Some(Command::PeriodicityCheck {
+            case,
+            tolerance,
+            density,
+        }) => {
+            logging::init();
+            std::process::exit(cli::periodicity_check(&case, tolerance, density));
+        }
         Some(Command::DecompositionPreview {
             case,
             cores,

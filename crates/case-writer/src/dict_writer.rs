@@ -185,6 +185,8 @@ pub fn write_case(
                 "maxCo",
                 &if state.family().is_density_based() {
                     crate::compressible::written_max_courant(t.max_courant)
+                } else if state.family().is_reacting() {
+                    crate::compressible::written_reacting_max_courant(t.max_courant)
                 } else {
                     crate::compressible::written_pimple_max_courant(
                         t.max_courant,
@@ -334,6 +336,9 @@ fn files_text(
     let thermo = state.thermo_inputs().ok().flatten();
     if state.family().is_vof() {
         return vof_files_text(state, inputs, settings);
+    }
+    if state.family().is_reacting() {
+        return reacting_files_text(state, inputs, settings);
     }
     if state.family().is_laminar() {
         return laminar_files_text(state, inputs, settings);
@@ -1016,6 +1021,9 @@ fn fv_schemes_text(state: &WizardState) -> String {
     if family.is_vof() {
         return vof_fv_schemes_text(state);
     }
+    if family.is_reacting() {
+        return reacting_fv_schemes_text(state);
+    }
     // PHY-10: steady convection is written `bounded`; a transient family's is the scheme as
     // typed (less any `bounded`), marched with first-order implicit Euler.
     let div = if family.is_transient() {
@@ -1191,6 +1199,189 @@ fn vof_files_text(
     ]
 }
 
+/// PHY-10: the files of the reacting family (`reactingFoam`): premixed methane and air flowing
+/// in at the inlets into a domain of hot nitrogen at the ignition temperature, one-step
+/// methane chemistry, laminar (finite-rate) combustion, a perfect-gas mixture with JANAF
+/// thermodynamics and Sutherland transport, and one mass-fraction field per species (the inert
+/// nitrogen is the remainder). v2406 reads `thermophysicalProperties`, OpenFOAM 11's
+/// `multicomponentFluid` reads `physicalProperties`; the text is the same.
+fn reacting_files_text(
+    state: &WizardState,
+    inputs: &PhysicalInputs,
+    settings: &SolverSettings,
+) -> Vec<(&'static str, String)> {
+    use crate::reacting_chemistry::{REACTIONS_BODY, SPECIES, THERMO_BODY};
+    let thermo = state
+        .thermo_inputs()
+        .ok()
+        .flatten()
+        .expect("a reacting family is compressible and validated by the caller");
+    let mix = state
+        .reacting_inputs()
+        .ok()
+        .flatten()
+        .expect("validated by the caller");
+    let properties = |object: &str| {
+        format!(
+            "{}thermoType\n{{\n    type            hePsiThermo;\n    mixture         reactingMixture;\n    \
+             transport       sutherland;\n    thermo          janaf;\n    energy          sensibleEnthalpy;\n    \
+             equationOfState perfectGas;\n    specie          specie;\n}}\n\n\
+             inertSpecie         N2;\n\nchemistryReader     foamChemistryReader;\n\n\
+             foamChemistryFile   \"<constant>/reactions\";\n\n\
+             foamChemistryThermoFile \"<constant>/thermo.compressibleGas\";\n",
+            foam_file_header("dictionary", object)
+        )
+    };
+    let chemistry = format!(
+        "{}chemistryType\n{{\n    solver          EulerImplicit;\n}}\n\nchemistry           on;\n\n\
+         initialChemicalTimeStep 1e-07;\n\nEulerImplicitCoeffs\n{{\n    cTauChem        1;\n    \
+         equilibriumRateLimiter off;\n}}\n\nodeCoeffs\n{{\n    solver          Rosenbrock34;\n    \
+         absTol          1e-12;\n    relTol          0.01;\n}}\n",
+        foam_file_header("dictionary", "chemistryProperties")
+    );
+    let combustion = format!(
+        "{}combustionModel  laminar;\n\nactive           true;\n\nlaminarCoeffs\n{{\n}}\n",
+        foam_file_header("dictionary", "combustionProperties")
+    );
+    let mut files = vec![
+        ("system/fvSchemes", fv_schemes_text(state)),
+        ("system/fvSolution", reacting_fv_solution_text(state)),
+        (
+            "constant/thermophysicalProperties",
+            properties("thermophysicalProperties"),
+        ),
+        (
+            "constant/physicalProperties",
+            properties("physicalProperties"),
+        ),
+        (
+            "constant/reactions",
+            format!(
+                "{}{REACTIONS_BODY}",
+                foam_file_header("dictionary", "reactions")
+            ),
+        ),
+        (
+            "constant/thermo.compressibleGas",
+            format!(
+                "{}{THERMO_BODY}",
+                foam_file_header("dictionary", "thermo.compressibleGas")
+            ),
+        ),
+        ("constant/chemistryProperties", chemistry),
+        ("constant/combustionProperties", combustion),
+        (
+            "constant/momentumTransport",
+            laminar_transport_text("momentumTransport"),
+        ),
+        (
+            "constant/turbulenceProperties",
+            laminar_transport_text("turbulenceProperties"),
+        ),
+        ("0/U", velocity_field_text(state, inputs, settings)),
+        ("0/p", pressure_field_text(state)),
+        (
+            "0/T",
+            temperature_field_with_internal(
+                state,
+                thermo.temperature_k,
+                mix.ignition_temperature_k,
+            ),
+        ),
+    ];
+    // Mass fractions of the inflow: methane as asked, the rest air (oxygen and nitrogen).
+    let o2 = crate::wizard_state::AIR_OXYGEN_MASS_FRACTION * (1.0 - mix.fuel_mass_fraction);
+    let inflow = |specie: &str| match specie {
+        "CH4" => mix.fuel_mass_fraction,
+        "O2" => o2,
+        "N2" => 1.0 - mix.fuel_mass_fraction - o2,
+        _ => 0.0,
+    };
+    // The domain starts as hot nitrogen: the chemistry lights the mixture as it flows in.
+    let initial = |specie: &str| if specie == "N2" { 1.0 } else { 0.0 };
+    for specie in SPECIES {
+        let (value, start) = (inflow(specie), initial(specie));
+        let boundary = patch_boundary_entries(state, |role| {
+            match role {
+            PatchRole::Inlet => format!("        type fixedValue;\n        value uniform {value};\n"),
+            PatchRole::Outlet | PatchRole::Freestream => format!(
+                "        type inletOutlet;\n        inletValue uniform {start};\n        value uniform {start};\n"
+            ),
+            PatchRole::Wall => "        type zeroGradient;\n".to_string(),
+        }
+        });
+        files.push((
+            specie_file_name(specie),
+            field_file(
+                "volScalarField",
+                specie,
+                "[0 0 0 0 0 0 0]",
+                &start.to_string(),
+                boundary,
+            ),
+        ));
+    }
+    files
+}
+
+/// The path of a species' mass-fraction file.
+fn specie_file_name(specie: &str) -> &'static str {
+    match specie {
+        "O2" => "0/O2",
+        "H2O" => "0/H2O",
+        "CH4" => "0/CH4",
+        "CO2" => "0/CO2",
+        _ => "0/N2",
+    }
+}
+
+/// `fvSchemes` of `reactingFoam` as OpenFOAM's counterFlowFlame2D tutorial: the user's
+/// convection scheme for the momentum, `limitedLinear` for the species, enthalpy and pressure,
+/// and Euler in time whatever the user's time scheme: with the stiff chemistry a second-order
+/// scheme drove the temperature below the JANAF range (200 K) and the step to 1e-10 s on
+/// pitzDaily (v2406, backward).
+fn reacting_fv_schemes_text(state: &WizardState) -> String {
+    let div = state.schemes.div_scheme.trim();
+    let div = div.strip_prefix("bounded ").unwrap_or(div).trim();
+    format!(
+        "{header}ddtSchemes\n{{\n    default Euler;\n}}\n\n\
+         gradSchemes\n{{\n    default {grad};\n}}\n\n\
+         divSchemes\n{{\n    default none;\n    div(phi,U) {div};\n    div(phi,Yi_h) Gauss limitedLinear 1;\n    \
+         div(phi,K) Gauss limitedLinear 1;\n    div(phid,p) Gauss limitedLinear 1;\n    \
+         div(((rho*nuEff)*dev2(T(grad(U))))) Gauss linear;\n}}\n\n\
+         laplacianSchemes\n{{\n    default {laplacian};\n}}\n\n\
+         interpolationSchemes\n{{\n    default linear;\n}}\n\n\
+         snGradSchemes\n{{\n    default {sn_grad};\n}}\n",
+        header = foam_file_header("dictionary", "fvSchemes"),
+        grad = state.schemes.grad_scheme.trim(),
+        laplacian = state.schemes.laplacian_scheme.trim(),
+        sn_grad = sn_grad_scheme(&state.schemes.laplacian_scheme),
+    )
+}
+
+/// `fvSolution` of `reactingFoam` as OpenFOAM's counterFlowFlame2D tutorial: PIMPLE with two
+/// pressure correctors and no momentum predictor, one solver for every species (`Yi`).
+fn reacting_fv_solution_text(state: &WizardState) -> String {
+    let marker =
+        crate::initial_conditions::marker(state.initial_condition, state.map_source.as_deref());
+    let marker = if marker.is_empty() {
+        String::new()
+    } else {
+        format!("\n{marker}")
+    };
+    format!(
+        "{header}solvers\n{{\n    \"rho.*\"\n    {{\n        solver diagonal;\n    }}\n\n    \
+         p\n    {{\n        solver PCG;\n        preconditioner DIC;\n        tolerance 1e-6;\n        relTol 0.1;\n    }}\n\n    \
+         pFinal\n    {{\n        $p;\n        tolerance 1e-6;\n        relTol 0;\n    }}\n\n    \
+         \"(U|h|k|epsilon)\"\n    {{\n        solver PBiCGStab;\n        preconditioner DILU;\n        tolerance 1e-6;\n        relTol 0.1;\n    }}\n\n    \
+         \"(U|h|k|epsilon)Final\"\n    {{\n        $U;\n        relTol 0;\n    }}\n\n    \
+         Yi\n    {{\n        $hFinal;\n    }}\n}}\n\n\
+         PIMPLE\n{{\n    momentumPredictor no;\n    nOuterCorrectors 1;\n    nCorrectors 2;\n    nNonOrthogonalCorrectors 0;\n}}\n\n\
+         relaxationFactors\n{{\n    equations\n    {{\n        \".*\" 1;\n    }}\n}}\n{marker}",
+        header = foam_file_header("dictionary", "fvSolution"),
+    )
+}
+
 /// `fvSchemes` of `interFoam` as OpenFOAM's damBreak tutorial: the user's convection scheme
 /// for the momentum, `vanLeer` for the phase fraction.
 fn vof_fv_schemes_text(state: &WizardState) -> String {
@@ -1205,7 +1396,12 @@ fn vof_fv_schemes_text(state: &WizardState) -> String {
          interpolationSchemes\n{{\n    default linear;\n}}\n\n\
          snGradSchemes\n{{\n    default {sn_grad};\n}}\n",
         header = foam_file_header("dictionary", "fvSchemes"),
-        ddt = state.controls.time_scheme.foam(),
+        // interFoam supports Euler and Crank-Nicolson only ("Only Euler and CrankNicolson ddt
+        // schemes are supported" on v2406): a backward choice is written as Euler.
+        ddt = match state.controls.time_scheme {
+            TimeScheme::Backward => TimeScheme::Euler.foam(),
+            scheme => scheme.foam(),
+        },
         grad = state.schemes.grad_scheme.trim(),
         laplacian = state.schemes.laplacian_scheme.trim(),
         sn_grad = sn_grad_scheme(&state.schemes.laplacian_scheme),
@@ -1251,7 +1447,10 @@ fn density_based_fv_schemes_text(state: &WizardState) -> String {
          reconstruct(U) vanLeerV;\n    reconstruct(T) vanLeer;\n}}\n\n\
          snGradSchemes\n{{\n    default {sn_grad};\n}}\n",
         header = foam_file_header("dictionary", "fvSchemes"),
-        ddt = state.controls.time_scheme.foam(),
+        // The density, momentum and energy are advanced explicitly, first order: a second-order
+        // scheme there crashes the solver ("Negative initial temperature" within a few steps
+        // on v2406), so the user's time scheme is not used.
+        ddt = TimeScheme::Euler.foam(),
         grad = state.schemes.grad_scheme.trim(),
         laplacian = state.schemes.laplacian_scheme.trim(),
         sn_grad = sn_grad_scheme(&state.schemes.laplacian_scheme),
@@ -1317,6 +1516,9 @@ fn fv_solution_text(
     }
     if family.is_vof() {
         return vof_fv_solution_text(state);
+    }
+    if family.is_reacting() {
+        return reacting_fv_solution_text(state);
     }
     if family.is_transient() || family.is_compressible() {
         return family_fv_solution_text(model, settings, state);
@@ -1752,6 +1954,12 @@ fn buoyant_thermophysical_properties_text(
 /// PHY-10: the static temperature, K: fixed at the freestream value on inlets, `inletOutlet`
 /// on outlets and freestream patches, adiabatic (`zeroGradient`) walls.
 fn temperature_field_text(state: &WizardState, t: f64) -> String {
+    temperature_field_with_internal(state, t, t)
+}
+
+/// As `temperature_field_text`, with the gas inside the domain at `internal` K at the start
+/// (a reacting case's ignition temperature) while the inflow stays at `t`.
+fn temperature_field_with_internal(state: &WizardState, t: f64, internal: f64) -> String {
     // A buoyant family's walls are held at the user's wall temperature, if they gave one.
     let wall_temperature = state
         .buoyancy_inputs()
@@ -1774,7 +1982,7 @@ fn temperature_field_text(state: &WizardState, t: f64) -> String {
         "volScalarField",
         "T",
         "[0 0 0 1 0 0 0]",
-        &t.to_string(),
+        &internal.to_string(),
         boundary,
     )
 }
@@ -2261,6 +2469,12 @@ mod tests {
         if family.uses_gravity() {
             state.gravity_text = crate::wizard_state::DEFAULT_GRAVITY_TEXT.into();
         }
+        if family.is_reacting() {
+            state.fuel_mass_fraction_text =
+                crate::wizard_state::DEFAULT_FUEL_MASS_FRACTION_TEXT.into();
+            state.ignition_temperature_text =
+                crate::wizard_state::DEFAULT_IGNITION_TEMPERATURE_TEXT.into();
+        }
         state
     }
 
@@ -2664,6 +2878,87 @@ mod tests {
             assert!(!dir.join(file).exists(), "{file}");
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PHY-10: a reacting case runs reactingFoam / multicomponentFluid: premixed methane and
+    /// air in at the inlet, hot nitrogen in the domain, one species file each, the one-step
+    /// chemistry; no viscosity or turbulence input is asked for.
+    #[test]
+    fn test_phy_10_reacting_case_is_reactingfoam() {
+        let dir = meshed_case_dir("phy10-reacting");
+        let mut state = family_state(SolverFamily::TransientReactingLaminar);
+        state.turbulence_intensity_text.clear();
+        state.turbulence_length_scale_text.clear();
+        state.kinematic_viscosity_text.clear();
+        state.fuel_mass_fraction_text = "0.05".into();
+        state.ignition_temperature_text = "1600".into();
+        assert!(state.all_errors(M).is_empty(), "{:?}", state.all_errors(M));
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        for (key, want) in [
+            ("application", "reactingFoam"),
+            ("solver", "multicomponentFluid"),
+        ] {
+            assert_eq!(top_level(&control, key).as_deref(), Some(want), "{key}");
+        }
+        let thermo = read(&dir, "constant/thermophysicalProperties");
+        assert!(
+            thermo.contains("mixture         reactingMixture;"),
+            "{thermo}"
+        );
+        assert_eq!(
+            thermo.replace("thermophysicalProperties", "physicalProperties"),
+            read(&dir, "constant/physicalProperties")
+        );
+        let reactions = read(&dir, "constant/reactions");
+        assert!(reactions.contains("CH4 + 2O2 = CO2 + 2H2O"));
+        assert!(read(&dir, "constant/thermo.compressibleGas").contains("molWeight       16.0428;"));
+        assert!(read(&dir, "constant/combustionProperties").contains("combustionModel  laminar;"));
+        // Fuel at 0.05, oxygen 0.233 of the air, nitrogen the rest, in a domain of hot nitrogen.
+        assert!(read(&dir, "0/CH4").contains("type fixedValue;\n        value uniform 0.05;"));
+        assert!(
+            read(&dir, "0/O2").contains("value uniform 0.22135;"),
+            "{}",
+            read(&dir, "0/O2")
+        );
+        let n2 = read(&dir, "0/N2");
+        assert!(
+            n2.contains("internalField uniform 1;") && n2.contains("value uniform 0.72865"),
+            "{n2}"
+        );
+        let t = read(&dir, "0/T");
+        assert!(t.contains("internalField uniform 1600;"), "{t}");
+        assert!(t.contains("value uniform 288.15;"), "{t}");
+        assert!(read(&dir, "system/fvSolution").contains("Yi"));
+        assert!(read(&dir, "system/fvSchemes").contains("div(phi,Yi_h)"));
+        for file in ["0/nut", "0/k", "0/epsilon", "0/alpha.water"] {
+            assert!(!dir.join(file).exists(), "{file}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PHY-10: the density-based and reacting families march with Euler in time whatever
+    /// time scheme the user picks (a second-order scheme crashed rhoCentralFoam and made the
+    /// reacting case's steps collapse to 1e-10 s on v2406).
+    #[test]
+    fn test_phy_10_explicit_and_reacting_families_always_write_euler() {
+        for family in [
+            SolverFamily::TransientDensityBasedLaminar,
+            SolverFamily::TransientReactingLaminar,
+            // interFoam has Euler and Crank-Nicolson only: backward is written as Euler.
+            SolverFamily::TransientVofLaminar,
+        ] {
+            let dir = meshed_case_dir("phy10-euler");
+            let mut state = family_state(family);
+            state.turbulence_intensity_text.clear();
+            state.turbulence_length_scale_text.clear();
+            state.controls.time_scheme = TimeScheme::Backward;
+            write_case(&dir, &state, M).unwrap();
+            let schemes = read(&dir, "system/fvSchemes");
+            assert!(schemes.contains("default Euler;"), "{family:?}: {schemes}");
+            assert!(!schemes.contains("backward"), "{family:?}");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     /// PHY-10: a transient incompressible case runs pimpleFoam / incompressibleFluid, marched
