@@ -452,6 +452,31 @@ fn test_tor_04_qscqmym_relative_sweep_path_hands_backend_absolute_case_paths() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+/// A sweep file named by its bare file name, with its project file in the same folder (the
+/// layout of the downloadable examples): the project folder is the current folder, not a
+/// missing one.
+#[test]
+fn test_relative_sweep_path_with_project_beside_it() {
+    let (folder, _sweep_path) = sweep_folder("project-beside-sweep", 2, 1);
+    let text = std::fs::read_to_string(folder.join("sweep.toml"))
+        .unwrap()
+        .replace("project/Wing Study.orion.json", "Wing Study.orion.json");
+    std::fs::write(folder.join("sweep.toml"), text).unwrap();
+    let output = Command::cargo_bin("orion")
+        .unwrap()
+        .current_dir(&folder)
+        .args(["run-script", "sweep.toml", "--headless", "--stub-backend"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("does not exist"), "{stderr}");
+    assert!(
+        folder.join("Wing Study.runs.json").is_file(),
+        "the run history is written beside the project: {stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 /// CLAUDE.md "Local Environment": `orion --headless <script>` is `run-script <script>
 /// --headless` — same validation, same exit codes, same error text.
 #[test]
@@ -2417,6 +2442,34 @@ fn test_msh_06_airfoil_grid_writes_block_mesh_dict() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `orion airfoil-grid --plane xz` writes the same grid turned into the x-z plane: the empty
+/// patches face the y direction, so ORION's angle of attack turns the inflow in the plane.
+#[test]
+fn test_airfoil_grid_plane_xz_turns_the_grid_into_the_xz_plane() {
+    let dir = std::env::temp_dir().join(format!("orion-airfoil-xz-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("airfoil-grid")
+        .arg(&dir)
+        .args(["--plane", "xz", "--span", "0.1"])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("blocks 4 cells 9600"));
+    let dict = std::fs::read_to_string(dir.join("system/blockMeshDict")).unwrap();
+    // The back plane (z = 0 in the x-y grid) is y = 0; the front (z = span) is y = -0.1.
+    assert!(dict.contains("-0.1"), "{dict}");
+    assert_eq!(dict.matches("type empty;").count(), 2, "{dict}");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("airfoil-grid")
+        .arg(&dir)
+        .args(["--plane", "yz", "--overwrite"])
+        .assert()
+        .code(2);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// ADV-32 / FAA-11: `orion droplet-case` writes the cloud files and the 5-field condition record
 /// into the case from a JSON file; an invalid case is refused with exit 1 naming the field and the
 /// fix, and writes nothing.
@@ -2474,4 +2527,58 @@ fn test_adv_32_droplet_case_writes_the_cloud_files_and_the_condition_record() {
             "Error: Liquid water content must be a number above 0 g/m3. Enter a value.",
         ));
     assert!(!bad.exists(), "nothing is written for an invalid case");
+}
+
+/// PRJ-02: `new-case` lists the three templates, writes each into a new folder with the steps that
+/// run it, refuses a folder that holds another case without touching it, and an unknown template
+/// is exit 2.
+#[test]
+fn test_prj_02_new_case_writes_each_template() {
+    let listed = Command::cargo_bin("orion")
+        .unwrap()
+        .args(["new-case", "--list"])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let listed = String::from_utf8_lossy(&listed).to_string();
+    for slug in ["external-aero", "internal-flow", "icing-prep"] {
+        assert!(listed.contains(slug), "{listed}");
+        let dir = unique_temp_dir(&format!("prj02-{slug}"));
+        Command::cargo_bin("orion")
+            .unwrap()
+            .arg("new-case")
+            .arg(&dir)
+            .args(["--template", slug])
+            .assert()
+            .code(0)
+            .stdout(predicates::str::contains("step blockMesh"))
+            .stdout(predicates::str::contains("step simpleFoam"));
+        assert!(dir.join("system/blockMeshDict").exists());
+        assert!(dir.join("system/controlDict").exists());
+    }
+    let mine = unique_temp_dir("prj02-mine");
+    std::fs::create_dir_all(mine.join("system")).unwrap();
+    std::fs::write(mine.join("system/controlDict"), "mine").unwrap();
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("new-case")
+        .arg(&mine)
+        .args(["--template", "external-aero"])
+        .assert()
+        .code(1)
+        .stderr(predicates::str::contains("not this template"));
+    assert_eq!(
+        std::fs::read_to_string(mine.join("system/controlDict")).unwrap(),
+        "mine"
+    );
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("new-case")
+        .arg(&mine)
+        .args(["--template", "nope"])
+        .assert()
+        .code(2)
+        .stderr(predicates::str::contains("new-case --list"));
 }

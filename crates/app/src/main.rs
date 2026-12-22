@@ -191,6 +191,14 @@ fn main() {
                     .map(|direction| (direction, force_method.as_str())),
             ));
         }
+        Some(Command::NewCase {
+            case,
+            template,
+            list,
+        }) => {
+            logging::init();
+            std::process::exit(cli::new_case(case.as_deref(), template.as_deref(), list));
+        }
         Some(Command::PipeCase {
             case,
             diameter,
@@ -279,6 +287,24 @@ fn main() {
         Some(Command::CheckReferences { phase }) => {
             logging::init();
             std::process::exit(cli::check_references(phase.as_deref()));
+        }
+        Some(Command::SymmetryCheck {
+            case,
+            normal,
+            point,
+            tolerance,
+            patches,
+            density,
+        }) => {
+            logging::init();
+            std::process::exit(cli::symmetry_check(
+                &case,
+                &normal,
+                point.as_deref(),
+                tolerance,
+                &patches,
+                density,
+            ));
         }
         Some(Command::DecompositionPreview {
             case,
@@ -509,6 +535,7 @@ fn main() {
             radial_cells,
             cells_per_sector,
             radial_grading,
+            plane,
             overwrite,
         }) => {
             logging::init();
@@ -523,6 +550,7 @@ fn main() {
                     cells_per_sector,
                     radial_grading,
                 },
+                plane == "xz",
                 overwrite,
             ));
         }

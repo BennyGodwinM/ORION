@@ -68,7 +68,7 @@ impl Slice {
             weighted += area * cell_values.get(polygon.cell)?;
             total += area;
         }
-        (total > 0.0).then(|| weighted / total)
+        (total > 0.0).then_some(weighted / total)
     }
 }
 

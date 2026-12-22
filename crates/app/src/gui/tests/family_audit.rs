@@ -158,3 +158,169 @@ fn test_uix_03_no_control_of_another_family_on_any_case_setup_step() {
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A control (named by a word of its label) and the families that may show it. `must` is whether
+/// each family that may show it does show it on one of the four steps (so the audit is not
+/// satisfied by a screen that shows nothing).
+struct FamilyControl {
+    word: &'static str,
+    shown_by: fn(case_writer::wizard_state::SolverFamily) -> bool,
+    must: bool,
+}
+
+const FAMILY_CONTROLS: [FamilyControl; 15] = [
+    // Steady iteration controls belong to the steady families.
+    FamilyControl {
+        word: "Number of iterations",
+        shown_by: |f| !f.is_transient(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Relaxation factor",
+        shown_by: |f| !f.is_transient(),
+        must: true,
+    },
+    FamilyControl {
+        word: "SIMPLEC",
+        shown_by: |f| !f.is_transient(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Residual target",
+        shown_by: |f| !f.is_transient(),
+        must: true,
+    },
+    // Time marching belongs to the transient ones.
+    FamilyControl {
+        word: "End time",
+        shown_by: |f| f.is_transient(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Write interval",
+        shown_by: |f| f.is_transient(),
+        must: true,
+    },
+    FamilyControl {
+        // The review step also names the scheme a family uses, as a summary line.
+        word: "Time scheme",
+        shown_by: |f| f.is_transient(),
+        must: true,
+    },
+    // Turbulence inputs belong to the families with a turbulence model.
+    FamilyControl {
+        word: "Turbulence intensity",
+        shown_by: |f| !f.is_laminar(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Turbulence length scale",
+        shown_by: |f| !f.is_laminar(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Wall treatment",
+        shown_by: |f| !f.is_laminar(),
+        must: true,
+    },
+    // A perfect-gas state belongs to the compressible ones.
+    FamilyControl {
+        word: "Freestream temperature",
+        shown_by: |f| f.is_compressible(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Freestream pressure",
+        shown_by: |f| f.is_compressible(),
+        must: true,
+    },
+    // Gravity belongs to the buoyant and the free-surface family.
+    FamilyControl {
+        word: "Gravity",
+        shown_by: |f| f.uses_gravity(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Wall temperature",
+        shown_by: |f| f.is_buoyant(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Kinematic viscosity",
+        shown_by: |f| !f.is_vof(),
+        must: true,
+    },
+];
+
+/// UIX-03: for each of the 8 solver families, every Case Setup step (advanced options, force
+/// monitoring and probes on) shows the controls of that family and none of another: a steady
+/// family has no time stepping, a transient one no iteration targets, a laminar one no
+/// turbulence input, an incompressible one no gas state, and gravity and the wall temperature
+/// appear only where the physics uses them.
+#[test]
+fn test_uix_03_each_family_shows_its_own_controls_and_no_other_family_s() {
+    use case_writer::wizard_state::SolverFamily;
+    // A tall window, so no control is scrolled out of the painted list.
+    WINDOW_SIZE.with(|s| s.set(TALL_WINDOW));
+    let dir = unique_dir("uix03-own");
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, "Family Audit");
+    let ctx = egui::Context::default();
+    ctx.style_mut(|s| s.debug.show_interactive_widgets = true);
+    app.active_tab = 2;
+    let mut problems = Vec::new();
+    let mut shown = 0;
+    let mut absent = 0;
+    for family in SolverFamily::ALL {
+        app.case_setup.start(
+            family,
+            &[MeshPatch {
+                name: "domain".to_string(),
+                patch_type: Some("patch".to_string()),
+            }],
+        );
+        app.case_setup.options_view.show_advanced = true;
+        app.case_setup.wizard.force_monitoring = true;
+        app.case_setup.wizard.function_objects.probes = true;
+        let mut clock = 1.0;
+        let mut words: Vec<String> = Vec::new();
+        for step in 0..4 {
+            app.case_setup.step_index = step;
+            let mut out = frame_at(&ctx, &mut app, vec![], clock);
+            for _ in 0..3 {
+                clock += 0.1;
+                out = frame_at(&ctx, &mut app, vec![], clock);
+            }
+            words.extend(text_list(&out));
+            words.extend(controls(&ctx).into_iter().map(|c| c.label));
+        }
+        for control in &FAMILY_CONTROLS {
+            let there = words.iter().any(|w| w.contains(control.word));
+            let allowed = (control.shown_by)(family);
+            match (allowed, there) {
+                (false, true) => problems.push(format!(
+                    "{family:?} shows '{}', a control of another family",
+                    control.word
+                )),
+                (true, false) if control.must => {
+                    problems.push(format!("{family:?} does not show '{}'", control.word))
+                }
+                (true, true) => shown += 1,
+                (false, false) => absent += 1,
+                _ => {}
+            }
+        }
+    }
+    assert!(
+        shown >= 50,
+        "only {shown} controls were found where they belong"
+    );
+    assert!(
+        absent >= 40,
+        "only {absent} controls were checked as absent"
+    );
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    assert!(problems.is_empty(), "{problems:#?}");
+    force_stop_launch(app);
+    let _ = std::fs::remove_dir_all(dir);
+}

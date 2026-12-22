@@ -242,6 +242,7 @@ dependencies = [
  "glow",
  "meshing",
  "muda",
+ "naga",
  "notify-rust",
  "numerical-trust",
  "png 0.18.1",

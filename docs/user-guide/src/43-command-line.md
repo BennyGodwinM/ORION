@@ -327,6 +327,7 @@ These commands write a complete case into `<CASE>` and print the quantities to c
 
 | Command | Writes | Main options |
 | --- | --- | --- |
+| `new-case` | A ready-made case template: `external-aero` (NACA 0012 at 4 degrees, kOmegaSST), `internal-flow` (a straight water pipe) or `icing-prep` (a cylinder in a 50 m/s stream, with `droplets.json`). Each runs with `blockMesh` and `simpleFoam` and no edit; prints the steps. | `<CASE>`, `--template <NAME>`; `--list` prints the names |
 | `pipe-case` | An axisymmetric `simpleFoam` straight-pipe case; prints the Reynolds number, Moody friction factor and predicted pressure drop. | `--diameter`, `--length` (m, required); `--flow-rate` or `--pressure-drop` (one of them); `--fluid water\|air` or `--density` with `--viscosity`; `--roughness`; `--power-law-consistency` with `--power-law-index` and `--density` (laminar); `--developed-inlet` (pipe of at least 4 diameters); `--tracer-core <0-1>` |
 | `bend-case` | A 90 degree pipe bend with straight pipes before and after; prints Reynolds number and friction factor. | `--diameter`, `--bend-radius` (at least the diameter), `--inlet-length`, `--outlet-length`, `--flow-rate` (all required); `--fluid` (default water) |
 | `venturi-case` | An axisymmetric `interPhaseChangeFoam` venturi cavitation case; prints throat velocity and the Bernoulli throat pressure. | `--inlet-diameter` (0.05), `--throat-diameter` (0.025), `--converging-length`, `--diverging-length` (0.1), `--inlet-velocity` (4.5), `--outlet-pressure` (100000) |

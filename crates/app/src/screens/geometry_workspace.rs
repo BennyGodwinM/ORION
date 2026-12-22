@@ -690,6 +690,14 @@ pub struct GeometryWorkspace {
     /// GEO-16: a pick scene being built on a background thread (a large model's takes seconds),
     /// with the key it will be for.
     pub pending_pick_scene: Option<((u64, usize), mpsc::Receiver<PreparedView>)>,
+    /// GEO-14: the clip plane is on, its axis (0 = x, 1 = y, 2 = z), its place along the model
+    /// (0 to 1), and whether the low side is cut instead of the high side.
+    pub clip_enabled: bool,
+    pub clip_axis: usize,
+    pub clip_fraction: f32,
+    pub clip_flip: bool,
+    /// GEO-14: the slab index the section outline is read from, with the mesh revision it is for.
+    pub section_index: Option<(u64, geometry::section::SectionIndex)>,
     /// GEO-16: the mesh's bounding box and the mesh revision it was measured at.
     pub bounding_box_cache: std::cell::Cell<Option<(u64, geometry::mesh::BoundingBox)>>,
     /// The note under the view after a pick filled an input.
@@ -792,6 +800,11 @@ impl Default for GeometryWorkspace {
             pick_armed: None,
             pick_scene_key: None,
             pending_pick_scene: None,
+            clip_enabled: false,
+            clip_axis: 0,
+            clip_fraction: 0.5,
+            clip_flip: false,
+            section_index: None,
             bounding_box_cache: std::cell::Cell::new(None),
             pick_note: None,
         }
@@ -2448,6 +2461,9 @@ impl GeometryWorkspace {
         self.face_select_ui(ui);
 
         ui.separator();
+        view.section(ui, PANEL, "Clip plane", |ui| self.render_clip_panel(ui));
+
+        ui.separator();
         view.section(ui, PANEL, "Measure", |ui| self.render_measure_panel(ui));
 
         ui.separator();
@@ -2880,11 +2896,130 @@ impl GeometryWorkspace {
         self.pick_scene_key = Some(key);
     }
 
+    /// GEO-14: the clip plane's position in model coordinates, from its place along the model.
+    pub fn clip_offset(&self) -> Option<f32> {
+        let bbox = self.mesh_bounding_box()?;
+        let (lo, hi) = (bbox.min[self.clip_axis], bbox.max[self.clip_axis]);
+        Some(lo + self.clip_fraction.clamp(0.0, 1.0) * (hi - lo))
+    }
+
+    /// GEO-14: the section outlines of the mesh at the clip plane (one closed outline per cut
+    /// through a closed body). Builds the slab index the first time, and again when the mesh or
+    /// the axis changes.
+    pub fn clip_section(&mut self) -> Vec<geometry::section::SectionLoop> {
+        let (Some(offset), Some(mesh)) = (self.clip_offset(), self.imported_mesh.as_ref()) else {
+            return Vec::new();
+        };
+        let stale = self.section_index.as_ref().is_none_or(|(revision, index)| {
+            *revision != self.mesh_revision || index.axis() != self.clip_axis
+        });
+        if stale {
+            self.section_index = Some((
+                self.mesh_revision,
+                geometry::section::SectionIndex::new(mesh, self.clip_axis),
+            ));
+        }
+        match &self.section_index {
+            Some((_, index)) => index.section(mesh, offset),
+            None => Vec::new(),
+        }
+    }
+
+    /// GEO-14: puts the clip plane and its section outline into the 3D view (or takes them out
+    /// when the plane is off).
+    fn sync_clip_plane(&mut self, ui: &egui::Ui) {
+        if !self.clip_enabled || self.imported_mesh.is_none() {
+            self.view.set_clip_plane(None);
+            self.view.set_outlines(Vec::new());
+            return;
+        }
+        let Some(offset) = self.clip_offset() else {
+            return;
+        };
+        self.view.set_clip_plane(Some(crate::viewport::ClipPlane {
+            axis: self.clip_axis,
+            offset,
+            flip: self.clip_flip,
+        }));
+        let color = crate::theme::color32(crate::theme::tokens_for(ui.visuals()).cut_plane);
+        let outlines = self
+            .clip_section()
+            .into_iter()
+            .map(|l| {
+                let mut points = l.points;
+                if l.closed {
+                    if let Some(first) = points.first().copied() {
+                        points.push(first);
+                    }
+                }
+                (points, color)
+            })
+            .collect();
+        self.view.set_outlines(outlines);
+    }
+
+    /// GEO-14: the Clip plane section — show or hide the plane, choose its axis and position,
+    /// and which side is cut away.
+    pub fn render_clip_panel(&mut self, ui: &mut egui::Ui) {
+        if self.imported_mesh.is_none() {
+            ui.label("No model to cut. Import a geometry file to place a clip plane.");
+            return;
+        }
+        ui.checkbox(&mut self.clip_enabled, "Show clip plane")
+            .on_hover_text(
+                "Cut the model away on one side of a plane and outline where the plane meets it",
+            );
+        if !self.clip_enabled {
+            return;
+        }
+        ui.horizontal(|ui| {
+            let label = ui.label("Plane normal");
+            egui::ComboBox::from_id_source("geo_clip_axis")
+                .selected_text(["X", "Y", "Z"][self.clip_axis.min(2)])
+                .show_ui(ui, |ui| {
+                    for (axis, name) in ["X", "Y", "Z"].into_iter().enumerate() {
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut self.clip_axis,
+                            axis,
+                            name,
+                        );
+                    }
+                })
+                .response
+                .on_hover_text("The axis the plane is perpendicular to")
+                .labelled_by(label.id);
+        });
+        ui.horizontal(|ui| {
+            let label = ui.label("Position");
+            ui.add(egui::Slider::new(&mut self.clip_fraction, 0.0..=1.0).show_value(false))
+                .on_hover_text("Slide the plane from the model's low end to its high end")
+                .labelled_by(label.id);
+        });
+        ui.checkbox(&mut self.clip_flip, "Cut the other side")
+            .on_hover_text("Cut away the low side of the plane instead of the high side");
+        let unit = self.length_units().map_or("model units", units_symbol);
+        if let Some(offset) = self.clip_offset() {
+            let axis = ["x", "y", "z"][self.clip_axis.min(2)];
+            ui.label(format!(
+                "Plane at {axis} = {} {unit}",
+                measure_number(f64::from(offset))
+            ));
+        }
+        let outlines = self.clip_section().len();
+        ui.label(match outlines {
+            0 => "The plane does not meet the model.".to_string(),
+            1 => "Section outline: 1 loop".to_string(),
+            n => format!("Section outline: {n} loops"),
+        });
+    }
+
     /// UIX-36: the Geometry screen's 3D view, with the pick-mode toolbar. A pick fills the
     /// armed input; with none armed, a face, part or box pick selects those faces for naming
     /// as a patch.
     pub fn render_3d_view(&mut self, ui: &mut egui::Ui) {
         self.sync_pick_scene(ui.ctx());
+        self.sync_clip_plane(ui);
         if self.pending_pick_scene.is_some() {
             ui.label("Preparing the model for picking…");
         }
@@ -4053,7 +4188,8 @@ endsolid cube
         assert!(
             screen
                 .geometry_tree_lines()
-                .contains(&"Refinement box 1".to_string()),
+                .iter()
+                .any(|i: &String| i == "Refinement box 1"),
             "the refinement region appears in the geometry tree"
         );
         assert_eq!(screen.refinement_box_labels(), vec!["Refinement box 1"]);

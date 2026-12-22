@@ -64,6 +64,24 @@ fn point(p: [f64; 3]) -> String {
 }
 
 impl BlockMesh {
+    /// The same mesh turned 90 degrees about the x axis, `(x, y, z)` to `(x, -z, y)`: a 2D mesh
+    /// made in the x-y plane (empty direction z) then lies in the x-z plane (empty direction y),
+    /// where ORION's angle of attack turns the inflow. A rotation, so every block keeps its
+    /// handedness and blockMesh builds the same cells.
+    #[must_use]
+    pub fn turned_into_xz_plane(&self) -> BlockMesh {
+        let turn = |p: [f64; 3]| [p[0], -p[2], p[1]];
+        let mut mesh = self.clone();
+        mesh.vertices = self.vertices.iter().copied().map(turn).collect();
+        for arc in &mut mesh.arcs {
+            arc.through = turn(arc.through);
+        }
+        for edge in &mut mesh.poly_lines {
+            edge.points = edge.points.iter().copied().map(turn).collect();
+        }
+        mesh
+    }
+
     /// Every problem that would make blockMesh refuse the description, each naming the fix.
     pub fn validate(&self) -> Result<(), String> {
         let n = self.vertices.len();

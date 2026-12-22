@@ -230,7 +230,7 @@ pub const INTERFACE_BAND_MIN_CELLS: f64 = 10.0;
 /// thickness `band` (any unit; the answer is in the same unit). `None` for a band that is
 /// not a positive number.
 pub fn interface_cell_size(band: f64) -> Option<f64> {
-    (band.is_finite() && band > 0.0).then(|| band / INTERFACE_BAND_MIN_CELLS)
+    (band.is_finite() && band > 0.0).then_some(band / INTERFACE_BAND_MIN_CELLS)
 }
 
 /// MSH-23: the interface refinement lines for a band `band` thick in `unit`.
