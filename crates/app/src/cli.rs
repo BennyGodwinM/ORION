@@ -1129,6 +1129,24 @@ pub fn version_description(files: &[std::path::PathBuf], out: &std::path::Path) 
 }
 
 /// MIL-07: the error when a project's marking file cannot be read.
+/// MIL-03 / MIL-07: the identity and the project's marking for a file `orion` writes from
+/// `case`. The WSL2 distribution is the one chosen in Settings > OpenFOAM, when saved. A marking
+/// that cannot be read stops the export (`Err` holds the message), so marked data never leaves
+/// unmarked.
+pub fn cli_export_stamp(
+    case: &std::path::Path,
+) -> Result<crate::export_stamp::ExportStamp, String> {
+    let marking = project_store::marking::HandlingMarking::for_case_dir(case)
+        .map_err(|e| marking_unreadable(&e))?;
+    let saved: Option<SavedState> =
+        crate::state_file::StateFile::in_app_data().and_then(|f| f.load());
+    let chosen = saved.and_then(|s| s.openfoam.chosen);
+    Ok(crate::export_stamp::ExportStamp::new(
+        Some(crate::config_identity(case, chosen.as_ref())),
+        marking,
+    ))
+}
+
 fn marking_unreadable(e: &std::io::Error) -> String {
     format!(
         "Error: the project's handling marking (<project>.marking.json) could not be read \
@@ -2680,6 +2698,13 @@ pub fn export_loads(case: &std::path::Path, out: &std::path::Path, args: &LoadAr
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
+    let stamp = match cli_export_stamp(case) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
     let stem = out
         .file_stem()
         .map(|n| n.to_string_lossy().into_owned()) // path-ok: the file stem only
@@ -2699,8 +2724,8 @@ pub fn export_loads(case: &std::path::Path, out: &std::path::Path, args: &LoadAr
             .unwrap_or_default()
     };
     for (path, text) in [
-        (out, loads.face_csv()),
-        (sections_out.as_path(), loads.section_csv()),
+        (out, stamp.csv(&loads.face_csv())),
+        (sections_out.as_path(), stamp.csv(&loads.section_csv())),
     ] {
         if let Err(e) = project_store::atomic_write::atomic_write(path, text.as_bytes()) {
             eprintln!(
@@ -2738,6 +2763,13 @@ pub fn export_alder(
         Ok(t) => t,
         Err(e) => {
             eprintln!("Error: {e}. Nothing was exported.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let text = match cli_export_stamp(case) {
+        Ok(stamp) => stamp.csv(&text),
+        Err(e) => {
+            eprintln!("{e}");
             return EXIT_OPERATIONAL_FAILURE;
         }
     };

@@ -199,8 +199,8 @@ The specification and the reference cases give the limits. Where the specificati
 | MSH-06.3 | 3D warnings in the 2D solver log | equal to 0 | warnings | Search the log | \[ \] |
 | MSH-07.1 | Pipe flow profile error against the analytic profile | less than 2 | percent | Compare with analytic values | \[ \] |
 | MSH-07.2 | Wedge angle | less than 5 | degrees | Read the setting | \[ \] |
-| MSH-08.1 | Preview time for a 10-million-cell target | less than 5 | s | Timer | \[ \] |
-| MSH-08.2 | Preview cell size error | less than 1 | percent | Compare with the setting | \[ \] |
+| MSH-08.1 | Preview time for a 10-million-cell target | less than 5 | s | Timer | \[x\] |
+| MSH-08.2 | Preview cell size error | less than 1 | percent | Compare with the setting | \[x\] |
 
 ### 3.3 Refinement and Adaptive Meshing (MSH-09 to MSH-18)
 
@@ -253,7 +253,7 @@ The specification and the reference cases give the limits. Where the specificati
 | MSH-31.2 | Failures reported for a good mesh | equal to 0 | failures | Run on a good mesh | \[x\] |
 | MSH-32.1 | Metric values that differ from checkMesh | equal to 0 | values | Compare 6 metrics | \[ \] |
 | MSH-33.1 | Selected failed cells that differ from the checkMesh set | equal to 0 | cells | Compare sets | \[x\] |
-| MSH-34.1 | Known failure patterns with the documented remedy | equal to 5 of 5 | patterns | Run 5 patterns | \[ \] |
+| MSH-34.1 | Known failure patterns with the documented remedy | equal to 5 of 5 | patterns | Run 5 patterns | \[x\] |
 | MSH-35.1 | Cell count difference of the VTK mesh in ParaView | equal to 0 | cells | Open and compare | \[x\] |
 | MSH-36.1 | Solves that start on a failing mesh with no override | equal to 0 | solves | Try to start | \[ \] |
 | MSH-36.2 | Overrides with no recorded reason | equal to 0 | overrides | Read the change history | \[ \] |
