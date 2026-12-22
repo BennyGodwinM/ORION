@@ -4907,7 +4907,7 @@ impl OrionApp {
 
         if cfg!(debug_assertions)
             && ui
-                .button("Simulate WSL2 error (debug)")
+                .button("Simulate WSL2 error")
                 .on_hover_text("Debug builds only: shows the error shown when WSL2 is not found")
                 .clicked()
         {
@@ -5377,7 +5377,7 @@ impl OrionApp {
                 self.study_results.export_derivatives_to(&path);
             }
         }
-        // NUM-12: Load measured data (CSV)… and Export differences (CSV)….
+        // NUM-12: Load measured data… and Export differences (CSV)….
         if std::mem::take(&mut self.study_results.measured_request) {
             if let Some(path) = (self.study_csv_open_dialog)("Choose measured data (CSV)") {
                 self.study_results.load_measured(&path);
@@ -5389,7 +5389,7 @@ impl OrionApp {
                 self.study_results.export_differences_to(&path);
             }
         }
-        // INT-13: Merge with another study (CSV)… asks for the other table, then where to save.
+        // INT-13: Merge another study… asks for the other table, then where to save.
         if std::mem::take(&mut self.study_results.merge_request) {
             if let Some(other) =
                 (self.study_csv_open_dialog)("Choose another study's results table")
@@ -6529,7 +6529,7 @@ impl OrionApp {
                 );
             }
         }
-        // FAA-04: "Export validation and analysis report…" asks where to save.
+        // FAA-04: "Export FAA report…" asks where to save.
         if std::mem::take(&mut self.history_trust.credibility.faa_export_request) {
             if let Some(path) = (self.vv_report_dialog)("validation-and-analysis-report.md") {
                 let base = self.mesh.case_dir.clone();
@@ -6765,7 +6765,7 @@ impl OrionApp {
                         self.post_processing.export_line_to(&path);
                     }
                 }
-                // PST-13: Export VTK… / Export cell values (CSV)… ask where to save.
+                // PST-13: Export VTK… / Export cell values… ask where to save.
                 if std::mem::take(&mut self.post_processing.vtk_export_request) {
                     let name = format!("{}.vtu", self.post_processing.case_name);
                     if let Some(path) = (self.vtk_save_dialog)(&name) {

@@ -17,7 +17,7 @@ use study::{ParameterKind, ParameterSet};
 
 pub const HEADING: &str = "Validation ranges";
 pub const ADD_LABEL: &str = "Add range";
-pub const FILL_LABEL: &str = "Fill from measured data";
+pub const FILL_LABEL: &str = "Use measured data";
 pub const EMPTY_TEXT: &str = "No validation range recorded yet. Add the conditions of a \
     validation comparison below; every case is then marked within the range or extrapolated.";
 /// The column the results table gets once a range is recorded.

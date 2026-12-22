@@ -12,9 +12,9 @@
 use super::*;
 
 /// PST-12: the controls and messages.
-pub const ANIMATION_EXPORT_LABEL: &str = "Export animation (PNG sequence)…";
+pub const ANIMATION_EXPORT_LABEL: &str = "Export animation…";
 pub const ANIMATION_CANCEL_LABEL: &str = "Cancel animation";
-pub const STUDY_ANIMATION_EXPORT_LABEL: &str = "Export study animation (PNG sequence)…";
+pub const STUDY_ANIMATION_EXPORT_LABEL: &str = "Export study animation…";
 pub const STUDY_ANIMATION_NEEDS_CASES: &str = "A study animation needs at least two study cases with results. Run the study (Case Setup > Parameter study), then export again.";
 pub const ANIMATION_NEEDS_TIMES: &str = "An animation needs at least two stored times. Run the case until it has written more than one time, then export again.";
 

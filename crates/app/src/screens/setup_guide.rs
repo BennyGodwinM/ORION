@@ -11,7 +11,7 @@ use crate::widgets::modal::{self, ModalFocus};
 
 pub const SETUP_GUIDE_TITLE: &str = "Set up OpenFOAM";
 pub const CHECK_AGAIN_LABEL: &str = "Check again";
-pub const OPEN_SETTINGS_LABEL: &str = "Choose a folder in Settings";
+pub const OPEN_SETTINGS_LABEL: &str = "Open Settings";
 pub const NOT_NOW_LABEL: &str = "Not now";
 pub const CHECKING_TEXT: &str = "Checking for WSL2 and OpenFOAM…";
 
