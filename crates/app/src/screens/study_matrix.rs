@@ -3,6 +3,7 @@
 //! live preview of the cases it makes and a CSV export of that table. The matrix is part of the
 //! project state (`ProjectState::study_matrix`); this holds the typed text of its rows.
 
+use crate::widgets::group::GroupExt;
 use egui::Ui;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -419,14 +420,13 @@ impl StudyMatrixEditor {
     }
 
     pub fn render(&mut self, ui: &mut Ui, set: &ParameterSet) {
-        let header = egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
-            .id_source("study_matrix_section")
-            .default_open(true);
+        let header =
+            egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading()).default_open(true);
         if let Some(header) =
             self.options
                 .collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
         {
-            header.show(ui, |ui| self.render_body(ui, set));
+            header.show_remembered(ui, "study_matrix/matrix", |ui| self.render_body(ui, set));
         }
     }
 

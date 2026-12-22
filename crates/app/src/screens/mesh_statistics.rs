@@ -3,6 +3,7 @@
 //! The analysis runs on its own thread (a large mesh takes seconds), with a spinner and Cancel
 //! hidden behind the section's own state: Empty, Loading, Error, Populated.
 
+use crate::widgets::group::GroupExt;
 use meshing::poly_topology::PolyTopology;
 use meshing::quality_stats::{QualityStats, BINS};
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -95,9 +96,8 @@ impl MeshStatistics {
         self.poll();
         let mut compute = false;
         egui::CollapsingHeader::new(STATS_HEADING)
-            .id_source("mesh_statistics")
             .default_open(false)
-            .show(ui, |ui| {
+            .show_remembered(ui, "mesh_statistics/statistics", |ui| {
                 let running = self.is_running();
                 if crate::widgets::skippable::add_enabled_skippable(
                     ui,
