@@ -1,4 +1,4 @@
-//! TOR-02-uCWaKpo (issue #55): the mesh resolution the Mesh Workspace (S-02) fills in from the
+//! TOR-02-uCWaKpo (issue #55): the mesh resolution the Mesh Workspace fills in from the
 //! geometry before the user changes anything. The values are shown as editable fields labelled
 //! as derived from the geometry, and recorded as such in the change history when a run uses
 //! them. They are never applied unseen.

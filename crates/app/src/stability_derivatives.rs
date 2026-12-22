@@ -247,7 +247,7 @@ pub fn csv(
     references: Option<(f64, f64, [f64; 3])>,
 ) -> String {
     let mut out = String::new();
-    out.push_str("# ORION static stability and control derivatives (MIL-08)\n");
+    out.push_str("# ORION static stability and control derivatives\n");
     out.push_str(&format!(
         "# swept parameter: {}; alpha from {}, beta from {} (degrees)\n",
         request.sweep, request.alpha_param, request.beta_param

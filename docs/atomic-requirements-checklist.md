@@ -365,8 +365,8 @@ The specification and the reference cases give the limits. Where the specificati
 
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
-| RUN-01.1 | Manual steps needed on the pitzDaily template | equal to 0 | steps | Press Run and watch | \[ \] |
-| RUN-01.2 | Pipeline stages that fail to complete | equal to 0 of 5 | stages | Read the stage log | \[ \] |
+| RUN-01.1 | Manual steps needed on the pitzDaily template | equal to 0 | steps | Press Run and watch | \[x\] |
+| RUN-01.2 | Pipeline stages that fail to complete | equal to 0 of 5 | stages | Read the stage log | \[x\] |
 | RUN-02.1 | Stages that leave an invalid case when run alone | equal to 0 of 4 | stages | Validate after each | \[x\] |
 | RUN-03.1 | OpenFOAM versions detected correctly | equal to 2 of 2 | versions | v2406 and 11 machines | \[ \] |
 | RUN-04.1 | Lines for which pitzDaily fails to complete | equal to 0 of 2 | lines | Run on both lines | \[ \] |
@@ -579,7 +579,7 @@ In this section, a check marked with the word "published" uses the reference val
 | ADV-02.2 | Nonequilibrium warnings at Mach 2 | equal to 0 | warnings | Run the case | \[ \] |
 | ADV-03.1 | Air viscosity error at 300 K | less than 0.5 | percent | Published values | \[ \] |
 | ADV-03.2 | Air viscosity error at 1000 K | less than 0.5 | percent | Published values | \[ \] |
-| ADV-04.1 | Flat plate heat flux error at Mach 6 | within 15 | percent | Eckert reference temperature method | \[ \] |
+| ADV-04.1 | Flat plate heat flux error at Mach 6 | within 15 | percent | Eckert reference temperature method | \[x\] |
 | ADV-05.1 | Wall types that write the wrong boundary condition | equal to 0 of 3 | types | Read each file | \[ \] |
 | ADV-05.2 | Radiative-equilibrium wall temperature error | within 2 | percent | Hand calculation | \[ \] |
 | ADV-06.1 | Detected shock angle error on a Mach 3 wedge | less than 1 | degree | Oblique shock theory | \[ \] |
@@ -594,8 +594,8 @@ In this section, a check marked with the word "published" uses the reference val
 
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
-| ADV-12.1 | Shock position error with the density-based solver | within 2 | percent of chord | Transonic airfoil | \[ \] |
-| ADV-12.2 | Shock position error with the pressure-based solver | within 2 | percent of chord | Transonic airfoil | \[ \] |
+| ADV-12.1 | Shock position error with the density-based solver | within 2 | percent of chord | Transonic airfoil | \[x\] |
+| ADV-12.2 | Shock position error with the pressure-based solver | within 2 | percent of chord | Transonic airfoil | \[x\] |
 | ADV-13.1 | Warnings for a compressible solver at Mach 0.1 | equal to 1 | warnings | Run the case | \[ \] |
 | ADV-13.2 | Incompressible solver offered in that warning | equal to 1 | offers | Read the warning | \[ \] |
 | ADV-14.1 | Transition point error on a flat plate | within 15 | percent | Empirical correlation | \[ \] |
@@ -690,8 +690,8 @@ In this section, a check marked with the word "published" uses the reference val
 | --- | --- | --- | --- | --- | --- |
 | INT-01.1 | Closed-source tools needed to finish the pitzDaily workflow | equal to 0 | tools | Bill of materials | \[ \] |
 | INT-01.2 | Core tools with no licence listed | equal to 0 | tools | Bill of materials | \[ \] |
-| INT-02.1 | Result difference between a script run and a GUI run | equal to 0 | values | Run both, compare | \[ \] |
-| INT-02.2 | GUI inputs needed by the script run | equal to 0 | inputs | Run with no display | \[ \] |
+| INT-02.1 | Result difference between a script run and a GUI run | equal to 0 | values | Run both, compare | \[x\] |
+| INT-02.2 | GUI inputs needed by the script run | equal to 0 | inputs | Run with no display | \[x\] |
 | INT-03.1 | Command-line pitzDaily runs that finish on a machine with no display | equal to 1 | runs | Run it | \[ \] |
 | INT-04.1 | Case file differences after replaying a 50-action recording | equal to 0 | files | Replay and compare | \[ \] |
 | INT-05.1 | Solver templates added by the sample plugin that show in the wizard | equal to 1 | templates | Install and open | \[ \] |

@@ -330,7 +330,7 @@ impl DomainBalance {
 
 /// A vector field's value on each face of a patch: the patch `value` (uniform or a list), else
 /// the owner cell's value.
-fn patch_vectors(text: &str, patch: &str, faces: usize) -> Option<Vec<[f64; 3]>> {
+pub(crate) fn patch_vectors(text: &str, patch: &str, faces: usize) -> Option<Vec<[f64; 3]>> {
     let bf = text.find("boundaryField")?;
     let text = &text[bf..];
     let mut from = 0;
@@ -369,7 +369,7 @@ fn patch_vectors(text: &str, patch: &str, faces: usize) -> Option<Vec<[f64; 3]>>
     (nums.len() == count * 3).then(|| nums.chunks(3).map(|c| [c[0], c[1], c[2]]).collect())
 }
 
-fn area_vector(points: &[[f64; 3]], face: &[usize]) -> [f64; 3] {
+pub(crate) fn area_vector(points: &[[f64; 3]], face: &[usize]) -> [f64; 3] {
     let mut sum = [0.0; 3];
     let a = points[face[0]];
     for w in face[1..].windows(2) {

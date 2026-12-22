@@ -62,6 +62,8 @@ geo.upstream,Geometry,Domain & Refinement,Upstream (chords),basic
 geo.downstream,Geometry,Domain & Refinement,Downstream (chords),basic
 geo.refinement_box,Geometry,Domain & Refinement,Refinement boxes,basic
 geo.material_point,Geometry,Material point,Material point,basic
+geo.clip_plane,Geometry,Clip plane,Clip plane,basic
+geo.edit_geometry,Geometry,Edit geometry,Edit geometry,basic
 geo.measure_model,Geometry,Measure,Bounding box area and volume,basic
 geo.measure_points,Geometry,Measure,Distance and angle between picked points,basic
 study.param_name,Study,Parameters,Parameter name,basic
@@ -104,6 +106,11 @@ study.template_plate,Study,Advanced physics templates,Heated plate conduction ca
 study.template_pulse_outlet,Study,Advanced physics templates,Pressure pulse outlet,basic
 study.template_venturi,Study,Advanced physics templates,Venturi tube,basic
 study.template_gas_model,Study,Advanced physics templates,Gas model,basic
+study.design_lhs,Study,Study design and optimization,Latin hypercube design,basic
+study.design_surrogate,Study,Study design and optimization,Uncertainty and surrogate,basic
+study.design_optimize,Study,Study design and optimization,Optimization search,basic
+study.design_branch,Study,Study design and optimization,Branch a case,basic
+study.design_compare,Study,Study design and optimization,Compare numerical settings,basic
 case.scheme_preset,Case Setup,Numerics,Scheme preset,basic
 case.custom_schemes,Case Setup,Numerics,Custom scheme entries,advanced
 case.fo_forces,Case Setup,Function objects,Forces and force coefficients,basic

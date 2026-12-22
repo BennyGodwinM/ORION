@@ -25,11 +25,44 @@ pub(crate) struct Vertex {
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct CameraUniform {
     view_proj: [[f32; 4]; 4],
+    /// GEO-14: the clip plane as `(nx, ny, nz, d)`; a point `p` with `dot(n, p) > d` is not drawn.
+    /// All zero draws everything.
+    clip: [f32; 4],
+}
+
+/// GEO-14: a clipping plane perpendicular to one axis. Everything on its upper side (larger
+/// coordinate) is not drawn, or on the lower side when `flip` is set.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClipPlane {
+    pub axis: usize,
+    pub offset: f32,
+    pub flip: bool,
+}
+
+impl ClipPlane {
+    /// The plane as the shader reads it: `(nx, ny, nz, d)`, a point `p` is cut away when
+    /// `dot(n, p) > d`.
+    pub fn uniform(plane: Option<ClipPlane>) -> [f32; 4] {
+        let Some(plane) = plane else {
+            return [0.0; 4];
+        };
+        let sign = if plane.flip { -1.0 } else { 1.0 };
+        let mut v = [0.0, 0.0, 0.0, sign * plane.offset];
+        v[plane.axis.min(2)] = sign;
+        v
+    }
+
+    /// Whether the plane cuts `point` away (what the shader decides per fragment).
+    pub fn cuts(plane: Option<ClipPlane>, point: [f32; 3]) -> bool {
+        let u = Self::uniform(plane);
+        u[0] * point[0] + u[1] * point[1] + u[2] * point[2] > u[3]
+    }
 }
 
 const SHADER_SOURCE: &str = r#"
 struct CameraUniform {
     view_proj: mat4x4<f32>,
+    clip: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
 
@@ -43,6 +76,7 @@ struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) normal: vec3<f32>,
     @location(1) color: vec3<f32>,
+    @location(2) world_position: vec3<f32>,
 };
 
 @vertex
@@ -51,11 +85,15 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     out.clip_position = camera.view_proj * vec4<f32>(in.position, 1.0);
     out.normal = in.normal;
     out.color = in.color;
+    out.world_position = in.position;
     return out;
 }
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    if (dot(camera.clip.xyz, in.world_position) > camera.clip.w) {
+        discard;
+    }
     let light_dir = normalize(vec3<f32>(0.4, 0.8, 0.5));
     let brightness = max(dot(normalize(in.normal), light_dir), 0.15);
     return vec4<f32>(in.color * brightness, 1.0);
@@ -81,7 +119,7 @@ impl GpuResources {
             label: Some("mesh_viewport_bind_group_layout"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
@@ -285,6 +323,8 @@ pub struct MeshViewport {
     outlines: Vec<(Vec<[f32; 3]>, egui::Color32)>,
     /// UIX-36: what the view can pick from, the mode a click picks in, and the last pick.
     pick: PickState,
+    /// GEO-14: the clipping plane, if one is on.
+    clip: Option<ClipPlane>,
     /// UIX-34: the camera as `fit_camera` left it, for "Reset view" and "Zoom to fit".
     home: Option<OrbitCamera>,
     /// UIX-34: what the last right-click met; the menu lists commands for it.
@@ -317,6 +357,7 @@ impl MeshViewport {
             dirty: true,
             outlines: Vec::new(),
             pick: PickState::default(),
+            clip: None,
             home: None,
             context_object: crate::view_menu::ViewObject::Background,
         }
@@ -679,6 +720,15 @@ impl MeshViewport {
         self.outlines = outlines;
     }
 
+    /// GEO-14: cuts the model away on one side of a plane (`None` shows all of it again).
+    pub fn set_clip_plane(&mut self, plane: Option<ClipPlane>) {
+        self.clip = plane;
+    }
+
+    pub fn clip_plane(&self) -> Option<ClipPlane> {
+        self.clip
+    }
+
     /// GEO-13: the outlines `set_outlines` last set.
     pub fn outlines(&self) -> &[(Vec<[f32; 3]>, egui::Color32)] {
         &self.outlines
@@ -791,6 +841,7 @@ impl MeshViewport {
         let callback = MeshPaintCallback {
             viewport_id: self.id,
             view_proj,
+            clip: ClipPlane::uniform(self.clip),
             vertex_data,
             target_format: render_state.target_format,
         };
@@ -829,6 +880,7 @@ impl MeshViewport {
 struct MeshPaintCallback {
     viewport_id: u64,
     view_proj: [[f32; 4]; 4],
+    clip: [f32; 4],
     vertex_data: Option<Vec<Vertex>>,
     target_format: wgpu::TextureFormat,
 }
@@ -853,6 +905,7 @@ impl egui_wgpu::CallbackTrait for MeshPaintCallback {
             0,
             bytemuck::bytes_of(&CameraUniform {
                 view_proj: self.view_proj,
+                clip: self.clip,
             }),
         );
         if let Some(data) = &self.vertex_data {
@@ -972,6 +1025,151 @@ fn flat_normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The surface of an `n` x `n` x `n` block of cells (six faces of `n` x `n` quads, two
+    /// triangles each) and the mid-plane slice, as one mesh; with `keep_every` above 1 only
+    /// every that-many-th quad is kept, the way the live view's low-quality mode keeps cells.
+    fn block_surface_and_slice(n: usize, keep_every: usize) -> TriangleMesh {
+        let mut mesh = TriangleMesh {
+            vertices: Vec::new(),
+            triangles: Vec::new(),
+        };
+        let mut quad_index = 0usize;
+        let mut add_plane = |origin: [f32; 3], du: [f32; 3], dv: [f32; 3]| {
+            for i in 0..n {
+                for j in 0..n {
+                    quad_index += 1;
+                    if keep_every > 1 && !quad_index.is_multiple_of(keep_every) {
+                        continue;
+                    }
+                    let at = |a: usize, b: usize| {
+                        [
+                            origin[0] + du[0] * a as f32 + dv[0] * b as f32,
+                            origin[1] + du[1] * a as f32 + dv[1] * b as f32,
+                            origin[2] + du[2] * a as f32 + dv[2] * b as f32,
+                        ]
+                    };
+                    let base = mesh.vertices.len() as u32;
+                    mesh.vertices
+                        .extend([at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]);
+                    mesh.triangles
+                        .extend([[base, base + 1, base + 2], [base, base + 2, base + 3]]);
+                }
+            }
+        };
+        let m = n as f32;
+        let (x, y, z) = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]);
+        add_plane([0.0, 0.0, 0.0], x, y);
+        add_plane([0.0, 0.0, m], x, y);
+        add_plane([0.0, 0.0, 0.0], x, z);
+        add_plane([0.0, m, 0.0], x, z);
+        add_plane([0.0, 0.0, 0.0], y, z);
+        add_plane([m, 0.0, 0.0], y, z);
+        add_plane([0.0, 0.0, m / 2.0], x, y); // the cut plane
+        mesh
+    }
+
+    /// The mesh pipeline builds on a real `wgpu` device (validation errors, such as a uniform the
+    /// fragment shader reads but the bind group layout hides from that stage, panic only there).
+    /// Skipped where there is no Vulkan adapter (lavapipe in the cloud container).
+    #[test]
+    fn test_mesh_pipeline_builds_on_a_real_device() {
+        let Some(probe) = crate::gpu_probe::GpuProbe::new() else {
+            eprintln!("skipped: no Vulkan adapter");
+            return;
+        };
+        let _ = GpuResources::new(&probe.device, crate::gpu_probe::FORMAT);
+    }
+
+    /// MON-20.2, opt-in (`ORION_REAL_GPU=1`, release build, `cargo test --release -p app --lib
+    /// -- mon_20_gpu --nocapture`): the 3D view of a 10-million-cell block (215 cells a side) at
+    /// full quality and in low quality, drawn by ORION's own mesh pipeline on a real `wgpu`
+    /// device into a 1920 x 1080 target, orbiting, and waited for each frame. The device here
+    /// is the lavapipe software rasteriser (no GPU in the cloud container), slower than any
+    /// GPU: at least 30 frames per second here in low quality means at least 30 on a GPU.
+    #[test]
+    fn test_mon_20_gpu_frame_rate_of_a_10_million_cell_view() {
+        if std::env::var("ORION_REAL_GPU").as_deref() != Ok("1") {
+            return;
+        }
+        let probe = crate::gpu_probe::GpuProbe::new().expect("a Vulkan adapter (lavapipe)");
+        let resources = GpuResources::new(&probe.device, crate::gpu_probe::FORMAT);
+        let aspect = crate::gpu_probe::TARGET[0] as f32 / crate::gpu_probe::TARGET[1] as f32;
+        let n = 215usize; // 215^3 = 9.94 million cells
+        let mut rates = Vec::new();
+        for (label, keep_every) in [("full quality", 1usize), ("low quality", 4)] {
+            let mesh = block_surface_and_slice(n, keep_every);
+            let data = build_vertex_data_with_overlay(&mesh, None);
+            let vertex_buffer =
+                probe
+                    .device
+                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some("mon20_vertices"),
+                        contents: bytemuck::cast_slice(&data),
+                        usage: wgpu::BufferUsages::VERTEX,
+                    });
+            let mut camera = OrbitCamera {
+                yaw: 0.6,
+                pitch: 0.4,
+                distance: n as f32 * 2.6,
+                pivot: [n as f32 / 2.0; 3],
+            };
+            let mut frame = || {
+                let started = std::time::Instant::now();
+                camera.orbit(egui::vec2(3.0, 0.0));
+                probe.queue.write_buffer(
+                    &resources.uniform_buffer,
+                    0,
+                    bytemuck::bytes_of(&CameraUniform {
+                        view_proj: camera.view_proj(aspect).to_cols_array_2d(),
+                        clip: [0.0; 4],
+                    }),
+                );
+                let mut encoder = probe
+                    .device
+                    .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+                {
+                    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        label: Some("mon20"),
+                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                            view: &probe.view,
+                            resolve_target: None,
+                            ops: wgpu::Operations {
+                                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                                store: wgpu::StoreOp::Store,
+                            },
+                        })],
+                        depth_stencil_attachment: None,
+                        timestamp_writes: None,
+                        occlusion_query_set: None,
+                    });
+                    pass.set_pipeline(&resources.pipeline);
+                    pass.set_bind_group(0, &resources.bind_group, &[]);
+                    pass.set_vertex_buffer(0, vertex_buffer.slice(..));
+                    pass.draw(0..data.len() as u32, 0..1);
+                }
+                probe.queue.submit(std::iter::once(encoder.finish()));
+                probe.wait();
+                started.elapsed()
+            };
+            frame();
+            frame();
+            let times: Vec<std::time::Duration> = (0..60).map(|_| frame()).collect();
+            let mean = times.iter().sum::<std::time::Duration>() / 60;
+            let fps = 1.0 / mean.as_secs_f64();
+            eprintln!(
+                "MON-20.2 on {}, {label}: {} triangles, {mean:?} per frame, {fps:.0} frames per second",
+                probe.adapter_name,
+                data.len() / 3
+            );
+            rates.push((label, fps, data.len() / 3));
+        }
+        // Low quality keeps a quarter of the triangles.
+        assert!(rates[1].2 * 3 < rates[0].2 + rates[0].2 / 4 * 3);
+        if !cfg!(debug_assertions) {
+            assert!(rates[1].1 >= 30.0, "{:?}", rates[1]);
+        }
+    }
 
     /// TOR-02-Yo3vqyT (camera math): a known drag delta produces the expected yaw/pitch change,
     /// with pitch clamped so the camera can't flip past straight up/down.
@@ -1147,5 +1345,50 @@ mod tests {
             crate::theme::DARK.viewport_bg,
             crate::theme::LIGHT.viewport_bg
         );
+    }
+}
+
+#[cfg(test)]
+mod clip_tests {
+    use super::*;
+
+    /// GEO-14: the viewport's shader, with the clip plane, is valid WGSL (a mistake there would
+    /// only show when a GPU builds the pipeline).
+    #[test]
+    fn test_geo_14_the_viewport_shader_is_valid_wgsl() {
+        let module = naga::front::wgsl::parse_str(SHADER_SOURCE).expect("the shader parses");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::empty(),
+        )
+        .validate(&module)
+        .expect("the shader validates");
+    }
+
+    #[test]
+    fn test_geo_14_clip_plane_cuts_one_side_and_off_cuts_nothing() {
+        let up = Some(ClipPlane {
+            axis: 1,
+            offset: 2.0,
+            flip: false,
+        });
+        assert!(ClipPlane::cuts(up, [0.0, 3.0, 0.0]));
+        assert!(!ClipPlane::cuts(up, [0.0, 1.0, 0.0]));
+        assert!(!ClipPlane::cuts(up, [9.0, 2.0, 9.0]), "on the plane stays");
+        let down = Some(ClipPlane {
+            axis: 1,
+            offset: 2.0,
+            flip: true,
+        });
+        assert!(ClipPlane::cuts(down, [0.0, 1.0, 0.0]));
+        assert!(!ClipPlane::cuts(down, [0.0, 3.0, 0.0]));
+        assert_eq!(ClipPlane::uniform(None), [0.0; 4]);
+        assert!(!ClipPlane::cuts(None, [1e9, -1e9, 1e9]));
+    }
+
+    /// The uniform block is 80 bytes: the matrix, then the plane (std140 needs the vec4 on 16).
+    #[test]
+    fn test_geo_14_camera_uniform_layout_matches_the_shader() {
+        assert_eq!(std::mem::size_of::<CameraUniform>(), 80);
     }
 }

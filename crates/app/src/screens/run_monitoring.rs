@@ -1,4 +1,4 @@
-//! The Run & Monitoring screen (S-04) — starts/stops `simpleFoam` over the existing WSL2
+//! The Run & Monitoring screen — starts/stops `simpleFoam` over the existing WSL2
 //! `Backend` trait via `run_control::session::RunSession`, with no extra background thread
 //! (`RunSession::poll` is driven once per UI frame — by `gui.rs` on every frame, whichever tab
 //! is showing; `Backend::poll_output`/`try_wait` are already non-blocking).

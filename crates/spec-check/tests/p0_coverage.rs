@@ -42,8 +42,6 @@ const WAIVED: &[(&str, &str)] = &[
     ("MON-05", "tests cite TOR ids only"),
     ("MSH-09", "tests cite TOR ids only"),
     ("MSH-10", "tests cite TOR ids only"),
-    ("PHY-02", "tests cite TOR ids only"),
-    ("PHY-03", "tests cite TOR ids only"),
     ("PHY-36", "tests cite TOR ids only"),
     ("PHY-37", "tests cite TOR ids only"),
     ("PHY-38", "tests cite TOR ids only"),

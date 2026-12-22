@@ -1,4 +1,4 @@
-//! The Mesh Workspace (S-02) "Mesh resolution" panel (Epic wrFr73e, issue #55). It holds the
+//! The Mesh Workspace "Mesh resolution" panel (Epic wrFr73e, issue #55). It holds the
 //! global base cell size (TOR-02-92ZLqEt), each surface's Min/Max refinement level
 //! (TOR-02-lPT1Yub), and the refinement zones (TOR-02-MJCfHfs, TOR-02-5mrbAla).
 //!
@@ -1252,7 +1252,7 @@ impl ResolutionPanel {
             crate::option_help::button(ui, "mesh.surface_levels");
         });
         if self.rows.is_empty() {
-            ui.weak("Import a geometry on the Geometry Workspace (S-01) to set surface levels.");
+            ui.weak("Import a geometry on the Geometry Workspace to set surface levels.");
         }
         if !self.rows.is_empty() {
             // The explanation sits under the button, so it wraps at any text size (UIX-16).

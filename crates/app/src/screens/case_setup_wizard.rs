@@ -1,4 +1,4 @@
-//! The Case Setup Wizard (S-03) — assigns a boundary-condition role to every mesh patch,
+//! The Case Setup Wizard — assigns a boundary-condition role to every mesh patch,
 //! collects the inflow and fluid values, applies documented scheme defaults unless overridden,
 //! and writes a complete, solver-ready OpenFOAM case (Epic OD4mavv).
 //!
@@ -105,6 +105,25 @@ pub const POTENTIAL_FLOW_NOTE: &str = "Each run that starts from the beginning f
     potentialFoam, which replaces the uniform U and p in 0/ with a potential-flow solution. A \
     resumed run keeps the fields it reached.";
 
+/// ADV-34: which Import chemistry button of a reacting case was pressed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChemistryRequest {
+    /// OpenFOAM `reactions` and thermo files.
+    OpenFoamFiles,
+    /// A CHEMKIN mechanism, converted by `chemkinToFoam`.
+    Chemkin,
+}
+
+/// ADV-34: the Chemistry section's heading and buttons.
+pub const CHEMISTRY_HEADING: &str = "Chemistry";
+pub const CHEMISTRY_IMPORT_LABEL: &str = "Import OpenFOAM chemistry...";
+pub const CHEMISTRY_CHEMKIN_LABEL: &str = "Import CHEMKIN mechanism...";
+pub const CHEMISTRY_REFERENCE_LABEL: &str = "Reference flame chemistry";
+pub const CHEMISTRY_BUILTIN_LABEL: &str = "Built-in chemistry";
+/// What the Chemistry section says while the built-in chemistry is in use.
+pub const CHEMISTRY_BUILTIN_TEXT: &str =
+    "Built-in chemistry: one-step methane and air (OpenFOAM's counterFlowFlame2D tutorial).";
+
 #[derive(Default)]
 pub struct CaseSetupWizard {
     /// PHY-17: set when Choose previous case is pressed; the app asks for the folder.
@@ -118,6 +137,10 @@ pub struct CaseSetupWizard {
     /// the last import set, one line per value with where it came from.
     pub design_point_request: bool,
     pub design_point_note: Option<Result<Vec<String>, String>>,
+    /// ADV-34: an Import chemistry button was pressed (the app asks for the files), and what
+    /// the last chemistry change did.
+    pub chemistry_request: Option<ChemistryRequest>,
+    pub chemistry_note: Option<Result<String, String>>,
     /// PHY-11 / PHY-12: Help Me Choose (its answers and last recommendation).
     pub help: HelpMeChoose,
     /// The Case Setup files as ORION last left them (kept by `gui.rs`); a file that
@@ -361,7 +384,50 @@ fn field_help(id: FieldId) -> Option<&'static str> {
         FieldId::FreestreamPressure => "case.freestream_pressure",
         FieldId::Gravity => "case.gravity",
         FieldId::WallTemperature => "case.wall_temperature",
+        FieldId::FuelMassFraction => "case.fuel_mass_fraction",
+        FieldId::IgnitionTemperature => "case.ignition_temperature",
+        FieldId::AveragingStart => "case.averaging_start",
+        FieldId::SeparatedCellSize => "case.separated_cell_size",
+        FieldId::ShearLayerThickness => "case.shear_layer_thickness",
     })
+}
+
+/// PHY-03: a labelled drop-down over `all`; `Some(choice)` the frame a different one is picked.
+#[allow(clippy::too_many_arguments)]
+fn labelled_choice<T: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    label: &str,
+    id_source: &str,
+    current: T,
+    all: &[T],
+    name: impl Fn(T) -> String,
+    hover: &str,
+    help: &str,
+) -> Option<T> {
+    let mut picked = None;
+    ui.horizontal(|ui| {
+        let label = ui.label(label);
+        egui::ComboBox::from_id_source(id_source)
+            .selected_text(name(current))
+            .show_ui(ui, |ui| {
+                for candidate in all {
+                    if crate::widgets::selectable::selectable_label(
+                        ui,
+                        current == *candidate,
+                        name(*candidate),
+                    )
+                    .clicked()
+                    {
+                        picked = Some(*candidate);
+                    }
+                }
+            })
+            .response
+            .on_hover_text(hover)
+            .labelled_by(label.id);
+        crate::option_help::button(ui, help);
+    });
+    picked.filter(|p| *p != current)
 }
 
 /// A labelled single-line text field with its validation error (if any) directly beneath it.
@@ -1036,6 +1102,161 @@ impl CaseSetupWizard {
         self.design_point_note = Some(Ok(lines));
     }
 
+    /// ADV-34: the Chemistry section of a reacting case: what is in use, and the buttons that
+    /// import a mechanism (OpenFOAM files or CHEMKIN), use the reference flame's, or go back to
+    /// the built-in one. The import itself is done by the app (it asks for the files).
+    fn render_chemistry(&mut self, ui: &mut egui::Ui) {
+        egui::CollapsingHeader::new(CHEMISTRY_HEADING)
+            .default_open(true)
+            .show_remembered(ui, "case_setup/chemistry", |ui| {
+                match &self.wizard.imported_chemistry {
+                    Some(c) => {
+                        ui.label(c.summary());
+                        let candidates: Vec<String> =
+                            c.fuel_candidates().iter().map(|s| s.to_string()).collect();
+                        let mut fuel = c.fuel.clone();
+                        egui::ComboBox::from_label("Fuel species")
+                            .selected_text(fuel.as_str())
+                            .show_ui(ui, |ui| {
+                                for name in &candidates {
+                                    crate::widgets::selectable::selectable_value(
+                                        ui,
+                                        &mut fuel,
+                                        name.clone(),
+                                        name,
+                                    );
+                                }
+                            });
+                        if fuel != c.fuel {
+                            let mut changed = c.clone();
+                            changed.fuel = fuel;
+                            self.set_chemistry(Some(changed), "fuel species changed");
+                        }
+                    }
+                    None => {
+                        ui.label(CHEMISTRY_BUILTIN_TEXT);
+                    }
+                }
+                ui.horizontal_wrapped(|ui| {
+                    if ui
+                        .button(CHEMISTRY_IMPORT_LABEL)
+                        .on_hover_text("Choose a reactions file and its thermo file")
+                        .clicked()
+                    {
+                        self.chemistry_request = Some(ChemistryRequest::OpenFoamFiles);
+                    }
+                    if ui
+                        .button(CHEMISTRY_CHEMKIN_LABEL)
+                        .on_hover_text("Convert a CHEMKIN mechanism with chemkinToFoam")
+                        .clicked()
+                    {
+                        self.chemistry_request = Some(ChemistryRequest::Chemkin);
+                    }
+                    if ui
+                        .button(CHEMISTRY_REFERENCE_LABEL)
+                        .on_hover_text("One-step methane tuned to a flame speed of 0.36 m/s")
+                        .clicked()
+                    {
+                        self.set_chemistry(
+                            Some(case_writer::chemistry_import::reference_flame()),
+                            "reference flame chemistry",
+                        );
+                    }
+                    let imported = self.wizard.imported_chemistry.is_some();
+                    if crate::widgets::skippable::add_enabled_skippable(
+                        ui,
+                        imported,
+                        egui::Button::new(CHEMISTRY_BUILTIN_LABEL),
+                    )
+                    .on_hover_text("Go back to the built-in one-step methane chemistry")
+                    .clicked()
+                    {
+                        self.set_chemistry(None, "built-in chemistry");
+                    }
+                });
+                match &self.chemistry_note {
+                    Some(Ok(note)) => {
+                        ui.label(note.as_str());
+                    }
+                    Some(Err(e)) => {
+                        ui.colored_label(ui.visuals().error_fg_color, e.as_str());
+                    }
+                    None => {}
+                }
+            });
+    }
+
+    /// ADV-34: makes `chemistry` (or the built-in one, for `None`) the case's chemistry, records
+    /// the change in the change history and sends a written case back to Solve.
+    pub fn set_chemistry(
+        &mut self,
+        chemistry: Option<case_writer::chemistry_import::ImportedChemistry>,
+        source: &str,
+    ) {
+        let describe = |c: &Option<case_writer::chemistry_import::ImportedChemistry>| {
+            c.as_ref()
+                .map_or_else(|| "built-in".to_string(), |c| c.summary())
+        };
+        let (old, new) = (
+            describe(&self.wizard.imported_chemistry),
+            describe(&chemistry),
+        );
+        if old == new && self.wizard.imported_chemistry == chemistry {
+            return;
+        }
+        if self.committed_values.is_none() {
+            self.rebaseline_history();
+        }
+        self.wizard.imported_chemistry = chemistry;
+        let mut entry = ChangeEntry::field_edit("Chemistry".to_string(), old, new.clone());
+        entry.justification = Some(format!("Chemistry: {source}"));
+        self.pending_history.push(entry);
+        if self.solved {
+            self.solved = false;
+            self.show_step_errors = false;
+        }
+        self.chemistry_note = Some(Ok(format!("{new}. Press Solve to write the case again.")));
+    }
+
+    /// ADV-34: imports the OpenFOAM `reactions` and thermo files at the two paths, checking them
+    /// first; a failure leaves the case's chemistry as it was and says what to fix.
+    pub fn import_chemistry_from(&mut self, reactions: &Path, thermo: &Path) {
+        let read = |path: &Path| {
+            std::fs::read_to_string(path).map_err(|e| {
+                format!(
+                    "Could not read {} ({e}). Choose a file you can open.",
+                    file_name_of(path)
+                )
+            })
+        };
+        let result = read(reactions).and_then(|r| {
+            let t = read(thermo)?;
+            case_writer::chemistry_import::import_chemistry(&r, &t).map_err(|e| {
+                format!(
+                    "Could not import {} and {}: {e}",
+                    file_name_of(reactions),
+                    file_name_of(thermo)
+                )
+            })
+        });
+        self.apply_chemistry_import(result, &file_name_of(reactions));
+    }
+
+    /// ADV-34: the result of an import (OpenFOAM files or CHEMKIN) reaches the case, or its
+    /// error reaches the screen.
+    pub fn apply_chemistry_import(
+        &mut self,
+        result: Result<case_writer::chemistry_import::ImportedChemistry, String>,
+        source: &str,
+    ) {
+        match result {
+            Ok(chemistry) => {
+                self.set_chemistry(Some(chemistry), &format!("imported from {source}"))
+            }
+            Err(e) => self.chemistry_note = Some(Err(e)),
+        }
+    }
+
     /// INT-06: writes the setup to `path` as text, with a note saying what happened.
     pub fn export_setup_to(&mut self, path: &Path) {
         let name = file_name_of(path);
@@ -1373,26 +1594,47 @@ impl CaseSetupWizard {
         .into_iter()
         .filter(|(shown, ..)| *shown)
         .map(|(_, id, label)| (id, label.to_string()));
+        // A reacting family's inflow mixture and starting gas temperature follow.
+        let fuel_label = format!(
+            "Fuel mass fraction ({}, 0 to 0.3)",
+            self.wizard
+                .imported_chemistry
+                .as_ref()
+                .map_or("methane", |c| c.fuel.as_str())
+        );
+        let reacting = [
+            (FieldId::FuelMassFraction, fuel_label.as_str()),
+            (
+                FieldId::IgnitionTemperature,
+                "Ignition temperature (K, gas in the domain at the start)",
+            ),
+        ]
+        .into_iter()
+        .filter(|_| self.wizard.family().is_reacting())
+        .map(|(id, label)| (id, label.to_string()));
         let fields: Vec<(FieldId, String)> = fields[..4]
             .iter()
             .cloned()
             .chain(thermo)
             .chain(buoyancy)
+            .chain(reacting)
             .chain(fields[4..].iter().cloned())
             .collect();
         // A laminar family (icoFoam) has no turbulence inputs.
         let laminar = self.wizard.family().is_laminar();
         // A free-surface family (interFoam) uses water and air as they are.
-        let vof = self.wizard.family().is_vof();
+        let vof = self.wizard.family().has_fixed_fluid();
+        // An LES case asks for the intensity and length scale only when it uses them.
+        let (uses_intensity, uses_length) = (
+            self.wizard.uses_turbulence_intensity(),
+            self.wizard.uses_turbulence_length_scale(),
+        );
         egui::CollapsingHeader::new("Inflow and fluid")
             .default_open(true)
             .show_remembered(ui, "case_setup/inflow", |ui| {
                 for (id, label) in fields.into_iter().filter(|(id, _)| {
-                    !(laminar
-                        && matches!(
-                            id,
-                            FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
-                        ))
+                    !(!uses_intensity && *id == FieldId::TurbulenceIntensity)
+                        && !(!uses_length && *id == FieldId::TurbulenceLengthScale)
                         && !(vof && *id == FieldId::KinematicViscosity)
                 }) {
                     let label = label.as_str();
@@ -1436,6 +1678,9 @@ impl CaseSetupWizard {
             });
 
         self.render_flow_calculator(ui);
+        if self.wizard.family().is_reacting() {
+            self.render_chemistry(ui);
+        }
         egui::CollapsingHeader::new("Force monitoring")
             .default_open(true)
             .show_remembered(ui, "case_setup/force_monitoring", |ui| {
@@ -1451,6 +1696,15 @@ impl CaseSetupWizard {
             ui.label("Laminar flow: no turbulence model is used.");
             return;
         }
+        let des = self.wizard.family().is_des();
+        // PHY-03: large-eddy simulation has a sub-grid-scale model, not a RANS one.
+        if self.wizard.family().is_les() {
+            self.render_les_settings(ui, &errors);
+            return;
+        }
+        if self.wizard.family().is_des() {
+            self.render_des_settings(ui, &errors);
+        }
         egui::CollapsingHeader::new("Turbulence model")
             .default_open(true)
             .show_remembered(ui, "case_setup/turbulence", |ui| {
@@ -1461,7 +1715,10 @@ impl CaseSetupWizard {
                     egui::ComboBox::from_id_source("case_setup_turbulence_model")
                         .selected_text(model.name())
                         .show_ui(ui, |ui| {
-                            for candidate in TurbulenceModel::ALL {
+                            for candidate in TurbulenceModel::ALL.into_iter().filter(|m| {
+                                // PHY-04: k-epsilon has no detached-eddy form.
+                                !(des && *m == TurbulenceModel::KEpsilon)
+                            }) {
                                 selected |= crate::widgets::selectable::selectable_value(
                                     ui,
                                     model,
@@ -1477,6 +1734,13 @@ impl CaseSetupWizard {
                     crate::option_help::button(ui, "case.turbulence_model");
                 });
                 self.commit_requested |= selected;
+                // PHY-04: a DES case built on a model that has no DES form.
+                if let Some(error) = self
+                    .visible_error(&errors, &ErrorLocation::TurbulenceModel, true)
+                    .map(str::to_string)
+                {
+                    ui.colored_label(ui.visuals().error_fg_color, error);
+                }
 
                 // PHY-05: the wall treatment, with its error (k-epsilon cannot resolve the wall).
                 let label = ui.label(WALL_TREATMENT_FIELD);
@@ -1517,6 +1781,143 @@ impl CaseSetupWizard {
                 {
                     ui.colored_label(ui.visuals().error_fg_color, error);
                 }
+            });
+    }
+
+    /// PHY-03: the large-eddy simulation inputs: the SGS model, the filter width, the time the
+    /// averaging starts (no default) and the inflow turbulence.
+    fn render_les_settings(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
+        use case_writer::les::{LesDelta, SgsModel, LES_DELTA_FIELD, SGS_MODEL_FIELD};
+        egui::CollapsingHeader::new("Large-eddy simulation")
+            .default_open(true)
+            .show_remembered(ui, "case_setup/les", |ui| {
+                if let Some(model) = labelled_choice(
+                    ui,
+                    SGS_MODEL_FIELD,
+                    "case_setup_sgs_model",
+                    self.wizard.les.sgs_model,
+                    &SgsModel::ALL,
+                    |m| m.name().to_string(),
+                    "The sub-grid-scale model: how the eddies smaller than a cell act on the resolved flow",
+                    "case.sgs_model",
+                ) {
+                    self.wizard.les.sgs_model = model;
+                    self.commit_requested = true;
+                }
+                if let Some(delta) = labelled_choice(
+                    ui,
+                    LES_DELTA_FIELD,
+                    "case_setup_les_delta",
+                    self.wizard.les.delta,
+                    &LesDelta::ALL,
+                    |d| d.name().to_string(),
+                    "How the cell size sets the filter width the model works at",
+                    "case.les_delta",
+                ) {
+                    self.wizard.les.delta = delta;
+                    self.commit_requested = true;
+                }
+                self.render_averaging_and_inflow(ui, errors);
+            });
+    }
+
+    /// PHY-03 / PHY-04: the inflow turbulence choice and the averaging start time, shared by the
+    /// LES and DES families.
+    fn render_averaging_and_inflow(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
+        use case_writer::les::{InflowGeneration, AVERAGING_START_FIELD, INFLOW_GENERATION_FIELD};
+        if let Some(inflow) = labelled_choice(
+            ui,
+            INFLOW_GENERATION_FIELD,
+            "case_setup_inflow_turbulence",
+            self.wizard.les.inflow,
+            &InflowGeneration::ALL,
+            |g| g.label().to_string(),
+            "Whether the inlet adds random fluctuations to the mean inflow",
+            "case.inflow_turbulence",
+        ) {
+            self.wizard.les.inflow = inflow;
+            self.commit_requested = true;
+        }
+        let id = FieldId::AveragingStart;
+        let location = ErrorLocation::Field(id);
+        let focus = self.take_focus(errors, &location);
+        // Required with no default, so its error shows from the start (not only once typed).
+        let error = self
+            .visible_error(errors, &location, true)
+            .map(str::to_string);
+        self.commit_requested |= text_field(
+            ui,
+            AVERAGING_START_FIELD,
+            self.text_of_mut(id),
+            field_id(id),
+            error.as_deref(),
+            focus,
+            field_help(id),
+        );
+    }
+
+    /// PHY-04: the detached-eddy simulation inputs: the variant, the separated-region cell size
+    /// and shear-layer thickness (with the grey-area warning), the inflow turbulence and the
+    /// averaging start time.
+    fn render_des_settings(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
+        use case_writer::les::{DesVariant, DES_VARIANT_FIELD};
+        egui::CollapsingHeader::new("Detached-eddy simulation")
+            .default_open(true)
+            .show_remembered(ui, "case_setup/des", |ui| {
+                if let Some(variant) = labelled_choice(
+                    ui,
+                    DES_VARIANT_FIELD,
+                    "case_setup_des_variant",
+                    self.wizard.des.variant,
+                    &DesVariant::ALL,
+                    |v| v.label().to_string(),
+                    "Which detached-eddy model: DES, delayed DES (shielded boundary layer) or improved delayed DES",
+                    "case.des_variant",
+                ) {
+                    self.wizard.des.variant = variant;
+                    self.commit_requested = true;
+                }
+                for (id, label) in [
+                    (
+                        FieldId::SeparatedCellSize,
+                        format!(
+                            "Separated-region cell size ({})",
+                            self.wizard
+                                .unit_of(FieldId::SeparatedCellSize)
+                                .unwrap_or("m")
+                        ),
+                    ),
+                    (
+                        FieldId::ShearLayerThickness,
+                        format!(
+                            "Shear-layer thickness ({})",
+                            self.wizard
+                                .unit_of(FieldId::ShearLayerThickness)
+                                .unwrap_or("m")
+                        ),
+                    ),
+                ] {
+                    let location = ErrorLocation::Field(id);
+                    let focus = self.take_focus(errors, &location);
+                    let typed = !self.text_of(id).trim().is_empty();
+                    let error = self
+                        .visible_error(errors, &location, typed)
+                        .map(str::to_string);
+                    self.commit_requested |= text_field(
+                        ui,
+                        &label,
+                        self.text_of_mut(id),
+                        field_id(id),
+                        error.as_deref(),
+                        focus,
+                        field_help(id),
+                    );
+                }
+                // The grey-area check is a warning, never an error: the case still runs.
+                for warning in self.wizard.des_warnings() {
+                    ui.colored_label(ui.visuals().warn_fg_color, warning);
+                }
+                self.render_averaging_and_inflow(ui, errors);
             });
     }
 
@@ -2121,7 +2522,14 @@ impl CaseSetupWizard {
         if transient && !adjusts {
             ui.label("Every step is the time step above (this solver cannot adapt its step).");
         } else if transient {
-            self.commit_requested |= ui
+            if self.wizard.family().is_scale_resolving() {
+                // PHY-03: the Courant number is the target an LES or DES time step is set from.
+                ui.label(
+                    "The time step follows the Courant number above (1 or less); the time step \
+                     above is only the first guess.",
+                );
+            } else {
+                self.commit_requested |= ui
                 .checkbox(
                     &mut self.wizard.controls.adjust_time_step,
                     ADJUST_TIME_STEP_LABEL,
@@ -2131,6 +2539,7 @@ impl CaseSetupWizard {
                      the maximum; off, every step is the time step above",
                 )
                 .changed();
+            }
             // PHY-06: the time scheme.
             let current = self.wizard.controls.time_scheme;
             let mut picked = None;
@@ -2377,22 +2786,24 @@ impl CaseSetupWizard {
             (FieldId::FreestreamPressure, "Freestream pressure", ""),
             (FieldId::Gravity, "Gravity", "m/s^2"),
             (FieldId::WallTemperature, "Wall temperature", "K"),
+            (FieldId::FuelMassFraction, "Fuel mass fraction", ""),
+            (FieldId::IgnitionTemperature, "Ignition temperature", "K"),
             (FieldId::AngleOfAttack, "Angle of attack", "deg"),
             (FieldId::Sideslip, "Sideslip angle", "deg"),
         ] {
             // Gravity and the wall temperature belong to a buoyant family only.
             if (id == FieldId::Gravity && !self.wizard.family().uses_gravity())
                 || (id == FieldId::WallTemperature && !self.wizard.family().is_buoyant())
-                || (id == FieldId::KinematicViscosity && self.wizard.family().is_vof())
+                || (id == FieldId::KinematicViscosity && self.wizard.family().has_fixed_fluid())
+                || (matches!(id, FieldId::FuelMassFraction | FieldId::IgnitionTemperature)
+                    && !self.wizard.family().is_reacting())
             {
                 continue;
             }
-            // A laminar family has no turbulence inputs.
-            if self.wizard.family().is_laminar()
-                && matches!(
-                    id,
-                    FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
-                )
+            // A laminar family has no turbulence inputs; an LES case only the ones it uses.
+            if (!self.wizard.uses_turbulence_intensity() && id == FieldId::TurbulenceIntensity)
+                || (!self.wizard.uses_turbulence_length_scale()
+                    && id == FieldId::TurbulenceLengthScale)
             {
                 continue;
             }
@@ -2411,6 +2822,28 @@ impl CaseSetupWizard {
         }
         ui.label(if self.wizard.family().is_laminar() {
             "Turbulence model: none (laminar)".to_string()
+        } else if self.wizard.family().is_des() {
+            format!(
+                "DES: {}{} model, averaging from {} s, inflow turbulence: {}",
+                self.wizard.schemes.turbulence_model.name(),
+                self.wizard.des.variant.suffix(),
+                match self.wizard.les.averaging_start_text.trim() {
+                    "" => "—",
+                    t => t,
+                },
+                self.wizard.les.inflow.label()
+            )
+        } else if self.wizard.family().is_les() {
+            format!(
+                "LES: {} model, {} filter width, averaging from {} s, inflow turbulence: {}",
+                self.wizard.les.sgs_model.name(),
+                self.wizard.les.delta.name(),
+                match self.wizard.les.averaging_start_text.trim() {
+                    "" => "—",
+                    t => t,
+                },
+                self.wizard.les.inflow.label()
+            )
         } else {
             format!(
                 "Turbulence model: {}",
@@ -4076,7 +4509,7 @@ mod tests {
 
     // ---- UX Baseline: Forms / Error state ----------------------------------------------
 
-    /// UX Baseline Forms (S-03): every field is programmatically labelled, and invalid numeric
+    /// UX Baseline Forms: every field is programmatically labelled, and invalid numeric
     /// text is kept as typed (never erased) with an inline "Enter a number" error beside it.
     #[test]
     fn test_fields_labelled_and_invalid_number_kept_with_inline_error() {
@@ -5065,5 +5498,72 @@ mod help_me_choose_tests {
         assert!(!help.accepted);
         help.accept(&mut choice);
         assert_eq!(choice.physics, PhysicsType::Hypersonic);
+    }
+}
+
+#[cfg(test)]
+mod chemistry_import_tests {
+    use super::*;
+    use case_writer::reacting_chemistry::{REACTIONS_BODY, THERMO_BODY};
+
+    fn write(name: &str, text: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("orion-adv34-ui-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(name);
+        std::fs::write(&path, text).unwrap();
+        path
+    }
+
+    /// ADV-34: importing the two files sets the chemistry, records it in the change history and
+    /// sends a solved case back to Solve.
+    #[test]
+    fn test_adv_34_import_sets_the_chemistry_and_records_the_change() {
+        let mut wizard = CaseSetupWizard {
+            solved: true,
+            ..Default::default()
+        };
+        let r = write("reactions", REACTIONS_BODY);
+        let t = write("thermo.compressibleGas", THERMO_BODY);
+        wizard.import_chemistry_from(&r, &t);
+        let c = wizard.wizard.imported_chemistry.as_ref().expect("imported");
+        assert_eq!(c.species.len(), 5);
+        assert!(!wizard.solved, "Solve writes the case again");
+        let entries = wizard.take_pending_history();
+        let entry = entries
+            .iter()
+            .find(|e| e.field.as_deref() == Some("Chemistry"))
+            .unwrap();
+        assert_eq!(entry.old_value.as_deref(), Some("built-in"));
+        assert!(entry.new_value.as_deref().unwrap().contains("5 species"));
+        assert!(matches!(wizard.chemistry_note, Some(Ok(_))));
+        // Back to the built-in chemistry.
+        wizard.set_chemistry(None, "built-in chemistry");
+        assert!(wizard.wizard.imported_chemistry.is_none());
+    }
+
+    /// ADV-34: a bad file keeps the chemistry as it was and says what to fix, next to the button.
+    #[test]
+    fn test_adv_34_a_bad_import_keeps_the_chemistry_and_names_the_fix() {
+        let mut wizard = CaseSetupWizard::default();
+        let r = write(
+            "bad-reactions",
+            "species ( O2 N2 XX );\nreactions { a { } }",
+        );
+        let t = write("bad-thermo", THERMO_BODY);
+        wizard.import_chemistry_from(&r, &t);
+        assert!(wizard.wizard.imported_chemistry.is_none());
+        let Some(Err(e)) = &wizard.chemistry_note else {
+            panic!("an error is shown");
+        };
+        assert!(
+            e.contains("bad-reactions") && e.contains("import again"),
+            "{e}"
+        );
+        let missing = std::path::Path::new("/no/such/reactions");
+        wizard.import_chemistry_from(missing, &t);
+        let Some(Err(e)) = &wizard.chemistry_note else {
+            panic!("an error is shown");
+        };
+        assert!(e.contains("Choose a file you can open"), "{e}");
     }
 }

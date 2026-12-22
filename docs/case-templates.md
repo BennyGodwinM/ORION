@@ -40,3 +40,7 @@ meshes and runs to the end with no edit:
   is a plausibility check only.
 
 The templates are written for OpenFOAM v2406 (`simpleFoam`); OpenFOAM 11 was not run.
+
+## From the GUI
+
+In the New Project dialog, the "Start from" list offers an empty project or one of the three templates. A project started from a template gets the template written into its own case folder (`<name>.case`), by the same function `orion new-case` calls, and a note under the project buttons lists the commands to run. The case is written in metres whatever the project's length unit is.

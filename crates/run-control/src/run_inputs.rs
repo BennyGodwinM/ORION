@@ -162,6 +162,47 @@ pub fn rebuild(store: &SnapshotStore, inputs: &RunInputs, dest: &Path) -> Result
     Ok(manifest.files.len())
 }
 
+/// PHY-40: one input file two runs hold differently.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileDifference {
+    /// Case-relative path with `/` separators.
+    pub path: String,
+    /// The store object the first run holds under the path (`None`: the run has no such file).
+    pub left: Option<String>,
+    /// The same for the second run.
+    pub right: Option<String>,
+}
+
+/// The input files the two runs hold differently (added, removed or changed), in path order:
+/// empty when the two runs started from identical inputs.
+pub fn compare(
+    store: &SnapshotStore,
+    a: &RunInputs,
+    b: &RunInputs,
+) -> Result<Vec<FileDifference>, String> {
+    use std::collections::BTreeMap;
+    let left: BTreeMap<String, String> = read_manifest(store, &a.manifest)?
+        .files
+        .into_iter()
+        .collect();
+    let right: BTreeMap<String, String> = read_manifest(store, &b.manifest)?
+        .files
+        .into_iter()
+        .collect();
+    let mut paths: Vec<&String> = left.keys().chain(right.keys()).collect();
+    paths.sort();
+    paths.dedup();
+    Ok(paths
+        .into_iter()
+        .filter(|p| left.get(*p) != right.get(*p))
+        .map(|p| FileDifference {
+            path: p.clone(),
+            left: left.get(p).cloned(),
+            right: right.get(p).cloned(),
+        })
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,6 +237,56 @@ mod tests {
         write(&case.join("processor0/constant/polyMesh/points"), b"p\n");
         write(&case.join("log.simpleFoam"), b"log\n");
         case
+    }
+
+    /// PHY-40: two runs' inputs are compared file by file; the files listed are exactly the
+    /// ones a byte comparison of the two input folders finds different.
+    #[test]
+    fn test_phy_40_compare_lists_exactly_the_files_that_differ() {
+        let dir = scratch("compare");
+        let case = case(&dir);
+        let store = SnapshotStore::open(&dir, "wing").unwrap();
+        let first = capture(&store, &case, Some(1)).unwrap();
+        let same = capture(&store, &case, Some(1)).unwrap();
+        assert!(compare(&store, &first, &same).unwrap().is_empty());
+
+        write(&case.join("0/U"), b"internalField uniform (60 0 0);\n");
+        write(&case.join("system/fvModels"), b"new;\n");
+        std::fs::remove_file(case.join("system/fvSchemes")).unwrap();
+        let second = capture(&store, &case, Some(2)).unwrap();
+        let listed: Vec<(String, bool, bool)> = compare(&store, &first, &second)
+            .unwrap()
+            .into_iter()
+            .map(|d| (d.path, d.left.is_some(), d.right.is_some()))
+            .collect();
+        assert_eq!(
+            listed,
+            vec![
+                ("0/U".to_string(), true, true),
+                ("system/fvModels".to_string(), false, true),
+                ("system/fvSchemes".to_string(), true, false),
+            ]
+        );
+
+        // The byte-level check: rebuild both input folders and compare file by file.
+        let (a, b) = (dir.join("a"), dir.join("b"));
+        rebuild(&store, &first, &a).unwrap();
+        rebuild(&store, &second, &b).unwrap();
+        let mut by_bytes = Vec::new();
+        for rel in [
+            "0/U",
+            "system/controlDict",
+            "system/fvModels",
+            "system/fvSchemes",
+            "constant/polyMesh/points",
+        ] {
+            if std::fs::read(a.join(rel)).ok() != std::fs::read(b.join(rel)).ok() {
+                by_bytes.push(rel.to_string());
+            }
+        }
+        by_bytes.sort();
+        let paths: Vec<String> = listed.into_iter().map(|d| d.0).collect();
+        assert_eq!(paths, by_bytes);
     }
 
     /// PHY-39: for any run, the exact input case can be made again, giving identical files —

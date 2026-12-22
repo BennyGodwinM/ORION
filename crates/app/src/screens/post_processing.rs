@@ -1,4 +1,4 @@
-//! The Post-Processing screen (S-05) — reads a converged run's result fields straight from
+//! The Post-Processing screen — reads a converged run's result fields straight from
 //! disk (never from any in-app run metadata, so a case solved from a plain WSL terminal reads
 //! identically to one solved through the GUI), shows them on the case's own mesh and as a
 //! per-field summary, lets the user add a cut plane and read the field values at a picked
@@ -49,13 +49,17 @@ pub use animation::{
     frame_file_name, Animation, CaseStep, ANIMATION_CANCEL_LABEL, ANIMATION_EXPORT_LABEL,
     ANIMATION_NEEDS_TIMES, STUDY_ANIMATION_EXPORT_LABEL, STUDY_ANIMATION_NEEDS_CASES,
 };
+mod force_comparison;
+pub use force_comparison::{
+    comparison_lines, ForceComparisonPanel, FORCE_COMPARISON_BUTTON, FORCE_COMPARISON_TITLE,
+};
 mod volume;
 pub use volume::{
     VolumeDetail, VolumeState, SHOW_VOLUME_LABEL, VOLUME_DETAIL_LABEL, VOLUME_FIELD_LABEL,
     VOLUME_OPACITY_LABEL, VOLUME_STRENGTH_LABEL,
 };
 
-/// TOR-05-QgkX7gX: the Empty state's text and its link to Run & Monitoring (S-04).
+/// TOR-05-QgkX7gX: the Empty state's text and its link to Run & Monitoring.
 /// MON-20: low quality keeps one cell in this many (25 percent).
 pub const LOW_QUALITY_STRIDE: usize = 4;
 /// MON-20: the live view's low-quality checkbox.
@@ -1000,6 +1004,8 @@ pub struct PostProcessing {
     pub forces: Option<ForceBreakdownState>,
     /// NUM-04: the loaded case's wall-treatment check.
     pub wall_check: Option<Result<post_processing::wall_treatment::WallTreatmentCheck, String>>,
+    /// NUM-16: the Force Comparison section's inputs and last result.
+    pub force_cmp: ForceComparisonPanel,
     /// PST-08: the moment centre and axes chosen for the Force Breakdown.
     pub force_frame: ForceFrameInputs,
     /// PST-05: Plot Over Line's inputs as typed and its last result.
@@ -1073,7 +1079,7 @@ pub struct PostProcessing {
     /// with when it started (for the Loading state's elapsed time and Cancel).
     reconstruct: Option<(RunSession, Instant)>,
 
-    /// TOR-07-6iiNBJ9: the credibility record attached from History & Trust (S-06) with
+    /// TOR-07-6iiNBJ9: the credibility record attached from History & Trust with
     /// "Attach to Report", as report lines. Shown in the Report Preview and written into the
     /// exported report.
     pub attached_credibility: Option<Vec<String>>,
@@ -1152,6 +1158,7 @@ impl Default for PostProcessing {
             cell_cancelled_field: None,
             forces: None,
             wall_check: None,
+            force_cmp: ForceComparisonPanel::default(),
             force_frame: ForceFrameInputs::default(),
             line: LinePlotInputs::default(),
             line_samples: None,
@@ -1392,6 +1399,7 @@ impl PostProcessing {
         self.drop_cell_fields();
         self.forces = None;
         self.wall_check = None;
+        self.force_cmp.clear();
         self.resolved_axes = [false; 3];
         self.bounds = None;
         self.cut_plane = None;
@@ -4356,6 +4364,8 @@ impl PostProcessing {
         if self.render_force_breakdown(ui) {
             action.reload = true;
         }
+        ui.separator();
+        self.render_force_comparison(ui);
         ui.separator();
         self.render_wall_check(ui);
         ui.separator();

@@ -138,7 +138,7 @@ pub struct StudyResultsView {
 }
 
 /// NUM-09: the heading of the numerical-uncertainty section of the Study results.
-pub const NUMERICAL_UNCERTAINTY_HEADING: &str = "Numerical uncertainty (NUM-09)";
+pub const NUMERICAL_UNCERTAINTY_HEADING: &str = "Numerical uncertainty";
 const UNQUANTIFIED_TEXT: &str = crate::study_results::UNQUANTIFIED;
 
 /// Reads `dir` the way the background read does; `base_case` (the case Case Setup writes) is

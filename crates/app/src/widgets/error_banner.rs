@@ -37,7 +37,7 @@ impl ErrorBanner {
         )
     }
 
-    /// TOR-04-g5MAzhl: the exact wording Run & Monitoring (S-04) shows when the solver process
+    /// TOR-04-g5MAzhl: the exact wording Run & Monitoring shows when the solver process
     /// stops unexpectedly because its WSL2 distribution became unreachable.
     pub fn solver_stopped_unexpectedly() -> Self {
         Self::new(
@@ -104,7 +104,7 @@ impl ErrorBanner {
     }
 
     /// TOR-04-b66ezBU / TOR-04-oIYjuop / TOR-04-Dlcn7iN / TOR-04-RwbAli4 / TOR-04-GAvLFt0: a
-    /// refusal whose one action opens Settings > OpenFOAM (S-07).
+    /// refusal whose one action opens Settings > OpenFOAM.
     pub fn open_settings(problem: impl Into<String>, next_action: impl Into<String>) -> Self {
         Self {
             refusal: true,

@@ -127,7 +127,7 @@ pub fn branch_case(case: &Path, out: &Path, change: &str) -> Result<BranchReport
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     pub(crate) fn make_case(dir: &Path, mesh_bytes: usize) {

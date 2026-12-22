@@ -3,6 +3,11 @@
 //! docs/implementation-plan.md §7.1 nightly validation). Each version's own steady pitzDaily
 //! tutorial is meshed and solved through the real `Wsl2Bridge` and `RunSession`, the code S-04
 //! drives. Run with `cargo test -p run-control --test real_solvers -- --ignored`.
+//!
+//! On a Linux machine with OpenFOAM installed (no Windows, no WSL2), put a `wsl.exe` stand-in
+//! first on `PATH`: a script that reads `-d <distribution> --exec <command...>` and runs
+//! `<command...>` directly. `ORION_REAL_ONLY=2406` (or `11`) limits the REL-06/11/17 and UIX-41
+//! tests to the version that is installed.
 
 use run_control::session::{RunEvent, RunSession, RunStatus};
 use std::path::PathBuf;

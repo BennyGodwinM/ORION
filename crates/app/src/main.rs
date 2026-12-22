@@ -1,7 +1,12 @@
+// A Windows GUI-subsystem program: double-clicking `orion.exe` opens no console window. A start
+// from a terminal still prints there (`console_attach`).
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use app::cli::{self, Cli, Command, EXIT_SUCCESS};
 use app::{gui, logging};
 
 fn main() {
+    app::console_attach::attach_parent_console();
     let cli: Cli = cli::parse();
 
     // `orion --headless <script>` (CLAUDE.md "Local Environment") is the same run as
@@ -27,6 +32,28 @@ fn main() {
         Some(Command::ExportCase { case, dest }) => {
             logging::init();
             std::process::exit(cli::export_case(&case, &dest));
+        }
+        Some(Command::RecordActions {
+            project_dir,
+            name,
+            out,
+        }) => {
+            logging::init();
+            std::process::exit(cli::record_actions(&project_dir, &name, &out));
+        }
+        Some(Command::ReplayActions {
+            script,
+            project_dir,
+            name,
+            write_case,
+        }) => {
+            logging::init();
+            std::process::exit(cli::replay_actions(
+                &script,
+                &project_dir,
+                &name,
+                write_case.as_deref(),
+            ));
         }
         Some(Command::BranchCase { case, out, set }) => {
             logging::init();
@@ -306,6 +333,18 @@ fn main() {
                 density,
             ));
         }
+        Some(Command::ExportMesh { case, format, out }) => {
+            logging::init();
+            std::process::exit(cli::export_mesh(&case, &format, &out));
+        }
+        Some(Command::PeriodicityCheck {
+            case,
+            tolerance,
+            density,
+        }) => {
+            logging::init();
+            std::process::exit(cli::periodicity_check(&case, tolerance, density));
+        }
         Some(Command::DecompositionPreview {
             case,
             cores,
@@ -332,6 +371,28 @@ fn main() {
         Some(Command::ForwardStepCase(args)) => {
             logging::init();
             std::process::exit(cli::forward_step_case(&args));
+        }
+        Some(Command::TransonicAirfoil {
+            case,
+            solver,
+            report,
+            mach,
+            alpha,
+            transits,
+            sector_cells,
+            radial_cells,
+            outer_radius,
+        }) => {
+            logging::init();
+            let overrides = cli::TransonicOverrides {
+                mach,
+                alpha,
+                transits,
+                sector_cells,
+                radial_cells,
+                outer_radius,
+            };
+            std::process::exit(cli::transonic_airfoil(&case, &solver, report, &overrides));
         }
         Some(Command::PulseCase {
             case,
@@ -380,6 +441,34 @@ fn main() {
                     ..case_writer::abl::AblSpec::default()
                 },
             ));
+        }
+        Some(Command::HypersonicPlate {
+            case,
+            report,
+            mach,
+            wall_temperature,
+            transits,
+            plate_cells,
+            height_cells,
+        }) => {
+            logging::init();
+            let mut spec = case_writer::hypersonic_plate::HypersonicPlateSpec::default();
+            if let Some(v) = mach {
+                spec.mach = v;
+            }
+            if let Some(v) = wall_temperature {
+                spec.wall_temperature_k = v;
+            }
+            if let Some(v) = transits {
+                spec.transits = v;
+            }
+            if let Some(v) = plate_cells {
+                spec.plate_cells = v;
+            }
+            if let Some(v) = height_cells {
+                spec.height_cells = v;
+            }
+            std::process::exit(cli::hypersonic_plate(&case, &spec, report));
         }
         Some(Command::HeatedPlate {
             case,

@@ -1,4 +1,4 @@
-//! The Geometry Workspace (S-01) — import an STL, run the watertight check and repair, name
+//! The Geometry Workspace — import an STL, run the watertight check and repair, name
 //! patches from a selection, and define a domain/refinement box (Epic 5SBgt9C). The reference
 //! screen the walking skeleton (Epic mVeMcNZ) proved every baseline UX/Tool Hygiene requirement
 //! on now carries the real geometry capability.
@@ -318,7 +318,7 @@ fn measure_number(v: f64) -> String {
     format!("{v:.4}")
 }
 
-fn units_symbol(units: Units) -> &'static str {
+pub(crate) fn units_symbol(units: Units) -> &'static str {
     match units {
         Units::Millimeters => "mm",
         Units::Centimeters => "cm",
@@ -550,6 +550,12 @@ pub struct GeometryWorkspace {
 
     /// Units selected in the "New Project" dialog alongside the name.
     pub new_project_units: Units,
+    /// PRJ-02: the case template chosen in the "New Project" dialog's "Start from" list
+    /// (`None`: an empty project).
+    pub new_project_template: Option<crate::case_templates::CaseTemplate>,
+    /// PRJ-02: the template of the project just created; `gui.rs` takes it
+    /// (`take_pending_template`) and writes it into the project's case folder.
+    pub pending_template: Option<crate::case_templates::CaseTemplate>,
     /// GEO-04: the unit the next imported file is read in (`None`: the file's own, else the
     /// project's).
     pub import_unit: Option<Units>,
@@ -634,7 +640,7 @@ pub struct GeometryWorkspace {
     /// focus (the dock's tab bodies are not disabled by the modal's `add_enabled_ui`).
     pub modal_open: bool,
 
-    /// TOR-02-LHT4CV6: the material point the Mesh Workspace (S-02) checks before meshing.
+    /// TOR-02-LHT4CV6: the material point the Mesh Workspace checks before meshing.
     pub material_point: [f32; 3],
 
     /// TOR-01-puC1MPt / TOR-01-15Ha9W0: the "Wrap Surface" panel's state.
@@ -690,6 +696,16 @@ pub struct GeometryWorkspace {
     /// GEO-16: a pick scene being built on a background thread (a large model's takes seconds),
     /// with the key it will be for.
     pub pending_pick_scene: Option<((u64, usize), mpsc::Receiver<PreparedView>)>,
+    /// GEO-14: the clip plane is on, its axis (0 = x, 1 = y, 2 = z), its place along the model
+    /// (0 to 1), and whether the low side is cut instead of the high side.
+    pub clip_enabled: bool,
+    pub clip_axis: usize,
+    pub clip_fraction: f32,
+    pub clip_flip: bool,
+    /// GEO-15: the Edit geometry section's tool body and offset.
+    pub edit_panel: crate::screens::geometry_edit::EditPanel,
+    /// GEO-14: the slab index the section outline is read from, with the mesh revision it is for.
+    pub section_index: Option<(u64, geometry::section::SectionIndex)>,
     /// GEO-16: the mesh's bounding box and the mesh revision it was measured at.
     pub bounding_box_cache: std::cell::Cell<Option<(u64, geometry::mesh::BoundingBox)>>,
     /// The note under the view after a pick filled an input.
@@ -728,6 +744,8 @@ impl Default for GeometryWorkspace {
             error: None,
             import_started_at: None,
             new_project_units: Units::Millimeters,
+            new_project_template: None,
+            pending_template: None,
             import_unit: None,
             import_note: None,
             step_tolerance_mm: step_import::DEFAULT_TOLERANCE_MM,
@@ -792,6 +810,12 @@ impl Default for GeometryWorkspace {
             pick_armed: None,
             pick_scene_key: None,
             pending_pick_scene: None,
+            clip_enabled: false,
+            clip_axis: 0,
+            clip_fraction: 0.5,
+            clip_flip: false,
+            edit_panel: Default::default(),
+            section_index: None,
             bounding_box_cache: std::cell::Cell::new(None),
             pick_note: None,
         }
@@ -881,7 +905,13 @@ impl GeometryWorkspace {
             units: self.new_project_units,
         });
         self.project_just_created = true;
+        self.pending_template = self.new_project_template;
         Ok(())
+    }
+
+    /// PRJ-02: the template to write into the case folder of the project just created, once.
+    pub fn take_pending_template(&mut self) -> Option<crate::case_templates::CaseTemplate> {
+        self.pending_template.take()
     }
 
     /// Issue #138: `true` once, after the dialog has created a project file — the signal for the
@@ -2002,6 +2032,7 @@ impl GeometryWorkspace {
             .response
             .labelled_by(units_label.id)
             .on_hover_text("The length unit geometry is measured in for this project");
+        crate::screens::template_picker::show(ui, &mut self.new_project_template);
         ui.horizontal(|ui| {
             if ui
                 .button("Create")
@@ -2448,6 +2479,12 @@ impl GeometryWorkspace {
         self.face_select_ui(ui);
 
         ui.separator();
+        view.section(ui, PANEL, "Clip plane", |ui| self.render_clip_panel(ui));
+
+        ui.separator();
+        view.section(ui, PANEL, "Edit geometry", |ui| self.render_edit_panel(ui));
+
+        ui.separator();
         view.section(ui, PANEL, "Measure", |ui| self.render_measure_panel(ui));
 
         ui.separator();
@@ -2880,11 +2917,130 @@ impl GeometryWorkspace {
         self.pick_scene_key = Some(key);
     }
 
+    /// GEO-14: the clip plane's position in model coordinates, from its place along the model.
+    pub fn clip_offset(&self) -> Option<f32> {
+        let bbox = self.mesh_bounding_box()?;
+        let (lo, hi) = (bbox.min[self.clip_axis], bbox.max[self.clip_axis]);
+        Some(lo + self.clip_fraction.clamp(0.0, 1.0) * (hi - lo))
+    }
+
+    /// GEO-14: the section outlines of the mesh at the clip plane (one closed outline per cut
+    /// through a closed body). Builds the slab index the first time, and again when the mesh or
+    /// the axis changes.
+    pub fn clip_section(&mut self) -> Vec<geometry::section::SectionLoop> {
+        let (Some(offset), Some(mesh)) = (self.clip_offset(), self.imported_mesh.as_ref()) else {
+            return Vec::new();
+        };
+        let stale = self.section_index.as_ref().is_none_or(|(revision, index)| {
+            *revision != self.mesh_revision || index.axis() != self.clip_axis
+        });
+        if stale {
+            self.section_index = Some((
+                self.mesh_revision,
+                geometry::section::SectionIndex::new(mesh, self.clip_axis),
+            ));
+        }
+        match &self.section_index {
+            Some((_, index)) => index.section(mesh, offset),
+            None => Vec::new(),
+        }
+    }
+
+    /// GEO-14: puts the clip plane and its section outline into the 3D view (or takes them out
+    /// when the plane is off).
+    fn sync_clip_plane(&mut self, ui: &egui::Ui) {
+        if !self.clip_enabled || self.imported_mesh.is_none() {
+            self.view.set_clip_plane(None);
+            self.view.set_outlines(Vec::new());
+            return;
+        }
+        let Some(offset) = self.clip_offset() else {
+            return;
+        };
+        self.view.set_clip_plane(Some(crate::viewport::ClipPlane {
+            axis: self.clip_axis,
+            offset,
+            flip: self.clip_flip,
+        }));
+        let color = crate::theme::color32(crate::theme::tokens_for(ui.visuals()).cut_plane);
+        let outlines = self
+            .clip_section()
+            .into_iter()
+            .map(|l| {
+                let mut points = l.points;
+                if l.closed {
+                    if let Some(first) = points.first().copied() {
+                        points.push(first);
+                    }
+                }
+                (points, color)
+            })
+            .collect();
+        self.view.set_outlines(outlines);
+    }
+
+    /// GEO-14: the Clip plane section — show or hide the plane, choose its axis and position,
+    /// and which side is cut away.
+    pub fn render_clip_panel(&mut self, ui: &mut egui::Ui) {
+        if self.imported_mesh.is_none() {
+            ui.label("No model to cut. Import a geometry file to place a clip plane.");
+            return;
+        }
+        ui.checkbox(&mut self.clip_enabled, "Show clip plane")
+            .on_hover_text(
+                "Cut the model away on one side of a plane and outline where the plane meets it",
+            );
+        if !self.clip_enabled {
+            return;
+        }
+        ui.horizontal(|ui| {
+            let label = ui.label("Plane normal");
+            egui::ComboBox::from_id_source("geo_clip_axis")
+                .selected_text(["X", "Y", "Z"][self.clip_axis.min(2)])
+                .show_ui(ui, |ui| {
+                    for (axis, name) in ["X", "Y", "Z"].into_iter().enumerate() {
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut self.clip_axis,
+                            axis,
+                            name,
+                        );
+                    }
+                })
+                .response
+                .on_hover_text("The axis the plane is perpendicular to")
+                .labelled_by(label.id);
+        });
+        ui.horizontal(|ui| {
+            let label = ui.label("Position");
+            ui.add(egui::Slider::new(&mut self.clip_fraction, 0.0..=1.0).show_value(false))
+                .on_hover_text("Slide the plane from the model's low end to its high end")
+                .labelled_by(label.id);
+        });
+        ui.checkbox(&mut self.clip_flip, "Cut the other side")
+            .on_hover_text("Cut away the low side of the plane instead of the high side");
+        let unit = self.length_units().map_or("model units", units_symbol);
+        if let Some(offset) = self.clip_offset() {
+            let axis = ["x", "y", "z"][self.clip_axis.min(2)];
+            ui.label(format!(
+                "Plane at {axis} = {} {unit}",
+                measure_number(f64::from(offset))
+            ));
+        }
+        let outlines = self.clip_section().len();
+        ui.label(match outlines {
+            0 => "The plane does not meet the model.".to_string(),
+            1 => "Section outline: 1 loop".to_string(),
+            n => format!("Section outline: {n} loops"),
+        });
+    }
+
     /// UIX-36: the Geometry screen's 3D view, with the pick-mode toolbar. A pick fills the
     /// armed input; with none armed, a face, part or box pick selects those faces for naming
     /// as a patch.
     pub fn render_3d_view(&mut self, ui: &mut egui::Ui) {
         self.sync_pick_scene(ui.ctx());
+        self.sync_clip_plane(ui);
         if self.pending_pick_scene.is_some() {
             ui.label("Preparing the model for picking…");
         }

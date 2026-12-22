@@ -4,6 +4,11 @@
     "Y",
     "Z"
   ],
+  "DesVariant": [
+    "Ddes",
+    "Des",
+    "Iddes"
+  ],
   "DomainShape": [
     "Box",
     "Cylinder",
@@ -29,10 +34,18 @@
     "RolledBack",
     "Suppressed"
   ],
+  "InflowGeneration": [
+    "None",
+    "RandomFluctuations"
+  ],
   "InitialCondition": [
     "PotentialFlow",
     "Uniform",
     "MapFromPrevious"
+  ],
+  "LesDelta": [
+    "CubeRootVol",
+    "VanDriest"
   ],
   "LinearSolverPreset": [
     "Krylov",
@@ -74,6 +87,12 @@
   "Rotation": [
     "RadPerSecond",
     "Rpm"
+  ],
+  "SgsModel": [
+    "DynamicKEqn",
+    "KEqn",
+    "Smagorinsky",
+    "Wale"
   ],
   "StudyMatrix": [
     "Explicit",

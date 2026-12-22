@@ -672,6 +672,36 @@ does: Writes thermophysicalProperties for the chosen gas model and shows how it 
 normal: Sutherland for ordinary air; a polynomial model when the temperature range is wide.
 risk: A model used outside the range it was fitted for gives wrong viscosity and heat capacity.
 
+[study.design_lhs] Latin hypercube design
+what: The parameters to sample, each with its range (alpha=-2:8) or a normal spread (speed=normal:40:2), the number of samples and a seed.
+does: Makes the cases that cover every range evenly with the fewest runs, and can use them as the study's list of cases.
+normal: 10 to 20 samples per parameter; the same seed gives the same design.
+risk: Too few samples leave the mean and variance of the result poorly known.
+
+[study.design_surrogate] Uncertainty and surrogate
+what: The coefficient to read from the finished study cases, the parameters to interpolate over and an optional point to predict.
+does: Gives the mean and variance of the coefficient, or fits a surrogate and shows its error measured by leaving each case out in turn.
+normal: A model error of a few percent of the coefficient's range or less.
+risk: A prediction outside the range of the cases is an extrapolation and its model error does not apply.
+
+[study.design_optimize] Optimization search
+what: The parameters with their bounds, a program that takes them as NAME=VALUE arguments and prints the objective, and the number of evaluations.
+does: Runs the program once per evaluation and searches for the parameters that give the lowest objective.
+normal: 20 to 60 evaluations for two or three parameters.
+risk: Each evaluation may run a solver, so a long search can take many hours; Stop ends it after the evaluation in progress.
+
+[study.design_branch] Branch a case
+what: One parameter of the case and its new value, and the folder for the new case.
+does: Copies the case to a new folder with the mesh linked, not copied, and changes only that parameter in the copy.
+normal: A new folder beside the case, named for the change.
+risk: Re-meshing a branch first makes its mesh private, so the two cases never affect each other.
+
+[study.design_compare] Compare numerical settings
+what: Whether to vary the convection scheme or the turbulence model.
+does: Makes one case per option from the meshed case and Case Setup, and queues them. After they run it gives a table and plot of the force differences.
+normal: A spread of a few percent between options on a converged mesh.
+risk: A large spread means the result depends on the numerical choice and should not be trusted without a finer mesh.
+
 [case.end_time] End time
 what: The simulated time a transient run stops at, in seconds.
 does: Sets controlDict endTime; the run marches in time steps until it reaches it.
@@ -719,3 +749,57 @@ what: The temperature, in kelvin, held on every Wall patch. Leave it blank for w
 does: Fixes T on the walls, so the walls heat or cool the fluid beside them and drive the buoyant flow.
 normal: A few to a few tens of kelvin from the freestream value, such as 308 K against 288 K.
 risk: A large difference needs a smaller time step, and a very large one is outside the perfect-gas model with constant properties.
+
+[case.fuel_mass_fraction] Fuel mass fraction
+what: The mass fraction of methane in the gas that enters at the inlets. The rest is air.
+does: Sets the methane, oxygen and nitrogen fractions at every Inlet patch. The chemistry burns methane with the oxygen it meets.
+normal: 0.05 to 0.06 for a mixture close to stoichiometric (0.055). Flames hold between about 0.03 and 0.15.
+risk: A value outside the flammable range gives no flame, and a rich mixture leaves unburnt methane at the outlet.
+
+[case.ignition_temperature] Ignition temperature
+what: The temperature, in kelvin, of the gas that fills the domain at the start of the run.
+does: Starts T at this value everywhere, so the cold mixture from the inlet is lit as it flows into the hot gas.
+normal: 1200 to 2000 K. The one-step methane reaction needs well over 1000 K to react.
+risk: A cold start never ignites. A very hot start gives a large pressure jump in the first steps, so the time step must be small.
+
+[case.sgs_model] SGS model
+what: The sub-grid-scale model of a large-eddy simulation: how the eddies smaller than a cell act on the resolved flow.
+does: Adds an eddy viscosity (and, for kEqn and dynamicKEqn, a transport equation for the sub-grid kinetic energy k) to the momentum equation.
+normal: WALE is a good start; Smagorinsky is the simplest; the k-equation models cost more.
+risk: Smagorinsky adds viscosity even in laminar flow and near walls, which can suppress transition; a model on a mesh too coarse to resolve the large eddies gives a poor result whatever the choice.
+
+[case.les_delta] LES filter width
+what: How the cell size sets the filter width the sub-grid model works at.
+does: cubeRootVol uses the cube root of the cell volume; vanDriest damps it near walls.
+normal: cubeRootVol on a mesh that is close to cubic; vanDriest where walls are resolved.
+risk: A cell much longer in one direction makes the cube root a poor measure of the eddies it can resolve.
+
+[case.averaging_start] Averaging start time
+what: The simulated time at which the mean and fluctuation fields start to be averaged.
+does: Starts the fieldAverage function object there, writing the mean velocity and pressure and the velocity fluctuations.
+normal: After the flow has lost its start, for example after one or two flow-through times of the domain.
+risk: Averaging from too early includes the start-up transient; averaging over too short a time leaves the statistics noisy. There is no default: it depends on your flow.
+
+[case.inflow_turbulence] Inflow turbulence
+what: Whether the inlet adds random fluctuations to the mean velocity (turbulentInlet).
+does: Sizes the fluctuations from the turbulence intensity, so the flow does not enter as a smooth stream.
+normal: Random fluctuations when the inflow should be turbulent; none when the flow develops its own turbulence.
+risk: The fluctuations are random in space and time, so they decay quickly. A long inlet section, or a precursor run, gives a more realistic inflow.
+
+[case.des_variant] DES variant
+what: Which detached-eddy model sits on the RANS model: DES, DDES or IDDES.
+does: Writes the model as SpalartAllmarasDDES, kOmegaSSTIDDES and so on, with the filter width that variant needs.
+normal: DDES, which shields the boundary layer from switching to LES; IDDES for wall-modelled LES of attached flow.
+risk: Plain DES can switch to LES inside a boundary layer on a fine mesh and separate the flow too early.
+
+[case.separated_cell_size] Separated-region cell size
+what: The size of the cells in the region where the flow separates and the eddies are resolved.
+does: Only used for a warning: compared with the shear-layer thickness it tells you if the mesh is too coarse for the eddy-resolving branch.
+normal: A twentieth of the shear-layer thickness or smaller. Leave blank to skip the check.
+risk: Cells much larger than that leave the model in its RANS mode in the shear layer (the grey area). The result is then a URANS result.
+
+[case.shear_layer_thickness] Shear-layer thickness
+what: The thickness of the shear layer that springs from the separation point, such as the layer behind a step or over a stalled wing.
+does: Only used for a warning, with the separated-region cell size.
+normal: A rough estimate from the geometry, for example the step height. Leave blank to skip the check.
+risk: An estimate that is too large hides a mesh that is too coarse.

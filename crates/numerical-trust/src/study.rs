@@ -371,14 +371,14 @@ impl CoverRefusal {
     pub fn next_action(&self) -> &'static str {
         match self {
             CoverRefusal::NoMesh => {
-                "Generate the mesh on the Mesh Workspace (S-02), run the case on Run & \
-                 Monitoring (S-04), then start the study again."
+                "Generate the mesh on the Mesh Workspace, run the case on Run & \
+                 Monitoring, then start the study again."
             }
             CoverRefusal::NoRun => {
-                "Run the base case on Run & Monitoring (S-04) first, then start the study again."
+                "Run the base case on Run & Monitoring first, then start the study again."
             }
             CoverRefusal::RunNotFinished { .. } | CoverRefusal::ReMeshed { .. } => {
-                "Run the base case again on Run & Monitoring (S-04) until it finishes, then \
+                "Run the base case again on Run & Monitoring until it finishes, then \
                  start the study again."
             }
         }
@@ -2145,7 +2145,7 @@ pub(crate) mod tests {
             );
             assert!(refusal.to_string().contains("(run-2)"), "{refusal}");
             assert!(refusal.to_string().contains(label), "{refusal}");
-            assert!(refusal.next_action().contains("Run & Monitoring (S-04)"));
+            assert!(refusal.next_action().contains("Run & Monitoring"));
         }
         runs.records[1].status = RunStatusRecord::Converged;
 
