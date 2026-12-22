@@ -1045,6 +1045,9 @@ struct OrionApp {
     /// PST-05: the native Save dialog for a Plot Over Line CSV.
     line_csv_dialog: ReportPathPicker,
     vtk_save_dialog: ReportPathPicker,
+    /// INT-09 / INT-10: the Save dialog of Export mesh… (Gmsh or VTK).
+    mesh_export_dialog: ReportPathPicker,
+    mesh_export_rx: Option<std::sync::mpsc::Receiver<String>>,
     image_save_dialog: ReportPathPicker,
     cell_csv_dialog: ReportPathPicker,
     /// PST-11: the native folder picker for the run to compare with.
@@ -1068,6 +1071,9 @@ struct OrionApp {
     case_export_dialog: ReportPathPicker,
     /// PRJ-07: the last case export's outcome, shown above every tab until dismissed.
     export_note: Option<String>,
+    /// INT-24: the settings folder whose `access.log` gets a line for each project open, run
+    /// start and export (none in tests and when the account has no settings folder).
+    access_dir: Option<PathBuf>,
     /// MIL-07: the open project's handling marking and its editor (History & Trust).
     marking: crate::screens::handling_marking::MarkingEditor,
     /// PRJ-10 / PRJ-11: notes, tags and search (History & Trust).
@@ -1209,6 +1215,18 @@ fn save_vtk_dialog(default_name: &str) -> Option<PathBuf> {
         .set_title("Export VTK")
         .set_file_name(default_name)
         .add_filter("VTK unstructured grid (ParaView)", &["vtu"])
+        .save_file()
+}
+
+/// INT-09 / INT-10: the native Save dialog for the mesh; the file's extension picks the format.
+fn save_mesh_dialog(default_name: &str) -> Option<PathBuf> {
+    let (gmsh_name, gmsh) = crate::mesh_export::GMSH_FILTER;
+    let (vtk_name, vtk) = crate::mesh_export::VTK_FILTER;
+    rfd::FileDialog::new()
+        .set_title("Export mesh")
+        .set_file_name(default_name)
+        .add_filter(gmsh_name, gmsh)
+        .add_filter(vtk_name, vtk)
         .save_file()
 }
 
@@ -1716,6 +1734,8 @@ impl OrionApp {
             vv_report_dialog: Box::new(save_vv_report_dialog),
             line_csv_dialog: Box::new(save_line_csv_dialog),
             vtk_save_dialog: Box::new(save_vtk_dialog),
+            mesh_export_dialog: Box::new(save_mesh_dialog),
+            mesh_export_rx: None,
             image_save_dialog: Box::new(save_image_dialog),
             cell_csv_dialog: Box::new(save_cell_values_csv_dialog),
             compare_dialog: Box::new(|_| {
@@ -1746,6 +1766,7 @@ impl OrionApp {
             versions: Default::default(),
             case_export_dialog: Box::new(export_case_dialog),
             export_note: None,
+            access_dir: None,
             run_queue: Default::default(),
             queue_folder_dialog: Box::new(|| {
                 rfd::FileDialog::new()
@@ -3466,7 +3487,16 @@ impl OrionApp {
     /// TOR-08-EV9wIAO / TOR-08-9pSr1Ek: registers `dir`/`name` as the open project (so saves,
     /// autosave, and the next launch's crash check know where to look), acquires its lock file,
     /// and loads its Run History.
+    /// INT-24: one line in the access log for something the user started that works on the
+    /// project: no path and no name, only the event and that it stayed on this computer.
+    fn log_access(&self, event: &str) {
+        if let Some(dir) = &self.access_dir {
+            crate::access_log::record(dir, "local", event, "no-network-use");
+        }
+    }
+
     fn open_project(&mut self, dir: PathBuf, name: String) {
+        self.log_access("project-open");
         // Issue #49: edits not yet written belong to the project they were made in.
         self.flush_state_history();
         if let (Some(old_dir), Some(old_name)) = (&self.open_project_dir, &self.open_project_name) {
@@ -4009,6 +4039,7 @@ impl OrionApp {
         ctx: &egui::Context,
         wgpu_render_state: Option<&egui_wgpu::RenderState>,
     ) {
+        self.poll_mesh_export(ctx);
         if crate::session_end::take() {
             self.save_for_session_end();
         }
@@ -5723,6 +5754,9 @@ impl OrionApp {
         if action.view_log {
             self.open_mesh_log();
         }
+        if action.export_mesh {
+            self.start_mesh_export();
+        }
         if let Some(zone) = action.browse_zone {
             if let Some(path) = rfd::FileDialog::new()
                 .set_title("Choose a closed surface for the refinement zone")
@@ -6489,6 +6523,7 @@ impl OrionApp {
                 if run_button.clicked() {
                     self.press_run();
                 }
+                self.run_monitoring.case_folder = Some(self.mesh.case_dir.clone());
                 let settings_action = self.run_monitoring.render_run_settings(ui);
                 if settings_action.apply_convergence_clicked {
                     self.run_monitoring.submit_convergence_criterion();
@@ -6526,6 +6561,7 @@ impl OrionApp {
                     }
                 }
                 // The settings a failed start may name as the fix (e.g. the core count).
+                self.run_monitoring.case_folder = Some(self.mesh.case_dir.clone());
                 let settings_action = self.run_monitoring.render_run_settings(ui);
                 if settings_action.apply_convergence_clicked {
                     self.run_monitoring.submit_convergence_criterion();
@@ -6584,6 +6620,21 @@ impl OrionApp {
         }
         ui.add_space(8.0);
         crate::widgets::shell::card(ui, None, |ui| self.render_run_queue(ui));
+        if matches!(
+            self.run_monitoring.state,
+            RunScreenState::Empty | RunScreenState::Error
+        ) {
+            ui.add_space(8.0);
+            crate::widgets::shell::card(ui, None, |ui| {
+                if self
+                    .run_monitoring
+                    .render_remote_settings(ui)
+                    .cluster_run_clicked
+                {
+                    self.start_cluster_run();
+                }
+            });
+        }
         if let Some(action) = history_action {
             if let Some(index) = action.open_log {
                 self.open_run_log(index);
@@ -7531,6 +7582,7 @@ impl OrionApp {
                     .map(|n| n.to_string_lossy().into_owned()) // path-ok: the folder name only
                     .unwrap_or_default();
                 tracing::info!("export case: exported {} files", report.files_copied);
+                self.log_access("export-case");
                 self.export_note = Some(report.summary(&folder));
             }
             Err(e) => {
@@ -7626,6 +7678,14 @@ impl OrionApp {
     /// `controlDict` already says `startFrom latestTime;`.
     /// RUN-06: "Preview decomposition" — splits a scratch copy of the mesh in the background and
     /// shows the balance. A missing installation or mesh is shown in the preview area.
+    /// RUN-14: sends the case to the cluster named in the Run settings and follows the job.
+    fn start_cluster_run(&mut self) {
+        let case = self.mesh.case_dir.clone();
+        self.run_monitoring
+            .cluster
+            .start(case, crate::network_policy::Policy::default_dir());
+    }
+
     fn start_decomposition_preview(&mut self) {
         use crate::screens::run_monitoring::DecompositionPreviewState;
         let installation = match self.openfoam.usable() {
@@ -7913,6 +7973,7 @@ impl OrionApp {
             self.run_monitoring.show_refusal(banner);
             return;
         }
+        self.log_access("run-start");
         // Issue #101 review: every entry (Run, Resume, Re-run, F5) refuses while the case has an
         // unconfirmed process — the banner above the buttons has the way back.
         if let Some(reason) = wsl2_bridge::unconfirmed_refusal(&self.mesh.case_dir) {
@@ -8093,6 +8154,66 @@ impl OrionApp {
     }
 
     /// MSH-05: imports `mesh_file` as the case's mesh, in the usable installation.
+    /// INT-09 / INT-10: asks where to save, then writes the mesh on its own thread. The banner
+    /// says it is exporting at once and what came out when it ends.
+    fn start_mesh_export(&mut self) {
+        if self.mesh_export_rx.is_some() {
+            return;
+        }
+        let case = self.mesh.case_dir.clone();
+        let name = format!("{}.msh", self.mesh_export_name());
+        let Some(path) = (self.mesh_export_dialog)(&name) else {
+            return;
+        };
+        let file = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        self.export_note = Some(format!("Exporting the mesh to {file}\u{2026}"));
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.mesh_export_rx = Some(rx);
+        std::thread::spawn(move || {
+            let note = match crate::mesh_export::export(&case, &path) {
+                Ok(text) => text,
+                Err(problem) => problem,
+            };
+            let _ = tx.send(note);
+        });
+    }
+
+    fn mesh_export_name(&self) -> String {
+        self.geometry
+            .project
+            .as_ref()
+            .map_or_else(|| "mesh".to_string(), |p| p.name.clone())
+    }
+
+    /// Takes the note of a finished mesh export.
+    fn poll_mesh_export(&mut self, ctx: &egui::Context) {
+        let Some(rx) = &self.mesh_export_rx else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(note) => {
+                if note.starts_with("Exported") {
+                    self.log_access("export-mesh");
+                }
+                self.export_note = Some(note);
+                self.mesh_export_rx = None;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.export_note = Some(
+                    "The mesh export stopped without a result. Click Export mesh again."
+                        .to_string(),
+                );
+                self.mesh_export_rx = None;
+            }
+        }
+    }
+
     fn start_mesh_import(&mut self, mesh_file: std::path::PathBuf) {
         let installation = match self.openfoam.usable() {
             Ok(installation) => installation,
@@ -10009,6 +10130,11 @@ pub fn run(app_data: Option<std::path::PathBuf>, backend: ExecutionBackend) {
                 egui_ctx.request_repaint();
             });
             let mut app = OrionApp::new(cc, instance_guard, state_file);
+            app.access_dir = policy_dir.clone();
+            // The last project was opened while the app was made, before the log was known.
+            if app.open_project_dir.is_some() {
+                app.log_access("project-open");
+            }
             app.use_execution_backend(backend);
             Ok(Box::new(app))
         }),

@@ -1258,8 +1258,8 @@ pub fn load_error_banner(error: CaseLoadError) -> ErrorBanner {
                 "Could not read the case: {file} is compressed (.gz), which ORION does not \
                  read."
             ),
-            "Set writeCompression off in system/controlDict and run the case again, or \
-             uncompress the files with gunzip, then retry.",
+            "Click Expand compressed files under Disk use on Run & Monitor, or set \
+             writeCompression off in system/controlDict and run the case again, then retry.",
         ),
         CaseLoadError::UnsupportedLayout(file) => (
             format!(
