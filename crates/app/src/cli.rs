@@ -883,6 +883,10 @@ pub enum Command {
     Su2Case {
         /// The meshed OpenFOAM case folder.
         case: std::path::PathBuf,
+        /// First-order Roe fluxes (no reconstruction): converges to residual 1e-11 where the
+        /// default second-order limited scheme stalls.
+        #[arg(long)]
+        first_order: bool,
     },
     /// INT-11: run SU2 (`SU2_CFD`, found on the PATH or in ORION_SU2) on the files written by
     /// `su2-case`, log to `CASE/log.SU2_CFD` and print the drag and lift coefficients.
@@ -1168,6 +1172,15 @@ pub enum Command {
         /// Disk radius, m (default 1).
         #[arg(long, value_name = "M")]
         radius: Option<f64>,
+        /// The NTNU model wind turbine in its wind tunnel instead (ADV-20): a 0.894 m disk at
+        /// Ct 0.87 in 10 m/s with 13 percent blockage and 0.23 percent turbulence, `kOmegaSST`;
+        /// `--report` compares the wake 6 diameters behind it with the laser measurements.
+        #[arg(long)]
+        wind_tunnel: bool,
+        /// Multiply the radial and downstream cell counts by this whole number (default 1), for
+        /// a mesh check.
+        #[arg(long, value_name = "N")]
+        refine: Option<u32>,
     },
     #[command(hide = true)]
     /// ADV-19: write an actuator line (a straight lifting line of body force with an elliptic
@@ -1267,6 +1280,11 @@ pub enum Command {
         /// `--report` prints its steady drag against the Schiller-Naumann law.
         #[arg(long, value_name = "M_S")]
         prescribed_speed: Option<f64>,
+        /// A 3D sphere spinning down in still air instead (OpenFOAM's rigid body motion turns
+        /// the mesh; the spin decays under Stokes's viscous torque, default density 2500
+        /// kg/m3), and `--report` compares the fitted decay time with Stokes's.
+        #[arg(long)]
+        spin: bool,
     },
     /// ADV-18: write the Caradonna-Tung model rotor in hover (two untwisted NACA 0012 blades, 8
     /// degrees collective, 1250 rpm; NASA TM 81232) into CASE as a steady multiple-reference-frame
@@ -1290,6 +1308,14 @@ pub enum Command {
         /// Blade surface refinement level, 3 to 6 (default 5, about 24 cells over the chord).
         #[arg(long, value_name = "N")]
         level: Option<u32>,
+        /// Prism layers on the blade walls, 0 to 12 (default 0: wall functions on the surface
+        /// mesh). 6 gives a first cell centre at y+ near 60.
+        #[arg(long, value_name = "N")]
+        layers: Option<u32>,
+        /// Extra refinement levels on the blade's leading and trailing edges, 0 to 3 (default 0;
+        /// 2 makes the trailing edge about 2 mm thick).
+        #[arg(long, value_name = "N")]
+        edge_levels: Option<u32>,
         /// Solver iterations (default 2500).
         #[arg(long, value_name = "N")]
         iterations: Option<u32>,
@@ -3673,6 +3699,35 @@ pub fn actuator_disk(
             );
             return EXIT_OPERATIONAL_FAILURE;
         };
+        if spec.turbulence_intensity.is_some() {
+            return match meshing::wind_tunnel_wake::wake_report(case, &time, spec) {
+                Ok(r) => {
+                    println!(
+                        "actuator-disk: wake {} diameters behind the rotor (x {:.3} m): mean u/U over the rotor disk {:.4} against the measured {:.4}; deficit {:.4} against {:.4}: {:+.1} percent (limit {}, error over tolerance {:.2})",
+                        meshing::wind_tunnel_wake::WAKE_DISTANCE_DIAMETERS,
+                        r.plane_x_m,
+                        r.sim_disk_mean,
+                        r.measured_disk_mean,
+                        1.0 - r.sim_disk_mean,
+                        1.0 - r.measured_disk_mean,
+                        r.deficit_error_percent(),
+                        meshing::wind_tunnel_wake::TOLERANCE_PERCENT,
+                        r.error_over_tolerance()
+                    );
+                    let rows: Vec<String> = r
+                        .profile
+                        .iter()
+                        .map(|(mm, sim, exp)| format!("{mm:.0} mm: {sim:.3} against {exp:.3}"))
+                        .collect();
+                    println!("actuator-disk: u/U by radius: {}", rows.join("; "));
+                    EXIT_SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("Error: {e}");
+                    EXIT_OPERATIONAL_FAILURE
+                }
+            };
+        }
         return match case_report(case, &time, spec) {
             Ok(r) => {
                 println!(
@@ -3919,6 +3974,56 @@ pub fn inlet_analysis(
         Ok(()) => EXIT_SUCCESS,
         Err(e) => {
             eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-25: `orion falling-sphere --spin` — see `Command::FallingSphere`.
+pub fn spinning_sphere(
+    case: &std::path::Path,
+    spec: &meshing::spinning_sphere::SpinSpec,
+    report: bool,
+) -> i32 {
+    use meshing::spinning_sphere::{spin_report, write_spin};
+    if report {
+        return match spin_report(case, spec) {
+            Ok(r) => {
+                println!(
+                    "falling-sphere: spin decay time {:.4e} s from the fit of {} samples (Reynolds number {:.4}); Stokes's {:.4e} s: {:+.2} percent",
+                    r.fitted_tau_s,
+                    r.samples,
+                    r.reynolds,
+                    r.stokes_tau_s,
+                    r.error_percent()
+                );
+                println!(
+                    "falling-sphere: spin fell to {:.4} of its start (Stokes {:.4}); the centre drifted at most {:.2e} m/s",
+                    r.decay_ratio, r.stokes_decay_ratio, r.max_drift_m_s
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_spin(case, spec) {
+        Ok(()) => {
+            println!(
+                "falling-sphere: spin {:.2} rad/s decaying with Stokes's {:.3e} s (Reynolds number {:.4}), end time {:.3e} s",
+                spec.omega0_rad_s(),
+                spec.decay_time_s(),
+                spec.reynolds(),
+                spec.end_time_s()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
             EXIT_OPERATIONAL_FAILURE
         }
     }

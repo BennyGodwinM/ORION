@@ -209,13 +209,14 @@ id = "wind-turbine-wake"
 name = "Wind turbine wake"
 catalogue_row = "Propeller and wind turbine"
 phases = ["8a"]
-open_data_source = "NTNU Blind Test model wind turbine wake measurements (Krogstad and Eriksen), open data from the Blind Test workshops."
-citation = "Krogstad, P.-A. and Eriksen, P. E. (2013), Blind test calculations of the performance and wake development for a model wind turbine, Renewable Energy 50, 325-333."
-quantity = "Wake velocity deficit at 5 rotor diameters downstream."
+open_data_source = "Schottler, Bartl and Muehle, Wind tunnel experiments on wind turbine wakes in yaw, Zenodo 10.5281/zenodo.1193656 (CC BY-NC 4.0, NTNU and ForWind laser Doppler data; file all_means.mat). The earlier proposal, the NTNU Blind Test data, was not found as a download."
+citation = "Schottler, J., Bartl, J. and Muehle, F. (2018), Wind tunnel experiments on wind turbine wakes in yaw, Zenodo dataset 10.5281/zenodo.1193656, with its data documentation (data_documentation.pdf, NTNU turbine, Tables 1 to 4)."
+quantity = "Mean streamwise velocity over the rotor disk (r < 447 mm, 69 points) 6 rotor diameters behind the 0.894 m NTNU model turbine, no turbulence grid, zero yaw, 10 m/s: u/U = 0.6813 (deficit 31.9 percent); hub point 0.6005."
 tolerance = 15
 tolerance_unit = "percent"
-tolerance_basis = "Specification acceptance criterion of ADV-20: wake deficit at 5 rotor diameters within 15 percent of the published reference."
+tolerance_basis = "Specification acceptance criterion of ADV-20: wake deficit within 15 percent of the published reference. The data have no 5 diameter plane for this inflow, so the comparison is at 6 diameters."
 requirement_ids = ["ADV-20"]
+review = "Chosen on 22 December 2026 by the ADV validation thread, for Benny to confirm: 6 instead of 5 diameters, the area mean over the rotor disk as the metric (fixed before the first run), and the licence (CC BY-NC: only derived numbers are kept in the repository). The disk model is +28.7 percent from it, so ADV-20 stays In progress."
 
 [[case]]
 id = "pipe-friction"

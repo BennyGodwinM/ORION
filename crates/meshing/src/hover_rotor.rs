@@ -31,6 +31,16 @@ pub struct HoverSpec {
     /// Refinement level of the blade surface (the background cell is `0.2187 R`, halved per
     /// level): 5 gives about 24 cells over the chord.
     pub surface_level: u32,
+    /// Prism layers on the blade walls (0 = none, the wall function then sits in the first
+    /// cell of the surface mesh).
+    pub layers: u32,
+    /// Extra refinement levels on the blade's leading and trailing edges over the surface level
+    /// (0 = none). The trailing edge is one surface cell thick otherwise, and its base drag is
+    /// most of the profile torque (see `docs/hover-rotor.md`).
+    pub edge_levels: u32,
+    /// Thickness of the first prism layer, m. The default 0.4 mm puts the first cell centre at
+    /// y+ near 60 at three quarters of the radius (tip speed 150 m/s, air).
+    pub first_layer_m: f64,
     pub iterations: u32,
     /// `linearUpwind` for the momentum equation (second order) instead of `upwind`.
     pub second_order: bool,
@@ -50,6 +60,9 @@ impl Default for HoverSpec {
             air_density_kg_m3: 1.2,
             nu_m2_s: 1.5e-5,
             surface_level: 5,
+            layers: 0,
+            edge_levels: 0,
+            first_layer_m: 4.0e-4,
             iterations: 2500,
             second_order: true,
         }
@@ -138,8 +151,17 @@ impl HoverSpec {
         if self.chord_m > 0.5 * self.radius_m {
             out.push("The chord is more than half the radius. Enter a slender blade.".into());
         }
+        if self.edge_levels > 3 {
+            out.push("Use 0 to 3 extra edge refinement levels. Enter 2.".into());
+        }
         if !(3..=6).contains(&self.surface_level) {
             out.push("The blade surface refinement level must be 3 to 6. Enter 5.".into());
+        }
+        if self.layers > 12 || !pos(self.first_layer_m) || self.first_layer_m > 0.01 {
+            out.push(
+                "Use 0 to 12 prism layers with a first layer thickness between 0 and 10 mm. Enter 6 layers of 0.4 mm."
+                    .into(),
+            );
         }
         if self.iterations < 100 {
             out.push("Run at least 100 iterations.".into());
@@ -284,6 +306,7 @@ pub fn write_case(dir: &Path, spec: &HoverSpec) -> Result<(), Vec<String>> {
         &feat,
     ))?;
     let l = spec.surface_level;
+    let fl = l + spec.edge_levels;
     let near = 1.3 * r;
     let mut geometry = String::new();
     let mut features = String::new();
@@ -294,7 +317,7 @@ pub fn write_case(dir: &Path, spec: &HoverSpec) -> Result<(), Vec<String>> {
             "    {n}.stl {{ type triSurfaceMesh; name {n}; }}\n"
         ));
         features.push_str(&format!(
-            "        {{ file \"{n}.extendedFeatureEdgeMesh\"; level {l}; }}\n"
+            "        {{ file \"{n}.extendedFeatureEdgeMesh\"; level {fl}; }}\n"
         ));
         surfaces.push_str(&format!(
             "        {n} {{ level ({l} {l}); patchInfo {{ type wall; }} }}\n"
@@ -311,7 +334,14 @@ pub fn write_case(dir: &Path, spec: &HoverSpec) -> Result<(), Vec<String>> {
         "system/snappyHexMeshDict",
         "dictionary",
         &format!(
-            "castellatedMesh true;\nsnap true;\naddLayers false;\ngeometry\n{{\n{geometry}    nearTube {{ type searchableCylinder; point1 (0 0 {p1}); point2 (0 0 {p2}); radius {near}; }}\n    wakeTube {{ type searchableCylinder; point1 (0 0 {p3}); point2 (0 0 {p2}); radius {near}; }}\n}}\ncastellatedMeshControls\n{{\n    maxLocalCells 4000000;\n    maxGlobalCells 6000000;\n    minRefinementCells 20;\n    maxLoadUnbalance 0.2;\n    nCellsBetweenLevels 3;\n    features\n    (\n{features}    );\n    refinementSurfaces\n    {{\n{surfaces}    }}\n    resolveFeatureAngle 30;\n    refinementRegions\n    {{\n{regions}        nearTube {{ mode inside; levels ((1e15 3)); }}\n        wakeTube {{ mode inside; levels ((1e15 2)); }}\n    }}\n    locationInMesh ({lx} {ly} {lz});\n    allowFreeStandingZoneFaces true;\n}}\nsnapControls\n{{\n    nSmoothPatch 3;\n    tolerance 2.0;\n    nSolveIter 50;\n    nRelaxIter 5;\n    nFeatureSnapIter 10;\n    implicitFeatureSnap false;\n    explicitFeatureSnap true;\n    multiRegionFeatureSnap false;\n}}\naddLayersControls\n{{\n    relativeSizes true;\n    layers {{}}\n    expansionRatio 1.2;\n    finalLayerThickness 0.5;\n    minThickness 0.1;\n}}\nmeshQualityControls\n{{\n    maxNonOrtho 65;\n    maxBoundarySkewness 20;\n    maxInternalSkewness 4;\n    maxConcave 80;\n    minVol 1e-13;\n    minTetQuality 1e-15;\n    minArea -1;\n    minTwist 0.02;\n    minDeterminant 0.001;\n    minFaceWeight 0.02;\n    minVolRatio 0.01;\n    minTriangleTwist -1;\n    nSmoothScale 4;\n    errorReduction 0.75;\n}}\nmergeTolerance 1e-6;\n",
+            "castellatedMesh true;\nsnap true;\naddLayers {add_layers};\ngeometry\n{{\n{geometry}    nearTube {{ type searchableCylinder; point1 (0 0 {p1}); point2 (0 0 {p2}); radius {near}; }}\n    wakeTube {{ type searchableCylinder; point1 (0 0 {p3}); point2 (0 0 {p2}); radius {near}; }}\n}}\ncastellatedMeshControls\n{{\n    maxLocalCells 4000000;\n    maxGlobalCells 6000000;\n    minRefinementCells 20;\n    maxLoadUnbalance 0.2;\n    nCellsBetweenLevels 3;\n    features\n    (\n{features}    );\n    refinementSurfaces\n    {{\n{surfaces}    }}\n    resolveFeatureAngle 30;\n    refinementRegions\n    {{\n{regions}        nearTube {{ mode inside; levels ((1e15 3)); }}\n        wakeTube {{ mode inside; levels ((1e15 2)); }}\n    }}\n    locationInMesh ({lx} {ly} {lz});\n    allowFreeStandingZoneFaces true;\n}}\nsnapControls\n{{\n    nSmoothPatch 3;\n    tolerance 2.0;\n    nSolveIter 50;\n    nRelaxIter 5;\n    nFeatureSnapIter 10;\n    implicitFeatureSnap false;\n    explicitFeatureSnap true;\n    multiRegionFeatureSnap false;\n}}\naddLayersControls\n{{\n    relativeSizes false;\n    layers\n    {{\n{layer_patches}    }}\n    expansionRatio 1.25;\n    firstLayerThickness {first};\n    minThickness {min_thickness};\n    nGrow 0;\n    featureAngle 130;\n    nRelaxIter 5;\n    nSmoothSurfaceNormals 10;\n    nSmoothNormals 3;\n    nSmoothThickness 10;\n    maxFaceThicknessRatio 0.5;\n    maxThicknessToMedialRatio 0.3;\n    minMedialAxisAngle 90;\n    nBufferCellsNoExtrude 0;\n    nLayerIter 50;\n    nRelaxedIter 20;\n}}\nmeshQualityControls\n{{\n    maxNonOrtho 65;\n    maxBoundarySkewness 20;\n    maxInternalSkewness 4;\n    maxConcave 80;\n    minVol 1e-13;\n    minTetQuality 1e-15;\n    minArea -1;\n    minTwist 0.02;\n    minDeterminant 0.001;\n    minFaceWeight 0.02;\n    minVolRatio 0.01;\n    minTriangleTwist -1;\n    nSmoothScale 4;\n    errorReduction 0.75;\n}}\nmergeTolerance 1e-6;\n",
+            add_layers = if spec.layers > 0 { "true" } else { "false" },
+            layer_patches = names
+                .iter()
+                .map(|n| format!("        {n} {{ nSurfaceLayers {}; }}\n", spec.layers))
+                .collect::<String>(),
+            first = spec.first_layer_m,
+            min_thickness = 0.1 * spec.first_layer_m,
             p1 = -0.79 * r,
             p2 = 0.31 * r,
             p3 = -2.62 * r,
@@ -597,6 +627,37 @@ mod tests {
             .map(|p| p[2])
             .fold(f64::MAX, f64::min);
         assert!(le_z > te_z);
+    }
+
+    #[test]
+    fn adv_18_layers_and_edge_levels_reach_the_snappy_dictionary() {
+        let dir = std::env::temp_dir().join(format!("orion-adv18-layers-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = HoverSpec {
+            layers: 6,
+            edge_levels: 2,
+            ..HoverSpec::default()
+        };
+        write_case(&dir, &spec).expect("case");
+        let d = std::fs::read_to_string(dir.join("system/snappyHexMeshDict")).unwrap();
+        assert!(d.contains("addLayers true;"));
+        assert!(d.contains("blade2 { nSurfaceLayers 6; }"));
+        assert!(d.contains("firstLayerThickness 0.0004;"));
+        // Feature edges two levels finer than the surface (5 + 2).
+        assert!(d.contains("blade1.extendedFeatureEdgeMesh\"; level 7;"));
+        assert!(d.contains("level (5 5)"));
+        let plain = HoverSpec::default();
+        write_case(&dir, &plain).expect("case");
+        let d = std::fs::read_to_string(dir.join("system/snappyHexMeshDict")).unwrap();
+        assert!(d.contains("addLayers false;"));
+        assert!(HoverSpec {
+            edge_levels: 4,
+            ..HoverSpec::default()
+        }
+        .problems()
+        .iter()
+        .any(|p| p.contains("edge refinement levels")));
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

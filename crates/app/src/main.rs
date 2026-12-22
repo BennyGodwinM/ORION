@@ -492,9 +492,9 @@ fn main() {
             logging::init();
             std::process::exit(app::gpu_option::cli(distribution.as_deref(), &prefix));
         }
-        Some(Command::Su2Case { case }) => {
+        Some(Command::Su2Case { case, first_order }) => {
             logging::init();
-            std::process::exit(app::su2_case::cli_case(&case));
+            std::process::exit(app::su2_case::cli_case(&case, first_order));
         }
         Some(Command::Su2Run { case }) => {
             logging::init();
@@ -774,9 +774,15 @@ fn main() {
             ct,
             speed,
             radius,
+            wind_tunnel,
+            refine,
         }) => {
             logging::init();
-            let mut spec = meshing::actuator_disk::DiskSpec::default();
+            let mut spec = if wind_tunnel {
+                meshing::wind_tunnel_wake::tunnel_spec()
+            } else {
+                meshing::actuator_disk::DiskSpec::default()
+            };
             if let Some(v) = ct {
                 spec.thrust_coefficient = v;
             }
@@ -785,6 +791,10 @@ fn main() {
             }
             if let Some(v) = radius {
                 spec.radius_m = v;
+            }
+            if let Some(k) = refine.filter(|k| (1..=8).contains(k)) {
+                spec.radial_cells *= k;
+                spec.downstream_cells *= k;
             }
             std::process::exit(cli::actuator_disk(&case, &spec, report));
         }
@@ -848,8 +858,19 @@ fn main() {
             diameter,
             density,
             prescribed_speed,
+            spin,
         }) => {
             logging::init();
+            if spin {
+                let mut spec = meshing::spinning_sphere::SpinSpec::default();
+                if let Some(v) = diameter {
+                    spec.diameter_m = v;
+                }
+                if let Some(v) = density {
+                    spec.sphere_density_kg_m3 = v;
+                }
+                std::process::exit(cli::spinning_sphere(&case, &spec, report));
+            }
             let mut spec = meshing::falling_sphere::SphereSpec::default();
             if let Some(v) = diameter {
                 spec.diameter_m = v;
@@ -865,11 +886,19 @@ fn main() {
             collective,
             rpm,
             level,
+            layers,
+            edge_levels,
             iterations,
             first_order,
         }) => {
             logging::init();
             let mut spec = meshing::hover_rotor::HoverSpec::default();
+            if let Some(v) = layers {
+                spec.layers = v;
+            }
+            if let Some(v) = edge_levels {
+                spec.edge_levels = v;
+            }
             if let Some(v) = collective {
                 spec.collective_deg = v;
             }
