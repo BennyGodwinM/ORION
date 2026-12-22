@@ -8,12 +8,19 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+  # Also when the recipe itself changes (a non-draft PR), so a change cannot break it unseen.
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "scripts/reproducible-build.*"
+      - ".github/workflows/reproducible.yml"
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: windows-latest
     timeout-minutes: 120
     strategy:
@@ -42,6 +49,7 @@ jobs:
 
   compare:
     needs: build
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
