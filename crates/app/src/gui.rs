@@ -1023,6 +1023,8 @@ struct OrionApp {
     export_note: Option<String>,
     /// MIL-07: the open project's handling marking and its editor (History & Trust).
     marking: crate::screens::handling_marking::MarkingEditor,
+    /// PRJ-10 / PRJ-11: notes, tags and search (History & Trust).
+    notes_panel: crate::screens::project_notes::NotesPanel,
     /// REL-07: the project's kept versions (History & Trust).
     versions: crate::screens::project_versions::VersionsPanel,
     /// RUN-10: the user's run queue (Run & Monitoring).
@@ -1668,6 +1670,7 @@ impl OrionApp {
                     .pick_file()
             }),
             marking: Default::default(),
+            notes_panel: Default::default(),
             versions: Default::default(),
             case_export_dialog: Box::new(export_case_dialog),
             export_note: None,
@@ -6486,6 +6489,13 @@ impl OrionApp {
             ui.separator();
             if let Some(marking) = self.marking.render(ui) {
                 self.save_marking(marking);
+            }
+            // PRJ-10 / PRJ-11: notes, tags and search.
+            if let (Some(dir), Some(name)) = (
+                self.open_project_dir.clone(),
+                self.open_project_name.clone(),
+            ) {
+                self.notes_panel.render(ui, &dir, &name);
             }
             // REL-07: the kept autosaves and saves, each restorable.
             if let (Some(dir), Some(name)) = (

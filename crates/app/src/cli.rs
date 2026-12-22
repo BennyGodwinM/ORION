@@ -946,6 +946,58 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         table: Option<std::path::PathBuf>,
     },
+    /// PRJ-10: add a note or tags to a project, one of its study cases or one of its runs, or show
+    /// them. They are kept in `NAME.notes.json` beside the project file and found by `orion
+    /// search`. `--on project` (the default), `--on case:case-004` or `--on run:run-1`; `--text`
+    /// replaces the note (an empty text clears it); `--add-tag` and `--remove-tag` can be
+    /// repeated. With none of the three, the note and tags are printed. Exit 0 on success, 1 when
+    /// the project has no project file in DIR, a tag or note is invalid, or the file cannot be
+    /// written (stderr names the fix; nothing is written), 2 for an invalid invocation.
+    Note {
+        /// The folder holding the project file (`NAME.orion.json`).
+        dir: std::path::PathBuf,
+        /// The project's name.
+        name: String,
+        /// What the note is on: `project`, `case:<folder>` or `run:<id>`.
+        #[arg(long, value_name = "WHAT", default_value = "project")]
+        on: String,
+        /// The note text (replaces any note; empty clears it).
+        #[arg(long, value_name = "TEXT")]
+        text: Option<String>,
+        /// A tag to add (repeatable).
+        #[arg(long = "add-tag", value_name = "TAG")]
+        add_tags: Vec<String>,
+        /// A tag to remove (repeatable).
+        #[arg(long = "remove-tag", value_name = "TAG")]
+        remove_tags: Vec<String>,
+    },
+    /// PRJ-11: search the projects in DIR, their study cases and their runs by name, tag, date or
+    /// solver; the notes (PRJ-10) are searched too. Every option given must match. stdout gets
+    /// one tab-separated line per match (kind, project, id, date, solver, tags, label or first
+    /// line of the note) and then the count. Exit 0 (also for no match), 1 when DIR cannot be
+    /// read or a date is invalid, 2 for an invalid invocation.
+    Search {
+        /// The folder holding the projects.
+        dir: std::path::PathBuf,
+        /// Words that must all appear (any case) in the name, label, id, tags or notes.
+        #[arg(long, value_name = "WORDS", default_value = "")]
+        text: String,
+        /// A tag the item must carry (repeatable; all must match).
+        #[arg(long = "tag", value_name = "TAG")]
+        tags: Vec<String>,
+        /// The solver the item's controlDict names, for example `simpleFoam`.
+        #[arg(long, value_name = "SOLVER")]
+        solver: Option<String>,
+        /// Only items dated on or after this day (YYYY-MM-DD).
+        #[arg(long, value_name = "DATE")]
+        since: Option<String>,
+        /// Only items dated on or before this day (YYYY-MM-DD).
+        #[arg(long, value_name = "DATE")]
+        until: Option<String>,
+        /// Only this kind: `project`, `case` or `run`.
+        #[arg(long, value_name = "KIND", value_parser = ["project", "case", "run"])]
+        kind: Option<String>,
+    },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
     #[command(hide = true)]
@@ -2491,6 +2543,115 @@ pub fn surrogate(
             EXIT_OPERATIONAL_FAILURE
         }
     }
+}
+
+/// PRJ-10: `orion note` — see `Command::Note`.
+pub fn note(
+    dir: &std::path::Path,
+    name: &str,
+    on: &str,
+    text: Option<&str>,
+    add_tags: &[String],
+    remove_tags: &[String],
+) -> i32 {
+    use project_store::annotations::{Annotations, Target};
+    let run = || -> Result<String, String> {
+        if !project_store::project_file::project_exists(dir, name) {
+            return Err(format!(
+                "There is no project '{name}' in that folder. Check the name, or run 'orion \
+                 search' on the folder to list its projects."
+            ));
+        }
+        let target = match on.split_once(':') {
+            None if on == "project" => Target::Project,
+            Some(("case", id)) if !id.is_empty() => Target::Case(id.to_string()),
+            Some(("run", id)) if !id.is_empty() => Target::Run(id.to_string()),
+            _ => {
+                return Err(format!(
+                    "'{on}' is not something a note can be on. Use project, case:<folder> (for \
+                     example case:case-004) or run:<id>."
+                ))
+            }
+        };
+        let mut notes = Annotations::load(dir, name)
+            .map_err(|e| format!("The project's notes could not be read ({e}). Check the file."))?;
+        let changing = text.is_some() || !add_tags.is_empty() || !remove_tags.is_empty();
+        if let Some(t) = text {
+            notes.set_text(&target, t)?;
+        }
+        for tag in add_tags {
+            notes.add_tag(&target, tag)?;
+        }
+        for tag in remove_tags {
+            if !notes.remove_tag(&target, tag) {
+                return Err(format!(
+                    "'{on}' has no tag '{tag}'. Check the spelling, or show its tags without \
+                     --remove-tag."
+                ));
+            }
+        }
+        if changing {
+            notes.save(dir, name).map_err(|e| {
+                format!("The notes could not be written ({e}). Choose a folder you can write to.")
+            })?;
+        }
+        let note = notes.note(&target);
+        Ok(format!(
+            "{on}: tags [{}]; note: {}",
+            note.tags.join(", "),
+            if note.text.is_empty() {
+                "(none)"
+            } else {
+                &note.text
+            }
+        ))
+    };
+    match run() {
+        Ok(line) => {
+            println!("{line}");
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// PRJ-11: `orion search` — see `Command::Search`.
+pub fn search(
+    dir: &std::path::Path,
+    text: &str,
+    tags: &[String],
+    solver: Option<&str>,
+    since: Option<&str>,
+    until: Option<&str>,
+    kind: Option<&str>,
+) -> i32 {
+    for date in [since, until].into_iter().flatten() {
+        if let Some(problem) = crate::project_search::date_problem(date) {
+            eprintln!("Error: {problem}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    }
+    if !dir.is_dir() {
+        eprintln!("Error: the folder to search could not be read. Check that it exists.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    let items = crate::project_search::index(dir);
+    let query = crate::project_search::Query {
+        text: text.to_string(),
+        tags: tags.to_vec(),
+        solver: solver.map(str::to_string),
+        since: since.map(str::to_string),
+        until: until.map(str::to_string),
+        kind: kind.and_then(crate::project_search::Kind::parse),
+    };
+    print!(
+        "{}",
+        crate::project_search::results_text(&crate::project_search::search(&items, &query))
+    );
+    EXIT_SUCCESS
 }
 
 /// MIL-08: `orion study-derivatives` — see `Command::StudyDerivatives`.

@@ -123,8 +123,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | Passing     |
 | PRJ-08 | P0  | 1   | S    | Scripted right-click menus               | Passing     |
 | PRJ-09 | P0  | 2   | U+V  | Flat plate reference area change         | Passing     |
-| PRJ-10 | P2  | 9   | S    | Notes persistence                        | Not started |
-| PRJ-11 | P2  | 9   | R    | Search of 100 cases                      | Not started |
+| PRJ-10 | P2  | 9   | S    | Notes persistence                        | Passing     |
+| PRJ-11 | P2  | 9   | R    | Search of 100 cases                      | Passing     |
 | PRJ-12 | P1  | 3   | S    | Locked run re-run attempt                | Passing     |
 
 ## 3. Geometry and Meshing Requirements (GEO, MSH)
