@@ -1,0 +1,12 @@
+project = "Finite wing loads.orion.json"
+base_case = "wing-base"
+concurrency = 3
+
+[[combinations]]
+alpha_deg = 0.0
+
+[[combinations]]
+alpha_deg = 4.0
+
+[[combinations]]
+alpha_deg = 8.0

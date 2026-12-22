@@ -663,6 +663,80 @@ pub fn run_import_sequence(
     )
 }
 
+/// Patch names that are also OpenFOAM constraint patch types.
+pub const CONSTRAINT_PATCH_NAMES: [&str; 4] = ["empty", "symmetry", "symmetryPlane", "wedge"];
+
+/// The type a patch gets from its name after an import. A mesh converter (`gmshToFoam`,
+/// `fluentMeshToFoam`) writes every patch as `type patch`, so a surface named `symmetry` would
+/// be solved as an ordinary boundary and a surface meant as a wall could not take wall
+/// functions. Exactly `empty`, `symmetry`, `symmetryPlane` and `wedge` give that type. `wall`,
+/// `walls`, and names that start with `wall_` or end with `_wall` or `_walls` give `wall`. Any
+/// other name stays `patch`.
+pub fn patch_type_from_name(name: &str) -> Option<&'static str> {
+    if let Some(t) = CONSTRAINT_PATCH_NAMES.iter().find(|t| **t == name) {
+        return Some(t);
+    }
+    let lower = name.to_ascii_lowercase();
+    let is_wall = lower == "wall"
+        || lower == "walls"
+        || lower.starts_with("wall_")
+        || lower.ends_with("_wall")
+        || lower.ends_with("_walls");
+    is_wall.then_some("wall")
+}
+
+/// Rewrites `type` and `physicalType` of the patches in `boundary_text` whose name gives a type
+/// ([`patch_type_from_name`]) and that are still `patch`. Returns the new text and the
+/// `(name, type)` pairs changed (empty when the text is unchanged).
+pub fn constraint_patch_names_applied(boundary_text: &str) -> (String, Vec<(String, String)>) {
+    let mut out = String::with_capacity(boundary_text.len());
+    let mut changed = Vec::new();
+    let mut depth = 0usize;
+    let mut name = String::new();
+    for line in boundary_text.split_inclusive('\n') {
+        let trimmed = line.trim();
+        let mut text = line.to_string();
+        if depth == 0
+            && trimmed.starts_with(|c: char| c.is_ascii_alphabetic())
+            && !trimmed.contains(char::is_whitespace)
+        {
+            name = trimmed.to_string();
+        } else if depth == 1 {
+            if let Some(patch_type) = patch_type_from_name(&name) {
+                let mut words = trimmed.trim_end_matches(';').split_whitespace();
+                let key = words.next().unwrap_or("");
+                if (key == "type" || key == "physicalType") && words.next() == Some("patch") {
+                    let indent: String = line.chars().take_while(|c| c.is_whitespace()).collect();
+                    text = format!("{indent}{key:<15} {patch_type};\n");
+                    if key == "type" {
+                        changed.push((name.clone(), patch_type.to_string()));
+                    }
+                }
+            }
+        }
+        for c in trimmed.chars() {
+            match c {
+                '{' => depth += 1,
+                '}' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+        out.push_str(&text);
+    }
+    (out, changed)
+}
+
+/// Applies [`constraint_patch_names_applied`] to the case's `constant/polyMesh/boundary`.
+pub fn apply_constraint_patch_names(case_dir: &Path) -> std::io::Result<Vec<(String, String)>> {
+    let path = case_dir.join("constant/polyMesh/boundary");
+    let text = std::fs::read_to_string(&path)?;
+    let (new_text, changed) = constraint_patch_names_applied(&text);
+    if !changed.is_empty() {
+        std::fs::write(&path, new_text)?;
+    }
+    Ok(changed)
+}
+
 /// Issue #94: meshes a blockMesh-only case (a `system/blockMeshDict` and no
 /// `system/snappyHexMeshDict`, such as the pitzDaily tutorial): `blockMesh`, then
 /// `checkMesh -allGeometry` — the same quality report the full sequence ends with. Nothing is
@@ -1003,6 +1077,23 @@ fn run_sequence(
             return MeshRunOutcome::failed(stage, cause, log_text, checks);
         }
 
+        if matches!(stage, MeshStage::GmshToFoam | MeshStage::FluentMeshToFoam) {
+            // The converters write every patch as a plain `patch`; a patch the user named after
+            // a constraint type needs that type, or the solver cannot use it.
+            match apply_constraint_patch_names(case_dir) {
+                Ok(changed) => {
+                    for (name, patch_type) in changed {
+                        log_text.push_str(&format!(
+                            "ORION: patch '{name}' set to type {patch_type} because of its name\n"
+                        ));
+                    }
+                }
+                Err(e) => log_text.push_str(&format!(
+                    "ORION: the patch types in constant/polyMesh/boundary could not be checked ({e})\n"
+                )),
+            }
+        }
+
         if stage == MeshStage::CheckMesh {
             match quality_parser::parse_checkmesh_output(log_from_stage(&log_text, stage)) {
                 Ok(parsed) => checks = parsed,
@@ -1126,6 +1217,39 @@ mod tests {
         );
         let err = MeshImportFormat::detect(b"solid stl").unwrap_err();
         assert!(err.contains("Export the mesh from Gmsh or Fluent"), "{err}");
+    }
+
+    /// MSH-05: a converter writes every patch as `patch`; one named after a constraint type gets
+    /// that type, every other patch and every other line stays as written.
+    #[test]
+    fn test_msh_05_constraint_named_patches_get_their_type_after_import() {
+        let boundary = "FoamFile\n{\n    version     2.0;\n    class       polyBoundaryMesh;\n    \
+             object      boundary;\n}\n\n3\n(\n    wing_wall\n    {\n        type            patch;\n        \
+             physicalType    patch;\n        nFaces          10;\n        startFace       0;\n    }\n    \
+             symmetry\n    {\n        type            patch;\n        physicalType    patch;\n        \
+             nFaces          4;\n        startFace       10;\n    }\n    front\n    {\n        \
+             type            wall;\n        nFaces          2;\n        startFace       14;\n    }\n)\n";
+        let (text, changed) = constraint_patch_names_applied(boundary);
+        assert_eq!(
+            changed,
+            vec![
+                ("wing_wall".to_string(), "wall".to_string()),
+                ("symmetry".to_string(), "symmetry".to_string())
+            ]
+        );
+        assert_eq!(patch_type_from_name("inlet"), None);
+        assert_eq!(patch_type_from_name("Walls"), Some("wall"));
+        assert_eq!(patch_type_from_name("wallace"), None);
+        assert!(text.contains(
+            "symmetry\n    {\n        type            symmetry;\n        physicalType    symmetry;"
+        ));
+        assert!(text.contains("wing_wall\n    {\n        type            wall;"));
+        assert!(text.contains("front\n    {\n        type            wall;"));
+        assert_eq!(text.lines().count(), boundary.lines().count());
+        // Nothing to change: unchanged text, nothing reported.
+        let (again, none) = constraint_patch_names_applied(&text);
+        assert!(none.is_empty());
+        assert_eq!(again, text);
     }
 
     /// MSH-05: an import copies the file to constant/imported.msh, runs the converter on it

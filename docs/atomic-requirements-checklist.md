@@ -582,13 +582,13 @@ In this section, a check marked with the word "published" uses the reference val
 | ADV-04.1 | Flat plate heat flux error at Mach 6 | within 15 | percent | Eckert reference temperature method | \[x\] |
 | ADV-05.1 | Wall types that write the wrong boundary condition | equal to 0 of 3 | types | Read each file | \[ \] |
 | ADV-05.2 | Radiative-equilibrium wall temperature error | within 2 | percent | Hand calculation | \[ \] |
-| ADV-06.1 | Detected shock angle error on a Mach 3 wedge | less than 1 | degree | Oblique shock theory | \[ \] |
+| ADV-06.1 | Detected shock angle error on a Mach 3 wedge | less than 1 | degree | Oblique shock theory | \[x\] |
 | ADV-07.1 | Shock-region cell count reduction at the same shock thickness | at least 30 | percent | Before and after the aid | \[ \] |
 | ADV-08.1 | Carbuncle warnings on the known case | equal to 1 | warnings | Run the case | \[ \] |
 | ADV-08.2 | Carbuncles left after the suggested scheme | equal to 0 | carbuncles | Run with the scheme | \[ \] |
 | ADV-09.1 | Reflected pressure pulse amplitude | less than 5 | percent | Pulse test | \[ \] |
 | ADV-10.1 | Ramp inlet pressure recovery error | within 2 | percent | Published value | \[ \] |
-| ADV-11.1 | Nozzle thrust error | within 3 | percent | Isentropic calculation | \[ \] |
+| ADV-11.1 | Nozzle thrust error | within 3 | percent | Isentropic calculation | \[x\] |
 
 ### 6.2 Subsonic, Transonic, and Low-Speed Flow (ADV-12 to ADV-17)
 

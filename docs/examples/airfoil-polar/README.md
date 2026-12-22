@@ -67,6 +67,15 @@ folder. The sweep prints one line per case (`case-0001: completed` and so on), w
 * Cases at 0 and 8 degrees run to the 1000-iteration limit; ORION marks the polar points as settled
   because the last 50 samples of CL and CD stop changing.
 
+### What the app cannot do for this example yet
+
+* **No 2D airfoil mesh tool in the app.** The O-grid comes from `orion airfoil-grid` (a command), in the x-z plane.
+* **Import mesh cannot load it.** It reads Gmsh and Fluent files only, and the mesh gate refuses a maximum
+  non-orthogonality above 70 (this grid reaches 81 near the trailing edge). So the finished mesh ships in the ZIP.
+* The angle-of-attack study itself does work in the app: see the finite-wing example, which follows the same steps.
+
+The video `orion-airfoil-polar.mp4` is a terminal recording of the sweep for that reason.
+
 ### Known limits of this example
 
 * The O-grid has a maximum non-orthogonality of 81 degrees and a maximum skewness of 16 in a few

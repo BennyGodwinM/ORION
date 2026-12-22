@@ -1035,6 +1035,13 @@ struct OrionApp {
     setup_file_open_dialog: ReportPathPicker,
     /// ORN-C-004: asks for a design-point file to import (a native picker; tests substitute one).
     design_point_dialog: ReportPathPicker,
+    /// ADV-34: asks for one chemistry file, given a title naming it (a native picker; tests
+    /// substitute one).
+    chemistry_dialog: ReportPathPicker,
+    /// ADV-34: a CHEMKIN conversion running on a worker thread.
+    chemkin_load: Option<
+        std::sync::mpsc::Receiver<Result<case_writer::chemistry_import::ImportedChemistry, String>>,
+    >,
     /// PRJ-07: asks where to export the case — given the default folder name, returns the new
     /// folder to create (a native folder picker; tests substitute a scratch folder).
     case_export_dialog: ReportPathPicker,
@@ -1695,6 +1702,8 @@ impl OrionApp {
             }),
             setup_file_save_dialog: Box::new(|name| setup_file_dialog(name, true)),
             setup_file_open_dialog: Box::new(|name| setup_file_dialog(name, false)),
+            chemistry_dialog: Box::new(|title| rfd::FileDialog::new().set_title(title).pick_file()),
+            chemkin_load: None,
             design_point_dialog: Box::new(|name| {
                 rfd::FileDialog::new()
                     .add_filter("Design point (JSON)", &["json"])
@@ -5594,6 +5603,9 @@ impl OrionApp {
                 self.case_setup.import_setup_from(&path);
             }
         }
+        if let Some(request) = self.case_setup.chemistry_request.take() {
+            self.handle_chemistry_request(request);
+        }
         if std::mem::take(&mut self.case_setup.design_point_request) {
             if let Some(path) = (self.design_point_dialog)("model.design-point.json") {
                 self.case_setup.import_design_point_from(&path);
@@ -7479,6 +7491,7 @@ impl OrionApp {
     /// with the reason on the Run screen; takes the template copy's result.
     fn drive_pipeline(&mut self, ctx: &egui::Context) {
         self.poll_template_load(ctx);
+        self.poll_chemkin_load(ctx);
         use crate::run_pipeline::PipelineStage;
         let Some(stage) = self.pipeline else {
             return;
@@ -7512,6 +7525,108 @@ impl OrionApp {
             self.pipeline = Some(crate::run_pipeline::PipelineStage::Cancelling);
             self.mesh.cancel_mesh();
         }
+    }
+
+    /// ADV-34: an Import chemistry button of Case Setup was pressed: asks for the files, then
+    /// imports them (OpenFOAM files now; a CHEMKIN mechanism on a worker thread).
+    fn handle_chemistry_request(
+        &mut self,
+        request: crate::screens::case_setup_wizard::ChemistryRequest,
+    ) {
+        use crate::screens::case_setup_wizard::ChemistryRequest;
+        match request {
+            ChemistryRequest::OpenFoamFiles => {
+                let Some(reactions) =
+                    (self.chemistry_dialog)("Chemistry: choose the reactions file")
+                else {
+                    return;
+                };
+                let Some(thermo) = (self.chemistry_dialog)(
+                    "Chemistry: choose the thermo file (thermo.compressibleGas)",
+                ) else {
+                    return;
+                };
+                self.case_setup.import_chemistry_from(&reactions, &thermo);
+            }
+            ChemistryRequest::Chemkin => {
+                if self.chemkin_load.is_some() {
+                    return;
+                }
+                let Some(mechanism) =
+                    (self.chemistry_dialog)("CHEMKIN: choose the mechanism file (chem.inp)")
+                else {
+                    return;
+                };
+                let Some(thermo) =
+                    (self.chemistry_dialog)("CHEMKIN: choose the thermodynamics file (therm.dat)")
+                else {
+                    return;
+                };
+                let Some(transport) = (self.chemistry_dialog)(
+                    "CHEMKIN: choose the transport file (OpenFOAM dictionary format)",
+                ) else {
+                    return;
+                };
+                let installation = match self.openfoam.usable() {
+                    Ok(installation) => installation,
+                    Err(refusal) => {
+                        self.case_setup.chemistry_note = Some(Err(format!(
+                            "{} {}",
+                            refusal.banner().problem,
+                            refusal.banner().next_action
+                        )));
+                        return;
+                    }
+                };
+                let backend = (self.solver_backend)(&installation);
+                let files = crate::chemkin_import::ChemkinFiles {
+                    mechanism,
+                    thermo,
+                    transport,
+                };
+                let name = files
+                    .mechanism
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let mut backend = backend;
+                    let result = crate::chemkin_import::import_chemkin(
+                        &mut *backend,
+                        &installation,
+                        &files,
+                        &std::env::temp_dir(),
+                        &std::sync::atomic::AtomicBool::new(false),
+                    );
+                    let _ = tx.send(result);
+                });
+                self.chemkin_load = Some(rx);
+                self.case_setup.chemistry_note = Some(Ok(format!(
+                    "Converting {name} with chemkinToFoam. This takes a few seconds."
+                )));
+            }
+        }
+    }
+
+    /// ADV-34: takes the CHEMKIN conversion's result once the worker thread is done.
+    fn poll_chemkin_load(&mut self, ctx: &egui::Context) {
+        let Some(rx) = &self.chemkin_load else {
+            return;
+        };
+        let result = match rx.try_recv() {
+            Ok(result) => result,
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                return;
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                Err("The CHEMKIN conversion stopped without a result. Import it again.".to_string())
+            }
+        };
+        self.chemkin_load = None;
+        self.case_setup
+            .apply_chemistry_import(result, "the CHEMKIN mechanism");
     }
 
     /// RUN-01: "Copy pitzDaily template" — copies the chosen OpenFOAM's pitzDaily tutorial into
