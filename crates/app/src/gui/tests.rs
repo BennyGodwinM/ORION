@@ -21501,7 +21501,8 @@ mod query_audit;
 mod greyscale_audit;
 // REL-04: frame times while a 500 MB project autosaves (ignored; run in release).
 mod autosave_load;
-mod large_model;
 mod button_audit;
+mod clip_plane;
+mod large_model;
 mod panel_options_audit;
 mod theme_switch_audit;
