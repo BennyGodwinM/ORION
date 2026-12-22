@@ -1,5 +1,5 @@
 //! `readme-status <data.json> <README.md>`: rewrites the block between the status markers in
-//! README.md from the Gantt chart's `data.json` (https://bennygodwinm.github.io/ORION/data.json).
+//! README.md from the Gantt chart's `data.json` (https://bennygodwinm.github.io/ORION/gantt/data.json).
 //! A development tool, not part of the shipped build.
 
 use std::process::ExitCode;
