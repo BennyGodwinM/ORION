@@ -168,7 +168,7 @@ struct FamilyControl {
     must: bool,
 }
 
-const FAMILY_CONTROLS: [FamilyControl; 15] = [
+const FAMILY_CONTROLS: [FamilyControl; 18] = [
     // Steady iteration controls belong to the steady families.
     FamilyControl {
         word: "Number of iterations",
@@ -210,17 +210,34 @@ const FAMILY_CONTROLS: [FamilyControl; 15] = [
     // Turbulence inputs belong to the families with a turbulence model.
     FamilyControl {
         word: "Turbulence intensity",
-        shown_by: |f| !f.is_laminar(),
+        // An LES case (default settings) has no inflow fluctuations or k equation to size.
+        shown_by: |f| !f.is_laminar() && !f.is_les(),
         must: true,
     },
     FamilyControl {
         word: "Turbulence length scale",
-        shown_by: |f| !f.is_laminar(),
+        shown_by: |f| !f.is_laminar() && !f.is_les(),
         must: true,
     },
     FamilyControl {
         word: "Wall treatment",
-        shown_by: |f| !f.is_laminar(),
+        shown_by: |f| !f.is_laminar() && !f.is_les(),
+        must: true,
+    },
+    // PHY-03: the large-eddy simulation inputs belong to the LES family alone.
+    FamilyControl {
+        word: "SGS model",
+        shown_by: |f| f.is_les(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Averaging start time",
+        shown_by: |f| f.is_les(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Inflow turbulence",
+        shown_by: |f| f.is_les(),
         must: true,
     },
     // A perfect-gas state belongs to the compressible ones.
@@ -252,7 +269,7 @@ const FAMILY_CONTROLS: [FamilyControl; 15] = [
     },
 ];
 
-/// UIX-03: for each of the 8 solver families, every Case Setup step (advanced options, force
+/// UIX-03: for each of the 9 solver families, every Case Setup step (advanced options, force
 /// monitoring and probes on) shows the controls of that family and none of another: a steady
 /// family has no time stepping, a transient one no iteration targets, a laminar one no
 /// turbulence input, an incompressible one no gas state, and gravity and the wall temperature
