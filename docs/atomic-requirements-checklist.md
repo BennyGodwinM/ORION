@@ -189,8 +189,8 @@ The specification and the reference cases give the limits. Where the specificati
 | MSH-01.1 | Mesh types that pass checkMesh with zero failed checks | equal to 5 of 5 | types | Mesh the same body five ways | \[ \] |
 | MSH-02.1 | O-grid expansion ratio difference from the dictionary | equal to 0 | ratio | Compare mesh and dictionary | \[ \] |
 | MSH-02.2 | Failed checkMesh checks on the O-grid | equal to 0 | checks | Run checkMesh | \[ \] |
-| MSH-03.1 | motorBike cell count difference from the expected count | less than 10 | percent | Count cells | \[ \] |
-| MSH-03.2 | Failed checkMesh checks on motorBike | equal to 0 | checks | Run checkMesh | \[ \] |
+| MSH-03.1 | motorBike cell count difference from the expected count | less than 10 | percent | Count cells | \[x\] |
+| MSH-03.2 | Failed checkMesh checks on motorBike | equal to 0 | checks | Run checkMesh | \[x\] |
 | MSH-04.1 | Polyhedral cells with more than 6 faces after conversion | at least 1 | cells | Count cells by face number | \[ \] |
 | MSH-04.2 | Solver iterations completed on the polyhedral mesh | at least 1 | iterations | Run one iteration | \[ \] |
 | MSH-05.1 | Tutorial runs that finish on a Gmsh-made mesh | equal to 1 | runs | Import and run | \[ \] |
