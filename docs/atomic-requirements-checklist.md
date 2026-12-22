@@ -673,7 +673,7 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-12.1 | Measured points that fail to load from a 100-point CSV | equal to 0 | points | Load and count | \[ \] |
 | NUM-12.2 | Difference table values that differ from a hand calculation | equal to 0 | values | Compare | \[ \] |
 | NUM-13.1 | Library cases that fail to run and compare in one step | equal to 0 | cases | Run the library | \[ \] |
-| NUM-14.1 | Solvers and models with no limits section in help | equal to 0 | entries | Help text audit | \[ \] |
+| NUM-14.1 | Solvers and models with no limits section in help | equal to 0 | entries | Help text audit | \[x\] |
 | NUM-15.1 | Credibility record items missing or not marked | equal to 0 of 4 | items | Read a record | \[ \] |
 | NUM-16.1 | Momentum-balance drag difference from surface-integrated drag | within 3 | percent | Flat plate | \[ \] |
 | NUM-17.1 | Injected negative values not found | equal to 0 | values | Inject one | \[ \] |
