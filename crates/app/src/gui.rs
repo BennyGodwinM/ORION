@@ -5568,6 +5568,8 @@ impl OrionApp {
         // before this, the unit reached the Mesh Workspace only when a run started).
         // Issue #101 review: a mesher that could not be confirmed stopped marks the case; the
         // way back is offered here too (the Run & Monitor tab may not be reachable).
+        // Cards read best at a line length of about a screen, not across a 4K window.
+        ui.set_max_width(ui.available_width().min(1200.0));
         if crate::widgets::unconfirmed_banner::show(ui, &self.mesh.case_dir) {
             self.run_monitoring.acknowledge_process_gone();
         }
@@ -5642,7 +5644,15 @@ impl OrionApp {
                 .pick_topology()
                 .map(|t| std::sync::Arc::as_ptr(&t) as usize);
             self.mesh_statistics.follow(mesh_key);
-            if populated && self.mesh_statistics.render(ui) {
+            let start_statistics = populated
+                && crate::widgets::shell::card(ui, None, |ui| {
+                    ui.visuals_mut().indent_has_left_vline = false;
+                    self.mesh_statistics.render(ui)
+                });
+            if populated {
+                ui.add_space(8.0);
+            }
+            if start_statistics {
                 let topology = self
                     .mesh
                     .pick_topology()
@@ -5721,8 +5731,12 @@ impl OrionApp {
         // MSH-19: and the physics type chosen there.
         self.mesh
             .set_physics(self.case_setup.wizard.physics.map(|p| p.physics));
-        self.mesh.render_guidance(ui);
-        self.mesh.render_yplus_calculator(ui);
+        crate::widgets::shell::card(ui, None, |ui| {
+            ui.visuals_mut().indent_has_left_vline = false;
+            self.mesh.render_guidance(ui);
+        });
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, None, |ui| self.mesh.render_yplus_calculator(ui));
     }
 
     /// TOR-03-gpGbgWg / TOR-03-tJKl1WO / TOR-03-IKDRVS2 / TOR-03-sQ3UyPe / TOR-03-2PuprqL /
@@ -6407,6 +6421,8 @@ impl OrionApp {
         render_state: Option<&egui_wgpu::RenderState>,
     ) {
         let mut history_action = None;
+        // Cards read best at a line length of about a screen, not across a 4K window.
+        ui.set_max_width(ui.available_width().min(1300.0));
         // REL-16: the stored times shown are those of the open project's case.
         self.run_monitoring.project_case_dir = Some(self.mesh.case_dir.clone());
         // Epic czhzI0d (TOR-06-7j3FtMm / TOR-06-CGM1u0g): the out-of-date-mesh text.
@@ -6466,7 +6482,9 @@ impl OrionApp {
                 if settings_action.preview_decomposition_clicked {
                     self.start_decomposition_preview();
                 }
-                history_action = Some(self.run_monitoring.render_run_history(ui));
+                history_action = Some(crate::widgets::shell::card(ui, None, |ui| {
+                    self.run_monitoring.render_run_history(ui)
+                }));
             }
             RunScreenState::Loading => {
                 let elapsed = self
@@ -6501,7 +6519,9 @@ impl OrionApp {
                 if settings_action.preview_decomposition_clicked {
                     self.start_decomposition_preview();
                 }
-                history_action = Some(self.run_monitoring.render_run_history(ui));
+                history_action = Some(crate::widgets::shell::card(ui, None, |ui| {
+                    self.run_monitoring.render_run_history(ui)
+                }));
             }
             RunScreenState::Populated => {
                 let action = self.run_monitoring.render_populated_state(ui);
@@ -6543,11 +6563,13 @@ impl OrionApp {
                     .plot_export
                     .poll_image(ui.ctx(), std::time::Instant::now());
                 self.render_live_field_view(ui, render_state);
-                history_action = Some(self.run_monitoring.render_run_history(ui));
+                history_action = Some(crate::widgets::shell::card(ui, None, |ui| {
+                    self.run_monitoring.render_run_history(ui)
+                }));
             }
         }
-        ui.separator();
-        self.render_run_queue(ui);
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, None, |ui| self.render_run_queue(ui));
         if let Some(action) = history_action {
             if let Some(index) = action.open_log {
                 self.open_run_log(index);

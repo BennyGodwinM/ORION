@@ -1210,8 +1210,6 @@ impl ResolutionPanel {
     pub fn ui(&mut self, ui: &mut egui::Ui, unit: &str) -> ResolutionAction {
         let mut action = ResolutionAction::default();
         let focus = self.focus.take();
-        ui.label(egui::RichText::new("Mesh resolution").strong());
-
         // TOR-02-92ZLqEt / TOR-02-uCWaKpo: base cell size and the achieved size per axis.
         ui.horizontal_wrapped(|ui| {
             if Self::text_field(

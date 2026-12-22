@@ -194,7 +194,7 @@ The **Residual** plot shows the residual of each solved field against iteration,
 
 The plots export from the buttons under each: **Export residuals (CSV)…** and **Export residual plot…**, and the same for force coefficients, continuity errors and field minimum and maximum.
 
-Further plots appear when the solver wrote the data: **Continuity errors** and **Time step continuity error**, **Field minimum and maximum** (switched on by the function object in Case Setup), **Probes** and **Surface averages**.
+Further plots appear when the solver wrote the data: **Continuity errors** (the axis reads "Continuity error"), **Field minimum and maximum** (switched on by the function object in Case Setup), **Probes** and **Surface averages**.
 
 **Probes.** Under **Probes**, **Add probe at x y z (metres)** adds a probe during a run; probes can be removed again. The probed values are plotted per probe.
 

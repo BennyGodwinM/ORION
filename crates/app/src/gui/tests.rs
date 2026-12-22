@@ -2797,6 +2797,13 @@ fn s04_app_named(
     (dir, name, case_dir, app, egui::Context::default())
 }
 
+/// The Run & Monitor sections are cards, so the screen is taller than the standard test window,
+/// and text below the window's edge is not painted: tests that look a control up by its painted
+/// text ask for a tall window first.
+fn tall_window() {
+    WINDOW_SIZE.with(|s| s.set(egui::vec2(SCREEN.x, 2600.0)));
+}
+
 /// Presses and releases the pointer on `label` over three frames; the click lands in the
 /// release frame. Returns that frame (nothing further has run).
 fn press_and_release(
@@ -3100,6 +3107,7 @@ fn test_mon_07_continuity_and_field_range_plots_follow_the_log() {
         CELL_COUNT_LABEL, CONTINUITY_EMPTY_TEXT, FIELD_RANGE_EMPTY_TEXT,
     };
     let (dir, _, _, mut app, ctx) = s04_app("s04-mon07");
+    tall_window();
     let batches: Vec<Vec<String>> = (1..=10)
         .map(|i| {
             let mut lines = iteration_lines(i, 0.1, 0.2);
@@ -5792,6 +5800,7 @@ fn write_converging_force_coeffs(case_dir: &Path) {
 /// settings and clicks Apply.
 fn apply_cd_criterion(ctx: &egui::Context, app: &mut OrionApp) {
     use crate::screens::run_monitoring::{convergence_field_id, ConvergenceField};
+    tall_window();
     let output = frames_until_visible(ctx, app, &["Stop on monitored quantity"]);
     let output = click(ctx, app, &output, "Stop on monitored quantity");
     assert!(app.run_monitoring.convergence_enabled);
@@ -16050,6 +16059,7 @@ fn test_issue_123_controls_away_from_a_gutter_keep_their_snap() {
 
     // S-04's "Stop on monitored quantity" checkbox.
     let (dir, _name, _case, mut app, ctx) = s04_app("issue123-snap-checkbox");
+    tall_window();
     frame(&ctx, &mut app, vec![]);
     let output = frame(&ctx, &mut app, vec![]);
     let label = rect_of(&output, "Stop on monitored quantity");

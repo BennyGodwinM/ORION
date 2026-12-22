@@ -141,7 +141,6 @@ impl SurfaceAverages {
 
     /// The section: the heading, the field choice, the plot (or why there is none).
     pub fn render(&mut self, ui: &mut egui::Ui, case_dir: &Path, running: bool) {
-        ui.separator();
         ui.label(SURFACE_AVERAGES_HEADING);
         self.refresh(case_dir, running);
         let Some(read) = self.cache.as_ref() else {

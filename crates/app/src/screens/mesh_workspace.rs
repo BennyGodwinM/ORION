@@ -1734,8 +1734,7 @@ impl MeshWorkspace {
 impl MeshWorkspace {
     /// TOR-02-yyvFKQN: the Empty state's text and its one action.
     pub fn render_empty_state(ui: &mut egui::Ui) -> egui::Response {
-        ui.label("No mesh generated yet.");
-        ui.button("Mesh")
+        ui.add(crate::widgets::shell::primary_button(ui, "Mesh"))
             .on_hover_text("Generate the mesh from the geometry with the settings below")
     }
 
@@ -1758,10 +1757,7 @@ impl MeshWorkspace {
             .length_unit
             .map(|u| u.label())
             .unwrap_or("project unit");
-        ui.separator();
-        let action = self.resolution.ui(ui, unit);
-        ui.separator();
-        action
+        self.resolution.ui(ui, unit)
     }
 
     /// UIX-37: the settings of the Mesh Workspace in collapsible sections, under a search box
@@ -1769,34 +1765,36 @@ impl MeshWorkspace {
     pub fn render_settings(&mut self, ui: &mut egui::Ui) -> Option<usize> {
         const PANEL: &str = "Mesh Workspace";
         let mut view = std::mem::take(&mut self.options_view);
+        ui.add_space(6.0);
         view.header(ui, PANEL);
+        ui.add_space(6.0);
         let mut browse_zone = None;
-        view.section(ui, PANEL, "Parallel run", |ui| {
+        view.section_card(ui, PANEL, "Parallel run", |ui| {
             self.render_core_count_field(ui);
         });
-        view.section(ui, PANEL, "Mesh resolution", |ui| {
+        view.section_card(ui, PANEL, "Mesh resolution", |ui| {
             browse_zone = self.render_resolution(ui).browse_zone;
         });
-        view.section(ui, PANEL, "snappyHexMesh stages", |ui| {
+        view.section_card(ui, PANEL, "snappyHexMesh stages", |ui| {
             self.render_stage_switches(ui);
         });
-        view.section(ui, PANEL, "Rotor zone", |ui| {
+        view.section_card(ui, PANEL, "Rotor zone", |ui| {
             self.render_rotor_zone(ui);
         });
-        view.section(ui, PANEL, "Rotating zones (AMI)", |ui| {
+        view.section_card(ui, PANEL, "Rotating zones (AMI)", |ui| {
             self.render_ami_zones(ui);
         });
-        view.section(ui, PANEL, "Adaptive refinement", |ui| {
+        view.section_card(ui, PANEL, "Adaptive refinement", |ui| {
             self.render_adaptive(ui);
         });
-        view.section(ui, PANEL, "Boundary layers", |ui| {
+        view.section_card(ui, PANEL, "Boundary layers", |ui| {
             if self.mesh_settings.stages.add_layers {
                 self.render_boundary_layers(ui);
             } else {
                 ui.weak("Boundary layers are off. Turn on Add boundary layers to set them.");
             }
         });
-        view.section(ui, PANEL, "Feature edges", |ui| {
+        view.section_card(ui, PANEL, "Feature edges", |ui| {
             self.render_feature_angle(ui);
         });
         self.options_view = view;
@@ -2666,8 +2664,7 @@ impl MeshWorkspace {
     /// uses stated alongside the result. UX Baseline "Forms": every field is labelled, and an
     /// invalid field's error is shown next to it and takes focus.
     pub fn render_yplus_calculator(&mut self, ui: &mut egui::Ui) {
-        ui.separator();
-        ui.label("y-plus calculator");
+        ui.label(egui::RichText::new("y-plus calculator").strong());
         let focus = self.yplus_focus.take();
         let error = self.yplus_error.clone();
         egui::Grid::new("yplus_calculator_grid").show(ui, |ui| {
@@ -3250,25 +3247,28 @@ impl MeshWorkspace {
         }
         match self.state {
             ScreenState::Empty => {
-                let mesh_button = Self::render_empty_state(ui);
-                self.take_restored_focus(ui, &mesh_button);
-                if mesh_button.clicked() {
-                    action.start_mesh = true;
-                }
-                if ui
-                    .button(IMPORT_MESH_LABEL)
-                    .on_hover_text(IMPORT_MESH_TIP)
-                    .clicked()
-                {
-                    action.import_mesh = true;
-                }
-                if ui
-                    .button(crate::run_pipeline::LOAD_TEMPLATE_LABEL)
-                    .on_hover_text(crate::run_pipeline::LOAD_TEMPLATE_TIP)
-                    .clicked()
-                {
-                    action.load_template = true;
-                }
+                ui.label("No mesh generated yet.");
+                ui.horizontal_wrapped(|ui| {
+                    let mesh_button = Self::render_empty_state(ui);
+                    self.take_restored_focus(ui, &mesh_button);
+                    if mesh_button.clicked() {
+                        action.start_mesh = true;
+                    }
+                    if ui
+                        .button(IMPORT_MESH_LABEL)
+                        .on_hover_text(IMPORT_MESH_TIP)
+                        .clicked()
+                    {
+                        action.import_mesh = true;
+                    }
+                    if ui
+                        .button(crate::run_pipeline::LOAD_TEMPLATE_LABEL)
+                        .on_hover_text(crate::run_pipeline::LOAD_TEMPLATE_TIP)
+                        .clicked()
+                    {
+                        action.load_template = true;
+                    }
+                });
                 if let Some(note) = &self.template_note {
                     ui.label(note.as_str());
                 }
@@ -3305,7 +3305,12 @@ impl MeshWorkspace {
                 action.browse_zone = self.render_settings(ui);
             }
             ScreenState::Populated => {
-                if self.render_populated_state(ui).apply_fix {
+                let populated =
+                    crate::widgets::shell::card(ui, Some("Mesh quality checks"), |ui| {
+                        self.render_populated_state(ui)
+                    });
+                ui.add_space(8.0);
+                if populated.apply_fix {
                     action.start_mesh = true;
                 }
                 crate::widgets::skippable::add_enabled_ui_behind_modal(
@@ -3314,29 +3319,31 @@ impl MeshWorkspace {
                     |ui| {
                         // Issue #55: the resolution is editable here, so a new run with it must be
                         // one click away (seen on screen: no way to mesh again otherwise).
-                        let remesh = ui
-                            .button(REMESH_LABEL)
-                            .on_hover_text("Run the mesh again with the current settings");
-                        self.take_restored_focus(ui, &remesh);
-                        if remesh.clicked() {
-                            action.start_mesh = true;
-                        }
-                        if ui
-                            .button(CHECK_ONLY_LABEL)
-                            .on_hover_text(
-                                "Run the mesh checks on the existing mesh without meshing again",
-                            )
-                            .clicked()
-                        {
-                            action.check_only = true;
-                        }
-                        if ui
-                            .button(IMPORT_MESH_LABEL)
-                            .on_hover_text(IMPORT_MESH_TIP)
-                            .clicked()
-                        {
-                            action.import_mesh = true;
-                        }
+                        ui.horizontal_wrapped(|ui| {
+                            let remesh = ui
+                                .button(REMESH_LABEL)
+                                .on_hover_text("Run the mesh again with the current settings");
+                            self.take_restored_focus(ui, &remesh);
+                            if remesh.clicked() {
+                                action.start_mesh = true;
+                            }
+                            if ui
+                                .button(CHECK_ONLY_LABEL)
+                                .on_hover_text(
+                                    "Run the mesh checks on the existing mesh without meshing again",
+                                )
+                                .clicked()
+                            {
+                                action.check_only = true;
+                            }
+                            if ui
+                                .button(IMPORT_MESH_LABEL)
+                                .on_hover_text(IMPORT_MESH_TIP)
+                                .clicked()
+                            {
+                                action.import_mesh = true;
+                            }
+                        });
                         action.browse_zone = self.render_settings(ui);
                     },
                 );
@@ -3682,8 +3689,17 @@ pub(crate) mod tests {
     fn test_uix_37_mesh_settings_are_grouped_and_searchable() {
         let mut screen = MeshWorkspace::default();
         let ctx = egui::Context::default();
+        // Each section is a card, so the page is taller than the standard test screen and the
+        // lower sections would be culled: use a tall one.
+        let tall = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(SCREEN.x, 3000.0),
+            )),
+            ..Default::default()
+        };
         let frame = |screen: &mut MeshWorkspace| {
-            let output = ctx.run(raw_input(vec![]), |ctx| {
+            let output = ctx.run(tall(), |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     screen.render_settings(ui);
                 });

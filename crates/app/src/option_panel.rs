@@ -222,6 +222,35 @@ impl PanelView {
         );
         true
     }
+
+    /// As [`PanelView::section`], but the section is a card (a soft surface with the group
+    /// header inside it), the way the AVIDES-style screens lay settings out. Wide screens use
+    /// this; the narrow tool columns keep `section` so the card margins do not eat their width.
+    pub fn section_card(
+        &self,
+        ui: &mut egui::Ui,
+        panel: &str,
+        section: &str,
+        add_contents: impl FnOnce(&mut egui::Ui),
+    ) -> bool {
+        if !self.section_shown(panel, section) {
+            return false;
+        }
+        let mut header =
+            egui::CollapsingHeader::new(egui::RichText::new(section).strong()).default_open(true);
+        if self.searching() {
+            header = header.open(Some(true));
+        }
+        let key = format!("option_section/{panel}/{section}");
+        let remember = !self.searching();
+        crate::widgets::shell::card(ui, None, |ui| {
+            // The card already sets the group apart; the indent rule would only add a second line.
+            ui.visuals_mut().indent_has_left_vline = false;
+            header.show_remembered_if(ui, &key, remember, add_contents);
+        });
+        ui.add_space(8.0);
+        true
+    }
 }
 
 #[cfg(test)]

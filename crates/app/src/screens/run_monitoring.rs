@@ -1547,7 +1547,7 @@ impl RunMonitoring {
                 PlotKind::Continuity,
                 "Continuity errors",
                 CONTINUITY_EMPTY_TEXT,
-                "Time step continuity error",
+                "Continuity error",
             ),
             (
                 PlotKind::FieldRange,
@@ -1751,7 +1751,6 @@ impl RunMonitoring {
     /// with a Load button.
     fn render_layouts(&mut self, ui: &mut egui::Ui) {
         use crate::screens::monitor_layouts as ml;
-        ui.separator();
         ui.label(egui::RichText::new(ml::HEADING).strong());
         if self.saved_layouts.is_empty() {
             ui.label(ml::NONE_SAVED);
@@ -1850,7 +1849,6 @@ impl RunMonitoring {
     /// MON-06: the Probes section: the points with a Remove button each, a field to add one,
     /// and the probe values against iteration.
     fn render_probes(&mut self, ui: &mut egui::Ui) {
-        ui.separator();
         ui.label(PROBES_HEADING);
         let points = run_control::live_probes::probe_points(&self.case_dir);
         if points.is_empty() {
@@ -2786,8 +2784,12 @@ impl RunMonitoring {
     /// TOR-04-62vW5Nx: the Empty state's text and its one action.
     pub fn render_empty_state(ui: &mut egui::Ui, enabled: bool) -> egui::Response {
         ui.label(EMPTY_STATE_TEXT);
-        add_enabled_skippable(ui, enabled, egui::Button::new(RUN_BUTTON))
-            .on_hover_text("Start the solver on the case set up in Case Setup (F5)")
+        add_enabled_skippable(
+            ui,
+            enabled,
+            crate::widgets::shell::primary_button(ui, RUN_BUTTON),
+        )
+        .on_hover_text("Start the solver on the case set up in Case Setup (F5)")
     }
 
     /// UX Baseline "Progress feedback": the progress indicator is shown at once; Cancel (which
@@ -2908,18 +2910,20 @@ impl RunMonitoring {
         const PANEL: &str = "Run & Monitor";
         let mut action = RunSettingsAction::default();
         let mut view = std::mem::take(&mut self.options_view);
-        ui.label("Run settings");
+        ui.label(egui::RichText::new("Run settings").strong());
+        ui.add_space(4.0);
         view.header(ui, PANEL);
-        view.section(ui, PANEL, "Parallel run", |ui| {
+        ui.add_space(6.0);
+        view.section_card(ui, PANEL, "Parallel run", |ui| {
             self.render_parallel_run(ui, &mut action);
         });
-        view.section(ui, PANEL, "Guards and warnings", |ui| {
+        view.section_card(ui, PANEL, "Guards and warnings", |ui| {
             self.render_guards_and_warnings(ui);
         });
-        view.section(ui, PANEL, "Run limits", |ui| {
+        view.section_card(ui, PANEL, "Run limits", |ui| {
             self.render_run_limits(ui);
         });
-        view.section(ui, PANEL, "Convergence", |ui| {
+        view.section_card(ui, PANEL, "Convergence", |ui| {
             self.render_convergence_settings(ui, &mut action);
         });
         self.options_view = view;
@@ -3205,73 +3209,77 @@ impl RunMonitoring {
         // In one scope, so that a line appearing or going away up here (the live parameters go as
         // soon as Stop is pressed) does not renumber the buttons below: egui keeps the keyboard
         // focus by that number, and it would land on a different button.
-        ui.scope(|ui| self.render_run_header(ui));
-        // Issue #101 review: a stopped process that could not be confirmed ended keeps Run and
-        // Resume off in every state, with the reason; the way back is explicit.
-        let unconfirmed = self.process_unconfirmed() && !self.is_running();
-        match self.run_status() {
-            Some(RunStatus::Running) => {
-                // Issue #101: Stop is not offered again while the solver is already stopping.
-                let stop =
-                    add_enabled_skippable(ui, !self.is_stopping(), egui::Button::new(STOP_BUTTON))
-                        .on_hover_text(
-                            "Stop the solver after it writes its final results (Shift+F5)",
-                        );
-                if stop.clicked() {
-                    action.stop_clicked = true;
-                }
-                // RUN-07: Pause freezes the solver where it is; Continue lets it go on.
-                if !self.is_stopping() {
-                    let (label, hint) = if self.is_paused() {
-                        (
-                            CONTINUE_BUTTON,
-                            "Let the paused solver go on from where it stopped",
-                        )
-                    } else {
-                        (
-                            PAUSE_BUTTON,
-                            "Freeze the solver where it is, without stopping it",
-                        )
-                    };
-                    if ui.button(label).on_hover_text(hint).clicked() {
-                        action.pause_toggle_clicked = true;
+        crate::widgets::shell::card(ui, Some("Run"), |ui| {
+            ui.scope(|ui| self.render_run_header(ui));
+            // Issue #101 review: a stopped process that could not be confirmed ended keeps Run and
+            // Resume off in every state, with the reason; the way back is explicit.
+            let unconfirmed = self.process_unconfirmed() && !self.is_running();
+            match self.run_status() {
+                Some(RunStatus::Running) => {
+                    // Issue #101: Stop is not offered again while the solver is already stopping.
+                    let stop = add_enabled_skippable(
+                        ui,
+                        !self.is_stopping(),
+                        egui::Button::new(STOP_BUTTON),
+                    )
+                    .on_hover_text("Stop the solver after it writes its final results (Shift+F5)");
+                    if stop.clicked() {
+                        action.stop_clicked = true;
+                    }
+                    // RUN-07: Pause freezes the solver where it is; Continue lets it go on.
+                    if !self.is_stopping() {
+                        let (label, hint) = if self.is_paused() {
+                            (
+                                CONTINUE_BUTTON,
+                                "Let the paused solver go on from where it stopped",
+                            )
+                        } else {
+                            (
+                                PAUSE_BUTTON,
+                                "Freeze the solver where it is, without stopping it",
+                            )
+                        };
+                        if ui.button(label).on_hover_text(hint).clicked() {
+                            action.pause_toggle_clicked = true;
+                        }
+                    }
+                    // Issue #101 review / RUN-07: Stop waits for the solver's final write; it can be
+                    // cut short with an immediate stop.
+                    if self.can_kill_now() {
+                        let kill_now = ui
+                            .button(KILL_NOW_BUTTON)
+                            .on_hover_text("Stop the solver at once, without a final write");
+                        // #169 review (#177 rule): Stop disables itself once pressed; a keyboard
+                        // user's focus moves on to Stop now instead of being lost.
+                        crate::widgets::skippable::hand_focus_to(&stop, &kill_now);
+                        if kill_now.clicked() {
+                            action.kill_now_clicked = true;
+                        }
                     }
                 }
-                // Issue #101 review / RUN-07: Stop waits for the solver's final write; it can be
-                // cut short with an immediate stop.
-                if self.can_kill_now() {
-                    let kill_now = ui
-                        .button(KILL_NOW_BUTTON)
-                        .on_hover_text("Stop the solver at once, without a final write");
-                    // #169 review (#177 rule): Stop disables itself once pressed; a keyboard
-                    // user's focus moves on to Stop now instead of being lost.
-                    crate::widgets::skippable::hand_focus_to(&stop, &kill_now);
-                    if kill_now.clicked() {
-                        action.kill_now_clicked = true;
+                Some(RunStatus::Stopped) => {
+                    self.render_restart_options(ui);
+                    if add_enabled_skippable(ui, !unconfirmed, egui::Button::new(RESUME_BUTTON))
+                        .on_hover_text("Carry on the stopped run from the time chosen above")
+                        .clicked()
+                        && self.request_restart()
+                    {
+                        action.run_clicked = true;
+                    }
+                }
+                _ => {
+                    self.render_restart_options(ui);
+                    if add_enabled_skippable(ui, !unconfirmed, egui::Button::new(RUN_BUTTON))
+                        .on_hover_text("Start the solver again on this case (F5)")
+                        .clicked()
+                        && self.request_restart()
+                    {
+                        action.run_clicked = true;
                     }
                 }
             }
-            Some(RunStatus::Stopped) => {
-                self.render_restart_options(ui);
-                if add_enabled_skippable(ui, !unconfirmed, egui::Button::new(RESUME_BUTTON))
-                    .on_hover_text("Carry on the stopped run from the time chosen above")
-                    .clicked()
-                    && self.request_restart()
-                {
-                    action.run_clicked = true;
-                }
-            }
-            _ => {
-                self.render_restart_options(ui);
-                if add_enabled_skippable(ui, !unconfirmed, egui::Button::new(RUN_BUTTON))
-                    .on_hover_text("Start the solver again on this case (F5)")
-                    .clicked()
-                    && self.request_restart()
-                {
-                    action.run_clicked = true;
-                }
-            }
-        }
+        });
+        ui.add_space(8.0);
 
         // NUM-01: once a run has ended, its convergence report — the verdict in the heading,
         // the details folded (open, they would push Run History down the screen).
@@ -3282,258 +3290,279 @@ impl RunMonitoring {
             )
         ) && !self.samples().is_empty()
         {
-            let (report, averaging) = self.cached_convergence_report();
-            if let Some(warning) = &averaging.warning {
-                ui.colored_label(ui.visuals().warn_fg_color, warning);
-            }
-            let heading = format!(
-                "{CONVERGENCE_REPORT_HEADING}: {}",
-                if report.passes { "PASS" } else { "FAIL" }
-            );
-            egui::CollapsingHeader::new(heading)
-                .default_open(false)
-                .show_remembered(ui, "run_monitoring/convergence_report", |ui| {
-                    for line in report.lines().into_iter().skip(1) {
-                        ui.label(line);
-                    }
-                    for line in &averaging.lines {
-                        ui.label(line);
-                    }
-                });
-            self.render_time_step_report(ui);
-            self.render_transient_analysis(ui);
+            crate::widgets::shell::card(ui, None, |ui| {
+                ui.visuals_mut().indent_has_left_vline = false;
+                let (report, averaging) = self.cached_convergence_report();
+                if let Some(warning) = &averaging.warning {
+                    ui.colored_label(ui.visuals().warn_fg_color, warning);
+                }
+                let heading = format!(
+                    "{CONVERGENCE_REPORT_HEADING}: {}",
+                    if report.passes { "PASS" } else { "FAIL" }
+                );
+                egui::CollapsingHeader::new(heading)
+                    .default_open(false)
+                    .show_remembered(ui, "run_monitoring/convergence_report", |ui| {
+                        for line in report.lines().into_iter().skip(1) {
+                            ui.label(line);
+                        }
+                        for line in &averaging.lines {
+                            ui.label(line);
+                        }
+                    });
+                self.render_time_step_report(ui);
+                self.render_transient_analysis(ui);
+            });
+            ui.add_space(8.0);
         }
 
-        // MON-03: one checkbox per field the solver solves; a cleared field's line is gone
-        // from this same frame on.
-        let fields = self.residual_fields();
-        if !fields.is_empty() {
-            ui.horizontal_wrapped(|ui| {
-                ui.label("Show residuals:");
-                for field in &fields {
-                    let mut shown = !self.hidden_residuals.contains(field);
-                    if ui
-                        .checkbox(&mut shown, field)
-                        .on_hover_text(format!("Show or hide the {field} residual line"))
-                        .changed()
-                    {
-                        if shown {
-                            self.hidden_residuals.remove(field);
-                        } else {
-                            self.hidden_residuals.insert(field.clone());
+        crate::widgets::shell::card(ui, Some("Residuals"), |ui| {
+            // MON-03: one checkbox per field the solver solves; a cleared field's line is gone
+            // from this same frame on.
+            let fields = self.residual_fields();
+            if !fields.is_empty() {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Show residuals:");
+                    for field in &fields {
+                        let mut shown = !self.hidden_residuals.contains(field);
+                        if ui
+                            .checkbox(&mut shown, field)
+                            .on_hover_text(format!("Show or hide the {field} residual line"))
+                            .changed()
+                        {
+                            if shown {
+                                self.hidden_residuals.remove(field);
+                            } else {
+                                self.hidden_residuals.insert(field.clone());
+                            }
                         }
                     }
-                }
-            });
-        }
-        // MON-08: each plotted value's state against the criterion set for it.
-        self.render_value_states(ui);
-        let plotted = self.plotted_residual_fields();
-        // MON-04: the switch between the initial and the final residual.
-        let mut kind = self.residual_kind;
-        egui::ComboBox::from_label(crate::screens::plot_series::RESIDUAL_KIND_LABEL)
-            .selected_text(kind.label())
-            .show_ui(ui, |ui| {
-                for k in crate::screens::plot_series::ResidualKind::ALL {
-                    crate::widgets::selectable::selectable_value(ui, &mut kind, k, k.label());
-                }
-            })
-            .response
-            .on_hover_text("Plot the residual before each solve (initial) or after it (final)");
-        self.residual_kind = kind;
-        let series = self.residual_series.borrow();
-        // MON-11: drag pans, Ctrl+scroll zooms, double-click or this button resets.
-        let reset_residuals = ui
-            .push_id("reset_residual_view", |ui| {
-                ui.button(crate::screens::plot_series::RESET_VIEW_LABEL)
-                    .on_hover_text("Fit the plot to all the values again (or double-click it)")
-            })
-            .inner
-            .clicked();
-        // MON-02: logarithmic residual axis (log10 drawn, real values labelled).
-        let mut residual_plot = egui_plot::Plot::new("residual_plot");
-        if reset_residuals {
-            residual_plot = residual_plot.reset();
-        }
-        let residual_axis = crate::screens::plot_series::XAxis::residuals(self.is_transient());
-        let residual_response = residual_plot
-            .height(220.0)
-            .y_axis_label(format!("{} (log scale)", kind.label()))
-            .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-            .x_grid_spacer(residual_axis.grid_spacer())
-            .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
-                ui,
-                residual_axis.label(),
-            )])
-            .y_grid_spacer(|input| {
-                crate::screens::plot_series::log_decade_marks(input.bounds.0, input.bounds.1)
-            })
-            .y_axis_formatter(|mark, _range| {
-                crate::screens::plot_series::log_tick_label(mark.value)
-            })
-            .label_formatter(|name, point| {
-                // MON-11: on a line, the stored residual at that iteration, exactly.
-                match crate::screens::plot_series::nearest_sample(
-                    series.full_kind(kind, name),
-                    point.x,
-                ) {
-                    Some(sample) if !name.is_empty() => {
-                        crate::screens::plot_series::exact_cursor_label(
-                            name,
-                            match kind {
-                                crate::screens::plot_series::ResidualKind::Initial => "Residual",
-                                crate::screens::plot_series::ResidualKind::Final => {
-                                    "Final residual"
-                                }
-                            },
-                            residual_axis,
-                            sample,
-                        )
+                });
+            }
+            // MON-08: each plotted value's state against the criterion set for it.
+            self.render_value_states(ui);
+            let plotted = self.plotted_residual_fields();
+            // MON-04: the switch between the initial and the final residual.
+            let mut kind = self.residual_kind;
+            egui::ComboBox::from_label(crate::screens::plot_series::RESIDUAL_KIND_LABEL)
+                .selected_text(kind.label())
+                .show_ui(ui, |ui| {
+                    for k in crate::screens::plot_series::ResidualKind::ALL {
+                        crate::widgets::selectable::selectable_value(ui, &mut kind, k, k.label());
                     }
-                    _ => crate::screens::plot_series::residual_cursor_label(
-                        name,
-                        residual_axis,
+                })
+                .response
+                .on_hover_text("Plot the residual before each solve (initial) or after it (final)");
+            self.residual_kind = kind;
+            let series = self.residual_series.borrow();
+            // MON-11: drag pans, Ctrl+scroll zooms, double-click or this button resets.
+            let reset_residuals = ui
+                .push_id("reset_residual_view", |ui| {
+                    ui.button(crate::screens::plot_series::RESET_VIEW_LABEL)
+                        .on_hover_text("Fit the plot to all the values again (or double-click it)")
+                })
+                .inner
+                .clicked();
+            // MON-02: logarithmic residual axis (log10 drawn, real values labelled).
+            let mut residual_plot = egui_plot::Plot::new("residual_plot");
+            if reset_residuals {
+                residual_plot = residual_plot.reset();
+            }
+            let residual_axis = crate::screens::plot_series::XAxis::residuals(self.is_transient());
+            let residual_response = residual_plot
+                .height(220.0)
+                .y_axis_label(format!("{} (log scale)", kind.label()))
+                .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
+                .x_grid_spacer(residual_axis.grid_spacer())
+                .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
+                    ui,
+                    residual_axis.label(),
+                )])
+                .y_grid_spacer(|input| {
+                    crate::screens::plot_series::log_decade_marks(input.bounds.0, input.bounds.1)
+                })
+                .y_axis_formatter(|mark, _range| {
+                    crate::screens::plot_series::log_tick_label(mark.value)
+                })
+                .label_formatter(|name, point| {
+                    // MON-11: on a line, the stored residual at that iteration, exactly.
+                    match crate::screens::plot_series::nearest_sample(
+                        series.full_kind(kind, name),
                         point.x,
-                        point.y,
-                    ),
-                }
-            })
-            .show(ui, |plot_ui| {
-                let dark = plot_ui.ctx().style().visuals.dark_mode;
-                for (i, field) in plotted.iter().enumerate() {
-                    let points = egui_plot::PlotPoints::from(
-                        crate::screens::plot_series::to_log10(series.plotted_kind(kind, field)),
-                    );
-                    // UIX-18: lines differ in style and lightness, not only in hue.
-                    let (colour, style) = crate::screens::plot_series::residual_line(i, dark);
-                    plot_ui.line(
-                        egui_plot::Line::new(points)
-                            .name(field)
-                            .color(colour)
-                            .style(style),
-                    );
-                }
-            });
-        drop(series);
-        self.plot_export
-            .record_rect(PlotKind::Residuals, residual_response.response.rect);
-        self.render_plot_export_buttons(ui, PlotKind::Residuals);
+                    ) {
+                        Some(sample) if !name.is_empty() => {
+                            crate::screens::plot_series::exact_cursor_label(
+                                name,
+                                match kind {
+                                    crate::screens::plot_series::ResidualKind::Initial => {
+                                        "Residual"
+                                    }
+                                    crate::screens::plot_series::ResidualKind::Final => {
+                                        "Final residual"
+                                    }
+                                },
+                                residual_axis,
+                                sample,
+                            )
+                        }
+                        _ => crate::screens::plot_series::residual_cursor_label(
+                            name,
+                            residual_axis,
+                            point.x,
+                            point.y,
+                        ),
+                    }
+                })
+                .show(ui, |plot_ui| {
+                    let dark = plot_ui.ctx().style().visuals.dark_mode;
+                    for (i, field) in plotted.iter().enumerate() {
+                        let points = egui_plot::PlotPoints::from(
+                            crate::screens::plot_series::to_log10(series.plotted_kind(kind, field)),
+                        );
+                        // UIX-18: lines differ in style and lightness, not only in hue.
+                        let (colour, style) = crate::screens::plot_series::residual_line(i, dark);
+                        plot_ui.line(
+                            egui_plot::Line::new(points)
+                                .name(field)
+                                .color(colour)
+                                .style(style),
+                        );
+                    }
+                });
+            drop(series);
+            self.plot_export
+                .record_rect(PlotKind::Residuals, residual_response.response.rect);
+            self.render_plot_export_buttons(ui, PlotKind::Residuals);
+        });
+        ui.add_space(8.0);
 
-        let force_coeffs = self.force_coeff_samples();
-        ui.label("Force coefficients");
-        if force_coeffs.is_empty() {
-            ui.label(FORCE_COEFFS_EMPTY_TEXT);
-        }
-        let reset_coeffs = ui
-            .push_id("reset_force_coeffs_view", |ui| {
-                ui.button(crate::screens::plot_series::RESET_VIEW_LABEL)
-                    .on_hover_text("Fit the plot to all the values again (or double-click it)")
-            })
-            .inner
-            .clicked();
-        let coeff_series = |name: &str| -> Vec<[f64; 2]> {
-            let pick: fn(&run_control::force_coeffs::ForceCoeffSample) -> f64 = match name {
-                "Cl" => |s| s.cl,
-                "Cd" => |s| s.cd,
-                "Cm" => |s| s.cm,
-                _ => return Vec::new(),
+        crate::widgets::shell::card(ui, None, |ui| {
+            let force_coeffs = self.force_coeff_samples();
+            ui.label("Force coefficients");
+            if force_coeffs.is_empty() {
+                ui.label(FORCE_COEFFS_EMPTY_TEXT);
+            }
+            let reset_coeffs = ui
+                .push_id("reset_force_coeffs_view", |ui| {
+                    ui.button(crate::screens::plot_series::RESET_VIEW_LABEL)
+                        .on_hover_text("Fit the plot to all the values again (or double-click it)")
+                })
+                .inner
+                .clicked();
+            let coeff_series = |name: &str| -> Vec<[f64; 2]> {
+                let pick: fn(&run_control::force_coeffs::ForceCoeffSample) -> f64 = match name {
+                    "Cl" => |s| s.cl,
+                    "Cd" => |s| s.cd,
+                    "Cm" => |s| s.cm,
+                    _ => return Vec::new(),
+                };
+                force_coeffs
+                    .iter()
+                    .map(|s| [s.iteration as f64, pick(s)])
+                    .collect()
             };
-            force_coeffs
-                .iter()
-                .map(|s| [s.iteration as f64, pick(s)])
-                .collect()
-        };
-        let mut coeffs_plot = egui_plot::Plot::new("force_coeffs_plot");
-        if reset_coeffs {
-            coeffs_plot = coeffs_plot.reset();
-        }
-        let coeffs_axis = crate::screens::plot_series::XAxis::at_time(self.is_transient());
-        let coeffs_response = coeffs_plot
-            .height(220.0)
-            .y_axis_label("Coefficient")
-            .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
-            .x_grid_spacer(coeffs_axis.grid_spacer())
-            .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
-                ui,
-                coeffs_axis.label(),
-            )])
-            .label_formatter(|name, point| {
-                // MON-11: on a line, the stored coefficient at that iteration, exactly.
-                match crate::screens::plot_series::nearest_sample(&coeff_series(name), point.x) {
-                    Some(sample) => crate::screens::plot_series::exact_cursor_label(
-                        name,
-                        name,
-                        coeffs_axis,
-                        sample,
-                    ),
-                    None => format!(
-                        "{} {}\nValue {:.4e}",
-                        coeffs_axis.label(),
-                        coeffs_axis.value_text(point.x),
-                        point.y
-                    ),
-                }
-            })
-            .show(ui, |plot_ui| {
-                for (label, pick) in [
-                    (
-                        "Cl",
-                        (|s: &run_control::force_coeffs::ForceCoeffSample| s.cl)
-                            as fn(&run_control::force_coeffs::ForceCoeffSample) -> f64,
-                    ),
-                    ("Cd", |s| s.cd),
-                    ("Cm", |s| s.cm),
-                ] {
-                    // MON-09/MON-10: a long run's coefficients are drawn decimated too, thinned
-                    // again only when a sample has been added.
-                    let at = |s: &run_control::force_coeffs::ForceCoeffSample| {
-                        [s.iteration as f64, pick(s)]
-                    };
-                    let mark = (
-                        force_coeffs.len(),
-                        force_coeffs.first().map_or([f64::NAN; 2], at),
-                        force_coeffs.last().map_or([f64::NAN; 2], at),
-                    );
-                    let points = self.decimated.borrow_mut().line(
-                        &format!("coefficient {label}"),
-                        0,
-                        mark,
-                        || force_coeffs.iter().map(at).collect(),
-                    );
-                    plot_ui.line(
-                        egui_plot::Line::new(egui_plot::PlotPoints::from(points)).name(label),
-                    );
-                }
-            });
-        self.plot_export
-            .record_rect(PlotKind::ForceCoefficients, coeffs_response.response.rect);
-        self.render_plot_export_buttons(ui, PlotKind::ForceCoefficients);
-        if let Some(note) = self.plot_export.note.clone() {
-            match note {
-                Ok(text) => ui.label(text),
-                Err(text) => ui.colored_label(ui.visuals().error_fg_color, text),
-            };
-        }
+            let mut coeffs_plot = egui_plot::Plot::new("force_coeffs_plot");
+            if reset_coeffs {
+                coeffs_plot = coeffs_plot.reset();
+            }
+            let coeffs_axis = crate::screens::plot_series::XAxis::at_time(self.is_transient());
+            let coeffs_response = coeffs_plot
+                .height(220.0)
+                .y_axis_label("Coefficient")
+                .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
+                .x_grid_spacer(coeffs_axis.grid_spacer())
+                .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
+                    ui,
+                    coeffs_axis.label(),
+                )])
+                .label_formatter(|name, point| {
+                    // MON-11: on a line, the stored coefficient at that iteration, exactly.
+                    match crate::screens::plot_series::nearest_sample(&coeff_series(name), point.x)
+                    {
+                        Some(sample) => crate::screens::plot_series::exact_cursor_label(
+                            name,
+                            name,
+                            coeffs_axis,
+                            sample,
+                        ),
+                        None => format!(
+                            "{} {}\nValue {:.4e}",
+                            coeffs_axis.label(),
+                            coeffs_axis.value_text(point.x),
+                            point.y
+                        ),
+                    }
+                })
+                .show(ui, |plot_ui| {
+                    for (label, pick) in [
+                        (
+                            "Cl",
+                            (|s: &run_control::force_coeffs::ForceCoeffSample| s.cl)
+                                as fn(&run_control::force_coeffs::ForceCoeffSample) -> f64,
+                        ),
+                        ("Cd", |s| s.cd),
+                        ("Cm", |s| s.cm),
+                    ] {
+                        // MON-09/MON-10: a long run's coefficients are drawn decimated too, thinned
+                        // again only when a sample has been added.
+                        let at = |s: &run_control::force_coeffs::ForceCoeffSample| {
+                            [s.iteration as f64, pick(s)]
+                        };
+                        let mark = (
+                            force_coeffs.len(),
+                            force_coeffs.first().map_or([f64::NAN; 2], at),
+                            force_coeffs.last().map_or([f64::NAN; 2], at),
+                        );
+                        let points = self.decimated.borrow_mut().line(
+                            &format!("coefficient {label}"),
+                            0,
+                            mark,
+                            || force_coeffs.iter().map(at).collect(),
+                        );
+                        plot_ui.line(
+                            egui_plot::Line::new(egui_plot::PlotPoints::from(points)).name(label),
+                        );
+                    }
+                });
+            self.plot_export
+                .record_rect(PlotKind::ForceCoefficients, coeffs_response.response.rect);
+            self.render_plot_export_buttons(ui, PlotKind::ForceCoefficients);
+            if let Some(note) = self.plot_export.note.clone() {
+                match note {
+                    Ok(text) => ui.label(text),
+                    Err(text) => ui.colored_label(ui.visuals().error_fg_color, text),
+                };
+            }
+        });
+        ui.add_space(8.0);
 
-        self.render_log_quantity_plots(ui);
-        self.render_probes(ui);
-        self.render_layouts(ui);
+        crate::widgets::shell::card(ui, None, |ui| self.render_log_quantity_plots(ui));
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, None, |ui| self.render_probes(ui));
+        ui.add_space(8.0);
+        crate::widgets::shell::card(ui, None, |ui| self.render_layouts(ui));
+        ui.add_space(8.0);
         let running = self.is_running();
         let case_dir = self.case_dir.clone();
-        self.surface_averages.render(ui, &case_dir, running);
+        crate::widgets::shell::card(ui, None, |ui| {
+            ui.visuals_mut().indent_has_left_vline = false;
+            self.surface_averages.render(ui, &case_dir, running)
+        });
+        ui.add_space(8.0);
 
         // RUN-17: the solver log as written in the case folder, with search and filter.
-        ui.separator();
-        ui.label("Solver log");
-        let log_file = self.session.as_ref().map(|s| s.solver_log_file());
-        let earlier = self.session.as_ref().map(|s| s.earlier_log());
-        self.log_view.set_source(log_file, earlier);
-        self.log_view.refresh_if_due(false);
-        if self.is_running() {
-            ui.ctx()
-                .request_repaint_after(crate::screens::log_view::LOG_REFRESH_INTERVAL);
-        }
-        self.log_view.ui(ui);
+        crate::widgets::shell::card(ui, None, |ui| {
+            ui.label(egui::RichText::new("Solver log").strong());
+            let log_file = self.session.as_ref().map(|s| s.solver_log_file());
+            let earlier = self.session.as_ref().map(|s| s.earlier_log());
+            self.log_view.set_source(log_file, earlier);
+            self.log_view.refresh_if_due(false);
+            if self.is_running() {
+                ui.ctx()
+                    .request_repaint_after(crate::screens::log_view::LOG_REFRESH_INTERVAL);
+            }
+            self.log_view.ui(ui);
+        });
 
         action
     }
@@ -3546,8 +3575,7 @@ impl RunMonitoring {
     /// unlocked run's Delete asks for confirmation first (`render_delete_confirm`).
     pub fn render_run_history(&mut self, ui: &mut egui::Ui) -> HistoryAction {
         let mut action = HistoryAction::default();
-        ui.separator();
-        ui.label("Run History");
+        ui.label(egui::RichText::new("Run History").strong());
         if let Some(banner) = self.history_message.clone() {
             if let Some(refused) = &self.history_refused_action {
                 ui.colored_label(ui.visuals().error_fg_color, refused);
@@ -3566,112 +3594,119 @@ impl RunMonitoring {
             return action;
         }
         let mut clicked: Option<(usize, RowControl)> = None;
-        egui::Grid::new("run_history_table")
-            .striped(false)
+        // Twelve columns do not fit a narrow window: the table scrolls sideways inside its card
+        // instead of pushing the whole screen wider.
+        egui::ScrollArea::horizontal()
+            .id_source("run_history_scroll")
+            .auto_shrink([false, true])
             .show(ui, |ui| {
-                for heading in [
-                    "Run ID",
-                    "Started",
-                    "Status",
-                    "Source",
-                    "Solver",
-                    "Cells",
-                    "Duration",
-                    "Final residual (max)",
-                    "",
-                    "",
-                    "",
-                    "",
-                ] {
-                    ui.label(heading);
-                }
-                ui.end_row();
-                for (i, record) in self.history.records.iter().enumerate() {
-                    if crate::widgets::selectable::selectable_label(ui, false, &record.id)
-                        .on_hover_text("Open this run's solver log")
-                        .clicked()
-                    {
-                        clicked = Some((i, RowControl::OpenLog));
-                    }
-                    ui.label(&record.started_at);
-                    ui.label(record.status.label());
-                    match &record.source {
-                        RunSource::Interactive => {
-                            ui.label("Interactive");
+                egui::Grid::new("run_history_table")
+                    .striped(false)
+                    .show(ui, |ui| {
+                        for heading in [
+                            "Run ID",
+                            "Started",
+                            "Status",
+                            "Source",
+                            "Solver",
+                            "Cells",
+                            "Duration",
+                            "Final residual (max)",
+                            "",
+                            "",
+                            "",
+                            "",
+                        ] {
+                            ui.label(heading);
                         }
-                        RunSource::Headless(script) => {
-                            ui.label("Headless")
-                                .on_hover_text(format!("Sweep: {script}"));
-                        }
-                    }
-                    // PRJ-05: solver, mesh size, duration and final residuals.
-                    let summary = &record.summary;
-                    ui.label(summary.solver.as_deref().unwrap_or("—"));
-                    ui.label(
-                        summary
-                            .mesh_cells
-                            .map_or_else(|| "—".to_string(), |n| n.to_string()),
-                    );
-                    ui.label(summary.duration_text());
-                    let largest = summary.largest_residual_text();
-                    if largest.is_empty() {
-                        ui.label("—");
-                    } else {
-                        ui.label(largest).on_hover_text(summary.residuals_text());
-                    }
-                    let lock_label = if record.locked { "Unlock" } else { "Lock" };
-                    let lock = ui
-                        .push_id(("run_lock", i), |ui| ui.button(lock_label))
-                        .inner;
-                    if lock.clicked() {
-                        clicked = Some((i, RowControl::ToggleLock));
-                    }
-                    let rerun = ui.push_id(("run_rerun", i), |ui| ui.button("Re-run")).inner;
-                    if rerun.clicked() {
-                        clicked = Some((i, RowControl::Rerun));
-                    }
-                    let delete = ui
-                        .push_id(("run_delete", i), |ui| ui.button("Delete"))
-                        .inner;
-                    // BAS-05: the Delete key on a focused row control asks to delete that run
-                    // (the same "Delete run?" confirmation as the button).
-                    let row_focused = lock.has_focus() || rerun.has_focus() || delete.has_focus();
-                    if delete.clicked()
-                        || (row_focused && ui.input(|inp| inp.key_pressed(egui::Key::Delete)))
-                    {
-                        clicked = Some((i, RowControl::Delete));
-                    }
-                    // PHY-39: the run's exact inputs can be written out again.
-                    match &record.inputs {
-                        Some(inputs) => {
-                            let entry = inputs
-                                .history_entry
-                                .map_or("no recorded change".to_string(), |n| {
-                                    format!("change #{n}")
-                                });
-                            if ui
-                                .push_id(("run_inputs", i), |ui| ui.button(REBUILD_INPUTS_LABEL))
-                                .inner
-                                .on_hover_text(format!(
-                                    "Write this run's {} input files again into a new folder. \
-                                     Started at {entry}; inputs SHA-256 {}.",
-                                    inputs.files,
-                                    &inputs.inputs_sha256[..12.min(inputs.inputs_sha256.len())]
-                                ))
+                        ui.end_row();
+                        for (i, record) in self.history.records.iter().enumerate() {
+                            if crate::widgets::selectable::selectable_label(ui, false, &record.id)
+                                .on_hover_text("Open this run's solver log")
                                 .clicked()
                             {
-                                clicked = Some((i, RowControl::RebuildInputs));
+                                clicked = Some((i, RowControl::OpenLog));
                             }
-                        }
-                        None => {
-                            ui.label("—").on_hover_text(
-                                "This run's inputs were not recorded (it ran before ORION kept \
-                                 them, or they could not be stored).",
+                            ui.label(&record.started_at);
+                            ui.label(record.status.label());
+                            match &record.source {
+                                RunSource::Interactive => {
+                                    ui.label("Interactive");
+                                }
+                                RunSource::Headless(script) => {
+                                    ui.label("Headless")
+                                        .on_hover_text(format!("Sweep: {script}"));
+                                }
+                            }
+                            // PRJ-05: solver, mesh size, duration and final residuals.
+                            let summary = &record.summary;
+                            ui.label(summary.solver.as_deref().unwrap_or("—"));
+                            ui.label(
+                                summary
+                                    .mesh_cells
+                                    .map_or_else(|| "—".to_string(), |n| n.to_string()),
                             );
+                            ui.label(summary.duration_text());
+                            let largest = summary.largest_residual_text();
+                            if largest.is_empty() {
+                                ui.label("—");
+                            } else {
+                                ui.label(largest).on_hover_text(summary.residuals_text());
+                            }
+                            let lock_label = if record.locked { "Unlock" } else { "Lock" };
+                            let lock = ui
+                                .push_id(("run_lock", i), |ui| ui.button(lock_label))
+                                .inner;
+                            if lock.clicked() {
+                                clicked = Some((i, RowControl::ToggleLock));
+                            }
+                            let rerun = ui.push_id(("run_rerun", i), |ui| ui.button("Re-run")).inner;
+                            if rerun.clicked() {
+                                clicked = Some((i, RowControl::Rerun));
+                            }
+                            let delete = ui
+                                .push_id(("run_delete", i), |ui| ui.button("Delete"))
+                                .inner;
+                            // BAS-05: the Delete key on a focused row control asks to delete that run
+                            // (the same "Delete run?" confirmation as the button).
+                            let row_focused = lock.has_focus() || rerun.has_focus() || delete.has_focus();
+                            if delete.clicked()
+                                || (row_focused && ui.input(|inp| inp.key_pressed(egui::Key::Delete)))
+                            {
+                                clicked = Some((i, RowControl::Delete));
+                            }
+                            // PHY-39: the run's exact inputs can be written out again.
+                            match &record.inputs {
+                                Some(inputs) => {
+                                    let entry = inputs
+                                        .history_entry
+                                        .map_or("no recorded change".to_string(), |n| {
+                                            format!("change #{n}")
+                                        });
+                                    if ui
+                                        .push_id(("run_inputs", i), |ui| ui.button(REBUILD_INPUTS_LABEL))
+                                        .inner
+                                        .on_hover_text(format!(
+                                            "Write this run's {} input files again into a new folder. \
+                                             Started at {entry}; inputs SHA-256 {}.",
+                                            inputs.files,
+                                            &inputs.inputs_sha256[..12.min(inputs.inputs_sha256.len())]
+                                        ))
+                                        .clicked()
+                                    {
+                                        clicked = Some((i, RowControl::RebuildInputs));
+                                    }
+                                }
+                                None => {
+                                    ui.label("—").on_hover_text(
+                                        "This run's inputs were not recorded (it ran before ORION kept \
+                                         them, or they could not be stored).",
+                                    );
+                                }
+                            }
+                            ui.end_row();
                         }
-                    }
-                    ui.end_row();
-                }
+                    });
             });
 
         let Some((index, control)) = clicked else {
