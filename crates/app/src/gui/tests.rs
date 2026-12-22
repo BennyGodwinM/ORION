@@ -21586,7 +21586,7 @@ fn test_rel_06_session_end_writes_the_recovery_copy_now_and_leaves_the_lock() {
         "the lock stays, as after a forced stop"
     );
 }
-mod large_model;
 mod button_audit;
+mod large_model;
 mod panel_options_audit;
 mod theme_switch_audit;
