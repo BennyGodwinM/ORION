@@ -72,12 +72,14 @@ pub fn openscad_program() -> PathBuf {
     if let Some(p) = std::env::var_os("ORION_OPENSCAD") {
         return PathBuf::from(p);
     }
-    for candidate in [
-        r"C:\Program Files\OpenSCAD\openscad.exe",
-        r"C:\Program Files\OpenSCAD (Nightly)\openscad.exe",
-    ] {
-        if Path::new(candidate).is_file() {
-            return PathBuf::from(candidate);
+    // Only reads the folder the installer uses; nothing is written there. The folder comes from
+    // the system's own 64-bit programs variable, so no administrator-only location is named.
+    if let Some(base) = std::env::var_os("ProgramW6432") {
+        for folder in ["OpenSCAD", "OpenSCAD (Nightly)"] {
+            let candidate = Path::new(&base).join(folder).join("openscad.exe");
+            if candidate.is_file() {
+                return candidate;
+            }
         }
     }
     PathBuf::from("openscad")

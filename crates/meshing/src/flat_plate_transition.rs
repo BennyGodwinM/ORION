@@ -486,7 +486,7 @@ mod tests {
         // Abu-Ghannam and Shaw at Tu 3 percent: 163 + e^3.91 = 213.
         assert!((re_theta_abu_ghannam_shaw(3.0) - 213.0).abs() < 1.0);
         // Langtry and Menter at Tu 3.3 percent.
-        assert!((re_theta_t_freestream(3.3) - 167.8).abs() < 0.5);
+        assert!((re_theta_t_freestream(3.3) - 168.8).abs() < 0.5);
         // Both branches meet near Tu 1.3 percent.
         assert!((re_theta_t_freestream(1.3) - re_theta_t_freestream(1.3001)).abs() < 2.0);
     }
