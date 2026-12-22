@@ -46,26 +46,29 @@ pub struct Tokens {
     pub contour_line: Rgb,
 }
 
-/// The palette follows AVIDES (BennyGodwinM/AVIDES, `crates/acd-ui/src/theme.rs`): cool
-/// blue-grey surfaces, a saturated blue accent, and soft red/amber status colours. Where an
-/// AVIDES colour missed this project's WCAG floors (control boundaries at 3:1), it was
-/// lightened just enough to pass, keeping its hue.
+/// The palette follows AVIDES (BennyGodwinM/AVIDES, `crates/acd-ui/src/theme.rs`): neutral
+/// black and grey surfaces, one blue accent, and soft red/amber status colours. Where an AVIDES
+/// colour missed this project's WCAG floors (control boundaries at 3:1), it was lightened just
+/// enough to pass, keeping its hue.
 pub const DARK: Tokens = Tokens {
-    paper: (0x0C, 0x0E, 0x12),
-    fill: (0x11, 0x14, 0x19),
+    // AVIDES "Graphite" (docs/design-system.md there): an OLED-black canvas (`paper`) under
+    // near-black bars and cards (`fill`), neutral greys, one blue accent.
+    paper: (0x00, 0x00, 0x00),
+    fill: (0x0A, 0x0A, 0x0A),
     // `line` is what `egui_visuals` actually applies as the control-boundary stroke, rendered
-    // against `fill` (the real panel background), not `paper`. AVIDES's #2A303A border is
-    // 1.4:1 there, so this is the same slate lifted to clear WCAG's 3:1 non-text minimum
-    // (see test_contrast_ratios).
-    line: (0x64, 0x6E, 0x7E),
-    mid: (0x95, 0x9D, 0xAB),
-    ink: (0xE6, 0xE9, 0xEE),
-    accent: (0x4C, 0x8D, 0xFF),
-    on_accent: (0x0B, 0x12, 0x20),
-    control: (0x1E, 0x23, 0x2C),
-    error: (0xFF, 0x6B, 0x6B),
-    warn: (0xF0, 0xB4, 0x29),
-    viewport_bg: (0x17, 0x1B, 0x22),
+    // against `fill` (the real panel background), not `paper`. AVIDES's #262626 hairline is
+    // 1.2:1 there, so this is the same neutral lifted to clear WCAG's 3:1 non-text minimum
+    // (see test_contrast_ratios). Cards and bars use the softer `shell::hairline` instead,
+    // because they are not controls.
+    line: (0x6A, 0x6A, 0x6A),
+    mid: (0x8C, 0x8C, 0x8C),
+    ink: (0xEC, 0xEC, 0xEC),
+    accent: (0x5A, 0x9C, 0xF8),
+    on_accent: (0x08, 0x10, 0x1E),
+    control: (0x1C, 0x1C, 0x1C),
+    error: (0xF0, 0x6A, 0x6A),
+    warn: (0xE0, 0xAA, 0x3A),
+    viewport_bg: (0x12, 0x12, 0x12),
     viewport_text: (0xC8, 0xCD, 0xD2),
     mesh_surface: (0x7A, 0x82, 0x8C),
     mesh_highlight: (0xD9, 0x40, 0x33),
