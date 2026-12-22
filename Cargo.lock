@@ -4099,6 +4099,7 @@ name = "run-control"
 version = "0.1.0"
 dependencies = [
  "case-writer",
+ "flate2",
  "meshing",
  "post-processing",
  "project-store",
