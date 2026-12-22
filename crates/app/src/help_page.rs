@@ -274,6 +274,46 @@ mod tests {
         assert_eq!(titles.len(), all.len());
     }
 
+    /// NUM-14: every turbulence model and every solver family the Case Setup offers has a help
+    /// topic "Limits: <name>" whose text says where it is weak. A new model or family fails this
+    /// test until its topic is written.
+    #[test]
+    fn test_num_14_every_solver_and_model_has_a_limits_topic() {
+        use case_writer::wizard_state::{SolverFamily, TurbulenceModel};
+        let all = parse(TOPICS).expect("a valid topics file");
+        let names: Vec<String> = TurbulenceModel::ALL
+            .iter()
+            .map(|m| m.name().to_string())
+            .chain(SolverFamily::ALL.iter().map(|f| f.label().to_string()))
+            .collect();
+        for name in &names {
+            let topic = all
+                .iter()
+                .find(|t| t.title == format!("Limits: {name}"))
+                .unwrap_or_else(|| {
+                    panic!("no help topic 'Limits: {name}'. Add one to help_topics.txt")
+                });
+            assert_eq!(topic.module, "Case Setup", "{name}");
+            assert!(
+                topic
+                    .paragraphs
+                    .iter()
+                    .any(|p| p.starts_with("Where it is weak:") && p.len() > 120),
+                "'Limits: {name}' needs a 'Where it is weak:' paragraph"
+            );
+        }
+        // And no topic for something that is not offered.
+        let limits = all
+            .iter()
+            .filter(|t| t.title.starts_with("Limits: "))
+            .count();
+        assert_eq!(
+            limits,
+            names.len(),
+            "a Limits topic names no model or solver"
+        );
+    }
+
     /// UIX-05: ten sample terms each find the right topic first, in under 200 ms each.
     #[test]
     fn test_uix_05_ten_sample_terms_find_their_topic_in_under_200_ms() {
