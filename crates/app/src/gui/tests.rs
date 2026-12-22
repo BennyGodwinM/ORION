@@ -13617,42 +13617,38 @@ fn drawn_dark(ctx: &egui::Context) -> bool {
     ctx.style().visuals.dark_mode
 }
 
-/// TOR-01-6l9iSS9 — Given Settings > General is open and the theme is "Dark", When the
-/// user chooses "Light" and activates "Save", Then within 1 second the application draws in the
-/// light theme, with no restart, And after the user closes and relaunches the application,
-/// Settings > General shows "Light" and the application draws in the light theme.
+/// UIX-23 (dark mode enforced): Settings > General no longer offers a theme choice, it says the
+/// theme is Dark; a state file left by an older version with "Light" or "Follow system" loads and
+/// still draws dark after a relaunch, and saving never brings a light theme back.
 #[test]
-fn test_tor_01_6l9iss9_the_theme_applies_without_a_restart_and_survives_a_restart() {
+fn test_tor_01_6l9iss9_the_theme_is_fixed_to_dark_and_an_old_choice_is_ignored() {
     let (dir, file) = temp_state_file("issue73-theme");
     let mut app = launch_with(&file);
-    app.general.saved.theme = ThemeChoice::Dark;
+    app.general.saved.theme = ThemeChoice::Light;
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, vec![]);
-    assert!(drawn_dark(&ctx));
+    assert!(drawn_dark(&ctx), "an old Light choice still draws dark");
+    assert_eq!(app.mode, Mode::Dark);
     let output = open_general_settings(&ctx, &mut app);
-    let output = click(&ctx, &mut app, &output, "Light");
-    let started = std::time::Instant::now();
+    assert!(
+        painted(&output, crate::screens::general_settings::THEME_FIXED_TEXT),
+        "the dialog says the theme is fixed: {:?}",
+        text_list(&output)
+    );
+    assert!(!painted(&output, "Light"), "no light choice is offered");
+    assert!(
+        !painted(&output, "Follow system"),
+        "no follow-system choice is offered"
+    );
     click(&ctx, &mut app, &output, "Save");
-    assert!(!drawn_dark(&ctx), "the light theme is drawn");
-    assert_eq!(app.mode, Mode::Light);
-    // 1 s is the requirement, measured in an optimized build; an unoptimized build on a loaded
-    // CI machine is several times slower (the Windows runner took over 1 s here), so there the
-    // check only catches a hang.
-    let limit = if cfg!(debug_assertions) { 10 } else { 1 };
-    assert!(started.elapsed() < Duration::from_secs(limit));
+    assert!(drawn_dark(&ctx), "saving draws dark");
     force_stop_launch(app);
 
     let mut app = launch_with(&file);
-    assert_eq!(app.general.saved.theme, ThemeChoice::Light);
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, vec![]);
-    assert!(
-        !drawn_dark(&ctx),
-        "the light theme is drawn after a relaunch"
-    );
-    let output = open_general_settings(&ctx, &mut app);
-    assert_eq!(app.general.saved.theme, ThemeChoice::Light);
-    assert!(painted(&output, "Light"));
+    assert!(drawn_dark(&ctx), "dark again after a relaunch");
+    assert_eq!(app.mode, Mode::Dark);
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -13839,19 +13835,18 @@ fn windows_switches_to(ctx: &egui::Context, app: &mut OrionApp, theme: eframe::T
     ctx.set_visuals(theme.egui_visuals());
 }
 
-/// TOR-01-gyEHbsC — Given the theme is "Follow system" and Windows is in dark mode, When Windows
-/// is switched to light mode, Then the application draws in the light theme in the very next
-/// frame (it is woken by Windows' own change event, within a second), And when Windows is
-/// switched back it draws dark again — and an idle window sleeps: nothing polls. A theme chosen
-/// in Settings does not move, but still gets its own colours back after eframe's reset.
+/// TOR-01-gyEHbsC (dark mode enforced) — Windows' dark/light setting no longer changes the
+/// colours: when Windows goes light the app still draws its dark colours in the very next frame
+/// (eframe resets the visuals to plain egui's on every report, and the app puts its own back),
+/// and an idle window sleeps: nothing polls.
 #[test]
-fn test_tor_01_gyehbsc_follow_system_tracks_windows_changes_without_polling() {
+fn test_tor_01_gyehbsc_windows_theme_changes_never_make_the_app_light() {
     let mut app = test_app();
-    assert_eq!(app.general.saved.theme, ThemeChoice::FollowSystem);
+    assert_eq!(app.general.saved.theme, ThemeChoice::Dark);
     let ctx = egui::Context::default();
     let output = frame(&ctx, &mut app, vec![]);
     assert!(drawn_dark(&ctx) && visuals_are(&ctx, Mode::Dark));
-    // Idle: no frame is asked for, so the window sleeps until Windows (or the user) wakes it.
+    // Idle: no frame is asked for, so the window sleeps until the user wakes it.
     // (The first frames after startup still lay themselves out.)
     let mut idle = frame(&ctx, &mut app, vec![]);
     for _ in 0..4 {
@@ -13864,41 +13859,30 @@ fn test_tor_01_gyehbsc_follow_system_tracks_windows_changes_without_polling() {
         repaint_delay(&output)
     );
 
-    windows_switches_to(&ctx, &mut app, eframe::Theme::Light);
-    assert!(
-        !visuals_are(&ctx, Mode::Light),
-        "eframe's reset left plain egui colours"
-    );
-    frame(&ctx, &mut app, vec![]);
-    assert!(
-        !drawn_dark(&ctx) && visuals_are(&ctx, Mode::Light),
-        "Windows went light: the app's light colours"
-    );
-    windows_switches_to(&ctx, &mut app, eframe::Theme::Dark);
-    frame(&ctx, &mut app, vec![]);
-    assert!(
-        drawn_dark(&ctx) && visuals_are(&ctx, Mode::Dark),
-        "Windows went dark again: the app's dark colours"
-    );
-
-    // A repeated report of the same theme still resets the visuals: ours come back.
-    windows_switches_to(&ctx, &mut app, eframe::Theme::Dark);
-    frame(&ctx, &mut app, vec![]);
-    assert!(visuals_are(&ctx, Mode::Dark));
-
-    // A theme chosen in Settings does not follow Windows, and survives eframe's reset.
-    app.general.saved.theme = ThemeChoice::Light;
-    windows_switches_to(&ctx, &mut app, eframe::Theme::Dark);
-    frame(&ctx, &mut app, vec![]);
-    assert!(
-        !drawn_dark(&ctx) && visuals_are(&ctx, Mode::Light),
-        "Light stays Light"
-    );
+    for theme in [
+        eframe::Theme::Light,
+        eframe::Theme::Dark,
+        eframe::Theme::Light,
+    ] {
+        windows_switches_to(&ctx, &mut app, theme);
+        frame(&ctx, &mut app, vec![]);
+        assert!(
+            drawn_dark(&ctx) && visuals_are(&ctx, Mode::Dark),
+            "Windows went {theme:?}: the app's dark colours"
+        );
+    }
+    // An old Light or Follow-system choice in the state file does not move it either.
+    for old in [ThemeChoice::Light, ThemeChoice::FollowSystem] {
+        app.general.saved.theme = old;
+        windows_switches_to(&ctx, &mut app, eframe::Theme::Light);
+        frame(&ctx, &mut app, vec![]);
+        assert!(drawn_dark(&ctx) && visuals_are(&ctx, Mode::Dark), "{old:?}");
+    }
     // With nothing reported (no event yet), what was seen before stands.
     app.note_system_theme(None);
     frame(&ctx, &mut app, vec![]);
-    assert!(visuals_are(&ctx, Mode::Light));
-    // eframe follows the Windows setting and reports it: the app applies its colours over it.
+    assert!(visuals_are(&ctx, Mode::Dark));
+    // eframe still reports the Windows setting: the app applies its colours over it.
     assert!(native_options().follow_system_theme);
 }
 
@@ -18929,37 +18913,25 @@ fn test_uix_02_workflow_bar_shows_each_step_state_in_words() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// UIX-28: the palette lists 50 commands, and the newer ones do their work: the theme commands
-/// change Settings > General and the settings file's values (and so the colours on the next
-/// frame), the toggles flip, the tab commands move along the workflow bar, and each command that
+/// UIX-28: the palette lists 50 commands, and the newer ones do their work: there is no command
+/// to leave the dark theme, the toggles flip, the tab commands move along the workflow bar, and each command that
 /// needs something says what is missing instead of doing nothing.
 #[test]
 fn test_uix_28_fifty_commands_and_the_new_ones_act() {
     use crate::command_palette::CommandId as C;
-    use crate::screens::general_settings::ThemeChoice;
     assert!(crate::command_palette::COMMANDS.len() >= 50);
     let (dir, file) = temp_state_file("uix28-fifty");
     let mut app = launch_with(&file);
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, vec![]);
 
-    // Themes.
-    app.general.saved.theme = ThemeChoice::Dark;
-    assert_eq!(
-        app.palette_unavailable(C::UseDarkTheme),
-        Some("ORION already uses the dark theme.")
+    // The theme is fixed to dark: no command changes it.
+    assert!(
+        crate::command_palette::COMMANDS
+            .iter()
+            .all(|c| !c.name.contains("Light") && !c.name.contains("System Theme")),
+        "no palette command leaves the dark theme"
     );
-    assert_eq!(app.palette_unavailable(C::UseLightTheme), None);
-    app.run_palette_command(C::UseLightTheme, &ctx);
-    assert_eq!(app.general.saved.theme, ThemeChoice::Light);
-    assert_eq!(app.settings.get("Theme"), ThemeChoice::Light.label());
-    frame(&ctx, &mut app, vec![]);
-    assert_eq!(app.mode, crate::theme::Mode::Light);
-    app.run_palette_command(C::UseDarkTheme, &ctx);
-    frame(&ctx, &mut app, vec![]);
-    assert_eq!(app.mode, crate::theme::Mode::Dark);
-    app.run_palette_command(C::FollowSystemTheme, &ctx);
-    assert_eq!(app.general.saved.theme, ThemeChoice::FollowSystem);
 
     // Toggles.
     let sound = app.general.saved.notification_sound;
