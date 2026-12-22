@@ -145,6 +145,8 @@ jobs:
           $project = "$([Environment]::GetFolderPath('MyDocuments'))\ORION uninstall test\pipe"
           & "$dir\orion.exe" pipe-case $project --diameter 0.05 --length 1 --flow-rate 0.001 --fluid water
           if ($LASTEXITCODE) { throw "orion pipe-case failed" }
+          # What the installed ORION wrote, so a missing case is visible in the log.
+          Get-ChildItem -Recurse "$([Environment]::GetFolderPath('MyDocuments'))\ORION uninstall test" | Select-Object -First 30 -ExpandProperty FullName
           New-Item -ItemType Directory -Force "$env:APPDATA\ORION" | Out-Null
           $before = (Get-ChildItem -Recurse -File $project).Count
           Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
