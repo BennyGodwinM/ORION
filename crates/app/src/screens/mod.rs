@@ -22,6 +22,7 @@ pub mod pipe_flow;
 pub mod plot_export;
 pub mod plot_series;
 pub mod post_processing;
+pub mod project_notes;
 pub mod project_tree;
 pub mod project_versions;
 pub mod raw_file_editor;
