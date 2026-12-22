@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="sf-fig" viewBox="0 0 760 420" width="760" height="420" role="img" aria-labelledby="t d">
+<title id="t">Refinement levels and distance shells</title>
+<desc id="d">Left: nested elliptical shells around a body, labelled level 5, 4 and 3 outward from a level 6 surface, on a level 0 background. Right: squares whose edge halves at each level from 500 millimetres at level 0 down to 31 millimetres at level 4.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="accf"/></marker>
+</defs>
+<rect x="20" y="40" width="360" height="250" class="thin"/>
+<text x="24" y="32" text-anchor="start" class="b">Distance shells around a surface</text>
+<ellipse cx="200" cy="165" rx="150" ry="100" class="tint"/>
+<ellipse cx="200" cy="165" rx="150" ry="100" class="acc dash"/>
+<ellipse cx="200" cy="165" rx="115" ry="78" class="tint"/>
+<ellipse cx="200" cy="165" rx="115" ry="78" class="acc dash"/>
+<ellipse cx="200" cy="165" rx="82" ry="56" class="tint"/>
+<ellipse cx="200" cy="165" rx="82" ry="56" class="acc dash"/>
+<ellipse cx="200" cy="165" rx="52" ry="28" class="body"/>
+<text x="200" y="169" text-anchor="middle" class="b">level 6</text>
+<text x="200" y="79" text-anchor="middle" class="s">level 3  (shell 3)</text>
+<text x="200" y="101" text-anchor="middle" class="s">level 4  (shell 2)</text>
+<text x="200" y="123" text-anchor="middle" class="s">level 5  (shell 1)</text>
+<text x="30" y="282" text-anchor="start" class="s">background: level 0, far from the body</text>
+<text x="450" y="32" text-anchor="start" class="b">Cell edge = base / 2^level  (base 500 mm)</text>
+<rect x="450" y="48" width="128.0" height="128.0" class="grey"/>
+<rect x="450" y="48" width="128.0" height="128.0" class="box"/>
+<text x="596" y="116.0" text-anchor="start">level 0:  500 mm</text>
+<rect x="450" y="190.0" width="64.0" height="64.0" class="tint"/>
+<rect x="450" y="190.0" width="64.0" height="64.0" class="box"/>
+<text x="596" y="226.0" text-anchor="start">level 1:  250 mm</text>
+<rect x="450" y="268.0" width="32.0" height="32.0" class="tint"/>
+<rect x="450" y="268.0" width="32.0" height="32.0" class="box"/>
+<text x="596" y="288.0" text-anchor="start">level 2:  125 mm</text>
+<rect x="450" y="314.0" width="16.0" height="16.0" class="tint"/>
+<rect x="450" y="314.0" width="16.0" height="16.0" class="box"/>
+<text x="596" y="326.0" text-anchor="start">level 3:  62.5 mm</text>
+<rect x="450" y="344.0" width="8.0" height="8.0" class="tint"/>
+<rect x="450" y="344.0" width="8.0" height="8.0" class="box"/>
+<text x="596" y="352.0" text-anchor="start">level 4:  31.25 mm</text>
+<text x="450" y="380.0" text-anchor="start" class="s">level 6:  7.8 mm  (the wing-box default)</text>
+<text x="450" y="398.0" text-anchor="start" class="s">One more level halves the edge and multiplies</text>
+<text x="450" y="412.0" text-anchor="start" class="s">the 3D cell count in that region by 8.</text>
+</svg>
