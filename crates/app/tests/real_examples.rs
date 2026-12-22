@@ -101,9 +101,10 @@ fn example_airfoil_polar() {
         ..WizardState::default()
     };
     state.schemes.turbulence_model = TurbulenceModel::KOmegaSst;
-    state
-        .schemes
-        .apply_preset(SchemePreset::Balanced, SolverFamily::SteadyIncompressibleRans);
+    state.schemes.apply_preset(
+        SchemePreset::Balanced,
+        SolverFamily::SteadyIncompressibleRans,
+    );
     let patches = [
         ("airfoil", "wall", Some(PatchRole::Wall)),
         ("farfield", "patch", Some(PatchRole::Freestream)),
@@ -141,14 +142,27 @@ fn example_airfoil_polar() {
         &["--headless", "sweep.toml", "--openfoam", "Ubuntu:v2406"],
         &dir,
     );
-    eprintln!("{}\n{}", String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
+    eprintln!(
+        "{}\n{}",
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    );
     assert!(run.status.success(), "the sweep ran");
     let polar_dir = dir.join("polar");
     let pol = orion(
-        &["export-polar", "--out", polar_dir.to_str().unwrap(), "sweep-variants"],
+        &[
+            "export-polar",
+            "--out",
+            polar_dir.to_str().unwrap(),
+            "sweep-variants",
+        ],
         &dir,
     );
-    eprintln!("{}\n{}", String::from_utf8_lossy(&pol.stdout), String::from_utf8_lossy(&pol.stderr));
+    eprintln!(
+        "{}\n{}",
+        String::from_utf8_lossy(&pol.stdout),
+        String::from_utf8_lossy(&pol.stderr)
+    );
     assert!(pol.status.success(), "the polar is exported");
     // The numbers the walkthrough quotes: lift slope near the thin-airfoil 0.11 per degree
     // (this mesh gives about 0.1), zero lift at zero angle, and a fitted drag polar.
@@ -167,6 +181,12 @@ fn example_airfoil_polar() {
     assert_eq!(rows.len(), 5, "five angles of attack");
     assert!(rows[0][3].abs() < 0.005, "CL at alpha 0 is {}", rows[0][3]);
     let slope = (rows[4][3] - rows[0][3]) / (rows[4][0] - rows[0][0]);
-    assert!((0.09..0.115).contains(&slope), "lift slope {slope} per degree");
-    assert!(polar_dir.join("aero_cfd.toml").is_file(), "AVIDES table written");
+    assert!(
+        (0.09..0.115).contains(&slope),
+        "lift slope {slope} per degree"
+    );
+    assert!(
+        polar_dir.join("aero_cfd.toml").is_file(),
+        "AVIDES table written"
+    );
 }

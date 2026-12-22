@@ -1,0 +1,74 @@
+# ORION case setup. Plain TOML, one setting per line: compare two setups with any text tool.
+orion_case_setup = 1
+
+[setup]
+solver_family = "SteadyIncompressibleRans"
+inlet_velocity_text = "30"
+turbulence_intensity_text = "0.5"
+turbulence_length_scale_text = "0.01"
+kinematic_viscosity_text = "1.5e-5"
+reference_length_text = "1"
+reference_area_text = "0.1"
+force_monitoring = true
+moment_centre_text = ["0.25", "0", "0"]
+freestream_density_text = "1.225"
+drag_direction_text = "(1, 0, 0)"
+lift_direction_text = "(0, 0, 1)"
+force_axes_typed = false
+reference_pressure_text = ""
+unit_system = "Si"
+reference_lengths_in_project_unit = true
+wall_treatment = "WallFunctions"
+
+[[setup.patch_roles]]
+patch_name = "airfoil"
+mesh_patch_type = "wall"
+role = "Wall"
+
+[[setup.patch_roles]]
+patch_name = "farfield"
+mesh_patch_type = "patch"
+role = "Freestream"
+
+[[setup.patch_roles]]
+patch_name = "front"
+mesh_patch_type = "empty"
+
+[[setup.patch_roles]]
+patch_name = "back"
+mesh_patch_type = "empty"
+
+[setup.schemes]
+turbulence_model = "KOmegaSst"
+div_scheme = "Gauss linearUpwind grad(U)"
+grad_scheme = "cellLimited Gauss linear 1"
+laplacian_scheme = "Gauss linear limited corrected 0.5"
+
+[setup.controls]
+angle_of_attack_text = "0"
+sideslip_text = "0"
+iterations_text = "1000"
+residual_p_text = "1e-4"
+residual_u_text = "1e-5"
+residual_turbulence_text = "1e-5"
+relaxation_p_text = "0.3"
+relaxation_u_text = "0.7"
+relaxation_turbulence_text = "0.7"
+simplec = false
+end_time_text = "1"
+time_step_text = "1e-4"
+max_courant_text = "1"
+write_interval_text = "0.01"
+adjust_time_step = true
+time_scheme = "Euler"
+
+[setup.raw_overrides]
+
+[setup.function_objects]
+probes = false
+probe_locations_text = ""
+residuals = false
+field_average = false
+surface_sampling = false
+field_min_max = false
+surface_averages = false
