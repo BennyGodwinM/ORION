@@ -475,13 +475,9 @@ fn cases() -> Vec<Case> {
             "Freestream temperature",
             |s| { s.freestream_temperature_text = "-20".into() }
         ),
-        case!(
-            "gravity of three zeros",
-            BUOYANT,
-            Gravity,
-            "Gravity",
-            |s| { s.gravity_text = "0 0 0".into() }
-        ),
+        case!("gravity of three zeros", BUOYANT, Gravity, "Gravity", |s| {
+            s.gravity_text = "0 0 0".into()
+        }),
         case!(
             "gravity with two components",
             BUOYANT,
