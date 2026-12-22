@@ -42,6 +42,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
+mod high_speed;
 mod live;
 pub use live::{LiveFieldView, LIVE_POLL_INTERVAL};
 mod animation;
@@ -1049,6 +1050,8 @@ pub struct PostProcessing {
     pub view_refreshes: usize,
     /// The viewport needs the (re)coloured mesh surface (`take_mesh_update`).
     mesh_dirty: bool,
+    /// ADV-04/06: the wall heat painting and the shock surface.
+    pub high_speed: high_speed::HighSpeed,
     /// MON-20: low-quality view: the surface and cut plane use at most a quarter of the cells,
     /// and the iso-surface, volume and streamline views are off.
     pub low_quality: bool,
@@ -1179,6 +1182,7 @@ impl Default for PostProcessing {
             view: ViewCache::default(),
             view_refreshes: 0,
             mesh_dirty: false,
+            high_speed: high_speed::HighSpeed::default(),
             low_quality: false,
             viewport_rect: None,
             report_status: None,
@@ -1405,6 +1409,7 @@ impl PostProcessing {
         self.cut_plane = None;
         self.plane_inputs = PlaneInputs::default();
         self.slice_mesh = None;
+        self.high_speed.reset();
         self.iso_key = None;
         self.volume.grid_key = None;
         self.streamline_key = None;
@@ -1440,6 +1445,7 @@ impl PostProcessing {
     }
 
     pub(crate) fn refresh_view(&mut self) {
+        self.recompute_high_speed();
         self.recompute_iso();
         self.recompute_volume();
         self.recompute_streamlines();
@@ -2189,11 +2195,23 @@ impl PostProcessing {
             &self.streamlines,
             Some(Ok(set)) if set.lines.iter().any(|l| l.points.len() >= 2)
         );
-        for face in mesh
+        // ADV-04: painting the walls leaves out the empty and wedge patches of a 2D or axisymmetric
+        // case: they are not surfaces, and seen from the side they would hide the wall.
+        let flat_faces = self
+            .high_speed
+            .painted()
+            .map(|_| high_speed::flat_face_flags(mesh));
+        for (face_index, face) in mesh
             .boundary_faces
             .iter()
+            .enumerate()
             .filter(|_| iso.is_none() && !streamlines_shown && !self.volume_shown())
-            .filter(|face| self.view_keeps_cell(face.owner_cell))
+            .filter(|(i, _)| {
+                !flat_faces
+                    .as_ref()
+                    .is_some_and(|f| f.get(*i).copied().unwrap_or(false))
+            })
+            .filter(|(_, face)| self.view_keeps_cell(face.owner_cell))
         {
             if let Some(plane) = clip {
                 let n = face.vertices.len().max(1) as f64;
@@ -2208,13 +2226,18 @@ impl PostProcessing {
                     continue;
                 }
             }
-            let value = *values.get(face.owner_cell)?;
-            let t = if span > 0.0 {
-                ((value - min) / span) as f32
-            } else {
-                0.5
+            let color = match self.wall_face_colour(face_index) {
+                Some(c) => c,
+                None => {
+                    let value = *values.get(face.owner_cell)?;
+                    let t = if span > 0.0 {
+                        ((value - min) / span) as f32
+                    } else {
+                        0.5
+                    };
+                    self.colour_map.sample(t)
+                }
             };
-            let color = self.colour_map.sample(t);
             for k in 1..face.vertices.len().saturating_sub(1) {
                 triangles.push([
                     face.vertices[0] as u32,
@@ -2270,6 +2293,22 @@ impl PostProcessing {
                 );
                 triangles.push([base, base + 1, base + 2]);
                 colors.push(self.colour_map.sample(t));
+            }
+        }
+        // ADV-06: the shock surface, each triangle coloured by the pressure ratio across it.
+        if let Some(shock) = self.high_speed.shock_triangles() {
+            let hi = shock.max_pressure_ratio.max(1.0 + 1e-9);
+            for triangle in &shock.triangles {
+                let t = ((triangle.pressure_ratio - 1.0) / (hi - 1.0)).clamp(0.0, 1.0) as f32;
+                let base = vertices.len() as u32;
+                vertices.extend(
+                    triangle
+                        .points
+                        .iter()
+                        .map(|p| [p[0] as f32, p[1] as f32, p[2] as f32]),
+                );
+                triangles.push([base, base + 1, base + 2]);
+                colors.push(high_speed::shock_colour(t));
             }
         }
         // PST-03: each streamline as a thin three-sided tube coloured by speed.
@@ -2342,6 +2381,9 @@ impl PostProcessing {
 
     /// The viewport legend: which field colours the surface, over which range.
     pub fn color_legend(&self) -> Option<String> {
+        if let Some((legend, _)) = self.wall_heat_legend() {
+            return Some(legend);
+        }
         let (min, max) = self.colour_range()?;
         let mode = match self.range_mode {
             ColourRangeMode::Automatic => " (automatic: all times shown)",
@@ -2362,6 +2404,9 @@ impl PostProcessing {
 
     /// MON-18: the colour bar for the colour field: its name and unit, and the range's ends.
     pub fn colour_bar(&self) -> Option<ColourBar> {
+        if let Some((_, bar)) = self.wall_heat_legend() {
+            return Some(bar);
+        }
         let (min, max) = self.colour_range()?;
         // The bar's title is short: a field with no `dimensions` entry says "units unknown"
         // here and gives the whole reason (`unit_of`) in the field list and the summary.
@@ -4201,6 +4246,9 @@ impl PostProcessing {
             if let Some(line) = &self.view.iso_line {
                 ui.label(line);
             }
+        });
+        view.section(ui, PANEL, high_speed::WALL_HEAT_TITLE, |ui| {
+            self.render_high_speed(ui);
         });
         view.section(ui, PANEL, "Volume rendering", |ui| {
             self.render_volume_inputs(ui);

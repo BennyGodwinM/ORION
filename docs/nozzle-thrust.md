@@ -24,7 +24,22 @@ at the throat) cut the mass flow 3.7 percent and the thrust 4.2 percent; roundin
 cosine convergent wall tangent to the axis at the throat and a parabolic blend into the 8 degree
 divergent wall over half the convergent length) brought them to under 1.1 percent.
 
+## The plume
+
+`orion nozzle-case CASE --plume-length 8` (exit half-heights; `--plume-height` sets the ambient
+region, default 4) adds two blocks after the exit: the jet itself and the ambient air above it, out
+to non-reflecting boundaries at the ambient pressure and temperature (`top`, `end`); the exit is no
+longer an outlet, so the jet finds its own exit pressure. The nozzle's outer wall at the exit is a
+slip wall. The thrust and mass flow checks above read the cells at the exit plane and work the same
+with a plume. The 2D plume is an inviscid, planar jet (no entrainment from the viewport's side).
+Open the solved case in Post-Processing: colour by `U` to see the jet, "Show shock surface" to
+outline the barrel shocks and the Mach disk of an underexpanded jet (see wedge-shock.md for the
+method). Seen on real v2406 (plume 8 exit heights long): at the design ratio (10.65) the jet is shock free
+and the shock line says so; at 20 (underexpanded) the jet is still expanding at 8 heights and has
+no shock yet (the line says so; an expansion is not reported); at 4 (overexpanded) the lip shock
+runs from the exit lip down to the axis, ends in a strong (magenta) Mach-disk-like stem on the axis,
+and weaker shocks follow (3096 triangles, pressure ratio 2.25 on average, 6.3 at most).
+
 ## Not done
 
-The plume (free expansion beyond the exit with the ambient pressure as the far field), an
-axisymmetric nozzle, and a GUI template; the case is CLI only.
+An axisymmetric nozzle and a GUI template; the case is CLI only.

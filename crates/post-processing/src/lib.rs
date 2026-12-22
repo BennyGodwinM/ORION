@@ -23,6 +23,7 @@ pub mod reconstruct_marker;
 pub mod report;
 pub mod rotor_performance;
 pub mod run_compare;
+pub mod shock_surface;
 pub mod slice;
 pub mod spectrum;
 pub mod streamlines;
@@ -33,6 +34,7 @@ pub mod symmetry_check;
 pub mod vector_glyphs;
 pub mod volume_render;
 pub mod vtk_export;
+pub mod wall_heat;
 pub mod wall_treatment;
 pub mod y_plus;
 
