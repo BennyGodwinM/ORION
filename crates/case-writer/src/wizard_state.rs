@@ -156,6 +156,35 @@ impl SolverFamily {
         }
     }
 
+    /// PHY-13: the Physics answers that call for this family (what `for_physics` maps back to
+    /// it), so a family change leaves the answers and the family in agreement.
+    pub fn physics_answers(self) -> crate::physics::PhysicsChoice {
+        use crate::physics::{
+            PhysicsChoice, PhysicsType as P, TimeTreatment as T, TurbulenceApproach as Tu,
+        };
+        let (physics, time, turbulence) = match self {
+            SolverFamily::SteadyIncompressibleRans => (P::Incompressible, T::Steady, Tu::Rans),
+            SolverFamily::TransientIncompressibleRans => {
+                (P::Incompressible, T::Transient, Tu::Rans)
+            }
+            SolverFamily::SteadyCompressibleRans => (P::Compressible, T::Steady, Tu::Rans),
+            SolverFamily::TransientCompressibleRans => (P::Compressible, T::Transient, Tu::Rans),
+            SolverFamily::TransientIncompressibleLaminar => {
+                (P::Incompressible, T::Transient, Tu::Laminar)
+            }
+            SolverFamily::TransientDensityBasedLaminar => {
+                (P::Hypersonic, T::Transient, Tu::Laminar)
+            }
+            SolverFamily::TransientBuoyantRans => (P::HeatTransfer, T::Transient, Tu::Rans),
+            SolverFamily::TransientVofLaminar => (P::Multiphase, T::Transient, Tu::Laminar),
+        };
+        PhysicsChoice {
+            physics,
+            time,
+            turbulence,
+        }
+    }
+
     /// The OpenFOAM v2406 application (`controlDict` `application`).
     pub fn v2406_application(self) -> &'static str {
         match self {
@@ -679,6 +708,24 @@ pub enum FieldId {
     /// A buoyant family's gravity vector (m/s^2) and optional wall temperature (K).
     Gravity,
     WallTemperature,
+}
+
+/// PHY-13: what a solver-family change would do to the case (see
+/// `WizardState::family_change_preview`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct FamilyChange {
+    pub from: SolverFamily,
+    pub to: SolverFamily,
+    /// Settings the new family does not have, by their change-history name.
+    pub removed: Vec<String>,
+    /// Settings the new family adds, with the value they start at.
+    pub added: Vec<(String, String)>,
+    /// Settings both have whose value differs: name, old, new.
+    pub changed: Vec<(String, String, String)>,
+    /// `true` when the case files could be worked out for both families (the case validates).
+    pub files_known: bool,
+    pub files_removed: Vec<String>,
+    pub files_added: Vec<String>,
 }
 
 /// What a `FieldError` is about.
@@ -2645,6 +2692,119 @@ impl TurbulenceModel {
 }
 
 impl WizardState {
+    /// PHY-13: what changing the solver family to `to` does to this case, worked out on a
+    /// copy (this state is not touched): the settings the new family does not have (removed),
+    /// the ones it adds, the ones both have whose value differs, and the case files written for
+    /// the old and the new family. Everything the user typed that both families keep stays.
+    pub fn family_change_preview(
+        &self,
+        to: SolverFamily,
+        chord_m: Option<f64>,
+        unit: Option<LengthUnit>,
+    ) -> FamilyChange {
+        let mut after = self.clone();
+        after.apply_family_change(to, chord_m);
+        let before_values = self.applicable_history_values();
+        let after_values = after.applicable_history_values();
+        let find = |list: &[(String, String)], name: &str| {
+            list.iter().find(|(n, _)| n == name).map(|(_, v)| v.clone())
+        };
+        let mut change = FamilyChange {
+            from: self.family(),
+            to,
+            removed: Vec::new(),
+            added: Vec::new(),
+            changed: Vec::new(),
+            files_known: false,
+            files_removed: Vec::new(),
+            files_added: Vec::new(),
+        };
+        for (name, old) in &before_values {
+            match find(&after_values, name) {
+                None => change.removed.push(name.clone()),
+                Some(new) if new != *old => change.changed.push((name.clone(), old.clone(), new)),
+                Some(_) => {}
+            }
+        }
+        for (name, new) in &after_values {
+            if find(&before_values, name).is_none() {
+                change.added.push((name.clone(), new.clone()));
+            }
+        }
+        let before_files = crate::dict_writer::case_file_names(self, unit);
+        let after_files = crate::dict_writer::case_file_names(&after, unit);
+        if let (Some(before), Some(after)) = (before_files, after_files) {
+            change.files_removed = before
+                .iter()
+                .filter(|f| !after.contains(f))
+                .cloned()
+                .collect();
+            change.files_added = after
+                .iter()
+                .filter(|f| !before.contains(f))
+                .cloned()
+                .collect();
+            change.files_known = true;
+        }
+        change
+    }
+
+    /// PHY-13: changes the solver family (and the Physics answers with it), giving the settings
+    /// the new family adds their declared defaults. Settings both families share are kept.
+    pub fn apply_family_change(&mut self, to: SolverFamily, _chord_m: Option<f64>) {
+        self.solver_family = Some(to);
+        self.physics = Some(to.physics_answers());
+        // Only what the new family adds is filled in; the viscosity, length scale and every
+        // other value the user typed stay as they are.
+        let family = self.family();
+        if family.uses_gravity() && self.gravity_text.trim().is_empty() {
+            self.gravity_text = DEFAULT_GRAVITY_TEXT.to_string();
+        }
+        if family.is_compressible() {
+            if self.freestream_temperature_text.trim().is_empty() {
+                self.freestream_temperature_text = ISA_SEA_LEVEL_TEMPERATURE_TEXT.to_string();
+            }
+            if self.freestream_pressure_text.trim().is_empty() {
+                self.freestream_pressure_text =
+                    significant_text(self.unit_system.from_si(Quantity::Pressure, 101_325.0));
+            }
+        }
+    }
+
+    /// PHY-13: `history_field_values` limited to the settings the current family shows: a laminar
+    /// family has no turbulence inputs, a transient one no iteration count, residual targets,
+    /// relaxation factors or SIMPLEC, a steady one no time controls, a free-surface one no
+    /// viscosity (it uses water and air as they are).
+    pub fn applicable_history_values(&self) -> Vec<(String, String)> {
+        let family = self.family();
+        let turbulence = [
+            "Turbulence intensity (%)",
+            "Turbulence length scale (m)",
+            "Residual target turbulence",
+            "Relaxation factor turbulence",
+            TURBULENCE_MODEL_FIELD,
+            WALL_TREATMENT_FIELD,
+        ];
+        let steady_only = [
+            "Number of iterations",
+            "Residual target p",
+            "Residual target U",
+            "Residual target turbulence",
+            "Relaxation factor p",
+            "Relaxation factor U",
+            "Relaxation factor turbulence",
+            SIMPLEC_FIELD,
+        ];
+        self.history_field_values()
+            .into_iter()
+            .filter(|(name, _)| {
+                !(family.is_laminar() && turbulence.contains(&name.as_str()))
+                    && !(family.is_transient() && steady_only.contains(&name.as_str()))
+                    && !(family.is_vof() && name == "Kinematic viscosity (m^2/s)")
+            })
+            .collect()
+    }
+
     /// Every user-editable field as (change-history field name, value), in on-screen order:
     /// each non-constraint patch's role, the inflow/fluid values (raw text as typed), the
     /// turbulence model, and the three schemes.
@@ -3750,5 +3910,65 @@ mod tests {
         assert_eq!(s.preset(family), Some(SchemePreset::Balanced));
         s.div_scheme = "Gauss vanLeer".into();
         assert_eq!(s.preset(family), None);
+    }
+
+    /// PHY-13: the preview of a family change lists exactly the settings that go away and the
+    /// ones that come, leaves the case untouched (so cancelling changes nothing), and applying
+    /// it changes the family, the Physics answers and the added defaults only.
+    #[test]
+    fn test_phy_13_family_change_lists_removed_and_added_settings_and_cancel_changes_nothing() {
+        let mut state = filled();
+        state.solver_family = Some(SolverFamily::SteadyIncompressibleRans);
+        state.physics = Some(SolverFamily::SteadyIncompressibleRans.physics_answers());
+        let before = state.clone();
+
+        // RANS to laminar: the turbulence inputs go, nothing is added.
+        let to_laminar =
+            state.family_change_preview(SolverFamily::TransientIncompressibleLaminar, None, None);
+        assert_eq!(state, before, "a preview never changes the case");
+        for gone in [
+            "Turbulence intensity (%)",
+            "Turbulence length scale (m)",
+            "Number of iterations",
+        ] {
+            assert!(
+                to_laminar.removed.iter().any(|n| n == gone),
+                "{gone}: {to_laminar:?}"
+            );
+        }
+        for new in ["End time (s)", "Time step (s)"] {
+            assert!(
+                to_laminar.added.iter().any(|(n, _)| n == new),
+                "{new}: {to_laminar:?}"
+            );
+        }
+
+        // Steady to compressible: the gas inputs come with their declared defaults.
+        let to_gas = state.family_change_preview(SolverFamily::SteadyCompressibleRans, None, None);
+        assert!(to_gas
+            .added
+            .iter()
+            .any(|(n, v)| n == "Freestream temperature (K)" && v == "288.15"));
+        assert!(to_gas.removed.is_empty(), "{to_gas:?}");
+
+        // Applying is the preview's after-state; the shared values stay.
+        let mut applied = state.clone();
+        applied.apply_family_change(SolverFamily::SteadyCompressibleRans, None);
+        assert_eq!(applied.family(), SolverFamily::SteadyCompressibleRans);
+        assert_eq!(
+            applied.physics,
+            Some(SolverFamily::SteadyCompressibleRans.physics_answers())
+        );
+        assert_eq!(applied.inlet_velocity_text, "20");
+        let listed: Vec<&str> = to_gas.added.iter().map(|(n, _)| n.as_str()).collect();
+        let now: Vec<(String, String)> = applied.applicable_history_values();
+        let was: Vec<(String, String)> = state.applicable_history_values();
+        for (name, _) in &now {
+            assert_eq!(
+                !was.iter().any(|(n, _)| n == name),
+                listed.contains(&name.as_str()),
+                "{name}"
+            );
+        }
     }
 }

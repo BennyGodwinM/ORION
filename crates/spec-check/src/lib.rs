@@ -9,6 +9,7 @@
 pub mod dependency_scan;
 pub mod hazard_log;
 pub mod install_size;
+pub mod p0_coverage;
 pub mod qualification_kit;
 
 /// The priorities the specification defines.

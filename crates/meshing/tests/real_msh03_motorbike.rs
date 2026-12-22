@@ -143,6 +143,7 @@ fn real_msh_03_motorbike_cell_count_and_check_mesh() {
     let domain = DomainBox {
         upstream_chords: 2.2781,
         downstream_chords: 6.5076,
+        ..Default::default()
     };
     let case = root.join("motorbike");
     let _ = std::fs::remove_dir_all(&case);
