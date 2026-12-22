@@ -465,7 +465,11 @@ pub struct PreviewTransform {
 
 impl PreviewTransform {
     pub fn fit(mesh: &TriangleMesh, rect: egui::Rect) -> Self {
-        let bbox = mesh.bounding_box();
+        Self::fit_bbox(mesh.bounding_box(), rect)
+    }
+
+    /// Like `fit`, from a bounding box already measured.
+    pub fn fit_bbox(bbox: geometry::mesh::BoundingBox, rect: egui::Rect) -> Self {
         let du = bbox.extent(0).max(f32::EPSILON);
         let dv = bbox.extent(1).max(f32::EPSILON);
         let scale = (rect.width() / du).min(rect.height() / dv);
@@ -677,12 +681,33 @@ pub struct GeometryWorkspace {
     pub measure_points: [Option<[f64; 3]>; 3],
     /// GEO-11: the model's measurements, with the mesh revision they were made for.
     pub measure_cache: Option<(u64, Option<geometry::measure::Measurements>)>,
+    /// GEO-16: measurements being worked out on a background thread, for this mesh revision.
+    pub measure_pending: Option<(u64, mpsc::Receiver<Option<geometry::measure::Measurements>>)>,
     /// UIX-36: the input whose "Pick" button is armed.
     pub pick_armed: Option<crate::picking::PickTarget>,
     /// What the view's pick scene was built from: (mesh revision, patch fingerprint).
     pub pick_scene_key: Option<(u64, usize)>,
+    /// GEO-16: a pick scene being built on a background thread (a large model's takes seconds),
+    /// with the key it will be for.
+    pub pending_pick_scene: Option<((u64, usize), mpsc::Receiver<PreparedView>)>,
+    /// GEO-16: the mesh's bounding box and the mesh revision it was measured at.
+    pub bounding_box_cache: std::cell::Cell<Option<(u64, geometry::mesh::BoundingBox)>>,
     /// The note under the view after a pick filled an input.
     pub pick_note: Option<String>,
+}
+
+/// GEO-11 / GEO-16: where the model's measurements stand.
+enum Measured {
+    Ready(geometry::measure::Measurements),
+    /// A large model's measurements are being worked out on a background thread.
+    Working,
+    NoModel,
+}
+
+/// GEO-16: what a background thread builds for a large model's 3D view.
+pub struct PreparedView {
+    vertices: Vec<crate::viewport::Vertex>,
+    scene: crate::picking::PickScene,
 }
 
 impl Default for GeometryWorkspace {
@@ -763,8 +788,11 @@ impl Default for GeometryWorkspace {
             render_state: None,
             measure_points: [None; 3],
             measure_cache: None,
+            measure_pending: None,
             pick_armed: None,
             pick_scene_key: None,
+            pending_pick_scene: None,
+            bounding_box_cache: std::cell::Cell::new(None),
             pick_note: None,
         }
     }
@@ -1595,12 +1623,26 @@ impl GeometryWorkspace {
         self.selected_faces.clear();
     }
 
+    /// GEO-16: the imported mesh's bounding box, measured once per mesh revision — a pass over
+    /// every vertex is milliseconds on a large model and the screen asks every frame.
+    pub fn mesh_bounding_box(&self) -> Option<geometry::mesh::BoundingBox> {
+        let mesh = self.imported_mesh.as_ref()?;
+        if let Some((revision, bbox)) = self.bounding_box_cache.get() {
+            if revision == self.mesh_revision {
+                return Some(bbox);
+            }
+        }
+        let bbox = mesh.bounding_box();
+        self.bounding_box_cache
+            .set(Some((self.mesh_revision, bbox)));
+        Some(bbox)
+    }
+
     /// TOR-01-Mni3Uff: the domain box's chord multiples applied to the imported mesh's
     /// bounding-box X-extent, in the geometry's own length units. `None` before any geometry
     /// is imported.
     pub fn domain_dimensions(&self) -> Option<(f64, f64)> {
-        let mesh = self.imported_mesh.as_ref()?;
-        let chord = mesh.bounding_box().extent(0) as f64;
+        let chord = self.mesh_bounding_box()?.extent(0) as f64;
         Some(self.domain.dimensions(chord))
     }
 
@@ -1609,8 +1651,7 @@ impl GeometryWorkspace {
     /// the extent is not a positive finite length.
     pub fn chord_meters(&self) -> Option<f64> {
         let units = self.length_units()?;
-        let mesh = self.imported_mesh.as_ref()?;
-        let chord = units.to_meters(mesh.bounding_box().extent(0) as f64);
+        let chord = units.to_meters(self.mesh_bounding_box()?.extent(0) as f64);
         (chord.is_finite() && chord > 0.0).then_some(chord)
     }
 
@@ -1773,9 +1814,8 @@ impl GeometryWorkspace {
 
     fn render_refinement_boxes(&mut self, ui: &mut egui::Ui) {
         let speed = self
-            .imported_mesh
-            .as_ref()
-            .map(|m| (m.bounding_box().extent(0) as f64 * 0.01).max(1e-6))
+            .mesh_bounding_box()
+            .map(|b| (b.extent(0) as f64 * 0.01).max(1e-6))
             .unwrap_or(0.01);
         let error = ui.visuals().error_fg_color;
         let warn = ui.visuals().warn_fg_color;
@@ -2621,20 +2661,60 @@ impl GeometryWorkspace {
     }
 
     /// GEO-11: the model's measurements, recomputed only when the mesh changes.
-    fn measurements(&mut self) -> Option<geometry::measure::Measurements> {
-        let mesh = self.imported_mesh.as_ref()?;
+    fn measurements(&mut self, ctx: &egui::Context) -> Measured {
+        let Some(mesh) = self.imported_mesh.as_ref() else {
+            return Measured::NoModel;
+        };
+        if let Some((revision, rx)) = &self.measure_pending {
+            if *revision == self.mesh_revision {
+                match rx.try_recv() {
+                    Ok(measured) => {
+                        self.measure_cache = Some((self.mesh_revision, measured));
+                        self.measure_pending = None;
+                    }
+                    Err(mpsc::TryRecvError::Empty) => {
+                        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                        return Measured::Working;
+                    }
+                    Err(mpsc::TryRecvError::Disconnected) => self.measure_pending = None,
+                }
+            } else {
+                self.measure_pending = None;
+            }
+        }
         if self.measure_cache.map(|(rev, _)| rev) != Some(self.mesh_revision) {
+            // GEO-16: a large model is measured on a background thread.
+            if mesh.triangles.len() > Self::BACKGROUND_PICK_SCENE_TRIANGLES {
+                let (tx, rx) = mpsc::channel();
+                let owned = mesh.clone();
+                std::thread::spawn(move || {
+                    let _ = tx.send(geometry::measure::measure(&owned));
+                });
+                self.measure_pending = Some((self.mesh_revision, rx));
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                return Measured::Working;
+            }
             self.measure_cache = Some((self.mesh_revision, geometry::measure::measure(mesh)));
         }
-        self.measure_cache.and_then(|(_, m)| m)
+        match self.measure_cache.and_then(|(_, m)| m) {
+            Some(m) => Measured::Ready(m),
+            None => Measured::NoModel,
+        }
     }
 
     /// GEO-11: the Measure section — the model's bounding box, surface area and enclosed
     /// volume, and the distance and angle between points picked in the 3D view.
     pub fn render_measure_panel(&mut self, ui: &mut egui::Ui) {
-        let Some(m) = self.measurements() else {
-            ui.label("No model to measure. Import a geometry file to see its size.");
-            return;
+        let m = match self.measurements(ui.ctx()) {
+            Measured::Ready(m) => m,
+            Measured::Working => {
+                ui.label("Measuring the model…");
+                return;
+            }
+            Measured::NoModel => {
+                ui.label("No model to measure. Import a geometry file to see its size.");
+                return;
+            }
         };
         let unit = self.length_units().map_or("model units", units_symbol);
         let size = m.bbox_size();
@@ -2727,11 +2807,17 @@ impl GeometryWorkspace {
         }
     }
 
-    /// UIX-36: the view's pick scene, rebuilt when the mesh or the patches change.
-    fn sync_pick_scene(&mut self) {
+    /// A model with more triangles than this gets its pick scene built off the UI thread.
+    const BACKGROUND_PICK_SCENE_TRIANGLES: usize = 200_000;
+
+    /// UIX-36: the view's pick scene, rebuilt when the mesh or the patches change. GEO-16: for a
+    /// large model the build (edge connectivity over every triangle) runs on a background thread
+    /// so frames keep their pace; until it lands the view shows the model without picking.
+    fn sync_pick_scene(&mut self, ctx: &egui::Context) {
         let Some(mesh) = &self.imported_mesh else {
             self.view.set_pick_scene(None);
             self.pick_scene_key = None;
+            self.pending_pick_scene = None;
             return;
         };
         let fingerprint = self
@@ -2742,6 +2828,28 @@ impl GeometryWorkspace {
             .sum::<usize>()
             + self.patches.patches.len() * 104_729;
         let key = (self.mesh_revision, fingerprint);
+        if let Some((pending_key, rx)) = &self.pending_pick_scene {
+            match rx.try_recv() {
+                Ok(prepared) if *pending_key == key => {
+                    self.view.set_prepared_surface(prepared.vertices, mesh);
+                    self.view.set_pick_scene(Some(Arc::new(prepared.scene)));
+                    self.view.clear_selection();
+                    self.pick_scene_key = Some(key);
+                    self.pending_pick_scene = None;
+                    return;
+                }
+                // Built for a mesh or patches that have since changed: discard and rebuild.
+                Ok(_) | Err(mpsc::TryRecvError::Disconnected) => self.pending_pick_scene = None,
+                Err(mpsc::TryRecvError::Empty) => {
+                    if *pending_key == key {
+                        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                        return;
+                    }
+                    // Stale build still running: let it finish unused and start the right one.
+                    self.pending_pick_scene = None;
+                }
+            }
+        }
         if self.pick_scene_key == Some(key) {
             return;
         }
@@ -2751,8 +2859,22 @@ impl GeometryWorkspace {
             .iter()
             .map(|p| (p.name.clone(), p.face_indices.clone()))
             .collect();
-        let scene = crate::picking::PickScene::new(mesh.clone(), &named, None);
+        if mesh.triangles.len() > Self::BACKGROUND_PICK_SCENE_TRIANGLES {
+            let (tx, rx) = mpsc::channel();
+            let owned = mesh.clone();
+            std::thread::spawn(move || {
+                let vertices = crate::viewport::build_surface_vertices(&owned);
+                let scene = crate::picking::PickScene::new(owned, &named, None);
+                let _ = tx.send(PreparedView { vertices, scene });
+            });
+            self.view.set_prepared_surface(Vec::new(), mesh);
+            self.view.set_pick_scene(None);
+            self.pending_pick_scene = Some((key, rx));
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            return;
+        }
         self.view.set_mesh(mesh);
+        let scene = crate::picking::PickScene::new(mesh.clone(), &named, None);
         self.view.set_pick_scene(Some(Arc::new(scene)));
         self.view.clear_selection();
         self.pick_scene_key = Some(key);
@@ -2762,7 +2884,10 @@ impl GeometryWorkspace {
     /// armed input; with none armed, a face, part or box pick selects those faces for naming
     /// as a patch.
     pub fn render_3d_view(&mut self, ui: &mut egui::Ui) {
-        self.sync_pick_scene();
+        self.sync_pick_scene(ui.ctx());
+        if self.pending_pick_scene.is_some() {
+            ui.label("Preparing the model for picking…");
+        }
         ui.label("3D view");
         self.view.pick_toolbar(ui, &crate::picking::PickMode::ALL);
         if let Some(target) = self.pick_armed {
@@ -2920,7 +3045,10 @@ impl GeometryWorkspace {
         };
         let size = egui::vec2(ui.available_width().clamp(200.0, 480.0), 220.0);
         let (response, painter) = ui.allocate_painter(size, egui::Sense::click_and_drag());
-        let transform = PreviewTransform::fit(mesh, response.rect.shrink(8.0));
+        let Some(bbox) = self.mesh_bounding_box() else {
+            return;
+        };
+        let transform = PreviewTransform::fit_bbox(bbox, response.rect.shrink(8.0));
         let stroke =
             egui::Stroke::new(1.0_f32, ui.visuals().widgets.noninteractive.fg_stroke.color);
         let selected_color = ui.visuals().selection.bg_fill;
@@ -3925,7 +4053,8 @@ endsolid cube
         assert!(
             screen
                 .geometry_tree_lines()
-                .contains(&"Refinement box 1".to_string()),
+                .iter()
+                .any(|i: &String| i == "Refinement box 1"),
             "the refinement region appears in the geometry tree"
         );
         assert_eq!(screen.refinement_box_labels(), vec!["Refinement box 1"]);

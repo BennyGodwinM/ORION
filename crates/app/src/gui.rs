@@ -703,6 +703,13 @@ struct HistoryJob {
     request: crate::history_requests::HistoryRequest,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// UIX-27 audit: every shortcut-bound command `run_bound_command` was asked to run.
+    static FIRED_BOUND: std::cell::RefCell<Vec<crate::keymap::Bound>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
 struct OrionApp {
     mode: Mode,
     /// Issue #73: the colours last applied to the window (`None` until the first frame).
@@ -1833,6 +1840,10 @@ impl OrionApp {
                 crate::window_min_size::grow_to_min_client(hwnd, MIN_WINDOW_SIZE);
                 // Issue #66: taskbar Close / Alt+F4 / any WM_CLOSE works while minimized.
                 crate::window_close::restore_minimized_on_close(hwnd);
+                // REL-06: Windows ending the session writes a recovery copy first.
+                let session_ctx = ctx.clone();
+                crate::session_end::set_wake(Box::new(move || session_ctx.request_repaint()));
+                crate::session_end::watch(hwnd);
                 let router = self.menu_router(ctx, Box::new(move || post_close_message(hwnd)));
                 muda::MenuEvent::set_event_handler(Some(move |event| router.route(event)));
                 self.wake_on_write_failure(ctx);
@@ -3611,6 +3622,37 @@ impl OrionApp {
         self.recovery_generation = self.recovery_generation.next();
     }
 
+    /// REL-06: Windows is ending the session (shutdown, restart, sign-out). Writes a recovery
+    /// copy of the open project's unsaved changes at once — ignoring the autosave interval —
+    /// finishes every pending write, and lets Windows go on. Nothing is asked and the project
+    /// file is not written: the lock file stays, so the next launch finds the unclean end and
+    /// offers the recovery copy, exactly as after a forced stop.
+    fn save_for_session_end(&mut self) {
+        tracing::info!("Windows is ending the session: writing a recovery copy first");
+        self.flush_state_history();
+        if self.autosave_active() {
+            if let (Some(dir), Some(name)) = (
+                self.open_project_dir.clone(),
+                self.open_project_name.clone(),
+            ) {
+                let state = self.current_project_state();
+                self.writer
+                    .write_recovery_segment(&dir, &name, state, self.recovery_generation);
+                self.recovery_generation = self.recovery_generation.next();
+                self.autosaved_fingerprint = Some(self.last_fingerprint);
+                self.last_autosave = Instant::now();
+            }
+        }
+        self.writer.flush();
+        self.save_state_if_changed();
+        if let Some(saver) = &mut self.state_saver {
+            saver.flush();
+        }
+        if let Some(hwnd) = self.hwnd {
+            crate::session_end::finished(hwnd);
+        }
+    }
+
     /// The one condition both autosaving and scheduling the next autosave use: a project is open
     /// and no Recover Project? decision is pending. Were the two to differ, a frame could be
     /// scheduled for an autosave that never runs — and, overdue forever, repaint nonstop.
@@ -3759,6 +3801,9 @@ impl OrionApp {
         ctx: &egui::Context,
         wgpu_render_state: Option<&egui_wgpu::RenderState>,
     ) {
+        if crate::session_end::take() {
+            self.save_for_session_end();
+        }
         // UIX-33: the collapsible groups read and record their state in the app's store.
         crate::widgets::group::provide(ctx, &self.group_states);
         // TOR-01-vMMxqON: restore the saved window placement, then track the live one.
@@ -4263,6 +4308,24 @@ impl OrionApp {
                                 );
                             });
                     });
+                    // UIX-29: the fonts and pictures the build carries, with their licences.
+                    let assets = bundled_assets();
+                    egui::CollapsingHeader::new(format!(
+                        "{ABOUT_ASSETS_HEADING} ({})",
+                        assets.len()
+                    ))
+                    .id_source("about_assets")
+                    .show_remembered(ui, "about/assets", |ui| {
+                        egui::Grid::new("about_assets_grid")
+                            .striped(true)
+                            .show(ui, |ui| {
+                                for (asset, source, licence) in &assets {
+                                    ui.label(*asset).on_hover_text(format!("From {source}"));
+                                    ui.label(*licence);
+                                    ui.end_row();
+                                }
+                            });
+                    });
                     let close = ui
                         .button("Close")
                         .on_hover_text("Close the About window (Escape)");
@@ -4475,6 +4538,25 @@ const ABOUT_LIBRARIES_HEADING: &str = "Open-source libraries and their licences"
 /// INT-19: the libraries the shipped build uses (name, version, SPDX licence), generated from
 /// the dependency graph and checked by `spec-check`'s `third_party_licences` test.
 const THIRD_PARTY_LICENCES: &str = include_str!("third_party_licences.txt");
+
+/// UIX-29: the About window's heading for fonts and pictures.
+const ABOUT_ASSETS_HEADING: &str = "Fonts and pictures and their licences";
+
+/// UIX-29 / INT-19: fonts, icon sets and pictures the build carries (asset, source, licence),
+/// checked against what is shipped by `tests/brand_scan.rs`.
+const BUNDLED_ASSETS: &str = include_str!("bundled_assets.txt");
+
+fn bundled_assets() -> Vec<(&'static str, &'static str, &'static str)> {
+    BUNDLED_ASSETS
+        .lines()
+        .map(|l| l.trim_end_matches('\r'))
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter_map(|l| {
+            let mut parts = l.split('\t');
+            Some((parts.next()?, parts.next()?, parts.next()?))
+        })
+        .collect()
+}
 
 fn third_party_libraries() -> Vec<(&'static str, &'static str, &'static str)> {
     THIRD_PARTY_LICENCES
@@ -8354,6 +8436,8 @@ impl OrionApp {
     /// as before; every other command is held to the same availability as the palette.
     fn run_bound_command(&mut self, bound: crate::keymap::Bound, ctx: &egui::Context) {
         use crate::command_palette::CommandId as C;
+        #[cfg(test)]
+        FIRED_BOUND.with(|f| f.borrow_mut().push(bound));
         match bound {
             crate::keymap::Bound::Palette => self.palette.open(ctx),
             crate::keymap::Bound::Command(id) => {

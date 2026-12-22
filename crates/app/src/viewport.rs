@@ -608,7 +608,15 @@ impl MeshViewport {
     }
 
     pub fn set_mesh(&mut self, mesh: &TriangleMesh) {
-        self.vertex_data = build_vertex_data_with_overlay(mesh, None);
+        self.vertex_data = build_surface_vertices(mesh);
+        self.fit_camera(mesh);
+        self.dirty = true;
+    }
+
+    /// GEO-16: like `set_mesh`, for vertex data a background thread already built with
+    /// `build_surface_vertices` (that build is the slow part for a large model).
+    pub(crate) fn set_prepared_surface(&mut self, vertex_data: Vec<Vertex>, mesh: &TriangleMesh) {
+        self.vertex_data = vertex_data;
         self.fit_camera(mesh);
         self.dirty = true;
     }
@@ -900,6 +908,34 @@ pub(crate) fn build_vertex_data_with_overlay(
     let overlays: Vec<(&TriangleMesh, [f32; 3])> =
         overlay.into_iter().map(|o| (o, highlight)).collect();
     build_vertex_data_with_overlays(mesh, &overlays)
+}
+
+/// GEO-16: the most triangles the viewport draws for one surface (the 5 million the viewport is
+/// required to hold at 30 frames per second). A bigger model is drawn from an even sample of its
+/// triangles; every triangle is still in the model, in the checks and in the files.
+pub const VIEW_TRIANGLE_CAP: usize = 5_000_000;
+
+/// The surface in the plain colour, thinned to `VIEW_TRIANGLE_CAP` triangles when it has more.
+pub(crate) fn build_surface_vertices(mesh: &TriangleMesh) -> Vec<Vertex> {
+    let n = mesh.triangles.len();
+    if n <= VIEW_TRIANGLE_CAP {
+        return build_vertex_data_with_overlay(mesh, None);
+    }
+    let surface = crate::theme::rgb_f32(crate::theme::DARK.mesh_surface);
+    let stride = n.div_ceil(VIEW_TRIANGLE_CAP);
+    let mut out = Vec::with_capacity(n.div_ceil(stride) * 3);
+    for tri in mesh.triangles.iter().step_by(stride) {
+        let [a, b, c] = tri.map(|idx| mesh.vertices[idx as usize]);
+        let normal = flat_normal(a, b, c);
+        for v in [a, b, c] {
+            out.push(Vertex {
+                position: v,
+                normal,
+                color: surface,
+            });
+        }
+    }
+    out
 }
 
 /// MSH-33: the mesh surface, then each overlay in its own colour.

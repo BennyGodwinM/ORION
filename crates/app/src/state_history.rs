@@ -506,8 +506,8 @@ fn matrix_changes(
         }
     }
     for name in names {
-        let old = fb.iter().find(|f| f.parameter == name).map(&factor_text);
-        let new = fa.iter().find(|f| f.parameter == name).map(&factor_text);
+        let old = fb.iter().find(|f| f.parameter == name).map(factor_text);
+        let new = fa.iter().find(|f| f.parameter == name).map(factor_text);
         if old != new {
             out.push(entry(
                 format!("Study factor {name}"),

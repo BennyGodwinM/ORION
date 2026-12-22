@@ -31,6 +31,7 @@ pub mod report_charts;
 pub mod run_notification;
 pub mod save_as;
 pub mod screens;
+pub mod session_end;
 pub mod setup_file;
 pub mod single_instance;
 pub mod stability_derivatives;
