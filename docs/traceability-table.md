@@ -502,7 +502,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-15 | P1  | 8a  | S    | Test cluster                          | Not started |
 | INT-16 | P2  | 8a  | S    | Container image run                   | Not started |
 | INT-17 | P1  | 7   | R    | Case with in-situ slices              | Not started |
-| INT-18 | P1  | 7   | R    | Compressed vs plain case              | Not started |
+| INT-18 | P1  | 7   | R    | Compressed vs plain case              | Passing     |
 | INT-19 | P0  | 9   | A    | About window licence list             | In progress |
 | INT-20 | P0  | 9   | A    | About window and installer notice     | In progress |
 | INT-21 | P1  | 8a  | I    | Two OpenFOAM installations            | In progress |

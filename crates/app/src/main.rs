@@ -341,6 +341,23 @@ fn main() {
                 },
             ));
         }
+        Some(Command::CompressCase {
+            case,
+            apply,
+            restore,
+        }) => {
+            logging::init();
+            match app::case_compression::run(&case, apply, restore) {
+                Ok(text) => {
+                    println!("{text}");
+                    std::process::exit(EXIT_SUCCESS);
+                }
+                Err(e) => {
+                    eprintln!("Error: {e}");
+                    std::process::exit(cli::EXIT_OPERATIONAL_FAILURE);
+                }
+            }
+        }
         Some(Command::StudyDerivatives {
             study,
             out,

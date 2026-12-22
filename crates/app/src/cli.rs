@@ -946,6 +946,21 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         table: Option<std::path::PathBuf>,
     },
+    /// INT-18: compress the stored time folders of a case (gzip, the form OpenFOAM reads), or
+    /// with `--restore` expand them again. The first and the latest time and small files stay
+    /// as they are. Without `--apply` nothing is changed: the command says what it would do.
+    /// A file is replaced only after the compressed copy reads back to the same bytes. Exit 0,
+    /// 1 when the folder is not a case or a file cannot be replaced.
+    CompressCase {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Do it (your consent); without it, only report.
+        #[arg(long)]
+        apply: bool,
+        /// Expand compressed files instead of compressing.
+        #[arg(long)]
+        restore: bool,
+    },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
     #[command(hide = true)]

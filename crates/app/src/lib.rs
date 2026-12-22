@@ -1,5 +1,6 @@
 pub mod app_settings;
 pub mod branch_case;
+pub mod case_compression;
 pub mod case_export;
 pub mod case_files;
 pub mod case_snapshots;
