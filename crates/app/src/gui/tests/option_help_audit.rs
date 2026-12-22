@@ -240,6 +240,14 @@ fn test_uix_04_every_hard_option_shows_its_help_button() {
         p.hinge = Some(hinge);
     }
     settle_and_collect(&ctx, &mut app, &mut clock, &mut shown);
+    // It is taken out again so the headings below sit where they did without it.
+    app.case_setup
+        .study
+        .set
+        .parameters
+        .retain(|p| p.name != "pitch");
+    settle_and_collect(&ctx, &mut app, &mut clock, &mut shown);
+    settle_and_collect(&ctx, &mut app, &mut clock, &mut shown);
     for heading in [
         crate::screens::study_derivatives::HEADING,
         crate::screens::study_validation::HEADING,
