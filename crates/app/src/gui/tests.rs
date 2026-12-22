@@ -20770,7 +20770,7 @@ fn test_phy_34_remake_out_of_date_cases_after_confirmation() {
         &output,
         crate::screens::study_results::REMAKE_CONFIRM_LABEL,
     );
-    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    let deadline = std::time::Instant::now() + Duration::from_secs(180);
     while app.study_run.is_some() {
         frame(&ctx, &mut app, vec![]);
         assert!(std::time::Instant::now() < deadline, "the study copy hung");
@@ -21105,7 +21105,8 @@ fn test_int_06_export_and_import_case_setup_text() {
 fn run_study_and_wait(ctx: &egui::Context, app: &mut OrionApp) -> egui::FullOutput {
     let output = frames_until_visible(ctx, app, &["Run study"]);
     click(ctx, app, &output, "Run study");
-    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    // A generous bound: it only catches a hang, and a loaded Windows CI runner copies slowly.
+    let deadline = std::time::Instant::now() + Duration::from_secs(180);
     while app.study_run.is_some() {
         frame(ctx, app, vec![]);
         assert!(std::time::Instant::now() < deadline, "the study copy hung");
