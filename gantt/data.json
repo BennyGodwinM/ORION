@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-22T08:06:02Z",
+ "generated": "2026-12-22T12:07:58Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "acb3b55",
+ "develop_sha": "6094ea8",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,9 @@
  "trace": {
   "rows": 390,
   "status": {
-   "In progress": 42,
-   "Not started": 53,
-   "Passing": 294,
+   "In progress": 46,
+   "Not started": 38,
+   "Passing": 305,
    "In progress (MSH-17.1 literal limit unreachable, see 7.4)": 1
   },
   "families": {
@@ -8317,15 +8317,15 @@
    "title": "INT-18, INT-17, INT-15: compress-case, in-situ-case, cluster jobs",
    "url": "https://github.com/BennyGodwinM/ORION/pull/565",
    "created": "2026-12-22T05:02:35Z",
-   "merged": null,
-   "closed": null,
+   "merged": "2026-12-22T08:11:44Z",
+   "closed": "2026-12-22T08:11:44Z",
    "draft": false,
    "base": "develop",
    "head": "claude/project-thread-eqziiz",
    "author": "BennyGodwinM",
-   "state": "open",
+   "state": "merged",
    "kind": "mvp",
-   "landed": null
+   "landed": "develop"
   },
   {
    "number": 566,
@@ -8888,12 +8888,12 @@
    "url": "https://github.com/BennyGodwinM/ORION/pull/603",
    "created": "2026-12-22T06:55:56Z",
    "merged": null,
-   "closed": null,
+   "closed": "2026-12-22T08:11:50Z",
    "draft": false,
    "base": "develop",
    "head": "claude/project-thread-f5x2wv",
    "author": "BennyGodwinM",
-   "state": "open",
+   "state": "closed",
    "kind": "mvp",
    "landed": null
   },
@@ -9067,11 +9067,191 @@
    "title": "VER-18 backup before migration, VER-19 reproducible build, installer diagnostics",
    "url": "https://github.com/BennyGodwinM/ORION/pull/615",
    "created": "2026-12-22T08:02:42Z",
+   "merged": "2026-12-22T10:25:23Z",
+   "closed": "2026-12-22T10:25:24Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-wj7anj",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 616,
+   "title": "docs: refresh README status (develop acb3b55)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/616",
+   "created": "2026-12-22T08:06:19Z",
+   "merged": "2026-12-22T08:06:27Z",
+   "closed": "2026-12-22T08:06:27Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/readme-status-1222b",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 617,
+   "title": "INT-15, INT-17, INT-18, INT-24: cluster scripts, in-situ slices, compression, network policy (takes over 565)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/617",
+   "created": "2026-12-22T08:11:24Z",
+   "merged": "2026-12-22T08:11:42Z",
+   "closed": "2026-12-22T08:11:42Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-6wld5n",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 618,
+   "title": "RUN-14: orion cluster-run (Slurm/PBS over ssh, live residuals, copy back)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/618",
+   "created": "2026-12-22T08:19:39Z",
+   "merged": "2026-12-22T08:19:48Z",
+   "closed": "2026-12-22T08:19:48Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-6wld5n",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 619,
+   "title": "Validate flat plate transition, actuator disk thrust and falling sphere (ADV-14, ADV-19, ADV-25)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/619",
+   "created": "2026-12-22T08:29:53Z",
+   "merged": "2026-12-22T11:45:22Z",
+   "closed": "2026-12-22T11:45:22Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-n35q56",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 620,
+   "title": "INT-07: CAD file link and update offer",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/620",
+   "created": "2026-12-22T08:32:07Z",
+   "merged": "2026-12-22T08:32:17Z",
+   "closed": "2026-12-22T08:32:17Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-6wld5n",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 621,
+   "title": "feat(ui): Case Setup step bar and cards; New project from every tab",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/621",
+   "created": "2026-12-22T08:32:54Z",
+   "merged": "2026-12-22T08:33:07Z",
+   "closed": "2026-12-22T08:33:08Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-b03obg",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 622,
+   "title": "INT-08: parametric models through OpenSCAD",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/622",
+   "created": "2026-12-22T08:40:30Z",
+   "merged": "2026-12-22T08:40:39Z",
+   "closed": "2026-12-22T08:40:39Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-6wld5n",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 623,
+   "title": "ADV-01 real-gas blunt body, ADV-08 carbuncle check, ADV-18.3 rotor outputs, ADV-23 rotor sweep",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/623",
+   "created": "2026-12-22T08:49:04Z",
+   "merged": "2026-12-22T10:06:05Z",
+   "closed": "2026-12-22T10:06:05Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-i993ec",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 624,
+   "title": "RUN-14 GUI, Disk use, Export mesh, INT-24 locked-GUI test",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/624",
+   "created": "2026-12-22T09:16:20Z",
+   "merged": "2026-12-22T11:11:36Z",
+   "closed": "2026-12-22T11:11:36Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-aotdnw",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 625,
+   "title": "AVIDES-style Review, Mesh, Run & Monitor and Post-Processing screens",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/625",
+   "created": "2026-12-22T09:33:27Z",
+   "merged": "2026-12-22T11:48:36Z",
+   "closed": "2026-12-22T11:48:36Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-u46ihd",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 626,
+   "title": "feat(adv-21,22,24): several rotors, blade pitch parameter, fan curve",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/626",
+   "created": "2026-12-22T10:54:09Z",
    "merged": null,
    "closed": null,
    "draft": false,
    "base": "develop",
-   "head": "claude/project-thread-wj7anj",
+   "head": "claude/project-thread-3lk3ne",
+   "author": "BennyGodwinM",
+   "state": "open",
+   "kind": "mvp",
+   "landed": null
+  },
+  {
+   "number": 627,
+   "title": "Add VTK and CGNS mesh round trips, SU2 case tools and GPU option probe",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/627",
+   "created": "2026-12-22T12:04:18Z",
+   "merged": null,
+   "closed": null,
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-42bd52",
    "author": "BennyGodwinM",
    "state": "open",
    "kind": "mvp",
@@ -11323,9 +11503,9 @@
  "commits": {
   "2026-12-17": 170,
   "2026-12-18": 34,
-  "2026-12-19": 84,
+  "2026-12-19": 86,
   "2026-12-21": 85,
-  "2026-12-22": 261
+  "2026-12-22": 338
  },
  "annotations": [
   {
@@ -11371,39 +11551,24 @@
  ],
  "threads": [
   {
+   "title": "Validate advanced flow cases (part 3)",
+   "state": "working",
+   "updated": "2026-12-22T12:07:30Z"
+  },
+  {
    "title": "Refresh Gantt, README and contracts",
    "state": "working",
-   "updated": "2026-12-22T08:03:27Z"
+   "updated": "2026-12-22T12:07:28Z"
   },
   {
-   "title": "Validate advanced flow cases (part 2)",
+   "title": "Advance run control (part 7)",
    "state": "working",
-   "updated": "2026-12-22T08:03:27Z"
+   "updated": "2026-12-22T12:04:42Z"
   },
   {
-   "title": "Build release and update path",
+   "title": "Add rotor cases",
    "state": "working",
-   "updated": "2026-12-22T08:03:19Z"
-  },
-  {
-   "title": "Redesign ORION UI like AVIDES",
-   "state": "working",
-   "updated": "2026-12-22T08:03:10Z"
-  },
-  {
-   "title": "Advance run control (part 5)",
-   "state": "working",
-   "updated": "2026-12-22T08:02:15Z"
-  },
-  {
-   "title": "Add hypersonic and rotor cases",
-   "state": "working",
-   "updated": "2026-12-22T08:02:14Z"
-  },
-  {
-   "title": "Advance reliability requirements",
-   "state": "working",
-   "updated": "2026-12-22T07:59:34Z"
+   "updated": "2026-12-22T12:02:36Z"
   }
  ]
 }

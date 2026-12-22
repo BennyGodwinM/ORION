@@ -1,37 +1,22 @@
 [
   {
+    "title": "Validate advanced flow cases (part 3)",
+    "state": "working",
+    "updated": "2026-12-22T12:07:30Z"
+  },
+  {
     "title": "Refresh Gantt, README and contracts",
     "state": "working",
-    "updated": "2026-12-22T08:03:27Z"
+    "updated": "2026-12-22T12:07:28Z"
   },
   {
-    "title": "Validate advanced flow cases (part 2)",
+    "title": "Advance run control (part 7)",
     "state": "working",
-    "updated": "2026-12-22T08:03:27Z"
+    "updated": "2026-12-22T12:04:42Z"
   },
   {
-    "title": "Build release and update path",
+    "title": "Add rotor cases",
     "state": "working",
-    "updated": "2026-12-22T08:03:19Z"
-  },
-  {
-    "title": "Redesign ORION UI like AVIDES",
-    "state": "working",
-    "updated": "2026-12-22T08:03:10Z"
-  },
-  {
-    "title": "Advance run control (part 5)",
-    "state": "working",
-    "updated": "2026-12-22T08:02:15Z"
-  },
-  {
-    "title": "Add hypersonic and rotor cases",
-    "state": "working",
-    "updated": "2026-12-22T08:02:14Z"
-  },
-  {
-    "title": "Advance reliability requirements",
-    "state": "working",
-    "updated": "2026-12-22T07:59:34Z"
+    "updated": "2026-12-22T12:02:36Z"
   }
 ]
