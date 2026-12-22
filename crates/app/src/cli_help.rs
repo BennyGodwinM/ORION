@@ -16,6 +16,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "Run one or more cases with no GUI (automation mode)",
             ),
             (
+                "run-container",
+                "Run a case in the OpenFOAM container image",
+            ),
+            (
                 "check-references",
                 "Check the written definition of each reference case",
             ),

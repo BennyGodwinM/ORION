@@ -33,6 +33,14 @@ fn main() {
             logging::init();
             std::process::exit(cli::export_case(&case, &dest));
         }
+        Some(Command::RunContainer {
+            case,
+            image,
+            engine,
+        }) => {
+            logging::init();
+            std::process::exit(cli::run_container(&case, &image, &engine));
+        }
         Some(Command::RecordActions {
             project_dir,
             name,

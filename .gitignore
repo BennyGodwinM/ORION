@@ -4,3 +4,4 @@
 *.user
 /docs/user-guide/_build/
 __pycache__/
+/docker/openfoam-v2406/extra-ca/*.crt

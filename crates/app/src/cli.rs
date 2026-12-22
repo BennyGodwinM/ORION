@@ -660,6 +660,23 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
     },
+    /// INT-16: run CASE inside the container image of the OpenFOAM environment instead of in
+    /// WSL2: `blockMesh` when the case has no mesh, `checkMesh`, then the solver named by
+    /// `application` in system/controlDict, each in its own short-lived container with the case
+    /// folder mounted, its output in `log.<step>` in the case. Build the image once with
+    /// `docker build -t orion-openfoam:v2406 docker/openfoam-v2406`. stdout gets one `step` line
+    /// per step; exit 0 when every step finished, 1 when one failed or the engine or image is
+    /// missing (stderr names the fix), 2 for an invalid invocation.
+    RunContainer {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// The image to run in.
+        #[arg(long, value_name = "IMAGE", default_value = run_control::container::DEFAULT_IMAGE)]
+        image: String,
+        /// The container engine: docker (default) or podman.
+        #[arg(long, value_name = "ENGINE", default_value = run_control::container::DEFAULT_ENGINE)]
+        engine: String,
+    },
     /// INT-04: record the actions made in a project's GUI sessions as a script file. Every change
     /// the GUI makes is in the project's change history with a snapshot of the case after it;
     /// this writes them, in order, as one plain-text JSON file (the imported geometry goes in a
@@ -2965,6 +2982,29 @@ pub fn periodicity_check(case: &std::path::Path, tolerance: f64, density: f64) -
         }
         Err(why) => {
             eprintln!("Error: {why}.");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// INT-16: `orion run-container` — see `Command::RunContainer`.
+pub fn run_container(case: &std::path::Path, image: &str, engine: &str) -> i32 {
+    if let Some(problem) = run_control::container::image_problem(image) {
+        eprintln!("Error: {problem}");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let result = run_control::container::run(engine, image, case, |step| {
+        eprintln!("Running {} in the container...", step.name);
+    });
+    match result {
+        Ok(done) => {
+            for d in &done {
+                println!("step {} {:.1}s", d.name, d.seconds);
+            }
+            EXIT_SUCCESS
+        }
+        Err(why) => {
+            eprintln!("Error: {why}");
             EXIT_OPERATIONAL_FAILURE
         }
     }
