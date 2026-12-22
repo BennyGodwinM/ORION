@@ -59,6 +59,20 @@ pub struct ImportOutcome {
     pub frame: Option<Result<SidecarFrame, String>>,
     /// INT-07: the file's place and stamp when it was read.
     pub source: Option<crate::cad_link::CadLink>,
+    /// INT-08: the named dimensions of a parametric model that was built.
+    pub model_dimensions: Option<Vec<crate::parametric_cad::Dimension>>,
+}
+
+/// INT-08: a parametric model the geometry was built from: its named dimensions, the values
+/// chosen for them, and the text being typed into their fields.
+#[derive(Clone, Debug, Default)]
+pub struct ParametricModel {
+    pub dimensions: Vec<crate::parametric_cad::Dimension>,
+    /// The values the geometry was built with (a dimension not listed has the model's own).
+    pub values: std::collections::BTreeMap<String, f64>,
+    pub edits: std::collections::BTreeMap<String, String>,
+    /// The first field whose text is not a number.
+    pub problem: Option<(String, String)>,
 }
 
 /// ORN-C-002: the unit and axes a design-point file (`<stem>.design-point.json`) states for the
@@ -116,6 +130,8 @@ pub enum ImportFailure {
         format: &'static str,
         error: geometry::mesh_file::MeshFileError,
     },
+    /// INT-08: the parametric model could not be built (the text names the fix).
+    Parametric(String),
 }
 
 /// GEO-02: what a STEP import found: the schema and face count from the file, and the
@@ -602,6 +618,8 @@ pub struct GeometryWorkspace {
     pub imported_file_name: Option<String>,
     /// INT-07: the CAD file the geometry was read from, and what its last look found.
     pub cad_link: Option<crate::cad_link::CadLink>,
+    /// INT-08: set when the geometry was built from a parametric model.
+    pub parametric: Option<ParametricModel>,
     pub cad_check: crate::cad_link::Check,
     /// Set when the link changed and has not been saved beside the project yet.
     pub cad_link_unsaved: bool,
@@ -791,6 +809,7 @@ impl Default for GeometryWorkspace {
             imported_mesh: None,
             imported_file_name: None,
             cad_link: None,
+            parametric: None,
             cad_check: crate::cad_link::Check::Unchanged,
             cad_link_unsaved: false,
             cad_last_look: None,
@@ -991,7 +1010,13 @@ impl GeometryWorkspace {
         let is_step = step_import::is_step_extension(path) || step_import::is_iges_extension(path);
         let is_obj = geometry::obj::is_supported_extension(path);
         let is_ply = geometry::ply::is_supported_extension(path);
-        if !is_step && !is_obj && !is_ply && !geometry::stl::is_supported_extension(path) {
+        let is_model = crate::parametric_cad::is_model_extension(path);
+        if !is_step
+            && !is_obj
+            && !is_ply
+            && !is_model
+            && !geometry::stl::is_supported_extension(path)
+        {
             self.error = Some(Self::unsupported_format_error());
             self.state = ScreenState::Error;
             return;
@@ -1001,10 +1026,27 @@ impl GeometryWorkspace {
         self.import_cancelled.store(false, Ordering::Relaxed);
         let cancelled = Arc::clone(&self.import_cancelled);
         let step_tolerance_mm = self.step_tolerance_mm;
+        // INT-08: the values chosen for the model's dimensions (none for a model opened anew).
+        let model_values = match &self.parametric {
+            Some(_) if is_model && self.cad_link.as_ref().is_some_and(|l| l.path == path) => self
+                .parametric
+                .as_ref()
+                .map(|m| m.values.clone())
+                .unwrap_or_default(),
+            _ => std::collections::BTreeMap::new(),
+        };
         std::thread::spawn(move || {
             let mut defects = None;
             let mut step = None;
-            let parsed = if is_step {
+            let mut model_dimensions = None;
+            let parsed = if is_model {
+                crate::parametric_cad::build_mesh(&path, &model_values, &cancelled)
+                    .map(|(mesh, dims)| {
+                        model_dimensions = Some(dims);
+                        mesh
+                    })
+                    .map_err(ImportFailure::Parametric)
+            } else if is_step {
                 import_step(&path, step_tolerance_mm, &cancelled).map(|(mesh, summary)| {
                     step = Some(summary);
                     mesh
@@ -1038,6 +1080,8 @@ impl GeometryWorkspace {
             // GEO-02: the STEP reader converts the file's own unit and writes millimetres.
             let declared_unit = if is_step {
                 Some(Units::Millimeters)
+            } else if is_model {
+                None
             } else {
                 read_head(&path)
                     .as_deref()
@@ -1057,6 +1101,7 @@ impl GeometryWorkspace {
                 defects,
                 frame,
                 source,
+                model_dimensions,
             });
         });
         self.pending_import = Some(rx);
@@ -1142,6 +1187,77 @@ impl GeometryWorkspace {
         changed
     }
 
+    /// INT-08: the dimension fields and the "Rebuild geometry" button of a parametric model.
+    pub fn render_model_dimensions(&mut self, ui: &mut egui::Ui) {
+        let Some(model) = self.parametric.as_mut() else {
+            ui.label("This geometry was not built from a parametric model.");
+            return;
+        };
+        ui.label("Change a dimension, then press Rebuild geometry.");
+        let mut first_bad = None;
+        for d in &model.dimensions {
+            let shown = model.values.get(&d.name).copied().unwrap_or(d.value);
+            let text = model
+                .edits
+                .entry(d.name.clone())
+                .or_insert_with(|| format!("{shown}"));
+            ui.horizontal(|ui| {
+                let label = ui.label(if d.note.is_empty() {
+                    d.name.clone()
+                } else {
+                    format!("{} ({})", d.name, d.note)
+                });
+                let response = ui
+                    .add(egui::TextEdit::singleline(text).desired_width(90.0))
+                    .labelled_by(label.id);
+                if text.trim().parse::<f64>().map_or(true, |v| !v.is_finite()) {
+                    ui.colored_label(
+                        ui.visuals().warn_fg_color,
+                        format!("{} needs a number.", d.name),
+                    );
+                    if first_bad.is_none() {
+                        first_bad = Some(response.id);
+                    }
+                }
+            });
+        }
+        let rebuild = ui.button("Rebuild geometry").clicked();
+        if rebuild {
+            match first_bad {
+                Some(id) => ui.memory_mut(|m| m.request_focus(id)),
+                None => {
+                    let values = model
+                        .edits
+                        .iter()
+                        .filter_map(|(n, t)| t.trim().parse::<f64>().ok().map(|v| (n.clone(), v)))
+                        .collect();
+                    model.values = values;
+                    self.update_from_cad_file();
+                }
+            }
+        }
+    }
+
+    /// INT-08: after a project opens, the model's dimensions come back from the file and the
+    /// link, so the fields show what the geometry was built with.
+    pub fn restore_parametric(&mut self) {
+        self.parametric = None;
+        let Some(link) = &self.cad_link else {
+            return;
+        };
+        if !crate::parametric_cad::is_model_extension(&link.path) {
+            return;
+        }
+        if let Ok(text) = std::fs::read_to_string(&link.path) {
+            self.parametric = Some(ParametricModel {
+                dimensions: crate::parametric_cad::dimensions(&text),
+                values: link.dimensions.clone(),
+                edits: Default::default(),
+                problem: None,
+            });
+        }
+    }
+
     /// Test hook: the next frame looks at the CAD file at once.
     #[cfg(test)]
     pub fn expire_cad_look_timer(&mut self) {
@@ -1206,14 +1322,36 @@ impl GeometryWorkspace {
                 self.imported_file_name = outcome.file_name;
                 // INT-07: the geometry is linked to the file it came from; reading the same
                 // file again counts as an update.
+                let mut same_file = false;
                 if let Some(mut link) = outcome.source {
                     if let Some(old) = &self.cad_link {
                         if old.path == link.path {
                             link.updates = old.updates + 1;
+                            same_file = true;
                         }
                     }
                     self.cad_link = Some(link);
                     self.cad_check = crate::cad_link::Check::Unchanged;
+                    self.cad_link_unsaved = true;
+                }
+                // INT-08: a model's dimensions are listed for editing; the values the geometry
+                // was built with are kept in the link, saved beside the project.
+                self.parametric = outcome.model_dimensions.map(|dimensions| {
+                    let kept = self.parametric.take().filter(|_| same_file);
+                    let values = kept.map(|m| m.values).unwrap_or_default();
+                    let values: std::collections::BTreeMap<String, f64> = values
+                        .into_iter()
+                        .filter(|(n, _)| dimensions.iter().any(|d| &d.name == n))
+                        .collect();
+                    ParametricModel {
+                        dimensions,
+                        values,
+                        edits: Default::default(),
+                        problem: None,
+                    }
+                });
+                if let (Some(link), Some(model)) = (self.cad_link.as_mut(), &self.parametric) {
+                    link.dimensions = model.values.clone();
                     self.cad_link_unsaved = true;
                 }
                 self.repair_report = None;
@@ -1266,6 +1404,15 @@ impl GeometryWorkspace {
                 self.error = Some(ErrorBanner::new(
                     format!("Could not import this {format} file: {problem}."),
                     format!("Export the geometry again as a valid {format} file, or as STL, and import that."),
+                    RETRY_LABEL,
+                ));
+                self.state = ScreenState::Error;
+            }
+            Err(ImportFailure::Parametric(problem)) => {
+                tracing::error!("geometry: the parametric model failed: {problem}");
+                self.error = Some(ErrorBanner::new(
+                    "Could not build this model.",
+                    problem,
                     RETRY_LABEL,
                 ));
                 self.state = ScreenState::Error;
@@ -2599,6 +2746,13 @@ impl GeometryWorkspace {
 
         ui.separator();
         view.section(ui, PANEL, "Wrap surface", |ui| self.render_wrap_panel(ui));
+
+        if self.parametric.is_some() {
+            ui.separator();
+            view.section(ui, PANEL, "Model dimensions", |ui| {
+                self.render_model_dimensions(ui)
+            });
+        }
 
         ui.separator();
         view.section(ui, PANEL, "Transform", |ui| {
