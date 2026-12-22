@@ -217,6 +217,12 @@ fn test_uix_04_every_hard_option_shows_its_help_button() {
         crate::screens::droplet_tracking::HEADING,
         crate::screens::pipe_flow::HEADING,
         crate::screens::advanced_templates::HEADING,
+        crate::screens::design_tools::HEADING,
+        crate::screens::design_tools::LHS_HEADING,
+        crate::screens::design_tools::SURROGATE_HEADING,
+        crate::screens::design_tools::OPTIMIZE_HEADING,
+        crate::screens::design_tools::BRANCH_HEADING,
+        crate::screens::design_tools::COMPARE_HEADING,
     ] {
         click_label(&ctx, &mut app, &mut clock, &mut shown, heading);
     }

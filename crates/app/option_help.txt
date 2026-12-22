@@ -672,6 +672,36 @@ does: Writes thermophysicalProperties for the chosen gas model and shows how it 
 normal: Sutherland for ordinary air; a polynomial model when the temperature range is wide.
 risk: A model used outside the range it was fitted for gives wrong viscosity and heat capacity.
 
+[study.design_lhs] Latin hypercube design
+what: The parameters to sample, each with its range (alpha=-2:8) or a normal spread (speed=normal:40:2), the number of samples and a seed.
+does: Makes the cases that cover every range evenly with the fewest runs, and can use them as the study's list of cases.
+normal: 10 to 20 samples per parameter; the same seed gives the same design.
+risk: Too few samples leave the mean and variance of the result poorly known.
+
+[study.design_surrogate] Uncertainty and surrogate
+what: The coefficient to read from the finished study cases, the parameters to interpolate over and an optional point to predict.
+does: Gives the mean and variance of the coefficient, or fits a surrogate and shows its error measured by leaving each case out in turn.
+normal: A model error of a few percent of the coefficient's range or less.
+risk: A prediction outside the range of the cases is an extrapolation and its model error does not apply.
+
+[study.design_optimize] Optimization search
+what: The parameters with their bounds, a program that takes them as NAME=VALUE arguments and prints the objective, and the number of evaluations.
+does: Runs the program once per evaluation and searches for the parameters that give the lowest objective.
+normal: 20 to 60 evaluations for two or three parameters.
+risk: Each evaluation may run a solver, so a long search can take many hours; Stop ends it after the evaluation in progress.
+
+[study.design_branch] Branch a case
+what: One parameter of the case and its new value, and the folder for the new case.
+does: Copies the case to a new folder with the mesh linked, not copied, and changes only that parameter in the copy.
+normal: A new folder beside the case, named for the change.
+risk: Re-meshing a branch first makes its mesh private, so the two cases never affect each other.
+
+[study.design_compare] Compare numerical settings
+what: Whether to vary the convection scheme or the turbulence model.
+does: Makes one case per option from the meshed case and Case Setup, and queues them. After they run it gives a table and plot of the force differences.
+normal: A spread of a few percent between options on a converged mesh.
+risk: A large spread means the result depends on the numerical choice and should not be trusted without a finer mesh.
+
 [case.end_time] End time
 what: The simulated time a transient run stops at, in seconds.
 does: Sets controlDict endTime; the run marches in time steps until it reaches it.
