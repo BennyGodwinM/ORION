@@ -43,6 +43,7 @@ logs, recovery files) stay on the disk (VER-08).
 | MIL-15 | silent `/CURRENTUSER` install with no elevation; per-user uninstall entry |
 | VER-08 | the installed `orion.exe --version` matches; the installed ORION writes a real pipe case into Documents; silent uninstall leaves no program file, shortcut or uninstall entry, and the case and `%APPDATA%\ORION` are unchanged |
 | MIL-14 | `orion version-description` of the installer and `orion.exe`, plus `SHA256SUMS.txt`, in the `orion-installer` artifact |
+| VER-21 | builds an update package (`orion-<v>-update.zip`) and a signed manifest (`orion-<v>-manifest.json` + `.sig`) in the same run, verifies the signature with the public key only, and compares every manifest hash with the file's SHA-256 by an independent tool |
 | VER-16 | signs `orion.exe` and the installer when the `WINDOWS_CERT_PFX` (base64 PFX) and `WINDOWS_CERT_PASSWORD` repository secrets are set; no certificate exists yet, so builds are unsigned and SmartScreen will warn |
 
 `cargo test -p spec-check --test installer_script` checks the script and the workflow on every
@@ -54,5 +55,11 @@ platform (notice text equals the About window's, no administrator-only paths, no
 - Code signing (VER-16): needs a certificate.
 - The uninstaller (`unins000.exe`) is not signed even with a certificate; that needs Inno's
   `SignTool` setting.
-- An update package and signed manifest (VER-17, VER-21).
+- The release signing key: create it once with `cargo run -p release-update -- keygen`, store the
+  `secret=` value as the repository secret `ORION_RELEASE_KEY`, and keep the `public=` value for
+  the key built into ORION. Without the secret, a tag release fails on purpose and other runs sign
+  with a throwaway key (the step summary says so).
+- The update check, source setting and install step inside the application (VER-17, VER-22):
+  `crates/release-update` verifies and applies a package and rolls back (`orion-release apply`,
+  `rollback`), but the app does not call it yet, and the public key is not built in yet.
 - The clean-machine MIL-15 run with a file-system monitor.

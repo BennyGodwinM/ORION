@@ -1,0 +1,19 @@
+[package]
+name = "release-update"
+version.workspace = true
+edition.workspace = true
+description = "ORION release manifest and update package: signing, verification, install with rollback (VER-17, VER-21)"
+
+[dependencies]
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[[bin]]
+name = "orion-release"
+path = "src/main.rs"
