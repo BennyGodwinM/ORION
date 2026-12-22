@@ -58,11 +58,133 @@ pub struct MomentumBalance {
     pub plane_and_open_pressure: [f64; 3],
     /// Force of the fluid on the walls (pressure and, when known, viscous), N.
     pub wall_force: [f64; 3],
+    /// The pressure part of `wall_force`, N (NUM-16).
+    pub wall_pressure_force: [f64; 3],
+    /// The viscous part of `wall_force`, N; zero without a wallShearStress field (NUM-16).
+    pub wall_viscous_force: [f64; 3],
     /// `flux_out + plane_and_open_pressure + wall_force`, N.
     pub residual: [f64; 3],
     pub imbalance_percent: f64,
     /// Whether the wall force holds the viscous part.
     pub viscous_included: bool,
+}
+
+/// NUM-16: how an integrated force is calculated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForceMethod {
+    /// The pressure and viscous stress integrated over the walls.
+    SurfaceIntegral,
+    /// The force the walls must carry for the domain's momentum to balance: minus the momentum
+    /// flux out and the pressure force of the open and symmetry patches.
+    MomentumBalance,
+}
+
+impl ForceMethod {
+    pub fn parse(text: &str) -> Option<Self> {
+        match text.to_ascii_lowercase().as_str() {
+            "surface" | "surface-integral" => Some(Self::SurfaceIntegral),
+            "momentum" | "momentum-balance" => Some(Self::MomentumBalance),
+            _ => None,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::SurfaceIntegral => "surface integral",
+            Self::MomentumBalance => "momentum balance",
+        }
+    }
+}
+
+/// NUM-16: the force of the fluid on the walls along one direction, by both methods: the
+/// pressure part and the viscous part of the surface integral, their total, and the momentum
+/// balance's value, with how far apart the two totals are.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ForceComparison {
+    /// The unit direction the forces are along.
+    pub direction: [f64; 3],
+    pub pressure: f64,
+    pub viscous: f64,
+    /// `pressure + viscous`, the surface-integrated force, N.
+    pub surface_total: f64,
+    /// The momentum balance's force, N.
+    pub momentum_balance: f64,
+    /// `|momentum_balance - surface_total|` over `|surface_total|`, percent (0 when both are 0).
+    pub difference_percent: f64,
+    /// Whether the viscous part is the real one (a wallShearStress field was read).
+    pub viscous_included: bool,
+}
+
+impl ForceComparison {
+    /// The total by the method the user selected, N.
+    pub fn selected(&self, method: ForceMethod) -> f64 {
+        match method {
+            ForceMethod::SurfaceIntegral => self.surface_total,
+            ForceMethod::MomentumBalance => self.momentum_balance,
+        }
+    }
+
+    /// The comparison as report lines.
+    pub fn report(&self, method: ForceMethod) -> String {
+        let d = self.direction;
+        let mut out = format!(
+            "Force on the walls along ({:.4}, {:.4}, {:.4}):\n  Pressure force: {:.6e} N\n  \
+             Viscous force: {:.6e} N\n  Total, surface integral: {:.6e} N\n  Total, momentum \
+             balance: {:.6e} N\n  Difference: {:.3} percent\n  Selected method ({}): {:.6e} N\n",
+            d[0],
+            d[1],
+            d[2],
+            self.pressure,
+            self.viscous,
+            self.surface_total,
+            self.momentum_balance,
+            self.difference_percent,
+            method.label(),
+            self.selected(method)
+        );
+        if !self.viscous_included {
+            out.push_str(
+                "  The viscous force is zero because there is no wallShearStress field. Run \
+                 'postProcess -func wallShearStress -latestTime' to add it.\n",
+            );
+        }
+        out
+    }
+}
+
+impl MomentumBalance {
+    /// NUM-16: the wall force along `direction` (any non-zero vector) by both methods. An error
+    /// names the problem when the direction has no length.
+    pub fn force_comparison(&self, direction: [f64; 3]) -> Result<ForceComparison, String> {
+        let len = norm(direction);
+        if !len.is_finite() || len == 0.0 {
+            return Err(
+                "The force direction has no length. Give a direction such as 1,0,0.".to_string(),
+            );
+        }
+        let d = direction.map(|c| c / len);
+        let dot = |v: [f64; 3]| v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
+        let pressure = dot(self.wall_pressure_force);
+        let viscous = dot(self.wall_viscous_force);
+        let surface_total = pressure + viscous;
+        let momentum_balance = -dot(add3(self.flux_out, self.plane_and_open_pressure));
+        let difference_percent = if surface_total != 0.0 {
+            (momentum_balance - surface_total).abs() / surface_total.abs() * 100.0
+        } else if momentum_balance == 0.0 {
+            0.0
+        } else {
+            100.0
+        };
+        Ok(ForceComparison {
+            direction: d,
+            pressure,
+            viscous,
+            surface_total,
+            momentum_balance,
+            difference_percent,
+            viscous_included: self.viscous_included,
+        })
+    }
 }
 
 /// The energy balance.
@@ -99,6 +221,8 @@ pub fn momentum_balance(faces: &[BoundaryFaceState], viscous_included: bool) -> 
     let mut flux_out = [0.0; 3];
     let mut pressure = [0.0; 3];
     let mut walls = [0.0; 3];
+    let mut wall_pressure = [0.0; 3];
+    let mut wall_viscous = [0.0; 3];
     for f in faces {
         let p_force = f.area_vector.map(|a| a * f.pressure);
         match f.kind {
@@ -107,7 +231,11 @@ pub fn momentum_balance(faces: &[BoundaryFaceState], viscous_included: bool) -> 
                 pressure = add3(pressure, p_force);
             }
             FaceKind::Plane => pressure = add3(pressure, p_force),
-            FaceKind::Wall => walls = add3(walls, add3(p_force, f.viscous_force)),
+            FaceKind::Wall => {
+                walls = add3(walls, add3(p_force, f.viscous_force));
+                wall_pressure = add3(wall_pressure, p_force);
+                wall_viscous = add3(wall_viscous, f.viscous_force);
+            }
         }
     }
     let residual = add3(add3(flux_out, pressure), walls);
@@ -121,6 +249,8 @@ pub fn momentum_balance(faces: &[BoundaryFaceState], viscous_included: bool) -> 
         flux_out,
         plane_and_open_pressure: pressure,
         wall_force: walls,
+        wall_pressure_force: wall_pressure,
+        wall_viscous_force: wall_viscous,
         residual,
         imbalance_percent,
         viscous_included,
@@ -452,6 +582,60 @@ mod tests {
         assert!((m.wall_force[0] - 20.0).abs() < 1e-9);
         assert!(m.residual.iter().all(|r| r.abs() < 1e-9));
         assert!(m.imbalance_percent < 1e-9);
+    }
+
+    /// NUM-16: on the duct of NUM-03 the momentum balance gives the wall friction (20 N along
+    /// x) that the surface integral gives; the pressure part is the wall pressure alone; a
+    /// direction with no length is refused, and the selected method picks its own number.
+    #[test]
+    fn test_num_16_force_by_both_methods_on_a_duct() {
+        let rho = 1000.0;
+        let u = [1.0, 0.0, 0.0];
+        let flow = rho * 2.0;
+        let faces = [
+            face(FaceKind::Open, [-2.0, 0.0, 0.0], -flow, u, 110.0),
+            face(FaceKind::Open, [2.0, 0.0, 0.0], flow, u, 100.0),
+            BoundaryFaceState {
+                viscous_force: [20.0, 0.0, 0.0],
+                ..face(FaceKind::Wall, [0.0, 3.0, 0.0], 0.0, [0.0; 3], 105.0)
+            },
+            face(FaceKind::Wall, [0.0, -3.0, 0.0], 0.0, [0.0; 3], 105.0),
+        ];
+        let c = momentum_balance(&faces, true)
+            .force_comparison([5.0, 0.0, 0.0])
+            .unwrap();
+        assert_eq!(c.direction, [1.0, 0.0, 0.0]);
+        assert!(c.pressure.abs() < 1e-9, "wall pressure acts along y");
+        assert!((c.viscous - 20.0).abs() < 1e-9);
+        assert!((c.surface_total - 20.0).abs() < 1e-9);
+        assert!((c.momentum_balance - 20.0).abs() < 1e-9);
+        assert!(c.difference_percent < 1e-9);
+        assert_eq!(c.selected(ForceMethod::SurfaceIntegral), 20.0);
+        assert!((c.selected(ForceMethod::MomentumBalance) - 20.0).abs() < 1e-9);
+        let report = c.report(ForceMethod::MomentumBalance);
+        assert!(report.contains("Difference: 0.000 percent"), "{report}");
+        assert!(
+            report.contains("Selected method (momentum balance)"),
+            "{report}"
+        );
+        // No friction on the walls: the two methods disagree by the friction.
+        let no_friction = momentum_balance(&faces[..2], false)
+            .force_comparison([1.0, 0.0, 0.0])
+            .unwrap();
+        assert_eq!(no_friction.surface_total, 0.0);
+        assert!((no_friction.momentum_balance - 20.0).abs() < 1e-9);
+        assert_eq!(no_friction.difference_percent, 100.0);
+        assert!(no_friction
+            .report(ForceMethod::SurfaceIntegral)
+            .contains("no wallShearStress"));
+        assert!(momentum_balance(&faces, true)
+            .force_comparison([0.0; 3])
+            .is_err());
+        assert_eq!(
+            ForceMethod::parse("Momentum"),
+            Some(ForceMethod::MomentumBalance)
+        );
+        assert_eq!(ForceMethod::parse("nope"), None);
     }
 
     /// NUM-03: with the wall friction left out, the same duct is out of balance by the whole
