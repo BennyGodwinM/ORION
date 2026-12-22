@@ -470,7 +470,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-08 | P1  | 6   | S    | Three-scheme study                                                                                                     | Passing     |
 | NUM-09 | P1  | 6   | U    | Reference case with known errors                                                                                       | Passing     |
 | NUM-10 | P1  | 6   | S    | Three-turbulence-model study                                                                                           | Passing     |
-| NUM-11 | P2  | 6   | U    | Linear test function                                                                                                   | Not started |
+| NUM-11 | P2  | 6   | U    | Linear test function                                                                                                   | Passing     |
 | NUM-12 | P0  | 6   | S    | CSV of 100 measured points                                                                                             | Passing     |
 | NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Not started |
 | NUM-14 | P1  | 6   | A    | Help text limits sections                                                                                              | Not started |
@@ -496,9 +496,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-09 | P1  | 8a  | I    | Mesh round trip through each format   | In progress |
 | INT-10 | P1  | 8a  | S    | Exported CGNS and VTK in ParaView     | In progress |
 | INT-11 | P2  | 8b  | V    | Reference compressible case in SU2    | Not started |
-| INT-12 | P2  | 8b  | S    | Optimizer with 20 evaluations         | Not started |
+| INT-12 | P2  | 8b  | S    | Optimizer with 20 evaluations         | Passing     |
 | INT-13 | P1  | 6   | U    | Two merged studies                    | Passing     |
-| INT-14 | P2  | 8b  | V    | Held-out surrogate case               | Not started |
+| INT-14 | P2  | 8b  | V    | Held-out surrogate case               | Passing     |
 | INT-15 | P1  | 8a  | S    | Test cluster                          | Not started |
 | INT-16 | P2  | 8a  | S    | Container image run                   | Not started |
 | INT-17 | P1  | 7   | R    | Case with in-situ slices              | Not started |

@@ -1224,6 +1224,249 @@ fn test_int_13_merge_studies_writes_one_table() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A study folder of `n` cases (`case-NNN/study_case.json` and a `forceCoeffs` file in the
+/// solver's own format) whose Cl is `lift(alpha)`.
+fn write_lift_study(dir: &Path, alphas: &[f64], lift: &dyn Fn(f64) -> f64) {
+    for (i, alpha) in alphas.iter().enumerate() {
+        let case = dir.join(format!("case-{:03}", i + 1));
+        std::fs::create_dir_all(case.join("postProcessing/forceCoeffs1/0")).unwrap();
+        std::fs::write(
+            case.join("study_case.json"),
+            format!(
+                "{{\"case\": {n}, \"folder\": \"case-{n:03}\", \"label\": \"alpha = {alpha}\", \
+                 \"parameters\": {{\"alpha\": {alpha}}}}}",
+                n = i + 1
+            ),
+        )
+        .unwrap();
+        std::fs::write(
+            case.join("postProcessing/forceCoeffs1/0/coefficient.dat"),
+            format!(
+                "# Force coefficients\n# Time\tCd\tCl\n100\t0.02\t{}\n",
+                lift(*alpha)
+            ),
+        )
+        .unwrap();
+    }
+}
+
+/// NUM-11: `lhs-design` writes one row per sample with every sample inside its range, the same
+/// seed gives the same file, a bad range is refused (exit 1, nothing written), and a missing
+/// `--var` is an invalid invocation (exit 2). `propagate-uncertainty` gives the mean and
+/// variance of a study's coefficient.
+#[test]
+fn test_num_11_lhs_design_and_propagate_uncertainty() {
+    let dir = unique_temp_dir("num11");
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join("design.csv");
+    let make = |out: &Path| {
+        Command::cargo_bin("orion")
+            .unwrap()
+            .args([
+                "lhs-design",
+                "--var",
+                "alpha=-2:8",
+                "--var",
+                "speed=normal:40:2",
+            ])
+            .args(["--samples", "20", "--seed", "5", "--out"])
+            .arg(out)
+            .assert()
+    };
+    make(&out)
+        .code(0)
+        .stdout(predicates::str::contains("20 samples over 2 parameters"));
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert!(text.starts_with("sample,alpha,speed\n"));
+    assert_eq!(text.lines().count(), 21);
+    for line in text.lines().skip(1) {
+        let alpha: f64 = line.split(',').nth(1).unwrap().parse().unwrap();
+        assert!((-2.0..=8.0).contains(&alpha));
+    }
+    let again = dir.join("again.csv");
+    make(&again).code(0);
+    assert_eq!(text, std::fs::read_to_string(&again).unwrap());
+    let bad = dir.join("bad.csv");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args(["lhs-design", "--var", "alpha=8:-2", "--out"])
+        .arg(&bad)
+        .assert()
+        .code(1)
+        .stderr(predicates::str::contains("lowest value below its highest"));
+    assert!(!bad.exists());
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args(["lhs-design", "--out"])
+        .arg(&bad)
+        .assert()
+        .code(2);
+
+    let study = dir.join("wing.study");
+    write_lift_study(&study, &[0.0, 2.0, 4.0, 6.0], &|a| 0.1 * a);
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("propagate-uncertainty")
+        .arg(&study)
+        .args(["--coefficient", "Cl"])
+        .assert()
+        .code(0)
+        .stdout("Cl: mean 0.3, variance 0.066667, standard deviation 0.258199 over 4 samples\n");
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("propagate-uncertainty")
+        .arg(&study)
+        .args(["--coefficient", "Cx"])
+        .assert()
+        .code(1)
+        .stderr(predicates::str::contains(
+            "Choose one of them with --coefficient",
+        ));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// INT-14: `surrogate` prints the model error and the value at a point, flags an extrapolation,
+/// and writes the table; a study with no varied parameter is refused with the next action.
+#[test]
+fn test_int_14_surrogate_command() {
+    let dir = unique_temp_dir("int14");
+    std::fs::create_dir_all(&dir).unwrap();
+    let study = dir.join("wing.study");
+    let alphas = [0.0, 1.5, 3.0, 4.5, 6.0, 7.5, 9.0];
+    write_lift_study(&study, &alphas, &|a| 0.2 + 0.1 * a);
+    let table = dir.join("table.csv");
+    let out = Command::cargo_bin("orion")
+        .unwrap()
+        .arg("surrogate")
+        .arg(&study)
+        .args(["--coefficient", "Cl", "--at", "alpha=2.2", "--table"])
+        .arg(&table)
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let text = String::from_utf8(out).unwrap();
+    assert!(
+        text.contains("Surrogate of Cl over alpha from 7 cases"),
+        "{text}"
+    );
+    assert!(text.contains("Cl at alpha 2.2 = 0.42"), "{text}");
+    let csv = std::fs::read_to_string(&table).unwrap();
+    assert!(csv.starts_with("alpha,result,leave_one_out_error\n"));
+    assert_eq!(csv.lines().count(), 8);
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("surrogate")
+        .arg(&study)
+        .args(["--coefficient", "Cl", "--at", "alpha=20"])
+        .assert()
+        .code(0)
+        .stdout(predicates::str::contains("an extrapolation"));
+    let flat = dir.join("flat.study");
+    write_lift_study(&flat, &[2.0, 2.0, 2.0], &|a| a);
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("surrogate")
+        .arg(&flat)
+        .args(["--coefficient", "Cl"])
+        .assert()
+        .code(1)
+        .stderr(predicates::str::contains("Vary a parameter in the study"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// INT-12: `optimize` runs the evaluator program exactly `--evals` times and finds the minimum
+/// of the reference objective with the built-in search and with an external optimizer program;
+/// a failing evaluator is exit 1 with the next action.
+#[cfg(unix)]
+#[test]
+fn test_int_12_optimize_command() {
+    let dir = unique_temp_dir("int12");
+    std::fs::create_dir_all(&dir).unwrap();
+    let evaluator = dir.join("evaluator.sh");
+    let counter = dir.join("calls.txt");
+    std::fs::write(
+        &evaluator,
+        format!(
+            "#!/bin/sh\necho x >> {}\nfor a in \"$@\"; do case $a in alpha=*) al=${{a#alpha=}};; \
+             flap=*) fl=${{a#flap=}};; esac; done\nawk -v a=$al -v f=$fl 'BEGIN {{ print 2 + (a - 1.5)^2 \
+             + 0.5 * (f + 3)^2 + 0.3 * (a - 1.5) * (f + 3) }}'\n",
+            counter.display()
+        ),
+    )
+    .unwrap();
+    let args = |extra: &[&str]| {
+        let mut c = Command::cargo_bin("orion").unwrap();
+        c.args(["optimize", "--var", "alpha=-5:5", "--var", "flap=-10:10"])
+            .args(["--evaluator", "sh", "--evaluator-arg"])
+            .arg(&evaluator)
+            .args(["--evals", "20"])
+            .args(extra);
+        c
+    };
+    let out = args(&[]).assert().code(0).get_output().stdout.clone();
+    let text = String::from_utf8(out).unwrap();
+    assert!(text.starts_with("evaluation,alpha,flap,objective\n"));
+    assert_eq!(
+        std::fs::read_to_string(&counter).unwrap().lines().count(),
+        20
+    );
+    let best: Vec<f64> = text
+        .lines()
+        .last()
+        .unwrap()
+        .split(',')
+        .skip(1)
+        .map(|v| v.parse().unwrap())
+        .collect();
+    assert!(
+        (best[0] - 1.5).abs() < 0.15 && (best[1] + 3.0).abs() < 0.15,
+        "{best:?}"
+    );
+
+    // An external optimizer: a shell script that tries three alphas and ends.
+    std::fs::remove_file(&counter).unwrap();
+    let tool = dir.join("tool.sh");
+    std::fs::write(
+        &tool,
+        "read hello\nfor a in 0 1.5 3; do printf '{\"evaluate\":{\"alpha\":%s,\"flap\":-3}}\\n' $a; \
+         read r; done\nprintf '{\"done\":{}}\\n'\n",
+    )
+    .unwrap();
+    let out = args(&["--tool", "sh", "--tool-arg"])
+        .arg(&tool)
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let text = String::from_utf8(out).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&counter).unwrap().lines().count(),
+        3
+    );
+    assert!(
+        text.lines().last().unwrap().starts_with("best,1.5,-3,"),
+        "{text}"
+    );
+
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args(["optimize", "--var", "alpha=-5:5", "--evaluator", "false"])
+        .assert()
+        .code(1)
+        .stderr(predicates::str::contains(
+            "Run it by hand with the same arguments",
+        ));
+    Command::cargo_bin("orion")
+        .unwrap()
+        .args(["optimize", "--evaluator", "sh"])
+        .assert()
+        .code(2);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Number of cells (and of `wing` faces) of the strip mesh `write_strip_mesh` writes.
 const STRIP_CELLS: usize = 20;
 
