@@ -894,6 +894,9 @@ struct OrionApp {
     /// ADV-36 / ADV-37 / ADV-38: the Pipe flow section under the Droplet tracking section.
     pipe_flow: crate::screens::pipe_flow::PipeForm,
     adv_templates: crate::screens::advanced_templates::TemplateForm,
+    /// NUM-11 / INT-12 / INT-14 / PRJ-03 / NUM-08: the Study panel's design, optimization, branch
+    /// and comparison tools.
+    design_tools: crate::screens::design_tools::DesignTools,
     /// PRJ-02: what was written into the case folder of a project started from a template.
     template_note: Option<crate::screens::template_picker::TemplateNote>,
     /// Set when the switch confirmation is cancelled: the restored banner's action takes focus.
@@ -1594,6 +1597,7 @@ impl OrionApp {
             droplets: Default::default(),
             pipe_flow: Default::default(),
             adv_templates: Default::default(),
+            design_tools: Default::default(),
             template_note: None,
             switch_confirm_banner: None,
             refocus_project_banner: false,
@@ -5537,6 +5541,58 @@ impl OrionApp {
             if let Some(dir) = (self.map_source_dialog)() {
                 self.adv_templates.target = dir.to_string_lossy().into_owned(); // path-ok: the folder field holds the path the user picked, not a message
             }
+        }
+        // NUM-11 / INT-12 / INT-14 / PRJ-03 / NUM-08: design, optimization, branch and comparison.
+        ui.add_space(8.0);
+        self.render_design_tools(ui);
+    }
+
+    /// The Study panel's "Study design and optimization" section and what it asks of the app:
+    /// a place to save a table, a folder to branch into, the design as the study's cases, and
+    /// comparison cases for the run queue.
+    fn render_design_tools(&mut self, ui: &mut egui::Ui) {
+        let parameter_names: Vec<String> = self
+            .case_setup
+            .study
+            .set
+            .parameters
+            .iter()
+            .map(|p| p.name.clone())
+            .collect();
+        let results = match &self.study_results.state {
+            crate::screens::study_results::ResultsState::Populated(r) => Some(r.clone()),
+            _ => None,
+        };
+        let options = self.study_results.options.clone();
+        let inputs = crate::screens::design_tools::Inputs {
+            case_dir: &self.mesh.case_dir,
+            results: results.as_ref(),
+            parameter_names,
+            wizard: &self.case_setup.wizard,
+            unit: self.case_setup.length_unit,
+            view: &options,
+        };
+        self.design_tools.render(ui, &inputs);
+        if let Some(request) = self.design_tools.csv_request.take() {
+            if let Some(path) = (self.study_csv_dialog)(request.default_name()) {
+                let stamp = self.study_export_stamp();
+                self.design_tools.save(request, &path, &stamp);
+            }
+        }
+        if std::mem::take(&mut self.design_tools.branch_choose_request) {
+            if let Some(dir) = (self.map_source_dialog)() {
+                let text = dir.to_string_lossy().into_owned(); // path-ok: the folder field holds the path the user picked, not a message
+                self.design_tools.branch_target = text;
+            }
+        }
+        if let Some((cases, labels)) = self.design_tools.use_cases.take() {
+            self.case_setup
+                .study
+                .matrix
+                .set_envelope_cases(&cases, labels);
+        }
+        for (dir, label) in std::mem::take(&mut self.design_tools.queue_cases) {
+            self.run_queue.queue.add_with_name(dir, label);
         }
     }
 
