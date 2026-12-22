@@ -1177,21 +1177,38 @@ fn family_fv_solution_text(
             ));
         }
     }
-    let p_limits = if family.is_compressible() {
-        "    pMinFactor 0.1;\n    pMaxFactor 2;\n"
-    } else {
-        ""
-    };
-    let p_ref = if family.is_buoyant() {
-        // The reference level of `p_rgh` when no patch fixes it.
-        let p = state
+    let freestream_pressure = || {
+        state
             .thermo_inputs()
             .ok()
             .flatten()
-            .map_or(101_325.0, |t| t.pressure_pa);
-        format!("    momentumPredictor yes;\n    pRefCell 0;\n    pRefValue {p};\n")
-    } else if family.is_compressible() {
+            .map_or(101_325.0, |t| t.pressure_pa)
+    };
+    // PHY-14: absolute limits (0.1 and 2 times the freestream pressure). `pMinFactor`/`pMaxFactor`
+    // take their reference from the pressure's boundary values and the solver refuses them when
+    // no patch fixes the pressure (every pressure condition the wizard offers must run).
+    let p_limits = if family.is_compressible() {
+        format!(
+            "    pMin {};\n    pMax {};\n",
+            0.1 * freestream_pressure(),
+            2.0 * freestream_pressure()
+        )
+    } else {
         String::new()
+    };
+    let p_ref = if family.is_buoyant() {
+        // The reference level of `p_rgh` when no patch fixes it.
+        format!(
+            "    momentumPredictor yes;\n    pRefCell 0;\n    pRefValue {};\n",
+            freestream_pressure()
+        )
+    } else if family.is_compressible() {
+        // PHY-14: read only when no patch fixes the absolute pressure (every pressure condition
+        // the wizard offers must run), at the freestream pressure.
+        format!(
+            "    pRefCell 0;\n    pRefValue {};\n",
+            freestream_pressure()
+        )
     } else {
         "    pRefCell 0;\n    pRefValue 0;\n".to_string()
     };
@@ -1233,7 +1250,7 @@ fn family_fv_solution_text(
         ""
     };
     let loop_controls = format!(
-        "{{\n    nNonOrthogonalCorrectors 0;\n{consistent}{p_limits}    residualControl\n    {{\n        p {rp:e};\n        U {ru:e};\n{other_residuals}    }}\n}}\n"
+        "{{\n    nNonOrthogonalCorrectors 0;\n{consistent}{p_ref}{p_limits}    residualControl\n    {{\n        p {rp:e};\n        U {ru:e};\n{other_residuals}    }}\n}}\n"
     );
     let (xp, xu, xt) = (
         settings.relaxation_p,
@@ -2256,8 +2273,14 @@ mod tests {
         let solution = read(&dir, "system/fvSolution");
         assert!(solution.contains("        e 1e-5;"));
         assert!(solution.contains("        e 0.7;"));
-        assert!(solution.contains("pMinFactor 0.1;"));
-        assert!(!solution.contains("pRefCell"));
+        assert!(
+            solution.contains("pMin 10132.5;") && solution.contains("pMax 202650;"),
+            "{solution}"
+        );
+        assert!(
+            solution.contains("pRefCell 0;\n    pRefValue 101325;"),
+            "{solution}"
+        );
         assert!(solution.contains("    e\n    {\n        solver smoothSolver;"));
         let coeffs = function_block(&control, "forceCoeffs1");
         let rho_inf: f64 = coeffs
@@ -2316,7 +2339,7 @@ mod tests {
         let solution = read(&dir, "system/fvSolution");
         assert!(solution.contains("    eFinal\n"));
         assert!(solution.contains("solver diagonal;"));
-        assert!(solution.contains("pMaxFactor 2;"));
+        assert!(solution.contains("pMax 202650;"), "{solution}");
         assert!(dir.join("0/T").is_file() && dir.join("0/alphat").is_file());
         let _ = std::fs::remove_dir_all(&dir);
     }
