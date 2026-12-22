@@ -564,7 +564,7 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-40.2 | Icon size error after a move between a 100 percent and a 150 percent monitor | at most 1 | pixel | A screenshot measure before and after the move, with no restart | \[ \] |
 | UIX-41.1 | User-visible string literals outside the resource files | equal to 0 | literals | A source scan | \[ \] |
 | UIX-41.2 | Truncated labels in a test language 40 percent longer than English, on 20 listed screens | equal to 0 | labels | A screenshot audit of the 20 screens | \[ \] |
-| UIX-41.3 | Failures to open and run a project in a folder with 10 non-ASCII characters in its name | equal to 0 | failures | A scripted open and run of the reference case | \[ \] |
+| UIX-41.3 | Failures to open and run a project in a folder with 10 non-ASCII characters in its name | equal to 0 | failures | A scripted open and run of the reference case | \[x\] |
 
 ## 6. Advanced Physics and Numerical Quality Checks (ADV, NUM)
 

@@ -1554,3 +1554,46 @@ fn test_rel_06_real_solve_cut_off_by_the_machine_ending_leaves_a_resumable_case(
         );
     }
 }
+
+/// UIX-41.3 on the real solver: the reference case (steady pitzDaily) in a folder whose name has
+/// 10 or more non-ASCII characters (accents, CJK, Greek) and, in a second run, a space too. The
+/// case is meshed, solved to its end time and restarted from its latest time, with no failure.
+#[test]
+#[ignore = "needs WSL2 'Ubuntu' with OpenFOAM v2406 and OpenFOAM 11 (nightly validation)"]
+fn test_uix_41_real_run_in_a_folder_with_non_ascii_characters() {
+    for (installation, tutorial) in real_installations() {
+        let label = installation.version.label();
+        for folder in ["ÄÖÜäöüéèçñ日本語Ω", "ÄÖÜäöüéèçñ 日本語Ω"] {
+            let name = format!("uix41-{folder}-{label}");
+            assert!(
+                folder.chars().filter(|c| !c.is_ascii()).count() >= 10,
+                "10 non-ASCII characters"
+            );
+            let (_d, case) = closing_case(&installation, tutorial, &name, 30, 10);
+            assert!(case.to_string_lossy().contains("日本語Ω"));
+            let mut session = RunSession::start(
+                &installation,
+                &case,
+                Box::new(Wsl2Bridge::for_installation(&installation)),
+                1,
+            )
+            .unwrap_or_else(|e| panic!("{label} {folder:?}: the run does not start: {e:?}"));
+            poll_until_done(&mut session, label, Duration::from_secs(300));
+            assert!(
+                matches!(session.status, RunStatus::Finished | RunStatus::Converged),
+                "{label} {folder:?}: {:?}\n{}",
+                session.status,
+                session.log_text()
+            );
+            assert_eq!(session.samples().len(), 30, "{label} {folder:?}");
+            assert_eq!(
+                time_dirs(&case).last().map(String::as_str),
+                Some("30"),
+                "{label} {folder:?}: results written"
+            );
+            // And a restart from the latest time in the same folder.
+            let from = assert_restartable(&installation, &case, label, "non-ASCII folder");
+            eprintln!("UIX-41.3 {label} {folder:?}: ran to 30, restarted from {from}");
+        }
+    }
+}
