@@ -13,6 +13,7 @@ mod occt {
     /// OpenCASCADE toolkits the shim uses, dependents before their dependencies (static
     /// linking resolves symbols left to right).
     const LIBS: &[&str] = &[
+        "TKDEIGES",
         "TKDESTEP",
         "TKXCAF",
         "TKVCAF",

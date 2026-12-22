@@ -389,6 +389,7 @@ fn test_tor_02_nr3jm1m_domain_not_enclosing_patch_blocks_mesh() {
     let domain = DomainBox {
         upstream_chords: 0.0,
         downstream_chords: 20.0,
+        ..Default::default()
     };
     let started = Arc::new(AtomicBool::new(false));
     let flag = Arc::clone(&started);

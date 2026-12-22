@@ -1590,6 +1590,7 @@ pub(crate) mod tests {
         let domain = DomainBox {
             upstream_chords: 10.0,
             downstream_chords: 20.0,
+            ..Default::default()
         };
         (mesh, patches, domain)
     }
