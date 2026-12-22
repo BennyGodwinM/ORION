@@ -462,6 +462,11 @@ const WORKFLOW_KEYS: [egui::Key; 6] = [
 /// UIX-32: View > Compact Toolbar switches the workflow bar to icons only.
 const COMPACT_TOOLBAR_MENU_TEXT: &str = "Compact Toolbar";
 
+/// The heading of the optional tools at the bottom of Case Setup.
+const ADDON_TOOLS_HEADING: &str = "Studies and add-on tools (optional)";
+/// What is inside it, so nobody has to open it to find out.
+const ADDON_TOOLS_NOTE: &str = "Not needed for a single case. Vary parameters across many cases (Study), track droplets, set up pipe flow, or write an advanced physics template.";
+
 const WORKFLOW_TABS: [&str; 6] = [
     "Geometry",
     "Mesh",
@@ -2062,6 +2067,33 @@ impl OrionApp {
             setup_solved: self.case_setup.solved,
             run: self.run_monitoring.run_status(),
             results,
+        })
+    }
+
+    /// The line "Next: ..." under the workflow bar.
+    fn next_step_text(&self) -> String {
+        type MeshState = crate::screens::mesh_workspace::ScreenState;
+        crate::workflow_state::next_step(&crate::workflow_state::NextInputs {
+            project_open: self.open_project_name.is_some(),
+            geometry_imported: self.geometry.imported_mesh.is_some(),
+            geometry_open_edges: self.geometry.imported_mesh.is_some()
+                && self.geometry.watertight_loop_count > 0
+                && self.geometry.pending_repair.is_none(),
+            patches_named: self.geometry.patches.patches.len(),
+            mesh_running: self.mesh.state == MeshState::Loading,
+            mesh_made: self.mesh.last_outcome.is_some(),
+            mesh_failed: self
+                .mesh
+                .last_outcome
+                .as_ref()
+                .is_some_and(|o| o.stage_failed.is_some()),
+            setup_unlocked: self.mesh.case_setup_unlocked(),
+            setup_started: self.case_setup.state
+                != crate::screens::case_setup_wizard::ScreenState::Empty,
+            setup_solved: self.case_setup.solved,
+            run: self.run_monitoring.run_status(),
+            results_shown: self.post_processing.state
+                == crate::screens::post_processing::ScreenState::Populated,
         })
     }
 
@@ -4008,7 +4040,12 @@ impl OrionApp {
                     .map(|(state, tab)| format!("{tab}: {}", state.label()))
                     .collect::<Vec<_>>()
                     .join("  ·  ");
-                ui.weak(format!("Workflow steps  ·  {line}"));
+                // The one thing to do now, and why a locked step is locked, beside the states
+                // (under them when the window is narrow).
+                ui.horizontal_wrapped(|ui| {
+                    ui.weak(format!("Workflow steps  ·  {line}"));
+                    ui.label(egui::RichText::new(self.next_step_text()).strong());
+                });
             });
         });
 
@@ -5380,6 +5417,19 @@ impl OrionApp {
             }
         }
         ui.add_space(8.0);
+        // The four steps above are all one case needs. The study, droplet, pipe and advanced
+        // template tools are optional, so they sit in one group that starts closed.
+        egui::CollapsingHeader::new(ADDON_TOOLS_HEADING)
+            .default_open(false)
+            .show_remembered(ui, "case_setup/addon_tools", |ui| {
+                ui.weak(ADDON_TOOLS_NOTE);
+                self.render_case_setup_addons(ui);
+            });
+    }
+
+    /// The optional tools of the Case Setup tab: the Study panel and its results, droplet
+    /// tracking, pipe flow and the advanced physics templates.
+    fn render_case_setup_addons(&mut self, ui: &mut egui::Ui) {
         self.case_setup.study.patches = self
             .geometry
             .patches

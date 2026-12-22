@@ -413,7 +413,14 @@ fn export_report_shortcut_pressed(input: &egui::InputState) -> bool {
 
 /// A fresh launch with nothing persisted.
 fn test_app() -> OrionApp {
-    relaunch(PersistedState::default())
+    // The optional tools at the bottom of Case Setup (Study, droplets, pipe flow, templates) start
+    // closed for a user; the many tests of those tools start with the group opened, as a user
+    // would have left it (`test_case_setup_optional_tools_start_closed` covers the closed start).
+    let mut persisted = PersistedState::default();
+    persisted
+        .group_states
+        .insert("case_setup/addon_tools".to_string(), true);
+    relaunch(persisted)
 }
 
 /// A launch from what the previous run persisted — exactly what `OrionApp::new` does.

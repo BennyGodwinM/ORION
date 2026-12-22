@@ -56,6 +56,7 @@ pub(super) fn controls(ctx: &egui::Context) -> Vec<Control> {
                         | T::DragValue
                         | T::ColorButton
                         | T::ImageButton
+                        | T::CollapsingHeader
                 );
                 if !interactive || !w.enabled || w.interact_rect.area() < 1.0 {
                     continue;
@@ -129,6 +130,8 @@ fn missing_on_active_screen(
     }
     let all_texts = texts(&out);
     let mut list = controls(ctx);
+    // A group's header names what it holds: it needs no tooltip (it is in the keyboard audit).
+    list.retain(|c| c.kind != "CollapsingHeader");
     list.sort_by(|a, b| a.rect.min.y.total_cmp(&b.rect.min.y));
     let total = list.len();
     let mut missing = Vec::new();
@@ -225,7 +228,16 @@ pub(super) fn walk_screens(
     let _ = std::fs::remove_dir_all(dir);
     type Opener = fn(&mut OrionApp, &egui::Context);
     let openers: [(&str, Opener); 11] = [
-        ("Settings > OpenFOAM", |a, _| a.openfoam.open_screen(None)),
+        ("Settings > OpenFOAM", |a, _| {
+            a.openfoam.open_screen(None);
+            // Detection runs on a thread; a result arriving mid-walk re-lays the dialog out
+            // and drops the focus (flaky on a loaded Windows runner), so let it finish first.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            while a.openfoam.is_busy() && std::time::Instant::now() < deadline {
+                let _ = a.openfoam.poll();
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        }),
         ("Settings > General", |a, _| a.general.open_screen(None)),
         ("Settings > Shortcuts", |a, _| a.open_shortcuts_screen(None)),
         ("Settings > All settings", |a, _| {

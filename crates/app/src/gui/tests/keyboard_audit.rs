@@ -302,6 +302,19 @@ fn test_uix_15_the_workflow_from_geometry_to_result_needs_no_pointer() {
     let ctx = egui::Context::default();
     let mut k = Kbd::new(&ctx, &mut app);
     let ctrl = egui::Modifiers::COMMAND;
+    let said = |k: &Kbd, part: &str| {
+        assert!(
+            painted_containing(&k.out, part),
+            "the Next line does not say {part:?}: {:?}",
+            texts(&k.out)
+                .into_iter()
+                .map(|t| t.0)
+                .filter(|t| t.starts_with("Next:"))
+                .collect::<Vec<_>>()
+        )
+    };
+    k.settle();
+    said(&k, "Next: name the boundary patches");
 
     // Geometry: pick faces 0 to 5 with Ctrl+Enter on their rows, name them "wing"; then the rest.
     k.press(egui::Key::Num1, ctrl);
@@ -352,6 +365,7 @@ fn test_uix_15_the_workflow_from_geometry_to_result_needs_no_pointer() {
         );
     }
 
+    said(&k, "Next: press Mesh on the Mesh tab");
     // Mesh: Ctrl+2, then the Mesh button.
     k.press(egui::Key::Num2, ctrl);
     assert_eq!(k.app.active_tab, 1);
@@ -374,6 +388,8 @@ fn test_uix_15_the_workflow_from_geometry_to_result_needs_no_pointer() {
         }
     }
 
+    k.settle();
+    said(&k, "Next: choose the solver family");
     // Case Setup: Ctrl+3; the solver family from its drop-down; values typed; Next to the review;
     // Solve.
     k.press(egui::Key::Num3, ctrl);
@@ -396,6 +412,7 @@ fn test_uix_15_the_workflow_from_geometry_to_result_needs_no_pointer() {
         k.app.case_setup.error_messages
     );
     assert!(k.app.tab_enabled(3));
+    said(&k, "Next: press Run (F5)");
 
     // Run & Monitor: Ctrl+4, F5, wait for the run to end.
     let backend = StubBackend::new()
@@ -412,6 +429,7 @@ fn test_uix_15_the_workflow_from_geometry_to_result_needs_no_pointer() {
     assert_eq!(taken.load(Ordering::SeqCst), 1, "F5 started the solver");
     k.wait_for("the run finishing", |a| !a.run_monitoring.is_running());
 
+    said(&k, "Next: look at the result on the Post-Processing tab");
     // Post-Processing: Ctrl+5, and Ctrl+S saves the project.
     k.press(egui::Key::Num5, ctrl);
     assert_eq!(k.app.active_tab, 4);
@@ -442,4 +460,47 @@ fn test_uix_16_text_at_200_percent_on_100_screens() {
         "{} problems: {problems:#?}",
         problems.len()
     );
+}
+
+/// Case Setup shows the four steps and one closed group for the optional tools: the Study panel
+/// and the add-ons are not on screen until the user opens it, and the group says what is inside.
+#[test]
+fn test_case_setup_optional_tools_start_closed() {
+    let dir = unique_dir("addon-group");
+    let mut app = OrionApp::from_persisted(PersistedState::default(), Mode::Dark, false, None);
+    open_test_project(&mut app, &dir, "Addon Group");
+    app.active_tab = 2;
+    let ctx = egui::Context::default();
+    let mut k = Kbd::new(&ctx, &mut app);
+    k.settle();
+    let heading = "Studies and add-on tools (optional)";
+    assert!(painted(&k.out, heading), "the group is there");
+    for hidden in [
+        "Study results",
+        "Droplet tracking",
+        "Pipe flow",
+        "Add a parameter",
+    ] {
+        assert!(
+            !painted(&k.out, hidden),
+            "{hidden} is inside the closed group"
+        );
+    }
+    // Keyboard: Tab to the group header and open it with Enter.
+    k.tab_to(heading, |c| c.label.starts_with("Studies and add-on tools"));
+    k.press(egui::Key::Enter, egui::Modifiers::NONE);
+    for shown in [
+        "Study results",
+        "Droplet tracking",
+        "Pipe flow",
+        "Advanced physics templates",
+    ] {
+        assert!(
+            painted(&k.out, shown),
+            "{shown} shows once the group is open"
+        );
+    }
+    drop(k);
+    force_stop_launch(app);
+    let _ = std::fs::remove_dir_all(dir);
 }
