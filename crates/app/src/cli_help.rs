@@ -89,6 +89,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "Check that a symmetric case gives a symmetric result",
             ),
             (
+                "periodicity-check",
+                "Check that a periodic case gives a periodic result",
+            ),
+            (
                 "shock-check",
                 "Check the shock zone against the recommended cell size",
             ),
