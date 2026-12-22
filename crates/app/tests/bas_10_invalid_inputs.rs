@@ -99,6 +99,7 @@ const STEADY: SolverFamily = SolverFamily::SteadyIncompressibleRans;
 const TRANSIENT: SolverFamily = SolverFamily::TransientIncompressibleRans;
 const COMPRESSIBLE: SolverFamily = SolverFamily::SteadyCompressibleRans;
 const BUOYANT: SolverFamily = SolverFamily::TransientBuoyantRans;
+const REACTING: SolverFamily = SolverFamily::TransientReactingLaminar;
 
 fn forces(s: &mut WizardState) {
     s.force_monitoring = true;
@@ -491,6 +492,27 @@ fn cases() -> Vec<Case> {
             WallTemperature,
             "Wall temperature",
             |s| { s.wall_temperature_text = "-5".into() }
+        ),
+        case!(
+            "fuel mass fraction zero",
+            REACTING,
+            FuelMassFraction,
+            "Fuel mass fraction",
+            |s| { s.fuel_mass_fraction_text = "0".into() }
+        ),
+        case!(
+            "fuel mass fraction above the maximum",
+            REACTING,
+            FuelMassFraction,
+            "Fuel mass fraction",
+            |s| { s.fuel_mass_fraction_text = "0.9".into() }
+        ),
+        case!(
+            "ignition temperature negative kelvin",
+            REACTING,
+            IgnitionTemperature,
+            "Ignition temperature",
+            |s| { s.ignition_temperature_text = "-5".into() }
         ),
         case!(
             "absolute pressure negative",

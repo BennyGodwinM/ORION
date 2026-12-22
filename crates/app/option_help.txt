@@ -707,3 +707,15 @@ what: The temperature, in kelvin, held on every Wall patch. Leave it blank for w
 does: Fixes T on the walls, so the walls heat or cool the fluid beside them and drive the buoyant flow.
 normal: A few to a few tens of kelvin from the freestream value, such as 308 K against 288 K.
 risk: A large difference needs a smaller time step, and a very large one is outside the perfect-gas model with constant properties.
+
+[case.fuel_mass_fraction] Fuel mass fraction
+what: The mass fraction of methane in the gas that enters at the inlets. The rest is air.
+does: Sets the methane, oxygen and nitrogen fractions at every Inlet patch. The chemistry burns methane with the oxygen it meets.
+normal: 0.05 to 0.06 for a mixture close to stoichiometric (0.055). Flames hold between about 0.03 and 0.15.
+risk: A value outside the flammable range gives no flame, and a rich mixture leaves unburnt methane at the outlet.
+
+[case.ignition_temperature] Ignition temperature
+what: The temperature, in kelvin, of the gas that fills the domain at the start of the run.
+does: Starts T at this value everywhere, so the cold mixture from the inlet is lit as it flows into the hot gas.
+normal: 1200 to 2000 K. The one-step methane reaction needs well over 1000 K to react.
+risk: A cold start never ignites, and a very hot start gives a large pressure jump in the first steps, so the time step must be small.

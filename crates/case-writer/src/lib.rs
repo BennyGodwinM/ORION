@@ -22,6 +22,7 @@ pub mod pipe;
 pub mod pipe_bend;
 pub mod porous;
 pub mod preflight;
+pub mod reacting_chemistry;
 pub mod units;
 pub mod venturi;
 pub mod wizard_state;

@@ -356,6 +356,8 @@ fn field_help(id: FieldId) -> Option<&'static str> {
         FieldId::FreestreamPressure => "case.freestream_pressure",
         FieldId::Gravity => "case.gravity",
         FieldId::WallTemperature => "case.wall_temperature",
+        FieldId::FuelMassFraction => "case.fuel_mass_fraction",
+        FieldId::IgnitionTemperature => "case.ignition_temperature",
     })
 }
 
@@ -1259,17 +1261,32 @@ impl CaseSetupWizard {
         .into_iter()
         .filter(|(shown, ..)| *shown)
         .map(|(_, id, label)| (id, label.to_string()));
+        // A reacting family's inflow mixture and starting gas temperature follow.
+        let reacting = [
+            (
+                FieldId::FuelMassFraction,
+                "Fuel mass fraction (methane, 0 to 0.3)",
+            ),
+            (
+                FieldId::IgnitionTemperature,
+                "Ignition temperature (K, gas in the domain at the start)",
+            ),
+        ]
+        .into_iter()
+        .filter(|_| self.wizard.family().is_reacting())
+        .map(|(id, label)| (id, label.to_string()));
         let fields: Vec<(FieldId, String)> = fields[..4]
             .iter()
             .cloned()
             .chain(thermo)
             .chain(buoyancy)
+            .chain(reacting)
             .chain(fields[4..].iter().cloned())
             .collect();
         // A laminar family (icoFoam) has no turbulence inputs.
         let laminar = self.wizard.family().is_laminar();
         // A free-surface family (interFoam) uses water and air as they are.
-        let vof = self.wizard.family().is_vof();
+        let vof = self.wizard.family().has_fixed_fluid();
         for (id, label) in fields.into_iter().filter(|(id, _)| {
             !(laminar
                 && matches!(
@@ -2230,13 +2247,17 @@ impl CaseSetupWizard {
             (FieldId::FreestreamPressure, "Freestream pressure", ""),
             (FieldId::Gravity, "Gravity", "m/s^2"),
             (FieldId::WallTemperature, "Wall temperature", "K"),
+            (FieldId::FuelMassFraction, "Fuel mass fraction", ""),
+            (FieldId::IgnitionTemperature, "Ignition temperature", "K"),
             (FieldId::AngleOfAttack, "Angle of attack", "deg"),
             (FieldId::Sideslip, "Sideslip angle", "deg"),
         ] {
             // Gravity and the wall temperature belong to a buoyant family only.
             if (id == FieldId::Gravity && !self.wizard.family().uses_gravity())
                 || (id == FieldId::WallTemperature && !self.wizard.family().is_buoyant())
-                || (id == FieldId::KinematicViscosity && self.wizard.family().is_vof())
+                || (id == FieldId::KinematicViscosity && self.wizard.family().has_fixed_fluid())
+                || (matches!(id, FieldId::FuelMassFraction | FieldId::IgnitionTemperature)
+                    && !self.wizard.family().is_reacting())
             {
                 continue;
             }

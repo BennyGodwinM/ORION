@@ -37,11 +37,14 @@ fn other_family_terms(family: case_writer::wizard_state::SolverFamily) -> Vec<&'
         "PIMPLE",
         "outer corrector",
     ];
+    // A reacting family asks for an ignition temperature and writes the species.
+    const REACTING: [&str; 2] = ["Ignition", "Species"];
     const THERMO: [&str; 4] = ["Temperature", "thermophysical", "Specific heat", "Prandtl"];
     OTHER_FAMILY_TERMS
         .into_iter()
         .filter(|t| !(family.is_transient() && TRANSIENT.contains(t)))
         .filter(|t| !(family.is_compressible() && THERMO.contains(t)))
+        .filter(|t| !(family.is_reacting() && REACTING.contains(t)))
         .collect()
 }
 
@@ -100,9 +103,9 @@ fn test_uix_03_family_selector_offers_only_fitting_families() {
         }
     }
     assert_eq!(
-        offered_any, 9,
+        offered_any, 10,
         "PHY-10: steady or transient, incompressible or compressible RANS, laminar transient \
-         incompressible, and laminar hypersonic (steady or transient), transient buoyant RANS, and laminar transient free-surface flow, each fit one family"
+         incompressible, and laminar hypersonic (steady or transient), transient buoyant RANS, laminar transient free-surface flow, and laminar transient combustion, each fit one family"
     );
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);

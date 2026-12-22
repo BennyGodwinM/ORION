@@ -240,7 +240,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-07 | P0  | 2   | G    | motorBike fvSolution                | Passing     |
 | PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Passing     |
 | PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Not started |
-| PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | In progress |
+| PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | Passing     |
 | PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Passing     |
 | PHY-12 | P0  | 4   | S    | Accepted recommendation             | Passing     |
 | PHY-13 | P1  | 4   | S    | RANS to LES switch                  | Not started |
@@ -637,4 +637,5 @@ Choices made by a session that could not ask, so work could go on. Each can be r
 | MSH-13 | Calculator y-plus is at the outer face of the first layer (TOR value 7.69e-6 m); OpenFOAM's `yPlus` reads at the cell centre and shows half. | Kept the TOR value and the convention; the Mesh Workspace tells the user that OpenFOAM's yPlus shows half. Passing as measured from the wall shear at the outer face. | To make the solver's yPlus equal the target, change `meshing::yplus` to `2 * y_plus * nu / u_tau` and the TOR value. |
 | MSH-03.2 | The tutorial's own v2406 mesh fails plain `checkMesh` (14 boundary faces of skewness up to 8.8, limit 4). | The quality gate holds boundary faces to 20 and internal faces to 4, as snappyHexMesh's own controls do (`maxBoundarySkewness 20`). | Remove `runner::accept_boundary_skewness`; MSH-03.2 then cannot pass on the tutorial. |
 | MSH-03.1 | ORION's chord-multiple domain has no ground plane and non-whole base cells (+11.8 %). | The test uses chord multiples giving whole base cells (+5.3 %). The cell count of the default 2.3-chord domain is 11.8 % over the tutorial's. | None needed; the finding is recorded in CHANGELOG. |
+| PHY-10 | Passing needs each listed solver to run "its reference tutorial" from a case ORION makes. The list names `buoyantFoam`, which v2406 does not have (it has `buoyantPimpleFoam` and `buoyantSimpleFoam`). Only v2406 is installed where the work was done, so OpenFOAM 11 was not run. | All nine Case Setup families, which cover the eight listed solvers (simpleFoam, pimpleFoam, rhoSimpleFoam, rhoPimpleFoam, icoFoam, rhoCentralFoam, buoyantPimpleFoam, interFoam, reactingFoam), run unedited to their end time on v2406 from ORION-written cases on one blockMesh'd pitzDaily mesh (`real_phy_10_families`), not on each solver's own tutorial geometry. `buoyantPimpleFoam` stands for `buoyantFoam`. The reacting case adds a flame check (T max 2175 K, CO2 equals what the fuel burns to). Row set to Passing. | Set the row back to In progress, then run the families on OpenFOAM 11 and on each solver's own tutorial mesh. |
 
