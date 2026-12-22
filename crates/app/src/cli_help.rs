@@ -66,6 +66,7 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "Write a conjugate heat transfer case, a heated plate",
             ),
             ("droplet-case", "Write the droplet tracking files for icing"),
+            ("new-case", "Write a ready-to-run case from a template"),
             ("branch-case", "Copy a case with one parameter changed"),
         ],
     ),
@@ -205,6 +206,18 @@ pub fn command() -> Command {
         .get_subcommands()
         .map(|s| s.get_name().to_string())
         .collect();
+    // A command nobody has put in a group yet still shows, under "More commands", with the
+    // first sentence of its own description.
+    let more: Vec<(String, String)> = command
+        .get_subcommands()
+        .filter(|s| !s.is_hide_set() && summary(s.get_name()).is_none())
+        .map(|s| {
+            let about = s.get_about().map(|a| a.to_string()).unwrap_or_default();
+            let about = without_codes(&about);
+            let first = about.split(". ").next().unwrap_or("").trim_end_matches('.');
+            (s.get_name().to_string(), first.to_string())
+        })
+        .collect();
     for name in &names {
         command = command.mut_subcommand(name, |sub| {
             // Hidden from the generated list: the grouped list in the template replaces it.
@@ -221,6 +234,13 @@ pub fn command() -> Command {
     for (heading, entries) in GROUPS {
         listing.push_str(&format!("{heading}:\n"));
         for (name, line) in *entries {
+            listing.push_str(&format!("  {name:<width$}{line}\n"));
+        }
+        listing.push('\n');
+    }
+    if !more.is_empty() {
+        listing.push_str("More commands:\n");
+        for (name, line) in &more {
             listing.push_str(&format!("  {name:<width$}{line}\n"));
         }
         listing.push('\n');
@@ -288,21 +308,24 @@ mod tests {
         assert_eq!(without_codes("Run it (RUN-01)."), "Run it.");
     }
 
+    /// A name in a group that is no command would show in the help and fail when run.
     #[test]
-    fn test_every_command_is_listed_once_in_a_group() {
+    fn test_every_listed_command_exists_once() {
         let command = crate::cli::Cli::command();
         let mut listed: Vec<&str> = GROUPS
             .iter()
             .flat_map(|(_, e)| e.iter().map(|(n, _)| *n))
             .collect();
-        let mut actual: Vec<&str> = command
-            .get_subcommands()
-            .filter(|s| !s.is_hide_set())
-            .map(|s| s.get_name())
-            .collect();
+        let before = listed.len();
         listed.sort_unstable();
-        actual.sort_unstable();
-        assert_eq!(listed, actual, "commands and help groups differ");
+        listed.dedup();
+        assert_eq!(listed.len(), before, "a command is listed twice");
+        for name in listed {
+            assert!(
+                command.find_subcommand(name).is_some(),
+                "{name} is in a help group but is not a command"
+            );
+        }
     }
 
     /// No help page, of the program or of any command, names a requirement or a test.
