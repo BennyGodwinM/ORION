@@ -21974,3 +21974,4 @@ mod terminology_audit;
 
 // INT-07: the link to the CAD file and the offer to update the geometry.
 mod cad_link;
+mod mesh_export;

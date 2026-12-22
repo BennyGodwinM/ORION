@@ -192,22 +192,26 @@ impl DiskUsePanel {
     /// The section. `case` is the case folder, or None when there is none.
     pub fn render(&mut self, ui: &mut egui::Ui, case: Option<&std::path::Path>) {
         use crate::widgets::skippable::add_enabled_skippable;
-        let Some(case) = case.filter(|c| c.join("system").is_dir()) else {
+        let case = case.filter(|c| c.join("system").is_dir());
+        if let Some(case) = case {
+            self.poll(case);
+        } else {
             ui.label("No case to check: open or create a case first.");
-            return;
-        };
-        self.poll(case);
+        }
+        let have_case = case.is_some();
+        let case_path = case.map(std::path::Path::to_path_buf).unwrap_or_default();
         let working = self.is_working();
         if self.confirming && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.confirming = false;
         }
         ui.horizontal(|ui| {
-            if add_enabled_skippable(ui, !working, egui::Button::new(CHECK_LABEL))
+            if add_enabled_skippable(ui, have_case && !working, egui::Button::new(CHECK_LABEL))
                 .on_hover_text("Reads the time folders and tells what could be compressed.")
                 .clicked()
                 && !working
+                && have_case
             {
-                self.start(case.to_path_buf(), Job::Check);
+                self.start(case_path.clone(), Job::Check);
             }
             crate::option_help::button(ui, "run.disk_check");
         });
@@ -217,7 +221,7 @@ impl DiskUsePanel {
         ui.horizontal(|ui| {
             if add_enabled_skippable(
                 ui,
-                !working && can_compress,
+                have_case && !working && can_compress,
                 egui::Button::new(COMPRESS_LABEL),
             )
             .on_hover_text("Compresses the stored times with gzip, after you confirm.")
@@ -253,18 +257,22 @@ impl DiskUsePanel {
                 if keep.clicked() {
                     self.confirming = false;
                 } else if go.clicked() {
-                    self.start(case.to_path_buf(), Job::Compress);
+                    self.start(case_path.clone(), Job::Compress);
                 }
             });
         }
         ui.horizontal(|ui| {
-            if add_enabled_skippable(ui, !working && can_expand, egui::Button::new(EXPAND_LABEL))
-                .on_hover_text("Expands every compressed time-folder file back to a plain file.")
-                .clicked()
+            if add_enabled_skippable(
+                ui,
+                have_case && !working && can_expand,
+                egui::Button::new(EXPAND_LABEL),
+            )
+            .on_hover_text("Expands every compressed time-folder file back to a plain file.")
+            .clicked()
                 && !working
                 && can_expand
             {
-                self.start(case.to_path_buf(), Job::Expand);
+                self.start(case_path.clone(), Job::Expand);
             }
             crate::option_help::button(ui, "run.disk_expand");
         });
@@ -390,15 +398,17 @@ mod tests {
     fn the_confirmation_starts_on_the_safe_answer_and_escape_keeps_the_files() {
         let case = std::env::temp_dir().join(format!("orion-disk-confirm-{}", std::process::id()));
         std::fs::create_dir_all(case.join("system")).unwrap();
-        let mut panel = DiskUsePanel::default();
-        panel.summary = Some(Summary {
-            plain_files: 2,
-            plain_bytes: 90_000,
-            times: vec!["0.1".into(), "0.2".into()],
+        let mut panel = DiskUsePanel {
+            summary: Some(Summary {
+                plain_files: 2,
+                plain_bytes: 90_000,
+                times: vec!["0.1".into(), "0.2".into()],
+                ..Default::default()
+            }),
+            confirming: true,
+            confirm_focus: true,
             ..Default::default()
-        });
-        panel.confirming = true;
-        panel.confirm_focus = true;
+        };
         let ctx = egui::Context::default();
         let frame = |panel: &mut DiskUsePanel, events: Vec<egui::Event>| {
             let input = egui::RawInput {
