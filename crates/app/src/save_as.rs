@@ -344,10 +344,12 @@ pub fn relocate_run_history(
         if p.starts_with(dir) {
             return;
         }
+        // path-ok: split into components to find the project's own folder; never shown.
         let text = p.to_string_lossy().into_owned();
         let parts: Vec<&str> = text.split(['/', '\\']).collect();
         let Some(at) = parts
             .iter()
+            // path-ok: compared with the folder names, never shown.
             .position(|c| owned.iter().any(|o| o.to_string_lossy() == *c))
         else {
             return;

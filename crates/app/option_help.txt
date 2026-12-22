@@ -378,6 +378,12 @@ does: The second-order schemes keep time-resolved features such as vortices shar
 normal: Euler for a first run; Backward for results that depend on the time history.
 risk: Crank-Nicolson at a high Courant number can oscillate; Euler smears unsteady flow.
 
+[case.change_family] Change solver family
+what: Moves the case to another solver family, such as steady to transient or RANS to laminar.
+does: Lists the settings that would be removed, added and changed, and the case files that would be written differently, before anything changes.
+normal: Check the lists, then Apply; Cancel keeps the case exactly as it is.
+risk: Settings only the old family has are dropped; the values you typed for settings both families have are kept.
+
 [case.simplec] Use SIMPLEC
 what: The consistent form of the SIMPLE pressure-velocity coupling.
 does: Allows larger relaxation factors, so steady runs often converge in fewer iterations.

@@ -60,9 +60,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ARC-02 | P0  | 1   | R    | Installer size measurement                | In progress |
 | ARC-03 | P0  | 0   | R    | 20 cold starts on reference machine       | Not started |
 | ARC-04 | P0  | 0   | R    | 5-million-triangle test mesh              | In progress |
-| ARC-05 | P0  | 3   | F+R  | Stub backend with scripted logs           | In progress |
+| ARC-05 | P0  | 3   | F+R  | Stub backend with scripted logs           | Passing     |
 | ARC-06 | P0  | 0   | I    | pitzDaily and stub backend                | Passing     |
-| ARC-07 | P0  | 2   | S    | pitzDaily exported to plain WSL terminal  | In progress |
+| ARC-07 | P0  | 2   | S    | pitzDaily exported to plain WSL terminal  | Passing     |
 | ARC-08 | P1  | 1   | I    | Project file round trip, version N to N+1 | In progress |
 | ARC-09 | P1  | 1   | R    | Idle project open for 10 minutes          | Not started |
 | ARC-10 | P1  | 0   | U+I  | Per-module build in CI                    | In progress |
@@ -243,7 +243,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | In progress |
 | PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Passing     |
 | PHY-12 | P0  | 4   | S    | Accepted recommendation             | Passing     |
-| PHY-13 | P1  | 4   | S    | RANS to LES switch                  | Not started |
+| PHY-13 | P1  | 4   | S    | RANS to LES switch                  | In progress |
 
 ### 4.2 Boundary and Initial Conditions, Numerics (PHY-14 to PHY-23)
 
