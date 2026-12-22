@@ -64,9 +64,16 @@ fn bind_listener(lock_name: &str) -> std::io::Result<TcpListener> {
 }
 
 pub fn acquire(lock_name: &str) -> InstanceGuard {
+    acquire_with(lock_name, true)
+}
+
+/// INT-24: `acquire`, with the loopback listener only when `listen` is true. In locked mode
+/// (Network access = No network) no socket is opened at all, so a second launch cannot hand
+/// over to this window.
+pub fn acquire_with(lock_name: &str, listen: bool) -> InstanceGuard {
     let lock = SingleInstance::new(lock_name).expect("failed to create single-instance lock");
     let is_first = lock.is_single();
-    let listener = if is_first {
+    let listener = if is_first && listen {
         match bind_listener(lock_name) {
             Ok(listener) => Some(listener),
             Err(e) => {
@@ -316,6 +323,9 @@ pub enum Launch {
     Focused,
     /// Another instance holds the lock but never answered within the wait.
     Unresponsive,
+    /// INT-24: another instance holds the lock and locked mode forbids the socket a hand-over
+    /// needs: this launch exits and says to switch to the running window.
+    RunningLocked,
 }
 
 /// How long a second launch waits for a running instance to answer (or for a killed one to
@@ -327,6 +337,20 @@ pub const FOCUS_WAIT: std::time::Duration = std::time::Duration::from_millis(150
 /// after the process dies) or one still starting, so the lock and the signal are both retried
 /// until `wait` runs out — never a silent exit while the lock is only briefly held.
 pub fn acquire_or_focus(lock_name: &str, wait: std::time::Duration) -> Launch {
+    acquire_or_focus_with(lock_name, wait, true)
+}
+
+/// `acquire_or_focus` with locked mode: when `network` is false no socket is opened or
+/// connected to, and a second launch ends with `Launch::RunningLocked`.
+pub fn acquire_or_focus_with(lock_name: &str, wait: std::time::Duration, network: bool) -> Launch {
+    if !network {
+        let guard = acquire_with(lock_name, false);
+        return if guard.is_first {
+            Launch::First(guard)
+        } else {
+            Launch::RunningLocked
+        };
+    }
     let deadline = std::time::Instant::now() + wait;
     loop {
         let guard = acquire(lock_name);
@@ -476,6 +500,23 @@ pub fn should_show_window(is_first: bool) -> bool {
 mod tests {
     use super::*;
 
+    /// INT-24: in locked mode the first launch opens no listener and writes no port file, and a
+    /// second launch connects to nothing: it ends with `RunningLocked`.
+    #[test]
+    fn test_int_24_locked_launch_opens_no_socket() {
+        let name = format!("orion-int24-lock-{}", std::process::id());
+        let _ = std::fs::remove_file(port_file(&name));
+        let first = acquire_with(&name, false);
+        assert!(first.is_first);
+        assert!(first.listener.is_none(), "no listener in locked mode");
+        assert!(!port_file(&name).exists(), "no port recorded");
+        let second = acquire_or_focus_with(&name, std::time::Duration::from_millis(200), false);
+        assert!(matches!(second, Launch::RunningLocked));
+        drop(first);
+        let again = acquire_or_focus_with(&name, std::time::Duration::from_millis(200), false);
+        assert!(matches!(again, Launch::First(_)));
+    }
+
     /// #192 review: the tests run on `Timings::PRODUCT` scaled, so the shipped values themselves
     /// are pinned here — a change to any of them (or to their order) must be deliberate.
     #[test]
@@ -614,6 +655,7 @@ mod tests {
                 Launch::First(_) => "first",
                 Launch::Focused => "focused",
                 Launch::Unresponsive => "unresponsive",
+                Launch::RunningLocked => "running locked",
             }
         );
         assert!(started.elapsed() < std::time::Duration::from_secs(2));

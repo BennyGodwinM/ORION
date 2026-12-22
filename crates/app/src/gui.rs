@@ -9789,6 +9789,12 @@ fn native_options() -> eframe::NativeOptions {
 
 /// Issue #53: what a launch says (problem, next action) when another ORION holds the
 /// single-instance lock but never answers — instead of exiting silently.
+/// INT-24: the second launch in locked mode.
+const LOCKED_INSTANCE_MESSAGE: (&str, &str) = (
+    "ORION is already running, and Network access is set to No network, so this launch cannot bring its window forward.",
+    "Switch to the running ORION window from the taskbar.",
+);
+
 const UNRESPONSIVE_INSTANCE_MESSAGE: (&str, &str) = (
     "ORION is already running, but its window did not respond.",
     "Close ORION (end it in Task Manager if no window is open), then start it again.",
@@ -9830,22 +9836,52 @@ pub fn run(app_data: Option<std::path::PathBuf>, backend: ExecutionBackend) {
     // TOR-01-mT5p854: acquire the single-instance lock before anything else. A second launch
     // signals the first instance and exits here — it never creates a window. Issue #53: a lock
     // still held by an instance that was just killed is waited out, not taken as a running one.
-    let mut instance_guard =
-        match single_instance::acquire_or_focus(&lock_name, single_instance::FOCUS_WAIT) {
-            single_instance::Launch::First(guard) => guard,
-            single_instance::Launch::Focused => return,
-            single_instance::Launch::Unresponsive => {
-                let (problem, next) = UNRESPONSIVE_INSTANCE_MESSAGE;
-                tracing::error!("{problem} {next}");
-                rfd::MessageDialog::new()
-                    .set_level(rfd::MessageLevel::Error)
-                    .set_title("ORION")
-                    .set_description(format!("{problem}\n\n{next}"))
-                    .set_buttons(rfd::MessageButtons::Ok)
-                    .show();
-                std::process::exit(1);
-            }
-        };
+    // INT-24: in locked mode (Network access = No network) no socket is opened.
+    let policy_dir = app_data
+        .clone()
+        .or_else(crate::network_policy::Policy::default_dir);
+    let policy = policy_dir.as_deref().map_or_else(
+        crate::network_policy::Policy::open,
+        crate::network_policy::Policy::load,
+    );
+    if let Some(dir) = policy_dir.as_deref() {
+        crate::access_log::record(
+            dir,
+            "started",
+            "gui",
+            &format!("network-access={}", policy.mode.label()),
+        );
+    }
+    let mut instance_guard = match single_instance::acquire_or_focus_with(
+        &lock_name,
+        single_instance::FOCUS_WAIT,
+        policy.allows_listener(),
+    ) {
+        single_instance::Launch::First(guard) => guard,
+        single_instance::Launch::Focused => return,
+        single_instance::Launch::RunningLocked => {
+            let (problem, next) = LOCKED_INSTANCE_MESSAGE;
+            tracing::error!("{problem} {next}");
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Info)
+                .set_title("ORION")
+                .set_description(format!("{problem}\n\n{next}"))
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
+            return;
+        }
+        single_instance::Launch::Unresponsive => {
+            let (problem, next) = UNRESPONSIVE_INSTANCE_MESSAGE;
+            tracing::error!("{problem} {next}");
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Error)
+                .set_title("ORION")
+                .set_description(format!("{problem}\n\n{next}"))
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
+            std::process::exit(1);
+        }
+    };
 
     let _ = eframe::run_native(
         APP_ID,
