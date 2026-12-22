@@ -1,5 +1,5 @@
 //! The application shell: window chrome, native menu bar, workflow bar, docking layout, and
-//! window-state persistence. Composes the Geometry Workspace (S-01) reference screen.
+//! window-state persistence. Composes the Geometry Workspace reference screen.
 //!
 //! Reliability (Epic l44GpCB): every edit is detected once per frame from a cheap fingerprint
 //! of the project state and pushed onto the undo stack; it stays unsaved (the title bar shows a
@@ -894,6 +894,9 @@ struct OrionApp {
     /// ADV-36 / ADV-37 / ADV-38: the Pipe flow section under the Droplet tracking section.
     pipe_flow: crate::screens::pipe_flow::PipeForm,
     adv_templates: crate::screens::advanced_templates::TemplateForm,
+    /// NUM-11 / INT-12 / INT-14 / PRJ-03 / NUM-08: the Study panel's design, optimization, branch
+    /// and comparison tools.
+    design_tools: crate::screens::design_tools::DesignTools,
     /// PRJ-02: what was written into the case folder of a project started from a template.
     template_note: Option<crate::screens::template_picker::TemplateNote>,
     /// Set when the switch confirmation is cancelled: the restored banner's action takes focus.
@@ -967,10 +970,10 @@ struct OrionApp {
     needs_mesh_hint: Option<(Instant, bool)>,
     /// RUN-01: the pitzDaily template copy running on its worker thread, with its stop flag.
     template_load: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
-    /// Epic 5VCJdAl: Settings > OpenFOAM (S-07) — the chosen installation every mesh, run and
+    /// Epic 5VCJdAl: Settings > OpenFOAM — the chosen installation every mesh, run and
     /// study uses.
     openfoam: OpenFoamSettings,
-    /// Issue #73: Settings > General (S-08) — theme, default unit, autosave interval.
+    /// Issue #73: Settings > General — theme, default unit, autosave interval.
     general: GeneralSettingsScreen,
     /// UIX-27: the keyboard shortcuts in force, read from `shortcuts.txt` at launch.
     keymap: crate::keymap::Keymap,
@@ -1304,12 +1307,12 @@ fn dock_style(
 fn default_dock_layout() -> DockState<String> {
     let mut state = DockState::new(vec!["3D Viewport".to_string()]);
     let surface = state.main_surface_mut();
-    // UIX-29: the 3D Viewport gets 0.86 x 0.82 x 0.83 of the dock area, over half the window
-    // at 1920 by 1080 once the header and tab bars are taken off.
+    // UIX-29: the 3D Viewport gets 0.87 x 0.86 x 0.88 of the dock area, over half the window
+    // at 1920 by 1080 once the header, the bars and the tab bars are taken off.
     let [viewport, _props] =
-        surface.split_right(NodeIndex::root(), 0.86, vec!["Properties".to_string()]);
-    let [viewport, _tree] = surface.split_left(viewport, 0.18, vec!["Model Tree".to_string()]);
-    let [_viewport, _log] = surface.split_below(viewport, 0.83, vec!["Log".to_string()]);
+        surface.split_right(NodeIndex::root(), 0.87, vec!["Properties".to_string()]);
+    let [viewport, _tree] = surface.split_left(viewport, 0.16, vec!["Model Tree".to_string()]);
+    let [_viewport, _log] = surface.split_below(viewport, 0.88, vec!["Log".to_string()]);
     state
 }
 
@@ -1390,6 +1393,13 @@ impl<'a> TabViewer for GeometryDockViewer<'a> {
             _ => {}
         }
     }
+}
+
+/// What the next-step bar shows.
+struct NextStep {
+    message: String,
+    /// The tab to open and the button's label.
+    button: Option<(usize, String)>,
 }
 
 impl OrionApp {
@@ -1594,6 +1604,7 @@ impl OrionApp {
             droplets: Default::default(),
             pipe_flow: Default::default(),
             adv_templates: Default::default(),
+            design_tools: Default::default(),
             template_note: None,
             switch_confirm_banner: None,
             refocus_project_banner: false,
@@ -2013,6 +2024,95 @@ impl OrionApp {
             && self.saved_fingerprint != Some(self.last_fingerprint)
     }
 
+    /// The Project menu in the top bar: the commands that start, open and save a project, the
+    /// same ones the command palette and the native menu run.
+    fn project_menu(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        use crate::command_palette::CommandId as C;
+        let items = [
+            ("New project", C::NewProject),
+            ("Open project", C::OpenProject),
+            ("Save", C::Save),
+            ("Save as", C::SaveAs),
+            ("Import geometry", C::ImportGeometry),
+            ("Export case", C::ExportCase),
+        ];
+        let mut chosen = None;
+        let menu = ui.menu_button("Project", |ui| {
+            for (label, id) in items {
+                let why = self.palette_unavailable(id);
+                let shortcut = self
+                    .keymap
+                    .display_of(crate::keymap::Bound::Command(id))
+                    .unwrap_or_default();
+                let mut button = egui::Button::new(label);
+                if !shortcut.is_empty() {
+                    button = button.shortcut_text(shortcut);
+                }
+                let response =
+                    crate::widgets::skippable::add_enabled_skippable(ui, why.is_none(), button);
+                let response = match why {
+                    Some(why) => response.on_disabled_hover_text(why),
+                    None => response,
+                };
+                if response.clicked() {
+                    chosen = Some(id);
+                    ui.close_menu();
+                }
+            }
+        });
+        menu.response
+            .on_hover_text("Start, open or save a project, or import a geometry");
+        if let Some(id) = chosen {
+            self.run_palette_command(id, ctx);
+        }
+    }
+
+    /// The next-step bar: one sentence on what to do now and, when another step is ready, the
+    /// button that opens it.
+    fn next_step(&self) -> NextStep {
+        use crate::workflow_state::StepState;
+        const HINTS: [&str; 5] = [
+            "Import a geometry file, then check it for open edges.",
+            "Choose the mesh resolution and generate the mesh.",
+            "Answer the physics questions and write the case.",
+            "Start the run and watch the residuals fall.",
+            "Open the results and check the fields.",
+        ];
+        let states = self.workflow_states();
+        let tab = self.active_tab;
+        if tab >= 5 {
+            return NextStep {
+                message: "History & Trust keeps every change, run and credibility record.".into(),
+                button: None,
+            };
+        }
+        if states[tab] == StepState::Complete && tab + 1 < 5 && self.tab_enabled(tab + 1) {
+            return NextStep {
+                message: format!("{} is complete. {}", WORKFLOW_TABS[tab], HINTS[tab + 1]),
+                button: Some((tab + 1, format!("Next: {}", WORKFLOW_TABS[tab + 1]))),
+            };
+        }
+        let first_open = (0..5).find(|i| states[*i] != StepState::Complete);
+        if let Some(i) = first_open.filter(|i| *i != tab && self.tab_enabled(*i)) {
+            return NextStep {
+                message: format!("Next: {}", HINTS[i]),
+                button: Some((i, format!("Go to {}", WORKFLOW_TABS[i]))),
+            };
+        }
+        let message = if states[tab] == StepState::HasErrors {
+            format!(
+                "{} has errors. Fix them before you go on.",
+                WORKFLOW_TABS[tab]
+            )
+        } else {
+            HINTS[tab].to_string()
+        };
+        NextStep {
+            message,
+            button: None,
+        }
+    }
+
     /// UIX-12: what the status bar says now.
     /// UIX-02: the state of the five workflow steps, read off the screens.
     fn workflow_states(&self) -> [crate::workflow_state::StepState; 5] {
@@ -2291,7 +2391,7 @@ impl OrionApp {
                             "Cannot {verb}: the mesh on disk is from a different mesh run than \
                              the one this step shows, and {verb} cannot bring a mesh back."
                         ),
-                        "To use other mesh settings, change them on the Mesh Workspace (S-02) \
+                        "To use other mesh settings, change them on the Mesh Workspace \
                          and click Re-mesh.",
                         "Dismiss",
                     ));
@@ -2321,7 +2421,7 @@ impl OrionApp {
                     if edited.len() == 1 { "it" } else { "them" }
                 ),
                 "To keep that edit, leave the case as it is. To replace it with the Case Setup \
-                 values, click Solve on Case Setup (S-03).",
+                 values, click Solve on Case Setup.",
                 "Dismiss",
             ));
         }
@@ -2353,7 +2453,7 @@ impl OrionApp {
                         not_restored.len()
                     );
                     format!(
-                        "{} could not be put back: click Solve on Case Setup (S-03) to write \
+                        "{} could not be put back: click Solve on Case Setup to write \
                          the case again.",
                         not_restored.len()
                     )
@@ -2365,7 +2465,7 @@ impl OrionApp {
                     ),
                     format!(
                         "Fix the problem named above, then press {shortcut} again; or click \
-                         Solve on Case Setup (S-03)."
+                         Solve on Case Setup."
                     ),
                     "Dismiss",
                 ))
@@ -3909,104 +4009,228 @@ impl OrionApp {
         }
         // UIX-12: the status bar: solver state, mesh size, unit system and autosave state.
         let status = self.status_items();
-        egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                for (i, text) in status.all().iter().enumerate() {
-                    if i > 0 {
-                        ui.separator();
-                    }
-                    ui.label(*text);
-                }
-            });
-        });
-        egui::TopBottomPanel::top("workflow_bar").show(ctx, |ui| {
-            // TOR-01-4yTl4vG: `horizontal_wrapped` lets the workflow tabs and version button
-            // drop to a second line at the 1024px minimum width instead of clipping.
-            crate::widgets::skippable::add_enabled_ui_behind_modal(ui, modal_open, |ui| {
+        egui::TopBottomPanel::bottom("status_bar")
+            .frame(
+                crate::widgets::shell::bar_frame(ctx)
+                    .inner_margin(egui::Margin::symmetric(12.0, 4.0)),
+            )
+            .show(ctx, |ui| {
+                let mid = theme::color32(theme::tokens_for(ui.visuals()).mid);
                 ui.horizontal_wrapped(|ui| {
-                    // TOR-01-x9cOO3y: the brand mark is chrome, not a document heading — the page
-                    // has exactly one `ui.heading`, rendered in the central panel below.
-                    ui.label(egui::RichText::new("ORION").strong().size(16.0));
-                    ui.separator();
-                    let compact = self.compact_toolbar;
-                    // UIX-32 / UIX-27: the keymap's "Go to …" shortcuts open the workflow tabs.
-                    for (i, tab) in WORKFLOW_TABS.iter().enumerate() {
-                        let selected = self.active_tab == i;
-
-                        let tab_shortcut = self.keymap.display_of(crate::keymap::Bound::Command(
-                            crate::command_palette::CommandId::GoToTab(i),
-                        ));
-                        // Keyboard & focus: a disabled tab is drawn as a plain (disabled)
-                        // label, which takes no keyboard focus — egui 0.28 lets a disabled
-                        // focusable widget take Tab focus and then drops it, which would send
-                        // Tab back to the first tab and make every control after it
-                        // unreachable by keyboard.
-                        if !self.tab_enabled(i) {
-                            crate::widgets::tool_button::disabled_tool(
-                                ui,
-                                WORKFLOW_ICONS[i],
-                                tab,
-                                compact,
-                            );
-                            continue;
+                    for (i, text) in status.all().iter().enumerate() {
+                        if i > 0 {
+                            ui.label(egui::RichText::new("\u{b7}").small().color(mid));
                         }
-                        let tab_response = crate::widgets::tool_button::tool_button(
-                            ui,
-                            WORKFLOW_ICONS[i],
-                            tab,
-                            selected,
-                            compact,
-                            tab_shortcut.as_deref(),
-                        );
-                        // Issue #183: the discard confirmation removed the button that opened it, so
-                        // focus goes to the nearest control that remains: the open screen's tab.
-                        if selected && std::mem::take(&mut self.focus_active_tab) {
-                            tab_response.request_focus();
-                        }
-                        if tab_response.clicked() {
-                            self.active_tab = i;
-                        }
-                    }
-                    // UIX-26: the layouts, one click from the main window.
-                    if crate::widgets::tool_button::tool_button(
-                        ui,
-                        crate::widgets::tool_button::Icon::Layouts,
-                        "Layouts",
-                        self.layouts_window.open,
-                        compact,
-                        None,
-                    )
-                    .clicked()
-                    {
-                        self.layouts_window.open();
-                    }
-                    if ui
-                        .button("Help")
-                        .on_hover_text("Open the searchable help (F1)")
-                        .clicked()
-                    {
-                        self.help_window.open();
-                    }
-                    if ui
-                        .button(format!("ORION v{}", env!("CARGO_PKG_VERSION")))
-                        .on_hover_text("Open the About window: version, licences and credits")
-                        .clicked()
-                    {
-                        self.show_about = true;
+                        ui.label(egui::RichText::new(*text).small().color(mid));
                     }
                 });
-                // UIX-02 / UIX-18: the state of each workflow step in words, never by colour
-                // alone.
-                let line = self
-                    .workflow_states()
-                    .iter()
-                    .zip(WORKFLOW_TABS)
-                    .map(|(state, tab)| format!("{tab}: {}", state.label()))
-                    .collect::<Vec<_>>()
-                    .join("  ·  ");
-                ui.weak(format!("Workflow steps  ·  {line}"));
             });
-        });
+        // The next-step bar: what to do now and one button to get there.
+        let next = self.next_step();
+        let mut go_next = None;
+        egui::TopBottomPanel::bottom("next_step_bar")
+            .exact_height(32.0)
+            .frame(crate::widgets::shell::bar_frame(ctx))
+            .show(ctx, |ui| {
+                crate::widgets::skippable::add_enabled_ui_behind_modal(ui, modal_open, |ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if let Some((tab, label)) = &next.button {
+                            let button =
+                                egui::Button::new(egui::RichText::new(label.as_str()).color(
+                                    theme::color32(theme::tokens_for(ui.visuals()).on_accent),
+                                ))
+                                .fill(theme::color32(theme::tokens_for(ui.visuals()).accent));
+                            if ui
+                                .add(button)
+                                .on_hover_text("Open the next step of the workflow")
+                                .clicked()
+                            {
+                                go_next = Some(*tab);
+                            }
+                        }
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(next.message.as_str())
+                                        .color(theme::color32(theme::tokens_for(ui.visuals()).mid)),
+                                )
+                                .truncate(),
+                            );
+                        });
+                    });
+                });
+            });
+        if let Some(tab) = go_next {
+            self.active_tab = tab;
+        }
+        // The top bar: the mark, the Project menu, the command bar and the utility buttons.
+        egui::TopBottomPanel::top("top_bar")
+            .exact_height(42.0)
+            .frame(crate::widgets::shell::bar_frame(ctx))
+            .show(ctx, |ui| {
+                crate::widgets::skippable::add_enabled_ui_behind_modal(ui, modal_open, |ui| {
+                    let full = ui.max_rect();
+                    let palette_shortcut = self
+                        .keymap
+                        .display_of(crate::keymap::Bound::Palette)
+                        .unwrap_or_default();
+                    let wide = full.width() >= 880.0;
+                    let mut open_palette = false;
+                    if wide {
+                        let width = 360.0_f32.min(full.width() * 0.34);
+                        open_palette = crate::widgets::shell::command_bar(
+                            ui,
+                            full.center().x,
+                            width,
+                            &palette_shortcut,
+                        )
+                        .clicked();
+                    }
+                    ui.horizontal_centered(|ui| {
+                        // TOR-01-x9cOO3y: the brand mark is chrome, not a document heading: the
+                        // page has exactly one `ui.heading`, rendered in the central panel.
+                        crate::widgets::shell::logo(ui, 24.0);
+                        ui.label(
+                            egui::RichText::new("ORION")
+                                .strong()
+                                .size(16.0)
+                                .color(theme::color32(theme::tokens_for(ui.visuals()).ink)),
+                        );
+                        ui.add_space(6.0);
+                        self.project_menu(ui, ctx);
+                        // The right-hand group sits at the right edge: the gap is the room left
+                        // over, using the group's width from the last frame.
+                        let text_w = |text: &str| {
+                            ui.fonts(|f| {
+                                f.layout_no_wrap(
+                                    text.to_string(),
+                                    egui::TextStyle::Button.resolve(ui.style()),
+                                    egui::Color32::WHITE,
+                                )
+                                .size()
+                                .x
+                            })
+                        };
+                        let pad = 2.0 * ui.spacing().button_padding.x;
+                        let gap = ui.spacing().item_spacing.x;
+                        let estimate = text_w(&format!("ORION v{}", env!("CARGO_PKG_VERSION")))
+                            + pad
+                            + text_w("Help")
+                            + pad
+                            + if self.compact_toolbar {
+                                crate::widgets::tool_button::ICON_SIZE + pad
+                            } else {
+                                crate::widgets::tool_button::ICON_SIZE
+                                    + 2.0
+                                    + text_w("Layouts")
+                                    + pad
+                            }
+                            + 2.0 * gap;
+                        let right_width = estimate + 8.0;
+                        ui.add_space((ui.available_width() - right_width).max(8.0));
+                        if !wide
+                            && ui
+                                .button("Search")
+                                .on_hover_text(format!(
+                                    "Search or run a command ({palette_shortcut})"
+                                ))
+                                .clicked()
+                        {
+                            open_palette = true;
+                        }
+                        // UIX-26: the layouts, one click from the main window.
+                        if crate::widgets::tool_button::tool_button(
+                            ui,
+                            crate::widgets::tool_button::Icon::Layouts,
+                            "Layouts",
+                            self.layouts_window.open,
+                            self.compact_toolbar,
+                            None,
+                        )
+                        .clicked()
+                        {
+                            self.layouts_window.open();
+                        }
+                        if ui
+                            .button("Help")
+                            .on_hover_text("Open the searchable help (F1)")
+                            .clicked()
+                        {
+                            self.help_window.open();
+                        }
+                        if ui
+                            .button(format!("ORION v{}", env!("CARGO_PKG_VERSION")))
+                            .on_hover_text("Open the About window: version, licences and credits")
+                            .clicked()
+                        {
+                            self.show_about = true;
+                        }
+                    });
+                    if open_palette {
+                        self.palette.open(ctx);
+                    }
+                });
+            });
+        // The workflow steps, each with its state in words (UIX-02 / UIX-18).
+        egui::TopBottomPanel::top("workflow_bar")
+            .exact_height(44.0)
+            .frame(crate::widgets::shell::bar_frame(ctx))
+            .show(ctx, |ui| {
+                // TOR-01-4yTl4vG: the steps scroll sideways instead of clipping at the 1024px
+                // minimum width.
+                crate::widgets::skippable::add_enabled_ui_behind_modal(ui, modal_open, |ui| {
+                    egui::ScrollArea::horizontal()
+                        .id_source("workflow_steps_scroll")
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                        .show(ui, |ui| {
+                            ui.horizontal_centered(|ui| {
+                                ui.spacing_mut().item_spacing.x = 4.0;
+                                let compact = self.compact_toolbar;
+                                let states = self.workflow_states();
+                                for (i, tab) in WORKFLOW_TABS.iter().enumerate() {
+                                    // UIX-32 / UIX-27: the keymap's "Go to ..." shortcuts open
+                                    // the steps.
+                                    let tab_shortcut =
+                                        self.keymap.display_of(crate::keymap::Bound::Command(
+                                            crate::command_palette::CommandId::GoToTab(i),
+                                        ));
+                                    let state = states.get(i).map_or("", |s| s.label());
+                                    let enabled = self.tab_enabled(i);
+                                    let tip = match (enabled, &tab_shortcut) {
+                                        (false, _) => {
+                                            format!("{tab}: not available yet")
+                                        }
+                                        (true, Some(key)) => format!("{tab} ({key})"),
+                                        (true, None) => tab.to_string(),
+                                    };
+                                    let response = crate::widgets::shell::step(
+                                        ui,
+                                        &crate::widgets::shell::StepLook {
+                                            icon: WORKFLOW_ICONS[i],
+                                            label: tab,
+                                            state,
+                                            selected: self.active_tab == i,
+                                            enabled,
+                                            compact,
+                                        },
+                                        &tip,
+                                    );
+                                    // Issue #183: the discard confirmation removed the button
+                                    // that opened it, so focus goes to the open screen's step.
+                                    if self.active_tab == i
+                                        && enabled
+                                        && std::mem::take(&mut self.focus_active_tab)
+                                    {
+                                        response.request_focus();
+                                    }
+                                    if enabled && response.clicked() {
+                                        self.active_tab = i;
+                                    }
+                                }
+                            });
+                        });
+                });
+            });
 
         // Issue #149 review: the held project save is shown for as long as it is held, drawn
         // from the flag itself — a later message on the banner slot cannot hide it.
@@ -4387,7 +4611,7 @@ impl OrionApp {
         if settings_action.open_general {
             self.general.open_screen(settings_action.invoker);
         }
-        // Issue #73: Settings > General (S-08), the page beside Settings > OpenFOAM. Each hands
+        // Issue #73: Settings > General, the page beside Settings > OpenFOAM. Each hands
         // the control that opened the pages to the other, so closing either returns focus to it.
         let general_action = self.general.render(ctx);
         if general_action.open_openfoam {
@@ -5538,6 +5762,58 @@ impl OrionApp {
                 self.adv_templates.target = dir.to_string_lossy().into_owned(); // path-ok: the folder field holds the path the user picked, not a message
             }
         }
+        // NUM-11 / INT-12 / INT-14 / PRJ-03 / NUM-08: design, optimization, branch and comparison.
+        ui.add_space(8.0);
+        self.render_design_tools(ui);
+    }
+
+    /// The Study panel's "Study design and optimization" section and what it asks of the app:
+    /// a place to save a table, a folder to branch into, the design as the study's cases, and
+    /// comparison cases for the run queue.
+    fn render_design_tools(&mut self, ui: &mut egui::Ui) {
+        let parameter_names: Vec<String> = self
+            .case_setup
+            .study
+            .set
+            .parameters
+            .iter()
+            .map(|p| p.name.clone())
+            .collect();
+        let results = match &self.study_results.state {
+            crate::screens::study_results::ResultsState::Populated(r) => Some(r.clone()),
+            _ => None,
+        };
+        let options = self.study_results.options.clone();
+        let inputs = crate::screens::design_tools::Inputs {
+            case_dir: &self.mesh.case_dir,
+            results: results.as_ref(),
+            parameter_names,
+            wizard: &self.case_setup.wizard,
+            unit: self.case_setup.length_unit,
+            view: &options,
+        };
+        self.design_tools.render(ui, &inputs);
+        if let Some(request) = self.design_tools.csv_request.take() {
+            if let Some(path) = (self.study_csv_dialog)(request.default_name()) {
+                let stamp = self.study_export_stamp();
+                self.design_tools.save(request, &path, &stamp);
+            }
+        }
+        if std::mem::take(&mut self.design_tools.branch_choose_request) {
+            if let Some(dir) = (self.map_source_dialog)() {
+                let text = dir.to_string_lossy().into_owned(); // path-ok: the folder field holds the path the user picked, not a message
+                self.design_tools.branch_target = text;
+            }
+        }
+        if let Some((cases, labels)) = self.design_tools.use_cases.take() {
+            self.case_setup
+                .study
+                .matrix
+                .set_envelope_cases(&cases, labels);
+        }
+        for (dir, label) in std::mem::take(&mut self.design_tools.queue_cases) {
+            self.run_queue.queue.add_with_name(dir, label);
+        }
     }
 
     /// PHY-29 / PHY-31: Run study. Copies the written case once per study case into
@@ -6520,7 +6796,7 @@ impl OrionApp {
 
     /// TOR-04-alxx3vv / TOR-04-TOXhzlQ: polls the in-flight run once (called every frame,
     /// whichever tab is showing) and keeps frames coming while it runs. On convergence,
-    /// Post-Processing (S-05) opens automatically.
+    /// Post-Processing opens automatically.
     fn poll_active_run(&mut self, ctx: &egui::Context) {
         if !self.run_monitoring.is_running() {
             return;
@@ -6544,7 +6820,7 @@ impl OrionApp {
         ctx.request_repaint_after(live_repaint_interval(self.last_frame_cost));
     }
 
-    /// TOR-04-TOXhzlQ / TOR-05-QgkX7gX: "Post-Processing (S-05) should open automatically" —
+    /// TOR-04-TOXhzlQ / TOR-05-QgkX7gX: "Post-Processing should open automatically" —
     /// switch the workflow-bar tab and load the fields of the case that just converged.
     fn open_post_processing_after_convergence(&mut self) {
         let case_dir = self.run_monitoring.case_dir.clone();
@@ -6649,7 +6925,7 @@ impl OrionApp {
             _ => None,
         };
         self.history_trust.credibility.set_measured_data(measured);
-        // TOR-07-6iiNBJ9: "Attach to Report" puts the record into the Post-Processing (S-05)
+        // TOR-07-6iiNBJ9: "Attach to Report" puts the record into the Post-Processing
         // Report Preview and the exported report.
         if let Some(lines) = self.history_trust.credibility.attach_request.take() {
             self.post_processing.attached_credibility = Some(lines);
@@ -7515,8 +7791,8 @@ impl OrionApp {
         let domain = self.geometry.domain;
         let refinement_boxes = self.geometry.refinement_boxes.clone();
         let patches = self.geometry.patches.clone();
-        // TOR-02-LHT4CV6: the material point set on the Geometry Workspace (S-01) is what the
-        // Mesh Workspace (S-02) checks before meshing.
+        // TOR-02-LHT4CV6: the material point set on the Geometry Workspace is what the
+        // Mesh Workspace checks before meshing.
         self.mesh.material_point = self.geometry.material_point;
         // Issue #38: the unit those lengths are in, so the case is written in metres.
         self.mesh.length_unit = self.geometry.length_units().map(Into::into);
@@ -7532,7 +7808,7 @@ impl OrionApp {
             self.mesh.error = Some(crate::widgets::error_banner::ErrorBanner::new(
                 "Cannot mesh: the project has no folder, so the run could not be recorded in its \
                  change history.",
-                "Create the project with \"New Project\" on the Geometry Workspace (S-01), or \
+                "Create the project with \"New Project\" on the Geometry Workspace, or \
                  open one with File > Open Project…, then click Mesh.",
                 "OK",
             ));
@@ -9209,7 +9485,7 @@ impl OrionApp {
         } else if *id == self.native_menu.export_case_id && !modal_open {
             self.export_case_command();
         } else if *id == self.native_menu.settings_id && !modal_open {
-            // TOR-04-tELvvgt: File > Settings… opens Settings > OpenFOAM (S-07).
+            // TOR-04-tELvvgt: File > Settings… opens Settings > OpenFOAM.
             self.openfoam.open_screen(None);
         } else if *id == self.native_menu.run_id && !modal_open {
             self.run_command();

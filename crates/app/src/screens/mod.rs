@@ -5,6 +5,7 @@ pub mod ami_fields;
 pub mod case_setup_wizard;
 pub mod convergence_study;
 pub mod credibility_record;
+pub mod design_tools;
 pub mod droplet_tracking;
 pub mod general_settings;
 pub mod geometry_edit;

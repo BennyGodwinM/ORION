@@ -1,10 +1,10 @@
-//! Settings > General (S-08), issue #73 (BAS-12, UIX-23, REL-01): the theme (Dark, Light, or
+//! Settings > General, issue #73 (BAS-12, UIX-23, REL-01): the theme (Dark, Light, or
 //! Follow system), the default length unit for new projects, and the autosave interval. Each is
 //! kept in the app's own state file and so survives a restart (TOR-01-6l9iSS9, TOR-01-9BmPO3r,
 //! TOR-08-UzI6Vgm); an invalid autosave interval is refused next to its field
 //! (TOR-08-etZNIuv).
 //!
-//! The screen is a modal dialog beside Settings > OpenFOAM (S-07), with the same keyboard rules:
+//! The screen is a modal dialog beside Settings > OpenFOAM, with the same keyboard rules:
 //! focus moves into it, Tab stays inside it, Escape closes it.
 
 use crate::project::Units;
@@ -22,9 +22,9 @@ pub const NOTIFICATION_SOUND_LABEL: &str = "Play a sound with run notifications"
 pub const AUTOSAVE_LABEL: &str = "Autosave interval (seconds)";
 pub const SAVE_LABEL: &str = "Save";
 pub const CLOSE_LABEL: &str = "Close";
-/// Switches to Settings > OpenFOAM (S-07).
+/// Switches to Settings > OpenFOAM.
 pub const OPENFOAM_PAGE_LABEL: &str = "OpenFOAM settings…";
-/// Switches from Settings > OpenFOAM (S-07) to this page.
+/// Switches from Settings > OpenFOAM to this page.
 /// Opens Settings > Shortcuts (UIX-27).
 pub const SHORTCUTS_PAGE_LABEL: &str = "Keyboard shortcuts…";
 /// Opens Settings > All settings (UIX-27).

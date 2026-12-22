@@ -1,4 +1,4 @@
-//! The Case Setup Wizard (S-03) — assigns a boundary-condition role to every mesh patch,
+//! The Case Setup Wizard — assigns a boundary-condition role to every mesh patch,
 //! collects the inflow and fluid values, applies documented scheme defaults unless overridden,
 //! and writes a complete, solver-ready OpenFOAM case (Epic OD4mavv).
 //!
@@ -4303,7 +4303,7 @@ mod tests {
 
     // ---- UX Baseline: Forms / Error state ----------------------------------------------
 
-    /// UX Baseline Forms (S-03): every field is programmatically labelled, and invalid numeric
+    /// UX Baseline Forms: every field is programmatically labelled, and invalid numeric
     /// text is kept as typed (never erased) with an inline "Enter a number" error beside it.
     #[test]
     fn test_fields_labelled_and_invalid_number_kept_with_inline_error() {

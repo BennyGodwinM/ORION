@@ -393,7 +393,7 @@ pub fn export_package(
              - change-history/*.history.jsonl: JSON Lines, one change per line.\n\
              - credibility/credibility-record.txt: plain text. credibility/vv-report.md and \
              credibility/validation-and-analysis-report.md: Markdown.\n\n\
-             Every file of this package, with its format (FAA-08):\n")
+             Every file of this package, with its format:\n")
                 + &described),
             "",
         ),
