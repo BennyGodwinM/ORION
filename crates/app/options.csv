@@ -63,6 +63,7 @@ geo.downstream,Geometry,Domain & Refinement,Downstream (chords),basic
 geo.refinement_box,Geometry,Domain & Refinement,Refinement boxes,basic
 geo.material_point,Geometry,Material point,Material point,basic
 geo.clip_plane,Geometry,Clip plane,Clip plane,basic
+geo.edit_geometry,Geometry,Edit geometry,Edit geometry,basic
 geo.measure_model,Geometry,Measure,Bounding box area and volume,basic
 geo.measure_points,Geometry,Measure,Distance and angle between picked points,basic
 study.param_name,Study,Parameters,Parameter name,basic

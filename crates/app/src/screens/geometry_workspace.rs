@@ -318,7 +318,7 @@ fn measure_number(v: f64) -> String {
     format!("{v:.4}")
 }
 
-fn units_symbol(units: Units) -> &'static str {
+pub(crate) fn units_symbol(units: Units) -> &'static str {
     match units {
         Units::Millimeters => "mm",
         Units::Centimeters => "cm",
@@ -702,6 +702,8 @@ pub struct GeometryWorkspace {
     pub clip_axis: usize,
     pub clip_fraction: f32,
     pub clip_flip: bool,
+    /// GEO-15: the Edit geometry section's tool body and offset.
+    pub edit_panel: crate::screens::geometry_edit::EditPanel,
     /// GEO-14: the slab index the section outline is read from, with the mesh revision it is for.
     pub section_index: Option<(u64, geometry::section::SectionIndex)>,
     /// GEO-16: the mesh's bounding box and the mesh revision it was measured at.
@@ -812,6 +814,7 @@ impl Default for GeometryWorkspace {
             clip_axis: 0,
             clip_fraction: 0.5,
             clip_flip: false,
+            edit_panel: Default::default(),
             section_index: None,
             bounding_box_cache: std::cell::Cell::new(None),
             pick_note: None,
@@ -2477,6 +2480,9 @@ impl GeometryWorkspace {
 
         ui.separator();
         view.section(ui, PANEL, "Clip plane", |ui| self.render_clip_panel(ui));
+
+        ui.separator();
+        view.section(ui, PANEL, "Edit geometry", |ui| self.render_edit_panel(ui));
 
         ui.separator();
         view.section(ui, PANEL, "Measure", |ui| self.render_measure_panel(ui));
