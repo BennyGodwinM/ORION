@@ -67,12 +67,18 @@ pub fn dimensions(text: &str) -> Vec<Dimension> {
     out
 }
 
-/// The OpenSCAD program: `ORION_OPENSCAD`, else `openscad` on the PATH. (The shipped code names
-/// no machine-wide install folder: a program that is not on the PATH is named with
-/// `ORION_OPENSCAD`.)
+/// The OpenSCAD program: `ORION_OPENSCAD`, else a per-user install, else `openscad` on the PATH.
 pub fn openscad_program() -> PathBuf {
     if let Some(p) = std::env::var_os("ORION_OPENSCAD") {
         return PathBuf::from(p);
+    }
+    // A per-user install (MIL-15: no location that needs administrator rights is named); an
+    // install for all users is found on the PATH or through `ORION_OPENSCAD`.
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        let candidate = Path::new(&local).join("Programs/OpenSCAD/openscad.exe");
+        if candidate.is_file() {
+            return candidate;
+        }
     }
     PathBuf::from("openscad")
 }

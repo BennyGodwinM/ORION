@@ -880,6 +880,107 @@ pub enum Command {
         #[arg(long)]
         cell: Option<f64>,
     },
+    /// ADV-01: write a Mach 10 blunt body case.
+    ///
+    /// A half cylinder in a hypersonic stream (inviscid rhoCentralFoam) is written into CASE, in a
+    /// perfect gas or in air with a specific heat that rises with temperature. Run `blockMesh`, `rhoCentralFoam` and `postProcess -func writeCellCentres
+    /// -latestTime` there, then the same command with `--report` reads the shock stand-off distance
+    /// on the stagnation line and prints it against Billig's perfect-gas correlation. Exit 0 on
+    /// success, 1 when an input is invalid or the run is missing (stderr names the fix).
+    BluntBody {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the stand-off instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// The gas: `perfect` (gamma 1.4, default) or `variable-cp` (JANAF air, no dissociation).
+        #[arg(long, default_value = "perfect")]
+        gas: String,
+        /// The flux: `kurganov` (default) or `tadmor`.
+        #[arg(long, default_value = "kurganov")]
+        flux: String,
+        /// Freestream Mach number (default 10).
+        #[arg(long)]
+        mach: Option<f64>,
+        /// Cells round the body (default 120).
+        #[arg(long)]
+        round_cells: Option<u32>,
+        /// Cells outward from the body (default 80).
+        #[arg(long)]
+        outward_cells: Option<u32>,
+    },
+    /// ADV-18: print a rotor's performance.
+    ///
+    /// Gives thrust, torque, power, thrust coefficient, power coefficient and figure of merit from
+    /// the forces on its blade patches in a solved CASE. The case must carry `<patch>_forces` function objects (Case Setup writes them). Exit 0 on
+    /// success, 1 when the forces are missing, 2 for a bad value.
+    RotorPerformance {
+        /// The solved case folder.
+        case: std::path::PathBuf,
+        /// The blade wall patches (comma separated).
+        #[arg(long, value_name = "A,B", value_delimiter = ',', required = true)]
+        patches: Vec<String>,
+        /// The rotor radius, m.
+        #[arg(long)]
+        radius: f64,
+        /// The rotation rate in revolutions per minute (negative turns the other way).
+        #[arg(long)]
+        rpm: f64,
+        /// The rotation axis, thrust is measured along it (default 0,0,1).
+        #[arg(long, value_name = "X,Y,Z", value_delimiter = ',', num_args = 3)]
+        axis: Option<Vec<f64>>,
+        /// A point on the axis the moments are taken about (default 0,0,0).
+        #[arg(long, value_name = "X,Y,Z", value_delimiter = ',', num_args = 3)]
+        origin: Option<Vec<f64>>,
+        /// The freestream speed along the axis, m/s (default 0: hover).
+        #[arg(long, default_value_t = 0.0)]
+        speed: f64,
+        /// The air density the forces are in, kg/m3 (default 1.225).
+        #[arg(long, default_value_t = 1.225)]
+        density: f64,
+    },
+    /// ADV-23: make the cases of a rotor sweep, or plot their curve.
+    ///
+    /// Without `--report`, makes one case per value in OUT/case-NNNN from the BASE case (a rotor in a rotating zone: `constant/MRFProperties` with one `omega`),
+    /// each with its rotation rate and, for a stream, its freestream speed. Run the cases, then
+    /// the same command with `--report` and the blade patches writes `rotor-curve.csv` and the
+    /// power coefficient plot `rotor-curve.svg` into OUT. Exit 0 on success, 1 when the base case
+    /// or a forces output is missing, 2 for a bad value.
+    RotorSweep {
+        /// The base case folder.
+        base: std::path::PathBuf,
+        /// The folder the cases are written to (must not exist yet), and the report goes into.
+        #[arg(long)]
+        out: std::path::PathBuf,
+        /// What the values are: `tip-speed-ratio`, `advance-ratio` or `rotation-rate` (rpm).
+        #[arg(long, value_parser = ["tip-speed-ratio", "advance-ratio", "rotation-rate"])]
+        kind: String,
+        /// The swept values (comma separated), for example 2,3,4,5,6,7,8,9.
+        #[arg(long, value_delimiter = ',', required = true)]
+        values: Vec<f64>,
+        /// The rotor radius, m.
+        #[arg(long)]
+        radius: f64,
+        /// Held fixed: the freestream speed (m/s) for a tip speed ratio sweep, the rotation
+        /// rate (rpm) for an advance ratio sweep.
+        #[arg(long, default_value_t = 0.0)]
+        fixed: f64,
+        /// Read the run cases and write the curve instead of making the cases.
+        #[arg(long)]
+        report: bool,
+        /// The blade wall patches (comma separated), needed with `--report`.
+        #[arg(long, value_delimiter = ',')]
+        patches: Vec<String>,
+        /// The rotation axis (default 0,0,1).
+        #[arg(long, value_name = "X,Y,Z", value_delimiter = ',', num_args = 3)]
+        axis: Option<Vec<f64>>,
+        /// A point on the axis the moments are taken about (default 0,0,0).
+        #[arg(long, value_name = "X,Y,Z", value_delimiter = ',', num_args = 3)]
+        origin: Option<Vec<f64>>,
+        /// The density the forces are in, kg/m3 (default 1.225).
+        #[arg(long, default_value_t = 1.225)]
+        density: f64,
+    },
     /// ADV-11: write a converging-diverging nozzle (planar half-nozzle, inviscid rhoCentralFoam,
     /// total-pressure inlet, supersonic exit) into CASE from the nozzle pressure ratio and the
     /// ambient conditions. Run `blockMesh` and `rhoCentralFoam` there, then the same command with
@@ -2774,6 +2875,177 @@ pub fn wedge_shock(
                 "wedge-shock: U {:.1} m/s, end time {:.4e} s, theory: shock angle {beta:.2} degrees, pressure ratio {ratio:.3}",
                 spec.speed_m_s(),
                 spec.end_time_s()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// The arguments of `orion rotor-sweep` after parsing.
+pub struct RotorSweepArgs<'a> {
+    pub base: &'a std::path::Path,
+    pub out: &'a std::path::Path,
+    pub sweep: run_control::rotor_sweep::RotorSweep,
+    pub report: bool,
+    pub patches: &'a [String],
+    pub axis: [f64; 3],
+    pub origin: [f64; 3],
+    pub density: f64,
+}
+
+/// ADV-23: `orion rotor-sweep` — see `Command::RotorSweep`.
+pub fn rotor_sweep(a: &RotorSweepArgs) -> i32 {
+    use run_control::rotor_sweep::{curve, curve_csv, curve_svg, generate};
+    if a.report {
+        if a.patches.is_empty() {
+            eprintln!(
+                "Error: name the blade patches with --patches, such as --patches blade1,blade2."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+        return match curve(a.out, &a.sweep, a.patches, a.origin, a.axis, a.density) {
+            Ok(points) => {
+                let csv = a.out.join("rotor-curve.csv");
+                let svg = a.out.join("rotor-curve.svg");
+                if let Err(e) = std::fs::write(&csv, curve_csv(a.sweep.kind, &points))
+                    .and_then(|()| std::fs::write(&svg, curve_svg(a.sweep.kind, &points)))
+                {
+                    eprintln!(
+                        "Error: could not write the curve ({}). Check the folder is writable.",
+                        e.kind()
+                    );
+                    return EXIT_OPERATIONAL_FAILURE;
+                }
+                for p in &points {
+                    println!(
+                        "{}: {} {}, CT {:.6e}, CP {:.6e}, figure of merit {:.4}",
+                        p.case,
+                        a.sweep.kind.label(),
+                        p.value,
+                        p.performance.thrust_coefficient,
+                        p.performance.power_coefficient,
+                        p.performance.figure_of_merit
+                    );
+                }
+                println!(
+                    "rotor-sweep: {} points written to rotor-curve.csv and rotor-curve.svg",
+                    points.len()
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match generate(a.base, a.out, &a.sweep) {
+        Ok(cases) => {
+            for (dir, c) in &cases {
+                println!(
+                    "rotor-sweep: {} {}: omega {:.4} rad/s, speed {:.4} m/s",
+                    dir.file_name()
+                        .map_or_else(String::new, |n| n.to_string_lossy().into_owned()), // path-ok: the folder name only
+                    c.value,
+                    c.omega_rad_s,
+                    c.speed_m_s
+                );
+            }
+            println!("rotor-sweep: {} cases written", cases.len());
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-18: `orion rotor-performance` — see `Command::RotorPerformance`.
+pub fn rotor_performance(
+    case: &std::path::Path,
+    patches: &[String],
+    origin: [f64; 3],
+    rotor: &post_processing::rotor_performance::RotorSetup,
+) -> i32 {
+    use post_processing::rotor_performance::{case_performance, report_rows};
+    match case_performance(case, patches, origin, rotor) {
+        Ok(p) => {
+            for (label, unit, value) in report_rows(&p) {
+                if unit.is_empty() {
+                    println!("{label}: {value:.6e}");
+                } else {
+                    println!("{label}: {value:.6e} {unit}");
+                }
+            }
+            println!(
+                "Advance ratio: {:.4}, propeller CT {:.6e}, CP {:.6e}, efficiency {:.4}",
+                p.advance_ratio, p.propeller_ct, p.propeller_cp, p.efficiency
+            );
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-01: `orion blunt-body` — see `Command::BluntBody`.
+pub fn blunt_body(
+    case: &std::path::Path,
+    spec: &meshing::blunt_body::BluntSpec,
+    report: bool,
+) -> i32 {
+    use meshing::blunt_body::{billig_cylinder_standoff, case_report, write_blunt_body};
+    if report {
+        let Some(time) = latest_time_folder(case) else {
+            eprintln!(
+                "Error: the case has no solved time folder. Run blockMesh and rhoCentralFoam in it first."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        };
+        return match case_report(case, &time, spec) {
+            Ok(r) => {
+                let billig = billig_cylinder_standoff(spec.mach);
+                println!(
+                    "blunt-body: stand-off {:.4} radii (Billig perfect gas {billig:.4}, {:+.1} percent), density ratio across the shock {:.2}",
+                    r.standoff_radii,
+                    (r.standoff_radii / billig - 1.0) * 100.0,
+                    r.density_ratio
+                );
+                println!(
+                    "blunt-body: carbuncles {} (flux {})",
+                    r.carbuncles,
+                    spec.flux.keyword()
+                );
+                if r.carbuncles > 0 {
+                    eprintln!(
+                        "Warning: {}",
+                        meshing::blunt_body::carbuncle_advice(spec.flux)
+                    );
+                }
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_blunt_body(case, spec) {
+        Ok(()) => {
+            println!(
+                "blunt-body: U {:.1} m/s, end time {:.4e} s, Billig perfect-gas stand-off {:.4} radii",
+                spec.speed_m_s(),
+                spec.end_time_s(),
+                billig_cylinder_standoff(spec.mach)
             );
             EXIT_SUCCESS
         }
@@ -5615,6 +5887,101 @@ mod tests {
             ..spec
         };
         assert_eq!(wedge_shock(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-23 / ADV-18: `orion rotor-sweep` refuses a base case without a rotating zone, makes
+    /// the cases from one that has it, and `orion rotor-performance` reports a missing forces
+    /// output as 1.
+    #[test]
+    fn test_adv_23_rotor_sweep_command() {
+        use run_control::rotor_sweep::{RotorSweep, SweepKind};
+        let root = std::env::temp_dir().join(format!("orion-rotor-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        let base = root.join("base");
+        std::fs::create_dir_all(base.join("constant")).unwrap();
+        let sweep = RotorSweep {
+            kind: SweepKind::RotationRate,
+            values: vec![500.0, 1000.0],
+            radius_m: 0.1,
+            fixed: 0.0,
+        };
+        let no_patches: Vec<String> = Vec::new();
+        fn args<'a>(
+            base: &'a std::path::Path,
+            out: &'a std::path::Path,
+            sweep: &RotorSweep,
+            report: bool,
+            patches: &'a [String],
+        ) -> RotorSweepArgs<'a> {
+            RotorSweepArgs {
+                base,
+                out,
+                sweep: sweep.clone(),
+                report,
+                patches,
+                axis: [0.0, 0.0, 1.0],
+                origin: [0.0; 3],
+                density: 1.2,
+            }
+        }
+        let out = root.join("cases");
+        assert_eq!(
+            rotor_sweep(&args(&base, &out, &sweep, false, &no_patches)),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        std::fs::write(
+            base.join("constant/MRFProperties"),
+            "MRF1\n{\n    omega     1;\n}\n",
+        )
+        .unwrap();
+        assert_eq!(
+            rotor_sweep(&args(&base, &out, &sweep, false, &no_patches)),
+            EXIT_SUCCESS
+        );
+        assert!(out.join("case-0002/constant/MRFProperties").exists());
+        assert_eq!(
+            rotor_sweep(&args(&base, &out, &sweep, true, &no_patches)),
+            EXIT_INVALID_INVOCATION
+        );
+        let rotor = post_processing::rotor_performance::RotorSetup {
+            radius_m: 0.1,
+            omega_rad_s: 10.0,
+            axis: [0.0, 0.0, 1.0],
+            axial_speed_m_s: 0.0,
+            density_kg_m3: 1.2,
+        };
+        assert_eq!(
+            rotor_performance(&out.join("case-0001"), &["blade".into()], [0.0; 3], &rotor),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// ADV-01: `orion blunt-body` writes the case in both gases, and reports a missing run and an
+    /// invalid Mach number as 1.
+    #[test]
+    fn test_adv_01_blunt_body_command() {
+        use meshing::blunt_body::{BluntGas, BluntSpec};
+        let dir = std::env::temp_dir().join(format!("orion-blunt-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = BluntSpec::default();
+        assert_eq!(blunt_body(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("system/blockMeshDict").exists());
+        assert_eq!(blunt_body(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let real = BluntSpec {
+            gas: BluntGas::VariableCp,
+            ..BluntSpec::default()
+        };
+        assert_eq!(blunt_body(&dir, &real, false), EXIT_SUCCESS);
+        let thermo =
+            std::fs::read_to_string(dir.join("constant/thermophysicalProperties")).unwrap();
+        assert!(thermo.contains("janaf"));
+        let bad = BluntSpec {
+            mach: 2.0,
+            ..BluntSpec::default()
+        };
+        assert_eq!(blunt_body(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
         std::fs::remove_dir_all(&dir).ok();
     }
 

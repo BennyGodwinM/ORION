@@ -2,6 +2,7 @@ pub mod adaptive;
 pub mod ami;
 pub mod blade_preset;
 pub mod block_mesh;
+pub mod blunt_body;
 pub mod case_writer;
 pub mod cell_level;
 pub mod checkpoint;

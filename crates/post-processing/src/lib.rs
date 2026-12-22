@@ -21,6 +21,7 @@ pub mod probes;
 pub mod provenance;
 pub mod reconstruct_marker;
 pub mod report;
+pub mod rotor_performance;
 pub mod run_compare;
 pub mod slice;
 pub mod spectrum;
