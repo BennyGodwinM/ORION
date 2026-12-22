@@ -224,11 +224,12 @@ impl std::fmt::Display for UnknownReference {
     }
 }
 
-/// TOR-07-vX3k9qZ: a cited reference shows its name, its data source, and its stated tolerance.
+/// TOR-07-vX3k9qZ / NUM-19: a cited reference shows its name, its data source, its stated
+/// tolerance and the basis of that tolerance.
 pub fn reference_text(r: &ReferenceCase) -> String {
     format!(
-        "Library: {} — data source: {}; tolerance: {}",
-        r.name, r.data_source, r.tolerance
+        "Library: {} — data source: {}; tolerance: {}; basis of the tolerance: {}",
+        r.name, r.data_source, r.tolerance, r.tolerance_basis
     )
 }
 
