@@ -48,6 +48,13 @@ impl ThemeScreen {
         egui::Id::new("theme_file_text")
     }
 
+    /// Closes the page for a switch to another Settings page, and returns the control that
+    /// opened Settings so the next page hands focus back to it when it closes.
+    pub fn hand_over(&mut self) -> Option<egui::Id> {
+        self.open = false;
+        self.return_focus.take()
+    }
+
     /// Opens the screen on `text`; `invoker` gets focus back when it closes.
     pub fn open_screen(&mut self, text: String, invoker: Option<egui::Id>) {
         self.open = true;
@@ -92,6 +99,11 @@ impl ThemeScreen {
         modal::dialog_window(THEME_TITLE).show(ctx, |ui| {
             ui.set_max_width(640.0);
             ui.heading(THEME_TITLE);
+            crate::widgets::settings_nav::show(
+                ui,
+                crate::widgets::settings_nav::SettingsPage::Theme,
+                &mut order,
+            );
             if let Some(notice) = &self.notice {
                 ui.label(notice);
             }

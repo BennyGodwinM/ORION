@@ -56,7 +56,7 @@ The reader errors in "Messages" name the file and the fix.
 
 | State | What you see |
 |---|---|
-| **Empty** | `No converged run to inspect yet.` and the link `Go to Run & Monitor`. |
+| **Empty** | `No converged run to inspect yet.` and the button `Go to Run`. |
 | **Loading** | `Loading fields…`, a spinner, and `Elapsed: N s`. **Cancel** appears after 10 seconds. |
 | **Error** | A banner with the problem, the next action and **Retry**. |
 | **Populated** | The controls and views described below. |

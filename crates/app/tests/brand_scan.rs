@@ -7,7 +7,8 @@
 //!   the operating system), each listed in `NAMED_WITH_REASON` with why. Any other brand name
 //!   fails the scan, and the product itself is only ever called ORION.
 //! - Icons and pictures: every picture or font file in the repository's shipped folders is
-//!   ORION's own artwork under `assets/brand`, with no icon-set or licence marker in it.
+//!   under `assets/brand` (ORION's own artwork, plus the open-licence fonts in
+//!   `assets/brand/fonts`), with no icon-set or licence marker in it.
 //! - Fonts: the fonts egui builds into the program are each listed, with their licence, in
 //!   `bundled_assets.txt` (shown in Help > About), and their licence files are installed.
 
@@ -426,6 +427,49 @@ fn test_uix_29_every_built_in_font_is_listed_with_its_licence() {
     }
     // The installed list itself.
     assert!(iss.contains("DestName: \"THIRD-PARTY-ASSETS.txt\""));
+}
+
+/// The fonts ORION bundles itself (Inter, JetBrains Mono) live only in `assets/brand/fonts`;
+/// each is listed in `bundled_assets.txt` with its open licence, and the licence file is in
+/// the installer.
+#[test]
+fn test_uix_29_every_bundled_font_file_is_listed_with_its_licence() {
+    let root = root();
+    let mut files = Vec::new();
+    files_under(&root.join("assets"), &mut files);
+    let fonts_dir = root.join("assets/brand/fonts");
+    let fonts: Vec<&PathBuf> = files
+        .iter()
+        .filter(|p| p.extension().is_some_and(|e| e == "ttf" || e == "otf"))
+        .collect();
+    assert!(fonts.len() >= 2, "Inter and JetBrains Mono are bundled");
+    let listed = bundled_assets();
+    let iss = std::fs::read_to_string(root.join("installer/orion.iss")).unwrap();
+    for font in fonts {
+        assert!(
+            font.starts_with(&fonts_dir),
+            "{font:?} is outside assets/brand/fonts"
+        );
+        let stem = font.file_stem().unwrap().to_string_lossy().into_owned();
+        let family = stem.split('-').next().unwrap();
+        let row = listed
+            .iter()
+            .find(|r| {
+                r[0].replace(' ', "").starts_with(family) && r[1].contains("assets/brand/fonts")
+            })
+            .unwrap_or_else(|| panic!("{stem} is not in bundled_assets.txt"));
+        assert_eq!(row[2], "OFL-1.1", "{row:?}");
+        assert!(row[3].starts_with("LICENCE-"), "{row:?}");
+        let source = row[3].trim_start_matches("LICENCE-");
+        let licence = std::fs::read_to_string(root.join("installer/licences").join(source))
+            .unwrap_or_else(|_| panic!("{source} missing"));
+        assert!(licence.contains("SIL OPEN FONT LICENSE"), "{source}");
+        assert!(
+            iss.contains(&format!("DestName: \"{}\"", row[3])),
+            "installer does not install {}",
+            row[3]
+        );
+    }
 }
 
 #[test]
