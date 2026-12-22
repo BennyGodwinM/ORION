@@ -110,7 +110,7 @@ pub fn contour_lines(slice: &ValuedSlice, levels: &[f64]) -> Vec<ContourSegment>
                     pi[2] + t * (pj[2] - pi[2]),
                 ]);
             }
-            for pair in crossings.chunks_exact(2) {
+            for pair in crossings.as_chunks::<2>().0.iter() {
                 let segment = ContourSegment {
                     level,
                     a: pair[0],

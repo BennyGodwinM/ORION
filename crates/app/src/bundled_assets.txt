@@ -1,0 +1,11 @@
+# UIX-29 / INT-19: every font, icon set and picture the shipped ORION build carries that is not
+# a library in third_party_licences.txt, with where it comes from and its licence (tab-separated:
+# asset, source, SPDX licence, licence file installed beside orion.exe). ORION's own artwork
+# (assets/brand, the tool icons drawn in code) is listed too. crates/app/tests/brand_scan.rs
+# fails when a shipped font, icon or picture is missing here. Edit by hand.
+Ubuntu Light font	egui (epaint 0.28.1) default fonts	LicenseRef-Ubuntu-Font-Licence-1.0	LICENCE-font-ubuntu-UFL.txt
+Hack font	egui (epaint 0.28.1) default fonts	MIT AND Bitstream-Vera	LICENCE-font-hack-MIT-Bitstream-Vera.txt
+Noto Emoji font	egui (epaint 0.28.1) default fonts	OFL-1.1	LICENCE-font-noto-emoji-OFL.txt
+emoji-icon-font	egui (epaint 0.28.1) default fonts	MIT	LICENCE-font-emoji-icon-font-MIT.txt
+ORION logo, app icon and installer pictures	ORION (assets/brand)	ORION's own artwork	-
+ORION tool icons	ORION (drawn in code, crates/app/src/widgets/tool_button.rs)	ORION's own artwork	-

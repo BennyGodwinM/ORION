@@ -120,15 +120,15 @@ The specification and the reference cases give the limits. Where the specificati
 | REL-09.2 | Free space that triggers the safe pause | equal to 1 | GB | Fill a test disk | \[x\] |
 | REL-09.3 | Damaged files after the disk fills | equal to 0 | files | Checksum all project files | \[x\] |
 | REL-10.1 | Single flipped bits found on open | equal to 1 of 1 | faults | Flip one bit, open the file | \[ \] |
-| REL-11.1 | Time for live residuals to resume after the GUI restarts | less than 5 | s | Kill GUI mid-solve, relaunch, time it | \[ \] |
-| REL-11.2 | Missing points in the residual history | equal to 0 | points | Compare with the solver log | \[ \] |
+| REL-11.1 | Time for live residuals to resume after the GUI restarts | less than 5 | s | Kill GUI mid-solve, relaunch, time it | \[x\] |
+| REL-11.2 | Missing points in the residual history | equal to 0 | points | Compare with the solver log | \[x\] |
 | REL-12.1 | Iterations lost after the solver is killed | at most 1 | write interval | Kill at a random iteration, resume | \[ \] |
 | REL-13.1 | Missing points after a GUI crash | equal to 0 | points | Compare history with the log | \[ \] |
 | REL-14.1 | Truncated time directories used for resume | equal to 0 | directories | Truncate by hand, resume | \[ \] |
 | REL-15.1 | Final force coefficient difference after stop and resume | within 0.1 | percent | Compare with an uninterrupted run | \[ \] |
 | REL-15.2 | Gaps in iteration numbering after resume | equal to 0 | gaps | Read the solver log | \[ \] |
 | REL-16.1 | Latest valid time directories removed by pruning | equal to 0 | directories | Prune with a 10 GB limit | \[ \] |
-| REL-17.1 | Close choices that leave a restartable case | equal to 3 of 3 | choices | Test each choice | \[ \] |
+| REL-17.1 | Close choices that leave a restartable case | equal to 3 of 3 | choices | Test each choice | \[x\] |
 
 ### 2.4 Project and Case Management (PRJ)
 
@@ -524,7 +524,7 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-29.1 | Regions missing from the default layout (tree, 3D view, properties, bottom panel) | equal to 0 | regions | Screenshot test at 1920 by 1080 | \[ \] |
 | UIX-29.2 | Share of the window area used by the 3D view at 1920 by 1080 | at least 50 | percent | Screenshot measure | \[ \] |
 | UIX-29.3 | Tools with an icon and no text label | equal to 0 | tools | Tool audit | \[ \] |
-| UIX-29.4 | Third-party brand names, logos, or icon sets not in the licence list | equal to 0 | items | Scan of text, icons, and installer files | \[ \] |
+| UIX-29.4 | Third-party brand names, logos, or icon sets not in the licence list | equal to 0 | items | Scan of text, icons, and installer files | \[x\] |
 | UIX-30.1 | Time for the 3D view, the plots, and the wiki to change after a theme switch | less than 1 | s | Timer on each of the 3 | \[ \] |
 | UIX-30.2 | Elements that keep the old theme, 20 screens | equal to 0 | elements | Screenshot scan | \[ \] |
 | UIX-30.3 | Colour map legends under 4.5 to 1 contrast in either theme | equal to 0 | legends | Contrast scan of every colour map | \[ \] |
@@ -564,7 +564,7 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-40.2 | Icon size error after a move between a 100 percent and a 150 percent monitor | at most 1 | pixel | A screenshot measure before and after the move, with no restart | \[ \] |
 | UIX-41.1 | User-visible string literals outside the resource files | equal to 0 | literals | A source scan | \[ \] |
 | UIX-41.2 | Truncated labels in a test language 40 percent longer than English, on 20 listed screens | equal to 0 | labels | A screenshot audit of the 20 screens | \[ \] |
-| UIX-41.3 | Failures to open and run a project in a folder with 10 non-ASCII characters in its name | equal to 0 | failures | A scripted open and run of the reference case | \[ \] |
+| UIX-41.3 | Failures to open and run a project in a folder with 10 non-ASCII characters in its name | equal to 0 | failures | A scripted open and run of the reference case | \[x\] |
 
 ## 6. Advanced Physics and Numerical Quality Checks (ADV, NUM)
 

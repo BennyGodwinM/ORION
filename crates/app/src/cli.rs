@@ -1007,6 +1007,24 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         table: Option<std::path::PathBuf>,
     },
+    /// PRJ-02: write a ready-made case template into CASE (made if missing): `external-aero`
+    /// (a NACA 0012 at 4 degrees, kOmegaSST), `internal-flow` (a straight water pipe) or
+    /// `icing-prep` (a cylinder in a 50 m/s stream, with `droplets.json` for the droplet
+    /// tracking). Each runs with `blockMesh` and `simpleFoam` and no edit. `--list` prints the
+    /// templates. stdout gets `template`, `cells` and each `step`; exit 0 when written, 1 when the
+    /// folder holds another case (stderr names the fix; nothing is overwritten), 2 for an invalid
+    /// invocation (an unknown template).
+    NewCase {
+        /// The case folder to write into.
+        #[arg(required_unless_present = "list")]
+        case: Option<std::path::PathBuf>,
+        /// `external-aero`, `internal-flow` or `icing-prep`.
+        #[arg(long, value_name = "NAME", required_unless_present = "list")]
+        template: Option<String>,
+        /// Print the templates and exit.
+        #[arg(long)]
+        list: bool,
+    },
     /// PRJ-10: add a note or tags to a project, one of its study cases or one of its runs, or show
     /// them. They are kept in `NAME.notes.json` beside the project file and found by `orion
     /// search`. `--on project` (the default), `--on case:case-004` or `--on run:run-1`; `--text`
@@ -1765,6 +1783,48 @@ pub fn flow_balance(
         }
     }
     EXIT_SUCCESS
+}
+
+/// PRJ-02: `orion new-case` — see `Command::NewCase`.
+pub fn new_case(case: Option<&std::path::Path>, template: Option<&str>, list: bool) -> i32 {
+    use crate::case_templates::CaseTemplate;
+    if list {
+        for t in CaseTemplate::ALL {
+            println!("{}\t{}", t.slug(), t.label());
+        }
+        return EXIT_SUCCESS;
+    }
+    let (Some(case), Some(name)) = (case, template) else {
+        eprintln!(
+            "Error: give a case folder and --template. Run 'orion new-case --list' for the names."
+        );
+        return EXIT_INVALID_INVOCATION;
+    };
+    let Some(template) = CaseTemplate::from_slug(name) else {
+        eprintln!("Error: '{name}' is not a template. Run 'orion new-case --list' for the names.");
+        return EXIT_INVALID_INVOCATION;
+    };
+    match crate::case_templates::write_template(case, template) {
+        Ok(w) => {
+            println!("template {}", template.slug());
+            if w.cells > 0 {
+                println!("cells {}", w.cells);
+            }
+            for step in &w.steps {
+                println!("step {step}");
+            }
+            for note in &w.notes {
+                eprintln!("{note}");
+            }
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
 }
 
 /// ADV-36: `orion pipe-case` — see `Command::PipeCase`.
