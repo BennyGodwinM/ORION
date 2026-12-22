@@ -645,6 +645,54 @@ pub enum Command {
         #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
         density: f64,
     },
+    /// INT-09: writes CASE's OpenFOAM mesh as a Gmsh 2.2 ASCII `.msh` file, one physical surface per
+    /// patch (the patch names survive a read back with `gmshToFoam`) and one physical volume. Every
+    /// cell must be a tetrahedron, hexahedron, prism or pyramid. Prints the cell and patch counts
+    /// written to stdout. Exit 0 on success, 1 when the mesh is missing or has a cell Gmsh has no
+    /// element for (stderr names the fix), 2 for an unknown format or an existing output file.
+    ExportMesh {
+        /// The meshed case folder.
+        case: std::path::PathBuf,
+        /// The format: gmsh.
+        #[arg(long, default_value = "gmsh")]
+        format: String,
+        /// The file to write; an existing file is never overwritten.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+    },
+    /// INT-04: record the actions made in a project's GUI sessions as a script file. Every change
+    /// the GUI makes is in the project's change history with a snapshot of the case after it;
+    /// this writes them, in order, as one plain-text JSON file (the imported geometry goes in a
+    /// folder named like the file with `.objects` added). The file is replayed with
+    /// `replay-actions`. Exit 0 on success, 1 when the project has no recorded changes or one
+    /// was made before snapshots were kept, 2 for an existing output file.
+    RecordActions {
+        /// The folder that holds the project.
+        project_dir: std::path::PathBuf,
+        /// The project's name.
+        name: String,
+        /// The script file to write; an existing file is never overwritten.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+    },
+    /// INT-04: replay an action script into a new project NAME in PROJECT_DIR: every recorded
+    /// action is applied in order, each result is checked against the recorded one, and the same
+    /// change history is recorded. With `--write-case CASE`, Case Setup's files are then written
+    /// into the case folder CASE (which needs the system/controlDict meshing writes), exactly as
+    /// the Solve button writes them. Exit 0 on success, 1 when an action does not give the
+    /// recorded case or a file cannot be written, 2 for an unreadable script or a project name
+    /// that is already used.
+    ReplayActions {
+        /// The script file written by `record-actions`.
+        script: std::path::PathBuf,
+        /// The folder to make the new project in.
+        project_dir: std::path::PathBuf,
+        /// The new project's name.
+        name: String,
+        /// Also write Case Setup's files into this case folder.
+        #[arg(long, value_name = "CASE")]
+        write_case: Option<std::path::PathBuf>,
+    },
     /// RUN-06: a preview of how CASE's mesh splits across CORES processors with a METHOD
     /// (scotch, simple or hierarchical): decomposes a scratch copy of the mesh (the case is not
     /// touched) and prints, on stdout, the cells on each processor, the load imbalance (the
@@ -699,6 +747,70 @@ pub enum Command {
         /// OpenFOAM).
         #[arg(long, value_name = "DISTRIBUTION:VERSION")]
         openfoam: Option<String>,
+    },
+    /// ADV-12: write the reference transonic airfoil (inviscid NACA 0012, Mach 0.8, 1.25
+    /// degrees, an O-grid of 24 576 cells, or 73 728 for the pressure-based choice) into CASE for the chosen solver. Run `blockMesh`, the
+    /// solver and `postProcess -func writeCellCentres -latestTime` there, then the same command
+    /// with `--report` prints the shock positions and the lift and drag against the reference.
+    /// Exit 0 on success, 1 when the run is missing (stderr names the fix), 2 for an unknown
+    /// solver name.
+    TransonicAirfoil {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// density-based: rhoCentralFoam, central fluxes made for shocks; explicit, so the
+        /// smallest cell sets the time step. pressure-based: rhoPimpleFoam with transonic yes;
+        /// implicit, larger time steps, for mostly subsonic flow with local shocks.
+        #[arg(long, default_value = "density-based")]
+        solver: String,
+        /// Read the solved case and print the shock positions instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Freestream Mach number (default 0.8).
+        #[arg(long)]
+        mach: Option<f64>,
+        /// Angle of attack, degrees (default 1.25).
+        #[arg(long)]
+        alpha: Option<f64>,
+        /// Run length in chord transit times (default 40).
+        #[arg(long)]
+        transits: Option<f64>,
+        /// Cells along each of the four airfoil sectors (default 96, or 192 pressure-based).
+        #[arg(long)]
+        sector_cells: Option<u32>,
+        /// Cells from the airfoil to the outer boundary (default 64, or 96 pressure-based).
+        #[arg(long)]
+        radial_cells: Option<u32>,
+        /// Outer boundary radius, chords (default 20).
+        #[arg(long)]
+        outer_radius: Option<f64>,
+    },
+    /// ADV-04: write a laminar hypersonic flat plate (Mach 6 at 20 km, isothermal wall, a
+    /// 0.1 m plate, rhoCentralFoam) into CASE. Run `blockMesh`, `rhoCentralFoam` and
+    /// `postProcess -func writeCellCentres -latestTime` there, then the same command with
+    /// `--report` prints the wall heat flux and Stanton number along the plate against Eckert's
+    /// reference-temperature method. Exit 0 on success, 1 when an input is invalid or the run is
+    /// missing (stderr names the fix).
+    HypersonicPlate {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the heat flux instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Freestream Mach number (default 6).
+        #[arg(long)]
+        mach: Option<f64>,
+        /// Wall temperature, K (default 300).
+        #[arg(long, value_name = "K")]
+        wall_temperature: Option<f64>,
+        /// Run length in plate transits at the freestream speed (default 10).
+        #[arg(long)]
+        transits: Option<f64>,
+        /// Cells along the plate (default 150).
+        #[arg(long)]
+        plate_cells: Option<u32>,
+        /// Cells across the height (default 100).
+        #[arg(long)]
+        height_cells: Option<u32>,
     },
     /// NUM-08 / NUM-10: a comparison study of a written, meshed CASE over one setting: `--vary
     /// schemes` (first-order upwind, second-order linearUpwind and limited limitedLinear: the
@@ -1897,6 +2009,101 @@ pub fn gas_properties(
     EXIT_SUCCESS
 }
 
+/// Inputs of `orion transonic-airfoil` that replace the reference case's values.
+#[derive(Default)]
+pub struct TransonicOverrides {
+    pub mach: Option<f64>,
+    pub alpha: Option<f64>,
+    pub transits: Option<f64>,
+    pub sector_cells: Option<u32>,
+    pub radial_cells: Option<u32>,
+    pub outer_radius: Option<f64>,
+}
+
+/// ADV-12: `orion transonic-airfoil` — see `Command::TransonicAirfoil`.
+pub fn transonic_airfoil(
+    case: &std::path::Path,
+    solver: &str,
+    report: bool,
+    overrides: &TransonicOverrides,
+) -> i32 {
+    use meshing::transonic_airfoil::{
+        case_report, write_transonic_airfoil, TransonicAirfoilSpec, TransonicSolver, REFERENCE_CD,
+        REFERENCE_CL,
+    };
+    let solver = match solver {
+        "density-based" => TransonicSolver::DensityBased,
+        "pressure-based" => TransonicSolver::PressureBased,
+        other => {
+            eprintln!(
+                "Error: unknown solver '{other}'. Use --solver density-based or pressure-based."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let mut spec = TransonicAirfoilSpec::reference(solver);
+    if let Some(v) = overrides.mach {
+        spec.mach = v;
+    }
+    if let Some(v) = overrides.alpha {
+        spec.alpha_deg = v;
+    }
+    if let Some(v) = overrides.transits {
+        spec.transits = v;
+    }
+    if let Some(v) = overrides.sector_cells {
+        spec.mesh.cells_per_sector = v;
+    }
+    if let Some(v) = overrides.radial_cells {
+        spec.mesh.radial_cells = v;
+    }
+    if let Some(v) = overrides.outer_radius {
+        spec.mesh.outer_radius = v * spec.mesh.chord;
+    }
+    if report {
+        return match case_report(case, &spec) {
+            Ok((r, coeffs)) => {
+                let show = |x: Option<f64>| x.map_or("none".to_string(), |v| format!("{v:.4}"));
+                let forces = coeffs.map_or("no forceCoeffs output".to_string(), |(cl, cd)| {
+                    format!(
+                        "Cl {cl:.4} (reference {REFERENCE_CL}), Cd {cd:.5} (reference {REFERENCE_CD})"
+                    )
+                });
+                println!(
+                    "transonic-airfoil: {}, upper shock x/c {}, lower shock x/c {}, {forces}",
+                    solver.application(),
+                    show(r.upper_x_c),
+                    show(r.lower_x_c)
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_transonic_airfoil(case, &spec) {
+        Ok(s) => {
+            println!(
+                "transonic-airfoil: {}, U {:.2} m/s, {} cells, end time {:.4e} s",
+                solver.application(),
+                s.speed_m_s,
+                s.cells,
+                s.end_time_s
+            );
+            eprintln!("{}", solver.help());
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
 /// ADV-09: `orion pulse-case` — see `Command::PulseCase`.
 pub fn pulse_case(
     case: &std::path::Path,
@@ -2090,6 +2297,91 @@ pub fn heated_plate(
             EXIT_OPERATIONAL_FAILURE
         }
     }
+}
+
+/// ADV-04: `orion hypersonic-plate` — see `Command::HypersonicPlate`.
+pub fn hypersonic_plate(
+    case: &std::path::Path,
+    spec: &case_writer::hypersonic_plate::HypersonicPlateSpec,
+    report: bool,
+) -> i32 {
+    use case_writer::hypersonic_plate::{
+        eckert, heat_flux_stations, mean_error_percent, write_hypersonic_plate,
+    };
+    if report {
+        let time = match latest_time_folder(case) {
+            Some(t) => t,
+            None => {
+                eprintln!(
+                    "Error: the case has no solved time folder. Run blockMesh and rhoCentralFoam in it first."
+                );
+                return EXIT_OPERATIONAL_FAILURE;
+            }
+        };
+        return match heat_flux_stations(case, &time, spec) {
+            Ok(stations) => {
+                for k in [0.25, 0.5, 0.75, 1.0] {
+                    let x = k * spec.plate_length_m;
+                    if let Some(st) = stations
+                        .iter()
+                        .min_by(|a, b| (a.x_m - x).abs().total_cmp(&(b.x_m - x).abs()))
+                    {
+                        println!(
+                            "hypersonic-plate: x {:.4} m, heat flux {:.0} W/m2 (Eckert {:.0}, {:+.1} percent), Stanton {:.3e} (Eckert {:.3e})",
+                            st.x_m,
+                            st.q_w_m2,
+                            st.eckert_q_w_m2,
+                            st.error_percent(),
+                            st.stanton,
+                            st.eckert_stanton
+                        );
+                    }
+                }
+                let mean = mean_error_percent(&stations, spec, 0.3);
+                println!(
+                    "hypersonic-plate: mean absolute heat-flux error over the last 70 percent of the plate: {}",
+                    mean.map_or("none".to_string(), |m| format!("{m:.1} percent"))
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_hypersonic_plate(case, spec) {
+        Ok(()) => {
+            let e = eckert(spec, spec.plate_length_m);
+            println!(
+                "hypersonic-plate: U {:.1} m/s, end time {:.4e} s, Eckert heat flux at the plate end {:.0} W/m2 (reference temperature {:.0} K)",
+                spec.speed_m_s(),
+                spec.end_time_s(),
+                e.heat_flux_w_m2,
+                e.t_ref_k
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// The newest numeric time folder of a case, as its folder name.
+fn latest_time_folder(case: &std::path::Path) -> Option<String> {
+    std::fs::read_dir(case)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let n = e.file_name().to_string_lossy().to_string();
+            n.parse::<f64>().ok().map(|t| (t, n))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, n)| n)
 }
 
 /// ADV-40: `orion venturi-case` — see `Command::VenturiCase`.
@@ -2389,6 +2681,115 @@ pub fn periodicity_check(case: &std::path::Path, tolerance: f64, density: f64) -
             EXIT_OPERATIONAL_FAILURE
         }
     }
+}
+
+/// INT-04: `orion record-actions` — see `Command::RecordActions`.
+pub fn record_actions(project_dir: &std::path::Path, name: &str, out: &std::path::Path) -> i32 {
+    if out.exists() {
+        eprintln!("Error: the output file already exists. Choose a new --out file.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let (script, objects) = match crate::action_script::record(project_dir, name) {
+        Ok(r) => r,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    if let Err(why) = crate::action_script::save(&script, &objects, out) {
+        eprintln!("Error: {why}.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    println!(
+        "recorded {} action(s) of project {name}",
+        script.actions.len()
+    );
+    EXIT_SUCCESS
+}
+
+/// INT-04: `orion replay-actions` — see `Command::ReplayActions`.
+pub fn replay_actions(
+    script: &std::path::Path,
+    project_dir: &std::path::Path,
+    name: &str,
+    write_case: Option<&std::path::Path>,
+) -> i32 {
+    let loaded = match crate::action_script::load(script) {
+        Ok(s) => s,
+        Err(why) => {
+            eprintln!("Error: {why}. Record the session again with 'orion record-actions'.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    if project_store::project_file::project_exists(project_dir, name) {
+        eprintln!(
+            "Error: a project named '{name}' already exists in that folder. Choose another name."
+        );
+        return EXIT_INVALID_INVOCATION;
+    }
+    let objects = crate::action_script::objects_folder(script);
+    let replayed = match crate::action_script::replay(&loaded, &objects, project_dir, name) {
+        Ok(r) => r,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    if let Some(case) = write_case {
+        if let Err(why) = crate::action_script::write_case_files(&replayed.state, case) {
+            eprintln!(
+                "Error: Case Setup's files could not be written ({why}). The project '{name}' \
+                 was made; fix the case folder and write the files from Case Setup."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    }
+    println!(
+        "replayed {} action(s) into project {name}",
+        replayed.actions
+    );
+    EXIT_SUCCESS
+}
+
+/// INT-09: `orion export-mesh` — see `Command::ExportMesh`.
+pub fn export_mesh(case: &std::path::Path, format: &str, out: &std::path::Path) -> i32 {
+    if !format.eq_ignore_ascii_case("gmsh") {
+        eprintln!(
+            "Error: '{format}' is not a format ORION writes itself. Use --format gmsh, or run \
+             foamMeshToFluent or foamToVTK in the case for Fluent or VTK."
+        );
+        return EXIT_INVALID_INVOCATION;
+    }
+    if out.exists() {
+        eprintln!("Error: the output file already exists. Choose a new --out file.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let text = match meshing::mesh_formats::gmsh_text(case) {
+        Ok(t) => t,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let summary = match meshing::mesh_formats::MeshSummary::of_case(case) {
+        Ok(s) => s,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    if let Err(e) = std::fs::write(out, text) {
+        eprintln!(
+            "Error: the file could not be written ({}). Choose a folder you can write to.",
+            e.kind()
+        );
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    println!("cells {}", summary.cells);
+    for (name, faces) in &summary.patches {
+        println!("patch {name} {faces}");
+    }
+    EXIT_SUCCESS
 }
 
 /// RUN-06: `orion decomposition-preview` — see `Command::DecompositionPreview`.
@@ -4429,6 +4830,24 @@ mod tests {
 
     /// NUM-16: the force direction parses (axis letters or three numbers) and an invalid one,
     /// or an unknown method, exits 2 before any file is read.
+    /// INT-09: `orion export-mesh` refuses an unknown format and an existing file (exit 2) and a
+    /// folder with no mesh (exit 1, naming the fix).
+    #[test]
+    fn test_int_09_export_mesh_arguments_and_exit_codes() {
+        let missing = std::path::Path::new("definitely-not-a-case-folder");
+        let out = std::env::temp_dir().join(format!("orion-int09-{}.msh", std::process::id()));
+        std::fs::remove_file(&out).ok();
+        assert_eq!(export_mesh(missing, "cgns", &out), EXIT_INVALID_INVOCATION);
+        assert_eq!(export_mesh(missing, "gmsh", &out), EXIT_OPERATIONAL_FAILURE);
+        std::fs::write(&out, "x").unwrap();
+        assert_eq!(export_mesh(missing, "gmsh", &out), EXIT_INVALID_INVOCATION);
+        std::fs::remove_file(&out).ok();
+        let cli = Cli::try_parse_from(["orion", "export-mesh", "case", "--out", "a.msh"]).unwrap();
+        assert!(
+            matches!(cli.command, Some(Command::ExportMesh { ref format, .. }) if format == "gmsh")
+        );
+    }
+
     /// NUM-18: `orion periodicity-check` refuses a bad density or tolerance (exit 2), a folder
     /// with no result exits 1 with the next action, and the arguments parse.
     #[test]
@@ -4628,6 +5047,56 @@ mod tests {
             forward_step_case(&args(&["--limiter", "superbee"])),
             EXIT_INVALID_INVOCATION
         );
+    }
+
+    /// ADV-12: `orion transonic-airfoil` writes either solver's case, reports a missing run as
+    /// 1 and an unknown solver as 2.
+    #[test]
+    fn test_adv_12_transonic_airfoil_command() {
+        let dir = std::env::temp_dir().join(format!("orion-transonic-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(
+            transonic_airfoil(
+                &dir,
+                "pressure-based",
+                false,
+                &TransonicOverrides::default()
+            ),
+            EXIT_SUCCESS
+        );
+        let control = std::fs::read_to_string(dir.join("system/controlDict")).unwrap();
+        assert!(control.contains("application     rhoPimpleFoam;"));
+        assert_eq!(
+            transonic_airfoil(&dir, "pressure-based", true, &TransonicOverrides::default()),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            transonic_airfoil(&dir, "implicit", false, &TransonicOverrides::default()),
+            EXIT_INVALID_INVOCATION
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-04: `orion hypersonic-plate` writes the case, reports a missing run as 1 and an
+    /// invalid Mach number as 1 with the fix on stderr.
+    #[test]
+    fn test_adv_04_hypersonic_plate_command() {
+        use case_writer::hypersonic_plate::HypersonicPlateSpec;
+        let dir = std::env::temp_dir().join(format!("orion-hyperplate-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = HypersonicPlateSpec::default();
+        assert_eq!(hypersonic_plate(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("system/blockMeshDict").exists());
+        assert_eq!(
+            hypersonic_plate(&dir, &spec, true),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        let bad = HypersonicPlateSpec { mach: 1.0, ..spec };
+        assert_eq!(
+            hypersonic_plate(&dir, &bad, false),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// ADV-09: `orion pulse-case` writes the case, reports a missing run as 1 and an unknown

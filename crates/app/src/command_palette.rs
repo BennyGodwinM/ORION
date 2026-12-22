@@ -43,9 +43,6 @@ pub enum CommandId {
     ResetView,
     ClearSelection,
     CopyCoordinates,
-    UseDarkTheme,
-    UseLightTheme,
-    FollowSystemTheme,
     GeneralSettings,
     RerunMesh,
     CancelMesh,
@@ -194,14 +191,6 @@ pub const COMMANDS: &[PaletteCommand] = &[
     c(CommandId::ResetView, "Reset View", "View", None),
     c(CommandId::ClearSelection, "Clear Selection", "View", None),
     c(CommandId::CopyCoordinates, "Copy Coordinates", "View", None),
-    c(CommandId::UseDarkTheme, "Use Dark Theme", "View", None),
-    c(CommandId::UseLightTheme, "Use Light Theme", "View", None),
-    c(
-        CommandId::FollowSystemTheme,
-        "Follow System Theme",
-        "View",
-        None,
-    ),
     c(
         CommandId::GeneralSettings,
         "General Settings…",
@@ -502,7 +491,7 @@ mod tests {
             ("layout", CommandId::ResetLayout),
             ("about", CommandId::About),
             ("zoom fit", CommandId::ZoomToFit),
-            ("dark", CommandId::UseDarkTheme),
+            ("theme", CommandId::Theme),
             ("import", CommandId::ImportGeometry),
         ];
         for (word, expected) in samples {
