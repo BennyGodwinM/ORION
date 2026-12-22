@@ -147,7 +147,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | GEO-12 | P0  | 2   | U+G  | 10 chord upstream, 20 chord downstream domain | Passing     |
 | GEO-13 | P0  | 2   | U    | Typed-size shapes                             | Passing     |
 | GEO-14 | P1  | 7   | R    | Sphere clip plane at 60 FPS                   | Passing     |
-| GEO-15 | P2  | 8a  | U    | Block with cylinder subtract                  | Not started |
+| GEO-15 | P2  | 8a  | U    | Block with cylinder subtract                  | Passing     |
 | GEO-16 | P1  | 8a  | R    | 10-million-triangle STL                       | Passing     |
 | GEO-17 | P0  | 2   | P    | 50 chained geometry edits                     | Passing     |
 
