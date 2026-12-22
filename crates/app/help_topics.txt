@@ -170,3 +170,37 @@ Where it is weak: it is a pressure-based solver for low-speed flow, so strong sh
 module: Case Setup
 keywords: limits, weak, interfoam, free surface, vof, water, air, multiphase, solver
 Where it is weak: it has no turbulence model, so the flow in each phase stays laminar. The two fluids are fixed as water and air at 20 degrees C, with a surface tension of 0.07 N/m. Other liquids need the properties edited by hand. The interface is smeared over two to three cells, and a coarse mesh near it loses small droplets and thin films. The interface Courant number must stay below 1, so the time step is small and long runs are slow. The case starts full of air and the water enters at an inlet, so a fill level needs a setFields step.
+# How ORION works with OpenFOAM
+module: Architecture
+keywords: architecture, wsl2, openfoam, v2406, offline, network, telemetry, licence, license, gpl, external process
+ORION is a Windows program. It does not contain OpenFOAM. It writes the case files, starts OpenFOAM v2406 or OpenFOAM 11 inside WSL2 as a separate program, and reads the files the solver writes. Settings > OpenFOAM chooses the WSL2 distribution and the version.
+
+OpenFOAM is free software under the GNU General Public Licence. The About window shows its notice. ORION keeps its project files as plain-text OpenFOAM dictionaries plus a change history, so another tool can read them. It needs no network: nothing is sent out and nothing checks for updates unless you ask.
+
+# Everyday behaviour
+module: Basics
+keywords: progress, cancel, message, error, undo, shortcut, window, layout, units, long operation
+A task that takes more than a second shows a progress bar. A task that takes more than ten seconds has a Cancel button. A message that reports a problem names the problem and says what to do next. Undo is Ctrl+Z and Redo is Ctrl+Y. A second launch brings the open window forward instead of starting another one.
+
+ORION remembers the window size, the panel layout and which groups are open or closed. The project has one unit system for lengths, and values you type are converted for OpenFOAM, which always receives SI units.
+
+# Projects, cases and export
+module: Projects
+keywords: project, case, new project, open, save as, branch, export case, allrun, folder, orion.json, portable
+A project is a folder with a file named after the project (name.orion.json) and the case files, the change history and the runs. File > New Project makes one and File > Open Project opens one. Save As copies it to a new place.
+
+Branch a case with orion branch-case: it copies the case to a new folder with one parameter changed, so two designs can be compared. Export Case (or orion export-case) writes a clean, portable copy with the mesh and an Allrun script, so the case runs from a plain WSL terminal without ORION.
+
+# Advanced physics templates
+module: Advanced physics
+keywords: advanced, template, boundary layer, porous, conjugate, heat transfer, pipe flow, venturi, cavitation, droplet, icing, hypersonic, pulse, abl
+Besides the standard wizard, ORION has templates for cases that need more than the usual inputs. Examples are a log-law atmospheric inlet, a porous zone or screen, a heated solid under still air, an acoustic pulse to test an outlet, pipe flow and a pipe bend, a venturi with cavitation, and droplet tracking with ice growth. Each template writes a case you can mesh and run, and says what it checked itself against.
+
+High-speed gas flow uses the Transient hypersonic laminar family (rhoCentralFoam). Each template and family has a Limits topic or a note that says where its results are weak. Read it before you trust a result outside the range it was checked in.
+
+# Exchanging data with other tools
+module: Integration
+keywords: export, import, polar, avides, alder, vtk, paraview, csv, design point, optimizer, evidence package, json
+ORION reads and writes plain files so other tools can use them. Export VTK writes the mesh and fields for ParaView. Plots and tables export as PNG and CSV. orion export-polar writes the drag polar of a set of cases for AVIDES, and orion export-alder writes the loads and forces of a finished case for ALDER. Case Setup > Import design point reads a design-point file written by another tool and shows where each value came from.
+
+An optimizer or sampling program can drive ORION: orion optimize runs a search against a program you supply, orion lhs-design writes a sample design, and orion surrogate fits a table of one coefficient over a study. The evidence package from the credibility record can be checked and re-run on another machine with orion import-evidence.
