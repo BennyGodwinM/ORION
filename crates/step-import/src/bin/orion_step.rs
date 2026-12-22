@@ -156,7 +156,7 @@ fn tessellate(args: &[String]) -> ExitCode {
 fn bounding_diagonal(nodes: &[f64]) -> f64 {
     let mut min = [f64::INFINITY; 3];
     let mut max = [f64::NEG_INFINITY; 3];
-    for p in nodes.chunks_exact(3) {
+    for p in nodes.as_chunks::<3>().0.iter() {
         for a in 0..3 {
             min[a] = min[a].min(p[a]);
             max[a] = max[a].max(p[a]);
