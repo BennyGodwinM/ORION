@@ -24,11 +24,14 @@ Mean absolute error over the last 70 percent of the plate: 6.5 percent (limit 15
 edge is left out: the strong viscous interaction there (hypersonic parameter above 0.2) is not in
 the flat-plate result.
 
-## Not done
+## Grid check
 
-- A grid check: a 220 x 140 run at 20 transits was started and stopped for time (about an hour
-  on one core); the heat flux sits 6 to 10 percent under Eckert on the default grid, the usual
-  direction for a laminar plate at this Mach number, so the margin to 15 percent is modest.
+A 220 x 140 grid run for 10 transits on real v2406 (about 30 minutes on one core) brings the mean
+heat-flux error over the last 70 percent of the plate down from 6.5 percent (default 150 x 100) to
+2.7 percent (-1.5, +2.0, +3.5, +3.2 percent at x = 0.025, 0.050, 0.075, 0.100 m). The default
+grid's error is the coarse-grid under-prediction (-20 percent at the first station, where the
+boundary layer is thinnest); refining moves it inside a few percent either side of Eckert, so the
+15 percent limit holds with margin on both grids.
 
 ## In the viewport (Post-Processing)
 
@@ -50,5 +53,5 @@ is 0.71 when the thermo has none (the line says "assumed").
 
 ## Not done
 
-- A grid check beyond the 150 x 100 default: see the grid-check section below.
+- Nothing open for ADV-04 itself; see the grid check above.
 
