@@ -715,8 +715,8 @@ In this section, a check marked with the word "published" uses the reference val
 | INT-19.2 | Licences not approved by a reviewer | equal to 0 | licences | Review | \[ \] |
 | INT-20.1 | Places missing the OpenFOAM notice (About window, installer) | equal to 0 of 2 | places | Read both | \[ \] |
 | INT-21.1 | Projects that use a different installation from the one selected | equal to 0 | projects | Select and run | \[ \] |
-| INT-22.1 | pitzDaily workflow steps that fail with the network off | equal to 0 | steps | Run offline | \[ \] |
-| INT-23.1 | Outgoing project data during a full workflow | equal to 0 | bytes | Network monitor | \[ \] |
+| INT-22.1 | pitzDaily workflow steps that fail with the network off | equal to 0 | steps | Run offline | \[x\] |
+| INT-23.1 | Outgoing project data during a full workflow | equal to 0 | bytes | Network monitor | \[x\] |
 | INT-24.1 | Network connections opened in locked mode | equal to 0 | connections | Network monitor | \[ \] |
 
 ### 7.2 Performance, Verification, and Release (VER)
