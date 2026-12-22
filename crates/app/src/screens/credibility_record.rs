@@ -1,4 +1,4 @@
-//! The History & Trust screen's (S-06) Credibility Record card (Epic KbcEj8T): all four items
+//! The History & Trust screen's Credibility Record card (Epic KbcEj8T): all four items
 //! for a run — a missing one marked "Not Done" — the library reference each basis cites, and
 //! "Attach to Report". Composes the S-06 wireframe's `Card`/`Table` and `Toast` regions.
 //! TOR-07-96GojK7 / TOR-07-vX3k9qZ / TOR-07-6iiNBJ9.
@@ -33,7 +33,7 @@ pub const TOLERANCE_LABEL: &str = "Tolerance";
 pub const ADD_CRITERION_LABEL: &str = "Add criterion";
 /// MIL-05: the label of the register's entry field.
 pub const ADD_ASSUMPTION_LABEL: &str = "Add assumption";
-pub const COMPLIANCE_HEADING: &str = "Compliance claim (FAA-01)";
+pub const COMPLIANCE_HEADING: &str = "Compliance claim";
 pub const VV_EXPORT_LABEL: &str = "Export V&V report…";
 pub const FAA_EXPORT_LABEL: &str = "Export FAA report…";
 pub const EVIDENCE_EXPORT_LABEL: &str = "Export evidence package…";
@@ -1783,7 +1783,7 @@ pub(crate) mod tests {
     }
 
     /// TOR-07-6iiNBJ9: Given a credibility record for a converged run, When the user clicks
-    /// "Attach to Report", Then the Report Preview on Post-Processing (S-05) includes that
+    /// "Attach to Report", Then the Report Preview on Post-Processing includes that
     /// credibility record — and so does the exported report text. Drives the real S-06 screen
     /// and S-05 screen types the app wires together (`gui.rs::render_history_trust`).
     #[test]

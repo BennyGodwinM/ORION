@@ -63,9 +63,8 @@ fn editing_child(dir: &Path) {
     let mut last_autosave = std::time::Instant::now();
     let mut last_save = std::time::Instant::now();
     println!("ready");
-    let mut edits = 0;
+    let mut edits: u64 = 1;
     loop {
-        edits += 1;
         std::thread::sleep(Duration::from_millis(1));
         if last_autosave.elapsed() >= INTERVAL {
             writer.write_recovery_segment(dir, NAME, state(edits), generation);
@@ -77,6 +76,7 @@ fn editing_child(dir: &Path) {
             last_save = std::time::Instant::now();
         }
         println!("{edits} {}", now_ns());
+        edits += 1;
     }
 }
 

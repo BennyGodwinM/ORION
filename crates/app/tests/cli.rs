@@ -1168,7 +1168,7 @@ fn test_tor_06_cgm1u0g_headless_run_is_refused_on_an_out_of_date_mesh() {
         .stdout(predicate::str::is_empty())
         .stderr(predicate::str::contains("change #4"))
         .stderr(predicate::str::contains(
-            "click \"Mesh\" on the Mesh Workspace (S-02)",
+            "click \"Mesh\" on the Mesh Workspace",
         ));
     assert!(
         !folder.join("sweep-variants").exists(),

@@ -131,7 +131,7 @@ pub fn add_tracer(case_dir: &Path, spec: &PipeSpec, tracer: &Tracer) -> Result<(
 
     let control = read(case_dir, "system/controlDict")?;
     let entry = format!(
-        "    {name}Transport\n    {{\n        // ORION: passive scalar (ADV-35)\n        type            scalarTransport;\n        libs            (solverFunctionObjects);\n        field           {name};\n        D               {:e};\n        resetOnStartUp  no;\n        executeControl  timeStep;\n        writeControl    writeTime;\n    }}\n",
+        "    {name}Transport\n    {{\n        // ORION: passive scalar\n        type            scalarTransport;\n        libs            (solverFunctionObjects);\n        field           {name};\n        D               {:e};\n        resetOnStartUp  no;\n        executeControl  timeStep;\n        writeControl    writeTime;\n    }}\n",
         tracer.diffusivity_m2_s
     );
     let control = crate::functions_block::insert_or_append_functions_entry(control, &entry);

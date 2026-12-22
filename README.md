@@ -314,8 +314,14 @@ cargo test --workspace
   on `windows-latest` for every non-draft pull request and every push to `main`.
   Documentation-only changes skip CI.
 
-On Linux, tests that depend on Windows paths or `wsl.exe` fail by design; compare against
-`develop` rather than expecting zero failures.
+On Linux the same command passes with no failures: the Windows path code treats an absolute
+Linux path as the folder OpenFOAM sees, and the real-OpenFOAM tests are `#[ignore]`d. Two checks
+read the dependency list through `cargo metadata` and need the crates for the build machine
+downloaded, so they fail in a container with no network (`spec-check third_party_licences`
+and `bill_of_materials`); that is the environment, not a regression. A failing test elsewhere is
+a real failure: do not compare against `develop` and ignore it. Real-OpenFOAM tests also run on
+Linux with a `wsl.exe` stand-in that runs the command directly (the notes in
+`crates/run-control/tests/real_solvers.rs` say how).
 
 ## Project status and schedule
 

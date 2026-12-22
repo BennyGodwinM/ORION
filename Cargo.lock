@@ -250,6 +250,7 @@ dependencies = [
  "predicates",
  "project-store",
  "raw-window-handle 0.6.2",
+ "regex",
  "rfd",
  "run-control",
  "serde",
