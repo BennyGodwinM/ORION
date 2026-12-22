@@ -12,6 +12,10 @@ struct Written;
 Tessellation tessellate_step(rust::Str path, double linear_tolerance_mm,
                              double angular_tolerance_rad);
 
+// GEO-03: the same for an IGES file (any IGES 5.x). Shapes come back in millimetres.
+Tessellation tessellate_iges(rust::Str path, double linear_tolerance_mm,
+                             double angular_tolerance_rad);
+
 // Writes a reference assembly (two instances of a box, a cylinder, a sphere) as STEP in the
 // given schema ("AP203", "AP214IS" or "AP242DIS") and length unit ("MM", "M", "INCH").
 // Used by the tests and `orion-step --write-reference` to make real CAD input.

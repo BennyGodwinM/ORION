@@ -1,8 +1,8 @@
 //! GEO-02: `orion-step`, the helper that reads STEP files with OpenCASCADE.
 //!
 //! ```text
-//! orion-step tessellate <file.step> --tolerance-mm <mm> [--angle-deg <deg>] --out <surface.stl>
-//! orion-step write-reference <file.step> [--schema AP203|AP214|AP242] [--unit MM|M|INCH]
+//! orion-step tessellate <file.step|file.igs|file.iges> --tolerance-mm <mm> [--angle-deg <deg>] --out <surface.stl>
+//! orion-step write-reference <file.step> [--schema AP203|AP214|AP242|IGES] [--unit MM|M|INCH]
 //! orion-step --version
 //! ```
 //!
@@ -51,6 +51,12 @@ mod ffi {
             linear_tolerance_mm: f64,
             angular_tolerance_rad: f64,
         ) -> Tessellation;
+        /// GEO-03: the same for an IGES file.
+        fn tessellate_iges(
+            path: &str,
+            linear_tolerance_mm: f64,
+            angular_tolerance_rad: f64,
+        ) -> Tessellation;
         fn write_reference_assembly(path: &str, schema: &str, unit: &str) -> Written;
     }
 }
@@ -59,7 +65,7 @@ fn usage() -> ExitCode {
     eprintln!(
         "Error: invalid arguments. Usage: orion-step tessellate <file.step> --tolerance-mm <mm> \
          [--angle-deg <deg>] --out <surface.stl> | orion-step write-reference <file.step> \
-         [--schema AP203|AP214|AP242] [--unit MM|M|INCH] | orion-step --version"
+         [--schema AP203|AP214|AP242|IGES] [--unit MM|M|INCH] | orion-step --version"
     );
     ExitCode::from(2)
 }
@@ -113,11 +119,17 @@ fn tessellate(args: &[String]) -> ExitCode {
     {
         return usage();
     }
-    if let Err(e) = step_import::read_header(std::path::Path::new(input)) {
-        return fail(&e.to_string());
-    }
-
-    let t = ffi::tessellate_step(input, tolerance_mm, angle_deg.to_radians());
+    let t = if step_import::is_iges_extension(std::path::Path::new(input)) {
+        if let Err(e) = step_import::read_iges_header(std::path::Path::new(input)) {
+            return fail(&e.to_string());
+        }
+        ffi::tessellate_iges(input, tolerance_mm, angle_deg.to_radians())
+    } else {
+        if let Err(e) = step_import::read_header(std::path::Path::new(input)) {
+            return fail(&e.to_string());
+        }
+        ffi::tessellate_step(input, tolerance_mm, angle_deg.to_radians())
+    };
     if !t.error.is_empty() {
         return fail(&t.error);
     }
@@ -173,6 +185,7 @@ fn write_reference(args: &[String]) -> ExitCode {
         "AP203" => "AP203",
         "AP214" => "AP214IS",
         "AP242" => "AP242DIS",
+        "IGES" => "IGES",
         _ => return usage(),
     };
     let unit = option(args, "--unit").unwrap_or("MM");

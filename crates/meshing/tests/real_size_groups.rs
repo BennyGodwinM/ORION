@@ -92,6 +92,7 @@ fn real_msh_11_three_zones_with_three_sizes_give_three_size_groups() {
     let domain = DomainBox {
         upstream_chords: 1.0,
         downstream_chords: 2.0,
+        ..Default::default()
     };
     let (lo, hi) = domain_bounds(&mesh, &domain);
     let base = 500.0;

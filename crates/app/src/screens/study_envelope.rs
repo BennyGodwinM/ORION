@@ -5,6 +5,7 @@
 //! (and the angle of attack with a lift model) and carries the label of its envelope point.
 
 use crate::screens::study_matrix::parse_values;
+use crate::widgets::group::GroupExt;
 use egui::Ui;
 use std::collections::BTreeMap;
 use study::envelope::{cases, Envelope, GustPoint, LiftModel};
@@ -163,11 +164,9 @@ impl EnvelopeForm {
     ) -> Option<MadeCases> {
         let mut made = None;
         let error = ui.visuals().error_fg_color;
-        let header = egui::CollapsingHeader::new(HEADING)
-            .id_source("study_envelope_section")
-            .default_open(false);
+        let header = egui::CollapsingHeader::new(HEADING).default_open(false);
         let header = view.collapsing(crate::screens::study_parameters::PANEL, HEADING, header)?;
-        header.show(ui, |ui| {
+        header.show_remembered(ui, "study_envelope/envelope", |ui| {
             ui.label(
                 "Enter the design speeds as equivalent airspeed in m/s and the altitudes in \
                      metres. Each corner point of the manoeuvre and gust envelopes becomes a \

@@ -61,6 +61,31 @@ pub fn case_inputs_sha256(case_dir: &Path) -> Result<String, String> {
         .collect())
 }
 
+/// MIL-03: the identity of a study's configuration. `inputs_sha256` is one hash over every
+/// case folder's inputs (the case folder name, a NUL byte, and that case's
+/// `case_inputs_sha256`, in the order given), so a one-character change in any case's input file
+/// changes it. A case whose inputs cannot be hashed makes the whole hash "not computed" and names
+/// the case.
+pub fn study_inputs_sha256(study_dir: &Path, folders: &[String]) -> Result<String, String> {
+    if folders.is_empty() {
+        return Err("the study has no case folders".into());
+    }
+    let mut hasher = Sha256::new();
+    for folder in folders {
+        let hash = case_inputs_sha256(&study_dir.join(folder))
+            .map_err(|e| format!("case {folder}: {e}"))?;
+        hasher.update(folder.as_bytes());
+        hasher.update([0u8]);
+        hasher.update(hash.as_bytes());
+        hasher.update(*b"\n");
+    }
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
 /// SHA-256 (lower-case hex) of one file's bytes. `Err` names the problem and the file.
 pub fn file_sha256(path: &Path) -> Result<String, String> {
     let bytes = std::fs::read(path).map_err(|e| {

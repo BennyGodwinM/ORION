@@ -112,6 +112,8 @@ fn test_restores_size_position_clamped() {
         monitor_layouts: Default::default(),
         named_layouts: Vec::new(),
         collapsed_tree_groups: Vec::new(),
+        group_states: Default::default(),
+        floating_panels: Default::default(),
         compact_toolbar: false,
         tour_done: false,
     };
@@ -1830,7 +1832,7 @@ fn test_second_launch_focuses_first_invariant_documented() {
     assert!(!single_instance::should_show_window(false));
 }
 
-/// TOR-01-3pa5mhK: "Import Geometry…" opens the native file dialog filtered to STL/STEP.
+/// TOR-01-3pa5mhK: "Import Geometry…" opens the native file dialog filtered to STL/STEP/IGES/OBJ/PLY.
 /// The dialog itself is native OS chrome (confirmed by manual/visual review per
 /// CLAUDE.md's Verification & Quality Gates); this checks the filter configuration feeding
 /// it.
@@ -1840,6 +1842,10 @@ fn test_import_opens_native_filtered_dialog() {
     assert_eq!(name, "Geometry");
     assert!(extensions.contains(&"stl"));
     assert!(extensions.contains(&"step"));
+    // GEO-03: IGES, OBJ and PLY are offered too.
+    for ext in ["stp", "igs", "iges", "obj", "ply"] {
+        assert!(extensions.contains(&ext), "{ext}");
+    }
 }
 
 // ---- Epic notBBDU: History & Trust (S-06) Change History ------------------------------
@@ -2979,7 +2985,9 @@ fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
     press_and_release(&ctx, &mut app, &output, EXPORT_RESIDUALS_CSV_LABEL);
     frame(&ctx, &mut app, vec![]);
     let text = std::fs::read_to_string(&csv_path).expect("the CSV was written");
-    let lines: Vec<&str> = text.lines().collect();
+    // MIL-03: the table starts with the configuration identity as `# ` comment lines.
+    assert!(text.starts_with("# Configuration identity:"), "{text}");
+    let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
     assert_eq!(lines[0], "iteration,Ux,Uy,p");
     assert_eq!(
         lines.len() - 1,
@@ -4998,6 +5006,73 @@ fn test_geo_17_repair_is_undone_by_edit_undo() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// GEO-17.1: fifty chained geometry edits (naming patches on different faces, giving them types,
+/// moving the domain) are undone one by one back to the imported surface and redone one by one
+/// to the last edit; at each of the 100 steps the project state equals the one recorded after
+/// that many edits. Zero mismatches.
+#[test]
+fn test_geo_17_fifty_chained_edits_undo_and_redo_with_no_state_mismatch() {
+    let dir = unique_dir("geo17-fifty");
+    let mut app = test_app();
+    project_in(
+        &mut app,
+        &dir,
+        "Fifty Edits",
+        crate::project::Units::Millimeters,
+    );
+    let stl = dir.join("cube.stl");
+    geometry::stl::write(&geometry::fixtures::icosphere(10.0, 2), &stl).unwrap();
+    app.with_undo_snapshot(|app| app.geometry.import_from_path(&stl));
+    let face_count = app.geometry.imported_mesh.clone().unwrap().triangles.len() as u32;
+    assert!(face_count >= 50);
+
+    // States after 0, 1, ..., 50 edits, each as the project's own state.
+    let mut states = vec![app.current_project_state()];
+    for i in 0..50u32 {
+        app.with_undo_snapshot(|app| match i % 3 {
+            0 => {
+                app.geometry.select_face(i, false);
+                app.geometry.name_selected_as_patch(&format!("patch_{i}"));
+            }
+            1 => {
+                let last = app.geometry.patches.patches.len() - 1;
+                app.geometry.patches.patches[last].kind =
+                    geometry::patch::PatchKind::ALL[(i as usize / 3) % 4];
+                // A kind can equal the default (wall) on one round: nudge the domain too, so
+                // that every step is a real edit.
+                app.geometry.domain.upstream_chords = 1.0 + f64::from(i) * 0.25;
+            }
+            _ => app.geometry.domain.downstream_chords = 2.0 + f64::from(i) * 0.5,
+        });
+        states.push(app.current_project_state());
+    }
+    for pair in states.windows(2) {
+        assert_ne!(
+            pair[0], pair[1],
+            "every one of the 50 edits must change the state"
+        );
+    }
+
+    let mut mismatches = 0;
+    for expected in states.iter().rev().skip(1) {
+        app.do_undo();
+        if app.current_project_state() != *expected {
+            mismatches += 1;
+        }
+    }
+    for expected in states.iter().skip(1) {
+        app.do_redo();
+        if app.current_project_state() != *expected {
+            mismatches += 1;
+        }
+    }
+    assert_eq!(
+        mismatches, 0,
+        "GEO-17.1: state mismatches over 50 undone and redone edits"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A wrap through the real S-01 panel clears the patches named on the old surface (their face
 /// indices refer to triangles that no longer exist), shows what happened and the next step, and
 /// Undo brings back the unwrapped surface together with its patches as one step.
@@ -5655,6 +5730,7 @@ fn test_tor_04_pazj5rl_case_setup_solve_writes_force_coeffs_from_wizard_inputs()
         &geometry::domain::DomainBox {
             upstream_chords: 2.0,
             downstream_chords: 4.0,
+            ..Default::default()
         },
         &[],
         &geometry::patch::PatchSet::default(),
@@ -6720,6 +6796,12 @@ fn test_pst_13_export_vtk_and_cell_values_buttons_write_the_cases_cells() {
         &[&format!("Exported {cells} cells to out.csv.")],
     );
     let rows = std::fs::read_to_string(&csv).expect("the CSV file was written");
+    assert!(rows.starts_with("# Configuration identity:"), "{rows}");
+    let rows: String = rows
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| format!("{l}\n"))
+        .collect();
     assert_eq!(rows.lines().count(), cells + 1);
     assert!(rows.starts_with("cell,x,y,z,"));
     let _ = std::fs::remove_dir_all(&dir);
@@ -6843,9 +6925,10 @@ fn test_pst_13_export_image_button_writes_the_cropped_viewport_png() {
         info.width,
         rect.max.x.round() as u32 - rect.min.x.round() as u32
     );
-    assert_eq!(
-        info.height,
-        rect.max.y.round() as u32 - rect.min.y.round() as u32
+    // MIL-03: the picture is as tall as the viewport plus the identity strip under it.
+    assert!(
+        info.height > rect.max.y.round() as u32 - rect.min.y.round() as u32,
+        "the identity strip is missing"
     );
     assert_eq!(&buf[..3], &[10, 20, 30]);
     let _ = std::fs::remove_dir_all(&dir);
@@ -8822,6 +8905,7 @@ fn test_tor_05_v23a6l9_tor_03_pgmejav_tor_05_omemqqu_real_forces_on_both_version
         app.geometry.domain = geometry::domain::DomainBox {
             upstream_chords: 1.0,
             downstream_chords: 2.0,
+            ..Default::default()
         };
         app.geometry.material_point = [-0.5, 0.05, 0.1];
         app.mesh.case_dir = case_dir.clone();
@@ -9901,6 +9985,7 @@ fn test_issue_83_s01_refinement_box_is_shown_with_its_bounds_and_editable() {
     app.geometry.domain = geometry::domain::DomainBox {
         upstream_chords: 10.0,
         downstream_chords: 20.0,
+        ..Default::default()
     };
     app.active_tab = 0;
     WINDOW_SIZE.with(|s| s.set(TALL_WINDOW));
@@ -9956,6 +10041,7 @@ fn test_issue_83_s01_invalid_box_and_domain_values_are_named_not_clamped() {
     app.geometry.domain = geometry::domain::DomainBox {
         upstream_chords: 10.0,
         downstream_chords: 20.0,
+        ..Default::default()
     };
     app.geometry.add_refinement_box();
     let good = app.geometry.refinement_boxes[0];
@@ -10986,6 +11072,77 @@ fn test_issue_53_repair_panel_reads_in_the_singular() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// GEO-07: the repair result line also reports the duplicate, degenerate and flipped counts.
+#[test]
+fn test_geo_07_repair_panel_shows_the_fix_counts() {
+    let dir = unique_dir("geo07-counts");
+    let mut app = test_app();
+    project_in(&mut app, &dir, "Counts", crate::project::Units::Meters);
+    let stl = dir.join("open.stl");
+    std::fs::write(&stl, cube_with_one_hole_stl()).unwrap();
+    app.geometry.import_from_path(&stl);
+    app.geometry.repair();
+    app.active_tab = 0;
+    let ctx = egui::Context::default();
+    let output = frame(&ctx, &mut app, vec![]);
+    assert!(
+        text_list(&output).iter().any(|t| t.starts_with("Repaired: 1 loop closed")
+            && t.ends_with(
+                "0 duplicate triangles removed · 0 degenerate triangles removed · 0 triangles flipped"
+            )),
+        "{:?}",
+        text_list(&output)
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// GEO-11: the Measure section shows the cube's bounding box, area 6 and volume 1, and the
+/// distance and angle between picked points; with no model it says so in text.
+#[test]
+fn test_geo_11_measure_section_shows_area_volume_and_picked_distance() {
+    let dir = unique_dir("geo11-measure");
+    let mut app = test_app();
+    project_in(&mut app, &dir, "Measure", crate::project::Units::Meters);
+    app.active_tab = 0;
+    WINDOW_SIZE.with(|s| s.set(TALL_WINDOW));
+    let ctx = egui::Context::default();
+    // No model: the section says so in text rather than showing empty fields.
+    let output = ctx.run(egui::RawInput::default(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| app.geometry.render_measure_panel(ui));
+    });
+    assert!(painted_containing(&output, "No model to measure"));
+
+    let stl = dir.join("cube.stl");
+    std::fs::write(&stl, closed_cube_stl()).unwrap();
+    app.geometry.import_from_path(&stl);
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &[
+            "Bounding box size: 1.0000 × 1.0000 × 1.0000 m",
+            "Surface area: 6.0000 m²",
+            "Enclosed volume: 1.0000 m³",
+            "Measure point A: not picked",
+            "Distance A to B: pick points A and B.",
+        ],
+    );
+    assert!(painted(&output, "Measure point C: not picked"));
+
+    app.geometry.measure_points = [
+        Some([0.0, 0.0, 0.0]),
+        Some([3.0, 4.0, 0.0]),
+        Some([3.0, 0.0, 0.0]),
+    ];
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &["Distance A to B: 5.0000 m", "Angle A-B-C at B: 36.87°"],
+    );
+    assert!(!painted_containing(&output, "pick points A and B"));
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Issue #53 — Given log lines written by the app (the same lines it writes to stderr), When
 /// the user looks at the Log panel on S-01, Then it shows them, newest at the bottom, not its
 /// empty-state text. (That import and repair write such lines is checked in its own process,
@@ -11821,6 +11978,7 @@ fn test_issue_83_mesh_refused_for_invalid_s01_box_or_chord_names_the_field_and_f
         app.geometry.domain = geometry::domain::DomainBox {
             upstream_chords: 10.0,
             downstream_chords: 20.0,
+            ..Default::default()
         };
         app.geometry.add_refinement_box();
         // The chord case also puts the material point outside the (inverted) domain: the
@@ -12148,6 +12306,7 @@ fn test_issue_125_cannot_mesh_banner_clears_once_the_s01_field_is_valid() {
     app.geometry.domain = geometry::domain::DomainBox {
         upstream_chords: -1.0,
         downstream_chords: -1.0,
+        ..Default::default()
     };
     click_mesh_button(&ctx, &mut app);
     assert_eq!(app.mesh.state, MeshState::Error);
@@ -12206,6 +12365,7 @@ fn test_issue_125_box_sizing_note_explains_a_zero_upstream_box() {
     app.geometry.domain = geometry::domain::DomainBox {
         upstream_chords: 10.0,
         downstream_chords: 20.0,
+        ..Default::default()
     };
     let plain = GeometryWorkspace::refinement_box_sizing_note(&app.geometry.domain);
     assert!(!plain.contains("Upstream at 0"), "{plain}");
@@ -14809,16 +14969,14 @@ fn test_tor_01_2br2jlj_the_dock_layout_is_restored_within_a_pixel() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Issue #124 — a saved layout that cannot be used (not the four panels, once each; not a layout
-/// at all) is not used: the default layout comes up, and the next save replaces the bad one.
+/// Issue #124 — a saved layout that cannot be used (a panel twice; not a layout at all) is not
+/// used (UIX-26: a layout that hides panels is usable, see `panel_layout_audit`): the default layout comes up, and the next save replaces the bad one.
 #[test]
 fn test_issue_124_an_unusable_saved_layout_gives_the_default_layout() {
     let default = layout_to_json(&default_dock_layout());
-    let missing_panels = layout_to_json(&DockState::new(vec!["Log".to_string()]));
     let mut twice = default_dock_layout();
     twice.push_to_focused_leaf("Log".to_string());
     for (what, saved) in [
-        ("a layout with one panel", missing_panels),
         ("a panel twice", layout_to_json(&twice)),
         (
             "not a layout",
@@ -15643,6 +15801,8 @@ pub(crate) fn populated_persisted_state_json() -> serde_json::Value {
             layout: serde_json::json!("an opaque egui_dock value"),
         }],
         collapsed_tree_groups: vec!["project/Mesh".to_string()],
+        group_states: Default::default(),
+        floating_panels: Default::default(),
         compact_toolbar: true,
         tour_done: true,
     };
@@ -15733,7 +15893,7 @@ fn test_issue_177_tab_and_shift_tab_reach_every_gutter() {
             frame(&ctx, &mut app, vec![]);
         }
         for backwards in [false, true] {
-            let (mut visited, presses) = tab_walk_gutters(&mut app, &ctx, backwards, 80);
+            let (mut visited, presses) = tab_walk_gutters(&mut app, &ctx, backwards, 200);
             visited.sort_unstable();
             assert_eq!(
                 visited,
@@ -15763,7 +15923,7 @@ fn test_issue_177_a_gutter_reached_by_tab_resizes_with_the_arrow_keys() {
         // Tab to the Model Tree | Viewport gutter, holding the modifier from the first Tab so the
         // arrow keys are reserved for the gutter the moment it has focus.
         let mut reached = false;
-        for _ in 0..80 {
+        for _ in 0..200 {
             step_with(
                 &mut app,
                 &ctx,
@@ -15842,7 +16002,7 @@ fn test_issue_177_the_focused_gutter_is_visibly_marked() {
     let centre = dock_gutters(&app)[0].1;
     let idle = painted_gutter_fill(&frame(&ctx, &mut app, vec![]), centre).expect("idle gutter");
     let mut focused_fill = None;
-    for _ in 0..80 {
+    for _ in 0..200 {
         step_with(
             &mut app,
             &ctx,
@@ -16076,7 +16236,7 @@ fn test_issue_177_a_modal_keeps_tab_inside_it_and_gives_the_screen_back_on_close
     for _ in 0..3 {
         frame(&ctx, &mut app, vec![]);
     }
-    let (mut visited, presses) = tab_walk_gutters(&mut app, &ctx, false, 80);
+    let (mut visited, presses) = tab_walk_gutters(&mut app, &ctx, false, 200);
     visited.sort_unstable();
     assert_eq!(
         visited,
@@ -17220,6 +17380,7 @@ fn test_destructive_solve_asks_before_overwriting_hand_edited_case_files() {
         &geometry::domain::DomainBox {
             upstream_chords: 2.0,
             downstream_chords: 4.0,
+            ..Default::default()
         },
         &[],
         &geometry::patch::PatchSet::default(),
@@ -19897,7 +20058,8 @@ fn test_phy_28_export_cases_button_writes_the_csv() {
     let _ = click(&ctx, &mut app, &output, "Export cases (CSV)…");
     let _ = frames_until_visible(&ctx, &mut app, &["Exported 24 cases to cases.csv."]);
     let text = std::fs::read_to_string(&target).unwrap();
-    let lines: Vec<&str> = text.lines().collect();
+    assert!(text.starts_with("# Configuration identity:"), "{text}");
+    let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
     assert_eq!(lines.len(), 25);
     assert_eq!(lines[0], "case,folder,alpha,M,flap");
     assert_eq!(lines[1], "1,case-001,-2,0.2,0");
@@ -19979,6 +20141,7 @@ fn study_run_app(label: &str) -> (PathBuf, OrionApp, egui::Context) {
         &geometry::domain::DomainBox {
             upstream_chords: 2.0,
             downstream_chords: 4.0,
+            ..Default::default()
         },
         &[],
         &geometry::patch::PatchSet::default(),
@@ -20528,7 +20691,8 @@ fn test_int_13_merge_with_another_study_writes_one_table() {
         &["Merged 4 rows into merged.csv; 1 duplicate row was left out."],
     );
     let text = std::fs::read_to_string(&out).unwrap();
-    let lines: Vec<&str> = text.lines().collect();
+    assert!(text.starts_with("# Configuration identity:"), "{text}");
+    let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
     assert_eq!(
         lines[0],
         "study,case,settings,alpha,time,Cd,Cl,Cd uncertainty,Cl uncertainty,status"
@@ -20612,8 +20776,9 @@ fn test_num_12_measured_data_on_the_plot_with_a_difference_table() {
     let _ = frames_until_visible(&ctx, &mut app, &["Exported 100 differences to diff.csv."]);
     let csv = std::fs::read_to_string(&out).unwrap();
     // MIL-04: the export names the data set and its pedigree in comment lines first.
+    assert!(csv.starts_with("# Configuration identity:"), "{csv}");
     assert!(
-        csv.starts_with("# Measured data: wt.csv\n# source: wind tunnel\n"),
+        csv.contains("# Measured data: wt.csv\n# source: wind tunnel\n"),
         "{csv}"
     );
     assert!(
@@ -21146,6 +21311,18 @@ mod icon_label_audit;
 // UIX-03: Case Setup shows only the chosen solver family's controls.
 mod family_audit;
 mod shortcut_audit;
+// UIX-33: the command audit (groups, 3 clicks, 3 levels).
+mod command_audit;
+// UIX-26: float and hide a panel; 10 moves restore after a restart.
+mod panel_layout_audit;
+// UIX-09: each zone type shows in the 3D view at its size and position.
+mod zone_display_audit;
+// UIX-34: 20 object types open a menu in under 100 ms.
+mod menu_audit;
+// UIX-35: 10 known points read back coordinates and field values.
+mod query_audit;
+// UIX-18: states are not shown by colour alone.
+mod greyscale_audit;
 // REL-04: frame times while a 500 MB project autosaves (ignored; run in release).
 mod autosave_load;
 

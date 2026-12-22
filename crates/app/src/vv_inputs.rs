@@ -182,6 +182,27 @@ pub fn gather(
     }
 }
 
+/// MIL-04: adds the measured data set the project compares against to the report: a data source
+/// with its pedigree (dated by the set's own date), and, when the pedigree is incomplete, the
+/// missing-pedigree mark as a risk. A full pedigree adds no mark.
+pub fn add_measured_data(inputs: &mut VvInputs, table: &crate::measured_data::MeasuredTable) {
+    let given: Vec<String> = table
+        .pedigree
+        .comment_lines()
+        .into_iter()
+        .map(|l| l.trim_start_matches("# ").to_string())
+        .collect();
+    inputs.data_sources.push(DataSource {
+        name: format!("Measured data {} — {}", table.file_name, given.join("; ")),
+        date: table.pedigree.date.clone(),
+    });
+    if let Some(mark) = table.pedigree.mark() {
+        inputs
+            .risks
+            .push(format!("Measured data {}: {mark}", table.file_name));
+    }
+}
+
 /// NUM-09 / FAA-04: the settled force coefficients of the run with their numerical uncertainty:
 /// the mesh part from the mesh study that covers the run (when there is one) and the iteration
 /// part from the coefficient history, combined as `numerical_trust::uncertainty` does.

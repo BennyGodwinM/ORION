@@ -11,13 +11,14 @@
 //! recorded as a change-history entry (field, old value, new value, timestamp), never once per
 //! keystroke. `gui.rs` drains them into the project's `.history.jsonl` each frame.
 
+use crate::widgets::group::GroupExt;
 use case_writer::atmosphere::{flow_condition_in, AtmosphereModel, FlowCondition, SpeedInput};
 use case_writer::initial_conditions::InitialCondition;
 use case_writer::units::{LengthUnit, Quantity, UnitSystem};
 use case_writer::wizard_state::{
     depends_on_inflow_patch, BoundaryField, ErrorLocation, FieldError, FieldId, MeshPatch,
     PatchAssignment, PatchRole, SchemeDefaults, SchemePreset, SolverControls, SolverFamily,
-    TurbulenceModel, WallTreatment, WizardState, UNASSIGNED_ROLE, WALL_TREATMENT_FIELD,
+    TimeScheme, TurbulenceModel, WallTreatment, WizardState, UNASSIGNED_ROLE, WALL_TREATMENT_FIELD,
 };
 use change_history::{ChangeEntry, FieldChange};
 use geometry::patch::PatchSet;
@@ -278,6 +279,7 @@ const TRANSIENT_CONTROL_FIELDS: [(FieldId, &str); 4] = [
 ];
 
 /// PHY-10: the adjustable time step checkbox.
+pub const TIME_SCHEME_LABEL: &str = "Time scheme";
 pub const ADJUST_TIME_STEP_LABEL: &str = "Adjust the time step to the maximum Courant number";
 
 /// PHY-07: the Numerics step's solver-control fields, in on-screen order.
@@ -623,15 +625,13 @@ impl CaseSetupWizard {
         // GEO-08: the domain box's own faces start with the role their position implies (inlet
         // upstream, outlet downstream, freestream on the sides); the user can change each.
         for row in &mut self.wizard.patch_roles {
-            if let Some(face) = meshing::case_writer::DOMAIN_FACES
-                .iter()
-                .find(|f| f.name == row.patch_name)
-            {
-                row.role = Some(match face.kind {
-                    meshing::case_writer::DomainFaceKind::Inlet => PatchRole::Inlet,
-                    meshing::case_writer::DomainFaceKind::Outlet => PatchRole::Outlet,
-                    meshing::case_writer::DomainFaceKind::Side => PatchRole::Freestream,
-                });
+            use meshing::case_writer::DomainFaceKind;
+            match meshing::case_writer::domain_patch_kind(&row.patch_name) {
+                Some(DomainFaceKind::Inlet) => row.role = Some(PatchRole::Inlet),
+                Some(DomainFaceKind::Outlet) => row.role = Some(PatchRole::Outlet),
+                Some(DomainFaceKind::Side) => row.role = Some(PatchRole::Freestream),
+                // The mesh fixes a symmetry plane's boundary condition itself.
+                Some(DomainFaceKind::Symmetry) | None => {}
             }
         }
         // TOR-03-IKDRVS2: declared, visible defaults (never inlet velocity/intensity).
@@ -1247,7 +1247,15 @@ impl CaseSetupWizard {
             .chain(thermo)
             .chain(fields[4..].iter().cloned())
             .collect();
-        for (id, label) in fields {
+        // A laminar family (icoFoam) has no turbulence inputs.
+        let laminar = self.wizard.family().is_laminar();
+        for (id, label) in fields.into_iter().filter(|(id, _)| {
+            !(laminar
+                && matches!(
+                    id,
+                    FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
+                ))
+        }) {
             let label = label.as_str();
             let location = ErrorLocation::Field(id);
             let focus = self.take_focus(&errors, &location);
@@ -1291,6 +1299,10 @@ impl CaseSetupWizard {
         self.render_force_monitoring(ui, &errors);
         self.render_function_objects(ui, &errors);
 
+        if laminar {
+            ui.label("Laminar flow: no turbulence model is used.");
+            return;
+        }
         let label = ui.label("Turbulence model");
         let model = &mut self.wizard.schemes.turbulence_model;
         let mut selected = false;
@@ -1512,9 +1524,8 @@ impl CaseSetupWizard {
     fn render_flow_calculator(&mut self, ui: &mut egui::Ui) {
         let units = self.wizard.unit_system;
         let length = units.unit(Quantity::Length);
-        let header = egui::CollapsingHeader::new("Flow condition calculator")
-            .id_source("case_setup_flow_calculator");
-        header.show(ui, |ui| {
+        let header = egui::CollapsingHeader::new("Flow condition calculator");
+        header.show_remembered(ui, "case_setup_wizard/flow_calculator", |ui| {
             if self.flow_calculator.reference_length_text.is_empty() {
                 if let Some(chord) = self.chord_m {
                     self.flow_calculator.reference_length_text =
@@ -1922,12 +1933,16 @@ impl CaseSetupWizard {
         ui.separator();
         ui.strong("Solver controls");
         let transient = self.wizard.family().is_transient();
+        let adjusts = self.wizard.family().adjusts_time_step();
         let control_fields: &[(FieldId, &str)] = if transient {
             &TRANSIENT_CONTROL_FIELDS
         } else {
             &SOLVER_CONTROL_FIELDS
         };
-        for &(id, label) in control_fields {
+        for &(id, label) in control_fields
+            .iter()
+            .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
+        {
             let location = ErrorLocation::Field(id);
             let focus = self.take_focus(&errors, &location);
             let error = self
@@ -1943,7 +1958,9 @@ impl CaseSetupWizard {
                 field_help(id),
             );
         }
-        if transient {
+        if transient && !adjusts {
+            ui.label("Every step is the time step above (this solver cannot adapt its step).");
+        } else if transient {
             self.commit_requested |= ui
                 .checkbox(
                     &mut self.wizard.controls.adjust_time_step,
@@ -1954,6 +1971,38 @@ impl CaseSetupWizard {
                      the maximum; off, every step is the time step above",
                 )
                 .changed();
+            // PHY-06: the time scheme.
+            let current = self.wizard.controls.time_scheme;
+            let mut picked = None;
+            ui.horizontal(|ui| {
+                let label = ui.label(TIME_SCHEME_LABEL);
+                egui::ComboBox::from_id_source("case_setup_time_scheme")
+                    .selected_text(current.label())
+                    .show_ui(ui, |ui| {
+                        for scheme in TimeScheme::ALL {
+                            if crate::widgets::selectable::selectable_label(
+                                ui,
+                                current == scheme,
+                                scheme.label(),
+                            )
+                            .clicked()
+                            {
+                                picked = Some(scheme);
+                            }
+                        }
+                    })
+                    .response
+                    .on_hover_text(
+                        "How the solver marches in time: first-order Euler is the most stable; \
+                         the second-order schemes damp time-resolved features less",
+                    )
+                    .labelled_by(label.id);
+                crate::option_help::button(ui, "case.time_scheme");
+            });
+            if let Some(scheme) = picked {
+                self.wizard.controls.time_scheme = scheme;
+                self.commit_requested = true;
+            }
         } else {
             self.commit_requested |= ui
                 .horizontal(|ui| {
@@ -2160,6 +2209,15 @@ impl CaseSetupWizard {
             (FieldId::AngleOfAttack, "Angle of attack", "deg"),
             (FieldId::Sideslip, "Sideslip angle", "deg"),
         ] {
+            // A laminar family has no turbulence inputs.
+            if self.wizard.family().is_laminar()
+                && matches!(
+                    id,
+                    FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
+                )
+            {
+                continue;
+            }
             // PHY-10: the freestream state only for a compressible family.
             if matches!(
                 id,
@@ -2173,10 +2231,14 @@ impl CaseSetupWizard {
             let text = if text.is_empty() { "—" } else { text };
             ui.label(format!("{label}: {text} {unit}"));
         }
-        ui.label(format!(
-            "Turbulence model: {}",
-            self.wizard.schemes.turbulence_model.name()
-        ));
+        ui.label(if self.wizard.family().is_laminar() {
+            "Turbulence model: none (laminar)".to_string()
+        } else {
+            format!(
+                "Turbulence model: {}",
+                self.wizard.schemes.turbulence_model.name()
+            )
+        });
         for line in self.force_monitoring_review_lines() {
             ui.label(line);
         }
@@ -2187,7 +2249,11 @@ impl CaseSetupWizard {
         } else {
             &SOLVER_CONTROL_FIELDS
         };
-        for &(id, label) in control_fields {
+        let adjusts = self.wizard.family().adjusts_time_step();
+        for &(id, label) in control_fields
+            .iter()
+            .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
+        {
             let text = self.text_of(id).trim();
             ui.label(format!(
                 "{label}: {}",
@@ -2203,6 +2269,12 @@ impl CaseSetupWizard {
             ("SIMPLEC", self.wizard.controls.simplec)
         };
         ui.label(format!("{name}: {}", if on { "on" } else { "off" }));
+        if transient {
+            ui.label(format!(
+                "{TIME_SCHEME_LABEL}: {}",
+                self.wizard.controls.time_scheme.label()
+            ));
+        }
 
         ui.separator();
         use crate::screens::raw_file_editor::RawEditAction;
@@ -2471,6 +2543,7 @@ mod tests {
             &geometry::domain::DomainBox {
                 upstream_chords: 1.0,
                 downstream_chords: 1.0,
+                ..Default::default()
             },
             &[],
             &PatchSet::default(),
@@ -2895,6 +2968,7 @@ mod tests {
             "Maximum Courant number",
             "Write interval (s)",
             ADJUST_TIME_STEP_LABEL,
+            TIME_SCHEME_LABEL,
         ] {
             assert!(shown.contains(&label.to_string()), "{label}: {shown:?}");
         }

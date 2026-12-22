@@ -107,17 +107,17 @@ fn uix_36_3_geometry_entity_inputs_each_have_a_pick_button() {
             "no {mode:?} mode: {texts:?}"
         );
     }
-    // Material point, refinement box 1, Scale's pivot.
+    // Material point, refinement box 1, Scale's pivot, and measure points A, B and C (GEO-11).
     assert_eq!(
         texts.iter().filter(|t| *t == "Pick").count(),
-        3,
+        6,
         "{texts:?}"
     );
     ws.transform_panel.set_kind(TransformKind::Mirror);
     let texts = render(&mut ws);
     assert_eq!(
         texts.iter().filter(|t| *t == "Pick").count(),
-        3,
+        6,
         "{texts:?}"
     );
 }
@@ -207,6 +207,56 @@ fn uix_36_face_part_and_box_picks_select_faces_for_a_patch() {
     let selection = click(&mut ws, [0.3, 0.6, 1.0]);
     ws.apply_pick(&selection);
     assert_eq!(ws.selected_faces, (0..12).collect::<Vec<u32>>());
+}
+
+/// GEO-09: the selection-mode control picks how a click selects faces — Click one triangle,
+/// Feature angle (30° default) the whole planar face, Connected surface the whole shell — and
+/// Box arms the box region pick.
+#[test]
+fn geo_09_mode_switch_then_pick_selects_click_feature_angle_connected_and_box() {
+    use geometry::select::FaceSelectMode;
+    let mut ws = workspace();
+    let texts = render(&mut ws);
+    assert!(texts.iter().any(|t| t == "Face selection:"), "{texts:?}");
+    assert_eq!(ws.face_select_mode, FaceSelectMode::Click);
+    assert_eq!(ws.face_select_angle_deg, 30.0);
+
+    // The point is on the top face (z = 1), which is triangles 10 and 11.
+    let top = [0.3, 0.6, 1.0];
+
+    ws.set_face_select_mode(FaceSelectMode::Click);
+    assert_eq!(ws.view.pick_mode(), Some(PickMode::Face));
+    let selection = click(&mut ws, top);
+    ws.apply_pick(&selection);
+    assert_eq!(ws.selected_faces.len(), 1);
+
+    ws.set_face_select_mode(FaceSelectMode::FeatureAngle);
+    let texts = render(&mut ws);
+    assert!(
+        texts.iter().any(|t| t == "Feature angle (degrees)"),
+        "{texts:?}"
+    );
+    let selection = click(&mut ws, top);
+    ws.apply_pick(&selection);
+    assert_eq!(ws.selected_faces, vec![10, 11]);
+
+    ws.set_face_select_mode(FaceSelectMode::ConnectedSurface);
+    let selection = click(&mut ws, top);
+    ws.apply_pick(&selection);
+    assert_eq!(ws.selected_faces, (0..12).collect::<Vec<u32>>());
+
+    // 120° is above the cube's 90° edges, so the angle fill leaks over the whole cube.
+    ws.set_face_select_mode(FaceSelectMode::FeatureAngle);
+    ws.face_select_angle_deg = 120.0;
+    let selection = click(&mut ws, top);
+    ws.apply_pick(&selection);
+    assert_eq!(ws.selected_faces.len(), 12);
+
+    ws.set_face_select_mode(FaceSelectMode::Box);
+    assert_eq!(ws.view.pick_mode(), Some(PickMode::BoxRegion));
+    let selection = click(&mut ws, top);
+    ws.apply_pick(&selection);
+    assert!(!ws.selected_faces.is_empty());
 }
 
 /// UIX-36: zone coordinates take picks — a box region into a box zone's corners, a point into

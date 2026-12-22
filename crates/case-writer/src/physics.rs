@@ -117,7 +117,8 @@ pub struct SolverChoice {
 }
 
 /// Every v2406 application [`solver_for`] can name (all in the v2406 `$FOAM_APPBIN`).
-pub const V2406_SOLVERS: [&str; 10] = [
+pub const V2406_SOLVERS: [&str; 11] = [
+    "icoFoam",
     "simpleFoam",
     "pimpleFoam",
     "rhoSimpleFoam",
@@ -163,6 +164,10 @@ pub fn solver_for(choice: PhysicsChoice) -> Result<SolverChoice, String> {
     }
     let (v2406, of11_module, note) = match (choice.physics, steady) {
         (P::Incompressible, true) => ("simpleFoam", "incompressibleFluid", None),
+        // A laminar transient incompressible run is the PISO solver `icoFoam`.
+        (P::Incompressible, false) if choice.turbulence == Tu::Laminar => {
+            ("icoFoam", "incompressibleFluid", None)
+        }
         (P::Incompressible, false) => ("pimpleFoam", "incompressibleFluid", None),
         (P::Compressible, true) => ("rhoSimpleFoam", "fluid", None),
         (P::Compressible, false) => ("rhoPimpleFoam", "fluid", None),
@@ -270,7 +275,15 @@ mod tests {
                         .iter()
                         .find(|(p, t, ..)| *p == c.physics && *t == c.time)
                         .unwrap_or_else(|| panic!("{c:?} has no expected row"));
-                    assert_eq!((s.v2406, s.of11_module), (row.2, row.3), "{c:?}");
+                    // A laminar transient incompressible run is the PISO solver `icoFoam`.
+                    let want_solver = if (c.physics, c.time, c.turbulence)
+                        == (P::Incompressible, T::Transient, Tu::Laminar)
+                    {
+                        "icoFoam"
+                    } else {
+                        row.2
+                    };
+                    assert_eq!((s.v2406, s.of11_module), (want_solver, row.3), "{c:?}");
                     let want = match c.turbulence {
                         Tu::Laminar => "laminar",
                         Tu::Rans => "RAS",
@@ -280,8 +293,11 @@ mod tests {
                     if s.orion_writes {
                         written += 1;
                         assert!(
-                            matches!(c.physics, P::Incompressible | P::Compressible)
-                                && c.turbulence == Tu::Rans,
+                            (matches!(c.physics, P::Incompressible | P::Compressible)
+                                && c.turbulence == Tu::Rans)
+                                || (c.physics, c.time, c.turbulence)
+                                    == (P::Incompressible, T::Transient, Tu::Laminar)
+                                || (c.physics, c.turbulence) == (P::Hypersonic, Tu::Laminar),
                             "{c:?}"
                         );
                     }
@@ -297,8 +313,10 @@ mod tests {
         // x 2 (laminar, RANS) = 6.
         assert_eq!(invalid, 20);
         assert_eq!(valid, 36);
-        // PHY-10: steady and transient, incompressible and compressible RANS.
-        assert_eq!(written, 4);
+        // PHY-10: steady and transient, incompressible and compressible RANS, and laminar
+        // transient incompressible (icoFoam), and laminar hypersonic (rhoCentralFoam, steady or
+        // transient: it marches in time either way).
+        assert_eq!(written, 7);
     }
 }
 

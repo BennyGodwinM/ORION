@@ -43,6 +43,36 @@ pub fn is_step_extension(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// GEO-03: `true` for `.igs` / `.iges` files (any letter case).
+pub fn is_iges_extension(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("igs") || e.eq_ignore_ascii_case("iges"))
+        .unwrap_or(false)
+}
+
+/// GEO-03: checks that a file is fixed-format ASCII IGES (80-column records whose column 73
+/// names the section; the first record is the Start section, `S`) without the CAD kernel.
+pub fn read_iges_header(path: &Path) -> Result<(), StepImportError> {
+    use std::io::Read as _;
+    let mut head = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|f| f.take(4096).read_to_end(&mut head))
+        .map_err(|e| StepImportError::Unreadable(e.to_string()))?;
+    parse_iges_header(&head)
+}
+
+/// [`read_iges_header`] on bytes already in memory.
+pub fn parse_iges_header(bytes: &[u8]) -> Result<(), StepImportError> {
+    let first = bytes.split(|&b| b == b'\n').next().unwrap_or(&[]);
+    let first = first.strip_suffix(b"\r").unwrap_or(first);
+    if first.len() >= 73 && first[72] == b'S' {
+        Ok(())
+    } else {
+        Err(StepImportError::NotIges)
+    }
+}
+
 /// The application protocol a STEP file declares in its `FILE_SCHEMA` header line.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum StepSchema {
@@ -221,6 +251,8 @@ pub enum StepImportError {
     Unreadable(String),
     /// The file does not start with the STEP (ISO 10303-21) header.
     NotStep,
+    /// GEO-03: the file is not fixed-format ASCII IGES.
+    NotIges,
     /// The tolerance is not a positive number at least [`MIN_TOLERANCE_MM`].
     BadTolerance,
     /// The CAD kernel could not read or tessellate the file (its own reason).
@@ -242,6 +274,11 @@ impl std::fmt::Display for StepImportError {
             StepImportError::NotStep => write!(
                 f,
                 "the file is not STEP data (it does not start with \"ISO-10303-21\")"
+            ),
+            StepImportError::NotIges => write!(
+                f,
+                "the file is not ASCII IGES data (its first record does not end in the Start \
+                 section marker S in column 73)"
             ),
             StepImportError::BadTolerance => write!(
                 f,
@@ -274,6 +311,10 @@ impl StepImportError {
             StepImportError::NotStep => {
                 "Export the geometry from your CAD tool as STEP \
                  (AP203, AP214 or AP242) and import that file."
+            }
+            StepImportError::NotIges => {
+                "Export the geometry from your CAD tool as ASCII IGES (.igs) or STEP and import \
+                 that file."
             }
             StepImportError::BadTolerance => "Enter a tolerance such as 0.1 mm and import again.",
             StepImportError::Kernel(_) => {
@@ -484,6 +525,23 @@ mod tests {
         assert!(is_step_extension(Path::new("a.Step")));
         assert!(!is_step_extension(Path::new("wing.stl")));
         assert!(!is_step_extension(Path::new("step")));
+    }
+
+    #[test]
+    fn test_geo_03_iges_extensions_and_header() {
+        assert!(is_iges_extension(Path::new("wing.igs")));
+        assert!(is_iges_extension(Path::new("WING.IGES")));
+        assert!(!is_iges_extension(Path::new("wing.step")));
+        assert!(!is_step_extension(Path::new("wing.igs")));
+        let mut record = format!("{:<72}S      1\n", "start section");
+        assert!(parse_iges_header(record.as_bytes()).is_ok());
+        record = record.replace("\n", "\r\n");
+        assert!(parse_iges_header(record.as_bytes()).is_ok());
+        assert_eq!(
+            parse_iges_header(b"solid x\nendsolid x\n"),
+            Err(StepImportError::NotIges)
+        );
+        assert!(!StepImportError::NotIges.next_action().is_empty());
     }
 
     #[test]

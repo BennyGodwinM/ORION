@@ -21,15 +21,24 @@ pub enum SolverFamily {
     SteadyCompressibleRans,
     /// `rhoPimpleFoam` / OpenFOAM 11 `fluid`, marched in time, perfect gas.
     TransientCompressibleRans,
+    /// `icoFoam` (OpenFOAM 11 `incompressibleFluid` with laminar momentum transport): laminar
+    /// transient incompressible flow with the PISO loop, no turbulence model.
+    TransientIncompressibleLaminar,
+    /// `rhoCentralFoam` (OpenFOAM 11 `shockFluid`): the density-based central-scheme solver for
+    /// supersonic and hypersonic flow, laminar (no turbulence model), perfect gas, marched in
+    /// time.
+    TransientDensityBasedLaminar,
 }
 
 impl SolverFamily {
     /// Every family, in the order the selector lists them.
-    pub const ALL: [SolverFamily; 4] = [
+    pub const ALL: [SolverFamily; 6] = [
         SolverFamily::SteadyIncompressibleRans,
         SolverFamily::TransientIncompressibleRans,
         SolverFamily::SteadyCompressibleRans,
         SolverFamily::TransientCompressibleRans,
+        SolverFamily::TransientIncompressibleLaminar,
+        SolverFamily::TransientDensityBasedLaminar,
     ];
 
     /// UIX-03: whether this family is the one the physics wizard's answers call for, so the
@@ -53,7 +62,35 @@ impl SolverFamily {
             SolverFamily::TransientCompressibleRans => {
                 "Transient compressible RANS (rhoPimpleFoam)"
             }
+            SolverFamily::TransientIncompressibleLaminar => {
+                "Transient incompressible laminar (icoFoam)"
+            }
+            SolverFamily::TransientDensityBasedLaminar => {
+                "Transient hypersonic laminar (rhoCentralFoam)"
+            }
         }
+    }
+
+    /// Whether the solver can grow and shrink its time step to a Courant limit: `icoFoam`
+    /// cannot (every step is the time step the user sets).
+    pub fn adjusts_time_step(self) -> bool {
+        !matches!(self, SolverFamily::TransientIncompressibleLaminar)
+    }
+
+    /// `rhoCentralFoam`: solves the conserved density, momentum and energy with a central flux
+    /// scheme instead of a pressure-velocity loop.
+    pub fn is_density_based(self) -> bool {
+        matches!(self, SolverFamily::TransientDensityBasedLaminar)
+    }
+
+    /// No turbulence model: the momentum equation is solved as is, so the turbulence inputs
+    /// (intensity, length scale, model, wall treatment) and the turbulence fields do not exist.
+    pub fn is_laminar(self) -> bool {
+        matches!(
+            self,
+            SolverFamily::TransientIncompressibleLaminar
+                | SolverFamily::TransientDensityBasedLaminar
+        )
     }
 
     /// Marched in time: `Euler` time derivative, a time step and a Courant limit, no
@@ -61,7 +98,10 @@ impl SolverFamily {
     pub fn is_transient(self) -> bool {
         matches!(
             self,
-            SolverFamily::TransientIncompressibleRans | SolverFamily::TransientCompressibleRans
+            SolverFamily::TransientIncompressibleRans
+                | SolverFamily::TransientCompressibleRans
+                | SolverFamily::TransientIncompressibleLaminar
+                | SolverFamily::TransientDensityBasedLaminar
         )
     }
 
@@ -70,7 +110,9 @@ impl SolverFamily {
     pub fn is_compressible(self) -> bool {
         matches!(
             self,
-            SolverFamily::SteadyCompressibleRans | SolverFamily::TransientCompressibleRans
+            SolverFamily::SteadyCompressibleRans
+                | SolverFamily::TransientCompressibleRans
+                | SolverFamily::TransientDensityBasedLaminar
         )
     }
 
@@ -91,12 +133,16 @@ impl SolverFamily {
             SolverFamily::TransientIncompressibleRans => "pimpleFoam",
             SolverFamily::SteadyCompressibleRans => "rhoSimpleFoam",
             SolverFamily::TransientCompressibleRans => "rhoPimpleFoam",
+            SolverFamily::TransientIncompressibleLaminar => "icoFoam",
+            SolverFamily::TransientDensityBasedLaminar => "rhoCentralFoam",
         }
     }
 
     /// The OpenFOAM 11 `foamRun` solver module (`controlDict` `solver`).
     pub fn of11_module(self) -> &'static str {
-        if self.is_compressible() {
+        if self.is_density_based() {
+            "shockFluid"
+        } else if self.is_compressible() {
             "fluid"
         } else {
             "incompressibleFluid"
@@ -106,6 +152,16 @@ impl SolverFamily {
     /// PHY-01: the family a physics-wizard answer maps to, when Case Setup writes it.
     pub fn for_physics(choice: crate::physics::PhysicsChoice) -> Option<SolverFamily> {
         use crate::physics::{PhysicsType as P, TimeTreatment as T, TurbulenceApproach as Tu};
+        if (choice.physics, choice.time, choice.turbulence)
+            == (P::Incompressible, T::Transient, Tu::Laminar)
+        {
+            return Some(SolverFamily::TransientIncompressibleLaminar);
+        }
+        // Hypersonic: the density-based solver, which marches in time even toward a steady
+        // state, laminar (no turbulence model).
+        if (choice.physics, choice.turbulence) == (P::Hypersonic, Tu::Laminar) {
+            return Some(SolverFamily::TransientDensityBasedLaminar);
+        }
         if choice.turbulence != Tu::Rans {
             return None;
         }
@@ -829,6 +885,49 @@ impl FunctionObjectChoices {
     }
 }
 
+/// PHY-06: the time scheme of a transient family (`ddtSchemes default`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum TimeScheme {
+    /// First-order implicit Euler: bounded, the most numerical damping of time-resolved features.
+    #[default]
+    Euler,
+    /// Second-order backward differencing: more accurate, stable at moderate Courant numbers.
+    Backward,
+    /// Second-order Crank-Nicolson with a blending of 0.9 (1 is pure Crank-Nicolson, 0 Euler):
+    /// least damping, needs a small Courant number.
+    CrankNicolson,
+}
+
+impl TimeScheme {
+    pub const ALL: [TimeScheme; 3] = [
+        TimeScheme::Euler,
+        TimeScheme::Backward,
+        TimeScheme::CrankNicolson,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TimeScheme::Euler => "Euler (first order)",
+            TimeScheme::Backward => "Backward (second order)",
+            TimeScheme::CrankNicolson => "Crank-Nicolson 0.9 (second order)",
+        }
+    }
+
+    /// The `ddtSchemes default` entry.
+    pub fn foam(self) -> &'static str {
+        match self {
+            TimeScheme::Euler => "Euler",
+            TimeScheme::Backward => "backward",
+            TimeScheme::CrankNicolson => "CrankNicolson 0.9",
+        }
+    }
+
+    /// The change-history text (the label).
+    pub fn from_history_value(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|t| t.label() == value)
+    }
+}
+
 /// PHY-07 / PHY-16: the flow angles and the steady pressure-velocity controls, as typed. Each is
 /// a declared default, prefilled visibly in the wizard, editable, and still validated.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -858,6 +957,8 @@ pub struct SolverControls {
     /// PHY-10: let the solver adjust the time step to keep the Courant number at `maxCo`
     /// (`adjustTimeStep yes`). Off: every step is `deltaT`.
     pub adjust_time_step: bool,
+    /// PHY-06: the time scheme of a transient family (`ddtSchemes`).
+    pub time_scheme: TimeScheme,
 }
 
 impl Default for SolverControls {
@@ -878,6 +979,7 @@ impl Default for SolverControls {
             max_courant_text: "1".into(),
             write_interval_text: "0.01".into(),
             adjust_time_step: true,
+            time_scheme: TimeScheme::Euler,
         }
     }
 }
@@ -1607,7 +1709,8 @@ impl WizardState {
     /// the freestream temperature are valid. `None` otherwise.
     pub fn low_mach_warning(&self) -> Option<LowMachWarning> {
         let family = self.family();
-        if !family.is_compressible() {
+        // The density-based solver is the right one at any Mach number it is chosen for.
+        if !family.is_compressible() || family.is_density_based() {
             return None;
         }
         let speed = self.physical_inputs().ok()?.inlet_velocity_mps;
@@ -1668,14 +1771,19 @@ impl WizardState {
             "1e-4",
             None,
         );
-        let co = parse_positive(
-            &c.max_courant_text,
-            FieldId::MaxCourant,
-            "Maximum Courant number",
-            "(no unit)",
-            "1",
-            Some(MAX_COURANT),
-        );
+        // A fixed-step family (icoFoam) has no Courant limit to ask for.
+        let co = if self.family().adjusts_time_step() {
+            parse_positive(
+                &c.max_courant_text,
+                FieldId::MaxCourant,
+                "Maximum Courant number",
+                "(no unit)",
+                "1",
+                Some(MAX_COURANT),
+            )
+        } else {
+            Ok(1.0)
+        };
         let write = parse_positive(
             &c.write_interval_text,
             FieldId::WriteInterval,
@@ -1714,7 +1822,7 @@ impl WizardState {
                     time_step_s: dt,
                     max_courant: co,
                     write_interval_s: write,
-                    adjust_time_step: c.adjust_time_step,
+                    adjust_time_step: c.adjust_time_step && self.family().adjusts_time_step(),
                 }))
             }
             (end, dt, co, write) => Err([end.err(), dt.err(), co.err(), write.err()]
@@ -1757,9 +1865,19 @@ impl WizardState {
         }
     }
 
+    /// The turbulence fields the case solves for: the chosen model's, none for a laminar family.
+    pub fn transported_turbulence_fields(&self) -> &'static [&'static str] {
+        if self.family().is_laminar() {
+            &[]
+        } else {
+            self.schemes.turbulence_model.transported_fields()
+        }
+    }
+
     /// PHY-05: standard k-epsilon is a high-Reynolds model, so it cannot resolve the wall.
     pub fn wall_treatment_error(&self) -> Option<FieldError> {
-        (self.wall_treatment == WallTreatment::ResolveWall
+        (!self.family().is_laminar()
+            && self.wall_treatment == WallTreatment::ResolveWall
             && self.schemes.turbulence_model == TurbulenceModel::KEpsilon)
             .then(|| FieldError {
                 location: ErrorLocation::WallTreatment,
@@ -1792,14 +1910,14 @@ impl WizardState {
         let residual_fields = choices.residuals.then(|| {
             ["p", "U"]
                 .iter()
-                .chain(self.schemes.turbulence_model.transported_fields())
+                .chain(self.transported_turbulence_fields())
                 .map(|f| f.to_string())
                 .collect()
         });
         let min_max_fields = choices.field_min_max.then(|| {
             ["p", "U"]
                 .iter()
-                .chain(self.schemes.turbulence_model.transported_fields())
+                .chain(self.transported_turbulence_fields())
                 .map(|f| f.to_string())
                 .collect()
         });
@@ -2206,23 +2324,34 @@ impl WizardState {
             None,
         )
         .map(si(Quantity::Velocity));
-        let intensity = parse_positive(
-            &self.turbulence_intensity_text,
-            FieldId::TurbulenceIntensity,
-            "Turbulence intensity",
-            "%",
-            "5",
-            Some(100.0),
-        );
-        let length = parse_positive(
-            &self.turbulence_length_scale_text,
-            FieldId::TurbulenceLengthScale,
-            "Turbulence length scale",
-            sys.unit(Quantity::Length),
-            &example_in(sys, Quantity::Length, 0.01),
-            None,
-        )
-        .map(si(Quantity::Length));
+        // A laminar family has no turbulence inputs: they are not asked for, and the values
+        // carried here (never written) only keep the type whole.
+        let laminar = self.family().is_laminar();
+        let intensity = if laminar {
+            Ok(0.0)
+        } else {
+            parse_positive(
+                &self.turbulence_intensity_text,
+                FieldId::TurbulenceIntensity,
+                "Turbulence intensity",
+                "%",
+                "5",
+                Some(100.0),
+            )
+        };
+        let length = if laminar {
+            Ok(0.0)
+        } else {
+            parse_positive(
+                &self.turbulence_length_scale_text,
+                FieldId::TurbulenceLengthScale,
+                "Turbulence length scale",
+                sys.unit(Quantity::Length),
+                &example_in(sys, Quantity::Length, 0.01),
+                None,
+            )
+            .map(si(Quantity::Length))
+        };
         let nu = parse_positive(
             &self.kinematic_viscosity_text,
             FieldId::KinematicViscosity,
@@ -2326,6 +2455,9 @@ pub const THERMO_HISTORY_FIELDS: [(FieldId, &str); 2] = [
 
 /// PHY-10: the change-history name of the adjustable time step choice.
 pub const ADJUST_TIME_STEP_FIELD: &str = "Adjust time step to the Courant limit";
+
+/// PHY-06: the change-history name of the time scheme choice.
+pub const TIME_SCHEME_FIELD: &str = "Time scheme";
 
 /// PHY-07: the change-history name of the SIMPLEC choice.
 pub const SIMPLEC_FIELD: &str = "SIMPLEC";
@@ -2495,6 +2627,10 @@ impl WizardState {
                 }
                 .to_string(),
             ));
+            values.push((
+                TIME_SCHEME_FIELD.to_string(),
+                self.controls.time_scheme.label().to_string(),
+            ));
         }
         if self.family().is_compressible() {
             for (id, name) in &THERMO_HISTORY_FIELDS {
@@ -2543,6 +2679,11 @@ impl WizardState {
             .find(|(_, name)| *name == field)
         {
             *self.field_text_mut(*id) = value.to_string();
+            return Ok(true);
+        }
+        if field == TIME_SCHEME_FIELD {
+            self.controls.time_scheme = TimeScheme::from_history_value(value)
+                .ok_or_else(|| format!("'{value}' is not a time scheme this wizard offers"))?;
             return Ok(true);
         }
         if field == ADJUST_TIME_STEP_FIELD {

@@ -4,7 +4,7 @@
 //! agrees: at Mach 0.03 the compressible gauge pressure divided by the freestream density is
 //! the incompressible kinematic pressure.
 //!
-//! Opt-in: `ORION_PHY10_BASE` = a meshed pitzDaily copy (the tutorial after `blockMesh`, no `0/`),
+//! Opt-in: `ORION_PHY10_BASE` = a meshed pitzDaily copy (the tutorial after `blockMesh`, no `0/`, and without the `#includeFunc streamlines` line of its `controlDict`, which names a field the laminar family does not solve),
 //! `ORION_PHY10_OUT` = an empty folder, `ORION_OPENFOAM_BASHRC` = the installation's
 //! `etc/bashrc` (e.g. /usr/lib/openfoam/openfoam2406/etc/bashrc), then
 //! `cargo test -p case-writer --test real_phy_10_families -- --ignored --nocapture`.
@@ -12,7 +12,7 @@
 use case_writer::dict_writer::write_case;
 use case_writer::preflight::mesh_patches;
 use case_writer::units::LengthUnit;
-use case_writer::wizard_state::{MeshPatch, PatchRole, SolverFamily, WizardState};
+use case_writer::wizard_state::{MeshPatch, PatchRole, SolverFamily, TimeScheme, WizardState};
 use std::path::{Path, PathBuf};
 
 fn copy_dir(from: &Path, to: &Path) {
@@ -26,6 +26,18 @@ fn copy_dir(from: &Path, to: &Path) {
             std::fs::copy(entry.path(), &target).unwrap();
         }
     }
+}
+
+/// The tutorial's `streamlines` function object samples `k`, which a laminar case has not;
+/// ORION's own controlDict (from the meshing step) carries no such object.
+fn strip_streamlines(case: &Path) {
+    let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+    let control: String = control
+        .lines()
+        .filter(|l| !l.contains("#includeFunc streamlines"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    std::fs::write(case.join("system/controlDict"), control).unwrap();
 }
 
 fn state_for(base: &Path, family: SolverFamily) -> WizardState {
@@ -63,8 +75,25 @@ fn state_for(base: &Path, family: SolverFamily) -> WizardState {
     state.controls.end_time_text = "0.01".into();
     state.controls.time_step_text = "1e-5".into();
     state.controls.write_interval_text = "0.005".into();
+    if !family.adjusts_time_step() {
+        // icoFoam cannot adapt its step: the user's step is every step, so it is chosen for
+        // the mesh (about 0.2 at 10 m/s on the 0.3 mm cells of the channel's step).
+        state.controls.time_step_text = "2e-6".into();
+    }
+    if family.is_density_based() {
+        // Supersonic (Mach about 1.8): the density-based solver needs a flow that is not at rest
+        // to the sound speed; its steps are set by the acoustic Courant number.
+        state.inlet_velocity_text = "600".into();
+        state.controls.end_time_text = DENSITY_END_TIME.into();
+        state.controls.time_step_text = "1e-8".into();
+        state.controls.max_courant_text = "0.2".into();
+        state.controls.write_interval_text = "0.0001".into();
+    }
     state
 }
+
+/// The end time of the density-based family's run, s.
+const DENSITY_END_TIME: &str = "0.0002";
 
 /// Runs `application` in `case` with the installation's environment; returns its log.
 fn run(bashrc: &str, case: &Path, application: &str) -> String {
@@ -120,6 +149,7 @@ fn real_phy_10_every_family_runs_unedited() {
         let case = out.join(family.v2406_application());
         let _ = std::fs::remove_dir_all(&case);
         copy_dir(&base, &case);
+        strip_streamlines(&case);
         let state = state_for(&base, family);
         write_case(&case, &state, Some(LengthUnit::Metre)).unwrap_or_else(|e| panic!("{e:?}"));
         let log = run(&bashrc, &case, family.v2406_application());
@@ -134,13 +164,21 @@ fn real_phy_10_every_family_runs_unedited() {
         println!("{}: ran to Time = {last_time}", family.label());
         if family.is_transient() {
             let t: f64 = last_time.trim_end_matches('s').trim().parse().unwrap();
-            assert!((t - 0.01).abs() < 1e-9, "{t}");
-            let max_co = log
-                .lines()
-                .filter_map(|l| l.split("max:").nth(1))
-                .filter_map(|v| v.trim().parse::<f64>().ok())
-                .fold(0.0_f64, f64::max);
+            let end = if family.is_density_based() {
+                DENSITY_END_TIME.parse().unwrap()
+            } else {
+                0.01
+            };
+            assert!((t - end).abs() < 1e-9, "{t}");
+            let max_co = case_writer::compressible::max_courant_in_log(&log).unwrap_or(0.0);
             println!("  largest Courant number {max_co}");
+            // PHY-06.1: no step above the user's limit (the wizard default of 1; 0.2 for the
+            // density-based run).
+            let limit = if family.is_density_based() { 0.2 } else { 1.0 };
+            assert!(
+                max_co > 0.0 && max_co < limit,
+                "Courant number {max_co} over the limit {limit}"
+            );
         } else {
             let inlet = patch_average(&bashrc, &case, "inlet");
             let outlet = patch_average(&bashrc, &case, "outlet");
@@ -153,6 +191,53 @@ fn real_phy_10_every_family_runs_unedited() {
             };
             println!("  inlet-to-outlet pressure drop / rho = {drop} m^2/s^2");
             drops.push(drop);
+        }
+    }
+    // PHY-06.1 again at a tighter user limit: the limit is a ceiling for any value the user types.
+    // (The density-based run keeps its own 0.2 limit above: it is stable to about 0.5.)
+    for family in SolverFamily::ALL
+        .into_iter()
+        .filter(|f| f.is_transient() && !f.is_density_based())
+    {
+        let case = out.join(format!("{}-co05", family.v2406_application()));
+        let _ = std::fs::remove_dir_all(&case);
+        copy_dir(&base, &case);
+        strip_streamlines(&case);
+        let mut state = state_for(&base, family);
+        state.controls.max_courant_text = "0.5".into();
+        write_case(&case, &state, Some(LengthUnit::Metre)).unwrap_or_else(|e| panic!("{e:?}"));
+        let log = run(&bashrc, &case, family.v2406_application());
+        let max_co = case_writer::compressible::max_courant_in_log(&log).unwrap_or(f64::NAN);
+        println!(
+            "{} at limit 0.5: largest Courant number {max_co}",
+            family.label()
+        );
+        assert!(
+            max_co > 0.0 && max_co < 0.5,
+            "Courant number {max_co} over the limit 0.5"
+        );
+    }
+    // PHY-06: every time scheme the wizard offers runs the transient families to their end time,
+    // and the Courant limit still holds.
+    for family in SolverFamily::ALL.into_iter().filter(|f| f.is_transient()) {
+        for scheme in [TimeScheme::Backward, TimeScheme::CrankNicolson] {
+            let case = out.join(format!("{}-{:?}", family.v2406_application(), scheme));
+            let _ = std::fs::remove_dir_all(&case);
+            copy_dir(&base, &case);
+            let mut state = state_for(&base, family);
+            state.controls.time_scheme = scheme;
+            write_case(&case, &state, Some(LengthUnit::Metre)).unwrap_or_else(|e| panic!("{e:?}"));
+            let log = run(&bashrc, &case, family.v2406_application());
+            assert!(log.trim_end().ends_with("End"), "{}", tail(&log));
+            let max_co = case_writer::compressible::max_courant_in_log(&log).unwrap_or(f64::NAN);
+            println!(
+                "{} with {scheme:?}: largest Courant number {max_co}",
+                family.label()
+            );
+            assert!(
+                max_co > 0.0 && max_co < 1.0,
+                "Courant number {max_co} over the limit 1"
+            );
         }
     }
     let (incompressible, compressible) = (drops[0], drops[1]);

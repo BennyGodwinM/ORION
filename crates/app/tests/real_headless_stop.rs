@@ -313,6 +313,7 @@ fn wing_folder(installation: &OpenFoamInstallation) -> PathBuf {
     let domain = DomainBox {
         upstream_chords: 10.0,
         downstream_chords: 20.0,
+        ..Default::default()
     };
     let settings = MeshSettings {
         base_cell_size: Some(1000.0),

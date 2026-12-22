@@ -185,3 +185,59 @@ fn test_orn_c_003_named_step_solids_become_one_patch_each() {
         span("ACD_HTail", 0)
     );
 }
+
+/// GEO-03: a reference IGES file (two 100 x 50 x 20 mm boxes, the second 120 mm along y) imports
+/// through the Geometry Workspace and the helper, in a project in millimetres, with its bounding
+/// box within 0.001 % and the panel line naming IGES.
+#[test]
+fn test_geo_03_real_iges_file_imports_through_the_workspace() {
+    let Some(helper) = helper() else {
+        eprintln!("skipped: set ORION_STEP_HELPER to a built orion-step to run this check");
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("orion-iges-real-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("boxes.igs");
+    let out = Command::new(&helper)
+        .arg("write-reference")
+        .arg(&path)
+        .args(["--schema", "IGES"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut screen = GeometryWorkspace {
+        project: Some(Project {
+            name: "iges".into(),
+            units: Units::Millimeters,
+        }),
+        ..GeometryWorkspace::default()
+    };
+    screen.import_unit = Some(Units::Inches);
+    screen.import_from_path(&path);
+    assert_eq!(
+        screen.state,
+        ScreenState::Populated,
+        "{:?}",
+        screen.error.as_ref().map(|e| e.display_text())
+    );
+    let summary = screen.step_summary.clone().expect("a CAD summary");
+    assert!(summary.iges);
+    assert!(
+        summary.text().starts_with("IGES · 12 CAD faces"),
+        "{}",
+        summary.text()
+    );
+    let bb = screen.imported_mesh.as_ref().unwrap().bounding_box();
+    for (a, (lo, hi)) in [(0.0, 100.0), (0.0, 170.0), (0.0, 20.0)]
+        .into_iter()
+        .enumerate()
+    {
+        let tol = (hi - lo) * 1.0e-5;
+        assert!((bb.min[a] as f64 - lo).abs() <= tol, "{bb:?}");
+        assert!((bb.max[a] as f64 - hi).abs() <= tol, "{bb:?}");
+    }
+}

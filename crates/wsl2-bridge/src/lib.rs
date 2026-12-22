@@ -62,6 +62,22 @@ pub trait Backend {
         self.cancel()
     }
 
+    /// RUN-07: freezes the running program and everything it started (SIGSTOP to its whole
+    /// Linux session, an `mpirun`'s ranks included) so it uses no CPU until `unpause`. The
+    /// solver loses no state. Backends that cannot freeze a process say so.
+    fn pause(&mut self) -> Result<(), BackendError> {
+        Err(BackendError::ProcessError(
+            "this backend cannot pause a run".to_string(),
+        ))
+    }
+
+    /// RUN-07: lets a run frozen by `pause` go on (SIGCONT to its whole Linux session).
+    fn unpause(&mut self) -> Result<(), BackendError> {
+        Err(BackendError::ProcessError(
+            "this backend cannot pause a run".to_string(),
+        ))
+    }
+
     /// REL-11: starts `program` like `start`, but so that it keeps running when ORION
     /// stops: in its own Linux session, with its output going to the log file `files.log`
     /// (which is streamed back through `poll_output` while the app runs) and its exit code
@@ -550,6 +566,38 @@ pub fn kill_session_argv(distribution: &str, pid: u32) -> Vec<String> {
     ]
 }
 
+/// RUN-07: the argv (after `wsl.exe`) that sends `signal` (`STOP` to pause, `CONT` to go on) to
+/// every process in the session of Linux process `pid`: `-d <distribution> --exec pkill
+/// -<signal> -s <pid>`. As with `kill_session_argv`, the id is a number, `signal` is one of two
+/// fixed words, and `--exec` runs `pkill` directly with no shell.
+pub fn signal_session_argv(distribution: &str, signal: SessionSignal, pid: u32) -> Vec<String> {
+    vec![
+        "-d".to_string(),
+        distribution.to_string(),
+        "--exec".to_string(),
+        "pkill".to_string(),
+        format!("-{}", signal.name()),
+        "-s".to_string(),
+        pid.to_string(),
+    ]
+}
+
+/// RUN-07: the two signals that pause and resume a run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SessionSignal {
+    Stop,
+    Continue,
+}
+
+impl SessionSignal {
+    fn name(self) -> &'static str {
+        match self {
+            SessionSignal::Stop => "STOP",
+            SessionSignal::Continue => "CONT",
+        }
+    }
+}
+
 /// Issue #101 review: the argv (after `wsl.exe`) that lists the processes of the Linux session
 /// of `pid`: `-d <distribution> --exec pgrep -s <pid>` — exit 1 when there are none.
 pub fn session_alive_argv(distribution: &str, pid: u32) -> Vec<String> {
@@ -862,6 +910,23 @@ impl Drop for Wsl2Bridge {
 }
 
 impl Wsl2Bridge {
+    /// RUN-07: sends `signal` to every process of the program's Linux session. `Err` when the
+    /// program has not reported its id yet (nothing to signal) or `wsl.exe` could not run.
+    fn signal_session(&mut self, signal: SessionSignal) -> Result<(), BackendError> {
+        let Some(pid) = *self.linux_pid.lock().unwrap() else {
+            return Err(BackendError::ProcessError(
+                "the solver has not started yet, so there is nothing to pause. Try again in a \
+                 moment."
+                    .to_string(),
+            ));
+        };
+        spawn_detached_wsl(signal_session_argv(&self.distribution, signal, pid)).map_err(|e| {
+            BackendError::ProcessError(format!(
+                "could not signal the solver inside the WSL2 distribution: {e}"
+            ))
+        })
+    }
+
     /// Runs `wsl.exe argv` as the bridge's current process, streaming its stdout and stderr
     /// into `poll_output` (and picking the `PID_MARKER` line out of them).
     fn spawn_streaming(
@@ -1033,6 +1098,16 @@ impl Backend for Wsl2Bridge {
                 Ok(())
             }
         }
+    }
+
+    /// RUN-07: SIGSTOP to the program's whole Linux session (`signal_session_argv`).
+    fn pause(&mut self) -> Result<(), BackendError> {
+        self.signal_session(SessionSignal::Stop)
+    }
+
+    /// RUN-07: SIGCONT to the program's whole Linux session.
+    fn unpause(&mut self) -> Result<(), BackendError> {
+        self.signal_session(SessionSignal::Continue)
     }
 
     /// Issue #101: SIGKILL to the program's whole Linux session (`kill_session_argv`, which
@@ -1630,6 +1705,20 @@ mod tests {
         assert_eq!(
             kill_session_argv("Ubuntu", 4242),
             vec!["-d", "Ubuntu", "--exec", "pkill", "-KILL", "-s", "4242"]
+        );
+    }
+
+    /// RUN-07: pause and resume signal the whole session, with a plain number and one of two
+    /// fixed words, through `pkill` directly (no shell).
+    #[test]
+    fn test_run_07_signal_session_argv_pauses_and_resumes_the_whole_session() {
+        assert_eq!(
+            signal_session_argv("Ubuntu", SessionSignal::Stop, 4242),
+            vec!["-d", "Ubuntu", "--exec", "pkill", "-STOP", "-s", "4242"]
+        );
+        assert_eq!(
+            signal_session_argv("Ubuntu", SessionSignal::Continue, 4242),
+            vec!["-d", "Ubuntu", "--exec", "pkill", "-CONT", "-s", "4242"]
         );
     }
 
