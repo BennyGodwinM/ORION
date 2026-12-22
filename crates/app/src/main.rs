@@ -33,6 +33,28 @@ fn main() {
             logging::init();
             std::process::exit(cli::export_case(&case, &dest));
         }
+        Some(Command::RecordActions {
+            project_dir,
+            name,
+            out,
+        }) => {
+            logging::init();
+            std::process::exit(cli::record_actions(&project_dir, &name, &out));
+        }
+        Some(Command::ReplayActions {
+            script,
+            project_dir,
+            name,
+            write_case,
+        }) => {
+            logging::init();
+            std::process::exit(cli::replay_actions(
+                &script,
+                &project_dir,
+                &name,
+                write_case.as_deref(),
+            ));
+        }
         Some(Command::BranchCase { case, out, set }) => {
             logging::init();
             std::process::exit(cli::branch_case(&case, &out, &set));
@@ -447,6 +469,47 @@ fn main() {
                 spec.height_cells = v;
             }
             std::process::exit(cli::hypersonic_plate(&case, &spec, report));
+        }
+        Some(Command::WedgeShock {
+            case,
+            report,
+            mach,
+            theta,
+            cell,
+        }) => {
+            logging::init();
+            let mut spec = meshing::wedge_shock::WedgeSpec::default();
+            if let Some(v) = mach {
+                spec.mach = v;
+            }
+            if let Some(v) = theta {
+                spec.theta_deg = v;
+            }
+            if let Some(v) = cell {
+                spec.cell_m = v;
+            }
+            std::process::exit(cli::wedge_shock(&case, &spec, report));
+        }
+        Some(Command::NozzleCase {
+            case,
+            report,
+            pressure_ratio,
+            ambient_pressure,
+            area_ratio,
+        }) => {
+            logging::init();
+            let mut spec = meshing::nozzle_thrust::NozzleSpec::default();
+            if let Some(v) = area_ratio {
+                spec.area_ratio = v;
+                spec.pressure_ratio = spec.design_pressure_ratio();
+            }
+            if let Some(v) = ambient_pressure {
+                spec.ambient_pressure_pa = v;
+            }
+            if let Some(v) = pressure_ratio {
+                spec.pressure_ratio = v;
+            }
+            std::process::exit(cli::nozzle_case(&case, &spec, report));
         }
         Some(Command::HeatedPlate {
             case,

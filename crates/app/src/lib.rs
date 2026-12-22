@@ -1,3 +1,4 @@
+pub mod action_script;
 pub mod app_settings;
 pub mod branch_case;
 pub mod case_export;
@@ -5,6 +6,7 @@ pub mod case_files;
 pub mod case_snapshots;
 pub mod case_templates;
 pub mod cell_query;
+pub mod chemkin_import;
 pub mod cli;
 pub mod cli_help;
 pub mod command_palette;

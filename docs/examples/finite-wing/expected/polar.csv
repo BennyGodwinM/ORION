@@ -1,0 +1,9 @@
+# ORION v0.1.0 (build 419c94351294), 2026-12-22T06:46:06Z
+# OpenFOAM: v2406 (esi)
+# WSL2 distribution: not recorded
+# case_inputs_sha256: SHA-256 of each case's 0/, constant/ and system/ files
+# SHA-256 of each source file a point was read from: polar.json points[].source_files
+case,alpha_deg,beta_deg,speed_mps,CL,CD,Cm,last_iteration,samples_averaged,converged,case_inputs_sha256
+case-0001,0,0,10,0.0007582778624759599,0.0284975690578882,0.0000046406560295130605,349,50,true,b7806c7b83086b24d3c7e365c8f16c6e93ad0d53dd13bfc62b023707db44f771
+case-0002,4,0,10,0.256805189206722,0.03837229305614521,-0.0024910893751325202,400,50,true,18135f1934dae9d76f64df445ab1ca9010fda74242a0b852c590f3407c1da7d1
+case-0003,8,0,10,0.5031901315416482,0.06947338951171819,-0.00482520444076012,388,50,true,3e4387cf76c4609e9ec1ae51b1a62493826b7117f076dfcf79b7891c763e2358

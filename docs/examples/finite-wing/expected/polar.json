@@ -1,0 +1,134 @@
+{
+  "axes": "wind",
+  "coefficient_basis": "mean of the last forceCoeffs samples (see samples_averaged)",
+  "converged": true,
+  "fit": {
+    "cd0": 0.02844410190746302,
+    "cl0": 0.0023686060306959598,
+    "cl_alpha_per_deg": 0.06280398170989653,
+    "k1": 0.17447863271746664,
+    "model": "CD = cd0 + k1 (CL - cl0_drag)^2, CL = cl0 + cl_alpha_per_deg * alpha_deg"
+  },
+  "points": [
+    {
+      "CD": 0.0284975690578882,
+      "CL": 0.0007582778624759599,
+      "Cm": 4.6406560295130605e-6,
+      "alpha_deg": 0.0,
+      "beta_deg": 0.0,
+      "case": "case-0001",
+      "case_inputs_sha256": "b7806c7b83086b24d3c7e365c8f16c6e93ad0d53dd13bfc62b023707db44f771",
+      "converged": true,
+      "last_iteration": 349,
+      "openfoam_flavour": "esi",
+      "openfoam_version": "v2406",
+      "samples_averaged": 50,
+      "source_files": [
+        {
+          "covers": "coefficients",
+          "path": "postProcessing/forceCoeffs1/0/coefficient.dat",
+          "sha256": "9a771f30eeaf48a63593cee0156eafc8ccf14dfea62f778c8065b0037f507c74"
+        },
+        {
+          "covers": "references",
+          "path": "system/controlDict",
+          "sha256": "e12109fd725b1d54a65e49dfc0bfafa677c4de3718c358eb7e7fb09e13f384c1"
+        },
+        {
+          "covers": "freestream",
+          "path": "0/U",
+          "sha256": "afb3ab0fb2ac380bf580344a45bffebee4c91e0466922a86fb19915a7e6a27a5"
+        }
+      ],
+      "speed_mps": 10.0
+    },
+    {
+      "CD": 0.03837229305614521,
+      "CL": 0.256805189206722,
+      "Cm": -0.0024910893751325202,
+      "alpha_deg": 4.0,
+      "beta_deg": 0.0,
+      "case": "case-0002",
+      "case_inputs_sha256": "18135f1934dae9d76f64df445ab1ca9010fda74242a0b852c590f3407c1da7d1",
+      "converged": true,
+      "last_iteration": 400,
+      "openfoam_flavour": "esi",
+      "openfoam_version": "v2406",
+      "samples_averaged": 50,
+      "source_files": [
+        {
+          "covers": "coefficients",
+          "path": "postProcessing/forceCoeffs1/0/coefficient.dat",
+          "sha256": "70a89892490e66bcce6709b72f73c7a3683c1e45d886bbba4f911931c8baaf98"
+        },
+        {
+          "covers": "references",
+          "path": "system/controlDict",
+          "sha256": "02dd1b04310f9e1ee83626113228c63702ea0b9982c882708d7bbb6855480ebf"
+        },
+        {
+          "covers": "freestream",
+          "path": "0/U",
+          "sha256": "b98491d981a377908624fc9f144ed2df60b8ec195d690c6fda6850b2392045f7"
+        }
+      ],
+      "speed_mps": 10.0
+    },
+    {
+      "CD": 0.06947338951171819,
+      "CL": 0.5031901315416482,
+      "Cm": -0.00482520444076012,
+      "alpha_deg": 8.0,
+      "beta_deg": 0.0,
+      "case": "case-0003",
+      "case_inputs_sha256": "3e4387cf76c4609e9ec1ae51b1a62493826b7117f076dfcf79b7891c763e2358",
+      "converged": true,
+      "last_iteration": 388,
+      "openfoam_flavour": "esi",
+      "openfoam_version": "v2406",
+      "samples_averaged": 50,
+      "source_files": [
+        {
+          "covers": "coefficients",
+          "path": "postProcessing/forceCoeffs1/0/coefficient.dat",
+          "sha256": "382ac4849fc09fc58d88bfae44d8498292116993ba81aae8a335aabbde72c55a"
+        },
+        {
+          "covers": "references",
+          "path": "system/controlDict",
+          "sha256": "14f971b18df1db9626c7f8b1fff09461f2955d7bad1955a3ab972d5f7fdda9ab"
+        },
+        {
+          "covers": "freestream",
+          "path": "0/U",
+          "sha256": "c81c4ed3c137f77700bfb35a80d170ce8d679906780337ee43e21370da7512ea"
+        }
+      ],
+      "speed_mps": 10.0
+    }
+  ],
+  "producer": {
+    "build_id": "419c94351294",
+    "created_utc": "2026-12-22T06:46:06Z",
+    "openfoam_flavour": "esi",
+    "openfoam_version": "v2406",
+    "tool": "ORION",
+    "version": "0.1.0",
+    "wsl_distribution": null
+  },
+  "references": {
+    "moment_centre_m": [
+      0.25,
+      0.0,
+      0.0
+    ],
+    "reference_area_m2": 2.0,
+    "reference_length_m": 1.0,
+    "rho_inf_kg_m3": 1.2,
+    "speed_mps": 10.0
+  },
+  "schema": "orion-polar",
+  "schema_version": "1.1",
+  "settle_window": 50,
+  "warnings": []
+}

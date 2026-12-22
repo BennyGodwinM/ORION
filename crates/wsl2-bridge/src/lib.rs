@@ -500,12 +500,14 @@ pub const OPENFOAM_PROGRAM_MISSING_EXIT_CODE: i32 = 121;
 /// script therefore leaves the folder ORION was launched from (`cd /tmp`), and replaces a
 /// `-case` path containing whitespace with a link to it under `$HOME/.orion/links`, named by
 /// the path's hash so repeated runs reuse it. Results are written to the real case folder.
+/// Any other argument that starts with that case path (the mesh file a converter reads, for
+/// example) is rewritten to the same link, because OpenFOAM drops the space from it too.
 ///
 /// TOR-04-J9U9MFT: just before `exec`, the script prints `__ORION_PID__ <pid>` to stderr.
 /// `exec` keeps the process id, so `<pid>` is the Linux id of the OpenFOAM program itself (or of
 /// `mpirun`, which forwards SIGTERM to its ranks) — what `Wsl2Bridge::cancel` signals, because
 /// killing `wsl.exe` alone leaves the Linux process running.
-pub const OPENFOAM_ENV_SCRIPT: &str = r#"__sf_env="$1"; shift; __sf_argv=("$@"); set --; if [ ! -f "$__sf_env" ]; then printf '%s\n' "OpenFOAM environment file '$__sf_env' was not found in this WSL2 distribution: the chosen OpenFOAM installation is missing. Install it again, or choose another installation, then run again." >&2; exit 120; fi; . "$__sf_env"; if ! command -v -- "${__sf_argv[0]}" >/dev/null 2>&1; then printf '%s\n' "OpenFOAM program '${__sf_argv[0]}' was not found after loading '$__sf_env': the OpenFOAM installation is incomplete. Reinstall it in full, or choose another installation, then run again." >&2; exit 121; fi; cd /tmp || cd /; for ((__sf_i = 1; __sf_i < ${#__sf_argv[@]}; __sf_i++)); do [ "${__sf_argv[__sf_i - 1]}" = -case ] || continue; __sf_case="${__sf_argv[__sf_i]}"; case "$__sf_case" in *[[:space:]]*) ;; *) continue ;; esac; __sf_key=$(printf '%s' "$__sf_case" | sha256sum); __sf_dir="$HOME/.orion/links/${__sf_key%% *}"; if ! { mkdir -p "$__sf_dir" && { [ "$(readlink "$__sf_dir/case")" = "$__sf_case" ] || ln -sfn "$__sf_case" "$__sf_dir/case"; }; }; then printf '%s\n' "The case path contains spaces and a link without them could not be made in '$HOME/.orion'. Free disk space in the WSL2 distribution, or move the case to a folder with no spaces, then run again." >&2; exit 1; fi; __sf_argv[__sf_i]="$__sf_dir/case"; done; printf '%s %s\n' __ORION_PID__ "$$" >&2; exec "${__sf_argv[@]}""#;
+pub const OPENFOAM_ENV_SCRIPT: &str = r#"__sf_env="$1"; shift; __sf_argv=("$@"); set --; if [ ! -f "$__sf_env" ]; then printf '%s\n' "OpenFOAM environment file '$__sf_env' was not found in this WSL2 distribution: the chosen OpenFOAM installation is missing. Install it again, or choose another installation, then run again." >&2; exit 120; fi; . "$__sf_env"; if ! command -v -- "${__sf_argv[0]}" >/dev/null 2>&1; then printf '%s\n' "OpenFOAM program '${__sf_argv[0]}' was not found after loading '$__sf_env': the OpenFOAM installation is incomplete. Reinstall it in full, or choose another installation, then run again." >&2; exit 121; fi; cd /tmp || cd /; for ((__sf_i = 1; __sf_i < ${#__sf_argv[@]}; __sf_i++)); do [ "${__sf_argv[__sf_i - 1]}" = -case ] || continue; __sf_case="${__sf_argv[__sf_i]}"; case "$__sf_case" in *[[:space:]]*) ;; *) continue ;; esac; __sf_key=$(printf '%s' "$__sf_case" | sha256sum); __sf_dir="$HOME/.orion/links/${__sf_key%% *}"; if ! { mkdir -p "$__sf_dir" && { [ "$(readlink "$__sf_dir/case")" = "$__sf_case" ] || ln -sfn "$__sf_case" "$__sf_dir/case"; }; }; then printf '%s\n' "The case path contains spaces and a link without them could not be made in '$HOME/.orion'. Free disk space in the WSL2 distribution, or move the case to a folder with no spaces, then run again." >&2; exit 1; fi; __sf_argv[__sf_i]="$__sf_dir/case"; for ((__sf_j = 0; __sf_j < ${#__sf_argv[@]}; __sf_j++)); do case "${__sf_argv[__sf_j]}" in "$__sf_case"/*) __sf_argv[__sf_j]="$__sf_dir/case/${__sf_argv[__sf_j]#"$__sf_case"/}" ;; esac; done; done; printf '%s %s\n' __ORION_PID__ "$$" >&2; exec "${__sf_argv[@]}""#;
 
 /// The marker `OPENFOAM_ENV_SCRIPT` prints, followed by the Linux process id, before `exec`.
 pub const PID_MARKER: &str = "__ORION_PID__";
@@ -1776,5 +1778,45 @@ mod tests {
             physical >= 1 && physical <= logical,
             "{physical} vs {logical}"
         );
+    }
+
+    #[test]
+    fn env_script_links_a_case_path_with_a_space_and_rewrites_paths_under_it() {
+        // Real shell run (Linux only): the argument under the case path follows the case link.
+        if cfg!(windows) || !std::path::Path::new("/bin/bash").exists() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("orion-links-{}", std::process::id()));
+        let case = dir.join("My case");
+        std::fs::create_dir_all(case.join("constant")).unwrap();
+        let home = dir.join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        let env_file = dir.join("bashrc");
+        std::fs::write(&env_file, "").unwrap();
+        let out = std::process::Command::new("/bin/bash")
+            .env("HOME", &home)
+            .arg("-c")
+            .arg(OPENFOAM_ENV_SCRIPT)
+            .arg("orion-openfoam")
+            .arg(&env_file)
+            .arg("printf")
+            .arg("%s\\n")
+            .arg(case.join("constant/imported.msh"))
+            .arg("-case")
+            .arg(&case)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        let lines: Vec<&str> = text.lines().collect();
+        assert!(
+            lines.len() == 3 && lines.iter().all(|l| !l.contains(' ')),
+            "no argument may keep the space: {lines:?}"
+        );
+        assert!(
+            lines[0].ends_with("/case/constant/imported.msh"),
+            "{lines:?}"
+        );
+        assert!(lines[2].ends_with("/case"), "{lines:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
