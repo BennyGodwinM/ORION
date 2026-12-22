@@ -4,7 +4,7 @@
 use super::*;
 
 #[test]
-fn test_int_09_export_mesh_button_writes_gmsh_and_vtk() {
+fn test_int_09_export_mesh_button_writes_gmsh_vtk_and_cgns() {
     let (dir, case_dir, mut app, ctx, _obs) = s02_app("mesh-export", 1);
     let output = mesh_through_s02(&ctx, &mut app);
     // The stub backend writes no polyMesh of its own: put a real one-cell mesh in the case.
@@ -13,7 +13,7 @@ fn test_int_09_export_mesh_button_writes_gmsh_and_vtk() {
     app.access_dir = Some(settings.clone());
     let out = dir.join("exports");
     std::fs::create_dir_all(&out).unwrap();
-    for file in ["cube.msh", "cube.vtu"] {
+    for file in ["cube.msh", "cube.vtu", "cube.cgns"] {
         let target = out.join(file);
         let chosen = target.clone();
         app.mesh_export_dialog = Box::new(move |_| Some(chosen.clone()));
@@ -36,7 +36,7 @@ fn test_int_09_export_mesh_button_writes_gmsh_and_vtk() {
     // INT-24: the export is one line in the access log, with no path in it.
     app.open_project(dir.clone(), "Mesh Study".to_string());
     let log = std::fs::read_to_string(settings.join("access.log")).unwrap();
-    assert_eq!(log.matches(" local export-mesh ").count(), 2, "{log}");
+    assert_eq!(log.matches(" local export-mesh ").count(), 3, "{log}");
     assert!(log.contains(" local project-open "), "{log}");
     assert!(
         !log.contains(dir.to_str().unwrap()) && !log.contains("Mesh Study"),

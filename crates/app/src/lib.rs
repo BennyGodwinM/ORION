@@ -18,6 +18,7 @@ pub mod compare_study;
 pub mod console_attach;
 pub mod evidence_package;
 pub mod export_stamp;
+pub mod gpu_option;
 #[cfg(test)]
 mod gpu_probe;
 pub mod gui;
@@ -59,6 +60,7 @@ pub mod study_design;
 pub mod study_merge;
 pub mod study_results;
 pub mod study_run;
+pub mod su2_case;
 pub mod test_support;
 pub mod theme;
 pub mod theme_file;
