@@ -2933,6 +2933,16 @@ impl RunMonitoring {
         view.section(ui, PANEL, "Convergence", |ui| {
             self.render_convergence_settings(ui, &mut action);
         });
+        self.options_view = view;
+        action
+    }
+
+    /// RUN-14 / INT-18: the Cluster run and Disk use sections. They stand below the queue, at
+    /// the end of the screen, so the controls above them keep their places.
+    pub fn render_remote_settings(&mut self, ui: &mut egui::Ui) -> RunSettingsAction {
+        const PANEL: &str = "Run & Monitor";
+        let mut action = RunSettingsAction::default();
+        let view = std::mem::take(&mut self.options_view);
         view.section(ui, PANEL, "Cluster run", |ui| {
             let case_ready = self
                 .case_folder

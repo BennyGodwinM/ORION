@@ -16,7 +16,7 @@ pub fn export(case_dir: &Path, path: &Path) -> Result<String, String> {
         .unwrap_or_default();
     let extension = path
         .extension()
-        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .map(|e| e.to_string_lossy().to_ascii_lowercase()) // path-ok: the extension only
         .unwrap_or_default();
     let summary = meshing::mesh_formats::MeshSummary::of_case(case_dir).map_err(|e| {
         format!(

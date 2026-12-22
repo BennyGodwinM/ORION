@@ -470,7 +470,7 @@ risk: On a case with very many files it takes a few seconds; the screen stays us
 
 [run.disk_compress] Compress stored times
 what: Compresses the stored result times to save disk space.
-does: After you confirm, each file in the older time folders is replaced by a gzip copy that OpenFOAM reads itself. The first time and the latest time stay as they are, and each plain file is removed only after its compressed copy is written and checked.
+does: After you confirm, each file in the older time folders is replaced by a gzip copy that OpenFOAM reads itself. The first time and the latest time stay as they are. Each plain file is removed only after its compressed copy is written and checked.
 normal: Use it after post-processing a finished run.
 risk: The result readers in ORION need plain files, so expand the files again before you look at those times.
 

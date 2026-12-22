@@ -6507,9 +6507,6 @@ impl OrionApp {
                 if settings_action.preview_decomposition_clicked {
                     self.start_decomposition_preview();
                 }
-                if settings_action.cluster_run_clicked {
-                    self.start_cluster_run();
-                }
                 history_action = Some(self.run_monitoring.render_run_history(ui));
             }
             RunScreenState::Loading => {
@@ -6545,9 +6542,6 @@ impl OrionApp {
                 }
                 if settings_action.preview_decomposition_clicked {
                     self.start_decomposition_preview();
-                }
-                if settings_action.cluster_run_clicked {
-                    self.start_cluster_run();
                 }
                 history_action = Some(self.run_monitoring.render_run_history(ui));
             }
@@ -6596,6 +6590,19 @@ impl OrionApp {
         }
         ui.separator();
         self.render_run_queue(ui);
+        if matches!(
+            self.run_monitoring.state,
+            RunScreenState::Empty | RunScreenState::Error
+        ) {
+            ui.separator();
+            if self
+                .run_monitoring
+                .render_remote_settings(ui)
+                .cluster_run_clicked
+            {
+                self.start_cluster_run();
+            }
+        }
         if let Some(action) = history_action {
             if let Some(index) = action.open_log {
                 self.open_run_log(index);
