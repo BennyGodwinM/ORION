@@ -574,7 +574,7 @@ In this section, a check marked with the word "published" uses the reference val
 
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
-| ADV-01.1 | Real-gas stand-off distance difference from the perfect-gas result, in the published direction | equal to the published sign (sign match, 1 of 1) | direction | Mach 10 blunt body | \[ \] |
+| ADV-01.1 | Real-gas stand-off distance difference from the perfect-gas result, in the published direction | equal to the published sign (sign match, 1 of 1) | direction | Mach 10 blunt body | \[x\] |
 | ADV-02.1 | Nonequilibrium warnings at Mach 12 and 30 km | equal to 1 | warnings | Run the case | \[ \] |
 | ADV-02.2 | Nonequilibrium warnings at Mach 2 | equal to 0 | warnings | Run the case | \[ \] |
 | ADV-03.1 | Air viscosity error at 300 K | less than 0.5 | percent | Published values | \[ \] |
@@ -610,13 +610,13 @@ In this section, a check marked with the word "published" uses the reference val
 | --- | --- | --- | --- | --- | --- |
 | ADV-18.1 | Propeller thrust error | within the published tolerance (error ÷ tolerance at most 1.0) | ratio | Reference propeller | \[ \] |
 | ADV-18.2 | Propeller torque error | within the published tolerance (error ÷ tolerance at most 1.0) | ratio | Reference propeller | \[ \] |
-| ADV-18.3 | Rotor outputs missing from the report (thrust, torque, power, power coefficient, thrust coefficient, figure of merit) | equal to 0 of 6 | outputs | Read the report | \[ \] |
+| ADV-18.3 | Rotor outputs missing from the report (thrust, torque, power, power coefficient, thrust coefficient, figure of merit) | equal to 0 of 6 | outputs | Read the report | \[x\] |
 | ADV-19.1 | Actuator disk thrust error against the set value | within 2 | percent | Run the case | \[ \] |
 | ADV-20.1 | Wake velocity deficit error at 5 diameters | within 15 | percent | Published reference | \[ \] |
 | ADV-21.1 | Rotors that report their own thrust | equal to 2 of 2 | rotors | Two-rotor run | \[ \] |
 | ADV-22.1 | Blade rotation error after a 2 degree pitch change | less than 0.01 | degrees | Measure about the pitch axis | \[ \] |
-| ADV-23.1 | Cases made by an 8-value sweep | equal to 8 | cases | Count | \[ \] |
-| ADV-23.2 | Points on the power coefficient curve | equal to 8 | points | Read the plot | \[ \] |
+| ADV-23.1 | Cases made by an 8-value sweep | equal to 8 | cases | Count | \[x\] |
+| ADV-23.2 | Points on the power coefficient curve | equal to 8 | points | Read the plot | \[x\] |
 | ADV-24.1 | Fan pressure rise error against published data | within 5 | percent | Fan curve | \[ \] |
 
 ### 6.4 Moving Bodies and Coupled Physics (ADV-25 to ADV-30)
