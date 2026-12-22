@@ -366,6 +366,33 @@ fn attach_failed_cells(case_dir: &Path, checks: &mut [QualityCheck], log_text: &
     }
 }
 
+/// MSH-03.2: `checkMesh` flags every face with skewness above 4, but snappyHexMesh is told
+/// (`maxInternalSkewness 4`, `maxBoundarySkewness 20`) to accept a boundary face up to 20, and
+/// the OpenFOAM motorBike tutorial's own v2406 mesh has 14 such faces. A Skewness row that
+/// failed only because of boundary faces, none above `BOUNDARY_SKEWNESS_LIMIT`, therefore
+/// passes, with the two limits in its Limit column. A failing set that holds an internal face,
+/// or one that cannot be read, leaves the row failed.
+fn accept_boundary_skewness(case_dir: &Path, checks: &mut [QualityCheck]) {
+    let Some(check) = checks
+        .iter_mut()
+        .find(|c| c.name == quality_parser::SKEWNESS && !c.passed)
+    else {
+        return;
+    };
+    if check.value > quality_parser::BOUNDARY_SKEWNESS_LIMIT {
+        return;
+    }
+    let Ok(topology) = PolyTopology::load(case_dir) else {
+        return;
+    };
+    if poly_topology::failed_faces_all_boundary(case_dir, &topology, check) == Ok(true) {
+        check.passed = true;
+        check.limit = quality_parser::SKEWNESS_SPLIT_LIMIT_TEXT.to_string();
+        check.failed_cells.clear();
+        check.failed_cells_problem = None;
+    }
+}
+
 /// Runs `blockMesh`, then (TOR-02-beIdTso) `decomposePar` → `snappyHexMesh -parallel` on
 /// `num_cores` processes → `reconstructParMesh`, then `checkMesh -allGeometry`, in `case_dir`, in
 /// sequence, polling `backend` until each exits before starting the next. Checks `cancelled`
@@ -988,6 +1015,7 @@ fn run_sequence(
                     );
                 }
             }
+            accept_boundary_skewness(case_dir, &mut checks);
             attach_failed_cells(case_dir, &mut checks, &mut log_text);
         }
     }
@@ -1622,6 +1650,45 @@ mod tests {
             ]
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// MSH-03.2: a Skewness failure whose faces are all boundary faces (snappyHexMesh accepts
+    /// those up to 20) passes the gate; one with an internal face, or above 20, still fails.
+    #[test]
+    fn test_msh_03_boundary_only_skewness_passes_but_internal_skewness_fails() {
+        use stub_backend::fixtures;
+        let run = |tag: &str, face: usize, text: String| {
+            let dir = unique_case_dir(tag);
+            std::fs::create_dir_all(&dir).unwrap();
+            let mut files = fixtures::block_row_polymesh_files(6);
+            files.push(fixtures::set_file("faceSet", "nonOrthoFaces", &[0]));
+            files.push(fixtures::set_file("faceSet", "skewFaces", &[face]));
+            files.push(fixtures::set_file("cellSet", "highAspectRatioCells", &[5]));
+            let mut backend = StubBackend::new()
+                .with_program_output("checkMesh", fixtures::lines(&text))
+                .with_program_files("checkMesh", files);
+            let outcome =
+                run_mesh_sequence(&mut backend, &v2406(), &dir, 1, &AtomicBool::new(false));
+            let _ = std::fs::remove_dir_all(&dir);
+            outcome
+                .checks
+                .into_iter()
+                .find(|c| c.name == "Skewness")
+                .unwrap()
+        };
+        // Six cells in a row: faces 0-4 are internal, 5 and up are on the boundary.
+        let boundary = run("skew-b", 6, fixtures::CHECKMESH_FAIL_3.to_string());
+        assert!(boundary.passed, "{boundary:?}");
+        assert_eq!(boundary.limit, "max 4 internal, 20 boundary");
+        assert!(boundary.failed_cells.is_empty());
+        let internal = run("skew-i", 3, fixtures::CHECKMESH_FAIL_3.to_string());
+        assert!(!internal.passed);
+        let too_skew = run(
+            "skew-20",
+            6,
+            fixtures::CHECKMESH_FAIL_3.replace("Max skewness = 5.1", "Max skewness = 21.5"),
+        );
+        assert!(!too_skew.passed, "{too_skew:?}");
     }
 
     /// H1: checkMesh output the parser can't read is a named failure at the checkMesh stage,

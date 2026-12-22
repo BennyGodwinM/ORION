@@ -157,7 +157,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|------------------------------------------|-------------|
 | MSH-01 | P0  | 5   | S    | Same body in five mesh types             | Passing     |
 | MSH-02 | P0  | 2   | S    | O-grid around a cylinder                 | Passing |
-| MSH-03 | P0  | 2   | S    | motorBike                                | In progress |
+| MSH-03 | P0  | 2   | S    | motorBike                                | Passing |
 | MSH-04 | P1  | 5   | S    | Tetrahedral mesh converted to polyhedral | Passing |
 | MSH-05 | P1  | 5   | I+S  | Gmsh-made mesh import                    | Passing     |
 | MSH-06 | P0  | 5   | S    | 2D airfoil                               | Passing |
@@ -299,8 +299,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | RUN-04 | P1  | 2   | G+S  | pitzDaily on both OpenFOAM lines       | Passing     |
 | RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | Passing |
 | RUN-06 | P1  | 8a  | U    | Decomposed mesh imbalance              | Not started |
-| RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | In progress |
-| RUN-08 | P0  | 2   | S    | End-time change during run             | In progress |
+| RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | Passing |
+| RUN-08 | P0  | 2   | S    | End-time change during run             | Passing |
 | RUN-09 | P0  | 2   | S    | Restart from latest, chosen, and start | Passing     |
 | RUN-10 | P0  | 3   | I    | 8 queued cases                         | Passing     |
 | RUN-11 | P1  | 3   | I    | Wall-time limit                        | Passing     |

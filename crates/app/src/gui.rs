@@ -5898,6 +5898,9 @@ impl OrionApp {
                 if action.kill_now_clicked {
                     self.run_monitoring.kill_now();
                 }
+                if action.pause_toggle_clicked {
+                    self.run_monitoring.toggle_pause();
+                }
                 if action.run_clicked && !self.run_monitoring.process_unconfirmed() {
                     self.start_solver_run();
                 }
