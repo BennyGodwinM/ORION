@@ -335,6 +335,11 @@ pub enum Command {
         /// Outermost radial cell over the cell at the airfoil.
         #[arg(long, default_value_t = 200.0)]
         radial_grading: f64,
+        /// The plane the 2D mesh lies in: `xy` (empty direction z, the default) or `xz` (empty
+        /// direction y). ORION turns the inflow by the angle of attack in the x-z plane, so an
+        /// airfoil swept over alpha needs `xz`.
+        #[arg(long, default_value = "xy", value_parser = ["xy", "xz"])]
+        plane: String,
         /// Replace an existing system/blockMeshDict.
         #[arg(long)]
         overwrite: bool,
@@ -2491,11 +2496,18 @@ pub fn o_grid(case: &std::path::Path, grid: &meshing::block_mesh::OGrid, overwri
 pub fn airfoil_grid(
     case: &std::path::Path,
     grid: &meshing::block_mesh::AirfoilOGrid,
+    xz_plane: bool,
     overwrite: bool,
 ) -> i32 {
     write_block_mesh(
         case,
-        meshing::block_mesh::o_grid_airfoil(grid),
+        meshing::block_mesh::o_grid_airfoil(grid).map(|m| {
+            if xz_plane {
+                m.turned_into_xz_plane()
+            } else {
+                m
+            }
+        }),
         overwrite,
         "airfoil-grid",
     )
