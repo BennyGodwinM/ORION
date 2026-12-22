@@ -3,6 +3,7 @@ pub mod branch_case;
 pub mod case_export;
 pub mod case_files;
 pub mod case_snapshots;
+pub mod case_templates;
 pub mod cell_query;
 pub mod cli;
 pub mod command_palette;

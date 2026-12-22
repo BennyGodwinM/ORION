@@ -532,6 +532,76 @@ pub fn write_cloud_files(
         case_dir.join("icing-condition.json"),
         condition_record_json(&case.condition),
     )?;
+    prepare_flow_copy(case_dir, case)
+}
+
+/// The time directory with the largest number in `case_dir`, as its name and value.
+fn latest_time(case_dir: &std::path::Path) -> Option<(String, f64)> {
+    std::fs::read_dir(case_dir)
+        .ok()?
+        .filter_map(|e| {
+            let name = e.ok()?.file_name().to_str()?.to_string();
+            let value = name.parse::<f64>().ok()?;
+            Some((name, value))
+        })
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+}
+
+/// A droplet case made from a solved steady flow case (`simpleFoam`, the PRJ-02 icing template)
+/// still carries that case's `controlDict` (a steady solver, thousands of 1 s steps) and steady
+/// `ddtSchemes`, with which `uncoupledKinematicParcelFoam` would track steadily (and stop for a
+/// missing `calcFrequency`) or for the wrong time. When the folder's `controlDict` names another
+/// application, make it a transient tracking run from the flow's last time for `end_time_s` at
+/// `delta_t_s`, use Euler time schemes, and give the last time the `T` field the solver reads
+/// (copied from `0/T`). A folder without a `controlDict`, or one that already names the droplet
+/// solver, is left alone.
+fn prepare_flow_copy(case_dir: &std::path::Path, case: &DropletCase) -> Result<(), Vec<String>> {
+    let control = case_dir.join("system/controlDict");
+    let Ok(text) = std::fs::read_to_string(&control) else {
+        return Ok(());
+    };
+    if text.contains("uncoupledKinematicParcelFoam") {
+        return Ok(());
+    }
+    let fail = |what: &str, e: std::io::Error| {
+        vec![format!(
+            "Could not update {what} ({}). Check that the case folder can be written.",
+            e.kind()
+        )]
+    };
+    let (start_name, start) = latest_time(case_dir).unwrap_or(("0".to_string(), 0.0));
+    let end = start + case.end_time_s;
+    let body = format!(
+        "application     uncoupledKinematicParcelFoam;\nstartFrom       startTime;\n\
+         startTime       {start_name};\nstopAt          endTime;\nendTime         {end};\n\
+         deltaT          {dt};\nwriteControl    runTime;\nwriteInterval   {interval};\n\
+         purgeWrite      0;\nwriteFormat     ascii;\nwritePrecision  8;\n\
+         timeFormat      general;\ntimePrecision   8;\nrunTimeModifiable true;\n",
+        dt = case.delta_t_s,
+        interval = case.end_time_s,
+    );
+    std::fs::write(
+        &control,
+        format!("{}{body}", header("dictionary", "controlDict")),
+    )
+    .map_err(|e| fail("system/controlDict", e))?;
+
+    let schemes = case_dir.join("system/fvSchemes");
+    if let Ok(text) = std::fs::read_to_string(&schemes) {
+        if let Some(at) = text.find("ddtSchemes") {
+            let (before, after) = text.split_at(at);
+            let edited = after.replacen("steadyState", "Euler", 1);
+            std::fs::write(&schemes, format!("{before}{edited}"))
+                .map_err(|e| fail("system/fvSchemes", e))?;
+        }
+    }
+
+    let (latest, _) = latest_time(case_dir).unwrap_or(("0".to_string(), 0.0));
+    let target = case_dir.join(&latest).join("T");
+    let source = case_dir.join("0/T");
+    if !target.exists() && source.exists() {
+        std::fs::copy(&source, &target).map_err(|e| fail("the T field", e))?;
+    }
     Ok(())
 }
 
@@ -691,5 +761,47 @@ mod tests {
             std::fs::read_to_string(dir.join("constant/kinematicCloudPositions")).unwrap();
         assert!(positions.contains("\n10\n("));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn test_prj_02_a_solved_steady_flow_copy_becomes_a_transient_tracking_case() {
+        let dir = std::env::temp_dir().join(format!("orion-icing-copy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("system")).unwrap();
+        std::fs::create_dir_all(dir.join("0")).unwrap();
+        std::fs::create_dir_all(dir.join("182")).unwrap();
+        std::fs::write(dir.join("0/T"), "T field").unwrap();
+        std::fs::write(
+            dir.join("system/controlDict"),
+            "application simpleFoam;\nendTime 3000;\ndeltaT 1;\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("system/fvSchemes"),
+            "ddtSchemes\n{\n    default steadyState;\n}\ngradSchemes { default Gauss linear; }\n",
+        )
+        .unwrap();
+        write_cloud_files(&dir, &case()).unwrap();
+        let control = std::fs::read_to_string(dir.join("system/controlDict")).unwrap();
+        assert!(
+            control.contains("uncoupledKinematicParcelFoam"),
+            "{control}"
+        );
+        assert!(control.contains("startTime       182;"), "{control}");
+        assert!(control.contains("endTime         182.1;"), "{control}");
+        assert!(control.contains("deltaT          0.0001;"), "{control}");
+        let schemes = std::fs::read_to_string(dir.join("system/fvSchemes")).unwrap();
+        assert!(schemes.contains("default Euler;") && !schemes.contains("steadyState"));
+        assert_eq!(
+            std::fs::read_to_string(dir.join("182/T")).unwrap(),
+            "T field"
+        );
+        // A second run leaves the (now droplet) controlDict alone.
+        write_cloud_files(&dir, &case()).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.join("system/controlDict")).unwrap(),
+            control
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
