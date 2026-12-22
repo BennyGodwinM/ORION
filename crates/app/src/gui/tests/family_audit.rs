@@ -101,9 +101,9 @@ fn test_uix_03_family_selector_offers_only_fitting_families() {
         }
     }
     assert_eq!(
-        offered_any, 10,
+        offered_any, 11,
         "PHY-10: steady or transient, incompressible or compressible RANS, laminar transient \
-         incompressible, and laminar hypersonic (steady or transient), transient buoyant RANS, laminar transient free-surface flow, and transient incompressible LES, each fit one family"
+         incompressible, and laminar hypersonic (steady or transient), transient buoyant RANS, laminar transient free-surface flow, transient incompressible LES, and transient incompressible DES, each fit one family"
     );
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
@@ -168,7 +168,7 @@ struct FamilyControl {
     must: bool,
 }
 
-const FAMILY_CONTROLS: [FamilyControl; 18] = [
+const FAMILY_CONTROLS: [FamilyControl; 20] = [
     // Steady iteration controls belong to the steady families.
     FamilyControl {
         word: "Number of iterations",
@@ -232,12 +232,23 @@ const FAMILY_CONTROLS: [FamilyControl; 18] = [
     },
     FamilyControl {
         word: "Averaging start time",
-        shown_by: |f| f.is_les(),
+        shown_by: |f| f.is_scale_resolving(),
         must: true,
     },
     FamilyControl {
         word: "Inflow turbulence",
-        shown_by: |f| f.is_les(),
+        shown_by: |f| f.is_scale_resolving(),
+        must: true,
+    },
+    // PHY-04: the detached-eddy simulation inputs belong to the DES family alone.
+    FamilyControl {
+        word: "DES variant",
+        shown_by: |f| f.is_des(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Separated-region cell size",
+        shown_by: |f| f.is_des(),
         must: true,
     },
     // A perfect-gas state belongs to the compressible ones.
@@ -269,7 +280,7 @@ const FAMILY_CONTROLS: [FamilyControl; 18] = [
     },
 ];
 
-/// UIX-03: for each of the 9 solver families, every Case Setup step (advanced options, force
+/// UIX-03: for each of the 10 solver families, every Case Setup step (advanced options, force
 /// monitoring and probes on) shows the controls of that family and none of another: a steady
 /// family has no time stepping, a transient one no iteration targets, a laminar one no
 /// turbulence input, an incompressible one no gas state, and gravity and the wall temperature

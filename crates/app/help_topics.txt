@@ -196,6 +196,11 @@ module: Case Setup
 keywords: limits, weak, dynamickeqn, dynamic, les, sub-grid, sgs, one-equation, k
 Where it is weak: dynamicKEqn computes its model constants from the smallest resolved scales, so the constants vary in space and time. The filtering this needs makes it sensitive to the mesh: it works best on a smooth, nearly uniform mesh, and a stretched or skewed mesh can give a noisy or even negative constant that is then clipped. It solves one more transport equation (k), and it costs more per step than the algebraic models. It still depends on the filter width, and a poorly resolved flow gives wrong constants rather than a warning.
 
+# Limits: Transient incompressible DES (pimpleFoam)
+module: Case Setup
+keywords: limits, weak, des, ddes, iddes, detached-eddy, hybrid, grey area, pimplefoam, transient, incompressible, solver
+Where it is weak: detached-eddy simulation uses a RANS model near the wall and resolves the large eddies away from it, so it needs a mesh that is fine enough in the separated region but not in the boundary layer. Between the two regions lies the grey area: where the cells are too coarse to resolve the shear layer yet fine enough for the model to switch, the eddy viscosity drops too early and the shear layer develops late or wrongly. Plain DES can also switch to LES inside a boundary layer if the mesh there is fine (grid-induced separation); DDES and IDDES shield it, and IDDES adds a wall-modelled LES branch. The cell size and shear-layer thickness inputs only warn: a cell over a twentieth of the layer is flagged, a rule of thumb chosen here, not a published limit. The model is limited to SpalartAllmaras and kOmegaSST, the time step needs a Courant number of 1 or less, and a run long enough to average is slow. The fluid is incompressible, so keep the Mach number below about 0.3.
+
 # How ORION works with OpenFOAM
 module: Architecture
 keywords: architecture, wsl2, openfoam, v2406, offline, network, telemetry, licence, license, gpl, external process
