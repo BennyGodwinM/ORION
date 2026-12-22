@@ -3322,6 +3322,17 @@ impl OrionApp {
                 "Dismiss",
             ));
         }
+        // PRJ-01: a project folder that was zipped, moved and opened elsewhere has run records
+        // pointing at the old place; they are pointed at this folder and saved that way.
+        if crate::save_as::relocate_run_history(&mut self.run_monitoring.history, &dir, &name) {
+            if let Err(e) = self
+                .run_monitoring
+                .history
+                .save(&dir.join(run_history_file_name(&name)))
+            {
+                tracing::warn!("the moved run history could not be saved: {e}");
+            }
+        }
         // PRJ-01 / ARC-07: each project meshes and solves in its own case folder, inside the
         // project folder. Work already in flight keeps the folder it started in (the mesher and
         // the solver session hold their own copy of the path).

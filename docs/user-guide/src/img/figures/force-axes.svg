@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="sf-fig" viewBox="0 0 780 300" width="780" height="300" role="img" aria-labelledby="t d">
+<title id="t">Axes, reference values and sign convention for force coefficients</title>
+<desc id="d">Side view of a body in a freestream from the left. The drag direction d points along the flow, the lift direction l points up, and the pitch axis p equal to l cross d points into the page. A resultant force F is split into a drag component along d and a lift component along l. A curved arrow around the moment centre shows the positive pitching moment sense, nose up. A panel lists the coefficient definitions.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="accf"/></marker>
+</defs>
+<text x="20" y="26" text-anchor="start" class="b">Side view, flow from left to right</text>
+<path class="body" d="M180 220 C 200 188, 310 182, 430 218 C 310 232, 200 246, 180 220 Z"/>
+<text x="380" y="268" text-anchor="middle" class="s">wall patch(es) of the body</text>
+<line x1="40" y1="220" x2="160" y2="220" class="acc" marker-end="url(#aa)"/>
+<text x="40" y="244" text-anchor="start" class="a b">freestream U∞</text>
+<text x="40" y="260" text-anchor="start" class="s">|U∞| = magUInf</text>
+<circle cx="240" cy="220" r="6" class="ln"/><line x1="234" y1="220" x2="246" y2="220" class="ln"/><line x1="240" y1="214" x2="240" y2="226" class="ln"/>
+<text x="240" y="282" text-anchor="middle" class="s">CofR, the moment centre</text>
+<path d="M210 220 A 30 30 0 0 1 270 220" class="acc" marker-end="url(#aa)"/>
+<text x="240" y="168" text-anchor="middle" class="a b">+M about p</text>
+<line x1="330" y1="150" x2="395" y2="92" class="ln" marker-end="url(#ar)"/>
+<text x="402" y="90" text-anchor="start" class="b">F</text>
+<line x1="330" y1="150" x2="395" y2="150" class="thin dash"/>
+<line x1="395" y1="150" x2="395" y2="98" class="thin dash"/>
+<text x="362" y="166" text-anchor="middle" class="s">F·d  (drag)</text>
+<text x="404" y="128" text-anchor="start" class="s">F·l  (lift)</text>
+<line x1="40" y1="130" x2="110" y2="130" class="ln" marker-end="url(#ar)"/>
+<text x="116" y="134" text-anchor="start" class="b">x  = d</text>
+<line x1="40" y1="130" x2="40" y2="60" class="ln" marker-end="url(#ar)"/>
+<text x="46" y="64" text-anchor="start" class="b">z  = l</text>
+<circle cx="40" cy="130" r="7" class="ln"/><path d="M36 126L44 134M44 126L36 134" class="ln"/>
+<text x="52" y="152" text-anchor="start" class="s">y  = p = l × d (into the page)</text>
+<text x="500" y="60" text-anchor="start" class="b">Coefficients (written to forceCoeffs1)</text>
+<text x="500" y="90" text-anchor="start">q = ½ ρ_inf |U∞|²</text>
+<text x="500" y="112" text-anchor="start">Cd = (F · d) / (q A_ref)</text>
+<text x="500" y="134" text-anchor="start">Cl = (F · l) / (q A_ref)</text>
+<text x="500" y="156" text-anchor="start">Cm = (M · p) / (q A_ref l_ref)</text>
+<text x="500" y="178" text-anchor="start">p = l × d</text>
+<text x="500" y="200" text-anchor="start" class="s">F, M: pressure + viscous force and moment</text>
+<text x="500" y="216" text-anchor="start" class="s">about the moment centre, summed over</text>
+<text x="500" y="232" text-anchor="start" class="s">the Wall-role patches</text>
+</svg>
