@@ -51,7 +51,7 @@ The tab re-reads the history file every time you open it. The history is stored 
 | **Old → New** | The value before and after. A missing value shows `—`; an empty value `(empty)`. |
 | **Time (UTC)** | `YYYY-MM-DD HH:MM:SS`. Hover shows the full timestamp. |
 | **Status** | `Rolled back` or `Suppressed` when it applies, then `Can be suppressed` or `Cannot be suppressed: <reason>`. |
-| **Actions** | **Suppress this change** or **Restore this change**, and **Roll back to here**. A disabled **Roll back to here** has its reason under it: `Cannot roll back to here: <reason>`. The latest roll-back also has **Undo rollback**. |
+| **Actions** | **Suppress this change** or **Restore this change**, and **Roll back here**. A disabled **Roll back here** has its reason under it: `Cannot roll back to here: <reason>`. The latest roll-back also has **Undo rollback**. |
 
 : The table. {#tbl:25-2-the-table}
 
@@ -135,7 +135,7 @@ The report reads `Suppressed change #3 together with changes #5 and #8.`, with a
 
 A roll-back returns the case to the state right after an earlier change. Later changes stay in the list, marked `Rolled back`, and are no longer applied.
 
-1. In the row of the change, click **Roll back to here**.
+1. In the row of the change, click **Roll back here**.
 2. Read the dialog **Roll back to change #N?**: `This returns the case to the state right after change #N (<description>). Changes #a to #b stay listed, marked "Rolled back" and not applied. The roll-back is recorded as a new change-history entry, and "Undo rollback" returns the case to how it is now.`
 3. Click **Roll back**. **Cancel** has focus when the dialog opens, and Escape cancels.
 
@@ -145,7 +145,7 @@ A roll-back returns the case to the state right after an earlier change. Later c
 
 *Source: ORION 0.1.0, dark theme.*
 
-**Roll back to here** is disabled, with `Cannot roll back to here: <reason>` under it, when:
+**Roll back here** is disabled, with `Cannot roll back to here: <reason>` under it, when:
 
 | Reason | Meaning |
 |---|---|
@@ -173,7 +173,7 @@ The mark clears after a new mesh run, or when the mesh inputs again match those 
 
 ### While a job runs
 
-While a mesh run or the solver runs, a notice at the top reads `Suppressing and rolling back are unavailable while a job runs` and `<job> is running. Stop it on Run & Monitor (S-04) — or wait for it to finish — then try again.` **Suppress this change**, **Restore this change**, **Roll back to here** and **Undo rollback** are disabled.
+While a mesh run or the solver runs, a notice at the top reads `Suppressing and rolling back are unavailable while a job runs` and `<job> is running. Stop it on Run & Monitor (S-04) — or wait for it to finish — then try again.` **Suppress this change**, **Restore this change**, **Roll back here** and **Undo rollback** are disabled.
 
 ::: warning
 A suppression or roll-back rewrites the case. Results of runs already made do not change, and they no longer match the case. Run again afterwards.
@@ -264,13 +264,13 @@ The register lists what the results assume. Entries written from Case Setup and 
 
 ### Compliance claim and exports
 
-Under **Compliance claim (FAA-01)** fill in **14 CFR section and paragraph**, **Means of compliance**, **Plan or checklist item** and **Statement**, then click **Link run to claim** to attach the claim to the chosen run. **Remove claim** removes it. Empty required fields are named next to the field. A run with none reads `This run has no compliance claim linked.`
+Under **Compliance claim (FAA-01)** fill in **14 CFR section and paragraph**, **Means of compliance**, **Plan or checklist item** and **Statement**, then click **Link to claim** to attach the claim to the chosen run. **Remove claim** removes it. Empty required fields are named next to the field. A run with none reads `This run has no compliance claim linked.`
 
 | Control | What it writes |
 |---|---|
 | **Author (for the V&V report)** | The author named in the V&V report. |
 | **Export V&V report…** | A Markdown verification and validation report for the run (default name `vv-report.md`). Message: `Exported the V&V report to <file>.` |
-| **Export validation and analysis report…** | A Markdown validation and analysis report for the run (default name `validation-and-analysis-report.md`) with the compliance claim. |
+| **Export FAA report…** | A Markdown validation and analysis report for the run (default name `validation-and-analysis-report.md`) with the compliance claim. |
 | **Export evidence package…** | A new folder you choose, readable in a text editor: `case/` (the clean case export with `Allrun`), `change-history/`, `logs/`, `credibility/` (the credibility record, the V&V report and the validation and analysis report), a `README.txt` and a `manifest.json` that holds the SHA-256 and size of every file. |
 
 : Exports. {#tbl:s06-exports}

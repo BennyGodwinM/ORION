@@ -2954,7 +2954,7 @@ fn test_mon_22_monitoring_view_lists_run_warnings() {
 }
 
 /// MON-12: "Export residuals (CSV)…" writes every plotted point (one row per iteration) and
-/// "Export residual plot (PNG)…" crops the renderer's screenshot to the plot's area.
+/// "Export residual plot…" crops the renderer's screenshot to the plot's area.
 #[test]
 fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
     use crate::screens::plot_export::{EXPORT_RESIDUALS_CSV_LABEL, EXPORT_RESIDUALS_IMAGE_LABEL};
@@ -4370,7 +4370,7 @@ fn test_tor_05_z7skugs_add_cut_plane_then_click_viewport_reads_exact_value() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// TOR-05-z7SkUGs, Keyboard & focus: with the keyboard alone (Tab to "Pick at Plane Centre",
+/// TOR-05-z7SkUGs, Keyboard & focus: with the keyboard alone (Tab to "Pick plane centre",
 /// Enter) the point readout shows the values at the plane's centre.
 #[test]
 fn test_tor_05_z7skugs_keyboard_picks_the_plane_centre() {
@@ -6305,10 +6305,10 @@ fn test_tor_05_icihwpf_axis_columns_rendered_from_case_axes() {
 }
 
 /// PST-08 — Given the converged "wing"/"fuselage" run, When the user types another moment
-/// centre in the Force Breakdown and clicks "Apply centre and axes", Then the table names the
+/// centre in the Force Breakdown and clicks "Apply axes", Then the table names the
 /// chosen centre and the Total pitching moment is the case's moment moved to it
 /// (M + (old - new) x F); a lift direction parallel to drag is refused with its fix next to
-/// the inputs, and "Use Case Setup values" goes back to the case's own centre.
+/// the inputs, and "Use setup values" goes back to the case's own centre.
 #[test]
 fn test_pst_08_choose_moment_centre_and_axes_in_force_breakdown() {
     use crate::screens::post_processing::{
@@ -6393,7 +6393,7 @@ fn test_pst_08_choose_moment_centre_and_axes_in_force_breakdown() {
 }
 
 /// MIL-09 — Given the converged "wing"/"fuselage" run, When the user picks Wind axes with alpha 10
-/// and beta 5 degrees and clicks "Apply centre and axes", Then the table names the axis system,
+/// and beta 5 degrees and clicks "Apply axes", Then the table names the axis system,
 /// the reference area and length, and shows the Total force turned into wind axes (hand
 /// calculation of x_w = x_s cos b + y_s sin b with x_s = x cos a + z sin a); an angle out of range
 /// is refused with its fix next to the inputs.
@@ -6810,7 +6810,7 @@ fn test_pst_04_surface_pressure_force_per_wall_patch_beside_the_forces_output() 
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// PST-13: Post-Processing offers Export VTK… and Export cell values (CSV)… beside the
+/// PST-13: Post-Processing offers Export VTK… and Export cell values… beside the
 /// report export; each asks where to save and writes a file with the case's cell count.
 #[test]
 fn test_pst_13_export_vtk_and_cell_values_buttons_write_the_cases_cells() {
@@ -15929,7 +15929,7 @@ fn tab_walk_gutters(
 
 /// Issue #177: the dock gutters are in the Tab order and Tab reaches all three, going forward and
 /// back, in each state of the Geometry Workspace: nothing imported, a mesh imported, and a mesh
-/// with a face selected. A disabled control on the way (the "Name selection as patch…" button
+/// with a face selected. A disabled control on the way (the "Name as patch…" button
 /// with nothing selected) used to end the forward walk before the Log panel and the gutters.
 #[test]
 fn test_issue_177_tab_and_shift_tab_reach_every_gutter() {
@@ -16201,7 +16201,7 @@ fn test_issue_177_tab_and_shift_tab_walk_every_screen_whole() {
     }
 
     // Populated: a meshed case, with Case Setup started (Solve disabled until every step is
-    // valid), a geometry with nothing selected (its "Name selection as patch…" disabled) and then
+    // valid), a geometry with nothing selected (its "Name as patch…" disabled) and then
     // with a face selected (enabled).
     let (dir, _case_dir, mut app, ctx, _) = s02_app("issue177-walk", 1);
     mesh_through_s02(&ctx, &mut app);
@@ -20864,7 +20864,7 @@ fn test_pst_15_study_results_table_sorts_by_lift() {
 }
 
 /// INT-13 — Given a study with results and another study's exported table that repeats one of
-/// its settings, When Merge with another study (CSV)… is pressed and the files chosen, Then the
+/// its settings, When Merge another study… is pressed and the files chosen, Then the
 /// merged file has one row per setting (no duplicate rows) and the note counts the duplicate.
 #[test]
 fn test_int_13_merge_with_another_study_writes_one_table() {
@@ -20938,7 +20938,7 @@ fn test_int_13_merge_with_another_study_writes_one_table() {
 }
 
 /// NUM-12 — Given a study with results for alpha 0, 4, 8, When a CSV of 100 measured points
-/// is loaded with Load measured data (CSV)…, Then the plot's legend names the measured data, the
+/// is loaded with Load measured data…, Then the plot's legend names the measured data, the
 /// note counts 100 points, and Export differences (CSV)… writes the difference table, whose
 /// rows equal a hand calculation.
 #[test]
@@ -21586,3 +21586,7 @@ fn test_rel_06_session_end_writes_the_recovery_copy_now_and_leaves_the_lock() {
         "the lock stays, as after a forced stop"
     );
 }
+mod large_model;
+mod button_audit;
+mod panel_options_audit;
+mod theme_switch_audit;

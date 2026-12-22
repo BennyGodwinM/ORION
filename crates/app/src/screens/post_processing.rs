@@ -75,7 +75,7 @@ pub const RECONSTRUCTING_TEXT: &str = "Reconstructing the final time of the para
 pub const ADD_CUT_PLANE_LABEL: &str = "Add Cut Plane";
 pub const EXPORT_REPORT_LABEL: &str = "Export Report…";
 /// Keyboard & focus: the keyboard alternative to clicking a point in the viewport.
-pub const PICK_CENTRE_LABEL: &str = "Pick at Plane Centre";
+pub const PICK_CENTRE_LABEL: &str = "Pick plane centre";
 pub const PICK_HINT: &str = "Click a point in the viewport to read a field value there.";
 /// How the point readout's values are obtained (TOR-05-z7SkUGs "at that exact point").
 pub const SAMPLING_NOTE: &str = "Point values are reconstructed linearly at the point from the \
@@ -99,7 +99,7 @@ pub const VTK_EXPORT_LABEL: &str = "Export VTK…";
 /// The Cancel button beside a running export's progress bar.
 pub const EXPORT_CANCEL_LABEL: &str = "Cancel";
 const NO_CASE_FOR_EXPORT: &str = "Load a case first, then export again.";
-pub const CELL_CSV_EXPORT_LABEL: &str = "Export cell values (CSV)…";
+pub const CELL_CSV_EXPORT_LABEL: &str = "Export cell values…";
 pub const IMAGE_EXPORT_LABEL: &str = "Export image (PNG)…";
 /// How long a requested screenshot may take before the export is reported as failed.
 pub const IMAGE_CAPTURE_TIMEOUT: Duration = Duration::from_secs(2);
@@ -475,8 +475,8 @@ pub const FORCE_FRAME_LIFT_LABEL: &str = "Lift direction (x, y, z)";
 pub const FORCE_FRAME_SYSTEM_LABEL: &str = "Axis system";
 pub const FORCE_FRAME_ALPHA_LABEL: &str = "Angle of attack alpha (deg)";
 pub const FORCE_FRAME_BETA_LABEL: &str = "Sideslip beta (deg)";
-pub const FORCE_FRAME_APPLY_LABEL: &str = "Apply centre and axes";
-pub const FORCE_FRAME_RESET_LABEL: &str = "Use Case Setup values";
+pub const FORCE_FRAME_APPLY_LABEL: &str = "Apply axes";
+pub const FORCE_FRAME_RESET_LABEL: &str = "Use setup values";
 
 /// PST-05: Plot Over Line's inputs, as typed (metres).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1007,7 +1007,7 @@ pub struct PostProcessing {
     pub line_samples: Option<Result<Vec<line_plot::LineSample>, String>>,
     /// PST-05: Export line (CSV)… was pressed (the app asks where to save).
     pub line_export_request: bool,
-    /// PST-13: "Export VTK…" / "Export cell values (CSV)…" was clicked; the app asks where to
+    /// PST-13: "Export VTK…" / "Export cell values…" was clicked; the app asks where to
     /// save, then calls `export_vtk_to` / `export_cell_values_to`.
     pub vtk_export_request: bool,
     pub cell_csv_export_request: bool,
@@ -2758,7 +2758,7 @@ impl PostProcessing {
                 self.picked_point = None;
                 self.pick_message = Some(
                     "That click missed the cut plane. Click inside the outlined plane, or use \
-                     Pick at Plane Centre."
+                     Pick plane centre."
                         .to_string(),
                 );
             }
@@ -2766,7 +2766,7 @@ impl PostProcessing {
         self.refresh_view();
     }
 
-    /// Keyboard & focus: picks the cut plane's centre (the "Pick at Plane Centre" button, and
+    /// Keyboard & focus: picks the cut plane's centre (the "Pick plane centre" button, and
     /// Enter/Space on the focused viewport).
     pub fn pick_plane_centre(&mut self) {
         let (Some(plane), Some(bounds)) = (self.cut_plane, self.mesh_bounds()) else {

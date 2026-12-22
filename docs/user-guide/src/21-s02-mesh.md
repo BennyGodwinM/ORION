@@ -111,7 +111,7 @@ Scroll down to read the Mesh Check table (@fig:s02-checks).
 ### Check only, interrupted runs, and importing a mesh
 
 - **Check mesh only** runs the mesh checks on the existing mesh without meshing again.
-- If ORION is closed while meshing runs, the next time the screen opens it shows `Meshing was interrupted` with the stage it had reached. **Re-run with the same dictionaries** runs meshing again with the dictionaries the cut-off run used; **Dismiss** hides the notice and changes no file.
+- If ORION is closed while meshing runs, the next time the screen opens it shows `Meshing was interrupted` with the stage it had reached. **Re-run same dictionaries** runs meshing again with the dictionaries the cut-off run used; **Dismiss** hides the notice and changes no file.
 - **Import mesh…** opens a file dialog titled `Import a Gmsh or Fluent mesh` (filter `.msh`). The file's first bytes tell Gmsh and Fluent apart. ORION converts it with `gmshToFoam` or `fluentMeshToFoam` and then runs `checkMesh -allGeometry` alone (no `blockMesh` or `snappyHexMesh`). The result goes through the same Mesh Check table and quality gate as any mesh.
 
 ### Cancelling
@@ -356,7 +356,7 @@ The empty list shows `No refinement zones. Click Add Zone to refine a box, spher
 
 **Rotor zone (MRF).** **Add a rotating zone** adds a single rotating cell zone for a multiple-reference-frame solution. Fields: **Rotor zone name**, **Origin x/y/z**, **Axis x/y/z**, **Zone radius**, **Zone extent along the axis**, **Rotation rate** (in `rpm` or `rad/s`) and **Non-rotating patches (comma-separated)**. A bad value shows its problem beside the field.
 
-**Rotating zones (AMI).** **Add a rotating zone (AMI)** adds a zone for a transient sliding-mesh solution (up to 8 zones). Each has the same fields without the non-rotating patches, plus **Interface refinement level** (default 2, at most 6).
+**Rotating zones (AMI).** **Add AMI zone** adds a zone for a transient sliding-mesh solution (up to 8 zones). Each has the same fields without the non-rotating patches, plus **Interface refinement level** (default 2, at most 6).
 
 **Adaptive refinement.** **Refine the mesh while the solver runs** refines the mesh during the run where the solution needs it. Fields: **Refinement field** (default `p`), **Lower refine level**, **Upper refine level**, **Refine interval (steps)**, **Maximum cell count** (default 200,000), **Buffer layers**, **Most refinement levels**, and **Unrefine where the field is smooth** with **Unrefine below**. OpenFOAM can split every cell in one step, so ORION writes `maxCells` as one eighth of the maximum cell count; the mesh then never has more cells than the maximum. It is not used together with rotating AMI zones.
 
@@ -377,7 +377,7 @@ The section **Boundary layers (every wall patch)** applies to every wall patch a
 
 The note under the fields says `Default: 3 layers, expansion 1.2, final layer 0.3, minimum 0.1 (OpenFOAM motorBike tutorial values).` The fields are drag values and limit their range as you type.
 
-The layer settings are relative to the cell size unless you size the first layer from the y-plus calculator below. Then a line shows the absolute first-layer thickness, and **Size layers relative to the cell** goes back to the relative settings.
+The layer settings are relative to the cell size unless you size the first layer from the y-plus calculator below. Then a line shows the absolute first-layer thickness, and **Relative layer size** goes back to the relative settings.
 
 ## y-plus calculator
 
@@ -393,7 +393,7 @@ The **y-plus calculator** estimates the first-layer thickness for a target y-plu
 
 : y-plus calculator. {#tbl:21-16-y-plus-calculator}
 
-Click **Calculate**. The result is `First-layer thickness: X m`. The statement under the button gives the method: `Uses the flat-plate skin-friction estimate Cf = 0.026 Re^(-1/7).` The target is the y-plus at the outer face of the first layer; OpenFOAM's `yPlus` is read at the cell centre and shows half of it. For example, 50 m/s, 1 m, density 1.225, viscosity 1.5e-5 and a target of 1 give 7.693e-6 m. **Use as first layer thickness** copies the result into the boundary-layer settings and turns **Add boundary layers** on. An invalid field shows an error next to it, naming the field and unit, and takes focus.
+Click **Calculate**. The result is `First-layer thickness: X m`. The statement under the button gives the method: `Uses the flat-plate skin-friction estimate Cf = 0.026 Re^(-1/7).` The target is the y-plus at the outer face of the first layer; OpenFOAM's `yPlus` is read at the cell centre and shows half of it. For example, 50 m/s, 1 m, density 1.225, viscosity 1.5e-5 and a target of 1 give 7.693e-6 m. **Set first layer** copies the result into the boundary-layer settings and turns **Add boundary layers** on. An invalid field shows an error next to it, naming the field and unit, and takes focus.
 
 This is a flat-plate estimate. On bodies with strong pressure gradients or separated flow the real y-plus differs. Check y-plus after the run, using the derived field **y+** on the Post-Processing screen.
 
@@ -433,4 +433,4 @@ A mesh run records the resolution it used (base cell size, levels, near-surface 
 - Raising levels to 8 or 9 on a large body. The mesh needs tens of millions of cells; the limit on shells is 50,000,000 cells.
 - Forgetting that re-meshing locks Case Setup. After re-meshing you must click **Solve** again.
 - Leaving the default material point inside or on the body.
-- Forgetting that **Use as first layer thickness** is a choice: until you click it, the calculator changes nothing.
+- Forgetting that **Set first layer** is a choice: until you click it, the calculator changes nothing.
