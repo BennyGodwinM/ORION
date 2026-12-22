@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>23 Studies and Optimization - ORION User Guide</title>
-<meta name="description" content="Parametric studies in ORION: parameters, the study matrix, running cases through the queue, results, stability derivatives, comparison studies and branching. What exists today and what does not.">
+<meta name="description" content="Parametric studies in ORION: parameters, the study matrix, running cases through the queue, results, stability derivatives, designs of experiments, surrogates, optimization searches, comparison studies and branching. What exists today and what does not.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
 <meta name="generator" content="ORION guide build">
 <meta property="og:title" content="23 Studies and Optimization - ORION User Guide">
-<meta property="og:description" content="Parametric studies in ORION: parameters, the study matrix, running cases through the queue, results, stability derivatives, comparison studies and branching. What exists today and what does not.">
+<meta property="og:description" content="Parametric studies in ORION: parameters, the study matrix, running cases through the queue, results, stability derivatives, designs of experiments, surrogates, optimization searches, comparison studies and branching. What exists today and what does not.">
 <meta property="og:type" content="article">
 <link rel="canonical" href="https://bennygodwinm.github.io/ORION/studies-and-optimization.html"><link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
 <script>
@@ -206,17 +206,17 @@
   <header class="article-head">
     <p class="eyebrow"><span>Part III</span><span class="sep" aria-hidden="true">/</span><span>Chapter 23</span><span class="status-tag" data-status="DRAFT">DRAFT</span></p>
     <h1 id="studies-and-optimization">Studies and Optimization</h1>
-<p class="lede">Parametric studies in ORION: parameters, the study matrix, running cases through the queue, results, stability derivatives, comparison studies and branching. What exists today and what does not.</p>  </header>
+<p class="lede">Parametric studies in ORION: parameters, the study matrix, running cases through the queue, results, stability derivatives, designs of experiments, surrogates, optimization searches, comparison studies and branching. What exists today and what does not.</p>  </header>
 
   <details class="toc-inline">
     <summary>On this page</summary>
-    <ul><li class="toc-l3"><a href="#studies-and-optimization-where-things-are">Where things are</a></li><li class="toc-l3"><a href="#studies-and-optimization-parameters">Parameters</a></li><li class="toc-l3"><a href="#studies-and-optimization-the-study-matrix">The study matrix</a></li><li class="toc-l3"><a href="#studies-and-optimization-your-first-study-an-alpha-sweep">Your first study: an alpha sweep</a></li><li class="toc-l3"><a href="#studies-and-optimization-reading-the-results">Reading the results</a></li><li class="toc-l3"><a href="#studies-and-optimization-stability-and-control-derivatives">Stability and control derivatives</a></li><li class="toc-l3"><a href="#studies-and-optimization-envelope-load-cases">Envelope load cases</a></li><li class="toc-l3"><a href="#studies-and-optimization-compare-studies-schemes-and-turbulence-models">Compare studies: schemes and turbulence models</a></li><li class="toc-l3"><a href="#studies-and-optimization-branching-a-case">Branching a case</a></li><li class="toc-l3"><a href="#studies-and-optimization-refining-the-mesh-between-runs">Refining the mesh between runs</a></li><li class="toc-l3"><a href="#studies-and-optimization-mesh-convergence-gci-study">Mesh convergence (GCI) study</a></li><li class="toc-l3"><a href="#sec:studies-cli">Command-line equivalents</a></li><li class="toc-l3"><a href="#sec:studies-not-yet">Not yet</a></li></ul>
+    <ul><li class="toc-l3"><a href="#studies-and-optimization-where-things-are">Where things are</a></li><li class="toc-l3"><a href="#studies-and-optimization-parameters">Parameters</a></li><li class="toc-l3"><a href="#studies-and-optimization-the-study-matrix">The study matrix</a></li><li class="toc-l3"><a href="#studies-and-optimization-your-first-study-an-alpha-sweep">Your first study: an alpha sweep</a></li><li class="toc-l3"><a href="#studies-and-optimization-reading-the-results">Reading the results</a></li><li class="toc-l3"><a href="#studies-and-optimization-stability-and-control-derivatives">Stability and control derivatives</a></li><li class="toc-l3"><a href="#studies-and-optimization-envelope-load-cases">Envelope load cases</a></li><li class="toc-l3"><a href="#studies-and-optimization-compare-studies-schemes-and-turbulence-models">Compare studies: schemes and turbulence models</a></li><li class="toc-l3"><a href="#studies-and-optimization-branching-a-case">Branching a case</a></li><li class="toc-l3"><a href="#studies-and-optimization-refining-the-mesh-between-runs">Refining the mesh between runs</a></li><li class="toc-l3"><a href="#studies-and-optimization-mesh-convergence-gci-study">Mesh convergence (GCI) study</a></li><li class="toc-l3"><a href="#studies-and-optimization-design-of-experiments-uncertainty-surrogates-and-search">Design of experiments, uncertainty, surrogates and search</a></li><li class="toc-l3"><a href="#sec:studies-cli">Command-line equivalents</a></li><li class="toc-l3"><a href="#sec:studies-not-yet">Not yet</a></li></ul>
   </details>
 
   <div class="prose">
 
 <p>One run answers one question. A design question (“how does lift change from -2° to 12° angle of attack?”, “which turbulence model should I trust here?”) needs many runs that differ in one thing and are otherwise identical. ORION calls that a <strong>study</strong>. This chapter covers every study tool that exists in the application today, in the order you use them.</p>
-<p>::: important {title=“Studies, not an optimizer”} ORION has <strong>no optimization loop</strong>: nothing searches the parameter space for you, adjusts a design toward a target, or fits a surrogate model. You choose the cases, ORION runs them and tabulates the answers, and you decide what to change next. The tools below (the study matrix, the results table, derivatives and comparison studies) are the building blocks for that manual loop. See Not yet (<a class="xref xref-sec" href="studies-and-optimization.html#sec:studies-not-yet">Section 23.0.13</a>) at the end. :::</p>
+<p>::: note {title=“A study gives you the cases; a search gives you the best one”} You choose the cases, ORION runs them and tabulates the answers. For a search, the <strong>Study design and optimization</strong> group (see Where things are) runs a program you supply once per evaluation and keeps the best. ORION has no built-in gradient or adjoint optimizer. See Not yet (<a class="xref xref-sec" href="studies-and-optimization.html#sec:studies-not-yet">Section 23.0.14</a>). :::</p>
 <h3 data-number="23.0.1" id="studies-and-optimization-where-things-are"><span class="header-section-number">23.0.1</span> Where things are<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-where-things-are">#</a></h3>
 <p>The study tools live on the <strong>Case Setup</strong> tab, under the four-step wizard, in a panel named <strong>Study</strong>. Its sections are collapsible, and a search box (<code>Search Study options</code>) plus a <strong>Show advanced options</strong> switch sit above them:</p>
 <div class="table-wrap"><table>
@@ -252,9 +252,13 @@
 <td><strong>Validation ranges</strong></td>
 <td>The conditions a validation comparison covers.</td>
 </tr>
+<tr class="odd">
+<td><strong>Study design and optimization</strong></td>
+<td>A Latin hypercube design, uncertainty and surrogate, an optimization search, branching a case and comparing numerical settings.</td>
+</tr>
 </tbody>
 </table></div>
-<p>Some tools sit elsewhere: the run queue is on <strong>Run &amp; Monitoring</strong>, the study animation is on <strong>Post-Processing</strong>, and the mesh convergence (GCI) study is on <strong>History &amp; Trust</strong>. Two things are command-line only: <code>branch-case</code> and <code>compare-study</code> (see Command-line equivalents (<a class="xref xref-sec" href="studies-and-optimization.html#sec:studies-cli">Section 23.0.12</a>)).</p>
+<p>Some tools sit elsewhere: the run queue is on <strong>Run &amp; Monitoring</strong>, the study animation is on <strong>Post-Processing</strong>, and the mesh convergence (GCI) study is on <strong>History &amp; Trust</strong>. Every tool here also has a command (see Command-line equivalents (<a class="xref xref-sec" href="studies-and-optimization.html#sec:studies-cli">Section 23.0.13</a>)).</p>
 <p>A study starts from a case that <strong>Case Setup has already written</strong>. Without one, <strong>Run study</strong> refuses with “There is no case written from Case Setup yet. Finish Case Setup and write the case, then run the study.”</p>
 <h3 data-number="23.0.2" id="studies-and-optimization-parameters"><span class="header-section-number">23.0.2</span> Parameters<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-parameters">#</a></h3>
 <p>A parameter has a <strong>Name</strong> (such as <code>alpha</code> or <code>flap</code>), a <strong>Type</strong>, a <strong>Value</strong> and, with advanced options on, an optional <strong>Range</strong> (<strong>Lowest</strong> and <strong>Highest</strong>) and <strong>Expression</strong>. Choose a type and its unit follows from it. The types are:</p>
@@ -353,10 +357,10 @@
 <p>For certification-style load cases, <strong>Envelope load cases</strong> fills the matrix with the corner points of a flight envelope. Enter <strong>V_A (m/s)</strong>, <strong>V_C (m/s)</strong>, <strong>V_D (m/s)</strong>, <strong>Positive load factor</strong> and <strong>Negative load factor</strong>, the <strong>Gust points</strong> as <code>name speed delta_n</code> entries separated by semicolons (<code>C 130 0.8; D 160 0.6</code>), and the <strong>Altitudes (m)</strong>. Optionally give <strong>Wing loading (Pa, optional)</strong>, <strong>Lift slope (per deg)</strong> and <strong>Zero-lift angle (deg)</strong> so each case also gets an angle of attack. The study needs a Mach number and an altitude parameter first; the form tells you if either is missing. <strong>Make load cases</strong> replaces the matrix with an explicit list: the manoeuvre corner points A, D, E and F and the gust points at each altitude, each labelled (<code>A at 0 m, n = 2.5</code>) in the matrix, the study case record and the cases CSV.</p>
 <p><strong>Validation ranges</strong> records the conditions a validation comparison covers (<strong>Add range</strong>, or <strong>Use measured data</strong>). The results table then gets a <strong>Validation</strong> column marking each case as within range or extrapolated.</p>
 <h3 data-number="23.0.8" id="studies-and-optimization-compare-studies-schemes-and-turbulence-models"><span class="header-section-number">23.0.8</span> Compare studies: schemes and turbulence models<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-compare-studies-schemes-and-turbulence-models">#</a></h3>
-<p>A comparison study asks “how much does this modelling choice change my answer?”. It is <strong>command line only</strong> today:</p>
+<p>A comparison study asks “how much does this modelling choice change my answer?”. In the window, open <strong>Study design and optimization</strong> and <strong>Compare numerical settings</strong>. Choose what to compare, then press <strong>Make comparison cases</strong>. ORION copies the meshed case once per option from Case Setup and queues the copies. Run the queue on <strong>Run &amp; Monitor</strong>. When the cases finish, press <strong>Read comparison</strong> to see the table and write the plot. The same study from the command line:</p>
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion compare-study CASE --setup case-setup.toml --vary schemes
 orion compare-study CASE --setup case-setup.toml --vary turbulence</code></pre></div>
-<p><code>CASE</code> is a written, meshed case; <code>--setup</code> is the file from <strong>Case Setup &gt; Export setup</strong>. ORION makes one case per option in a new <code>compare-&lt;setting&gt;-&lt;n&gt;.study</code> folder beside the case, keeping the mesh and rewriting each case from the setup with only that setting changed:</p>
+<p><code>CASE</code> is a written, meshed case; <code>--setup</code> is the file from <strong>Case Setup &gt; Export setup</strong> (the window uses the setup on screen). ORION makes one case per option in a new <code>compare-&lt;setting&gt;-&lt;n&gt;.study</code> folder beside the case, keeping the mesh and rewriting each case from the setup with only that setting changed:</p>
 <ul>
 <li><code>--vary schemes</code>: first-order upwind, second-order linearUpwind, limited limitedLinear;</li>
 <li><code>--vary turbulence</code>: kEpsilon, kOmegaSST, SpalartAllmaras (each with its own <code>0/</code> fields).</li>
@@ -364,14 +368,22 @@ orion compare-study CASE --setup case-setup.toml --vary turbulence</code></pre><
 <p>Other options are <code>--length-unit</code> (mm, cm, m, in, ft; default m), <code>--parallel n</code> (cases at once; default 1) and <code>--openfoam DISTRIBUTION:VERSION</code>. The cases are solved, then each case’s final force coefficients are printed to stdout as CSV with <code>max-min</code> and <code>percent-of-mean</code> spread rows. The study folder also holds <code>comparison-table.csv</code> and <code>comparison-plot.pdf</code>, and each case’s <code>study_case.json</code> records its option, so <strong>Study results</strong> reads the folder too. Exit code 0 means the study completed, 1 a failed run, 2 an invalid input (unknown <code>--vary</code>, unreadable setup).</p>
 <p>The spread is the point: a 35 % spread across three schemes tells you the answer is scheme-dependent, whatever the individual numbers say.</p>
 <h3 data-number="23.0.9" id="studies-and-optimization-branching-a-case"><span class="header-section-number">23.0.9</span> Branching a case<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-branching-a-case">#</a></h3>
-<p>To try one change without touching the original, branch it (command line only):</p>
+<p>To try one change without touching the original, branch it. In the window, open <strong>Branch a case</strong>, choose the parameter, type the new value and press <strong>Branch case</strong>; the folder defaults to a name beside the case. From the command line:</p>
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-lang">Text</span></div><pre class="text"><code>orion branch-case CASE --out NEWDIR --set speed=40</code></pre></div>
 <p>The copy keeps the mesh by hard link (falling back to a copy), so a large case branches in seconds, and changes one setting in the copy only. <code>--set</code> takes <code>speed</code> (inlet speed, m/s), <code>alpha</code>, <code>beta</code> (degrees), <code>end_time</code>, <code>delta_t</code>, <code>write_interval</code> or <code>kinematic_viscosity</code>. <code>branch_case.json</code> in the new folder names the parent and the change. <code>NEWDIR</code> must not exist or be empty. If you re-mesh the branch, its mesh is made private first, so the two cases never affect each other.</p>
 <h3 data-number="23.0.10" id="studies-and-optimization-refining-the-mesh-between-runs"><span class="header-section-number">23.0.10</span> Refining the mesh between runs<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-refining-the-mesh-between-runs">#</a></h3>
 <p>After a run, the <strong>Run queue</strong> offers <strong>Refine from result</strong>: it picks the cells where a field’s gradient is largest (you choose the fraction), splits them, copies the case, and maps the solution onto the finer mesh for the next run. Use it to put resolution where the flow needs it. Check the second run’s first residuals: the mapped solution is piecewise constant inside each split cell, so they start higher than the first run’s last ones, and a re-run from it is not the same as a clean start on a fine mesh.</p>
 <h3 data-number="23.0.11" id="studies-and-optimization-mesh-convergence-gci-study"><span class="header-section-number">23.0.11</span> Mesh convergence (GCI) study<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-mesh-convergence-gci-study">#</a></h3>
 <p>A parametric study varies the <em>flow</em>. A convergence study varies the <em>mesh</em> to show that your answer does not depend on it. On <strong>History &amp; Trust</strong>, <strong>New Convergence Study…</strong> opens a form with <strong>Refinement ratio</strong>, <strong>Output quantities</strong> and <strong>GCI tolerance (%)</strong>; <strong>Start study</strong> copies the case into three meshes (“Preparing meshes — copying the case for the three-mesh study…”) and runs them. Each mesh records its mesh version, and a study whose mesh has changed on disk is flagged with the instruction to start a new one. The result feeds the mesh part of the numerical uncertainty above. <a href="numerical-trust.html">Numerical trust</a> explains the method; the command-line <code>orion time-step-study</code> does the same for the time step of a transient case.</p>
-<h3 data-number="23.0.12" id="sec:studies-cli"><span class="header-section-number">23.0.12</span> Command-line equivalents<a aria-label="Link to this section" class="headerlink" href="#sec:studies-cli">#</a></h3>
+<h3 data-number="23.0.12" id="studies-and-optimization-design-of-experiments-uncertainty-surrogates-and-search"><span class="header-section-number">23.0.12</span> Design of experiments, uncertainty, surrogates and search<a aria-label="Link to this section" class="headerlink" href="#studies-and-optimization-design-of-experiments-uncertainty-surrogates-and-search">#</a></h3>
+<p>The <strong>Study design and optimization</strong> group holds the tools that go beyond a fixed list of cases. Each part calls the same code as its command.</p>
+<ul>
+<li><strong>Latin hypercube design.</strong> Type one parameter per line, as <code>alpha=-2:8</code> for a uniform range or <code>speed=normal:40:2</code> for a normal spread, then the number of samples and a seed. <strong>Make design</strong> works out the cases. <strong>Use in study</strong> puts them into the study matrix as a list of cases, and <strong>Export design (CSV)…</strong> saves the table. A parameter the study does not have is named, so you can add it under <strong>Parameters</strong> first.</li>
+<li><strong>Uncertainty and surrogate.</strong> After the cases have run and the results are read, choose a coefficient. <strong>Propagate uncertainty</strong> gives its mean and variance over the cases. <strong>Fit surrogate</strong> interpolates it over the varied parameters and reports the model error, measured by leaving each case out in turn. Type <code>alpha=3</code> under <strong>Predict at</strong> for a prediction. A point outside the cases is called an extrapolation, and the model error does not apply there.</li>
+<li><strong>Optimization.</strong> Give the bounds, one parameter per line, and a program. ORION runs the program once per evaluation with each parameter as a <code>NAME=VALUE</code> argument. The program prints the objective to minimize as its last line. <strong>Run search</strong> shows progress, <strong>Stop search</strong> ends it after the evaluation in progress, and <strong>Export search (CSV)…</strong> saves every evaluation and the best one. An external optimizer program can take over the search through JSON lines on its standard input and output.</li>
+</ul>
+<p>Each evaluation may run a solver, so a long search can take hours. The window stays responsive while it runs.</p>
+<h3 data-number="23.0.13" id="sec:studies-cli"><span class="header-section-number">23.0.13</span> Command-line equivalents<a aria-label="Link to this section" class="headerlink" href="#sec:studies-cli">#</a></h3>
 <div class="table-wrap"><table>
 
 <thead>
@@ -394,18 +406,38 @@ orion compare-study CASE --setup case-setup.toml --vary turbulence</code></pre><
 <td><code>orion branch-case CASE --out DIR --set name=value</code></td>
 </tr>
 <tr class="even">
+<td>Latin hypercube design</td>
+<td><code>orion lhs-design --var alpha=-2:8 --samples 20 --out FILE</code></td>
+</tr>
+<tr class="odd">
+<td>Mean and variance of a sampled study</td>
+<td><code>orion propagate-uncertainty STUDY --coefficient Cd</code></td>
+</tr>
+<tr class="even">
+<td>Surrogate of a coefficient</td>
+<td><code>orion surrogate STUDY --coefficient Cl --at alpha=3</code></td>
+</tr>
+<tr class="odd">
+<td>Search with an evaluator program</td>
+<td><code>orion optimize --var alpha=-2:8 --evaluator PROGRAM --evals 20</code></td>
+</tr>
+<tr class="even">
+<td>New case from a template</td>
+<td><code>orion new-case CASE --template external-aero</code></td>
+</tr>
+<tr class="odd">
 <td>Derivatives from a finished study</td>
 <td><code>orion study-derivatives STUDY --out FILE --sweep alpha</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Merge two results tables</td>
 <td><code>orion merge-studies FIRST.csv SECOND.csv --out FILE</code></td>
 </tr>
 </tbody>
 </table></div>
 <p>There is no <code>orion sweep</code> command; the headless sweep is <code>run-script</code>. A sweep file lists its combinations explicitly (no cartesian product) and may vary <code>end_time</code>, <code>delta_t</code>, <code>write_interval</code>, <code>kinematic_viscosity</code>, <code>alpha_deg</code>, <code>beta_deg</code> and <code>inlet_speed</code>. <a href="example-reproducible-study-headless.html">Example 6</a> documents the file and the exit codes (0 success, 1 operational failure, 2 invalid invocation).</p>
-<h3 data-number="23.0.13" id="sec:studies-not-yet"><span class="header-section-number">23.0.13</span> Not yet<a aria-label="Link to this section" class="headerlink" href="#sec:studies-not-yet">#</a></h3>
-<p>Not built: any optimization loop (gradient-based, adjoint, genetic or surrogate-driven), design-of-experiments beyond the three matrix types, a Study-panel button for <code>compare-study</code> or <code>branch-case</code> (both are command-line only), and derivative uncertainty columns. Planned items are tracked in <a href="limitations-and-roadmap.html">Limitations and roadmap</a>.</p>
+<h3 data-number="23.0.14" id="sec:studies-not-yet"><span class="header-section-number">23.0.14</span> Not yet<a aria-label="Link to this section" class="headerlink" href="#sec:studies-not-yet">#</a></h3>
+<p>Not built: a gradient-based or adjoint optimizer (the search is ORION’s simplex or an external program you supply), a multi-objective search, and derivative uncertainty columns. A search needs an evaluator program: ORION does not yet wrap a study as one. Planned items are tracked in <a href="limitations-and-roadmap.html">Limitations and roadmap</a>.</p>
 
   </div>
 
@@ -419,7 +451,7 @@ orion compare-study CASE --setup case-setup.toml --vary turbulence</code></pre><
 <aside class="rail" aria-label="On this page">
   <nav class="toc" aria-label="On this page">
     <h2 class="toc-title">On this page</h2>
-    <ul><li class="toc-l3"><a href="#studies-and-optimization-where-things-are">Where things are</a></li><li class="toc-l3"><a href="#studies-and-optimization-parameters">Parameters</a></li><li class="toc-l3"><a href="#studies-and-optimization-the-study-matrix">The study matrix</a></li><li class="toc-l3"><a href="#studies-and-optimization-your-first-study-an-alpha-sweep">Your first study: an alpha sweep</a></li><li class="toc-l3"><a href="#studies-and-optimization-reading-the-results">Reading the results</a></li><li class="toc-l3"><a href="#studies-and-optimization-stability-and-control-derivatives">Stability and control derivatives</a></li><li class="toc-l3"><a href="#studies-and-optimization-envelope-load-cases">Envelope load cases</a></li><li class="toc-l3"><a href="#studies-and-optimization-compare-studies-schemes-and-turbulence-models">Compare studies: schemes and turbulence models</a></li><li class="toc-l3"><a href="#studies-and-optimization-branching-a-case">Branching a case</a></li><li class="toc-l3"><a href="#studies-and-optimization-refining-the-mesh-between-runs">Refining the mesh between runs</a></li><li class="toc-l3"><a href="#studies-and-optimization-mesh-convergence-gci-study">Mesh convergence (GCI) study</a></li><li class="toc-l3"><a href="#sec:studies-cli">Command-line equivalents</a></li><li class="toc-l3"><a href="#sec:studies-not-yet">Not yet</a></li></ul>
+    <ul><li class="toc-l3"><a href="#studies-and-optimization-where-things-are">Where things are</a></li><li class="toc-l3"><a href="#studies-and-optimization-parameters">Parameters</a></li><li class="toc-l3"><a href="#studies-and-optimization-the-study-matrix">The study matrix</a></li><li class="toc-l3"><a href="#studies-and-optimization-your-first-study-an-alpha-sweep">Your first study: an alpha sweep</a></li><li class="toc-l3"><a href="#studies-and-optimization-reading-the-results">Reading the results</a></li><li class="toc-l3"><a href="#studies-and-optimization-stability-and-control-derivatives">Stability and control derivatives</a></li><li class="toc-l3"><a href="#studies-and-optimization-envelope-load-cases">Envelope load cases</a></li><li class="toc-l3"><a href="#studies-and-optimization-compare-studies-schemes-and-turbulence-models">Compare studies: schemes and turbulence models</a></li><li class="toc-l3"><a href="#studies-and-optimization-branching-a-case">Branching a case</a></li><li class="toc-l3"><a href="#studies-and-optimization-refining-the-mesh-between-runs">Refining the mesh between runs</a></li><li class="toc-l3"><a href="#studies-and-optimization-mesh-convergence-gci-study">Mesh convergence (GCI) study</a></li><li class="toc-l3"><a href="#studies-and-optimization-design-of-experiments-uncertainty-surrogates-and-search">Design of experiments, uncertainty, surrogates and search</a></li><li class="toc-l3"><a href="#sec:studies-cli">Command-line equivalents</a></li><li class="toc-l3"><a href="#sec:studies-not-yet">Not yet</a></li></ul>
   </nav>
 </aside>
 </div>
@@ -434,7 +466,7 @@ orion compare-study CASE --setup case-setup.toml --vary turbulence</code></pre><
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>52bb0894c</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>1397a993f</code></p>
   </div>
 </footer>
 
