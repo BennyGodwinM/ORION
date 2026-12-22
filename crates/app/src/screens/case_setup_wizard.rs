@@ -1935,12 +1935,16 @@ impl CaseSetupWizard {
         ui.separator();
         ui.strong("Solver controls");
         let transient = self.wizard.family().is_transient();
+        let adjusts = self.wizard.family().adjusts_time_step();
         let control_fields: &[(FieldId, &str)] = if transient {
             &TRANSIENT_CONTROL_FIELDS
         } else {
             &SOLVER_CONTROL_FIELDS
         };
-        for &(id, label) in control_fields {
+        for &(id, label) in control_fields
+            .iter()
+            .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
+        {
             let location = ErrorLocation::Field(id);
             let focus = self.take_focus(&errors, &location);
             let error = self
@@ -1956,7 +1960,9 @@ impl CaseSetupWizard {
                 field_help(id),
             );
         }
-        if transient {
+        if transient && !adjusts {
+            ui.label("Every step is the time step above (this solver cannot adapt its step).");
+        } else if transient {
             self.commit_requested |= ui
                 .checkbox(
                     &mut self.wizard.controls.adjust_time_step,
@@ -2245,7 +2251,11 @@ impl CaseSetupWizard {
         } else {
             &SOLVER_CONTROL_FIELDS
         };
-        for &(id, label) in control_fields {
+        let adjusts = self.wizard.family().adjusts_time_step();
+        for &(id, label) in control_fields
+            .iter()
+            .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
+        {
             let text = self.text_of(id).trim();
             ui.label(format!(
                 "{label}: {}",
