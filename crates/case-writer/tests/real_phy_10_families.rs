@@ -120,6 +120,15 @@ fn real_phy_10_every_family_runs_unedited() {
         let case = out.join(family.v2406_application());
         let _ = std::fs::remove_dir_all(&case);
         copy_dir(&base, &case);
+        // The tutorial's `streamlines` function object samples `k`, which a laminar case has
+        // not; ORION's own controlDict (from the meshing step) carries no such object.
+        let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+        let control: String = control
+            .lines()
+            .filter(|l| !l.contains("#includeFunc streamlines"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        std::fs::write(case.join("system/controlDict"), control).unwrap();
         let state = state_for(&base, family);
         write_case(&case, &state, Some(LengthUnit::Metre)).unwrap_or_else(|e| panic!("{e:?}"));
         let log = run(&bashrc, &case, family.v2406_application());

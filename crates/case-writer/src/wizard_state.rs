@@ -21,15 +21,19 @@ pub enum SolverFamily {
     SteadyCompressibleRans,
     /// `rhoPimpleFoam` / OpenFOAM 11 `fluid`, marched in time, perfect gas.
     TransientCompressibleRans,
+    /// `icoFoam` (OpenFOAM 11 `incompressibleFluid` with laminar momentum transport): laminar
+    /// transient incompressible flow with the PISO loop, no turbulence model.
+    TransientIncompressibleLaminar,
 }
 
 impl SolverFamily {
     /// Every family, in the order the selector lists them.
-    pub const ALL: [SolverFamily; 4] = [
+    pub const ALL: [SolverFamily; 5] = [
         SolverFamily::SteadyIncompressibleRans,
         SolverFamily::TransientIncompressibleRans,
         SolverFamily::SteadyCompressibleRans,
         SolverFamily::TransientCompressibleRans,
+        SolverFamily::TransientIncompressibleLaminar,
     ];
 
     /// UIX-03: whether this family is the one the physics wizard's answers call for, so the
@@ -53,7 +57,16 @@ impl SolverFamily {
             SolverFamily::TransientCompressibleRans => {
                 "Transient compressible RANS (rhoPimpleFoam)"
             }
+            SolverFamily::TransientIncompressibleLaminar => {
+                "Transient incompressible laminar (icoFoam)"
+            }
         }
+    }
+
+    /// No turbulence model: the momentum equation is solved as is, so the turbulence inputs
+    /// (intensity, length scale, model, wall treatment) and the turbulence fields do not exist.
+    pub fn is_laminar(self) -> bool {
+        matches!(self, SolverFamily::TransientIncompressibleLaminar)
     }
 
     /// Marched in time: `Euler` time derivative, a time step and a Courant limit, no
@@ -61,7 +74,9 @@ impl SolverFamily {
     pub fn is_transient(self) -> bool {
         matches!(
             self,
-            SolverFamily::TransientIncompressibleRans | SolverFamily::TransientCompressibleRans
+            SolverFamily::TransientIncompressibleRans
+                | SolverFamily::TransientCompressibleRans
+                | SolverFamily::TransientIncompressibleLaminar
         )
     }
 
@@ -91,6 +106,7 @@ impl SolverFamily {
             SolverFamily::TransientIncompressibleRans => "pimpleFoam",
             SolverFamily::SteadyCompressibleRans => "rhoSimpleFoam",
             SolverFamily::TransientCompressibleRans => "rhoPimpleFoam",
+            SolverFamily::TransientIncompressibleLaminar => "icoFoam",
         }
     }
 
@@ -106,6 +122,11 @@ impl SolverFamily {
     /// PHY-01: the family a physics-wizard answer maps to, when Case Setup writes it.
     pub fn for_physics(choice: crate::physics::PhysicsChoice) -> Option<SolverFamily> {
         use crate::physics::{PhysicsType as P, TimeTreatment as T, TurbulenceApproach as Tu};
+        if (choice.physics, choice.time, choice.turbulence)
+            == (P::Incompressible, T::Transient, Tu::Laminar)
+        {
+            return Some(SolverFamily::TransientIncompressibleLaminar);
+        }
         if choice.turbulence != Tu::Rans {
             return None;
         }
@@ -1757,9 +1778,19 @@ impl WizardState {
         }
     }
 
+    /// The turbulence fields the case solves for: the chosen model's, none for a laminar family.
+    pub fn transported_turbulence_fields(&self) -> &'static [&'static str] {
+        if self.family().is_laminar() {
+            &[]
+        } else {
+            self.schemes.turbulence_model.transported_fields()
+        }
+    }
+
     /// PHY-05: standard k-epsilon is a high-Reynolds model, so it cannot resolve the wall.
     pub fn wall_treatment_error(&self) -> Option<FieldError> {
-        (self.wall_treatment == WallTreatment::ResolveWall
+        (!self.family().is_laminar()
+            && self.wall_treatment == WallTreatment::ResolveWall
             && self.schemes.turbulence_model == TurbulenceModel::KEpsilon)
             .then(|| FieldError {
                 location: ErrorLocation::WallTreatment,
@@ -1792,14 +1823,14 @@ impl WizardState {
         let residual_fields = choices.residuals.then(|| {
             ["p", "U"]
                 .iter()
-                .chain(self.schemes.turbulence_model.transported_fields())
+                .chain(self.transported_turbulence_fields())
                 .map(|f| f.to_string())
                 .collect()
         });
         let min_max_fields = choices.field_min_max.then(|| {
             ["p", "U"]
                 .iter()
-                .chain(self.schemes.turbulence_model.transported_fields())
+                .chain(self.transported_turbulence_fields())
                 .map(|f| f.to_string())
                 .collect()
         });
@@ -2206,23 +2237,34 @@ impl WizardState {
             None,
         )
         .map(si(Quantity::Velocity));
-        let intensity = parse_positive(
-            &self.turbulence_intensity_text,
-            FieldId::TurbulenceIntensity,
-            "Turbulence intensity",
-            "%",
-            "5",
-            Some(100.0),
-        );
-        let length = parse_positive(
-            &self.turbulence_length_scale_text,
-            FieldId::TurbulenceLengthScale,
-            "Turbulence length scale",
-            sys.unit(Quantity::Length),
-            &example_in(sys, Quantity::Length, 0.01),
-            None,
-        )
-        .map(si(Quantity::Length));
+        // A laminar family has no turbulence inputs: they are not asked for, and the values
+        // carried here (never written) only keep the type whole.
+        let laminar = self.family().is_laminar();
+        let intensity = if laminar {
+            Ok(0.0)
+        } else {
+            parse_positive(
+                &self.turbulence_intensity_text,
+                FieldId::TurbulenceIntensity,
+                "Turbulence intensity",
+                "%",
+                "5",
+                Some(100.0),
+            )
+        };
+        let length = if laminar {
+            Ok(0.0)
+        } else {
+            parse_positive(
+                &self.turbulence_length_scale_text,
+                FieldId::TurbulenceLengthScale,
+                "Turbulence length scale",
+                sys.unit(Quantity::Length),
+                &example_in(sys, Quantity::Length, 0.01),
+                None,
+            )
+            .map(si(Quantity::Length))
+        };
         let nu = parse_positive(
             &self.kinematic_viscosity_text,
             FieldId::KinematicViscosity,
