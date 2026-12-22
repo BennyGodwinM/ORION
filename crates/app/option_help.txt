@@ -564,6 +564,12 @@ does: The surface is rotated around this line by the parameter's angle.
 normal: The hinge line of the real surface, given by two points.
 risk: A wrong hinge line moves the surface away from the wing and opens a gap or overlap.
 
+[study.param_rotor] Rotor blades and axis
+what: How many blades a blade pitch turns, and the rotor axis they sit around.
+does: One pitch angle turns every blade the same way about its own pitch axis.
+normal: The real blade count and the rotor's axis, with the blades named like blade1, blade2.
+risk: A wrong blade count or axis tilts the blades about the wrong lines, or finds no patch.
+
 [study.param_expression] Parameter expression
 what: A formula that works out a value from the study parameters.
 does: Sets a case value from others, for example a speed from a Mach number.

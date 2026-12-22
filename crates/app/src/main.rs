@@ -522,6 +522,56 @@ fn main() {
             }
             std::process::exit(cli::wedge_shock(&case, &spec, report));
         }
+        Some(Command::MultiRotor {
+            case,
+            report,
+            rpm,
+            radius,
+            blades,
+            pitch,
+            inflow,
+            revolutions,
+        }) => {
+            logging::init();
+            let mut spec = meshing::multi_rotor::MultiRotorSpec::default();
+            if let Some(rates) = rpm {
+                // One rotor per rate, named A, B, ... side by side, 3 radii apart, centred.
+                let n = rates.len().max(1);
+                let template = spec.rotors[0].clone();
+                spec.rotors = rates
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &rpm)| meshing::multi_rotor::RotorSpec {
+                        name: ((b'A' + (i % 26) as u8) as char).to_string(),
+                        centre_m: [
+                            0.0,
+                            (i as f64 - (n as f64 - 1.0) / 2.0) * 3.0 * radius.unwrap_or(0.2),
+                            0.0,
+                        ],
+                        rpm,
+                        ..template.clone()
+                    })
+                    .collect();
+            }
+            for r in &mut spec.rotors {
+                if let Some(v) = radius {
+                    r.radius_m = v;
+                }
+                if let Some(v) = blades {
+                    r.blades = v;
+                }
+                if let Some(v) = pitch {
+                    r.pitch_deg = v;
+                }
+            }
+            if let Some(v) = inflow {
+                spec.inflow_m_s = v;
+            }
+            if let Some(v) = revolutions {
+                spec.revolutions = v;
+            }
+            std::process::exit(cli::multi_rotor(&case, &spec, report));
+        }
         Some(Command::BluntBody {
             case,
             report,

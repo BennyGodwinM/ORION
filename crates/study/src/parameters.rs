@@ -21,6 +21,8 @@ pub enum ParameterKind {
     Elevator,
     Rudder,
     Gear,
+    /// ADV-22: the collective pitch of a rotor's blades.
+    BladePitch,
 }
 
 /// The three groups PHY-24 names.
@@ -42,7 +44,7 @@ impl ParameterGroup {
 }
 
 impl ParameterKind {
-    pub const ALL: [ParameterKind; 11] = [
+    pub const ALL: [ParameterKind; 12] = [
         ParameterKind::Velocity,
         ParameterKind::Mach,
         ParameterKind::Altitude,
@@ -54,6 +56,7 @@ impl ParameterKind {
         ParameterKind::Elevator,
         ParameterKind::Rudder,
         ParameterKind::Gear,
+        ParameterKind::BladePitch,
     ];
 
     pub fn label(self) -> &'static str {
@@ -69,6 +72,7 @@ impl ParameterKind {
             ParameterKind::Elevator => "Elevator deflection",
             ParameterKind::Rudder => "Rudder deflection",
             ParameterKind::Gear => "Gear deflection",
+            ParameterKind::BladePitch => "Blade pitch (collective)",
         }
     }
 
@@ -172,6 +176,37 @@ pub struct Hinge {
     pub patch: String,
     pub point_m: [f64; 3],
     pub axis: [f64; 3],
+    /// ADV-22: for a blade pitch, how many blades the rotor has. The blades are the patches
+    /// `<patch>1` to `<patch>N`; the first blade's pitch axis is `point_m` and `axis`, and
+    /// blade k's is that axis turned by k x 360 / N degrees about the rotor axis. 0 or 1 is
+    /// one surface named `patch`, as for every other deflection.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub blades: u32,
+    /// ADV-22: a point on the rotor axis, in metres.
+    #[serde(default, skip_serializing_if = "is_zero_vec")]
+    pub rotor_point_m: [f64; 3],
+    /// ADV-22: the rotor axis direction.
+    #[serde(
+        default = "default_rotor_axis",
+        skip_serializing_if = "is_default_rotor_axis"
+    )]
+    pub rotor_axis: [f64; 3],
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+fn is_zero_vec(v: &[f64; 3]) -> bool {
+    *v == [0.0; 3]
+}
+
+fn default_rotor_axis() -> [f64; 3] {
+    [0.0, 0.0, 1.0]
+}
+
+fn is_default_rotor_axis(v: &[f64; 3]) -> bool {
+    *v == default_rotor_axis()
 }
 
 impl Hinge {
@@ -181,6 +216,9 @@ impl Hinge {
             patch: patch.to_string(),
             point_m: [0.0; 3],
             axis: [0.0, 1.0, 0.0],
+            blades: 0,
+            rotor_point_m: [0.0; 3],
+            rotor_axis: default_rotor_axis(),
         }
     }
 }

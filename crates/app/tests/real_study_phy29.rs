@@ -185,6 +185,7 @@ fn real_phy_29_five_flap_angles_mesh_again_with_the_same_settings() {
         patch: "flap".into(),
         point_m: [0.7, 0.0, 0.1],
         axis: [0.0, 1.0, 0.0],
+        ..Hinge::new("")
     });
     let angles = [0.0, 5.0, 10.0, 15.0, 20.0];
     let matrix = StudyMatrix::FullFactorial {

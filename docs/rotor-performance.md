@@ -38,6 +38,5 @@ case with an axial stream was run.
 ## Not done (rows ADV-18 to ADV-24)
 
 ADV-18.1/18.2 propeller against published data; ADV-19 actuator disk; ADV-20 wind turbine wake;
-ADV-21 two rotors, each with its own thrust (the performance function takes any patch list, so
-each rotor's blade patches give its own numbers; no two-rotor case yet); ADV-22 blade pitch
-parameter; ADV-24 fan curve. A GUI for the sweep and the plot.
+ADV-24 fan curve. A GUI for the sweep and the plot. Two rotors and blade pitch (ADV-21, ADV-22) are
+in [multi-rotor.md](multi-rotor.md).

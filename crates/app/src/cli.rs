@@ -909,6 +909,43 @@ pub enum Command {
         #[arg(long)]
         outward_cells: Option<u32>,
     },
+    /// ADV-21: write a case with several rotors at their own speeds.
+    ///
+    /// Writes a box of air with flat pitched blades on each rotor, a rotating zone per rotor in
+    /// `MRFProperties` and a forces output per blade into CASE. Run `blockMesh`, `snappyHexMesh
+    /// -overwrite`, `topoSet` and `pimpleFoam` there (one revolution of the slowest rotor), then
+    /// the same command with `--report` prints each rotor's own thrust, torque and power. Exit 0
+    /// on success, 1 when an input is invalid or the run is missing (stderr names the fix).
+    MultiRotor {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print each rotor's thrust instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// One rotation rate per rotor, rpm (negative turns the other way). Default 1200,-1800.
+        #[arg(
+            long,
+            value_name = "A,B",
+            value_delimiter = ',',
+            allow_negative_numbers = true
+        )]
+        rpm: Option<Vec<f64>>,
+        /// The blade tip radius, m (default 0.2).
+        #[arg(long)]
+        radius: Option<f64>,
+        /// Blades per rotor (default 2).
+        #[arg(long)]
+        blades: Option<u32>,
+        /// The blade pitch, degrees (default 10).
+        #[arg(long, allow_negative_numbers = true)]
+        pitch: Option<f64>,
+        /// The air speed at the inlet along +x, m/s (default 0: static thrust).
+        #[arg(long)]
+        inflow: Option<f64>,
+        /// How long to run, in revolutions of the slowest rotor (default 1).
+        #[arg(long)]
+        revolutions: Option<f64>,
+    },
     /// ADV-18: print a rotor's performance.
     ///
     /// Gives thrust, torque, power, thrust coefficient, power coefficient and figure of merit from
@@ -2992,6 +3029,58 @@ pub fn rotor_performance(
         }
         Err(e) => {
             eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-21: `orion multi-rotor` — see `Command::MultiRotor`.
+pub fn multi_rotor(
+    case: &std::path::Path,
+    spec: &meshing::multi_rotor::MultiRotorSpec,
+    report: bool,
+) -> i32 {
+    use meshing::multi_rotor::{case_report, write_multi_rotor};
+    if report {
+        return match case_report(case, spec) {
+            Ok(rows) => {
+                for r in &rows {
+                    let p = &r.performance;
+                    println!(
+                        "multi-rotor: rotor {} at {:.0} rpm, {:.2} revolutions: thrust {:.4} N, torque {:.5} N m, power {:.3} W, CT {:.4e}, CP {:.4e}",
+                        r.name,
+                        r.rpm,
+                        r.revolutions,
+                        p.thrust_n,
+                        p.torque_nm,
+                        p.power_w,
+                        p.thrust_coefficient,
+                        p.power_coefficient
+                    );
+                }
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_multi_rotor(case, spec) {
+        Ok(()) => {
+            println!(
+                "multi-rotor: {} rotors, run time {:.4} s ({} revolutions of the slowest, {:.0} rpm)",
+                spec.rotors.len(),
+                spec.end_time_s(),
+                spec.revolutions,
+                spec.slowest_rpm()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -5956,6 +6045,25 @@ mod tests {
             EXIT_OPERATIONAL_FAILURE
         );
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// ADV-21: `orion multi-rotor` writes a two-rotor case, refuses a rotor with no rate, and
+    /// reports a missing run as 1.
+    #[test]
+    fn test_adv_21_multi_rotor_command() {
+        use meshing::multi_rotor::MultiRotorSpec;
+        let dir = std::env::temp_dir().join(format!("orion-multi-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = MultiRotorSpec::default();
+        assert_eq!(multi_rotor(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("constant/MRFProperties").exists());
+        assert_eq!(multi_rotor(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let mut bad = MultiRotorSpec::default();
+        bad.rotors[0].rpm = 0.0;
+        let other = dir.join("bad");
+        assert_eq!(multi_rotor(&other, &bad, false), EXIT_OPERATIONAL_FAILURE);
+        assert!(!other.exists());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// ADV-01: `orion blunt-body` writes the case in both gases, and reports a missing run and an

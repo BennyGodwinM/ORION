@@ -72,6 +72,7 @@ study.param_kind,Study,Parameters,Parameter type,basic
 study.param_value,Study,Parameters,Parameter value,basic
 study.param_range,Study,Parameters,Lowest and highest value,basic
 study.param_hinge,Study,Parameters,Control surface hinge,basic
+study.param_rotor,Study,Parameters,Rotor blades and axis,basic
 study.param_expression,Study,Parameters,Parameter expression,advanced
 study.matrix_kind,Study,Study matrix,Matrix type,basic
 study.matrix_factor,Study,Study matrix,Add factor,basic
