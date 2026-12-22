@@ -6043,10 +6043,11 @@ mod tests {
             screen.flagged_cell_centres(),
             vec![fixtures::cell_centres()[7]]
         );
-        assert!(screen.field_names().contains(&"T".to_string()));
+        assert!(screen.field_names().iter().any(|i: &String| i == "T"));
         assert!(screen
             .report_preview_lines()
-            .contains(&"Non-physical value check: 1 problem found.".to_string()));
+            .iter()
+            .any(|i: &String| i == "Non-physical value check: 1 problem found."));
         let text = screen.report_text();
         assert!(
             text.contains("Negative temperature in T: 1 cell, lowest -12.5."),

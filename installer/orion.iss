@@ -59,6 +59,9 @@ OutputBaseFilename=orion-{#AppVersion}-setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; UIX-29: ORION's own wizard pictures, so the installer shows no Inno Setup artwork.
+WizardImageFile=..\assets\brand\installer\orion-wizard-164.bmp,..\assets\brand\installer\orion-wizard-328.bmp
+WizardSmallImageFile=..\assets\brand\installer\orion-wizard-small-55.bmp,..\assets\brand\installer\orion-wizard-small-110.bmp
 CloseApplications=yes
 
 [Languages]
@@ -73,6 +76,12 @@ Source: "{#SourceExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceStepExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "openfoam-notice.txt"; DestDir: "{app}"; DestName: "OPENFOAM-NOTICE.txt"; Flags: ignoreversion
 Source: "..\crates\app\src\third_party_licences.txt"; DestDir: "{app}"; DestName: "THIRD-PARTY-LICENCES.txt"; Flags: ignoreversion
+; UIX-29: the fonts and pictures the build carries, and the font licences.
+Source: "..\crates\app\src\bundled_assets.txt"; DestDir: "{app}"; DestName: "THIRD-PARTY-ASSETS.txt"; Flags: ignoreversion
+Source: "licences\font-ubuntu-UFL.txt"; DestDir: "{app}"; DestName: "LICENCE-font-ubuntu-UFL.txt"; Flags: ignoreversion
+Source: "licences\font-hack-MIT-Bitstream-Vera.txt"; DestDir: "{app}"; DestName: "LICENCE-font-hack-MIT-Bitstream-Vera.txt"; Flags: ignoreversion
+Source: "licences\font-noto-emoji-OFL.txt"; DestDir: "{app}"; DestName: "LICENCE-font-noto-emoji-OFL.txt"; Flags: ignoreversion
+Source: "licences\font-emoji-icon-font-MIT.txt"; DestDir: "{app}"; DestName: "LICENCE-font-emoji-icon-font-MIT.txt"; Flags: ignoreversion
 Source: "..\CHANGELOG.md"; DestDir: "{app}"; DestName: "RELEASE-NOTES.md"; Flags: ignoreversion
 
 [Icons]

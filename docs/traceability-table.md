@@ -102,13 +102,13 @@ A row with two codes, for example I+S, needs both tests to pass.
 | REL-08 | P1  | 3   | F    | Stop during meshing, motorBike                  | Passing     |
 | REL-09 | P0  | 1   | F    | Full disk in test virtual machine               | Passing     |
 | REL-10 | P1  | 1   | F    | One flipped bit in project file                 | Passing     |
-| REL-11 | P0  | 3   | F+S  | pitzDaily with GUI stopped mid-solve            | In progress |
+| REL-11 | P0  | 3   | F+S  | pitzDaily with GUI stopped mid-solve            | Passing     |
 | REL-12 | P0  | 3   | F    | Solver stopped at random iteration              | Passing     |
 | REL-13 | P0  | 3   | F    | GUI crash with 10,000-iteration history         | Passing     |
 | REL-14 | P1  | 3   | F    | Hand-truncated time directory                   | Passing     |
 | REL-15 | P0  | 3   | V    | Stopped and resumed steady run vs uninterrupted | Passing     |
 | REL-16 | P1  | 3   | I    | 10 GB storage limit                             | Passing     |
-| REL-17 | P0  | 3   | S    | Three close choices during solve                | In progress |
+| REL-17 | P0  | 3   | S    | Three close choices during solve                | Passing     |
 
 ### 2.4 Project and Case Management (PRJ)
 
@@ -395,7 +395,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | Passing |
 | UIX-27 | P1  | 7   | S    | 20 settings, 20 rebound commands, 10 conflicts                              | Passing     |
 | UIX-28 | P1  | 7   | S    | Palette timing, 50 menu commands                                            | Passing     |
-| UIX-29 | P0  | 1   | A    | 1920 by 1080 screenshot, brand and icon licence scan                        | In progress |
+| UIX-29 | P0  | 1   | A    | 1920 by 1080 screenshot, brand and icon licence scan                        | Passing     |
 | UIX-30 | P1  | 7   | A    | Theme switch on 3D view, plots, wiki; 20-screen scan                        | In progress |
 | UIX-31 | P1  | 1   | A    | Icon audit, 12 common icons, 5-user naming test                             | In progress |
 | UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | Passing     |
@@ -477,7 +477,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-15 | P1  | 6   | S    | Credibility record of a run                                                                                            | Passing |
 | NUM-16 | P2  | 7   | V    | Flat plate                                                                                                             | Passing |
 | NUM-17 | P0  | 6   | F    | Field with injected negative value                                                                                     | Passing     |
-| NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Not started |
+| NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Passing |
 | NUM-19 | P0  | 6   | A    | Validation library script                                                                                              | Passing |
 | NUM-20 | P0  | 6   | S    | Definition record of each reference case, including propeller, ramp inlet, nozzle, store separation, and flexible flap | Passing     |
 
