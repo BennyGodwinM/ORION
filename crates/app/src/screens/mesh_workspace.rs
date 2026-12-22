@@ -1,4 +1,4 @@
-//! The Mesh Workspace (S-02) — runs `blockMesh` then `snappyHexMesh`, checks mesh quality, and
+//! The Mesh Workspace — runs `blockMesh` then `snappyHexMesh`, checks mesh quality, and
 //! gates the Case Setup workflow-bar tab behind every check passing or a justified override
 //! (Epic REIorbV). Mirrors `GeometryWorkspace`'s background-thread-plus-channel pattern for its
 //! own Loading state.
@@ -335,7 +335,7 @@ pub struct MeshWorkspace {
     pub case_dir: PathBuf,
 
     /// TOR-02-LHT4CV6: the material point checked before any mesher process starts. Set from
-    /// the Geometry Workspace (S-01); defaults to the origin, which is almost never a correct
+    /// the Geometry Workspace; defaults to the origin, which is almost never a correct
     /// placement for real geometry, so a real project is expected to set this explicitly.
     pub material_point: [f32; 3],
     /// Issue #38 / TOR-01-SSU1p1F: the project's length unit — the unit the geometry, the
@@ -570,7 +570,7 @@ impl MeshWorkspace {
                 ),
                 format!(
                     "Set the upstream and downstream distances above 0 on the Geometry \
-                     Workspace (S-01) so the domain encloses '{patch}'."
+                     Workspace so the domain encloses '{patch}'."
                 ),
                 "OK",
             ));
@@ -581,7 +581,7 @@ impl MeshWorkspace {
             self.error = Some(ErrorBanner::new(
                 "Cannot mesh: the project has no length unit, so the case could not be written \
                  in metres.",
-                "Create a project with \"New Project\" on the Geometry Workspace (S-01) to choose \
+                "Create a project with \"New Project\" on the Geometry Workspace to choose \
                  its unit, then click Mesh.",
                 "OK",
             ));
@@ -1303,7 +1303,7 @@ impl MeshWorkspace {
     pub fn s01_field_banner(field_problem: &str) -> ErrorBanner {
         ErrorBanner::new(
             format!("Cannot mesh: {field_problem}"),
-            "Correct it under Domain & Refinement on the Geometry Workspace (S-01); the field is \
+            "Correct it under Domain & Refinement on the Geometry Workspace; the field is \
              selected there. Then click Mesh.",
             "OK",
         )
@@ -1319,12 +1319,12 @@ impl MeshWorkspace {
             Some(MaterialPointProblem::InsideGeometry) => Some(ErrorBanner::new(
                 "Cannot mesh: the material point is inside the geometry, so the wrong region \
                  would be meshed.",
-                "Move the material point into the fluid region on the Geometry Workspace (S-01).",
+                "Move the material point into the fluid region on the Geometry Workspace.",
                 "OK",
             )),
             Some(MaterialPointProblem::OutsideDomain) => Some(ErrorBanner::new(
                 "Cannot mesh: the material point is outside the domain.",
-                "Move the material point inside the domain box on the Geometry Workspace (S-01).",
+                "Move the material point inside the domain box on the Geometry Workspace.",
                 "OK",
             )),
             None => None,
@@ -5183,7 +5183,7 @@ pub(crate) mod tests {
         assert_eq!(
             ws.error.as_ref().unwrap().display_text(),
             "Cannot mesh: the project has no length unit, so the case could not be written in \
-             metres. Create a project with \"New Project\" on the Geometry Workspace (S-01) to \
+             metres. Create a project with \"New Project\" on the Geometry Workspace to \
              choose its unit, then click Mesh."
         );
         assert!(!started.load(Ordering::Relaxed));
@@ -5568,7 +5568,7 @@ pub(crate) mod tests {
         ctx.read_response(id).map(|r| r.layer_id.order)
     }
 
-    /// UX Baseline Keyboard & focus (S-02): the Override dialog is modal — opening it moves
+    /// UX Baseline Keyboard & focus: the Override dialog is modal — opening it moves
     /// focus to "Cancel" (the safe default), Tab and Shift+Tab never leave the dialog, and
     /// Escape closes it and returns focus to the "Override…" button.
     #[test]
@@ -5633,7 +5633,7 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// UX Baseline Forms (S-02): the Justification field is programmatically labelled
+    /// UX Baseline Forms: the Justification field is programmatically labelled
     /// "Justification", and an empty submit shows the error next to it and moves focus to it.
     #[test]
     fn test_override_justification_labelled_and_focused_on_rejected_submit() {
@@ -5949,8 +5949,7 @@ pub(crate) mod tests {
         assert_eq!(
             workspace.error.as_ref().unwrap().display_text(),
             "Cannot mesh: the material point is inside the geometry, so the wrong region would \
-             be meshed. Move the material point into the fluid region on the Geometry Workspace \
-             (S-01)."
+             be meshed. Move the material point into the fluid region on the Geometry Workspace."
         );
         assert!(
             !started.load(Ordering::Relaxed),
@@ -5986,7 +5985,7 @@ pub(crate) mod tests {
         assert_eq!(
             workspace.error.as_ref().unwrap().display_text(),
             "Cannot mesh: the material point is outside the domain. Move the material point \
-             inside the domain box on the Geometry Workspace (S-01)."
+             inside the domain box on the Geometry Workspace."
         );
         assert!(!started.load(Ordering::Relaxed));
     }

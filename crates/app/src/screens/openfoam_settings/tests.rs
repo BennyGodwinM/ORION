@@ -1,4 +1,4 @@
-//! Settings > OpenFOAM (S-07) driven through real `egui::Context` frames and the fixture probe
+//! Settings > OpenFOAM driven through real `egui::Context` frames and the fixture probe
 //! (`stub_backend::FixtureProbe`, the same `InstallationProbe` interface as the real `wsl.exe`
 //! one). Real-WSL2 detection is covered by `crates/wsl2-bridge/tests/real_wsl.rs`.
 

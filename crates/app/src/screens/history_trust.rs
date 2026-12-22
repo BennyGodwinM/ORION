@@ -1,4 +1,4 @@
-//! The History & Trust screen (S-06). The Change History region (Epics notBBDU and czhzI0d)
+//! The History & Trust screen. The Change History region (Epics notBBDU and czhzI0d)
 //! composes the S-06 wireframe's `PageHeader`, `Table`, and `AlertDialog` regions
 //! (`docs/product-vision-planning/ux/wireframes/S-06-history-trust.html`); the `Form`/`Card`
 //! mesh-convergence region and the credibility-record `Card` (Epic KbcEj8T) live in
@@ -2719,7 +2719,7 @@ mod czhzi0d_tests {
         let instruction = shot.rect(&stop_instruction("The solver run"));
         assert!(notice.min.y < shot.rect("11 changes recorded").min.y);
         assert!(instruction.min.y < shot.rect("11 changes recorded").min.y);
-        assert!(stop_instruction("The solver run").contains("Stop it on Run & Monitoring (S-04)"));
+        assert!(stop_instruction("The solver run").contains("Stop it on Run & Monitoring"));
         // Every row's reason names the job, and every action stays put.
         let cells = shot.cells(2);
         assert!(
