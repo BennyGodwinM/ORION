@@ -39,6 +39,12 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
+    // The derived command-line parser builds every subcommand in one function whose frame is
+    // about 2 MB in a debug build, more than Windows' default 1 MB main-thread stack: `orion.exe`
+    // overflowed it on every start. 16 MB gives the parser room to keep growing.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg-bins=/STACK:16777216");
+    }
     let mut resource = winresource::WindowsResource::new();
     resource.set_icon(ICON);
     // A missing resource compiler leaves the .exe with the default icon; the build goes on.
