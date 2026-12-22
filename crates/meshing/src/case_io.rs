@@ -33,6 +33,26 @@ pub fn write(dir: &Path, rel: &str, class: &str, body: &str) -> Result<(), Strin
     })
 }
 
+/// Writes `rel` under `dir` exactly as given (no dictionary header), creating folders: for STL
+/// surfaces and other non-dictionary files.
+pub fn write_raw(dir: &Path, rel: &str, text: &str) -> Result<(), String> {
+    let path = dir.join(rel);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| {
+            format!(
+                "Could not create the folder for {rel} ({}). Choose a folder you can write to.",
+                e.kind()
+            )
+        })?;
+    }
+    std::fs::write(&path, text).map_err(|e| {
+        format!(
+            "Could not write {rel} ({}). Choose a folder you can write to.",
+            e.kind()
+        )
+    })
+}
+
 /// The newest time folder of a solved case (the largest numeric folder name).
 pub fn latest_time(dir: &Path) -> Result<String, String> {
     std::fs::read_dir(dir)

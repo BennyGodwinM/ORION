@@ -83,6 +83,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("actuator-disk", "Write an actuator disk case"),
             ("falling-sphere", "Write a sphere falling in still air case"),
             (
+                "hover-rotor",
+                "Write the Caradonna-Tung hovering rotor case",
+            ),
+            (
                 "su2-case",
                 "Write an SU2 mesh and configuration from a case",
             ),

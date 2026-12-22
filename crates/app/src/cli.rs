@@ -1169,6 +1169,82 @@ pub enum Command {
         #[arg(long, value_name = "M")]
         radius: Option<f64>,
     },
+    #[command(hide = true)]
+    /// ADV-19: write an actuator line (a straight lifting line of body force with an elliptic
+    /// lift distribution across a uniform stream, laminar `simpleFoam`) into CASE. Run `blockMesh`,
+    /// `topoSet` and `simpleFoam` there and `postProcess -func writeCellCentres -latestTime`; the same command with `--report` prints the downwash at the line
+    /// against lifting-line theory. Exit 0 on success, 1 when an input is
+    /// invalid or the run is missing (stderr names the fix).
+    ActuatorLine {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the downwash instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Lift divided by the density, m4/s2 (default 31.4).
+        #[arg(long, value_name = "M4_S2")]
+        lift: Option<f64>,
+    },
+    #[command(hide = true)]
+    /// ADV-10: write a two-ramp external compression inlet (planar, inviscid `rhoCentralFoam`)
+    /// into CASE. Run `blockMesh` and `rhoCentralFoam` there and `postProcess -func
+    /// writeCellCentres -func writeCellVolumes -latestTime`; the same command with `--report`
+    /// reads the inlet face (the plane at the second ramp's end) with the inlet analysis tool and
+    /// compares the total pressure recovery with the published oblique shock relations. Exit 0
+    /// on success, 1 when an input is invalid or the run is missing (stderr names the fix).
+    RampInlet {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the recovery instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Free stream Mach number (default 3).
+        #[arg(long, value_name = "MACH")]
+        mach: Option<f64>,
+        /// Turn at the first ramp, degrees (default 10).
+        #[arg(long, value_name = "DEG")]
+        turn1: Option<f64>,
+        /// Further turn at the second ramp, degrees (default 14).
+        #[arg(long, value_name = "DEG")]
+        turn2: Option<f64>,
+        /// Cell size, m (default 0.0004).
+        #[arg(long, value_name = "M")]
+        cell: Option<f64>,
+    },
+    #[command(hide = true)]
+    /// ADV-10: the supersonic inlet analysis tool. Reads a solved compressible CASE (after
+    /// `postProcess -func writeCellCentres -func writeCellVolumes -latestTime`) at a plane and
+    /// prints the total pressure recovery, the distortion and the mass flow ratio. The plane is the
+    /// layer of cells across `--axis` nearest `--position`, cut to `--range LO,HI` along
+    /// `--cut-axis`. The free stream is `--pressure`, `--temperature` and `--mach` (air).
+    InletAnalysis {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Axis the plane is across: x, y or z (default x).
+        #[arg(long, value_name = "AXIS", default_value = "x")]
+        axis: String,
+        /// Position of the plane along that axis, m.
+        #[arg(long, value_name = "M", allow_hyphen_values = true)]
+        position: f64,
+        /// Axis the cut range is on (default y).
+        #[arg(long, value_name = "AXIS", default_value = "y")]
+        cut_axis: String,
+        /// The part of the plane to read, lower and upper bound on the cut axis, m.
+        #[arg(long, value_name = "LO,HI", allow_hyphen_values = true)]
+        range: String,
+        /// Free stream static pressure, Pa.
+        #[arg(long, value_name = "PA")]
+        pressure: f64,
+        /// Free stream static temperature, K.
+        #[arg(long, value_name = "K")]
+        temperature: f64,
+        /// Free stream Mach number.
+        #[arg(long, value_name = "MACH")]
+        mach: f64,
+        /// Capture area for the mass flow ratio, m2 (including the case's depth).
+        #[arg(long, value_name = "M2")]
+        capture_area: Option<f64>,
+    },
     /// ADV-25: write a sphere falling in still air (axisymmetric wedge, `pimpleFoam` with
     /// OpenFOAM's six-degree-of-freedom rigid body motion, held on the axis) into CASE. Run
     /// `blockMesh` and `pimpleFoam` there (about 8 minutes); the same command with `--report`
@@ -1186,6 +1262,40 @@ pub enum Command {
         /// Sphere density, kg/m3 (default 120).
         #[arg(long, value_name = "KG_M3")]
         density: Option<f64>,
+        /// Prescribed motion instead of free motion from the forces: the sphere moves along the
+        /// axis at this speed, m/s (the mesh translates by the `solidBody` motion solver), and
+        /// `--report` prints its steady drag against the Schiller-Naumann law.
+        #[arg(long, value_name = "M_S")]
+        prescribed_speed: Option<f64>,
+    },
+    /// ADV-18: write the Caradonna-Tung model rotor in hover (two untwisted NACA 0012 blades, 8
+    /// degrees collective, 1250 rpm; NASA TM 81232) into CASE as a steady multiple-reference-frame
+    /// `simpleFoam` run with `snappyHexMesh`. Run `blockMesh`, `surfaceFeatureExtract`,
+    /// `snappyHexMesh -overwrite`, `topoSet` and `simpleFoam` there; the same command with
+    /// `--report` prints the thrust, torque, power and coefficients and the thrust coefficient
+    /// against the published value. Exit 0 on success, 1 when an input is invalid or the run is
+    /// missing (stderr names the fix).
+    HoverRotor {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the performance instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Collective pitch, degrees (default 8).
+        #[arg(long, value_name = "DEG")]
+        collective: Option<f64>,
+        /// Rotation rate, rpm (default 1250).
+        #[arg(long, value_name = "RPM")]
+        rpm: Option<f64>,
+        /// Blade surface refinement level, 3 to 6 (default 5, about 24 cells over the chord).
+        #[arg(long, value_name = "N")]
+        level: Option<u32>,
+        /// Solver iterations (default 2500).
+        #[arg(long, value_name = "N")]
+        iterations: Option<u32>,
+        /// First-order upwind momentum scheme (default is second-order `linearUpwind`).
+        #[arg(long)]
+        first_order: bool,
     },
     /// ADV-11: write a converging-diverging nozzle (planar half-nozzle, inviscid rhoCentralFoam,
     /// total-pressure inlet, supersonic exit) into CASE from the nozzle pressure ratio and the
@@ -3353,6 +3463,77 @@ pub fn multi_rotor(
     }
 }
 
+/// ADV-18: `orion hover-rotor` — see `Command::HoverRotor`.
+pub fn hover_rotor(
+    case: &std::path::Path,
+    spec: &meshing::hover_rotor::HoverSpec,
+    report: bool,
+) -> i32 {
+    use meshing::hover_rotor::{compare_ct, write_case, REFERENCE_CT, REFERENCE_TOLERANCE};
+    use post_processing::rotor_performance::{case_performance, report_rows, RotorSetup};
+    if report {
+        let rotor = RotorSetup {
+            radius_m: spec.radius_m,
+            omega_rad_s: spec.omega_rad_s(),
+            axis: [0.0, 0.0, 1.0],
+            axial_speed_m_s: 0.0,
+            density_kg_m3: spec.air_density_kg_m3,
+        };
+        let patches: Vec<String> = (1..=spec.blades).map(|k| format!("blade{k}")).collect();
+        return match case_performance(case, &patches, [0.0; 3], &rotor) {
+            Ok(p) => {
+                for (label, unit, value) in report_rows(&p) {
+                    if unit.is_empty() {
+                        println!("{label}: {value:.6e}");
+                    } else {
+                        println!("{label}: {value:.6e} {unit}");
+                    }
+                }
+                let reference = meshing::hover_rotor::HoverSpec::default();
+                if (spec.collective_deg - reference.collective_deg).abs() < 1e-9
+                    && (spec.rpm / reference.rpm - 1.0).abs() < 0.2
+                {
+                    let c = compare_ct(p.thrust_coefficient);
+                    println!(
+                        "hover-rotor: CT {:.5} against the published {REFERENCE_CT} (Caradonna and Tung, 8 degrees): {:+.2} percent; error over tolerance ({:.1} percent) {:.2}",
+                        c.measured_ct,
+                        c.error_percent,
+                        100.0 * REFERENCE_TOLERANCE,
+                        c.error_over_tolerance
+                    );
+                } else {
+                    println!(
+                        "hover-rotor: the published thrust coefficient is for 8 degrees collective; this case has {} degrees, so no comparison is made",
+                        spec.collective_deg
+                    );
+                }
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_case(case, spec) {
+        Ok(()) => {
+            println!(
+                "hover-rotor: tip speed {:.1} m/s, thrust at the published CT {:.1} N, blade surface cell {:.4} m",
+                spec.tip_speed_m_s(),
+                REFERENCE_CT * spec.thrust_unit_n(),
+                spec.surface_cell_m()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
 /// ADV-01: `orion blunt-body` — see `Command::BluntBody`.
 pub fn blunt_body(
     case: &std::path::Path,
@@ -3536,13 +3717,270 @@ pub fn actuator_disk(
     }
 }
 
+/// ADV-19: `orion actuator-line` — see `Command::ActuatorLine`.
+pub fn actuator_line(
+    case: &std::path::Path,
+    spec: &meshing::actuator_line::LineSpec,
+    report: bool,
+) -> i32 {
+    use meshing::actuator_line::{case_report, solved_time, write_line};
+    if report {
+        return match solved_time(case).and_then(|t| case_report(case, &t, spec)) {
+            Ok(r) => {
+                println!(
+                    "actuator-line: downwash at the line {:.4} m/s against {:.4} (Prandtl lifting-line theory, {:+.2} percent); spread across the middle of the span {:.1} percent over {} stations",
+                    r.line_downwash,
+                    r.theory_downwash,
+                    r.error_percent(),
+                    100.0 * r.spread,
+                    r.stations
+                );
+                let others: Vec<String> = r
+                    .by_distance
+                    .iter()
+                    .map(|(d, w)| {
+                        format!(
+                            "{w:.4} m/s at {d} m ({:+.1} percent)",
+                            100.0 * (w / r.theory_downwash - 1.0)
+                        )
+                    })
+                    .collect();
+                println!(
+                    "actuator-line: the same mean at other distances: {}",
+                    others.join(", ")
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_line(case, spec) {
+        Ok(()) => {
+            println!(
+                "actuator-line: {} columns of cells carry {} m4/s2 of lift; Prandtl downwash at the line {:.4} m/s",
+                spec.columns(),
+                spec.lift_over_rho,
+                spec.downwash_at_line()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-10: `orion ramp-inlet` — see `Command::RampInlet`.
+pub fn ramp_inlet(
+    case: &std::path::Path,
+    spec: &meshing::ramp_inlet::RampSpec,
+    report: bool,
+) -> i32 {
+    use meshing::ramp_inlet::{case_report, solved_time, write_ramp_inlet};
+    if report {
+        return match solved_time(case).and_then(|t| case_report(case, &t, spec)) {
+            Ok(r) => {
+                println!(
+                    "ramp-inlet: face at x = {:.4} m, from {:.4} to {:.4} m, {} cells",
+                    r.measured.plane_position, r.face.y_lo_m, r.face.y_hi_m, r.measured.cells
+                );
+                println!(
+                    "ramp-inlet: total pressure recovery {:.4} against {:.4} from the oblique shock relations ({:+.2} percent); with a terminal normal shock the ideal inlet gives {:.4}",
+                    r.measured.recovery,
+                    r.theory.recovery,
+                    r.recovery_error_percent(),
+                    r.theory.recovery_with_normal_shock
+                );
+                println!(
+                    "ramp-inlet: distortion {:.2} percent, mass flow ratio {:.3}, mean Mach number {:.3} (theory {:.3})",
+                    100.0 * r.measured.distortion,
+                    r.measured.mass_flow_ratio.unwrap_or(f64::NAN),
+                    r.measured.mean_mach,
+                    r.theory.mach3
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_ramp_inlet(case, spec) {
+        Ok(()) => {
+            let t = spec.theory();
+            println!(
+                "ramp-inlet: theory recovery {:.4} (shock angles {:.2} and {:.2} degrees), end time {:.3e} s",
+                t.as_ref().map_or(f64::NAN, |t| t.recovery),
+                t.as_ref().map_or(f64::NAN, |t| t.beta1_deg),
+                t.as_ref().map_or(f64::NAN, |t| t.beta2_deg),
+                spec.end_time_s()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-10: `orion inlet-analysis` — see `Command::InletAnalysis`.
+#[allow(clippy::too_many_arguments)]
+pub fn inlet_analysis(
+    case: &std::path::Path,
+    axis: &str,
+    position: f64,
+    cut_axis: &str,
+    range: &str,
+    free: (f64, f64, f64),
+    capture_area: Option<f64>,
+) -> i32 {
+    use post_processing::inlet_analysis::{analyse_plane, FreeStream, Gas, PlaneSpec};
+    let axis_index = |s: &str| match s.to_ascii_lowercase().as_str() {
+        "x" => Ok(0usize),
+        "y" => Ok(1),
+        "z" => Ok(2),
+        other => Err(format!(
+            "The axis \"{other}\" is not x, y or z. Use --axis x, --axis y or --axis z."
+        )),
+    };
+    let run = || -> Result<(), String> {
+        let a = axis_index(axis)?;
+        let c = axis_index(cut_axis)?;
+        let (lo, hi) = range
+            .split_once(',')
+            .and_then(|(l, h)| Some((l.trim().parse::<f64>().ok()?, h.trim().parse::<f64>().ok()?)))
+            .ok_or(
+                "The range must be two numbers separated by a comma, such as --range 0.016,0.044.",
+            )?;
+        let (p, t, mach) = free;
+        let gas = Gas::AIR;
+        let time = meshing::ramp_inlet::solved_time(case)?;
+        let cells = meshing::ramp_inlet::read_cells(case, &time)?;
+        let r = analyse_plane(
+            &cells.as_data(),
+            &PlaneSpec {
+                axis: a,
+                position,
+                cut_axis: c,
+                lo,
+                hi,
+                capture_area_m2: capture_area,
+            },
+            &FreeStream {
+                p_pa: p,
+                t_k: t,
+                speed_m_s: mach * (gas.gamma * gas.r * t).sqrt(),
+            },
+            &gas,
+        )?;
+        println!(
+            "inlet-analysis: plane at {} = {:.5} m, {} cells, area {:.4e} m2",
+            axis.to_ascii_lowercase(),
+            r.plane_position,
+            r.cells,
+            r.area_m2
+        );
+        println!(
+            "inlet-analysis: total pressure recovery {:.4} (area-weighted {:.4}), distortion {:.2} percent, mean Mach number {:.3}",
+            r.recovery,
+            r.recovery_area_weighted,
+            100.0 * r.distortion,
+            r.mean_mach
+        );
+        match r.mass_flow_ratio {
+            Some(m) => println!(
+                "inlet-analysis: mass flow {:.4e} kg/s, mass flow ratio {m:.4}",
+                r.mass_flow_kg_s
+            ),
+            None => println!(
+                "inlet-analysis: mass flow {:.4e} kg/s (give --capture-area for the mass flow ratio)",
+                r.mass_flow_kg_s
+            ),
+        }
+        if r.reverse_cells > 0 {
+            eprintln!(
+                "Warning: {} cells of the plane have flow against it and are left out of the mass weights.",
+                r.reverse_cells
+            );
+        }
+        Ok(())
+    };
+    match run() {
+        Ok(()) => EXIT_SUCCESS,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
 /// ADV-25: `orion falling-sphere` — see `Command::FallingSphere`.
 pub fn falling_sphere(
     case: &std::path::Path,
     spec: &meshing::falling_sphere::SphereSpec,
     report: bool,
+    prescribed_speed: Option<f64>,
 ) -> i32 {
-    use meshing::falling_sphere::{case_report, write_sphere};
+    use meshing::falling_sphere::{case_report, prescribed_report, write_prescribed, write_sphere};
+    if let Some(speed) = prescribed_speed {
+        if report {
+            return match prescribed_report(case, spec, speed) {
+                Ok(r) => {
+                    println!(
+                        "falling-sphere: prescribed {speed:.5} m/s (Reynolds number {:.3}), drag {:.4e} N, Cd {:.3}, drift {:.2} percent over the averaging window",
+                        r.reynolds,
+                        r.drag_n,
+                        r.cd,
+                        100.0 * r.drift
+                    );
+                    println!(
+                        "falling-sphere: Cd against Schiller-Naumann {:.3} ({:+.2} percent), against Oseen {:.3} ({:+.2} percent)",
+                        r.cd_schiller_naumann,
+                        r.error_percent(),
+                        r.cd_oseen,
+                        r.oseen_error_percent()
+                    );
+                    if let Some(e) = r.path_error_m {
+                        println!(
+                            "falling-sphere: the mesh moved {e:+.3e} m from the prescribed path ({:.2e} diameters)",
+                            e / spec.diameter_m
+                        );
+                    }
+                    EXIT_SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("Error: {e}");
+                    EXIT_OPERATIONAL_FAILURE
+                }
+            };
+        }
+        return match write_prescribed(case, spec, speed) {
+            Ok(()) => {
+                println!(
+                    "falling-sphere: prescribed speed {speed:.5} m/s, Reynolds number {:.3}, drag balance speed {:.5} m/s",
+                    spec.reynolds(speed),
+                    spec.terminal_speed(meshing::falling_sphere::cd_schiller_naumann)
+                );
+                EXIT_SUCCESS
+            }
+            Err(problems) => {
+                for p in problems {
+                    eprintln!("Error: {p}");
+                }
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
     if report {
         return match case_report(case, spec) {
             Ok(r) => {
@@ -6702,6 +7140,52 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// ADV-18, ADV-19, ADV-10: the three new case commands write their cases, name a missing run
+    /// as exit 1, and reject bad inputs.
+    #[test]
+    fn test_adv_18_19_10_case_commands() {
+        let base = std::env::temp_dir().join(format!("orion-adv-new-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&base).ok();
+        let hover = base.join("hover");
+        let spec = meshing::hover_rotor::HoverSpec::default();
+        assert_eq!(hover_rotor(&hover, &spec, false), EXIT_SUCCESS);
+        assert!(hover.join("constant/triSurface/blade1.stl").exists());
+        assert_eq!(hover_rotor(&hover, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let bad = meshing::hover_rotor::HoverSpec {
+            rpm: 4000.0,
+            ..spec
+        };
+        assert_eq!(
+            hover_rotor(&base.join("hover-bad"), &bad, false),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        let line = base.join("line");
+        let lspec = meshing::actuator_line::LineSpec::default();
+        assert_eq!(actuator_line(&line, &lspec, false), EXIT_SUCCESS);
+        assert!(line.join("constant/fvOptions").exists());
+        assert_eq!(actuator_line(&line, &lspec, true), EXIT_OPERATIONAL_FAILURE);
+        let ramp = base.join("ramp");
+        let rspec = meshing::ramp_inlet::RampSpec::default();
+        assert_eq!(ramp_inlet(&ramp, &rspec, false), EXIT_SUCCESS);
+        assert!(ramp.join("system/blockMeshDict").exists());
+        assert_eq!(ramp_inlet(&ramp, &rspec, true), EXIT_OPERATIONAL_FAILURE);
+        // The analysis tool names a bad axis and a bad range, and a missing solved case.
+        let free = (101_325.0, 300.0, 3.0);
+        assert_eq!(
+            inlet_analysis(&ramp, "w", 0.1, "y", "0,1", free, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            inlet_analysis(&ramp, "x", 0.1, "y", "0;1", free, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            inlet_analysis(&ramp, "x", 0.1, "y", "0,1", free, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        std::fs::remove_dir_all(&base).ok();
+    }
+
     /// ADV-25: `orion falling-sphere` writes the case, reports a missing run as 1 and a sphere
     /// lighter than air as 1.
     #[test]
@@ -6710,14 +7194,20 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("orion-sphere-cli-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         let spec = SphereSpec::default();
-        assert_eq!(falling_sphere(&dir, &spec, false), EXIT_SUCCESS);
+        assert_eq!(falling_sphere(&dir, &spec, false, None), EXIT_SUCCESS);
         assert!(dir.join("constant/dynamicMeshDict").exists());
-        assert_eq!(falling_sphere(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        assert_eq!(
+            falling_sphere(&dir, &spec, true, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
         let bad = SphereSpec {
             sphere_density_kg_m3: 1.0,
             ..spec
         };
-        assert_eq!(falling_sphere(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
+        assert_eq!(
+            falling_sphere(&dir, &bad, false, None),
+            EXIT_OPERATIONAL_FAILURE
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 

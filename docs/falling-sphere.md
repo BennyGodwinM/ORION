@@ -31,7 +31,32 @@ and no relaxation the flow solution blew up in the wake near the axis after abou
 mesh static as well, so it is the solver setting and not the motion coupling; one outer corrector
 and three pressure correctors is stable.
 
+## Prescribed motion
+
+`orion falling-sphere CASE --prescribed-speed 0.034` writes the same wedge with a PRESCRIBED
+motion: the whole mesh (sphere and domain) translates along the axis at the given speed by
+OpenFOAM's `solidBody` motion solver with `linearMotion`, the air is at rest far away (`farField`
+holds the lab-frame velocity 0), the sphere starts at that speed at once, and a `forces` function
+object measures the drag on it. Run `blockMesh` and `pimpleFoam` (about 40 seconds, 600 steps), then
+`orion falling-sphere CASE --prescribed-speed 0.034 --report`. Code: `write_prescribed`,
+`prescribed_report`; real test (opt-in, same file as the free-motion test).
+
+The steady drag on a body moving through still air equals the drag in a uniform stream
+(Galilean invariance), so it is compared with `1/2 rho Cd A v^2` with Schiller-Naumann's `Cd` and
+Oseen's. The path is checked from the mesh points the run writes: the lowest x of all points at the
+last time against the first, minus `speed * time`.
+
+Measured on OpenFOAM v2406 at 0.034 m/s (Reynolds number 0.227): drag 6.0735e-10 N, `Cd` 111.49
+against 111.61 for Schiller-Naumann (-0.11 percent, limit 3) and 110.38 for Oseen (+1.00 percent);
+drag change over the last tenth of the run 0.20 percent; the mesh was 1.2e-11 m (1.2e-7 diameters)
+from the prescribed path. This makes the free-motion terminal speed (+0.41 percent) and the
+prescribed-motion drag agree with the same law.
+
+The prescribed motion here is a translation. A rotation is not tested: in the axisymmetric wedge a
+spin of the sphere about the axis would turn the wedge mesh with it; a prescribed rotation needs
+a 3D case (`tabulated6DoFMotion` takes a table of translation and rotation against time).
+
 ## Not done
 
-Prescribed motion, unconstrained rotation (a sphere's lift in a shear flow), a 3D case, a GUI, a
+Unconstrained rotation (a sphere's lift in a shear flow), a 3D case, a GUI, a
 heavier or larger sphere (higher Reynolds numbers are not run), and OpenFOAM 11.

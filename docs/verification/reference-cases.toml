@@ -188,7 +188,21 @@ tolerance = 5
 tolerance_unit = "percent"
 tolerance_basis = "ADV-18 says only within the published tolerance. This definition sets 5 percent, the value ADV-24 and ADV-31 use for comparable published data."
 requirement_ids = ["ADV-18", "ADV-19", "ADV-21", "ADV-23"]
-review = "ADV-18 gives no number. 5 percent is proposed by this definition and needs review. The traceability table lists ADV-18 in Phase 5 while the catalogue lists Phase 8a."
+review = "ADV-18 gives no number. 5 percent is proposed by this definition and needs review. The traceability table lists ADV-18 in Phase 5 while the catalogue lists Phase 8a. Not yet run (22 December 2026): the thrust half of ADV-18 is checked against the Caradonna-Tung hovering rotor (next entry) because its blade geometry is fully published (an untwisted, untapered NACA 0012 blade) while the UIUC propellers' geometry is a table of chord and pitch with no airfoil. The UIUC data (thrust and torque) stay the proposed source for the torque half, ADV-18.2, which the Caradonna-Tung report does not publish."
+
+[[case]]
+id = "caradonna-tung-hover"
+name = "Caradonna-Tung hovering model rotor (thrust)"
+catalogue_row = ""
+phases = ["8a"]
+open_data_source = "NASA NTRS 19820004169, open access (US government work): the report's figure 4 gives the thrust coefficient at 8 degrees collective for four rotor speeds."
+citation = "Caradonna, F. X. and Tung, C. (1981), Experimental and analytical studies of a model helicopter rotor in hover, NASA TM 81232 (also USAAVRADCOM-TR-81-A-23)."
+quantity = "Thrust coefficient CT = T / (rho pi R^2 (Omega R)^2) of the two-bladed rotor at 8 degrees collective and 1250 rpm (tip Mach number 0.439): 0.00459."
+tolerance = 2.5
+tolerance_unit = "percent"
+tolerance_basis = "The report states no uncertainty. The measured CT at the four rotor speeds (1250, 1750, 2250, 2500 rpm) is 0.00459, 0.00455, 0.00462 and 0.00473, which differ from their mean by -1.6 and +2.3 percent; 2.5 percent is that spread rounded up."
+requirement_ids = ["ADV-18"]
+review = "Chosen on 22 December 2026 by the ADV validation thread, for Benny to confirm. The geometry that the report prints (radius 1.143 m, aspect ratio 6, half a degree of precone) is from its figure 1 and text; the root cut-out (0.1 R) is an assumption, as is the sea-level air density (CT is dimensionless). No torque is published, so ADV-18.2 stays open."
 
 [[case]]
 id = "wind-turbine-wake"
@@ -346,7 +360,7 @@ tolerance = 2
 tolerance_unit = "percent"
 tolerance_basis = "Specification acceptance criterion of ADV-10: pressure recovery within 2 percent of the published value."
 requirement_ids = ["ADV-10"]
-review = "The experimental inlet data set is not yet chosen. Pick and cite it before Phase 8b starts."
+review = "The reference used on 22 December 2026 is the oblique shock relations themselves (NACA 1135): a two-ramp external compression system at Mach 3 (10 and 14 degree turns), whose recovery is the product of the two shocks' total pressure ratios, 0.9056. No experimental inlet data set has been chosen; the ramp system has no cowl, duct or terminal shock (see docs/ramp-inlet.md)."
 
 [[case]]
 id = "nozzle"

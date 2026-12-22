@@ -17,7 +17,7 @@ Real check (opt-in, 7 s: `crates/post-processing/tests/real_adv_18_rotor.rs`): t
 stirred vessel `mixerVessel2D` at 1000 and 2000 rpm: torque 9.93e-5 and 3.87e-4 N m per unit
 density (ratio 3.89 for twice the speed, 4 expected in turbulent flow), CP 3.71e-3 and 3.61e-3 (-2.7 %),
 thrust 0. There is no published reference for this tutorial: the propeller thrust and torque
-against a published propeller (ADV-18.1, 18.2) are not done.
+against a published propeller are in `docs/hover-rotor.md`: thrust (ADV-18.1) is met, torque (ADV-18.2) is not.
 
 ## `orion rotor-sweep BASE --out DIR` (ADV-23)
 
@@ -37,6 +37,6 @@ case with an axial stream was run.
 
 ## Not done (rows ADV-18 to ADV-24)
 
-ADV-18.1/18.2 propeller against published data; ADV-19 actuator disk; ADV-20 wind turbine wake;
+ADV-18.2 torque against published data (thrust: see `docs/hover-rotor.md`); ADV-20 wind turbine wake;
 ADV-24 fan curve. A GUI for the sweep and the plot. Two rotors and blade pitch (ADV-21, ADV-22) are
 in [multi-rotor.md](multi-rotor.md).

@@ -1,0 +1,632 @@
+//! ADV-18: a hovering rotor against published data. The reference is the Caradonna-Tung model
+//! rotor (NASA TM 81232, Caradonna and Tung, "Experimental and analytical studies of a model
+//! helicopter rotor in hover", NTRS 19820004169): two untwisted, untapered NACA 0012 blades of
+//! aspect ratio 6, radius 1.143 m, chord 0.1905 m, half a degree of precone, 8 degrees collective
+//! pitch, turning at 1250 rpm (tip Mach number 0.439). The report gives the thrust coefficient
+//! `CT = T / (rho pi R^2 (Omega R)^2)` measured at that collective setting at four rotor speeds.
+//!
+//! The case is a steady multiple-reference-frame run: the blades are written as closed STL
+//! surfaces (`blade1`, `blade2`), `snappyHexMesh` meshes a box around them with a rotating
+//! cylinder of cells (`MRFProperties`), and `simpleFoam` with `kOmegaSST` and wall functions
+//! solves it. One `<blade>_forces` function object per blade lets `orion rotor-performance` and
+//! `orion hover-rotor --report` read thrust and torque.
+
+use crate::case_io::write;
+use std::f64::consts::PI;
+use std::path::Path;
+
+/// The rotor and the numerical settings of its case (SI units, kinematic solver).
+#[derive(Clone, Debug, PartialEq)]
+pub struct HoverSpec {
+    pub radius_m: f64,
+    pub chord_m: f64,
+    /// Inner end of the blade, as a fraction of the radius.
+    pub root_fraction: f64,
+    pub blades: u32,
+    pub collective_deg: f64,
+    pub precone_deg: f64,
+    pub rpm: f64,
+    pub air_density_kg_m3: f64,
+    pub nu_m2_s: f64,
+    /// Refinement level of the blade surface (the background cell is `0.2187 R`, halved per
+    /// level): 5 gives about 24 cells over the chord.
+    pub surface_level: u32,
+    pub iterations: u32,
+    /// `linearUpwind` for the momentum equation (second order) instead of `upwind`.
+    pub second_order: bool,
+}
+
+impl Default for HoverSpec {
+    /// The Caradonna-Tung rotor at 8 degrees collective and 1250 rpm.
+    fn default() -> Self {
+        HoverSpec {
+            radius_m: 1.143,
+            chord_m: 0.1905,
+            root_fraction: 0.1,
+            blades: 2,
+            collective_deg: 8.0,
+            precone_deg: 0.5,
+            rpm: 1250.0,
+            air_density_kg_m3: 1.2,
+            nu_m2_s: 1.5e-5,
+            surface_level: 5,
+            iterations: 2500,
+            second_order: true,
+        }
+    }
+}
+
+/// The published thrust coefficients at 8 degrees collective: `(rpm, tip Mach number, CT)`,
+/// Caradonna and Tung (1981), figure 4.
+pub const CT_AT_8_DEG: [(f64, f64, f64); 4] = [
+    (1250.0, 0.439, 0.00459),
+    (1750.0, 0.612, 0.00455),
+    (2250.0, 0.794, 0.00462),
+    (2500.0, 0.877, 0.00473),
+];
+
+/// The published reference at the case's own conditions: `CT = 0.00459` at 1250 rpm.
+pub const REFERENCE_CT: f64 = 0.00459;
+
+/// The tolerance on the reference, as a fraction of it. The report states no uncertainty, so
+/// it is the spread of the four measured values (0.00455 to 0.00473, which differ from the mean
+/// by -1.6 and +2.3 percent) taken as a half-width, and rounded up: 2.5 percent. This is the
+/// choice that the ADV-18.1 limit ("within the published tolerance") rests on.
+pub const REFERENCE_TOLERANCE: f64 = 0.025;
+
+impl HoverSpec {
+    pub fn omega_rad_s(&self) -> f64 {
+        self.rpm * 2.0 * PI / 60.0
+    }
+
+    pub fn tip_speed_m_s(&self) -> f64 {
+        self.omega_rad_s() * self.radius_m
+    }
+
+    /// Disk area `pi R^2`.
+    pub fn disk_area_m2(&self) -> f64 {
+        PI * self.radius_m * self.radius_m
+    }
+
+    /// `rho pi R^2 (Omega R)^2`, the thrust that gives `CT = 1`, N.
+    pub fn thrust_unit_n(&self) -> f64 {
+        self.air_density_kg_m3 * self.disk_area_m2() * self.tip_speed_m_s().powi(2)
+    }
+
+    /// The edge of the background cells, m.
+    pub fn base_cell_m(&self) -> f64 {
+        0.2187 * self.radius_m
+    }
+
+    /// The blade's surface cell, m.
+    pub fn surface_cell_m(&self) -> f64 {
+        self.base_cell_m() / f64::from(1u32 << self.surface_level)
+    }
+
+    /// Problems with the inputs, each naming the fix.
+    pub fn problems(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let pos = |v: f64| v > 0.0 && v.is_finite();
+        if ![
+            self.radius_m,
+            self.chord_m,
+            self.rpm,
+            self.air_density_kg_m3,
+            self.nu_m2_s,
+        ]
+        .into_iter()
+        .all(pos)
+        {
+            out.push(
+                "Radius, chord, rotation rate, density and viscosity must be positive. Enter SI values."
+                    .into(),
+            );
+            return out;
+        }
+        if !(0.0..0.5).contains(&self.root_fraction) {
+            out.push("The blade root must lie between 0 and 0.5 of the radius. Enter 0.1.".into());
+        }
+        if !(1..=8).contains(&self.blades) {
+            out.push("Use 1 to 8 blades.".into());
+        }
+        if self.collective_deg.abs() > 30.0 || self.precone_deg.abs() > 10.0 {
+            out.push(
+                "Keep the collective pitch within 30 degrees and the precone within 10 degrees."
+                    .into(),
+            );
+        }
+        if self.chord_m > 0.5 * self.radius_m {
+            out.push("The chord is more than half the radius. Enter a slender blade.".into());
+        }
+        if !(3..=6).contains(&self.surface_level) {
+            out.push("The blade surface refinement level must be 3 to 6. Enter 5.".into());
+        }
+        if self.iterations < 100 {
+            out.push("Run at least 100 iterations.".into());
+        }
+        if self.tip_speed_m_s() > 0.6 * 340.0 {
+            out.push(format!(
+                "The tip speed is {:.0} m/s: the incompressible solver is for tip Mach numbers below 0.6. Lower the rotation rate.",
+                self.tip_speed_m_s()
+            ));
+        }
+        out
+    }
+}
+
+/// NACA 0012 half thickness `y/c` at `x/c`, with the closed trailing edge.
+fn naca0012(x: f64) -> f64 {
+    0.6 * 0.12
+        * (0.2969 * x.sqrt() - 0.1260 * x - 0.3516 * x * x + 0.2843 * x.powi(3)
+            - 0.1036 * x.powi(4))
+}
+
+/// Closed ascii STL of blade `index` (0-based): the blade's quarter-chord line lies on the
+/// radial line at azimuth `index * 360 / blades`, it turns about it by the collective pitch
+/// (leading edge up for positive thrust along +z) and is coned up by the precone angle about the
+/// hub. The rotor turns about +z, leading edges first.
+pub fn blade_stl(spec: &HoverSpec, index: u32) -> String {
+    const N_CHORD: usize = 70;
+    const N_SPAN: usize = 24;
+    let x_of = |i: usize| 0.5 * (1.0 - (PI * i as f64 / N_CHORD as f64).cos());
+    // Section loop: leading edge to trailing edge over the top, then back underneath.
+    let mut loop_pts: Vec<(f64, f64)> = (0..=N_CHORD)
+        .map(|i| (x_of(i), naca0012(x_of(i))))
+        .collect();
+    loop_pts.extend((1..N_CHORD).rev().map(|i| (x_of(i), -naca0012(x_of(i)))));
+    let m = loop_pts.len();
+    let (th, pc) = (
+        spec.collective_deg.to_radians(),
+        spec.precone_deg.to_radians(),
+    );
+    let psi = 2.0 * PI * f64::from(index) / f64::from(spec.blades);
+    let (r0, r1) = (spec.root_fraction * spec.radius_m, spec.radius_m);
+    let point = |r: f64, (x, y): (f64, f64)| -> [f64; 3] {
+        let xc = (0.25 - x) * spec.chord_m;
+        let yy = y * spec.chord_m;
+        let tangential = xc * th.cos() - yy * th.sin();
+        let z = xc * th.sin() + yy * th.cos();
+        let radial = r * pc.cos() - z * pc.sin();
+        let z = r * pc.sin() + z * pc.cos();
+        [
+            radial * psi.cos() - tangential * psi.sin(),
+            radial * psi.sin() + tangential * psi.cos(),
+            z,
+        ]
+    };
+    let rings: Vec<Vec<[f64; 3]>> = (0..=N_SPAN)
+        .map(|i| {
+            let r = r0 + (r1 - r0) * i as f64 / N_SPAN as f64;
+            loop_pts.iter().map(|&p| point(r, p)).collect()
+        })
+        .collect();
+    let mut tris: Vec<[[f64; 3]; 3]> = Vec::new();
+    for i in 0..N_SPAN {
+        for j in 0..m {
+            let (a, b) = (rings[i][j], rings[i][(j + 1) % m]);
+            let (d, e) = (rings[i + 1][j], rings[i + 1][(j + 1) % m]);
+            tris.push([a, b, e]);
+            tris.push([a, e, d]);
+        }
+    }
+    for (i, reversed) in [(0usize, true), (N_SPAN, false)] {
+        let mut c = [0.0; 3];
+        for p in &rings[i] {
+            for k in 0..3 {
+                c[k] += p[k] / m as f64;
+            }
+        }
+        for j in 0..m {
+            let (a, b) = (rings[i][j], rings[i][(j + 1) % m]);
+            tris.push(if reversed { [c, b, a] } else { [c, a, b] });
+        }
+    }
+    let name = format!("blade{}", index + 1);
+    let mut s = format!("solid {name}\n");
+    for t in &tris {
+        s.push_str(" facet normal 0 0 0\n  outer loop\n");
+        for p in t {
+            s.push_str(&format!(
+                "   vertex {:.7e} {:.7e} {:.7e}\n",
+                p[0], p[1], p[2]
+            ));
+        }
+        s.push_str("  endloop\n endfacet\n");
+    }
+    s.push_str(&format!("endsolid {name}\n"));
+    s
+}
+
+/// Writes the case into `dir` (SI units). Run `blockMesh`, `surfaceFeatureExtract`,
+/// `snappyHexMesh -overwrite`, `topoSet`, then `simpleFoam` (serial or after `decomposePar`).
+pub fn write_case(dir: &Path, spec: &HoverSpec) -> Result<(), Vec<String>> {
+    let problems = spec.problems();
+    if !problems.is_empty() {
+        return Err(problems);
+    }
+    let one = |r: Result<(), String>| r.map_err(|e| vec![e]);
+    let r = spec.radius_m;
+    // Domain: 3 radii out to the sides, 2.6 above, 3.5 below, cells of the base size.
+    let (half, top, bottom) = (3.06 * r, 2.62 * r, 3.5 * r);
+    let h = spec.base_cell_m();
+    let cells = |len: f64| (len / h).round().max(4.0) as u32;
+    let (nx, nz) = (cells(2.0 * half), cells(top + bottom));
+    for k in 0..spec.blades {
+        one(crate::case_io::write_raw(
+            dir,
+            &format!("constant/triSurface/blade{}.stl", k + 1),
+            &blade_stl(spec, k),
+        ))?;
+    }
+    one(write(
+        dir,
+        "system/blockMeshDict",
+        "dictionary",
+        &format!(
+            "scale 1;\nvertices\n(\n    ({} {} {}) ({} {} {}) ({} {} {}) ({} {} {})\n    ({} {} {}) ({} {} {}) ({} {} {}) ({} {} {})\n);\nblocks ( hex (0 1 2 3 4 5 6 7) ({nx} {nx} {nz}) simpleGrading (1 1 1) );\nedges ();\nboundary\n(\n    farfield\n    {{\n        type patch;\n        faces ((0 3 2 1) (4 5 6 7) (0 4 7 3) (1 2 6 5) (0 1 5 4) (3 7 6 2));\n    }}\n);\n",
+            -half, -half, -bottom, half, -half, -bottom, half, half, -bottom, -half, half, -bottom,
+            -half, -half, top, half, -half, top, half, half, top, -half, half, top
+        ),
+    ))?;
+    let names: Vec<String> = (1..=spec.blades).map(|k| format!("blade{k}")).collect();
+    let stl_list: String = names.iter().map(|n| format!("\"{n}.stl\" ")).collect();
+    let mut feat = String::new();
+    for n in &names {
+        feat.push_str(&format!(
+            "{n}.stl\n{{\n    extractionMethod extractFromSurface;\n    includedAngle 150;\n    writeObj no;\n}}\n"
+        ));
+    }
+    let _ = stl_list;
+    one(write(
+        dir,
+        "system/surfaceFeatureExtractDict",
+        "dictionary",
+        &feat,
+    ))?;
+    let l = spec.surface_level;
+    let near = 1.3 * r;
+    let mut geometry = String::new();
+    let mut features = String::new();
+    let mut surfaces = String::new();
+    let mut regions = String::new();
+    for n in &names {
+        geometry.push_str(&format!(
+            "    {n}.stl {{ type triSurfaceMesh; name {n}; }}\n"
+        ));
+        features.push_str(&format!(
+            "        {{ file \"{n}.extendedFeatureEdgeMesh\"; level {l}; }}\n"
+        ));
+        surfaces.push_str(&format!(
+            "        {n} {{ level ({l} {l}); patchInfo {{ type wall; }} }}\n"
+        ));
+        regions.push_str(&format!(
+            "        {n} {{ mode distance; levels (({:.4} {l}) ({:.4} {})); }}\n",
+            6.0 * spec.surface_cell_m(),
+            16.0 * spec.surface_cell_m(),
+            l - 1
+        ));
+    }
+    one(write(
+        dir,
+        "system/snappyHexMeshDict",
+        "dictionary",
+        &format!(
+            "castellatedMesh true;\nsnap true;\naddLayers false;\ngeometry\n{{\n{geometry}    nearTube {{ type searchableCylinder; point1 (0 0 {p1}); point2 (0 0 {p2}); radius {near}; }}\n    wakeTube {{ type searchableCylinder; point1 (0 0 {p3}); point2 (0 0 {p2}); radius {near}; }}\n}}\ncastellatedMeshControls\n{{\n    maxLocalCells 4000000;\n    maxGlobalCells 6000000;\n    minRefinementCells 20;\n    maxLoadUnbalance 0.2;\n    nCellsBetweenLevels 3;\n    features\n    (\n{features}    );\n    refinementSurfaces\n    {{\n{surfaces}    }}\n    resolveFeatureAngle 30;\n    refinementRegions\n    {{\n{regions}        nearTube {{ mode inside; levels ((1e15 3)); }}\n        wakeTube {{ mode inside; levels ((1e15 2)); }}\n    }}\n    locationInMesh ({lx} {ly} {lz});\n    allowFreeStandingZoneFaces true;\n}}\nsnapControls\n{{\n    nSmoothPatch 3;\n    tolerance 2.0;\n    nSolveIter 50;\n    nRelaxIter 5;\n    nFeatureSnapIter 10;\n    implicitFeatureSnap false;\n    explicitFeatureSnap true;\n    multiRegionFeatureSnap false;\n}}\naddLayersControls\n{{\n    relativeSizes true;\n    layers {{}}\n    expansionRatio 1.2;\n    finalLayerThickness 0.5;\n    minThickness 0.1;\n}}\nmeshQualityControls\n{{\n    maxNonOrtho 65;\n    maxBoundarySkewness 20;\n    maxInternalSkewness 4;\n    maxConcave 80;\n    minVol 1e-13;\n    minTetQuality 1e-15;\n    minArea -1;\n    minTwist 0.02;\n    minDeterminant 0.001;\n    minFaceWeight 0.02;\n    minVolRatio 0.01;\n    minTriangleTwist -1;\n    nSmoothScale 4;\n    errorReduction 0.75;\n}}\nmergeTolerance 1e-6;\n",
+            p1 = -0.79 * r,
+            p2 = 0.31 * r,
+            p3 = -2.62 * r,
+            lx = 0.9 * half,
+            ly = 0.86 * half,
+            lz = 0.74 * top
+        ),
+    ))?;
+    one(write(
+        dir,
+        "system/topoSetDict",
+        "dictionary",
+        &format!(
+            "actions\n(\n    {{\n        name    rotorCells;\n        type    cellSet;\n        action  new;\n        source  cylinderToCell;\n        sourceInfo {{ p1 (0 0 {p1}); p2 (0 0 {p2}); radius {near}; }}\n    }}\n    {{\n        name    rotor;\n        type    cellZoneSet;\n        action  new;\n        source  setToCellZone;\n        sourceInfo {{ set rotorCells; }}\n    }}\n);\n",
+            p1 = -0.26 * r,
+            p2 = 0.31 * r
+        ),
+    ))?;
+    one(write(
+        dir,
+        "constant/MRFProperties",
+        "dictionary",
+        &format!(
+            "MRF1\n{{\n    cellZone    rotor;\n    active      yes;\n    nonRotatingPatches ();\n    origin      (0 0 0);\n    axis        (0 0 1);\n    omega       {:.6};\n}}\n",
+            spec.omega_rad_s()
+        ),
+    ))?;
+    let mut forces = String::new();
+    for n in &names {
+        forces.push_str(&format!(
+            "    {n}_forces\n    {{\n        type            forces;\n        libs            (forces);\n        patches         ({n});\n        rho             rhoInf;\n        rhoInf          {rho};\n        CofR            (0 0 0);\n        writeControl    timeStep;\n        writeInterval   1;\n    }}\n",
+            rho = spec.air_density_kg_m3
+        ));
+    }
+    let all: String = names.iter().map(|n| format!("{n} ")).collect();
+    forces.push_str(&format!(
+        "    forces\n    {{\n        type            forces;\n        libs            (forces);\n        patches         ({all});\n        rho             rhoInf;\n        rhoInf          {rho};\n        CofR            (0 0 0);\n        writeControl    timeStep;\n        writeInterval   1;\n    }}\n",
+        rho = spec.air_density_kg_m3
+    ));
+    one(write(
+        dir,
+        "system/controlDict",
+        "dictionary",
+        &format!(
+            "application     simpleFoam;\nstartFrom       latestTime;\nstartTime       0;\nstopAt          endTime;\nendTime         {};\ndeltaT          1;\nwriteControl    timeStep;\nwriteInterval   500;\npurgeWrite      2;\nwriteFormat     binary;\ntimeFormat      general;\ntimePrecision   6;\nrunTimeModifiable false;\nfunctions\n{{\n{forces}}}\n",
+            spec.iterations
+        ),
+    ))?;
+    let u_scheme = if spec.second_order {
+        "bounded Gauss linearUpwind grad(U)"
+    } else {
+        "bounded Gauss upwind"
+    };
+    one(write(
+        dir,
+        "system/fvSchemes",
+        "dictionary",
+        &format!(
+            "ddtSchemes {{ default steadyState; }}\ngradSchemes\n{{\n    default Gauss linear;\n    grad(U) cellLimited Gauss linear 1;\n}}\ndivSchemes\n{{\n    default none;\n    div(phi,U) {u_scheme};\n    div(phi,k) bounded Gauss upwind;\n    div(phi,omega) bounded Gauss upwind;\n    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n}}\nlaplacianSchemes {{ default Gauss linear corrected; }}\ninterpolationSchemes {{ default linear; }}\nsnGradSchemes {{ default corrected; }}\nwallDist {{ method meshWave; }}\n"
+        ),
+    ))?;
+    one(write(
+        dir,
+        "system/fvSolution",
+        "dictionary",
+        "solvers\n{\n    p { solver GAMG; smoother GaussSeidel; tolerance 1e-7; relTol 0.01; }\n    \"(U|k|omega)\" { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-8; relTol 0.1; }\n}\nSIMPLE\n{\n    nNonOrthogonalCorrectors 1;\n    consistent no;\n    residualControl { p 1e-4; U 1e-5; \"(k|omega)\" 1e-5; }\n}\nrelaxationFactors\n{\n    fields { p 0.3; }\n    equations { U 0.7; \".*\" 0.7; }\n}\n",
+    ))?;
+    one(write(
+        dir,
+        "system/decomposeParDict",
+        "dictionary",
+        "numberOfSubdomains 4;\nmethod scotch;\n",
+    ))?;
+    one(write(
+        dir,
+        "constant/transportProperties",
+        "dictionary",
+        &format!("transportModel Newtonian;\nnu {:e};\n", spec.nu_m2_s),
+    ))?;
+    let turb = "simulationType RAS;\nRAS\n{\n    model kOmegaSST;\n    turbulence on;\n    printCoeffs on;\n}\n";
+    one(write(dir, "constant/momentumTransport", "dictionary", turb))?;
+    one(write(
+        dir,
+        "constant/turbulenceProperties",
+        "dictionary",
+        turb,
+    ))?;
+    // Turbulence at the far field: 0.1 percent of the tip speed, viscosity ratio 10.
+    let ut = spec.tip_speed_m_s();
+    let k0 = 1.5 * (0.001 * ut).powi(2);
+    let omega0 = k0 / (10.0 * spec.nu_m2_s);
+    let field = |name: &str, class: &str, dims: &str, internal: &str, far: &str, wall: &str| {
+        one(write(
+            dir,
+            &format!("0/{name}"),
+            class,
+            &format!(
+                "dimensions      {dims};\ninternalField   uniform {internal};\nboundaryField\n{{\n    farfield {far}\n    \".*\" {wall}\n}}\n"
+            ),
+        ))
+    };
+    field(
+        "U",
+        "volVectorField",
+        "[0 1 -1 0 0 0 0]",
+        "(0 0 0)",
+        "{ type pressureInletOutletVelocity; value uniform (0 0 0); }",
+        "{ type noSlip; }",
+    )?;
+    field(
+        "p",
+        "volScalarField",
+        "[0 2 -2 0 0 0 0]",
+        "0",
+        "{ type totalPressure; p0 uniform 0; value uniform 0; }",
+        "{ type zeroGradient; }",
+    )?;
+    field(
+        "k",
+        "volScalarField",
+        "[0 2 -2 0 0 0 0]",
+        &format!("{k0:e}"),
+        &format!("{{ type inletOutlet; inletValue uniform {k0:e}; value uniform {k0:e}; }}"),
+        &format!("{{ type kqRWallFunction; value uniform {k0:e}; }}"),
+    )?;
+    field(
+        "omega",
+        "volScalarField",
+        "[0 0 -1 0 0 0 0]",
+        &format!("{omega0:e}"),
+        &format!(
+            "{{ type inletOutlet; inletValue uniform {omega0:e}; value uniform {omega0:e}; }}"
+        ),
+        &format!("{{ type omegaWallFunction; value uniform {omega0:e}; }}"),
+    )?;
+    field(
+        "nut",
+        "volScalarField",
+        "[0 2 -1 0 0 0 0]",
+        "0",
+        "{ type calculated; value uniform 0; }",
+        "{ type nutkWallFunction; value uniform 0; }",
+    )?;
+    Ok(())
+}
+
+/// The case against the published thrust coefficient.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HoverComparison {
+    pub measured_ct: f64,
+    pub reference_ct: f64,
+    /// `measured / reference - 1`, percent.
+    pub error_percent: f64,
+    /// `|error| / tolerance`: ADV-18.1 is met when this is at most 1.
+    pub error_over_tolerance: f64,
+}
+
+/// Compares a thrust coefficient with the published value at the same collective setting.
+pub fn compare_ct(measured_ct: f64) -> HoverComparison {
+    let error = measured_ct / REFERENCE_CT - 1.0;
+    HoverComparison {
+        measured_ct,
+        reference_ct: REFERENCE_CT,
+        error_percent: 100.0 * error,
+        error_over_tolerance: error.abs() / REFERENCE_TOLERANCE,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adv_18_reference_numbers() {
+        let s = HoverSpec::default();
+        assert!(
+            (s.tip_speed_m_s() - 149.6).abs() < 0.1,
+            "{}",
+            s.tip_speed_m_s()
+        );
+        // Tip Mach number 0.439 at sea level (a = 340.3 m/s).
+        assert!((s.tip_speed_m_s() / 340.3 - 0.439).abs() < 0.002);
+        // CT 0.00459 is about 506 N at 1.2 kg/m3.
+        assert!((REFERENCE_CT * s.thrust_unit_n() - 506.0).abs() < 2.0);
+        assert!(
+            (s.chord_m / s.radius_m - 1.0 / 6.0).abs() < 1e-3,
+            "aspect ratio 6"
+        );
+        let mean = CT_AT_8_DEG.iter().map(|r| r.2).sum::<f64>() / 4.0;
+        for r in CT_AT_8_DEG {
+            assert!((r.2 / mean - 1.0).abs() < REFERENCE_TOLERANCE, "{r:?}");
+        }
+        assert!(s.problems().is_empty());
+    }
+
+    #[test]
+    fn adv_18_comparison_is_binary_on_the_tolerance() {
+        assert!(compare_ct(0.00459).error_over_tolerance < 1e-12);
+        let c = compare_ct(0.00459 * 1.02);
+        assert!((c.error_percent - 2.0).abs() < 1e-9);
+        assert!(c.error_over_tolerance < 1.0);
+        assert!(compare_ct(0.00459 * 0.96).error_over_tolerance > 1.0);
+    }
+
+    #[test]
+    fn adv_18_invalid_inputs_name_the_fix() {
+        let s = HoverSpec {
+            rpm: 3000.0,
+            ..HoverSpec::default()
+        };
+        assert!(s.problems()[0].contains("Lower the rotation rate"));
+        let s = HoverSpec {
+            radius_m: -1.0,
+            ..HoverSpec::default()
+        };
+        assert!(s.problems()[0].contains("Enter SI values"));
+    }
+
+    #[test]
+    fn adv_18_blade_is_a_closed_pitched_naca_0012_section_stack() {
+        let spec = HoverSpec::default();
+        let stl = blade_stl(&spec, 0);
+        assert!(stl.starts_with("solid blade1"));
+        let verts: Vec<[f64; 3]> = stl
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("vertex "))
+            .map(|l| {
+                let v: Vec<f64> = l.split_whitespace().map(|s| s.parse().unwrap()).collect();
+                [v[0], v[1], v[2]]
+            })
+            .collect();
+        // Closed: every triangle edge is shared by exactly two triangles.
+        assert_eq!(verts.len() % 3, 0);
+        let key = |p: [f64; 3]| [p[0], p[1], p[2]].map(|x| (x * 1e7).round() as i64);
+        let mut edges = std::collections::HashMap::new();
+        for t in verts.chunks(3) {
+            for k in 0..3 {
+                let (a, b) = (key(t[k]), key(t[(k + 1) % 3]));
+                let e = if a < b { (a, b) } else { (b, a) };
+                *edges.entry(e).or_insert(0) += 1;
+            }
+        }
+        assert!(
+            edges.values().all(|&n| n == 2),
+            "the blade surface is not closed"
+        );
+        // Spans the radius, and the tip chord is the chord within the pitch.
+        let rmax = verts.iter().map(|p| p[0].hypot(p[1])).fold(0.0, f64::max);
+        let rmin = verts
+            .iter()
+            .map(|p| p[0].hypot(p[1]))
+            .fold(f64::MAX, f64::min);
+        assert!((rmax - spec.radius_m).abs() < 0.01, "{rmax}");
+        assert!((rmin - 0.1 * spec.radius_m).abs() < 0.01, "{rmin}");
+        // The second blade is the first turned by half a revolution.
+        let b2 = blade_stl(&spec, 1);
+        assert!(b2.starts_with("solid blade2"));
+        let first = |s: &str| {
+            let l = s.lines().find(|l| l.contains("vertex")).unwrap();
+            let v: Vec<f64> = l
+                .trim()
+                .strip_prefix("vertex ")
+                .unwrap()
+                .split_whitespace()
+                .map(|s| s.parse().unwrap())
+                .collect();
+            v
+        };
+        let (a, b) = (first(&stl), first(&b2));
+        assert!(
+            (a[0] + b[0]).abs() < 1e-9 && (a[1] + b[1]).abs() < 1e-9 && (a[2] - b[2]).abs() < 1e-9
+        );
+        // Positive collective: the leading edge (the first section point, turning +y) is above
+        // the trailing edge.
+        let le_z = verts
+            .iter()
+            .filter(|p| (p[0] - 0.5).abs() < 0.05 && p[1] > 0.0)
+            .map(|p| p[2])
+            .fold(f64::MIN, f64::max);
+        let te_z = verts
+            .iter()
+            .filter(|p| (p[0] - 0.5).abs() < 0.05 && p[1] < 0.0)
+            .map(|p| p[2])
+            .fold(f64::MAX, f64::min);
+        assert!(le_z > te_z);
+    }
+
+    #[test]
+    fn adv_18_case_files_are_written() {
+        let dir = std::env::temp_dir().join(format!("orion-adv18h-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        write_case(&dir, &HoverSpec::default()).unwrap();
+        for f in [
+            "constant/triSurface/blade1.stl",
+            "constant/triSurface/blade2.stl",
+            "system/blockMeshDict",
+            "system/snappyHexMeshDict",
+            "system/surfaceFeatureExtractDict",
+            "system/topoSetDict",
+            "constant/MRFProperties",
+            "system/fvSolution",
+            "0/U",
+            "0/p",
+            "0/k",
+            "0/omega",
+            "0/nut",
+        ] {
+            assert!(dir.join(f).exists(), "{f}");
+        }
+        let c = std::fs::read_to_string(dir.join("system/controlDict")).unwrap();
+        assert!(c.contains("blade1_forces") && c.contains("blade2_forces"));
+        let m = std::fs::read_to_string(dir.join("constant/MRFProperties")).unwrap();
+        assert!(m.contains("omega       130.89"), "{m}");
+        let s = std::fs::read_to_string(dir.join("system/fvSchemes")).unwrap();
+        assert!(s.contains("linearUpwind"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}
