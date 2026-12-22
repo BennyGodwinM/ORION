@@ -117,7 +117,7 @@ Optional fields are omitted when empty (`snapshot`, `before_snapshot`, `category
 | `mesh_quality_override` | The mesh gate is overridden. | No |
 | `recovery_note` | A recovery action. | No |
 | `suppression`, `dependency_resolution`, `restoration` | The matching S-06 action. | No |
-| `rollback`, `rollback_undo` | **Roll back to here** and **Undo rollback** on S-06. | No |
+| `rollback`, `rollback_undo` | **Roll back here** and **Undo rollback** on S-06. | No |
 
 : Entry kinds. {#tbl:hist-kinds}
 

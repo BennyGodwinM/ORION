@@ -192,7 +192,7 @@ Clicking **Solver is gone** while a solver is still writing to the case can corr
 
 The **Residual** plot shows the residual of each solved field against iteration, with one line per field; for a transient run it takes one sample per time step. **Residual shown** switches between the initial residual (before each solve) and the final one (after it). The checkboxes under **Show residuals** hide or show a field's line at once. The plots are interactive: drag to pan, scroll to zoom, hover a line to read the exact stored value, and **Reset view** (or a double click) fits the plot to all values again. They update as new samples arrive, from files read without disturbing the solver that is still writing them.
 
-The plots export from the buttons under each: **Export residuals (CSV)…** and **Export residual plot (PNG)…**, and the same for force coefficients, continuity errors and field minimum and maximum.
+The plots export from the buttons under each: **Export residuals (CSV)…** and **Export residual plot…**, and the same for force coefficients, continuity errors and field minimum and maximum.
 
 Further plots appear when the solver wrote the data: **Continuity errors** and **Time step continuity error**, **Field minimum and maximum** (switched on by the function object in Case Setup), **Probes** and **Surface averages**.
 
@@ -220,7 +220,7 @@ Under **Run settings**, the sections **Guards and warnings** and **Run limits** 
 
 **Run warnings.** The heading **Run warnings** collects what the run shows: residual growth, a high Courant number and negative values in fields that must be positive; it reads `No warnings.` when there are none. Queued runs and headless sweeps get the same guards and record their inputs.
 
-**Change run parameters.** While a transient run is going, the fold **Change run parameters** lets you edit run parameters and click **Apply to running solver**; the solver reads the new values at its next time step and the change is recorded.
+**Change run parameters.** While a transient run is going, the fold **Change run parameters** lets you edit run parameters and click **Apply to solver**; the solver reads the new values at its next time step and the change is recorded.
 
 ## The finished run
 

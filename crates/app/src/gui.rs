@@ -4910,7 +4910,7 @@ impl OrionApp {
 
         if cfg!(debug_assertions)
             && ui
-                .button("Simulate WSL2 error (debug)")
+                .button("Simulate WSL2 error")
                 .on_hover_text("Debug builds only: shows the error shown when WSL2 is not found")
                 .clicked()
         {
@@ -5380,7 +5380,7 @@ impl OrionApp {
                 self.study_results.export_derivatives_to(&path);
             }
         }
-        // NUM-12: Load measured data (CSV)… and Export differences (CSV)….
+        // NUM-12: Load measured data… and Export differences (CSV)….
         if std::mem::take(&mut self.study_results.measured_request) {
             if let Some(path) = (self.study_csv_open_dialog)("Choose measured data (CSV)") {
                 self.study_results.load_measured(&path);
@@ -5392,7 +5392,7 @@ impl OrionApp {
                 self.study_results.export_differences_to(&path);
             }
         }
-        // INT-13: Merge with another study (CSV)… asks for the other table, then where to save.
+        // INT-13: Merge another study… asks for the other table, then where to save.
         if std::mem::take(&mut self.study_results.merge_request) {
             if let Some(other) =
                 (self.study_csv_open_dialog)("Choose another study's results table")
@@ -5882,6 +5882,9 @@ impl OrionApp {
                 if settings_action.apply_convergence_clicked {
                     self.run_monitoring.submit_convergence_criterion();
                 }
+                if settings_action.preview_decomposition_clicked {
+                    self.start_decomposition_preview();
+                }
                 history_action = Some(self.run_monitoring.render_run_history(ui));
             }
             RunScreenState::Loading => {
@@ -5911,6 +5914,9 @@ impl OrionApp {
                 let settings_action = self.run_monitoring.render_run_settings(ui);
                 if settings_action.apply_convergence_clicked {
                     self.run_monitoring.submit_convergence_criterion();
+                }
+                if settings_action.preview_decomposition_clicked {
+                    self.start_decomposition_preview();
                 }
                 history_action = Some(self.run_monitoring.render_run_history(ui));
             }
@@ -6540,7 +6546,7 @@ impl OrionApp {
                 );
             }
         }
-        // FAA-04: "Export validation and analysis report…" asks where to save.
+        // FAA-04: "Export FAA report…" asks where to save.
         if std::mem::take(&mut self.history_trust.credibility.faa_export_request) {
             if let Some(path) = (self.vv_report_dialog)("validation-and-analysis-report.md") {
                 let base = self.mesh.case_dir.clone();
@@ -6776,7 +6782,7 @@ impl OrionApp {
                         self.post_processing.export_line_to(&path);
                     }
                 }
-                // PST-13: Export VTK… / Export cell values (CSV)… ask where to save.
+                // PST-13: Export VTK… / Export cell values… ask where to save.
                 if std::mem::take(&mut self.post_processing.vtk_export_request) {
                     let name = format!("{}.vtu", self.post_processing.case_name);
                     if let Some(path) = (self.vtk_save_dialog)(&name) {
@@ -6992,6 +6998,37 @@ impl OrionApp {
     /// case directory Case Setup already wrote, recording the run under the current project's
     /// own Run History file. Also how Retry and Resume run the case again: a stopped case's
     /// `controlDict` already says `startFrom latestTime;`.
+    /// RUN-06: "Preview decomposition" — splits a scratch copy of the mesh in the background and
+    /// shows the balance. A missing installation or mesh is shown in the preview area.
+    fn start_decomposition_preview(&mut self) {
+        use crate::screens::run_monitoring::DecompositionPreviewState;
+        let installation = match self.openfoam.usable() {
+            Ok(installation) => installation,
+            Err(refusal) => {
+                self.run_monitoring.decomposition_preview =
+                    DecompositionPreviewState::Failed(format!(
+                        "{}. Open Settings > OpenFOAM to choose an installation",
+                        refusal.banner().problem.trim_end_matches('.')
+                    ));
+                return;
+            }
+        };
+        let cores = self.run_monitoring.cores.value.unwrap_or(1);
+        if cores < 2 {
+            self.run_monitoring.decomposition_preview = DecompositionPreviewState::Failed(
+                "a decomposition needs 2 or more cores. Raise the core count".to_string(),
+            );
+            return;
+        }
+        let backend = (self.solver_backend)(&installation);
+        self.run_monitoring.start_decomposition_preview(
+            self.mesh.case_dir.clone(),
+            installation.distribution.clone(),
+            cores,
+            backend,
+        );
+    }
+
     fn start_solver_run(&mut self) {
         // TOR-06-CGM1u0g: no solver starts on a mesh a suppression or roll-back made out of
         // date; the message names the change and says to mesh again.

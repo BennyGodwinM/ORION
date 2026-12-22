@@ -25,6 +25,19 @@ fn store(ctx: &egui::Context) -> Option<GroupStore> {
     ctx.data(|d| d.get_temp::<GroupStore>(store_id()))
 }
 
+#[cfg(test)]
+thread_local! {
+    /// UIX-37 audit: the rectangle of the body of each open group drawn since the last
+    /// [`take_open_bodies`], so a test can tell which controls sit in a group.
+    static OPEN_BODIES: std::cell::RefCell<Vec<egui::Rect>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The bodies of the open groups drawn since the last call (tests only).
+#[cfg(test)]
+pub fn take_open_bodies() -> Vec<egui::Rect> {
+    OPEN_BODIES.with(|b| std::mem::take(&mut *b.borrow_mut()))
+}
+
 /// What a collapsible header does besides egui's own `show`.
 pub trait GroupExt {
     /// Like `show`, but the group keeps the user's choice across restarts. `key` names the group
@@ -91,6 +104,10 @@ impl GroupExt for egui::CollapsingHeader {
                     groups.insert(key.to_string(), after);
                 }
             }
+        }
+        #[cfg(test)]
+        if let Some(body) = &response.body_response {
+            OPEN_BODIES.with(|b| b.borrow_mut().push(body.rect));
         }
         response
     }
