@@ -880,9 +880,10 @@ pub enum Command {
         #[arg(long)]
         cell: Option<f64>,
     },
-    /// ADV-01: write a Mach 10 blunt body (a half cylinder in a hypersonic stream, inviscid
-    /// rhoCentralFoam) into CASE, in a perfect gas or in air with a specific heat that rises with
-    /// temperature. Run `blockMesh`, `rhoCentralFoam` and `postProcess -func writeCellCentres
+    /// ADV-01: write a Mach 10 blunt body case.
+    ///
+    /// A half cylinder in a hypersonic stream (inviscid rhoCentralFoam) is written into CASE, in a
+    /// perfect gas or in air with a specific heat that rises with temperature. Run `blockMesh`, `rhoCentralFoam` and `postProcess -func writeCellCentres
     /// -latestTime` there, then the same command with `--report` reads the shock stand-off distance
     /// on the stagnation line and prints it against Billig's perfect-gas correlation. Exit 0 on
     /// success, 1 when an input is invalid or the run is missing (stderr names the fix).
@@ -908,9 +909,10 @@ pub enum Command {
         #[arg(long)]
         outward_cells: Option<u32>,
     },
-    /// ADV-18: print a rotor's performance (thrust, torque, power, thrust coefficient, power
-    /// coefficient and figure of merit) from the forces on its blade patches in a solved CASE.
-    /// The case must carry `<patch>_forces` function objects (Case Setup writes them). Exit 0 on
+    /// ADV-18: print a rotor's performance.
+    ///
+    /// Gives thrust, torque, power, thrust coefficient, power coefficient and figure of merit from
+    /// the forces on its blade patches in a solved CASE. The case must carry `<patch>_forces` function objects (Case Setup writes them). Exit 0 on
     /// success, 1 when the forces are missing, 2 for a bad value.
     RotorPerformance {
         /// The solved case folder.
@@ -937,8 +939,9 @@ pub enum Command {
         #[arg(long, default_value_t = 1.225)]
         density: f64,
     },
-    /// ADV-23: a rotor sweep. Without `--report`, makes one case per value in OUT/case-NNNN from
-    /// the BASE case (a rotor in a rotating zone: `constant/MRFProperties` with one `omega`),
+    /// ADV-23: make the cases of a rotor sweep, or plot their curve.
+    ///
+    /// Without `--report`, makes one case per value in OUT/case-NNNN from the BASE case (a rotor in a rotating zone: `constant/MRFProperties` with one `omega`),
     /// each with its rotation rate and, for a stream, its freestream speed. Run the cases, then
     /// the same command with `--report` and the blade patches writes `rotor-curve.csv` and the
     /// power coefficient plot `rotor-curve.svg` into OUT. Exit 0 on success, 1 when the base case
