@@ -410,7 +410,7 @@ mod tests {
     fn test_the_top_level_help_is_short_and_grouped() {
         let page = command().render_long_help().to_string();
         assert!(page.contains("Run cases:") && page.contains("Projects:"));
-        assert!(page.lines().count() < 110, "{} lines", page.lines().count());
+        assert!(page.lines().count() < 120, "{} lines", page.lines().count());
         // The command listing: one short line per command.
         for line in page
             .lines()

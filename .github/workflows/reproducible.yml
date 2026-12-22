@@ -1,0 +1,63 @@
+name: Reproducible build
+
+# VER-19: two builds from the same source on two machines give executables with the same
+# checksum. Two windows-latest jobs build orion.exe with scripts/reproducible-build.ps1 from
+# different checkout directories; the third job fails if the SHA-256 values differ.
+# Windows minutes are limited, so this runs only on demand and for release tags.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  # Also when the recipe itself changes (a non-draft PR), so a change cannot break it unseen.
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "scripts/reproducible-build.*"
+      - ".github/workflows/reproducible.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ['a1/orion', 'b2/deeper/src']
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ matrix.dir }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build orion.exe with the reproducible recipe
+        working-directory: ${{ matrix.dir }}
+        run: |
+          $hash = & .\scripts\reproducible-build.ps1 | Select-Object -Last 1
+          "$hash  orion.exe" | Tee-Object -FilePath "$env:RUNNER_TEMP\sha256.txt"
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\out" | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\sha256.txt" "$env:RUNNER_TEMP\out\sha256.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sha256-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/out/sha256.txt
+
+  compare:
+    needs: build
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sha256-*
+      - name: Same checksum on both machines
+        shell: bash
+        run: |
+          cat sha256-*/sha256.txt
+          [ "$(cat sha256-*/sha256.txt | awk '{print $1}' | sort -u | wc -l)" = 1 ] \
+            || { echo "::error::VER-19: the two builds differ. See docs/reproducible-build.md."; exit 1; }

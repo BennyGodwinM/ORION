@@ -172,13 +172,13 @@ impl WedgeSpec {
     }
 }
 
-fn header(class: &str, object: &str) -> String {
+pub(crate) fn header(class: &str, object: &str) -> String {
     format!(
         "FoamFile\n{{\n    version     2.0;\n    format      ascii;\n    class       {class};\n    object      {object};\n}}\n\n"
     )
 }
 
-fn write(dir: &Path, rel: &str, class: &str, body: &str) -> Result<(), String> {
+pub(crate) fn write(dir: &Path, rel: &str, class: &str, body: &str) -> Result<(), String> {
     let path = dir.join(rel);
     let object = path
         .file_name()

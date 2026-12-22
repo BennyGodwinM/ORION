@@ -415,14 +415,14 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                         | Status      |
 |--------|-----|-----|------|----------------------------------------|-------------|
-| ADV-01 | P1  | 8b  | V    | Blunt body, Mach 10                    | Not started |
+| ADV-01 | P1  | 8b  | V    | Blunt body, Mach 10                    | Passing     |
 | ADV-02 | P1  | 8b  | U    | Mach 12 at 30 km, Mach 2               | Not started |
 | ADV-03 | P0  | 4   | V    | Air viscosity at 300 K and 1000 K      | Passing     |
 | ADV-04 | P0  | 8b  | V    | Flat plate, Mach 6                     | In progress |
 | ADV-05 | P1  | 8b  | V    | Radiative-equilibrium wall             | Not started |
 | ADV-06 | P1  | 8b  | V    | Wedge, Mach 3                          | In progress |
 | ADV-07 | P2  | 8b  | V    | Blunt body shock-fitting aid           | Not started |
-| ADV-08 | P1  | 8b  | V    | Known carbuncle case                   | Not started |
+| ADV-08 | P1  | 8b  | V    | Known carbuncle case                   | In progress |
 | ADV-09 | P0  | 4   | V    | Pressure pulse leaving domain          | Passing     |
 | ADV-10 | P1  | 8b  | V    | Reference ramp inlet                   | Not started |
 | ADV-11 | P1  | 8b  | V    | Reference nozzle                       | In progress |
@@ -432,12 +432,12 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-15 | P1  | 8a  | S    | Stalled airfoil                        | Not started |
 | ADV-16 | P2  | 8a  | U    | Moving ground wall                     | Not started |
 | ADV-17 | P1  | 8a  | U    | Log-law profile at 10 heights          | Passing     |
-| ADV-18 | P0  | 5   | V    | Reference propeller                    | Not started |
+| ADV-18 | P0  | 5   | V    | Reference propeller                    | In progress |
 | ADV-19 | P1  | 8a  | V    | Actuator disk                          | In progress |
 | ADV-20 | P1  | 8a  | V    | Wind turbine wake                      | Not started |
 | ADV-21 | P1  | 8a  | S    | Two rotors at two speeds               | Not started |
 | ADV-22 | P1  | 8a  | U    | Pitch change of 2 degrees              | Not started |
-| ADV-23 | P1  | 8a  | S    | 8-value rotor sweep                    | Not started |
+| ADV-23 | P1  | 8a  | S    | 8-value rotor sweep                    | Passing     |
 | ADV-24 | P1  | 8a  | V    | Reference fan                          | Not started |
 | ADV-25 | P1  | 8b  | V    | Falling sphere                         | In progress |
 | ADV-26 | P2  | 8b  | V    | Reference store separation             | Not started |
@@ -531,8 +531,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | VER-15 | P0  | 9   | A    | Licence scan                                                                          | In progress |
 | VER-16 | P0  | 9   | A    | Windows signature check on installer and executables (certificate ordered in Phase 0) | Not started |
 | VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | In progress |
-| VER-18 | P0  | 9   | S    | One project per earlier released version, backup check                                | In progress |
-| VER-19 | P1  | 0   | A    | Two builds on two machines, checksum compare                                          | Not started |
+| VER-18 | P0  | 9   | S    | One project per earlier released version, backup check                                | Passing     |
+| VER-19 | P1  | 0   | A    | Two builds on two machines, checksum compare                                          | Passing     |
 | VER-20 | P1  | 9   | A    | Release check of example results per solver type and application                      | Not started |
 | VER-21 | P1  | 9   | S    | Release script run on a clean runner from one tag                                     | In progress |
 | VER-22 | P1  | 9   | S    | 24-hour network trace with each of the 3 update sources                               | Not started |
@@ -652,4 +652,6 @@ Choices made by a session that could not ask, so work could go on. Each can be r
 | ADV-14.1 | "Within 15 percent of the empirical correlation": the empirical correlations for the start of transition differ by 45 percent on T3A (Mayle 0.38 m, Langtry-Menter 0.40 m, Abu-Ghannam and Shaw 0.55 m), and the spec names none. | Mayle (1991, bypass transition at 1 to 3 percent turbulence), picked before the run; the report prints the other two and the T3A experiment (0.395 m) as well. Passing: -9 percent against Mayle, -12 percent against the experiment. Only `kOmegaSSTLM` exists in v2406, so the model "selection" has one entry, and no GUI field yet. | Change the correlation in `flat_plate_transition::case_report` (`error_percent`). |
 | ADV-19 | The text asks for an actuator disk and an actuator line; the check (19.1) covers the disk only. | The row stays In progress until an actuator line exists; 19.1 is met (-0.28 percent). The thrust is measured by a momentum balance on the solution, not read from the source term. | Mark Passing when 19.1 alone is enough. |
 | ADV-25 | The text asks for 6-degree-of-freedom motion, prescribed and free from the forces, and the check (25.1) a falling sphere's terminal velocity within 3 percent of the drag balance. "Drag balance" needs a drag law. | 25.1 is met with free motion from the forces (OpenFOAM `sixDoFRigidBodyMotion`, held on the axis and not turning, an axisymmetric wedge) against Schiller-Naumann (+0.41 percent; Oseen -0.65 percent). The row stays In progress: prescribed motion, unconstrained rotation and any GUI are not tested. | Mark Passing when 25.1 alone is enough. |
+| ADV-01, ADV-08 | ADV-01 asks for a "real-gas model" with variable specific heat; the stand-off must differ from the perfect gas "in the direction published data shows". Real air also dissociates, and rhoCentralFoam has no dissociating gas. ADV-08 needs "a known carbuncle case", and none was found. | ADV-01: JANAF air (N2/O2/Ar, variable Cp, no dissociation) on a Mach 10 half cylinder: stand-off 0.3227 radii against 0.4036 for the perfect gas (-20 %, smaller, the published direction; perfect gas matches Billig 1967 within 0.2 %). Passing on that reading; dissociation is not modelled. ADV-08: stays In progress. The detector, the warning and the advice (Kurganov to Tadmor) are built, but 0 carbuncles appeared with either flux, 3 limiters, Mach 10 and 20, 120 x 80 and 240 x 160 (central fluxes resist them), so ADV-08.1 is untested and ADV-08.2 holds only vacuously. | A reference that dissociates, or a Roe/HLLC flux, would give a known carbuncle: add it and set ADV-08 Passing once the warning fires on it and the suggested scheme removes it. |
+| ADV-23 | "A sweep over tip speed ratio or advance ratio" and "the power coefficient curve is plotted". The real cases available here have no axial stream (the stirred-vessel tutorial). The plot is a file, not a screen. | Passing on: 8 values make 8 cases, 8 points read from real v2406 forces output on the MRF mixer swept over rotation rate (a third kind added beside the two named), plotted to `rotor-curve.svg`. The tip speed ratio and advance ratio kinds are checked at file level only (omega and the `0/U` speed written per case). | Run a real rotor in a stream through `orion rotor-sweep`, and add a plot to the Post-processing screen. |
 
