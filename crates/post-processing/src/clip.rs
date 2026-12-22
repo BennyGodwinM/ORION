@@ -60,7 +60,7 @@ impl Clip {
             weighted += volume * cell_values.get(cell)?;
             total += volume;
         }
-        (total > 0.0).then(|| weighted / total)
+        (total > 0.0).then_some(weighted / total)
     }
 }
 

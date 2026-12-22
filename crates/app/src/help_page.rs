@@ -274,6 +274,45 @@ mod tests {
         assert_eq!(titles.len(), all.len());
     }
 
+    /// UIX-05: the master list of modules (spec A.2: Sections 2 to 15, 14 entries) each has a
+    /// help topic, and a term from each topic finds that topic first in under 200 ms.
+    #[test]
+    fn test_uix_05_a_topic_for_each_of_the_14_spec_modules() {
+        let all = topics();
+        // (section code, the topic that covers it, a term that names it)
+        let modules: [(&str, &str, &str); 14] = [
+            ("ARC", "How ORION works with OpenFOAM", "telemetry"),
+            ("BAS", "Everyday behaviour", "long operation"),
+            ("REL", "Saving, autosave and recovery", "autosave"),
+            ("PRJ", "Projects, cases and export", "allrun"),
+            ("GEO", "Importing geometry", "stl"),
+            ("MSH", "Meshing with snappyHexMesh", "snappyHexMesh"),
+            ("PHY", "Setting up a case", "atmosphere"),
+            ("RUN", "Starting, stopping and resuming a run", "resume"),
+            ("MON", "Watching a run", "residual"),
+            ("PST", "Looking at results", "iso-surface"),
+            ("UIX", "Getting started", "workflow"),
+            ("ADV", "Advanced physics templates", "venturi"),
+            ("NUM", "Mesh convergence and GCI", "GCI"),
+            ("INT", "Exchanging data with other tools", "polar"),
+        ];
+        for (code, title, term) in modules {
+            assert!(
+                all.iter().any(|t| t.title == title),
+                "{code}: no topic '{title}'"
+            );
+            let start = std::time::Instant::now();
+            let found = search(all, term);
+            let took = start.elapsed();
+            assert!(
+                took < std::time::Duration::from_millis(200),
+                "{code} {term}: {took:?}"
+            );
+            let first = found.first().map(|&i| all[i].title.as_str());
+            assert_eq!(first, Some(title), "{code}: searching '{term}'");
+        }
+    }
+
     /// NUM-14: every turbulence model and every solver family the Case Setup offers has a help
     /// topic "Limits: <name>" whose text says where it is weak. A new model or family fails this
     /// test until its topic is written.
@@ -284,6 +323,12 @@ mod tests {
         let names: Vec<String> = TurbulenceModel::ALL
             .iter()
             .map(|m| m.name().to_string())
+            // PHY-03: the sub-grid-scale models of the LES family are turbulence models too.
+            .chain(
+                case_writer::les::SgsModel::ALL
+                    .iter()
+                    .map(|m| m.name().to_string()),
+            )
             .chain(SolverFamily::ALL.iter().map(|f| f.label().to_string()))
             .collect();
         for name in &names {

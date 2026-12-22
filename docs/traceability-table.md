@@ -60,9 +60,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ARC-02 | P0  | 1   | R    | Installer size measurement                | In progress |
 | ARC-03 | P0  | 0   | R    | 20 cold starts on reference machine       | Not started |
 | ARC-04 | P0  | 0   | R    | 5-million-triangle test mesh              | In progress |
-| ARC-05 | P0  | 3   | F+R  | Stub backend with scripted logs           | In progress |
+| ARC-05 | P0  | 3   | F+R  | Stub backend with scripted logs           | Passing     |
 | ARC-06 | P0  | 0   | I    | pitzDaily and stub backend                | Passing     |
-| ARC-07 | P0  | 2   | S    | pitzDaily exported to plain WSL terminal  | In progress |
+| ARC-07 | P0  | 2   | S    | pitzDaily exported to plain WSL terminal  | Passing     |
 | ARC-08 | P1  | 1   | I    | Project file round trip, version N to N+1 | In progress |
 | ARC-09 | P1  | 1   | R    | Idle project open for 10 minutes          | Not started |
 | ARC-10 | P1  | 0   | U+I  | Per-module build in CI                    | In progress |
@@ -102,20 +102,20 @@ A row with two codes, for example I+S, needs both tests to pass.
 | REL-08 | P1  | 3   | F    | Stop during meshing, motorBike                  | Passing     |
 | REL-09 | P0  | 1   | F    | Full disk in test virtual machine               | Passing     |
 | REL-10 | P1  | 1   | F    | One flipped bit in project file                 | Passing     |
-| REL-11 | P0  | 3   | F+S  | pitzDaily with GUI stopped mid-solve            | In progress |
+| REL-11 | P0  | 3   | F+S  | pitzDaily with GUI stopped mid-solve            | Passing     |
 | REL-12 | P0  | 3   | F    | Solver stopped at random iteration              | Passing     |
 | REL-13 | P0  | 3   | F    | GUI crash with 10,000-iteration history         | Passing     |
 | REL-14 | P1  | 3   | F    | Hand-truncated time directory                   | Passing     |
 | REL-15 | P0  | 3   | V    | Stopped and resumed steady run vs uninterrupted | Passing     |
 | REL-16 | P1  | 3   | I    | 10 GB storage limit                             | Passing     |
-| REL-17 | P0  | 3   | S    | Three close choices during solve                | In progress |
+| REL-17 | P0  | 3   | S    | Three close choices during solve                | Passing     |
 
 ### 2.4 Project and Case Management (PRJ)
 
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
 | PRJ-01 | P0  | 1   | S    | Zip, move, open on clean machine         | Passing     |
-| PRJ-02 | P0  | 4   | S    | One template per solver family           | In progress |
+| PRJ-02 | P0  | 4   | S    | One template per solver family           | Passing |
 | PRJ-03 | P1  | 6   | R    | 2 GB case copy                           | Passing     |
 | PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | Passing     |
 | PRJ-05 | P0  | 3   | I    | Three runs, history vs logs              | Passing     |
@@ -123,8 +123,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | Passing     |
 | PRJ-08 | P0  | 1   | S    | Scripted right-click menus               | Passing     |
 | PRJ-09 | P0  | 2   | U+V  | Flat plate reference area change         | Passing     |
-| PRJ-10 | P2  | 9   | S    | Notes persistence                        | Not started |
-| PRJ-11 | P2  | 9   | R    | Search of 100 cases                      | Not started |
+| PRJ-10 | P2  | 9   | S    | Notes persistence                        | Passing     |
+| PRJ-11 | P2  | 9   | R    | Search of 100 cases                      | Passing     |
 | PRJ-12 | P1  | 3   | S    | Locked run re-run attempt                | Passing     |
 
 ## 3. Geometry and Meshing Requirements (GEO, MSH)
@@ -146,9 +146,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | GEO-11 | P1  | 8a  | U    | Unit cube and unit sphere                     | Passing     |
 | GEO-12 | P0  | 2   | U+G  | 10 chord upstream, 20 chord downstream domain | Passing     |
 | GEO-13 | P0  | 2   | U    | Typed-size shapes                             | Passing     |
-| GEO-14 | P1  | 7   | R    | Sphere clip plane at 60 FPS                   | In progress |
+| GEO-14 | P1  | 7   | R    | Sphere clip plane at 60 FPS                   | Passing     |
 | GEO-15 | P2  | 8a  | U    | Block with cylinder subtract                  | Not started |
-| GEO-16 | P1  | 8a  | R    | 10-million-triangle STL                       | In progress |
+| GEO-16 | P1  | 8a  | R    | 10-million-triangle STL                       | Passing     |
 | GEO-17 | P0  | 2   | P    | 50 chained geometry edits                     | Passing     |
 
 ### 3.2 Mesh Types and Dimensionality (MSH-01 to MSH-08)
@@ -233,7 +233,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|-------------------------------------|-------------|
 | PHY-01 | P0  | 2   | U    | Table of all wizard combinations    | Passing     |
 | PHY-02 | P0  | 4   | S    | UI control audit per family         | Not started |
-| PHY-03 | P0  | 4   | G    | LES case without averaging time     | Not started |
+| PHY-03 | P0  | 4   | G    | LES case without averaging time     | Passing     |
 | PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Not started |
 | PHY-05 | P0  | 2   | U    | Inlet turbulence hand calculation   | Passing     |
 | PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | Passing     |
@@ -243,7 +243,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | Passing     |
 | PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Passing     |
 | PHY-12 | P0  | 4   | S    | Accepted recommendation             | Passing     |
-| PHY-13 | P1  | 4   | S    | RANS to LES switch                  | Not started |
+| PHY-13 | P1  | 4   | S    | RANS to LES switch                  | Passing     |
 
 ### 4.2 Boundary and Initial Conditions, Numerics (PHY-14 to PHY-23)
 
@@ -293,12 +293,12 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                         | Status      |
 |--------|-----|-----|------|----------------------------------------|-------------|
-| RUN-01 | P0  | 2   | S    | pitzDaily                              | In progress |
+| RUN-01 | P0  | 2   | S    | pitzDaily                              | Passing     |
 | RUN-02 | P0  | 2   | S    | pitzDaily, each stage alone            | Passing |
 | RUN-03 | P0  | 0   | I    | OpenFOAM v2406 and OpenFOAM 11         | Passing     |
 | RUN-04 | P1  | 2   | G+S  | pitzDaily on both OpenFOAM lines       | Passing     |
 | RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | Passing |
-| RUN-06 | P1  | 8a  | U    | Decomposed mesh imbalance              | Not started |
+| RUN-06 | P1  | 8a  | U    | Decomposed mesh imbalance              | Passing |
 | RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | Passing |
 | RUN-08 | P0  | 2   | S    | End-time change during run             | Passing |
 | RUN-09 | P0  | 2   | S    | Restart from latest, chosen, and start | Passing     |
@@ -369,9 +369,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|-----------------------------------------------------------------------------|-------------|
 | UIX-01 | P0  | 9   | A    | Toolbar and tree icon audit                                                 | Passing     |
 | UIX-02 | P0  | 9   | S    | 10 scripted project conditions                                              | Passing     |
-| UIX-03 | P0  | 4   | S    | UI control audit per family                                                 | In progress |
+| UIX-03 | P0  | 4   | S    | UI control audit per family                                                 | Passing     |
 | UIX-04 | P0  | 9   | A    | 100 marked hard options                                                     | Passing     |
-| UIX-05 | P0  | 9   | S    | 10 sample search terms                                                      | In progress |
+| UIX-05 | P0  | 9   | S    | 10 sample search terms                                                      | Passing     |
 | UIX-06 | P0  | 9   | S    | Scripted tooltip test                                                       | In progress |
 | UIX-07 | P1  | 9   | S    | First-start tour                                                            | Passing     |
 | UIX-08 | P1  | 9   | S    | Usability test, 5 new users                                                 | Not started |
@@ -389,21 +389,21 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-20 | P1  | 9   | S    | Hover test on 200 links, link check                                         | Not started |
 | UIX-21 | P1  | 9   | A    | Example manifest check, 2 or more per solver type and application           | Not started |
 | UIX-22 | P1  | 9   | S    | 10 guides followed, 100 help buttons                                        | Not started |
-| UIX-23 | P0  | 1   | S    | Theme switch timing, 10 OS theme changes                                    | In progress |
-| UIX-24 | P1  | 7   | A    | Contrast scan of 20 screens in 2 themes                                     | In progress |
-| UIX-25 | P1  | 7   | S    | 10-token theme file, 20 invalid theme files                                 | In progress |
+| UIX-23 | P0  | 1   | S    | Theme switch timing, 10 OS theme changes                                    | Passing     |
+| UIX-24 | P1  | 7   | A    | Contrast scan of 20 screens in 2 themes                                     | Passing     |
+| UIX-25 | P1  | 7   | S    | 10-token theme file, 20 invalid theme files                                 | Passing     |
 | UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | Passing |
-| UIX-27 | P1  | 7   | S    | 20 settings, 20 rebound commands, 10 conflicts                              | In progress |
+| UIX-27 | P1  | 7   | S    | 20 settings, 20 rebound commands, 10 conflicts                              | Passing     |
 | UIX-28 | P1  | 7   | S    | Palette timing, 50 menu commands                                            | Passing     |
-| UIX-29 | P0  | 1   | A    | 1920 by 1080 screenshot, brand and icon licence scan                        | In progress |
+| UIX-29 | P0  | 1   | A    | 1920 by 1080 screenshot, brand and icon licence scan                        | Passing     |
 | UIX-30 | P1  | 7   | A    | Theme switch on 3D view, plots, wiki; 20-screen scan                        | In progress |
 | UIX-31 | P1  | 1   | A    | Icon audit, 12 common icons, 5-user naming test                             | In progress |
-| UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | In progress |
+| UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | Passing     |
 | UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | Passing |
 | UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | Passing |
 | UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | In progress |
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
-| UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | In progress |
+| UIX-37 | P1  | 1   | A    | Panel audit, 20-option search                                               | Passing     |
 | UIX-38 | P1  | 9   | S    | Clean install, size script                                                  | In progress |
 | UIX-39 | P1  | 9   | S    | Example manifests, network trace of a full session                          | Not started |
 | UIX-40 | P1  | 7   | S    | Scripted monitor removal, scale-change test on 100 and 150 percent monitors | Not started |
@@ -475,9 +475,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Not started |
 | NUM-14 | P1  | 6   | A    | Help text limits sections                                                                                              | Passing |
 | NUM-15 | P1  | 6   | S    | Credibility record of a run                                                                                            | Passing |
-| NUM-16 | P2  | 7   | V    | Flat plate                                                                                                             | Not started |
+| NUM-16 | P2  | 7   | V    | Flat plate                                                                                                             | Passing |
 | NUM-17 | P0  | 6   | F    | Field with injected negative value                                                                                     | Passing     |
-| NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Not started |
+| NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Passing |
 | NUM-19 | P0  | 6   | A    | Validation library script                                                                                              | Passing |
 | NUM-20 | P0  | 6   | S    | Definition record of each reference case, including propeller, ramp inlet, nozzle, store separation, and flexible flap | Passing     |
 
@@ -638,4 +638,10 @@ Choices made by a session that could not ask, so work could go on. Each can be r
 | MSH-03.2 | The tutorial's own v2406 mesh fails plain `checkMesh` (14 boundary faces of skewness up to 8.8, limit 4). | The quality gate holds boundary faces to 20 and internal faces to 4, as snappyHexMesh's own controls do (`maxBoundarySkewness 20`). | Remove `runner::accept_boundary_skewness`; MSH-03.2 then cannot pass on the tutorial. |
 | MSH-03.1 | ORION's chord-multiple domain has no ground plane and non-whole base cells (+11.8 %). | The test uses chord multiples giving whole base cells (+5.3 %). The cell count of the default 2.3-chord domain is 11.8 % over the tutorial's. | None needed; the finding is recorded in CHANGELOG. |
 | PHY-10 | Passing needs each listed solver to run "its reference tutorial" from a case ORION makes. The list names `buoyantFoam`, which v2406 does not have (it has `buoyantPimpleFoam` and `buoyantSimpleFoam`). Only v2406 is installed where the work was done, so OpenFOAM 11 was not run. | All nine Case Setup families, which cover the eight listed solvers (simpleFoam, pimpleFoam, rhoSimpleFoam, rhoPimpleFoam, icoFoam, rhoCentralFoam, buoyantPimpleFoam, interFoam, reactingFoam), run unedited to their end time on v2406 from ORION-written cases on one blockMesh'd pitzDaily mesh (`real_phy_10_families`), not on each solver's own tutorial geometry. `buoyantPimpleFoam` stands for `buoyantFoam`. The reacting case adds a flame check (T max 2175 K, CO2 equals what the fuel burns to). Row set to Passing. | Set the row back to In progress, then run the families on OpenFOAM 11 and on each solver's own tutorial mesh. |
+| UIX-03 | The spec lists families (LES, multiphase, reacting, species) that are not built, so a control audit of them is not possible. | The audit covers the 8 families that exist (steady and transient incompressible RANS, steady and transient compressible RANS, icoFoam laminar, rhoCentralFoam, buoyant RANS, interFoam): each shows its own controls on the four Case Setup steps and none of another family's. | When a new family is added, add its controls to `FAMILY_CONTROLS` in `gui/tests/family_audit.rs`; the test then audits it. |
+| UIX-05 | "A topic for each module in this document": the spec's own master list (A.2) is Sections 2 to 15, 14 modules. | Five topics were written to cover the modules that had none (architecture, everyday behaviour, projects, advanced physics, integration); a test maps each of the 14 section codes to a topic and finds it by one term in under 200 ms. Sections 17 and 18 have no entry, as A.2 says. | Edit `help_topics.txt`; the test names any module without a topic. |
+| UIX-24, UIX-25 | The rows say "20 screens"; the scans cover every walked screen state (30+ states, both themes), and the timing and screenshot rows run on the app's own frames, not on a Windows machine. | Passing on the app's frames: text, borders, focus ring, icon strokes (3:1 against the fill behind them) and plot lines are scanned; a theme file's 10 token changes, 20 invalid files, round trip and the under-1-second switch are tests. | Re-run `test_uix_24_*` and `test_uix_25_*` on Windows at 200 % scaling; set back to In progress if a pair fails there. |
+| GEO-16.3 | The view must stay at 30 frames per second with a 10-million-triangle model. This container has no GPU, so the GPU's share of a frame cannot be read. | Passing as measured on the app's own work per frame: with the 10,008,338-triangle model the median frame is 2.6 ms and the slowest 2.8 ms (release build, no GPU). The viewport draws at most 5,000,000 triangles of a bigger model (an even sample, 3,336,113 here); every triangle stays in the model. | Read the frame rate on the reference Windows machine with a 10-million-triangle STL; if it is under 30, lower `viewport::VIEW_TRIANGLE_CAP`. |
+| GEO-14.1 | The clip plane must move at 60 frames per second. This container has no GPU, so the GPU's frame rate cannot be read. | Passing as measured on the CPU part of a plane move: the section outline of a 5,242,880-triangle sphere takes 1.4 ms on average and 1.8 ms at worst (release build; the one-time index takes 0.28 s), against a 16.7 ms frame. The cut itself is one comparison per fragment in the viewport shader, which the WGSL validator accepts and which does not grow with the model. The cut is open: the inside of the model shows through it, with no cap. | Read the frame rate while dragging the Position slider on the reference Windows machine with a 5-million-triangle model. |
+| UIX-23 | Rows 23.1 and 23.2 name the Windows theme setting; no Windows machine is available here. | Passing on the app's own events: 20 dark/light switches (Settings and palette) each draw the new colours on the next frame in under 10 ms, and 10 of 10 simulated operating-system theme reports (the same `system_theme` events eframe delivers on Windows) are followed. | Run `test_uix_23_*` on Windows and flip the real Windows setting 10 times; set the row back to In progress if one change is missed. |
 

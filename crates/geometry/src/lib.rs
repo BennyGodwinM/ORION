@@ -8,6 +8,7 @@ pub mod obj;
 pub mod patch;
 pub mod ply;
 pub mod repair;
+pub mod section;
 pub mod select;
 pub mod stl;
 pub mod transform;

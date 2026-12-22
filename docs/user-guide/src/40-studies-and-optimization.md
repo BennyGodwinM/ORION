@@ -106,17 +106,17 @@ Each case remembers the Case Setup it was made from. If you change Case Setup af
 
 ### Measured data
 
-Click **Load measured data (CSV)…** to overlay wind-tunnel or flight-test points on the plot. The file is a table with one header line naming its columns (`alpha,CL`); commas, semicolons, tabs or spaces separate the fields; lines starting with `#` are comments. Columns are matched by name (case does not matter), and a two-column file is read as x then y. Comment lines such as `# source: …`, `# uncertainty: …` and `# conditions: …` are kept as the data's pedigree.
+Click **Load measured data…** to overlay wind-tunnel or flight-test points on the plot. The file is a table with one header line naming its columns (`alpha,CL`); commas, semicolons, tabs or spaces separate the fields; lines starting with `#` are comments. Columns are matched by name (case does not matter), and a two-column file is read as x then y. Comment lines such as `# source: …`, `# uncertainty: …` and `# conditions: …` are kept as the data's pedigree.
 
 **Difference from measured data** lists, at each measured point, the CFD value (linearly interpolated between the two nearest cases, never extrapolated: a point outside the study range is marked "outside the study's range") and the difference. **Export differences (CSV)…** writes it. **Remove measured data** clears the overlay.
 
 ### Merging two studies
 
-**Merge with another study (CSV)…** combines the results table with a second exported table. The merged table has a `study` column first. Two rows with the same value for every parameter are duplicates; ORION keeps the one with results, and otherwise the one from the second (newer) table. The command line does the same: `orion merge-studies FIRST.csv SECOND.csv --out merged.csv`.
+**Merge another study…** combines the results table with a second exported table. The merged table has a `study` column first. Two rows with the same value for every parameter are duplicates; ORION keeps the one with results, and otherwise the one from the second (newer) table. The command line does the same: `orion merge-studies FIRST.csv SECOND.csv --out merged.csv`.
 
 ### Animation
 
-On **Post-Processing**, **Export study animation (PNG sequence)…** shows each study case in turn, in case order, and writes one frame per case that has results.
+On **Post-Processing**, **Export study animation…** shows each study case in turn, in case order, and writes one frame per case that has results.
 
 ## Stability and control derivatives
 
@@ -134,7 +134,7 @@ Each derivative is a least-squares slope over the cases that share every other v
 
 For certification-style load cases, **Envelope load cases** fills the matrix with the corner points of a flight envelope. Enter **V_A (m/s)**, **V_C (m/s)**, **V_D (m/s)**, **Positive load factor** and **Negative load factor**, the **Gust points** as `name speed delta_n` entries separated by semicolons (`C 130 0.8; D 160 0.6`), and the **Altitudes (m)**. Optionally give **Wing loading (Pa, optional)**, **Lift slope (per deg)** and **Zero-lift angle (deg)** so each case also gets an angle of attack. The study needs a Mach number and an altitude parameter first; the form tells you if either is missing. **Make load cases** replaces the matrix with an explicit list: the manoeuvre corner points A, D, E and F and the gust points at each altitude, each labelled (`A at 0 m, n = 2.5`) in the matrix, the study case record and the cases CSV.
 
-**Validation ranges** records the conditions a validation comparison covers (**Add range**, or **Fill from measured data**). The results table then gets a **Validation** column marking each case as within range or extrapolated.
+**Validation ranges** records the conditions a validation comparison covers (**Add range**, or **Use measured data**). The results table then gets a **Validation** column marking each case as within range or extrapolated.
 
 ## Compare studies: schemes and turbulence models
 

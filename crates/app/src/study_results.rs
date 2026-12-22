@@ -706,7 +706,7 @@ mod tests {
         assert_eq!(results.parameter_names, ["alpha", "flap"]);
         assert_eq!(results.varied_parameters(), ["alpha", "flap"]);
         assert_eq!(results.coefficient_names[0], "Cd");
-        assert!(results.coefficient_names.contains(&"CmRoll".to_string()));
+        assert!(results.coefficient_names.iter().any(|i| i == "CmRoll"));
         for (case, (a, f, cl, cd, roll)) in results.cases.iter().zip(&expected) {
             let c = case.outcome.as_ref().unwrap();
             assert_eq!(case.parameters["alpha"], *a);

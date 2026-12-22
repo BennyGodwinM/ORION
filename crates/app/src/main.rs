@@ -91,6 +91,44 @@ fn main() {
                 table.as_deref(),
             ));
         }
+        Some(Command::Note {
+            dir,
+            name,
+            on,
+            text,
+            add_tags,
+            remove_tags,
+        }) => {
+            logging::init();
+            std::process::exit(cli::note(
+                &dir,
+                &name,
+                &on,
+                text.as_deref(),
+                &add_tags,
+                &remove_tags,
+            ));
+        }
+        Some(Command::Search {
+            dir,
+            text,
+            tags,
+            solver,
+            since,
+            until,
+            kind,
+        }) => {
+            logging::init();
+            std::process::exit(cli::search(
+                &dir,
+                &text,
+                &tags,
+                solver.as_deref(),
+                since.as_deref(),
+                until.as_deref(),
+                kind.as_deref(),
+            ));
+        }
         Some(Command::MergeStudies { first, second, out }) => {
             logging::init();
             std::process::exit(cli::merge_studies(&first, &second, &out));
@@ -138,6 +176,8 @@ fn main() {
             compressible,
             from,
             to,
+            force_direction,
+            force_method,
         }) => {
             logging::init();
             std::process::exit(cli::flow_balance(
@@ -146,7 +186,18 @@ fn main() {
                 compressible,
                 from.as_deref(),
                 to.as_deref(),
+                force_direction
+                    .as_deref()
+                    .map(|direction| (direction, force_method.as_str())),
             ));
+        }
+        Some(Command::NewCase {
+            case,
+            template,
+            list,
+        }) => {
+            logging::init();
+            std::process::exit(cli::new_case(case.as_deref(), template.as_deref(), list));
         }
         Some(Command::PipeCase {
             case,
@@ -236,6 +287,38 @@ fn main() {
         Some(Command::CheckReferences { phase }) => {
             logging::init();
             std::process::exit(cli::check_references(phase.as_deref()));
+        }
+        Some(Command::SymmetryCheck {
+            case,
+            normal,
+            point,
+            tolerance,
+            patches,
+            density,
+        }) => {
+            logging::init();
+            std::process::exit(cli::symmetry_check(
+                &case,
+                &normal,
+                point.as_deref(),
+                tolerance,
+                &patches,
+                density,
+            ));
+        }
+        Some(Command::DecompositionPreview {
+            case,
+            cores,
+            method,
+            openfoam,
+        }) => {
+            logging::init();
+            std::process::exit(cli::decomposition_preview(
+                &case,
+                cores,
+                &method,
+                openfoam.as_deref(),
+            ));
         }
         Some(Command::ShockCheck {
             case,
@@ -452,6 +535,7 @@ fn main() {
             radial_cells,
             cells_per_sector,
             radial_grading,
+            plane,
             overwrite,
         }) => {
             logging::init();
@@ -466,6 +550,7 @@ fn main() {
                     cells_per_sector,
                     radial_grading,
                 },
+                plane == "xz",
                 overwrite,
             ));
         }

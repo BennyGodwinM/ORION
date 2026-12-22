@@ -314,6 +314,17 @@ pub fn generated_files(
     Ok(files_text(state, &inputs, &settings))
 }
 
+/// PHY-13: the paths of the files Case Setup would write for `state`, or `None` while the case
+/// does not validate yet.
+pub fn case_file_names(state: &WizardState, unit: Option<LengthUnit>) -> Option<Vec<String>> {
+    generated_files(state, unit).ok().map(|files| {
+        files
+            .into_iter()
+            .map(|(path, _)| path.to_string())
+            .collect()
+    })
+}
+
 fn files_text(
     state: &WizardState,
     inputs: &PhysicalInputs,
@@ -372,6 +383,35 @@ fn files_text(
         files.push(("constant/g", gravity_text(buoyancy.gravity_m_s2)));
         files.push(("constant/pRef", p_ref_text(thermo.pressure_pa)));
         files.push(("0/p_rgh", p_rgh_field_text(state, thermo.pressure_pa)));
+    }
+    if state.family().is_les() {
+        // PHY-03: the SGS model replaces the RANS model; `nut` is the sub-grid viscosity and `k`
+        // exists only for the one-equation models.
+        files.extend([
+            (
+                "constant/turbulenceProperties",
+                crate::les::les_dictionary(&state.les, "LESModel").replacen(
+                    "simulationType",
+                    &les_header("turbulenceProperties"),
+                    1,
+                ),
+            ),
+            (
+                "constant/momentumTransport",
+                crate::les::les_dictionary(&state.les, "model").replacen(
+                    "simulationType",
+                    &les_header("momentumTransport"),
+                    1,
+                ),
+            ),
+            ("0/U", velocity_field_text(state, inputs, settings)),
+            ("0/p", pressure_field_text(state)),
+            ("0/nut", nut_field_text(state, model)),
+        ]);
+        if state.les.sgs_model.needs_k() {
+            files.push(("0/k", turbulence_field_text(state, "k", turbulence.k)));
+        }
+        return files;
     }
     files.extend([
         (
@@ -466,6 +506,12 @@ fn laminar_files_text(
         files.push(("0/T", temperature_field_text(state, thermo.temperature_k)));
     }
     files
+}
+
+/// The `FoamFile` header an LES model dictionary starts with: `les_dictionary` begins at
+/// `simulationType`, which this puts after the header.
+fn les_header(object: &str) -> String {
+    format!("{}simulationType", foam_file_header("dictionary", object))
 }
 
 fn laminar_transport_text(object: &str) -> String {
@@ -939,6 +985,10 @@ fn bounded(div_scheme: &str) -> String {
     format!("bounded {scheme}")
 }
 
+/// PHY-03: the momentum convection scheme of an LES case whose chosen scheme is first-order
+/// upwind: central differencing, which does not damp the resolved eddies.
+pub const LES_CONVECTION_SCHEME: &str = "Gauss linear";
+
 fn fv_schemes_text(state: &WizardState) -> String {
     let family = state.family();
     if family.is_density_based() {
@@ -954,11 +1004,14 @@ fn fv_schemes_text(state: &WizardState) -> String {
     // typed (less any `bounded`), marched with first-order implicit Euler.
     let div = if family.is_transient() {
         let scheme = state.schemes.div_scheme.trim();
-        scheme
-            .strip_prefix("bounded ")
-            .unwrap_or(scheme)
-            .trim()
-            .to_string()
+        let scheme = scheme.strip_prefix("bounded ").unwrap_or(scheme).trim();
+        // PHY-03: first-order upwind would damp the resolved eddies away; an LES case written
+        // with it uses central differences instead (a scheme the user chose is kept).
+        if family.is_les() && scheme.starts_with("Gauss upwind") {
+            LES_CONVECTION_SCHEME.to_string()
+        } else {
+            scheme.to_string()
+        }
     } else {
         bounded(&state.schemes.div_scheme)
     };
@@ -967,10 +1020,16 @@ fn fv_schemes_text(state: &WizardState) -> String {
     } else {
         "steadyState"
     };
+    // A central momentum scheme is unbounded for a transported scalar: its `k` uses a limited one.
+    let scalar_div = if family.is_les() && div == LES_CONVECTION_SCHEME {
+        "Gauss limitedLinear 1".to_string()
+    } else {
+        div.clone()
+    };
     let turbulence_div: String = state
         .transported_turbulence_fields()
         .iter()
-        .map(|f| format!("    div(phi,{f}) {div};\n"))
+        .map(|f| format!("    div(phi,{f}) {scalar_div};\n"))
         .collect();
     // PHY-10: a compressible family also convects the internal energy and kinetic energy, and
     // its pressure equation has a convective (transonic) part, kept first-order upwind as in
@@ -1735,6 +1794,18 @@ fn velocity_field_text(
         let condition = assignment
             .chosen_condition(BoundaryField::Velocity)
             .unwrap_or_else(|| BoundaryField::Velocity.role_default(role));
+        // PHY-03: an LES inlet can add random fluctuations to its mean inflow.
+        if condition == FieldCondition::FixedValue
+            && role == PatchRole::Inlet
+            && state.family().is_les()
+            && state.les.inflow == crate::les::InflowGeneration::RandomFluctuations
+        {
+            return crate::les::turbulent_inlet_entry(
+                &u,
+                inputs.inlet_velocity_mps,
+                inputs.turbulence_intensity_percent,
+            );
+        }
         velocity_entry(condition, &u)
     });
     field_file("volVectorField", "U", "[0 1 -1 0 0 0 0]", &u, boundary)
@@ -1994,6 +2065,8 @@ fn nut_field_text(state: &WizardState, model: TurbulenceModel) -> String {
     // PHY-05: Spalart-Allmaras has no k, so its walls use Spalding's law (valid at any y+).
     // PHY-05: resolving the wall, nut uses the low-Re wall condition (nut 0 at the wall).
     let wall = match (state.wall_treatment, model) {
+        // PHY-03: Spalding's law holds at any y+, so an LES wall needs no choice.
+        _ if state.family().is_les() => "nutUSpaldingWallFunction",
         (WallTreatment::ResolveWall, _) => "nutLowReWallFunction",
         (WallTreatment::WallFunctions, TurbulenceModel::SpalartAllmaras) => {
             "nutUSpaldingWallFunction"
@@ -2382,6 +2455,135 @@ mod tests {
             rest.starts_with(' ')
                 .then(|| rest.trim().trim_end_matches(';').to_string())
         })
+    }
+
+    /// PHY-03: an LES case with the declared inputs the user must give: averaging start and a
+    /// Courant target.
+    fn les_state() -> WizardState {
+        let mut state = family_state(SolverFamily::TransientIncompressibleLes);
+        state.controls.time_scheme = TimeScheme::Backward;
+        state.les.averaging_start_text = "0.2".into();
+        state.controls.end_time_text = "0.5".into();
+        state.controls.time_step_text = "5e-4".into();
+        state.controls.write_interval_text = "0.1".into();
+        state.controls.max_courant_text = "0.5".into();
+        state
+    }
+
+    /// PHY-03: the case does not start without the averaging start time, and the message names
+    /// the field and the fix; a Courant target above 1 is refused too.
+    #[test]
+    fn test_phy_03_les_needs_averaging_start_and_courant_target() {
+        let dir = meshed_case_dir("phy03-refused");
+        let mut state = les_state();
+        state.les.averaging_start_text = "  ".into();
+        let errors = state.all_errors(M);
+        let error = errors
+            .iter()
+            .find(|e| e.location == ErrorLocation::Field(FieldId::AveragingStart))
+            .expect("a blank averaging start is an error");
+        assert!(error.message.contains("Averaging start time is required"));
+        assert!(error.message.contains("Enter the simulated time"));
+        assert!(write_case(&dir, &state, M).is_err());
+        assert!(!dir.join("constant/momentumTransport").exists());
+
+        state.les.averaging_start_text = "0.5".into();
+        let errors = state.all_errors(M);
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.message.contains("not before the end time")),
+            "{errors:?}"
+        );
+
+        let mut state = les_state();
+        state.controls.max_courant_text = "2".into();
+        let errors = state.all_errors(M);
+        let error = errors
+            .iter()
+            .find(|e| e.location == ErrorLocation::Field(FieldId::MaxCourant))
+            .expect("a Courant target above 1 is an error");
+        assert!(error.message.contains("at most 1"), "{}", error.message);
+        state.controls.max_courant_text = "".into();
+        assert!(state
+            .all_errors(M)
+            .iter()
+            .any(|e| e.location == ErrorLocation::Field(FieldId::MaxCourant)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PHY-03: the written LES case: SGS model and delta in `momentumTransport` (and v2406's
+    /// `turbulenceProperties`), central momentum convection, a backward-ready `nut`, no RANS
+    /// fields, and the averaging start in the `fieldAverage` entry.
+    #[test]
+    fn test_phy_03_les_case_writes_sgs_model_delta_and_averaging() {
+        let dir = meshed_case_dir("phy03-wale");
+        let mut state = les_state();
+        state.turbulence_intensity_text.clear();
+        state.turbulence_length_scale_text.clear();
+        assert!(state.all_errors(M).is_empty(), "{:?}", state.all_errors(M));
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        assert_eq!(
+            top_level(&control, "application").as_deref(),
+            Some("pimpleFoam")
+        );
+        assert_eq!(
+            top_level(&control, "adjustTimeStep").as_deref(),
+            Some("yes")
+        );
+        let max_co: f64 = top_level(&control, "maxCo").unwrap().parse().unwrap();
+        assert!(max_co > 0.0 && max_co <= 0.5, "{max_co}");
+        let transport = read(&dir, "constant/momentumTransport");
+        assert!(transport.contains("simulationType LES;"), "{transport}");
+        assert!(transport.contains("model WALE;"));
+        assert!(transport.contains("delta           cubeRootVol;"));
+        assert!(read(&dir, "constant/turbulenceProperties").contains("LESModel WALE;"));
+        let schemes = read(&dir, "system/fvSchemes");
+        assert!(schemes.contains("div(phi,U) Gauss linear;"), "{schemes}");
+        assert!(!schemes.contains("div(phi,U) Gauss upwind"));
+        assert!(schemes.contains("default backward;"), "{schemes}");
+        assert!(dir.join("0/nut").is_file());
+        for absent in ["0/k", "0/epsilon", "0/omega", "0/nuTilda"] {
+            assert!(!dir.join(absent).exists(), "{absent}");
+        }
+        assert!(control.contains("fieldAverage"), "{control}");
+        assert!(control.contains("timeStart       0.2;"), "{control}");
+        assert!(control.contains("prime2Mean on;"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PHY-03: a one-equation SGS model transports `k` (a file, a solver, a scheme); inflow
+    /// turbulence makes the inlet a `turbulentInlet` scaled by the intensity; vanDriest names
+    /// its delta.
+    #[test]
+    fn test_phy_03_les_one_equation_model_and_inflow_turbulence() {
+        let dir = meshed_case_dir("phy03-keqn");
+        let mut state = les_state();
+        state.les.sgs_model = crate::les::SgsModel::KEqn;
+        state.les.delta = crate::les::LesDelta::VanDriest;
+        state.les.inflow = crate::les::InflowGeneration::RandomFluctuations;
+        assert!(state.all_errors(M).is_empty(), "{:?}", state.all_errors(M));
+        write_case(&dir, &state, M).unwrap();
+        assert!(read(&dir, "constant/momentumTransport").contains("model kEqn;"));
+        assert!(read(&dir, "constant/momentumTransport").contains("delta           vanDriest;"));
+        assert!(dir.join("0/k").is_file());
+        let schemes = read(&dir, "system/fvSchemes");
+        assert!(
+            schemes.contains("div(phi,k) Gauss limitedLinear 1;"),
+            "{schemes}"
+        );
+        assert!(read(&dir, "system/fvSolution").contains("kFinal"));
+        let u = read(&dir, "0/U");
+        assert!(u.contains("type            turbulentInlet;"), "{u}");
+        assert!(u.contains("fluctuationScale"));
+        // The k-equation and the inflow fluctuations need the turbulence inputs.
+        state.turbulence_intensity_text.clear();
+        assert!(state
+            .all_errors(M)
+            .iter()
+            .any(|e| e.location == ErrorLocation::Field(FieldId::TurbulenceIntensity)));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// PHY-10: a laminar transient incompressible case runs icoFoam (OpenFOAM 11:

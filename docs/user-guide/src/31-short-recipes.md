@@ -48,7 +48,7 @@ Each recipe is one task in four parts: **Goal**, **Steps**, **Check** and **Why 
 **Steps.**
 
 1. Select faces: in the 2D top-down preview drag a box around them, or in the 3D view use a pick mode (Point, Edge, Face, Cell, Part or Box region); the picks feed the same face selection, which the face list of the Patches section shows.
-2. Right-click the selection in the preview and choose **Name as patch…**, or click **Name selection as patch…** in the Patches section.
+2. Right-click the selection in the preview and choose **Name as patch…**, or click **Name as patch…** in the Patches section.
 3. In "Name as patch", type the "Patch name" and click **Create**.
 
 **Check.** The tree gains "Patch NAME — N faces", with N the number of faces you intended.
@@ -450,7 +450,7 @@ orion run-script sweep.toml --headless --openfoam Ubuntu:v2406
 
 **Goal.** Return the whole case to the state after an earlier change.
 
-**Steps.** Click **Roll back to here** on change #N and confirm with **Roll back** (Cancel is the default). The later changes stay listed, marked "Rolled back", and a new row reads "Rolled back to change #N". Click **Undo rollback** on that row to return to the state before the rollback; it is offered until you make the next edit.
+**Steps.** Click **Roll back here** on change #N and confirm with **Roll back** (Cancel is the default). The later changes stay listed, marked "Rolled back", and a new row reads "Rolled back to change #N". Click **Undo rollback** on that row to return to the state before the rollback; it is offered until you make the next edit.
 
 **Check.** A state comparison finds 0 differences from the target state (TOR-06-emazp5M, TOR-06-q2GCtyK).
 
@@ -460,7 +460,7 @@ orion run-script sweep.toml --headless --openfoam Ubuntu:v2406
 
 **Goal.** State in the report what has and has not been shown.
 
-**Steps.** History & Trust: select the run, click **View Credibility Record**, read the four items (Mesh convergence (GCI), Iterative convergence, Code verification basis, Validation basis), choose a basis from the library only if it is true for the case, click **Attach to Report**. The toast reads "Credibility record attached to the report." Before attaching, you can record the "Intended use and acceptability criteria" and list assumptions with **Add assumption**. In Post-Processing, check the Report Preview, then **Export Report…** (Ctrl+E). From History & Trust, **Export V&V report…**, **Export validation and analysis report…** and **Export evidence package…** write the supporting files; `orion import-evidence` checks and re-opens a package.
+**Steps.** History & Trust: select the run, click **View Credibility Record**, read the four items (Mesh convergence (GCI), Iterative convergence, Code verification basis, Validation basis), choose a basis from the library only if it is true for the case, click **Attach to Report**. The toast reads "Credibility record attached to the report." Before attaching, you can record the "Intended use and acceptability criteria" and list assumptions with **Add assumption**. In Post-Processing, check the Report Preview, then **Export Report…** (Ctrl+E). From History & Trust, **Export V&V report…**, **Export FAA report…** and **Export evidence package…** write the supporting files; `orion import-evidence` checks and re-opens a package.
 
 **Check.** An item that has not been done reads "Not Done" with a reason. With no run the card reads "No runs yet — run the solver to create a credibility record."
 

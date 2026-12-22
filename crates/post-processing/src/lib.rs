@@ -27,6 +27,7 @@ pub mod streamlines;
 pub mod surface_loads;
 pub mod surface_pressure;
 pub mod surface_values;
+pub mod symmetry_check;
 pub mod vector_glyphs;
 pub mod volume_render;
 pub mod vtk_export;

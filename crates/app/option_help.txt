@@ -378,6 +378,12 @@ does: The second-order schemes keep time-resolved features such as vortices shar
 normal: Euler for a first run; Backward for results that depend on the time history.
 risk: Crank-Nicolson at a high Courant number can oscillate; Euler smears unsteady flow.
 
+[case.change_family] Change solver family
+what: Moves the case to another solver family, such as steady to transient or RANS to laminar.
+does: Lists the settings that would be removed, added and changed, and the case files that would be written differently, before anything changes.
+normal: Check the lists, then Apply; Cancel keeps the case exactly as it is.
+risk: Settings only the old family has are dropped; the values you typed for settings both families have are kept.
+
 [case.simplec] Use SIMPLEC
 what: The consistent form of the SIMPLE pressure-velocity coupling.
 does: Allows larger relaxation factors, so steady runs often converge in fewer iterations.
@@ -413,6 +419,12 @@ what: How the mesh is split between the cores.
 does: scotch splits it automatically to keep the parts equal and the shared faces few; simple and hierarchical split it into boxes.
 normal: scotch, for almost every case.
 risk: A poor split leaves some cores waiting for the others, which slows the whole run.
+
+[run.decomposition_preview] Preview decomposition
+what: Shows how the chosen method splits this mesh across the chosen cores, before the run starts.
+does: Splits a scratch copy of the mesh, so your case is not changed. It shows the cells on each core and the load imbalance, which is how far the busiest core is above the average. It also shows the faces shared between cores.
+normal: An imbalance of a few percent or less; scotch usually gives it.
+risk: A high imbalance (more than about 10 percent) makes the other cores wait for the busiest one; try scotch, or fewer cores.
 
 [run.divergence_guard] Stop if the run diverges
 what: A guard that stops the run when a residual grows past a limit.
@@ -718,4 +730,28 @@ risk: A value outside the flammable range gives no flame, and a rich mixture lea
 what: The temperature, in kelvin, of the gas that fills the domain at the start of the run.
 does: Starts T at this value everywhere, so the cold mixture from the inlet is lit as it flows into the hot gas.
 normal: 1200 to 2000 K. The one-step methane reaction needs well over 1000 K to react.
-risk: A cold start never ignites, and a very hot start gives a large pressure jump in the first steps, so the time step must be small.
+risk: A cold start never ignites. A very hot start gives a large pressure jump in the first steps, so the time step must be small.
+
+[case.sgs_model] SGS model
+what: The sub-grid-scale model of a large-eddy simulation: how the eddies smaller than a cell act on the resolved flow.
+does: Adds an eddy viscosity (and, for kEqn and dynamicKEqn, a transport equation for the sub-grid kinetic energy k) to the momentum equation.
+normal: WALE is a good start; Smagorinsky is the simplest; the k-equation models cost more.
+risk: Smagorinsky adds viscosity even in laminar flow and near walls, which can suppress transition; a model on a mesh too coarse to resolve the large eddies gives a poor result whatever the choice.
+
+[case.les_delta] LES filter width
+what: How the cell size sets the filter width the sub-grid model works at.
+does: cubeRootVol uses the cube root of the cell volume; vanDriest damps it near walls.
+normal: cubeRootVol on a mesh that is close to cubic; vanDriest where walls are resolved.
+risk: A cell much longer in one direction makes the cube root a poor measure of the eddies it can resolve.
+
+[case.averaging_start] Averaging start time
+what: The simulated time at which the mean and fluctuation fields start to be averaged.
+does: Starts the fieldAverage function object there, writing the mean velocity and pressure and the velocity fluctuations.
+normal: After the flow has lost its start, for example after one or two flow-through times of the domain.
+risk: Averaging from too early includes the start-up transient; averaging over too short a time leaves the statistics noisy. There is no default: it depends on your flow.
+
+[case.inflow_turbulence] Inflow turbulence
+what: Whether the inlet adds random fluctuations to the mean velocity (turbulentInlet).
+does: Sizes the fluctuations from the turbulence intensity, so the flow does not enter as a smooth stream.
+normal: Random fluctuations when the inflow should be turbulent; none when the flow develops its own turbulence.
+risk: The fluctuations are random in space and time, so they decay quickly: a long inlet section, or a precursor run, gives a more realistic inflow.
