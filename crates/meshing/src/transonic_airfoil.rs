@@ -62,7 +62,7 @@ impl TransonicSolver {
                 "Pressure-based (rhoPimpleFoam, transonic): the pressure equation carries the \
                  flow's convection, so it captures shocks. It is implicit and takes larger time \
                  steps. Choose it for mostly subsonic flow with local shocks. It smears the shock \
-                 and loses lift on a coarse mesh: on this case it needed three times the cells of \
+                 and loses lift on a coarse mesh. On this case it needed three times the cells of \
                  the density-based solver to place the shock within 2 percent of the chord."
             }
         }

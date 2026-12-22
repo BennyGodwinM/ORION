@@ -33,6 +33,28 @@ fn main() {
             logging::init();
             std::process::exit(cli::export_case(&case, &dest));
         }
+        Some(Command::RecordActions {
+            project_dir,
+            name,
+            out,
+        }) => {
+            logging::init();
+            std::process::exit(cli::record_actions(&project_dir, &name, &out));
+        }
+        Some(Command::ReplayActions {
+            script,
+            project_dir,
+            name,
+            write_case,
+        }) => {
+            logging::init();
+            std::process::exit(cli::replay_actions(
+                &script,
+                &project_dir,
+                &name,
+                write_case.as_deref(),
+            ));
+        }
         Some(Command::BranchCase { case, out, set }) => {
             logging::init();
             std::process::exit(cli::branch_case(&case, &out, &set));

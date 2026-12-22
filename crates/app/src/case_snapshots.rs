@@ -532,6 +532,12 @@ impl Snapshotter {
             .write_delta(n, &json!({ "format": FORMAT, "ops": ops }))
     }
 
+    /// INT-04: writes snapshot `n` for a change a replayed action script made: the case inputs
+    /// after it and the writes it made.
+    pub fn write_replayed(&self, n: u64, state: &Value, ops: &[Op]) -> io::Result<()> {
+        self.write(n, state, ops)
+    }
+
     /// Writes snapshot `n` of `state` as it is now (with no writes of its own).
     pub fn snapshot_of(&mut self, n: u64, state: &ProjectState) -> io::Result<()> {
         let inputs = self.inputs(state)?;
