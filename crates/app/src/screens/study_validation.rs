@@ -5,6 +5,7 @@
 //! extrapolated, naming the parameter that is outside (`numerical_trust::validation_range`).
 
 use crate::study_results::StudyResults;
+use crate::widgets::group::GroupExt;
 use egui::Ui;
 use numerical_trust::validation_range::{
     assess, parse_bound, range_from_columns, Condition, Conditions, ValidationRange, Verdict,
@@ -237,15 +238,13 @@ impl ValidationPanel {
         view: &crate::option_panel::PanelView,
     ) {
         let error = ui.visuals().error_fg_color;
-        let header = egui::CollapsingHeader::new(HEADING)
-            .id_source("study_validation_section")
-            .default_open(false);
+        let header = egui::CollapsingHeader::new(HEADING).default_open(false);
         let Some(header) =
             view.collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
         else {
             return;
         };
-        header.show(ui, |ui| {
+        header.show_remembered(ui, "study_validation/study_validation", |ui| {
             ui.horizontal_wrapped(|ui| {
                 let l = ui.label("Study configuration");
                 let edit = ui
