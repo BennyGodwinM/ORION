@@ -126,6 +126,28 @@ pub enum Command {
         /// The new folder to write the clean copy to.
         dest: std::path::PathBuf,
     },
+    /// PRJ-03: branch a case — copy CASE to the new folder OUT with one parameter changed.
+    ///
+    /// The mesh (`constant/polyMesh`, `constant/triSurface`) is hard-linked to CASE's, so a
+    /// large case branches in seconds; where links are not possible (another drive) it is
+    /// copied. Everything else is copied. `--set name=value` changes one parameter in the
+    /// branch only: `speed` (inlet speed, m/s), `alpha`, `beta` (degrees), or `end_time`,
+    /// `delta_t`, `write_interval`, `kinematic_viscosity`. The branch keeps `branch_case.json`
+    /// naming its parent case and the change. Re-meshing a branch first makes its mesh private,
+    /// so the two cases never affect each other. OUT must not exist or be an empty folder.
+    /// stdout gets one line (`branched case <name>: …`); exit code 0 on success, 1 when the
+    /// case cannot be branched (no controlDict, no room, the change does not apply), 2 for an
+    /// invalid invocation.
+    BranchCase {
+        /// The case folder to branch.
+        case: std::path::PathBuf,
+        /// The new case folder to write.
+        #[arg(long)]
+        out: std::path::PathBuf,
+        /// The one change, as name=value (for example speed=40).
+        #[arg(long = "set", value_name = "NAME=VALUE")]
+        set: String,
+    },
     /// MIL-06: read an evidence package (a folder exported from the credibility record), check
     /// the SHA-256 of every file against its manifest, and write its case to DEST, ready to run
     /// again with ./Allrun.
@@ -609,6 +631,36 @@ pub enum Command {
         #[arg(long, value_name = "DISTRIBUTION:VERSION")]
         openfoam: Option<String>,
     },
+    /// NUM-08 / NUM-10: a comparison study of a written, meshed CASE over one setting: `--vary
+    /// schemes` (first-order upwind, second-order linearUpwind and limited limitedLinear: the
+    /// Case Setup presets) or `--vary turbulence` (kEpsilon, kOmegaSST, SpalartAllmaras). SETUP
+    /// is the case's Case Setup file (Case Setup > Export setup). One case per option is made
+    /// in a new `compare-<setting>-<n>.study` folder beside CASE (the mesh is kept, each case
+    /// rewritten from SETUP with that one setting changed) and solved; then stdout holds the
+    /// comparison table as CSV (each case's final force coefficients, then the max-min and
+    /// percent-of-mean spread rows) and the study folder holds comparison-table.csv and
+    /// comparison-plot.pdf. Exit 0 when the study completes, 1 when a run fails or has no
+    /// coefficients, 2 for an invalid input (unknown --vary, unreadable setup).
+    CompareStudy {
+        /// The written and meshed case folder.
+        case: std::path::PathBuf,
+        /// The case's Case Setup file (TOML).
+        #[arg(long, value_name = "FILE")]
+        setup: std::path::PathBuf,
+        /// What to vary: `schemes` or `turbulence`.
+        #[arg(long, value_name = "WHAT")]
+        vary: String,
+        /// The length unit the setup's lengths are in: mm, cm, m, in or ft.
+        #[arg(long, default_value = "m")]
+        length_unit: String,
+        /// How many cases to solve at once.
+        #[arg(long, default_value_t = 1)]
+        parallel: usize,
+        /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
+        /// OpenFOAM).
+        #[arg(long, value_name = "DISTRIBUTION:VERSION")]
+        openfoam: Option<String>,
+    },
     /// ADV-09: write a 1D acoustic pulse case (`rhoCentralFoam`, still air, a 100 Pa pulse
     /// running toward the outlet) into CASE with the outlet condition under test. Run `blockMesh`
     /// and `rhoCentralFoam` in the folder, then `orion pulse-case CASE --report` (same options)
@@ -1002,6 +1054,34 @@ pub fn export_case(case: &std::path::Path, dest: &std::path::Path) -> i32 {
         }
         Err(e) => {
             tracing::error!("export-case: {e}");
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// PRJ-03: `orion branch-case <CASE> --out <DIR> --set name=value`. Returns the exit code.
+pub fn branch_case(case: &std::path::Path, out: &std::path::Path, set: &str) -> i32 {
+    if let Err(e) = crate::branch_case::parse_change(set) {
+        eprintln!("Error: {e}");
+        return EXIT_INVALID_INVOCATION;
+    }
+    match crate::branch_case::branch_case(case, out, set) {
+        Ok(report) => {
+            let name = out
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned()) // path-ok: the folder name only
+                .unwrap_or_default();
+            tracing::info!(
+                "branch-case: {} linked, {} copied",
+                report.copy.linked_files,
+                report.copy.copied_files
+            );
+            println!("{}", report.summary(&name));
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            tracing::error!("branch-case: {e}");
             eprintln!("Error: {e}");
             EXIT_OPERATIONAL_FAILURE
         }
@@ -1759,6 +1839,91 @@ pub fn time_step_study(
                 println!("{line}");
             }
             0
+        }
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// NUM-08 / NUM-10: `orion compare-study` — see `Command::CompareStudy`.
+pub fn compare_study(
+    case: &std::path::Path,
+    setup: &std::path::Path,
+    vary: &str,
+    length_unit: &str,
+    parallel: usize,
+    openfoam: Option<&str>,
+) -> i32 {
+    use crate::compare_study as cs;
+    let Some(kind) = cs::CompareKind::parse(vary) else {
+        eprintln!("Error: unknown setting '{vary}'. Use --vary schemes or --vary turbulence.");
+        return EXIT_INVALID_INVOCATION;
+    };
+    let unit = match length_unit.to_ascii_lowercase().as_str() {
+        "mm" => case_writer::units::LengthUnit::Millimetre,
+        "cm" => case_writer::units::LengthUnit::Centimetre,
+        "m" => case_writer::units::LengthUnit::Metre,
+        "in" => case_writer::units::LengthUnit::Inch,
+        "ft" => case_writer::units::LengthUnit::Foot,
+        other => {
+            eprintln!(
+                "Error: unknown length unit '{other}'. Use --length-unit mm, cm, m, in or ft."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let state = match std::fs::read_to_string(setup)
+        .map_err(|e| format!("it could not be read ({e})"))
+        .and_then(|t| crate::setup_file::from_text(&t))
+    {
+        Ok(state) => state,
+        Err(why) => {
+            eprintln!(
+                "Error: the setup file cannot be used: {why}. Export it again with Case Setup > \
+                 Export setup."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let study_dir = cs::next_study_folder(case, kind);
+    let made = match cs::prepare(case, &state, Some(unit), kind, &study_dir) {
+        Ok(made) => made,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let saved: SavedState = crate::state_file::StateFile::in_app_data()
+        .and_then(|f| f.load())
+        .unwrap_or_default();
+    let installation = match resolve_installation(
+        openfoam,
+        &saved.openfoam,
+        &wsl2_bridge::installation::WslProbe,
+    ) {
+        Ok(installation) => installation,
+        Err(refusal) => {
+            eprintln!("{}", refusal.message);
+            return refusal.exit_code;
+        }
+    };
+    eprintln!("{}: {} cases solving.", kind.title(), made.len());
+    let timeout = std::time::Duration::from_secs(6 * 3600);
+    if let Err(why) = cs::run(&made, &installation, parallel, timeout) {
+        eprintln!("Error: {why}.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    match cs::write_outputs(&study_dir, kind) {
+        Ok((_, table)) => {
+            print!("{table}");
+            eprintln!(
+                "Wrote {} and {} in the study folder.",
+                cs::TABLE_FILE,
+                cs::PLOT_FILE
+            );
+            EXIT_SUCCESS
         }
         Err(why) => {
             eprintln!("Error: {why}.");
@@ -3834,6 +3999,39 @@ mod tests {
     }
 
     use super::*;
+
+    /// NUM-08 / NUM-10: `compare-study` parses, and refuses an unknown setting, length unit or
+    /// setup file with exit 2 before making or running anything.
+    #[test]
+    fn test_num_08_compare_study_parses_and_refuses_bad_input() {
+        let cli = Cli::try_parse_from([
+            "orion",
+            "compare-study",
+            "c",
+            "--setup",
+            "s.toml",
+            "--vary",
+            "schemes",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::CompareStudy { parallel: 1, .. })
+        ));
+        let none = std::path::Path::new("none");
+        assert_eq!(
+            compare_study(none, none, "mesh", "m", 1, None),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            compare_study(none, none, "schemes", "yd", 1, None),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            compare_study(none, none, "turbulence", "m", 1, None),
+            EXIT_INVALID_INVOCATION
+        );
+    }
     use clap::Parser;
 
     /// `run-script sweep.toml` (relative to the current folder) still hands the backend full

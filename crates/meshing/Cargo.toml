@@ -9,6 +9,7 @@ wsl2-bridge = { path = "../wsl2-bridge" }
 case-writer = { path = "../case-writer" }
 post-processing = { path = "../post-processing" }
 serde = { version = "1", features = ["derive"] }
+project-store = { path = "../project-store" }
 
 [dev-dependencies]
 stub-backend = { path = "../stub-backend" }

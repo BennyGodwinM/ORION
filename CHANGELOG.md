@@ -10,6 +10,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- PRJ-03 (Passing, CLI + library; no GUI action yet): `orion branch-case <CASE> --out <DIR> --set speed=40` copies a case and changes one parameter in the copy (record `branch_case.json` names the parent case and the change). The mesh (`constant/polyMesh`, `constant/triSurface`) is hard-linked, falling back to a copy; a 2 GB case branches in about 15 ms here (`project_store::case_copy`). `break_mesh_links` makes a shared mesh private before a mesh run or a moving-mesh solver run writes into it.
+- NUM-08 and NUM-10 (Passing): `orion compare-study CASE --setup FILE --vary schemes|turbulence [--length-unit u] [--parallel n] [--openfoam D:V]` makes one case per option in `compare-<setting>-<n>.study` beside a written, meshed CASE (mesh kept, each case rewritten from the Case Setup file by the Case Setup writer with that one setting changed: the PHY-18 presets first-order upwind / second-order linearUpwind / limited limitedLinear, or kEpsilon / kOmegaSST / SpalartAllmaras with their own `0/` fields), solves them through the run queue, and prints each case's final force coefficients as CSV with the `max-min` and `percent-of-mean` spread rows (also `comparison-table.csv` and a per-coefficient `comparison-plot.pdf` in the study folder; each case records its option in `study_case.json`, so Study results reads the folder too). Real test `real_compare_study` (`--ignored`, v2406, NACA 0012 O-grid, 300 iterations): Cd 0.02927 / 0.03826 / 0.02706 for the three schemes (spread 35.5 % of the mean), 0.02927 / 0.02742 / 0.03539 for the three models (spread 26.0 %). No Study-panel button yet.
+- ADV-35 (GUI): the Pipe flow section has a "Add a passive scalar" box with the fraction of the radius it is released on. Write pipe case then also writes the scalar files of `orion pipe-case --tracer-core` (a test checks they are identical; a fraction outside 0 to 1 is refused with nothing written), and Read flow balance adds the scalar's in/out balance when the case has a scalar.
 - ADV-03 / ADV-09 / ADV-17 / ADV-29 / ADV-30 / ADV-40 (GUI): the Study panel gets an "Advanced physics templates" section so the six command-line templates (`gas-properties`, `pulse-case`, `abl-case`, `heated-plate`, `porous-case`, `venturi-case`) no longer need a terminal. Pick a template, set its main inputs, see what theory predicts before anything is written, write the case into a new or empty folder (never the project's own case) and read a solved case against the prediction with the same reader as `--report`. Write uses the same `case_writer` functions as the commands; tests check the files are byte-identical to the commands' output. Six new help buttons (UIX-04) and options rows. Linux check only: the writers were validated against real OpenFOAM v2406 in the command-line PRs; no new solver run for the GUI.
 
 - RUN-02: real-solver test that mesh only, check only, solve only and post only each leave a valid case for the next stage (OpenFOAM v2406; OpenFOAM 11 runs in the nightly).
@@ -980,6 +983,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   part, box region), with the selection highlighted on the frame of the click; a "Pick"
   button beside every entity input (material point, refinement boxes, transform pivot and
   mirror plane, refinement zone coordinates, cell set).
+- PHY-33 / PRJ-04 evidence (tests only, no behaviour change): `real_study_phy33` runs one
+  sweep of 5 angles of attack cold and warm through the study and queue code the GUI uses and
+  asserts warm iterations <= 0.7 x cold; `study_prj04` compares the files of a 5-angle study
+  with its base case.
 
 ### Changed
 ### Fixed

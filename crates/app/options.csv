@@ -92,6 +92,7 @@ study.pipe_size,Study,Pipe flow,Pipe diameter and length,basic
 study.pipe_drive,Study,Pipe flow,Flow rate or pressure drop,basic
 study.pipe_roughness,Study,Pipe flow,Wall roughness,advanced
 study.pipe_developed,Study,Pipe flow,Fully developed inlet,basic
+study.pipe_tracer,Study,Pipe flow,Passive scalar,basic
 study.pipe_write,Study,Pipe flow,Write pipe case,basic
 study.pipe_balance,Study,Pipe flow,Read flow balance,basic
 study.template_abl_roughness,Study,Advanced physics templates,Atmospheric boundary layer roughness,basic

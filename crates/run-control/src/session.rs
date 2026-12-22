@@ -1070,6 +1070,20 @@ impl RunSession {
         if let Some(reason) = wsl2_bridge::unconfirmed_refusal(case_dir) {
             return Err(BackendError::ProcessError(reason));
         }
+        // PRJ-03: a solver only reads the mesh, so a mesh shared with another case by hard
+        // links stays shared — except when the case moves its mesh (a dynamicMeshDict), which
+        // rewrites constant/polyMesh in place: the links are broken first.
+        if ["constant", "system"]
+            .iter()
+            .any(|d| case_dir.join(d).join("dynamicMeshDict").is_file())
+        {
+            project_store::case_copy::break_mesh_links(case_dir).map_err(|e| {
+                BackendError::ProcessError(format!(
+                    "the case's mesh could not be made private before the run ({e}). Check that \
+                     the case folder is writable and has free space, then try again."
+                ))
+            })?;
+        }
         // Before anything runs: the coefficient files an earlier run left behind.
         let force_coeffs_tail = ForceCoeffsTail::ignoring_existing(case_dir);
         let field_min_max_tail = crate::field_min_max::FieldMinMaxTail::ignoring_existing(case_dir);
