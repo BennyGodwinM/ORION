@@ -787,8 +787,9 @@ pub enum Command {
         #[arg(long, value_name = "NAME")]
         fluid: Option<String>,
     },
-    /// ADV-37: read a solved case and print the mass flow of each inlet and outlet patch, the
-    /// mass flow balance error and, with `--from` and `--to`, the static and total pressure drop
+    /// ADV-37 / NUM-03: read a solved case and print the mass flow of each inlet and outlet patch,
+    /// the mass flow balance error, the momentum balance (and, with `--compressible`, the energy
+    /// balance) with its imbalance in percent and, with `--from` and `--to`, the static and total pressure drop
     /// and the loss coefficient between two patches (needs the `surfaceAverage_<patch>` outputs of
     /// the run). Exit 0 when printed, 1 when the case cannot give them (stderr names the problem
     /// and the next action), 2 for an invalid invocation.
@@ -798,6 +799,10 @@ pub enum Command {
         /// Fluid density, kg/m3 (for the incompressible solvers' kinematic flux and pressure).
         #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
         density: f64,
+        /// The case is from a compressible solver (its flux is kg/s and its pressure Pa, so keep
+        /// the default density of 1): the energy balance is computed too.
+        #[arg(long)]
+        compressible: bool,
         /// The patch the flow enters through, for the pressure drop.
         #[arg(long, requires = "to")]
         from: Option<String>,
@@ -1325,6 +1330,7 @@ pub fn bend_case(
 pub fn flow_balance(
     case: &std::path::Path,
     density: f64,
+    compressible: bool,
     from: Option<&str>,
     to: Option<&str>,
 ) -> i32 {
@@ -1341,6 +1347,14 @@ pub fn flow_balance(
         }
     };
     print!("{}", balance.report());
+    // NUM-03: the momentum balance, and the energy balance of a compressible case.
+    match post_processing::domain_balance::domain_balance(case, density, compressible) {
+        Ok(domain) => print!("{}", domain.report()),
+        Err(e) => {
+            eprintln!("Error: the momentum balance could not be made: {e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    }
     if let (Some(from), Some(to)) = (from, to) {
         match pressure_loss(case, &balance, from, to, density, true) {
             Ok(l) => println!(
@@ -3892,10 +3906,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("orion-flow-cli-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert_eq!(
-            flow_balance(&dir, 1000.0, None, None),
+            flow_balance(&dir, 1000.0, false, None, None),
             EXIT_OPERATIONAL_FAILURE
         );
-        assert_eq!(flow_balance(&dir, 0.0, None, None), EXIT_INVALID_INVOCATION);
+        assert_eq!(
+            flow_balance(&dir, 0.0, false, None, None),
+            EXIT_INVALID_INVOCATION
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
