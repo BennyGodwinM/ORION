@@ -83,6 +83,8 @@ Source: "licences\font-ubuntu-UFL.txt"; DestDir: "{app}"; DestName: "LICENCE-fon
 Source: "licences\font-hack-MIT-Bitstream-Vera.txt"; DestDir: "{app}"; DestName: "LICENCE-font-hack-MIT-Bitstream-Vera.txt"; Flags: ignoreversion
 Source: "licences\font-noto-emoji-OFL.txt"; DestDir: "{app}"; DestName: "LICENCE-font-noto-emoji-OFL.txt"; Flags: ignoreversion
 Source: "licences\font-emoji-icon-font-MIT.txt"; DestDir: "{app}"; DestName: "LICENCE-font-emoji-icon-font-MIT.txt"; Flags: ignoreversion
+Source: "licences\font-inter-OFL.txt"; DestDir: "{app}"; DestName: "LICENCE-font-inter-OFL.txt"; Flags: ignoreversion
+Source: "licences\font-jetbrains-mono-OFL.txt"; DestDir: "{app}"; DestName: "LICENCE-font-jetbrains-mono-OFL.txt"; Flags: ignoreversion
 Source: "..\CHANGELOG.md"; DestDir: "{app}"; DestName: "RELEASE-NOTES.md"; Flags: ignoreversion
 
 [Icons]

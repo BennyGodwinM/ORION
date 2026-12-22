@@ -254,7 +254,7 @@ impl ShortcutsScreen {
                                             .add(
                                                 egui::TextEdit::singleline(text)
                                                     .id(Self::field_id(e.name))
-                                                    .desired_width(150.0),
+                                                    .desired_width(180.0),
                                             )
                                             .labelled_by(label.id);
                                         order.push(field.id);

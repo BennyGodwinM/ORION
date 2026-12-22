@@ -2104,7 +2104,7 @@ impl RunMonitoring {
             let response = ui
                 .add(
                     egui::TextEdit::singleline(&mut self.storage_limit_text)
-                        .desired_width(60.0)
+                        .desired_width(72.0)
                         .hint_text("none"),
                 )
                 .labelled_by(label.id)
@@ -3073,7 +3073,7 @@ impl RunMonitoring {
             let response = ui
                 .add(
                     egui::TextEdit::singleline(&mut self.wall_time_text)
-                        .desired_width(60.0)
+                        .desired_width(72.0)
                         .hint_text("none"),
                 )
                 .labelled_by(label.id)
@@ -3095,7 +3095,7 @@ impl RunMonitoring {
             let response = ui
                 .add(
                     egui::TextEdit::singleline(&mut self.memory_cap_text)
-                        .desired_width(60.0)
+                        .desired_width(72.0)
                         .hint_text("none"),
                 )
                 .labelled_by(label.id)

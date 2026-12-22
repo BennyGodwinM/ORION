@@ -129,7 +129,7 @@ impl PanelView {
             changed |= ui
                 .add(
                     egui::TextEdit::singleline(&mut self.query)
-                        .desired_width(160.0)
+                        .desired_width(190.0)
                         .hint_text("Option name"),
                 )
                 .on_hover_text(format!(

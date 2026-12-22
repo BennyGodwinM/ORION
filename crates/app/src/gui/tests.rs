@@ -13093,11 +13093,11 @@ fn test_int_19_about_lists_every_library_and_licence() {
 }
 
 /// UIX-29: Help > About lists the fonts and pictures the build carries, with their licences
-/// (the egui default fonts, ORION's own artwork).
+/// (the egui default fonts, Inter, JetBrains Mono, ORION's own artwork).
 #[test]
 fn test_uix_29_about_lists_fonts_and_pictures_with_licences() {
     let assets = bundled_assets();
-    assert_eq!(assets.len(), 6, "{assets:?}");
+    assert_eq!(assets.len(), 8, "{assets:?}");
     assert!(assets
         .iter()
         .any(|(a, _, l)| *a == "Noto Emoji font" && *l == "OFL-1.1"));
