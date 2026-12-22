@@ -21624,3 +21624,9 @@ fn test_prj_02_new_project_from_a_template_writes_the_case_folder() {
 }
 // BAS-08: the UI frame time stays under 50 ms during import, meshing and solving.
 mod frame_time_audit;
+
+// UIX-15: keyboard-only workflow and the 100-screen focus audit.
+mod keyboard_audit;
+
+// UIX-10: terminology audit across menus, icons, tree and controls.
+mod terminology_audit;

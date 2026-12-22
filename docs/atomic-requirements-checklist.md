@@ -473,15 +473,15 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-07.2 | Time for Skip to end the tour | less than 1 | s | Timer | \[ \] |
 | UIX-08.1 | New users who finish the steady RANS tutorial in under 30 minutes | at least 4 of 5 | users | Usability test | \[ \] |
 | UIX-09.1 | Zone types that show at the wrong size or position | equal to 0 | types | Viewport check | \[ \] |
-| UIX-10.1 | Actions with more than one name | equal to 0 | actions | Terminology audit | \[ \] |
+| UIX-10.1 | Actions with more than one name | equal to 0 | actions | Terminology audit | \[x\] |
 | UIX-11.1 | Changes missing from the history panel | equal to 0 | changes | Compare with the history file | \[ \] |
 | UIX-11.2 | State difference between a panel rollback and a PHY-36 rollback | equal to 0 | differences | Compare | \[ \] |
 | UIX-12.1 | Status bar items that show a wrong value in 10 states | equal to 0 | items | Scripted states | \[ \] |
 | UIX-13.1 | Words that miss the correct command | equal to 0 of 20 | words | Command search test | \[ \] |
 | UIX-14.1 | Messages with a sentence of more than 25 words | equal to 0 | messages | Script over all messages | \[ \] |
-| UIX-15.1 | Workflow steps that need mouse input | equal to 0 | steps | Keyboard-only pitzDaily run | \[ \] |
-| UIX-15.2 | Screens with no visible focus mark | equal to 0 of 100 | screens | Audit | \[ \] |
-| UIX-16.1 | Clipped labels at 200 percent text scaling | equal to 0 | labels | Screenshot test of 20 screens | \[ \] |
+| UIX-15.1 | Workflow steps that need mouse input | equal to 0 | steps | Keyboard-only pitzDaily run | \[x\] |
+| UIX-15.2 | Screens with no visible focus mark | equal to 0 of 100 | screens | Audit | \[x\] |
+| UIX-16.1 | Clipped labels at 200 percent text scaling | equal to 0 | labels | Screenshot test of 20 screens | \[x\] |
 | UIX-17.1 | Controls with no name or role for the screen reader | equal to 0 | controls | Accessibility scan | \[ \] |
 | UIX-18.1 | States a reviewer cannot identify in grey scale | equal to 0 | states | Grey-scale screenshots | \[ \] |
 | UIX-19.1 | Modules and terms with no wiki page | equal to 0 | pages | Page count check against the master list | \[ \] |

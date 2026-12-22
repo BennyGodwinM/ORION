@@ -165,6 +165,57 @@ pub fn log_decade_marks(min: f64, max: f64) -> Vec<egui_plot::GridMark> {
         .collect()
 }
 
+/// UIX-16: the x axis of a plot with its title. egui_plot gives the axis a fixed height for one row
+/// of ticks and one title, which is too little once the text is larger (200 percent text puts the
+/// title over the tick labels), so the height is two rows of the body text.
+pub fn x_axis_hints(ui: &egui::Ui, label: impl Into<String>) -> egui_plot::AxisHints<'static> {
+    let row = ui.text_style_height(&egui::TextStyle::Body);
+    egui_plot::AxisHints::new_x()
+        .label(label.into())
+        .min_thickness(2.0 * row + 6.0)
+}
+
+/// UIX-16: the width of the y axis with its title. egui_plot widens the axis for the tick labels
+/// but puts the (turned) title in a fixed strip of one small row beside them, so at 100 percent
+/// the title is over the tick labels ("1e-3") and at larger text more so. The width is that of
+/// the widest usual tick label plus a title row of the body text's height.
+pub fn y_axis_width(ui: &egui::Ui) -> f32 {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let tick = ui.fonts(|f| {
+        f.layout_no_wrap("-0.0000".to_string(), font.clone(), egui::Color32::WHITE)
+            .size()
+            .x
+    });
+    let title_row = ui.text_style_height(&egui::TextStyle::Body);
+    // egui_plot adds 12 points for the title itself.
+    tick + (title_row - 12.0).max(0.0) + 6.0
+}
+
+/// Grid lines of an axis that counts iterations: whole numbers only (an iteration 2.5 does not
+/// exist), thinned to at most about 10.
+pub fn whole_number_marks(input: egui_plot::GridInput) -> Vec<egui_plot::GridMark> {
+    let (min, max) = input.bounds;
+    if !(min.is_finite() && max.is_finite()) || max < min {
+        return Vec::new();
+    }
+    let span = (max - min).max(1.0);
+    let raw = span / 8.0;
+    let magnitude = 10f64.powf(raw.log10().floor());
+    let step = [1.0, 2.0, 5.0, 10.0]
+        .iter()
+        .map(|m| m * magnitude)
+        .find(|s| *s >= raw && *s >= 1.0)
+        .unwrap_or(1.0);
+    let first = (min / step).ceil() as i64;
+    let last = (max / step).floor() as i64;
+    (first..=last)
+        .map(|i| egui_plot::GridMark {
+            value: i as f64 * step,
+            step_size: step,
+        })
+        .collect()
+}
+
 /// MON-02: what a run-monitoring plot's x axis counts. A steady run's samples are iterations;
 /// a transient run's residuals are numbered by time step and its log quantities and
 /// coefficients are read at the physical time.
@@ -190,6 +241,15 @@ impl XAxis {
         match self {
             Self::Iteration | Self::TimeStep => format!("{x:.0}"),
             Self::Time => format!("{x}"),
+        }
+    }
+
+    /// The grid lines of this axis: whole numbers for a count of iterations or time steps, egui's
+    /// own for a time.
+    pub fn grid_spacer(self) -> Box<dyn Fn(egui_plot::GridInput) -> Vec<egui_plot::GridMark>> {
+        match self {
+            Self::Iteration | Self::TimeStep => Box::new(whole_number_marks),
+            Self::Time => Box::new(egui_plot::log_grid_spacer(10)),
         }
     }
 

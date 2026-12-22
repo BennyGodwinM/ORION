@@ -361,18 +361,18 @@ fn is_dialog_line(line: &str) -> bool {
 
 /// What the keyboard walk found on one screen.
 #[derive(Default, Debug)]
-struct KeyboardWalk {
-    controls: usize,
-    unreached: Vec<String>,
-    no_focus_mark: Vec<String>,
-    order_jumps: usize,
+pub(super) struct KeyboardWalk {
+    pub(super) controls: usize,
+    pub(super) unreached: Vec<String>,
+    pub(super) no_focus_mark: Vec<String>,
+    pub(super) order_jumps: usize,
     /// The labels of the controls in the order Tab visited them.
-    sequence: Vec<String>,
+    pub(super) sequence: Vec<String>,
 }
 
 /// Presses Tab through a screen and records which controls took focus, in which order, and
 /// whether focusing each one changed what is painted on it.
-fn keyboard_walk(
+pub(super) fn keyboard_walk(
     ctx: &egui::Context,
     app: &mut OrionApp,
     clock: &mut f64,
@@ -596,15 +596,29 @@ fn scan_scaled(factor: f32) -> (usize, Vec<String>) {
 
 /// [`scan_scaled`] on a window of another size.
 fn scan_scaled_in(factor: f32, size: egui::Vec2) -> (usize, Vec<String>) {
+    scan_scaled_with(&walk_screens, factor, size)
+}
+
+/// A screen walker: calls its visitor on each screen state.
+pub(super) type Walker =
+    dyn Fn(&mut dyn FnMut(&str, bool, &egui::Context, &mut OrionApp, &mut f64));
+
+/// [`scan_scaled_in`] over the screen states `walk` visits.
+pub(super) fn scan_scaled_with(
+    walk: &Walker,
+    factor: f32,
+    size: egui::Vec2,
+) -> (usize, Vec<String>) {
     WINDOW_SIZE.with(|s| s.set(size));
     let mut problems = Vec::new();
     let mut screens = 0;
-    let mut scaled = false;
-    walk_screens(&mut |name, _dialog, ctx, app, clock| {
-        if !scaled {
+    walk(&mut |name, _dialog, ctx, app, clock| {
+        // Each screen walk may use a context of its own (a dialog, a run): scale every one once.
+        let mark = egui::Id::new("text-scale-applied");
+        if ctx.data(|d| d.get_temp::<bool>(mark)).is_none() {
             crate::theme::apply_style(ctx);
             scale_text(ctx, factor);
-            scaled = true;
+            ctx.data_mut(|d| d.insert_temp(mark, true));
         }
         screens += 1;
         let mut out = frame_at(ctx, app, vec![], *clock);

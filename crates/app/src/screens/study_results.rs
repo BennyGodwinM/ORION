@@ -847,8 +847,12 @@ impl StudyResultsView {
             egui_plot::Plot::new("study_results_plot")
                 .height(240.0)
                 .legend(egui_plot::Legend::default())
-                .x_axis_label(self.x.as_str())
+                .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
+                    ui,
+                    self.x.as_str(),
+                )])
                 .y_axis_label(self.y.as_str())
+                .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
                 .show(ui, |plot| {
                     for s in &lines {
                         plot.line(

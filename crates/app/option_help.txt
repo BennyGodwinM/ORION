@@ -742,4 +742,4 @@ risk: Averaging from too early includes the start-up transient; averaging over t
 what: Whether the inlet adds random fluctuations to the mean velocity (turbulentInlet).
 does: Sizes the fluctuations from the turbulence intensity, so the flow does not enter as a smooth stream.
 normal: Random fluctuations when the inflow should be turbulent; none when the flow develops its own turbulence.
-risk: The fluctuations are random in space and time, so they decay quickly: a long inlet section, or a precursor run, gives a more realistic inflow.
+risk: The fluctuations are random in space and time, so they decay quickly. A long inlet section, or a precursor run, gives a more realistic inflow.
