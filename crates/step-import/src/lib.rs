@@ -418,8 +418,8 @@ pub fn weld_tracked(
     let mut grid: HashMap<[i64; 3], Vec<u32>> = HashMap::new();
     let mut kept: Vec<[f64; 3]> = Vec::new();
     let mut index_of = Vec::with_capacity(nodes.len() / 3);
-    for p in nodes.chunks_exact(3) {
-        let p = [p[0], p[1], p[2]];
+    for p in nodes.as_chunks::<3>().0 {
+        let p = *p;
         let c = p.map(cell);
         let mut found = None;
         'search: for dx in -1..=1 {
@@ -449,8 +449,10 @@ pub fn weld_tracked(
         index_of.push(i);
     }
     let (triangles, kept_index): (Vec<[u32; 3]>, Vec<u32>) = triangles
-        .chunks_exact(3)
-        .map(|t| [t[0], t[1], t[2]].map(|n| index_of[n as usize]))
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|t| (*t).map(|n| index_of[n as usize]))
         .enumerate()
         .filter(|(_, t)| t[0] != t[1] && t[1] != t[2] && t[2] != t[0])
         .map(|(i, t)| (t, i as u32))
