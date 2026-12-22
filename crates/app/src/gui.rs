@@ -958,6 +958,13 @@ struct OrionApp {
     /// TOR-02-beIdTso: makes the backend each mesh run is driven through — the real WSL2
     /// bridge; tests substitute the stub backend here and drive the very same screen code.
     mesh_backend: SolverBackendFactory,
+    /// RUN-01: the stage the one-button run is at while it meshes ahead of the solver.
+    pipeline: Option<crate::run_pipeline::PipelineStage>,
+    /// RUN-01: whether the Run screen's "no mesh yet" hint shows, read from the case folder at
+    /// most twice a second (a frame does no file work).
+    needs_mesh_hint: Option<(Instant, bool)>,
+    /// RUN-01: the pitzDaily template copy running on its worker thread, with its stop flag.
+    template_load: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
     /// Epic 5VCJdAl: Settings > OpenFOAM (S-07) — the chosen installation every mesh, run and
     /// study uses.
     openfoam: OpenFoamSettings,
@@ -1623,6 +1630,9 @@ impl OrionApp {
             mesh_backend: Box::new(|installation| {
                 Box::new(wsl2_bridge::Wsl2Bridge::for_installation(installation))
             }),
+            pipeline: None,
+            needs_mesh_hint: None,
+            template_load: None,
             openfoam: OpenFoamSettings::new(
                 default_installation_probe(),
                 persisted.openfoam.clone(),
@@ -3842,6 +3852,7 @@ impl OrionApp {
         // is showing, so its plot, history record, and convergence never wait on S-04 being
         // open — and a convergence opens Post-Processing from wherever the user is.
         self.poll_active_run(ctx);
+        self.drive_pipeline(ctx);
 
         // Keyboard & focus: a modal dialog disables every other control so Tab can only move
         // between the dialog's own controls.
@@ -4195,7 +4206,7 @@ impl OrionApp {
             if app.run_monitoring.render_restart_confirm(ctx)
                 && !app.run_monitoring.process_unconfirmed()
             {
-                app.start_solver_run();
+                app.press_run();
             }
             if active_tab == 5 {
                 app.lend_legacy_snapshots();
@@ -5200,6 +5211,9 @@ impl OrionApp {
         if action.check_only {
             self.start_check_only();
         }
+        if action.load_template {
+            self.start_template_load();
+        }
         if action.rerun_interrupted {
             self.start_interrupted_rerun();
         }
@@ -5876,14 +5890,35 @@ impl OrionApp {
             ui.label(note);
         }
         match self.run_monitoring.state {
+            RunScreenState::Empty if self.pipeline.is_some() => {
+                // RUN-01: the one-button run is meshing; the solver starts by itself after.
+                ui.label(crate::run_pipeline::MESHING_BEFORE_RUN_TEXT);
+                ui.spinner();
+                if ui.button("Cancel").clicked() {
+                    self.cancel_pipeline();
+                }
+                if self.pipeline == Some(crate::run_pipeline::PipelineStage::Cancelling) {
+                    ui.label("Stopping the mesher\u{2026}");
+                }
+            }
             RunScreenState::Empty => {
+                let hint_is_fresh = self
+                    .needs_mesh_hint
+                    .is_some_and(|(at, _)| at.elapsed() < std::time::Duration::from_millis(500));
+                if !hint_is_fresh {
+                    let needs = crate::run_pipeline::needs_block_mesh(&self.mesh.case_dir);
+                    self.needs_mesh_hint = Some((Instant::now(), needs));
+                }
+                if self.needs_mesh_hint.is_some_and(|(_, needs)| needs) {
+                    ui.label(crate::run_pipeline::NEEDS_MESH_TEXT);
+                }
                 let run_button = RunMonitoring::render_empty_state(
                     ui,
                     !self.run_monitoring.process_unconfirmed(),
                 );
                 self.run_monitoring.take_restored_focus(ui, &run_button);
                 if run_button.clicked() {
-                    self.start_solver_run();
+                    self.press_run();
                 }
                 let settings_action = self.run_monitoring.render_run_settings(ui);
                 if settings_action.apply_convergence_clicked {
@@ -5910,10 +5945,12 @@ impl OrionApp {
                     // An "Open Settings" refusal action opens S-07 instead (TOR-04-WPrADCJ).
                     if banner.ui(ui).clicked() && !banner.opens_settings() {
                         self.run_monitoring.error = None;
-                        if banner.action_label == currency::GO_TO_MESH_LABEL {
+                        if banner.action_label == currency::GO_TO_MESH_LABEL
+                            || banner.action_label == crate::run_pipeline::OPEN_MESH_LABEL
+                        {
                             self.leave_refused_run_for_mesh_workspace();
                         } else {
-                            self.start_solver_run();
+                            self.press_run();
                         }
                     }
                 }
@@ -5939,7 +5976,7 @@ impl OrionApp {
                     self.run_monitoring.toggle_pause();
                 }
                 if action.run_clicked && !self.run_monitoring.process_unconfirmed() {
-                    self.start_solver_run();
+                    self.press_run();
                 }
                 // MON-12: Export residuals / force coefficients (CSV or PNG) ask where to save.
                 if let Some((kind, format)) = self.run_monitoring.plot_export.request.take() {
@@ -5988,7 +6025,7 @@ impl OrionApp {
                         "Dismiss",
                     ));
                 } else {
-                    self.start_solver_run();
+                    self.press_run();
                 }
             }
         }
@@ -6448,7 +6485,7 @@ impl OrionApp {
             return;
         }
         self.active_tab = 3;
-        self.start_solver_run();
+        self.press_run();
     }
 
     /// Desktop conventions: Run > Stop / Shift+F5 — stops the in-flight run.
@@ -7034,6 +7071,154 @@ impl OrionApp {
             cores,
             backend,
         );
+    }
+
+    /// RUN-01: the Run button, F5 and every other "start the run" entry. A case that has no mesh
+    /// but a blockMeshDict (the pitzDaily template) is meshed first (blockMesh, checkMesh, on a
+    /// background thread with the Run screen showing progress and Cancel); when the mesh passes
+    /// the quality gate the solver starts by itself, and the session decomposes, solves and
+    /// reconstructs. Any other case starts the solver at once.
+    fn press_run(&mut self) {
+        if self.pipeline.is_some() {
+            return;
+        }
+        if crate::run_pipeline::needs_block_mesh(&self.mesh.case_dir) {
+            self.start_pipeline_mesh();
+            return;
+        }
+        self.start_solver_run();
+    }
+
+    /// RUN-01: the meshing stage of a one-button run.
+    fn start_pipeline_mesh(&mut self) {
+        let installation = match self.openfoam.usable() {
+            Ok(installation) => installation,
+            Err(refusal) => {
+                self.run_monitoring.show_refusal(refusal.banner());
+                return;
+            }
+        };
+        let backend = (self.mesh_backend)(&installation);
+        if self.mesh.begin_block_mesh(&installation, move || backend) {
+            self.pipeline = Some(crate::run_pipeline::PipelineStage::Meshing);
+        } else {
+            self.run_monitoring.show_refusal(ErrorBanner::new(
+                "The run could not start: the mesher is still busy.",
+                "Wait for it to end on the Mesh tab, then click Run again.",
+                "Dismiss",
+            ));
+        }
+    }
+
+    /// RUN-01: every frame — moves a one-button run on from meshing to the solver, or stops it
+    /// with the reason on the Run screen; takes the template copy's result.
+    fn drive_pipeline(&mut self, ctx: &egui::Context) {
+        self.poll_template_load(ctx);
+        use crate::run_pipeline::PipelineStage;
+        let Some(stage) = self.pipeline else {
+            return;
+        };
+        if !self.mesh.poll_mesh() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            return;
+        }
+        self.pipeline = None;
+        if stage == PipelineStage::Cancelling {
+            return;
+        }
+        if self.mesh.state == crate::screens::mesh_workspace::ScreenState::Error {
+            let problem = self.mesh.error.as_ref().map_or_else(
+                || "The mesh could not be made.".to_string(),
+                |banner| banner.problem.clone(),
+            );
+            self.run_monitoring.show_refusal(ErrorBanner::new(
+                format!("The run did not start: {problem}"),
+                "Open the Mesh tab to read the log and fix the case, then click Run again.",
+                crate::run_pipeline::OPEN_MESH_LABEL,
+            ));
+            return;
+        }
+        self.start_solver_run();
+    }
+
+    /// RUN-01: the Cancel button of the meshing stage.
+    fn cancel_pipeline(&mut self) {
+        if self.pipeline.is_some() {
+            self.pipeline = Some(crate::run_pipeline::PipelineStage::Cancelling);
+            self.mesh.cancel_mesh();
+        }
+    }
+
+    /// RUN-01: "Copy pitzDaily template" — copies the chosen OpenFOAM's pitzDaily tutorial into
+    /// the project's case folder on a worker thread, refusing a folder that holds a case.
+    fn start_template_load(&mut self) {
+        if self.template_load.is_some() {
+            return;
+        }
+        if let Some(reason) = crate::run_pipeline::template_refusal(&self.mesh.case_dir) {
+            self.mesh.error = Some(ErrorBanner::new(
+                reason,
+                "Choose an empty case folder.",
+                "Dismiss",
+            ));
+            self.mesh.state = crate::screens::mesh_workspace::ScreenState::Error;
+            return;
+        }
+        let installation = match self.openfoam.usable() {
+            Ok(installation) => installation,
+            Err(refusal) => {
+                self.mesh.show_refusal(refusal.banner());
+                return;
+            }
+        };
+        let backend = (self.solver_backend)(&installation);
+        let case_dir = self.mesh.case_dir.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut backend = backend;
+            let result = crate::run_pipeline::clone_template(
+                &mut *backend,
+                &installation,
+                &case_dir,
+                &std::sync::atomic::AtomicBool::new(false),
+            );
+            let _ = tx.send(result);
+        });
+        self.template_load = Some(rx);
+    }
+
+    fn poll_template_load(&mut self, ctx: &egui::Context) {
+        let Some(rx) = &self.template_load else {
+            return;
+        };
+        let result = match rx.try_recv() {
+            Ok(result) => result,
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                return;
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                Err("The template copy stopped without a result. Load it again.".to_string())
+            }
+        };
+        self.template_load = None;
+        match result {
+            Ok(()) => {
+                tracing::info!("the pitzDaily template was copied into the case");
+                // A tutorial is a complete case, so the Run tab opens: Run meshes it, then solves.
+                self.case_setup.solved = true;
+                self.mesh.template_loaded();
+            }
+            Err(reason) => {
+                tracing::warn!("the pitzDaily template could not be copied");
+                self.mesh.error = Some(ErrorBanner::new(
+                    reason,
+                    "Load the template again.",
+                    "Dismiss",
+                ));
+                self.mesh.state = crate::screens::mesh_workspace::ScreenState::Error;
+            }
+        }
     }
 
     fn start_solver_run(&mut self) {

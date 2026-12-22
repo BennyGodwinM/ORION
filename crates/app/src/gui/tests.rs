@@ -21506,4 +21506,5 @@ mod graphics_contrast_scan;
 mod large_model;
 mod panel_options_audit;
 mod rebind_audit;
+mod run_pipeline_tests;
 mod theme_switch_audit;
