@@ -323,6 +323,12 @@ mod tests {
         let names: Vec<String> = TurbulenceModel::ALL
             .iter()
             .map(|m| m.name().to_string())
+            // PHY-03: the sub-grid-scale models of the LES family are turbulence models too.
+            .chain(
+                case_writer::les::SgsModel::ALL
+                    .iter()
+                    .map(|m| m.name().to_string()),
+            )
             .chain(SolverFamily::ALL.iter().map(|f| f.label().to_string()))
             .collect();
         for name in &names {

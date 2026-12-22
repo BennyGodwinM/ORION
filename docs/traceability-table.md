@@ -233,7 +233,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|-------------------------------------|-------------|
 | PHY-01 | P0  | 2   | U    | Table of all wizard combinations    | Passing     |
 | PHY-02 | P0  | 4   | S    | UI control audit per family         | Not started |
-| PHY-03 | P0  | 4   | G    | LES case without averaging time     | Not started |
+| PHY-03 | P0  | 4   | G    | LES case without averaging time     | Passing     |
 | PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Not started |
 | PHY-05 | P0  | 2   | U    | Inlet turbulence hand calculation   | Passing     |
 | PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | Passing     |
@@ -243,7 +243,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | In progress |
 | PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Passing     |
 | PHY-12 | P0  | 4   | S    | Accepted recommendation             | Passing     |
-| PHY-13 | P1  | 4   | S    | RANS to LES switch                  | In progress |
+| PHY-13 | P1  | 4   | S    | RANS to LES switch                  | Passing     |
 
 ### 4.2 Boundary and Initial Conditions, Numerics (PHY-14 to PHY-23)
 
@@ -293,7 +293,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                         | Status      |
 |--------|-----|-----|------|----------------------------------------|-------------|
-| RUN-01 | P0  | 2   | S    | pitzDaily                              | In progress |
+| RUN-01 | P0  | 2   | S    | pitzDaily                              | Passing     |
 | RUN-02 | P0  | 2   | S    | pitzDaily, each stage alone            | Passing |
 | RUN-03 | P0  | 0   | I    | OpenFOAM v2406 and OpenFOAM 11         | Passing     |
 | RUN-04 | P1  | 2   | G+S  | pitzDaily on both OpenFOAM lines       | Passing     |
