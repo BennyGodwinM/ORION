@@ -100,6 +100,10 @@ pub struct StubBackend {
     current_program: String,
     /// REL-11: every `start_detached` (launched program, files), shared like `observations`.
     detached_starts: Arc<Mutex<Vec<(String, RunFiles)>>>,
+    /// RUN-07: the pause (`true`) and resume (`false`) requests so far, in order.
+    pauses: Arc<Mutex<Vec<bool>>>,
+    /// RUN-07: when set, `pause` fails with this message.
+    pause_fails: Option<String>,
     /// REL-11: every `reattach`, shared like `observations`.
     reattached: Arc<Mutex<Vec<DetachedProcess>>>,
 }
@@ -166,6 +170,8 @@ impl StubBackend {
             current_parallel: false,
             current_program: String::new(),
             detached_starts: Default::default(),
+            pauses: Default::default(),
+            pause_fails: None,
             reattached: Default::default(),
         }
     }
@@ -243,6 +249,17 @@ impl StubBackend {
     /// REL-11: every detached start so far (launched program and its files).
     pub fn detached_starts(&self) -> Arc<Mutex<Vec<(String, RunFiles)>>> {
         Arc::clone(&self.detached_starts)
+    }
+
+    /// RUN-07: every pause (`true`) and resume (`false`) request so far, in order.
+    pub fn pauses(&self) -> Arc<Mutex<Vec<bool>>> {
+        Arc::clone(&self.pauses)
+    }
+
+    /// RUN-07: makes `pause` fail with `message`, as a bridge that cannot reach the solver does.
+    pub fn with_pause_failing(mut self, message: &str) -> Self {
+        self.pause_fails = Some(message.to_string());
+        self
     }
 
     /// REL-11: every reattach so far.
@@ -625,6 +642,19 @@ impl Backend for StubBackend {
 
     fn process_id(&self) -> Option<u32> {
         self.running.load(Ordering::SeqCst).then_some(STUB_PID)
+    }
+
+    fn pause(&mut self) -> Result<(), BackendError> {
+        if let Some(message) = &self.pause_fails {
+            return Err(BackendError::ProcessError(message.clone()));
+        }
+        self.pauses.lock().unwrap().push(true);
+        Ok(())
+    }
+
+    fn unpause(&mut self) -> Result<(), BackendError> {
+        self.pauses.lock().unwrap().push(false);
+        Ok(())
     }
 
     fn memory_used_bytes(&mut self) -> Option<u64> {

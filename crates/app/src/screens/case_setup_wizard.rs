@@ -11,13 +11,14 @@
 //! recorded as a change-history entry (field, old value, new value, timestamp), never once per
 //! keystroke. `gui.rs` drains them into the project's `.history.jsonl` each frame.
 
+use crate::widgets::group::GroupExt;
 use case_writer::atmosphere::{flow_condition_in, AtmosphereModel, FlowCondition, SpeedInput};
 use case_writer::initial_conditions::InitialCondition;
 use case_writer::units::{LengthUnit, Quantity, UnitSystem};
 use case_writer::wizard_state::{
     depends_on_inflow_patch, BoundaryField, ErrorLocation, FieldError, FieldId, MeshPatch,
     PatchAssignment, PatchRole, SchemeDefaults, SchemePreset, SolverControls, SolverFamily,
-    TurbulenceModel, WallTreatment, WizardState, UNASSIGNED_ROLE, WALL_TREATMENT_FIELD,
+    TimeScheme, TurbulenceModel, WallTreatment, WizardState, UNASSIGNED_ROLE, WALL_TREATMENT_FIELD,
 };
 use change_history::{ChangeEntry, FieldChange};
 use geometry::patch::PatchSet;
@@ -170,6 +171,11 @@ pub struct CaseSetupWizard {
     pub options_view: crate::option_panel::PanelView,
     /// PHY-24 / PHY-27: the study parameters section (its parameters are saved with the project).
     pub study: crate::screens::study_parameters::StudyParameters,
+    /// PHY-13: a solver-family change waiting for the user's yes or no, with what it would do.
+    /// Nothing is changed until Apply; Cancel (or Escape) drops it.
+    pub family_change: Option<case_writer::wizard_state::FamilyChange>,
+    /// Whether focus has been moved to the family-change panel's safe button (Cancel) yet.
+    family_change_focused: bool,
 }
 
 /// What applying a History & Trust rebuild did to the written case.
@@ -278,6 +284,7 @@ const TRANSIENT_CONTROL_FIELDS: [(FieldId, &str); 4] = [
 ];
 
 /// PHY-10: the adjustable time step checkbox.
+pub const TIME_SCHEME_LABEL: &str = "Time scheme";
 pub const ADJUST_TIME_STEP_LABEL: &str = "Adjust the time step to the maximum Courant number";
 
 /// PHY-07: the Numerics step's solver-control fields, in on-screen order.
@@ -352,6 +359,8 @@ fn field_help(id: FieldId) -> Option<&'static str> {
         FieldId::WriteInterval => "case.write_interval",
         FieldId::FreestreamTemperature => "case.freestream_temperature",
         FieldId::FreestreamPressure => "case.freestream_pressure",
+        FieldId::Gravity => "case.gravity",
+        FieldId::WallTemperature => "case.wall_temperature",
     })
 }
 
@@ -400,6 +409,115 @@ fn text_field(
 impl CaseSetupWizard {
     fn current_step(&self) -> WizardStep {
         STEPS[self.step_index]
+    }
+
+    /// PHY-13: the "Change solver family" control. Picking a family does not change the case:
+    /// it shows what would be removed, added and changed, and only Apply changes the family.
+    fn render_family_change(&mut self, ui: &mut egui::Ui) {
+        let Some(change) = self.family_change.clone() else {
+            let current = self.wizard.family();
+            let label = ui.label("Change solver family");
+            let mut picked = None;
+            ui.horizontal(|ui| {
+                egui::ComboBox::from_id_source("case_setup_change_family")
+                    .selected_text(current.label())
+                    .show_ui(ui, |ui| {
+                        for family in SolverFamily::ALL {
+                            if crate::widgets::selectable::selectable_label(
+                                ui,
+                                family == current,
+                                family.label(),
+                            )
+                            .clicked()
+                                && family != current
+                            {
+                                picked = Some(family);
+                            }
+                        }
+                    })
+                    .response
+                    .on_hover_text(
+                        "Pick another solver family to see what the change would do before it is made",
+                    )
+                    .labelled_by(label.id);
+                crate::option_help::button(ui, "case.change_family");
+            });
+            if let Some(to) = picked {
+                self.family_change = Some(self.wizard.family_change_preview(
+                    to,
+                    self.chord_m,
+                    self.length_unit,
+                ));
+            }
+            return;
+        };
+        let mut apply = false;
+        let mut cancel = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        ui.group(|ui| {
+            ui.strong(format!(
+                "Change the solver family from {} to {}?",
+                change.from.label(),
+                change.to.label()
+            ));
+            ui.label("Settings of the old family that the new one does not have are removed; the new family adds its own. Settings both have are kept. Nothing changes until you press Apply.");
+            let list = |ui: &mut egui::Ui, title: &str, rows: Vec<String>| {
+                ui.label(format!("{title} ({}):", rows.len()));
+                if rows.is_empty() {
+                    ui.label("  none");
+                }
+                for row in rows {
+                    ui.label(format!("  {row}"));
+                }
+            };
+            list(ui, "Settings removed", change.removed.clone());
+            list(
+                ui,
+                "Settings added",
+                change
+                    .added
+                    .iter()
+                    .map(|(n, v)| format!("{n} (starts at {v})"))
+                    .collect(),
+            );
+            list(
+                ui,
+                "Settings whose value changes",
+                change
+                    .changed
+                    .iter()
+                    .map(|(n, old, new)| format!("{n}: {old} -> {new}"))
+                    .collect(),
+            );
+            if change.files_known {
+                list(ui, "Case files removed", change.files_removed.clone());
+                list(ui, "Case files added", change.files_added.clone());
+            } else {
+                ui.label("Case files: listed once the case is complete enough to be written.");
+            }
+            ui.horizontal(|ui| {
+                let cancel_button = ui
+                    .button("Cancel")
+                    .on_hover_text("Keep the case as it is (Escape)");
+                if !ui.memory(|m| m.has_focus(cancel_button.id)) && !self.family_change_focused {
+                    cancel_button.request_focus();
+                    self.family_change_focused = true;
+                }
+                cancel |= cancel_button.clicked();
+                apply = ui
+                    .button("Apply change")
+                    .on_hover_text("Change the solver family and add and remove the settings listed above")
+                    .clicked();
+            });
+        });
+        if apply {
+            self.wizard.apply_family_change(change.to, self.chord_m);
+            self.family_change = None;
+            self.family_change_focused = false;
+            self.commit_requested = true;
+        } else if cancel {
+            self.family_change = None;
+            self.family_change_focused = false;
+        }
     }
 
     /// The role control's egui id for the named patch row, as last rendered.
@@ -623,15 +741,13 @@ impl CaseSetupWizard {
         // GEO-08: the domain box's own faces start with the role their position implies (inlet
         // upstream, outlet downstream, freestream on the sides); the user can change each.
         for row in &mut self.wizard.patch_roles {
-            if let Some(face) = meshing::case_writer::DOMAIN_FACES
-                .iter()
-                .find(|f| f.name == row.patch_name)
-            {
-                row.role = Some(match face.kind {
-                    meshing::case_writer::DomainFaceKind::Inlet => PatchRole::Inlet,
-                    meshing::case_writer::DomainFaceKind::Outlet => PatchRole::Outlet,
-                    meshing::case_writer::DomainFaceKind::Side => PatchRole::Freestream,
-                });
+            use meshing::case_writer::DomainFaceKind;
+            match meshing::case_writer::domain_patch_kind(&row.patch_name) {
+                Some(DomainFaceKind::Inlet) => row.role = Some(PatchRole::Inlet),
+                Some(DomainFaceKind::Outlet) => row.role = Some(PatchRole::Outlet),
+                Some(DomainFaceKind::Side) => row.role = Some(PatchRole::Freestream),
+                // The mesh fixes a symmetry plane's boundary condition itself.
+                Some(DomainFaceKind::Symmetry) | None => {}
             }
         }
         // TOR-03-IKDRVS2: declared, visible defaults (never inlet velocity/intensity).
@@ -1241,13 +1357,41 @@ impl CaseSetupWizard {
             })
             .into_iter()
             .flatten();
+        // A buoyant family's gravity vector and (optional) wall temperature follow.
+        let buoyancy = [
+            (
+                self.wizard.family().uses_gravity(),
+                FieldId::Gravity,
+                "Gravity (m/s^2, x y z)",
+            ),
+            (
+                self.wizard.family().is_buoyant(),
+                FieldId::WallTemperature,
+                "Wall temperature (K, blank: adiabatic walls)",
+            ),
+        ]
+        .into_iter()
+        .filter(|(shown, ..)| *shown)
+        .map(|(_, id, label)| (id, label.to_string()));
         let fields: Vec<(FieldId, String)> = fields[..4]
             .iter()
             .cloned()
             .chain(thermo)
+            .chain(buoyancy)
             .chain(fields[4..].iter().cloned())
             .collect();
-        for (id, label) in fields {
+        // A laminar family (icoFoam) has no turbulence inputs.
+        let laminar = self.wizard.family().is_laminar();
+        // A free-surface family (interFoam) uses water and air as they are.
+        let vof = self.wizard.family().is_vof();
+        for (id, label) in fields.into_iter().filter(|(id, _)| {
+            !(laminar
+                && matches!(
+                    id,
+                    FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
+                ))
+                && !(vof && *id == FieldId::KinematicViscosity)
+        }) {
             let label = label.as_str();
             let location = ErrorLocation::Field(id);
             let focus = self.take_focus(&errors, &location);
@@ -1291,6 +1435,10 @@ impl CaseSetupWizard {
         self.render_force_monitoring(ui, &errors);
         self.render_function_objects(ui, &errors);
 
+        if laminar {
+            ui.label("Laminar flow: no turbulence model is used.");
+            return;
+        }
         let label = ui.label("Turbulence model");
         let model = &mut self.wizard.schemes.turbulence_model;
         let mut selected = false;
@@ -1512,9 +1660,8 @@ impl CaseSetupWizard {
     fn render_flow_calculator(&mut self, ui: &mut egui::Ui) {
         let units = self.wizard.unit_system;
         let length = units.unit(Quantity::Length);
-        let header = egui::CollapsingHeader::new("Flow condition calculator")
-            .id_source("case_setup_flow_calculator");
-        header.show(ui, |ui| {
+        let header = egui::CollapsingHeader::new("Flow condition calculator");
+        header.show_remembered(ui, "case_setup_wizard/flow_calculator", |ui| {
             if self.flow_calculator.reference_length_text.is_empty() {
                 if let Some(chord) = self.chord_m {
                     self.flow_calculator.reference_length_text =
@@ -1922,12 +2069,16 @@ impl CaseSetupWizard {
         ui.separator();
         ui.strong("Solver controls");
         let transient = self.wizard.family().is_transient();
+        let adjusts = self.wizard.family().adjusts_time_step();
         let control_fields: &[(FieldId, &str)] = if transient {
             &TRANSIENT_CONTROL_FIELDS
         } else {
             &SOLVER_CONTROL_FIELDS
         };
-        for &(id, label) in control_fields {
+        for &(id, label) in control_fields
+            .iter()
+            .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
+        {
             let location = ErrorLocation::Field(id);
             let focus = self.take_focus(&errors, &location);
             let error = self
@@ -1943,7 +2094,9 @@ impl CaseSetupWizard {
                 field_help(id),
             );
         }
-        if transient {
+        if transient && !adjusts {
+            ui.label("Every step is the time step above (this solver cannot adapt its step).");
+        } else if transient {
             self.commit_requested |= ui
                 .checkbox(
                     &mut self.wizard.controls.adjust_time_step,
@@ -1954,6 +2107,38 @@ impl CaseSetupWizard {
                      the maximum; off, every step is the time step above",
                 )
                 .changed();
+            // PHY-06: the time scheme.
+            let current = self.wizard.controls.time_scheme;
+            let mut picked = None;
+            ui.horizontal(|ui| {
+                let label = ui.label(TIME_SCHEME_LABEL);
+                egui::ComboBox::from_id_source("case_setup_time_scheme")
+                    .selected_text(current.label())
+                    .show_ui(ui, |ui| {
+                        for scheme in TimeScheme::ALL {
+                            if crate::widgets::selectable::selectable_label(
+                                ui,
+                                current == scheme,
+                                scheme.label(),
+                            )
+                            .clicked()
+                            {
+                                picked = Some(scheme);
+                            }
+                        }
+                    })
+                    .response
+                    .on_hover_text(
+                        "How the solver marches in time: first-order Euler is the most stable; \
+                         the second-order schemes damp time-resolved features less",
+                    )
+                    .labelled_by(label.id);
+                crate::option_help::button(ui, "case.time_scheme");
+            });
+            if let Some(scheme) = picked {
+                self.wizard.controls.time_scheme = scheme;
+                self.commit_requested = true;
+            }
         } else {
             self.commit_requested |= ui
                 .horizontal(|ui| {
@@ -2157,9 +2342,27 @@ impl CaseSetupWizard {
                 "K",
             ),
             (FieldId::FreestreamPressure, "Freestream pressure", ""),
+            (FieldId::Gravity, "Gravity", "m/s^2"),
+            (FieldId::WallTemperature, "Wall temperature", "K"),
             (FieldId::AngleOfAttack, "Angle of attack", "deg"),
             (FieldId::Sideslip, "Sideslip angle", "deg"),
         ] {
+            // Gravity and the wall temperature belong to a buoyant family only.
+            if (id == FieldId::Gravity && !self.wizard.family().uses_gravity())
+                || (id == FieldId::WallTemperature && !self.wizard.family().is_buoyant())
+                || (id == FieldId::KinematicViscosity && self.wizard.family().is_vof())
+            {
+                continue;
+            }
+            // A laminar family has no turbulence inputs.
+            if self.wizard.family().is_laminar()
+                && matches!(
+                    id,
+                    FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
+                )
+            {
+                continue;
+            }
             // PHY-10: the freestream state only for a compressible family.
             if matches!(
                 id,
@@ -2173,10 +2376,14 @@ impl CaseSetupWizard {
             let text = if text.is_empty() { "—" } else { text };
             ui.label(format!("{label}: {text} {unit}"));
         }
-        ui.label(format!(
-            "Turbulence model: {}",
-            self.wizard.schemes.turbulence_model.name()
-        ));
+        ui.label(if self.wizard.family().is_laminar() {
+            "Turbulence model: none (laminar)".to_string()
+        } else {
+            format!(
+                "Turbulence model: {}",
+                self.wizard.schemes.turbulence_model.name()
+            )
+        });
         for line in self.force_monitoring_review_lines() {
             ui.label(line);
         }
@@ -2187,7 +2394,11 @@ impl CaseSetupWizard {
         } else {
             &SOLVER_CONTROL_FIELDS
         };
-        for &(id, label) in control_fields {
+        let adjusts = self.wizard.family().adjusts_time_step();
+        for &(id, label) in control_fields
+            .iter()
+            .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
+        {
             let text = self.text_of(id).trim();
             ui.label(format!(
                 "{label}: {}",
@@ -2203,6 +2414,12 @@ impl CaseSetupWizard {
             ("SIMPLEC", self.wizard.controls.simplec)
         };
         ui.label(format!("{name}: {}", if on { "on" } else { "off" }));
+        if transient {
+            ui.label(format!(
+                "{TIME_SCHEME_LABEL}: {}",
+                self.wizard.controls.time_scheme.label()
+            ));
+        }
 
         ui.separator();
         use crate::screens::raw_file_editor::RawEditAction;
@@ -2319,6 +2536,9 @@ impl CaseSetupWizard {
         self.render_step_meta(ui);
         ui.separator();
 
+        if self.current_step() == WizardStep::PatchRoles {
+            self.render_family_change(ui);
+        }
         match self.current_step() {
             WizardStep::PatchRoles => self.render_patch_roles_step(ui),
             WizardStep::BoundaryConditions => self.render_boundary_conditions_step(ui),
@@ -2471,6 +2691,7 @@ mod tests {
             &geometry::domain::DomainBox {
                 upstream_chords: 1.0,
                 downstream_chords: 1.0,
+                ..Default::default()
             },
             &[],
             &PatchSet::default(),
@@ -2895,6 +3116,7 @@ mod tests {
             "Maximum Courant number",
             "Write interval (s)",
             ADJUST_TIME_STEP_LABEL,
+            TIME_SCHEME_LABEL,
         ] {
             assert!(shown.contains(&label.to_string()), "{label}: {shown:?}");
         }
@@ -3565,6 +3787,64 @@ mod tests {
     /// PHY-17: on the Numerics step, a mapped start with no previous case refuses Next with the
     /// fix next to the choice; with one chosen, Solve writes the marker the run maps from. A
     /// potential-flow start writes what potentialFoam reads.
+    /// PHY-13 — Given a started case, When another solver family is picked, Then the screen
+    /// lists the settings removed and added and the case files that change, and nothing changes
+    /// until Apply; Cancel (and Escape) leave the case exactly as it was.
+    #[test]
+    fn test_phy_13_family_change_shows_the_changes_and_cancel_keeps_the_case() {
+        let dir = meshed_case_dir("phy13");
+        let mut h = Harness::new(CaseSetupWizard::default(), dir.clone());
+        h.chord_m = Some(0.2);
+        h.click_text("Select a solver family");
+        h.click_text("Steady incompressible RANS (simpleFoam)");
+        h.click_text("—");
+        h.click_text("Freestream");
+        let before = h.wizard.wizard.clone();
+
+        h.click_text("Steady incompressible RANS (simpleFoam)");
+        let output = h.click_text("Transient incompressible laminar (icoFoam)");
+        let shown = text_list(&output);
+        assert!(
+            shown
+                .iter()
+                .any(|t| t.starts_with("Change the solver family from")),
+            "{shown:?}"
+        );
+        for row in ["  Turbulence intensity (%)", "  Number of iterations"] {
+            assert!(shown.contains(&row.to_string()), "{row}: {shown:?}");
+        }
+        assert!(
+            shown
+                .iter()
+                .any(|t| t.starts_with("  End time (s) (starts at")),
+            "{shown:?}"
+        );
+        assert_eq!(
+            h.wizard.wizard, before,
+            "choosing a family changes nothing yet"
+        );
+
+        let output = h.click_text("Cancel");
+        assert_eq!(h.wizard.wizard, before, "Cancel keeps the case");
+        assert!(h.wizard.family_change.is_none());
+        assert!(!text_list(&output)
+            .iter()
+            .any(|t| t.starts_with("Change the solver family from")));
+
+        h.click_text("Steady incompressible RANS (simpleFoam)");
+        h.click_text("Transient incompressible laminar (icoFoam)");
+        h.click_text("Apply change");
+        assert_eq!(
+            h.wizard.wizard.family(),
+            SolverFamily::TransientIncompressibleLaminar
+        );
+        assert_eq!(
+            h.wizard.wizard.physics,
+            Some(SolverFamily::TransientIncompressibleLaminar.physics_answers())
+        );
+        assert_eq!(h.wizard.wizard.patch_roles, before.patch_roles);
+    }
+
     #[test]
     fn test_phy_17_initial_conditions_on_the_numerics_step() {
         let dir = meshed_case_dir("phy17");

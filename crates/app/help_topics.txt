@@ -114,3 +114,59 @@ Settings > OpenFOAM chooses the WSL2 distribution and the OpenFOAM version. Sett
 module: Headless
 keywords: headless, command line, cli, script, sweep, export, orion check, automation
 ORION also runs from the command line with no window, for scripted sweeps and exports. Run orion --help for the list of commands. Results go to standard output in a form scripts can read, and messages go to standard error. The exit code is 0 for success, 1 for a failed run and 2 for a wrong command.
+
+# Limits: kEpsilon
+module: Case Setup
+keywords: limits, weak, kepsilon, k-epsilon, turbulence model, separation, swirl
+Where it is weak: kEpsilon over-predicts the turbulence at a stagnation point. It under-predicts separation under a strong adverse pressure gradient, so a separation bubble or a stalled wing is often too small or too late. It does poorly in swirling and rotating flow and where the streamlines curve strongly, because it has one isotropic eddy viscosity. It needs wall functions, so the first cell should have y+ of 30 or more; it does not resolve the viscous sublayer. It assumes fully turbulent flow and cannot predict transition.
+
+# Limits: kOmegaSST
+module: Case Setup
+keywords: limits, weak, komegasst, k-omega sst, turbulence model, transition, corner flow
+Where it is weak: kOmegaSST assumes the boundary layer is turbulent from the leading edge. It cannot predict laminar-to-turbulent transition, so skin friction and heat transfer are too high on a surface that is partly laminar. It still has one isotropic eddy viscosity, so corner flows and separation in a duct with secondary flow are under-predicted. It can over-produce turbulence in stagnation and strongly accelerating flow. It works best with y+ of about 1; with wall functions use y+ of 30 or more, and avoid the range between. The result depends on the free-stream omega, so set the turbulence intensity and length scale with care.
+
+# Limits: SpalartAllmaras
+module: Case Setup
+keywords: limits, weak, spalart, spalart-allmaras, turbulence model, jet, free shear
+Where it is weak: SpalartAllmaras was made for attached, wall-bounded external flow, such as a wing or a fuselage. It is not suited to free shear flow, where a jet or a mixing layer spreads at the wrong rate. It is also poor for decaying turbulence and for large separation, where the reattachment point is predicted badly. It has one transport equation and no turbulence kinetic energy, so it cannot give k or the normal stresses. It assumes fully turbulent flow unless a transition correction is added.
+
+# Limits: Steady incompressible RANS (simpleFoam)
+module: Case Setup
+keywords: limits, weak, simplefoam, steady, incompressible, solver, mach
+Where it is weak: the solver treats the fluid as incompressible, so use it only for Mach numbers below about 0.3; above that, density changes matter and the pressure and forces are wrong. It looks for a steady answer. A flow that is unsteady by nature may not converge. Vortex shedding behind a bluff body, buffet and a flapping separation are examples. The run may also end on a steady field that never occurs. It has no energy equation: no heat transfer and no buoyancy. RANS turbulence models give a time average only.
+
+# Limits: Transient incompressible RANS (pimpleFoam)
+module: Case Setup
+keywords: limits, weak, pimplefoam, transient, incompressible, solver, urans
+Where it is weak: the fluid is incompressible, so keep the Mach number below about 0.3 and expect no acoustics or shocks. The turbulence model is a RANS model, so only unsteadiness much slower than the turbulence is resolved (URANS); it does not give the turbulent eddies themselves, and the result depends on the model and the time step. The time step is limited by the Courant number, and a run to a long physical time can be slow. It has no energy equation.
+
+# Limits: Steady compressible RANS (rhoSimpleFoam)
+module: Case Setup
+keywords: limits, weak, rhosimplefoam, steady, compressible, solver, shock, transonic
+Where it is weak: it is a pressure-based solver, so it handles subsonic and mild transonic flow best. Strong shocks and supersonic or hypersonic flow are captured poorly (smeared shocks, slow or failed convergence); use a density-based solver for those. The gas is a perfect gas with constant heat capacity in ORION, so no real-gas or high-temperature effects. It looks for a steady answer, so unsteady shock motion or buffet is not captured. RANS turbulence models give a time average only.
+
+# Limits: Transient compressible RANS (rhoPimpleFoam)
+module: Case Setup
+keywords: limits, weak, rhopimplefoam, transient, compressible, solver, shock, acoustics
+Where it is weak: it is a pressure-based solver, so it is best for subsonic and mild transonic flow; strong shocks and supersonic or hypersonic flow are smeared or unstable. Resolving acoustic waves needs a small time step (Courant number of 1 or less on the speed of sound), which makes long runs slow. The gas is a perfect gas with constant heat capacity in ORION. The turbulence model is a RANS model, so only slow unsteadiness is resolved (URANS).
+
+# Limits: Transient incompressible laminar (icoFoam)
+module: Case Setup
+keywords: limits, weak, icofoam, laminar, transient, incompressible, solver, reynolds
+Where it is weak: it has no turbulence model, so it is only right for laminar flow (in a pipe, a Reynolds number below about 2000; for a bluff body, below a few hundred). At a higher Reynolds number the result is a coarse, under-resolved flow, not turbulence. The fluid is incompressible with a constant viscosity, so keep the Mach number below about 0.3. It has no energy equation, and the time step must keep the Courant number below 1.
+
+# Limits: Transient hypersonic laminar (rhoCentralFoam)
+module: Case Setup
+keywords: limits, weak, rhocentralfoam, hypersonic, laminar, shock, density-based, supersonic
+Where it is weak: it has no turbulence model, so boundary layers and wakes stay laminar. The result is wrong for turbulent flow at a high Reynolds number. The gas is a perfect gas with constant heat capacity and viscosity, so no real-gas, dissociation or high-temperature effects, which matter at hypersonic speed. The central flux scheme smears shocks over a few cells and is more diffusive than a Riemann solver. The time step follows the speed of sound plus the flow speed (Courant number below about 0.5). A low-speed flow therefore takes very many steps. A steady result is the end of a time march.
+
+# Limits: Transient buoyant RANS (buoyantPimpleFoam)
+module: Case Setup
+keywords: limits, weak, buoyantpimplefoam, buoyant, heat transfer, gravity, natural convection, solver
+Where it is weak: it is a pressure-based solver for low-speed flow, so strong shocks and supersonic flow are poorly captured. The gas is a perfect gas with constant heat capacity and viscosity. The walls are either adiabatic or at one fixed temperature. There is no radiation, no conduction into a solid and no varying wall temperature. The RANS turbulence model with wall functions is least reliable in weak, transitional natural convection. The heat transfer at a wall depends on the first cell height. Large temperature differences need small time steps, and a closed room takes a long physical time to reach a steady state.
+
+
+# Limits: Transient free-surface laminar (interFoam)
+module: Case Setup
+keywords: limits, weak, interfoam, free surface, vof, water, air, multiphase, solver
+Where it is weak: it has no turbulence model, so the flow in each phase stays laminar. The two fluids are fixed as water and air at 20 degrees C, with a surface tension of 0.07 N/m. Other liquids need the properties edited by hand. The interface is smeared over two to three cells, and a coarse mesh near it loses small droplets and thin films. The interface Courant number must stay below 1, so the time step is small and long runs are slow. The case starts full of air and the water enters at an inlet, so a fill level needs a setFields step.

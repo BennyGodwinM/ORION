@@ -7,6 +7,7 @@
 //! failure (`test_uix_37_every_option_has_a_flag`). The panels read their sections and the search
 //! from this list, so a panel cannot show an option the list does not know.
 
+use crate::widgets::group::GroupExt;
 use std::sync::OnceLock;
 
 /// The text of `options.csv`.
@@ -208,13 +209,17 @@ impl PanelView {
         if !self.section_shown(panel, section) {
             return false;
         }
-        let mut header = egui::CollapsingHeader::new(egui::RichText::new(section).strong())
-            .id_source(("option_section", panel, section))
-            .default_open(true);
+        let mut header =
+            egui::CollapsingHeader::new(egui::RichText::new(section).strong()).default_open(true);
         if self.searching() {
             header = header.open(Some(true));
         }
-        header.show(ui, add_contents);
+        header.show_remembered_if(
+            ui,
+            &format!("option_section/{panel}/{section}"),
+            !self.searching(),
+            add_contents,
+        );
         true
     }
 }

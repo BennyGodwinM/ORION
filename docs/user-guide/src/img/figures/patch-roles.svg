@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="sf-fig" viewBox="0 0 960 325" width="960" height="325" role="img" aria-labelledby="t d">
+<title id="t">Boundary patches and the conditions written for each role</title>
+<desc id="d">A rectangular fluid domain with a body inside. The outer boundary is highlighted and the body surface is the wall. A list to the right gives the velocity, pressure and turbulence boundary condition types the case writer uses for Inlet, Outlet, Wall and Freestream roles.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="accf"/></marker>
+</defs>
+<rect x="60" y="50" width="420" height="220" class="box dash"/>
+<line x1="60" y1="50" x2="480" y2="50" class="acc acc3"/>
+<line x1="60" y1="270" x2="480" y2="270" class="acc acc3"/>
+<line x1="60" y1="50" x2="60" y2="270" class="acc acc3"/>
+<line x1="480" y1="50" x2="480" y2="270" class="acc acc3"/>
+<path class="body" d="M190 160 C 215 128, 300 126, 380 156 C 300 176, 215 190, 190 160 Z"/>
+<line x1="8" y1="95" x2="54" y2="95" class="ln" marker-end="url(#ar)"/>
+<line x1="8" y1="160" x2="54" y2="160" class="ln" marker-end="url(#ar)"/>
+<line x1="8" y1="225" x2="54" y2="225" class="ln" marker-end="url(#ar)"/>
+<line x1="486" y1="95" x2="532" y2="95" class="ln" marker-end="url(#ar)"/>
+<line x1="486" y1="160" x2="532" y2="160" class="ln" marker-end="url(#ar)"/>
+<line x1="486" y1="225" x2="532" y2="225" class="ln" marker-end="url(#ar)"/>
+<text x="60" y="38" text-anchor="start" class="s">Inlet side (flow in)</text>
+<text x="480" y="38" text-anchor="end" class="s">Outlet side</text>
+<text x="285" y="112" text-anchor="middle" class="b">Wall: the body surface</text>
+<text x="285" y="210" text-anchor="middle" class="s">Fluid cells fill the space between</text>
+<text x="285" y="226" text-anchor="middle" class="s">the body and the outer boundary</text>
+<text x="60" y="296" text-anchor="start" class="s">Outer boundary in the accent colour: one Freestream patch,</text>
+<text x="60" y="311" text-anchor="start" class="s">or Inlet / Outlet / symmetry patches when the mesh has them.</text>
+<text x="560" y="56" text-anchor="start" class="b">Boundary conditions written (steady RANS)</text>
+<text x="560" y="84" text-anchor="start" class="b a">Inlet</text>
+<text x="560" y="100" text-anchor="start" class="s">U fixedValue   p zeroGradient</text>
+<text x="560" y="115" text-anchor="start" class="s">k, ε or ω fixedValue</text>
+<text x="560" y="142" text-anchor="start" class="b a">Outlet</text>
+<text x="560" y="158" text-anchor="start" class="s">U zeroGradient   p fixedValue 0</text>
+<text x="560" y="173" text-anchor="start" class="s">k, ε or ω inletOutlet</text>
+<text x="560" y="200" text-anchor="start" class="b a">Wall</text>
+<text x="560" y="216" text-anchor="start" class="s">U noSlip   p zeroGradient</text>
+<text x="560" y="231" text-anchor="start" class="s">wall functions on k, ε/ω, νt</text>
+<text x="560" y="258" text-anchor="start" class="b a">Freestream</text>
+<text x="560" y="274" text-anchor="start" class="s">freestreamVelocity / freestreamPressure</text>
+<text x="560" y="289" text-anchor="start" class="s">k, ε or ω inletOutlet</text>
+</svg>

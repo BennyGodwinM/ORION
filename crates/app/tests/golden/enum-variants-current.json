@@ -4,6 +4,11 @@
     "Y",
     "Z"
   ],
+  "DomainShape": [
+    "Box",
+    "Cylinder",
+    "HalfSpace"
+  ],
   "FieldCondition": [
     "FixedValue",
     "FreestreamPressure",
@@ -79,6 +84,11 @@
     "Dark",
     "FollowSystem",
     "Light"
+  ],
+  "TimeScheme": [
+    "Backward",
+    "CrankNicolson",
+    "Euler"
   ],
   "TimeTreatment": [
     "Steady",

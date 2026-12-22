@@ -7,6 +7,7 @@
 //! reader `orion flow-balance` uses: the mass flow of each patch, the balance error and the
 //! pressure drop and loss coefficient between two patches.
 
+use crate::widgets::group::GroupExt;
 use case_writer::pipe::{Fluid, PipeDrive, PipeSpec};
 use case_writer::pipe_bend::BendSpec;
 use egui::Ui;
@@ -85,6 +86,10 @@ pub struct PipeForm {
     pub drive_value: String,
     /// ADV-39: the inlet copies the developed profile of the pipe (a mapped condition).
     pub developed_inlet: bool,
+    /// ADV-35: also add a passive scalar `tracer` released on the inner part of the inlet.
+    pub tracer: bool,
+    /// The fraction of the pipe radius the scalar is released on (0 to 1).
+    pub tracer_core: String,
     pub bend_radius: String,
     pub inlet_length: String,
     pub outlet_length: String,
@@ -117,6 +122,8 @@ impl Default for PipeForm {
             drive: DriveChoice::FlowRate,
             drive_value: String::new(),
             developed_inlet: false,
+            tracer: false,
+            tracer_core: "0.5".into(),
             bend_radius: "0.075".into(),
             inlet_length: "0.5".into(),
             outlet_length: "1".into(),
@@ -321,15 +328,39 @@ impl PipeForm {
         Ok(dir)
     }
 
+    /// ADV-35: the passive scalar to add, when the box is ticked; problems name the fix.
+    pub fn tracer(&self) -> Result<Option<case_writer::passive_scalar::Tracer>, Vec<String>> {
+        if !self.tracer || self.shape != Shape::Straight {
+            return Ok(None);
+        }
+        let core_fraction =
+            number("The fraction of the radius", &self.tracer_core).map_err(|e| vec![e])?;
+        let t = case_writer::passive_scalar::Tracer {
+            core_fraction,
+            ..Default::default()
+        };
+        let problems = t.problems();
+        if problems.is_empty() {
+            Ok(Some(t))
+        } else {
+            Err(problems)
+        }
+    }
+
     /// Writes the case; the note says what was written or what to fix. True when written.
     pub fn write(&mut self, own_case: &Path) -> bool {
         let result = self
             .target_dir(own_case)
             .map_err(|e| vec![e])
             .and_then(|dir| match self.shape {
-                Shape::Straight => self
-                    .pipe()
-                    .and_then(|p| case_writer::pipe::write_pipe_case(&dir, &p)),
+                Shape::Straight => self.pipe().and_then(|p| {
+                    let tracer = self.tracer()?;
+                    let summary = case_writer::pipe::write_pipe_case(&dir, &p)?;
+                    if let Some(t) = tracer {
+                        case_writer::passive_scalar::add_tracer(&dir, &p, &t)?;
+                    }
+                    Ok(summary)
+                }),
                 Shape::Bend => self
                     .bend()
                     .and_then(|b| case_writer::pipe_bend::write_bend_case(&dir, &b)),
@@ -392,6 +423,16 @@ impl PipeForm {
                     l.loss_coefficient
                 ));
             }
+            // ADV-35: a pipe case written with a scalar also reports the scalar's balance.
+            if dir.join("0/tracer").is_file() {
+                match case_writer::passive_scalar::tracer_balance(&dir, "tracer") {
+                    Ok(t) => report.push_str(&format!(
+                        "Scalar tracer: in {:.6e}, out {:.6e}, balance error {:.5} percent\n",
+                        t.inflow, t.outflow, t.error_percent
+                    )),
+                    Err(e) => report.push_str(&format!("Scalar tracer: {e}\n")),
+                }
+            }
             Ok(report)
         });
         let ok = result.is_ok();
@@ -408,15 +449,13 @@ impl PipeForm {
     ) -> bool {
         let mut written = false;
         let error = ui.visuals().error_fg_color;
-        let header = egui::CollapsingHeader::new(HEADING)
-            .id_source("pipe_flow_section")
-            .default_open(false);
+        let header = egui::CollapsingHeader::new(HEADING).default_open(false);
         let Some(header) =
             view.collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
         else {
             return false;
         };
-        header.show(ui, |ui| {
+        header.show_remembered(ui, "pipe_flow/pipe_flow", |ui| {
             ui.label(INTRO_TEXT);
             ui.horizontal_wrapped(|ui| {
                 let l = ui.label("Shape");
@@ -529,6 +568,22 @@ impl PipeForm {
                         "Fully developed inlet (copies the profile 90 percent along the pipe)",
                     );
                     crate::option_help::button(ui, "study.pipe_developed");
+                });
+                ui.horizontal(|ui| {
+                    ui.checkbox(
+                        &mut self.tracer,
+                        "Add a passive scalar released on the inner part of the inlet",
+                    );
+                    if self.tracer {
+                        field(
+                            ui,
+                            "Fraction of the radius",
+                            &mut self.tracer_core,
+                            "0.5",
+                            50.0,
+                        );
+                    }
+                    crate::option_help::button(ui, "study.pipe_tracer");
                 });
             }
             ui.add_space(4.0);
@@ -740,6 +795,53 @@ mod tests {
         assert!(!bad.write(&own));
         assert!(!std::path::Path::new(&bad.target).exists());
         for d in [target, own] {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+
+    /// ADV-35: the scalar box writes the same scalar files as `orion pipe-case --tracer-core`,
+    /// a bad fraction is refused with nothing written, and a bend ignores the box.
+    #[test]
+    fn test_adv_35_scalar_box_writes_the_scalar_and_refuses_a_bad_fraction() {
+        let (target, own, reference) = (
+            scratch("tracer"),
+            scratch("own-tracer"),
+            scratch("tracer-ref"),
+        );
+        let mut form = filled();
+        form.tracer = true;
+        form.tracer_core = "0.4".into();
+        form.target = target.to_string_lossy().into_owned();
+        assert!(form.write(&own), "{:?}", form.note);
+        let spec = form.pipe().unwrap();
+        case_writer::pipe::write_pipe_case(&reference, &spec).unwrap();
+        let t = case_writer::passive_scalar::Tracer {
+            core_fraction: 0.4,
+            ..Default::default()
+        };
+        case_writer::passive_scalar::add_tracer(&reference, &spec, &t).unwrap();
+        for f in [
+            "0/tracer",
+            "system/fvSchemes",
+            "system/fvSolution",
+            "system/controlDict",
+        ] {
+            assert_eq!(
+                std::fs::read_to_string(target.join(f)).unwrap(),
+                std::fs::read_to_string(reference.join(f)).unwrap(),
+                "{f}"
+            );
+        }
+        // A fraction above 1 is refused, nothing is written.
+        let bad = scratch("tracer-bad");
+        form.target = bad.to_string_lossy().into_owned();
+        form.tracer_core = "1.5".into();
+        assert!(!form.write(&own));
+        assert!(!bad.exists());
+        assert!(matches!(&form.note, Some(Err(p)) if p.iter().any(|m| m.contains("fraction"))));
+        form.shape = Shape::Bend;
+        assert_eq!(form.tracer(), Ok(None));
+        for d in [target, own, reference] {
             let _ = std::fs::remove_dir_all(d);
         }
     }

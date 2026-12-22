@@ -2,6 +2,7 @@
 //! export-control warning, and the CUI banner, each optional. Set on History & Trust (a folded
 //! section), shown above every tab while set, and put on every exported report and data file.
 
+use crate::widgets::group::GroupExt;
 use project_store::marking::{Distribution, HandlingMarking, MarkingField};
 
 pub const MARKING_HEADING: &str = "Handling marking";
@@ -77,9 +78,8 @@ impl MarkingEditor {
         };
         let mut save = None;
         egui::CollapsingHeader::new(heading)
-            .id_source("handling_marking")
             .default_open(false)
-            .show(ui, |ui| {
+            .show_remembered(ui, "handling_marking/handling_marking", |ui| {
                 save = self.render_body(ui);
             });
         save

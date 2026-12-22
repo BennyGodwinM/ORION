@@ -534,15 +534,18 @@ pub enum PickTarget {
     ZoneBox(usize),
     /// Mesh Workspace: the cell set shown, chosen by picking a cell in it.
     CellSet,
+    /// GEO-11: measure point 0, 1 or 2 (A, B, C) on the Geometry screen.
+    MeasurePoint(u8),
 }
 
 impl PickTarget {
     /// The modes the input accepts; the first is the one its button turns on.
     pub fn modes(self) -> &'static [PickMode] {
         match self {
-            PickTarget::MaterialPoint | PickTarget::TransformPivot | PickTarget::MirrorPlane => {
-                &[PickMode::Point]
-            }
+            PickTarget::MaterialPoint
+            | PickTarget::TransformPivot
+            | PickTarget::MirrorPlane
+            | PickTarget::MeasurePoint(_) => &[PickMode::Point],
             PickTarget::RefinementBox(_) => &[PickMode::BoxRegion],
             PickTarget::GeometryFaces => &[PickMode::Face, PickMode::Part, PickMode::BoxRegion],
             PickTarget::ZoneCoordinates { .. } => &[PickMode::Point],
@@ -564,6 +567,7 @@ impl PickTarget {
             }
             PickTarget::ZoneBox(zone) => format!("zone {} corners", zone + 1),
             PickTarget::CellSet => "a cell of the set".to_string(),
+            PickTarget::MeasurePoint(i) => format!("measure point {}", measure_point_name(i)),
         }
     }
 
@@ -576,6 +580,11 @@ impl PickTarget {
             _ => None,
         }
     }
+}
+
+/// GEO-11: the letter naming measure point `i` (A, B, C).
+pub fn measure_point_name(i: u8) -> char {
+    (b'A' + i.min(25)) as char
 }
 
 /// UIX-36: the "Pick" button beside an entity input. Shows "Picking…" while armed; a click

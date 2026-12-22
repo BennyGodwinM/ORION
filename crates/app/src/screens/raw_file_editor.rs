@@ -99,8 +99,7 @@ impl RawFileEditor {
         unit: Option<LengthUnit>,
     ) -> RawEditAction {
         let mut action = RawEditAction::None;
-        let header = egui::CollapsingHeader::new("Generated files (preview and edit)")
-            .id_source("raw_file_editor")
+        let header = egui::CollapsingHeader::new("Generated files (preview and edit)") // group-ok: open state is set by the screen
             .open(Some(self.open))
             .show(ui, |ui| {
                 let generated = match case_writer::dict_writer::generated_files(wizard, unit) {

@@ -31,8 +31,8 @@
 use crate::units::LengthUnit;
 use crate::wizard_state::{
     flow_direction, BoundaryField, ErrorLocation, FieldCondition, FieldError, ForceReferences,
-    PatchAssignment, PatchRole, PhysicalInputs, SolverSettings, TurbulenceModel, WallTreatment,
-    WizardState,
+    PatchAssignment, PatchRole, PhysicalInputs, SolverSettings, TimeScheme, TurbulenceModel,
+    WallTreatment, WizardState,
 };
 use std::path::Path;
 
@@ -160,15 +160,52 @@ pub fn write_case(
         Ok(Some(t)) => {
             let control_dict =
                 set_top_level_entry(control_dict, "endTime", &t.end_time_s.to_string());
-            let control_dict =
-                set_top_level_entry(control_dict, "deltaT", &t.time_step_s.to_string());
+            // PHY-06: an adjustable run starts at a fraction of the user's step (see
+            // `START_STEP_FRACTION`); the solver grows it to the Courant target.
+            let first_step = if t.adjust_time_step {
+                format!(
+                    "{:.6e}",
+                    t.time_step_s * crate::compressible::START_STEP_FRACTION
+                )
+                .parse()
+                .unwrap_or(t.time_step_s)
+            } else {
+                t.time_step_s
+            };
+            let control_dict = set_top_level_entry(control_dict, "deltaT", &first_step.to_string());
             let control_dict = set_top_level_entry(
                 control_dict,
                 "adjustTimeStep",
                 if t.adjust_time_step { "yes" } else { "no" },
             );
-            let control_dict =
-                set_top_level_entry(control_dict, "maxCo", &t.max_courant.to_string());
+            // PHY-06: the user's limit is a ceiling; write a share of it (see
+            // `PIMPLE_COURANT_MARGIN`) so no step's Courant number runs over it.
+            let control_dict = set_top_level_entry(
+                control_dict,
+                "maxCo",
+                &if state.family().is_density_based() {
+                    crate::compressible::written_max_courant(t.max_courant)
+                } else {
+                    crate::compressible::written_pimple_max_courant(
+                        t.max_courant,
+                        family.is_compressible(),
+                        state.controls.time_scheme != TimeScheme::Euler,
+                    )
+                }
+                .to_string(),
+            );
+            // interFoam also limits the Courant number at the interface, and the step.
+            let control_dict = if state.family().is_vof() {
+                let control_dict = set_top_level_entry(
+                    control_dict,
+                    "maxAlphaCo",
+                    &crate::compressible::written_pimple_max_courant(t.max_courant, false, false)
+                        .to_string(),
+                );
+                set_top_level_entry(control_dict, "maxDeltaT", "1")
+            } else {
+                control_dict
+            };
             let control_dict = set_top_level_entry(
                 control_dict,
                 "writeControl",
@@ -275,6 +312,17 @@ pub fn generated_files(
     Ok(files_text(state, &inputs, &settings))
 }
 
+/// PHY-13: the paths of the files Case Setup would write for `state`, or `None` while the case
+/// does not validate yet.
+pub fn case_file_names(state: &WizardState, unit: Option<LengthUnit>) -> Option<Vec<String>> {
+    generated_files(state, unit).ok().map(|files| {
+        files
+            .into_iter()
+            .map(|(path, _)| path.to_string())
+            .collect()
+    })
+}
+
 fn files_text(
     state: &WizardState,
     inputs: &PhysicalInputs,
@@ -284,6 +332,12 @@ fn files_text(
     let turbulence = inflow_turbulence(inputs);
     // Validated by the caller; `None` for an incompressible family.
     let thermo = state.thermo_inputs().ok().flatten();
+    if state.family().is_vof() {
+        return vof_files_text(state, inputs, settings);
+    }
+    if state.family().is_laminar() {
+        return laminar_files_text(state, inputs, settings);
+    }
 
     let mut files: Vec<(&str, String)> = vec![
         ("system/fvSchemes", fv_schemes_text(state)),
@@ -306,13 +360,24 @@ fn files_text(
         // PHY-10: v2406 reads the gas from thermophysicalProperties, OpenFOAM 11 from
         // physicalProperties; the text is the same.
         Some(thermo) => {
-            let text = |object| thermophysical_properties_text(object, inputs, &thermo);
+            let text = |object| {
+                if state.family().is_buoyant() {
+                    buoyant_thermophysical_properties_text(object, inputs, &thermo)
+                } else {
+                    thermophysical_properties_text(object, inputs, &thermo)
+                }
+            };
             files.push((
                 "constant/thermophysicalProperties",
                 text("thermophysicalProperties"),
             ));
             files.push(("constant/physicalProperties", text("physicalProperties")));
         }
+    }
+    if let (Some(thermo), Ok(Some(buoyancy))) = (thermo, state.buoyancy_inputs()) {
+        files.push(("constant/g", gravity_text(buoyancy.gravity_m_s2)));
+        files.push(("constant/pRef", p_ref_text(thermo.pressure_pa)));
+        files.push(("0/p_rgh", p_rgh_field_text(state, thermo.pressure_pa)));
     }
     files.extend([
         (
@@ -351,6 +416,69 @@ fn files_text(
     }
 
     files
+}
+
+/// PHY-10: the files of a laminar incompressible family (`icoFoam`): the same fluid, fields
+/// and schemes as the RANS families, with no turbulence model, `nut` or turbulence fields.
+/// OpenFOAM 11's `incompressibleFluid` module reads `momentumTransport` (`laminar`) where
+/// v2406's `icoFoam` reads none; both are written.
+fn laminar_files_text(
+    state: &WizardState,
+    inputs: &PhysicalInputs,
+    settings: &SolverSettings,
+) -> Vec<(&'static str, String)> {
+    let thermo = state.thermo_inputs().ok().flatten();
+    let mut files = vec![
+        ("system/fvSchemes", fv_schemes_text(state)),
+        (
+            "system/fvSolution",
+            fv_solution_text(state.schemes.turbulence_model, settings, state),
+        ),
+    ];
+    match thermo {
+        None => {
+            files.push((
+                "constant/transportProperties",
+                transport_properties_text(inputs),
+            ));
+            files.push((
+                "constant/physicalProperties",
+                physical_properties_text(inputs),
+            ));
+        }
+        // `rhoCentralFoam`: a perfect gas (internal energy), as the compressible RANS families.
+        Some(thermo) => {
+            let text = |object| thermophysical_properties_text(object, inputs, &thermo);
+            files.push((
+                "constant/thermophysicalProperties",
+                text("thermophysicalProperties"),
+            ));
+            files.push(("constant/physicalProperties", text("physicalProperties")));
+        }
+    }
+    files.extend([
+        (
+            "constant/momentumTransport",
+            laminar_transport_text("momentumTransport"),
+        ),
+        (
+            "constant/turbulenceProperties",
+            laminar_transport_text("turbulenceProperties"),
+        ),
+        ("0/U", velocity_field_text(state, inputs, settings)),
+        ("0/p", pressure_field_text(state)),
+    ]);
+    if let Some(thermo) = thermo {
+        files.push(("0/T", temperature_field_text(state, thermo.temperature_k)));
+    }
+    files
+}
+
+fn laminar_transport_text(object: &str) -> String {
+    format!(
+        "{header}simulationType laminar;\n",
+        header = foam_file_header("dictionary", object),
+    )
 }
 
 /// The Wall-role patches — the patches the force function objects integrate over.
@@ -819,6 +947,12 @@ fn bounded(div_scheme: &str) -> String {
 
 fn fv_schemes_text(state: &WizardState) -> String {
     let family = state.family();
+    if family.is_density_based() {
+        return density_based_fv_schemes_text(state);
+    }
+    if family.is_vof() {
+        return vof_fv_schemes_text(state);
+    }
     // PHY-10: steady convection is written `bounded`; a transient family's is the scheme as
     // typed (less any `bounded`), marched with first-order implicit Euler.
     let div = if family.is_transient() {
@@ -832,14 +966,12 @@ fn fv_schemes_text(state: &WizardState) -> String {
         bounded(&state.schemes.div_scheme)
     };
     let ddt = if family.is_transient() {
-        "Euler"
+        state.controls.time_scheme.foam()
     } else {
         "steadyState"
     };
     let turbulence_div: String = state
-        .schemes
-        .turbulence_model
-        .transported_fields()
+        .transported_turbulence_fields()
         .iter()
         .map(|f| format!("    div(phi,{f}) {div};\n"))
         .collect();
@@ -854,7 +986,7 @@ fn fv_schemes_text(state: &WizardState) -> String {
         };
         (
             format!(
-                "    div(phi,e) {div};\n    div(phi,K) {div};\n    div(phi,Ekp) {div};\n    \
+                "    div(phi,e) {div};\n    div(phi,h) {div};\n    div(phi,K) {div};\n    div(phi,Ekp) {div};\n    \
                  div(phid,p) Gauss upwind;\n    div(phiv,p) Gauss upwind;\n    \
                  div((phi|interpolate(rho)),p) {upwind};\n"
             ),
@@ -882,6 +1014,190 @@ fn fv_schemes_text(state: &WizardState) -> String {
         grad = state.schemes.grad_scheme.trim(),
         laplacian = state.schemes.laplacian_scheme.trim(),
         sn_grad = sn_grad_scheme(&state.schemes.laplacian_scheme),
+    )
+}
+
+/// PHY-10: the files of the free-surface family (`interFoam`): water and air (fixed, documented
+/// properties at 20 C), an `alpha.water` field that is 1 at an inlet and 0 elsewhere (water
+/// flowing into a domain full of air), `p_rgh` and the gravity vector. v2406 reads
+/// `transportProperties`; OpenFOAM 11's `incompressibleVoF` reads `physicalProperties` and one
+/// `physicalProperties.<phase>` per phase.
+fn vof_files_text(
+    state: &WizardState,
+    inputs: &PhysicalInputs,
+    settings: &SolverSettings,
+) -> Vec<(&'static str, String)> {
+    use crate::wizard_state::{
+        VOF_AIR_NU, VOF_AIR_RHO, VOF_SURFACE_TENSION, VOF_WATER_NU, VOF_WATER_RHO,
+    };
+    let gravity = state
+        .buoyancy_inputs()
+        .ok()
+        .flatten()
+        .map_or([0.0, -9.81, 0.0], |b| b.gravity_m_s2);
+    let phase = |object: &str, nu: f64, rho: f64| {
+        format!(
+            "{}viscosityModel constant;\n\nnu [0 2 -1 0 0 0 0] {nu};\nrho [1 -3 0 0 0 0 0] {rho};\n",
+            foam_file_header("dictionary", object)
+        )
+    };
+    let transport = format!(
+        "{}phases (water air);\n\nwater\n{{\n    transportModel Newtonian;\n    nu {VOF_WATER_NU};\n    rho {VOF_WATER_RHO};\n}}\n\nair\n{{\n    transportModel Newtonian;\n    nu {VOF_AIR_NU};\n    rho {VOF_AIR_RHO};\n}}\n\nsigma {VOF_SURFACE_TENSION};\n",
+        foam_file_header("dictionary", "transportProperties"),
+    );
+    let physical = format!(
+        "{}phases (water air);\n\nsigma {VOF_SURFACE_TENSION};\n",
+        foam_file_header("dictionary", "physicalProperties"),
+    );
+    // alpha.water: water in at an inlet, free outflow of either phase, no flux through a wall.
+    let alpha = field_file(
+        "volScalarField",
+        "alpha.water",
+        "[0 0 0 0 0 0 0]",
+        "0",
+        patch_boundary_entries(state, |role| {
+            match role {
+            PatchRole::Inlet => "        type fixedValue;\n        value uniform 1;\n".to_string(),
+            PatchRole::Outlet | PatchRole::Freestream => {
+                "        type inletOutlet;\n        inletValue uniform 0;\n        value uniform 0;\n"
+                    .to_string()
+            }
+            PatchRole::Wall => "        type zeroGradient;\n".to_string(),
+        }
+        }),
+    );
+    // p_rgh: a fixed total pressure of 0 at an outlet, the flux balancing the weight elsewhere.
+    let p_rgh = field_file(
+        "volScalarField",
+        "p_rgh",
+        "[1 -1 -2 0 0 0 0]",
+        "0",
+        patch_boundary_entries(state, |role| match role {
+            PatchRole::Outlet | PatchRole::Freestream => {
+                "        type fixedValue;\n        value uniform 0;\n".to_string()
+            }
+            PatchRole::Inlet | PatchRole::Wall => {
+                "        type fixedFluxPressure;\n        value uniform 0;\n".to_string()
+            }
+        }),
+    );
+    let _ = inputs;
+    vec![
+        ("system/fvSchemes", fv_schemes_text(state)),
+        (
+            "system/fvSolution",
+            fv_solution_text(state.schemes.turbulence_model, settings, state),
+        ),
+        ("constant/transportProperties", transport),
+        ("constant/physicalProperties", physical),
+        (
+            "constant/physicalProperties.water",
+            phase("physicalProperties.water", VOF_WATER_NU, VOF_WATER_RHO),
+        ),
+        (
+            "constant/physicalProperties.air",
+            phase("physicalProperties.air", VOF_AIR_NU, VOF_AIR_RHO),
+        ),
+        ("constant/g", gravity_text(gravity)),
+        (
+            "constant/momentumTransport",
+            laminar_transport_text("momentumTransport"),
+        ),
+        (
+            "constant/turbulenceProperties",
+            laminar_transport_text("turbulenceProperties"),
+        ),
+        ("0/U", velocity_field_text(state, inputs, settings)),
+        ("0/p_rgh", p_rgh),
+        ("0/alpha.water", alpha),
+    ]
+}
+
+/// `fvSchemes` of `interFoam` as OpenFOAM's damBreak tutorial: the user's convection scheme
+/// for the momentum, `vanLeer` for the phase fraction.
+fn vof_fv_schemes_text(state: &WizardState) -> String {
+    let div = state.schemes.div_scheme.trim();
+    let div = div.strip_prefix("bounded ").unwrap_or(div).trim();
+    format!(
+        "{header}ddtSchemes\n{{\n    default {ddt};\n}}\n\n\
+         gradSchemes\n{{\n    default {grad};\n}}\n\n\
+         divSchemes\n{{\n    default none;\n    div(rhoPhi,U) {div};\n    div(phi,alpha) Gauss vanLeer;\n    \
+         div(phirb,alpha) Gauss linear;\n    div(((rho*nuEff)*dev2(T(grad(U))))) Gauss linear;\n}}\n\n\
+         laplacianSchemes\n{{\n    default {laplacian};\n}}\n\n\
+         interpolationSchemes\n{{\n    default linear;\n}}\n\n\
+         snGradSchemes\n{{\n    default {sn_grad};\n}}\n",
+        header = foam_file_header("dictionary", "fvSchemes"),
+        ddt = state.controls.time_scheme.foam(),
+        grad = state.schemes.grad_scheme.trim(),
+        laplacian = state.schemes.laplacian_scheme.trim(),
+        sn_grad = sn_grad_scheme(&state.schemes.laplacian_scheme),
+    )
+}
+
+/// `fvSolution` of `interFoam` as OpenFOAM's damBreak tutorial: MULES for the phase fraction,
+/// PIMPLE with three pressure correctors and no momentum predictor.
+fn vof_fv_solution_text(state: &WizardState) -> String {
+    let marker =
+        crate::initial_conditions::marker(state.initial_condition, state.map_source.as_deref());
+    let marker = if marker.is_empty() {
+        String::new()
+    } else {
+        format!("\n{marker}")
+    };
+    format!(
+        "{header}solvers\n{{\n    \"alpha.water.*\"\n    {{\n        nAlphaCorr 2;\n        nAlphaSubCycles 1;\n        \
+         cAlpha 1;\n        MULESCorr yes;\n        nLimiterIter 5;\n        solver smoothSolver;\n        \
+         smoother symGaussSeidel;\n        tolerance 1e-8;\n        relTol 0;\n    }}\n\n    \
+         \"pcorr.*\"\n    {{\n        solver PCG;\n        preconditioner DIC;\n        tolerance 1e-5;\n        relTol 0;\n    }}\n\n    \
+         p_rgh\n    {{\n        solver PCG;\n        preconditioner DIC;\n        tolerance 1e-7;\n        relTol 0.05;\n    }}\n\n    \
+         p_rghFinal\n    {{\n        $p_rgh;\n        relTol 0;\n    }}\n\n    \
+         U\n    {{\n        solver smoothSolver;\n        smoother symGaussSeidel;\n        tolerance 1e-6;\n        relTol 0;\n    }}\n}}\n\n\
+         PIMPLE\n{{\n    momentumPredictor no;\n    nOuterCorrectors 1;\n    nCorrectors 3;\n    nNonOrthogonalCorrectors 0;\n}}\n\n\
+         relaxationFactors\n{{\n    equations\n    {{\n        \".*\" 1;\n    }}\n}}\n{marker}",
+        header = foam_file_header("dictionary", "fvSolution"),
+    )
+}
+
+/// PHY-10: `fvSchemes` of `rhoCentralFoam`: the Kurganov flux scheme, Euler in time and a
+/// van Leer reconstruction of `rho`, `U` and `T`, as the forwardStep tutorial; the user's
+/// gradient and Laplacian schemes are kept (the convection one has no meaning here: the flux
+/// scheme and its reconstruction are the convection).
+fn density_based_fv_schemes_text(state: &WizardState) -> String {
+    format!(
+        "{header}fluxScheme Kurganov;\n\n\
+         ddtSchemes\n{{\n    default {ddt};\n}}\n\n\
+         gradSchemes\n{{\n    default {grad};\n}}\n\n\
+         divSchemes\n{{\n    default none;\n    div(tauMC) Gauss linear;\n}}\n\n\
+         laplacianSchemes\n{{\n    default {laplacian};\n}}\n\n\
+         interpolationSchemes\n{{\n    default linear;\n    reconstruct(rho) vanLeer;\n    \
+         reconstruct(U) vanLeerV;\n    reconstruct(T) vanLeer;\n}}\n\n\
+         snGradSchemes\n{{\n    default {sn_grad};\n}}\n",
+        header = foam_file_header("dictionary", "fvSchemes"),
+        ddt = state.controls.time_scheme.foam(),
+        grad = state.schemes.grad_scheme.trim(),
+        laplacian = state.schemes.laplacian_scheme.trim(),
+        sn_grad = sn_grad_scheme(&state.schemes.laplacian_scheme),
+    )
+}
+
+/// PHY-10: `fvSolution` of `rhoCentralFoam`: the conserved fields are updated explicitly
+/// (`diagonal`), `U` and the energy `e` solved implicitly with Gauss-Seidel as the forwardStep
+/// tutorial; one outer corrector.
+fn density_based_fv_solution_text(state: &WizardState) -> String {
+    let marker =
+        crate::initial_conditions::marker(state.initial_condition, state.map_source.as_deref());
+    let marker = if marker.is_empty() {
+        String::new()
+    } else {
+        format!("\n{marker}")
+    };
+    format!(
+        "{header}solvers\n{{\n    \"(rho|rhoU|rhoE)\"\n    {{\n        solver diagonal;\n    }}\n\n    \
+         U\n    {{\n        solver smoothSolver;\n        smoother GaussSeidel;\n        nSweeps 2;\n        \
+         tolerance 1e-09;\n        relTol 0;\n    }}\n\n    \
+         e\n    {{\n        $U;\n        tolerance 1e-10;\n        relTol 0;\n    }}\n}}\n\n\
+         PIMPLE\n{{\n    nOuterCorrectors 1;\n}}\n{marker}",
+        header = foam_file_header("dictionary", "fvSolution"),
     )
 }
 
@@ -918,6 +1234,12 @@ fn fv_solution_text(
     let potential_flow =
         state.initial_condition == crate::initial_conditions::InitialCondition::PotentialFlow;
     let family = state.family();
+    if family.is_density_based() {
+        return density_based_fv_solution_text(state);
+    }
+    if family.is_vof() {
+        return vof_fv_solution_text(state);
+    }
     if family.is_transient() || family.is_compressible() {
         return family_fv_solution_text(model, settings, state);
     }
@@ -995,11 +1317,26 @@ fn family_fv_solution_text(
     state: &WizardState,
 ) -> String {
     let family = state.family();
-    let mut fields: Vec<&str> = model.transported_fields().to_vec();
-    if family.is_compressible() {
+    let mut fields: Vec<&str> = state.transported_turbulence_fields().to_vec();
+    let _ = model;
+    if family.is_buoyant() {
+        // buoyantPimpleFoam solves the enthalpy and `p_rgh`.
+        fields.push("h");
+        fields.push("p_rgh");
+    } else if family.is_compressible() {
         fields.push("e");
     }
-    let mut solvers = state.linear_solvers.solvers_text(&fields);
+    let mut solvers = state.linear_solvers.solvers_text(
+        &fields
+            .iter()
+            .copied()
+            .filter(|f| *f != "p_rgh")
+            .collect::<Vec<_>>(),
+    );
+    if family.is_buoyant() {
+        // `p_rgh` is solved like `p`.
+        solvers.push_str("    p_rgh\n    {\n        $p;\n    }\n");
+    }
     if family.is_compressible() {
         solvers.push_str("    \"rho.*\"\n    {\n        solver diagonal;\n    }\n");
     }
@@ -1013,15 +1350,40 @@ fn family_fv_solution_text(
             ));
         }
     }
-    let p_limits = if family.is_compressible() {
-        "    pMinFactor 0.1;\n    pMaxFactor 2;\n"
-    } else {
-        ""
+    let freestream_pressure = || {
+        state
+            .thermo_inputs()
+            .ok()
+            .flatten()
+            .map_or(101_325.0, |t| t.pressure_pa)
     };
-    let p_ref = if family.is_compressible() {
-        ""
+    // PHY-14: absolute limits (0.1 and 2 times the freestream pressure). `pMinFactor`/`pMaxFactor`
+    // take their reference from the pressure's boundary values and the solver refuses them when
+    // no patch fixes the pressure (every pressure condition the wizard offers must run).
+    let p_limits = if family.is_compressible() {
+        format!(
+            "    pMin {};\n    pMax {};\n",
+            0.1 * freestream_pressure(),
+            2.0 * freestream_pressure()
+        )
     } else {
-        "    pRefCell 0;\n    pRefValue 0;\n"
+        String::new()
+    };
+    let p_ref = if family.is_buoyant() {
+        // The reference level of `p_rgh` when no patch fixes it.
+        format!(
+            "    momentumPredictor yes;\n    pRefCell 0;\n    pRefValue {};\n",
+            freestream_pressure()
+        )
+    } else if family.is_compressible() {
+        // PHY-14: read only when no patch fixes the absolute pressure (every pressure condition
+        // the wizard offers must run), at the freestream pressure.
+        format!(
+            "    pRefCell 0;\n    pRefValue {};\n",
+            freestream_pressure()
+        )
+    } else {
+        "    pRefCell 0;\n    pRefValue 0;\n".to_string()
     };
     let marker =
         crate::initial_conditions::marker(state.initial_condition, state.map_source.as_deref());
@@ -1035,8 +1397,14 @@ fn family_fv_solution_text(
         let pimple = format!(
             "{{\n    nOuterCorrectors 1;\n    nCorrectors 2;\n    nNonOrthogonalCorrectors 0;\n{p_ref}{p_limits}}}\n"
         );
+        // `icoFoam` reads its pressure-velocity loop as `PISO`.
+        let piso = if family.is_laminar() {
+            format!("PISO\n{pimple}\n")
+        } else {
+            String::new()
+        };
         return format!(
-            "{header}solvers\n{{\n{solvers}}}\n\nPIMPLE\n{pimple}\n\
+            "{header}solvers\n{{\n{solvers}}}\n\n{piso}PIMPLE\n{pimple}\n\
              relaxationFactors\n{{\n    equations\n    {{\n        \".*\" 1;\n    }}\n}}\n{marker}"
         );
     }
@@ -1055,7 +1423,7 @@ fn family_fv_solution_text(
         ""
     };
     let loop_controls = format!(
-        "{{\n    nNonOrthogonalCorrectors 0;\n{consistent}{p_limits}    residualControl\n    {{\n        p {rp:e};\n        U {ru:e};\n{other_residuals}    }}\n}}\n"
+        "{{\n    nNonOrthogonalCorrectors 0;\n{consistent}{p_ref}{p_limits}    residualControl\n    {{\n        p {rp:e};\n        U {ru:e};\n{other_residuals}    }}\n}}\n"
     );
     let (xp, xu, xt) = (
         settings.relaxation_p,
@@ -1220,6 +1588,13 @@ fn pressure_field_text(state: &WizardState) -> String {
         Ok(Some(thermo)) => ("[1 -1 -2 0 0 0 0]", thermo.pressure_pa.to_string()),
         _ => ("[0 2 -2 0 0 0 0]", "0".to_string()),
     };
+    // buoyantPimpleFoam: `p` is derived from `p_rgh` and the density, so it is `calculated`.
+    if state.family().is_buoyant() {
+        let boundary = patch_boundary_entries(state, |_| {
+            format!("        type calculated;\n        value uniform {value};\n")
+        });
+        return field_file("volScalarField", "p", dims, &value, boundary);
+    }
     let boundary = patch_boundary_entries_by(state, |assignment, role| {
         let condition = assignment
             .chosen_condition(BoundaryField::Pressure)
@@ -1229,16 +1604,80 @@ fn pressure_field_text(state: &WizardState) -> String {
     field_file("volScalarField", "p", dims, &value, boundary)
 }
 
+/// The text of `constant/g`.
+fn gravity_text(g: [f64; 3]) -> String {
+    format!(
+        "{header}dimensions [0 1 -2 0 0 0 0];\nvalue {};\n",
+        foam_vector(g),
+        header = foam_file_header("uniformDimensionedVectorField", "g"),
+    )
+}
+
+/// OpenFOAM 11 reads the reference pressure of the hydrostatic split from `constant/pRef`.
+fn p_ref_text(p: f64) -> String {
+    format!(
+        "{header}dimensions [1 -1 -2 0 0 0 0];\nvalue {p};\n",
+        header = foam_file_header("uniformDimensionedScalarField", "pRef"),
+    )
+}
+
+/// `p_rgh`, the pressure less the hydrostatic part, Pa: the wizard's pressure types for `p`
+/// map as zero-gradient types to `fixedFluxPressure` (the flux balances the weight at a wall
+/// or inlet) and fixed types to `prghPressure` (the pressure of the outside fluid).
+fn p_rgh_field_text(state: &WizardState, p: f64) -> String {
+    let boundary = patch_boundary_entries_by(state, |assignment, role| {
+        let condition = assignment
+            .chosen_condition(BoundaryField::Pressure)
+            .unwrap_or_else(|| BoundaryField::Pressure.role_default(role));
+        match condition {
+            FieldCondition::FixedValue | FieldCondition::FreestreamPressure => format!(
+                "        type prghPressure;\n        p uniform {p};\n        value uniform {p};\n"
+            ),
+            _ => format!("        type fixedFluxPressure;\n        value uniform {p};\n"),
+        }
+    });
+    field_file(
+        "volScalarField",
+        "p_rgh",
+        "[1 -1 -2 0 0 0 0]",
+        &p.to_string(),
+        boundary,
+    )
+}
+
+/// buoyantPimpleFoam: air as a perfect gas of constant properties, solved for its enthalpy
+/// (`heRhoThermo`, as OpenFOAM's hotRoom tutorial), with the reference pressure of the
+/// hydrostatic split.
+fn buoyant_thermophysical_properties_text(
+    object: &str,
+    inputs: &PhysicalInputs,
+    thermo: &crate::wizard_state::ThermoInputs,
+) -> String {
+    let text = thermophysical_properties_text(object, inputs, thermo)
+        .replace("sensibleInternalEnergy", "sensibleEnthalpy")
+        .replace("hePsiThermo", "heRhoThermo");
+    format!("{text}\npRef {};\n", thermo.pressure_pa)
+}
+
 /// PHY-10: the static temperature, K: fixed at the freestream value on inlets, `inletOutlet`
 /// on outlets and freestream patches, adiabatic (`zeroGradient`) walls.
 fn temperature_field_text(state: &WizardState, t: f64) -> String {
+    // A buoyant family's walls are held at the user's wall temperature, if they gave one.
+    let wall_temperature = state
+        .buoyancy_inputs()
+        .ok()
+        .flatten()
+        .and_then(|b| b.wall_temperature_k);
     let boundary = patch_boundary_entries(state, |role| {
         match role {
         PatchRole::Inlet => format!("        type fixedValue;\n        value uniform {t};\n"),
         PatchRole::Outlet | PatchRole::Freestream => format!(
             "        type inletOutlet;\n        inletValue uniform {t};\n        value uniform {t};\n"
         ),
-        PatchRole::Wall => "        type zeroGradient;\n".to_string(),
+        PatchRole::Wall => match wall_temperature {
+            Some(w) => format!("        type fixedValue;\n        value uniform {w};\n"),
+            None => "        type zeroGradient;\n".to_string(),
+        },
     }
     });
     field_file(
@@ -1727,6 +2166,9 @@ mod tests {
             state.freestream_temperature_text = "288.15".into();
             state.freestream_pressure_text = "101325".into();
         }
+        if family.uses_gravity() {
+            state.gravity_text = crate::wizard_state::DEFAULT_GRAVITY_TEXT.into();
+        }
         state
     }
 
@@ -1737,6 +2179,179 @@ mod tests {
             rest.starts_with(' ')
                 .then(|| rest.trim().trim_end_matches(';').to_string())
         })
+    }
+
+    /// PHY-10: a laminar transient incompressible case runs icoFoam (OpenFOAM 11:
+    /// incompressibleFluid with laminar momentum transport): PISO, no turbulence model, no
+    /// `nut` or turbulence fields, and no turbulence input asked for.
+    #[test]
+    fn test_phy_10_laminar_incompressible_case_has_no_turbulence() {
+        let dir = meshed_case_dir("phy10-ico");
+        let mut state = family_state(SolverFamily::TransientIncompressibleLaminar);
+        // Laminar: the turbulence inputs are not asked for.
+        state.turbulence_intensity_text.clear();
+        state.turbulence_length_scale_text.clear();
+        assert!(state.all_errors(M).is_empty(), "{:?}", state.all_errors(M));
+        state.controls.end_time_text = "0.5".into();
+        state.controls.time_step_text = "5e-3".into();
+        state.controls.write_interval_text = "0.1".into();
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        assert_eq!(
+            top_level(&control, "application").as_deref(),
+            Some("icoFoam")
+        );
+        assert_eq!(
+            top_level(&control, "solver").as_deref(),
+            Some("incompressibleFluid")
+        );
+        // icoFoam cannot adapt its step: every step is the user's, written on run time.
+        assert_eq!(top_level(&control, "deltaT").as_deref(), Some("0.005"));
+        assert_eq!(top_level(&control, "adjustTimeStep").as_deref(), Some("no"));
+        assert_eq!(
+            top_level(&control, "writeControl").as_deref(),
+            Some("runTime")
+        );
+        let solution = read(&dir, "system/fvSolution");
+        assert!(solution.contains("PISO\n{\n    nOuterCorrectors 1;\n    nCorrectors 2;"));
+        assert!(solution.contains("pFinal"), "{solution}");
+        assert!(!solution.contains("epsilon") && !solution.contains("nuTilda"));
+        let schemes = read(&dir, "system/fvSchemes");
+        assert!(!schemes.contains("div(phi,k)"), "{schemes}");
+        for file in ["0/nut", "0/k", "0/epsilon", "0/omega", "0/nuTilda", "0/T"] {
+            assert!(!dir.join(file).exists(), "{file}");
+        }
+        for object in ["momentumTransport", "turbulenceProperties"] {
+            let text = read(&dir, &format!("constant/{object}"));
+            assert!(text.contains("simulationType laminar;"), "{text}");
+        }
+        assert!(read(&dir, "0/U").contains("class       volVectorField"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PHY-10: a hypersonic laminar case runs rhoCentralFoam (OpenFOAM 11: shockFluid): the
+    /// Kurganov flux scheme with a van Leer reconstruction, explicit conserved fields, a perfect
+    /// gas in internal energy, `T` but no `alphat`, `nut` or turbulence field.
+    #[test]
+    fn test_phy_10_density_based_case_is_rhocentralfoam() {
+        let dir = meshed_case_dir("phy10-central");
+        let mut state = family_state(SolverFamily::TransientDensityBasedLaminar);
+        state.turbulence_intensity_text.clear();
+        state.turbulence_length_scale_text.clear();
+        state.controls.max_courant_text = "0.2".into();
+        assert!(state.all_errors(M).is_empty(), "{:?}", state.all_errors(M));
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        for (key, want) in [
+            ("application", "rhoCentralFoam"),
+            ("solver", "shockFluid"),
+            ("maxCo", "0.18"),
+        ] {
+            assert_eq!(top_level(&control, key).as_deref(), Some(want), "{key}");
+        }
+        let schemes = read(&dir, "system/fvSchemes");
+        assert!(schemes.contains("fluxScheme Kurganov;"), "{schemes}");
+        assert!(schemes.contains("reconstruct(U) vanLeerV;"));
+        assert!(!schemes.contains("div(phi,U)"));
+        let solution = read(&dir, "system/fvSolution");
+        assert!(solution.contains("\"(rho|rhoU|rhoE)\""), "{solution}");
+        assert!(!solution.contains("SIMPLE") && !solution.contains("pFinal"));
+        let thermo = read(&dir, "constant/thermophysicalProperties");
+        assert!(
+            thermo.contains("energy          sensibleInternalEnergy;"),
+            "{thermo}"
+        );
+        assert!(dir.join("0/T").is_file());
+        for file in ["0/alphat", "0/nut", "0/k", "0/epsilon"] {
+            assert!(!dir.join(file).exists(), "{file}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PHY-10: a buoyant case runs buoyantPimpleFoam / fluid: `constant/g`, `p_rgh` with
+    /// `fixedFluxPressure` walls and a `prghPressure` outlet, `p` calculated, the enthalpy
+    /// solved (`heRhoThermo`), a fixed wall temperature when the user gives one.
+    #[test]
+    fn test_phy_10_buoyant_case_has_gravity_and_p_rgh() {
+        let dir = meshed_case_dir("phy10-buoyant");
+        let mut state = family_state(SolverFamily::TransientBuoyantRans);
+        state.gravity_text = "0 0 -9.81".into();
+        state.wall_temperature_text = "310".into();
+        assert!(state.all_errors(M).is_empty(), "{:?}", state.all_errors(M));
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        assert_eq!(
+            top_level(&control, "application").as_deref(),
+            Some("buoyantPimpleFoam")
+        );
+        assert_eq!(top_level(&control, "solver").as_deref(), Some("fluid"));
+        assert!(read(&dir, "constant/g").contains("value (0 0 -9.81);"));
+        assert!(read(&dir, "constant/pRef").contains("value 101325;"));
+        let thermo = read(&dir, "constant/thermophysicalProperties");
+        assert!(thermo.contains("heRhoThermo") && thermo.contains("sensibleEnthalpy"));
+        assert!(thermo.contains("pRef 101325;"), "{thermo}");
+        let p_rgh = read(&dir, "0/p_rgh");
+        assert!(p_rgh.contains("type fixedFluxPressure;"), "{p_rgh}");
+        assert!(p_rgh.contains("type prghPressure;"), "{p_rgh}");
+        assert!(read(&dir, "0/p").contains("type calculated;"));
+        assert!(read(&dir, "0/T").contains("type fixedValue;\n        value uniform 310;"));
+        let solution = read(&dir, "system/fvSolution");
+        assert!(
+            solution.contains("p_rghFinal") && solution.contains("hFinal"),
+            "{solution}"
+        );
+        assert!(solution.contains("momentumPredictor yes;"));
+        assert!(read(&dir, "system/fvSchemes").contains("div(phi,h)"));
+        // No gravity is refused with the fix.
+        state.gravity_text = "0 0 0".into();
+        let errors = state.all_errors(M);
+        assert!(
+            errors.iter().any(|e| e.message.contains("Gravity")),
+            "{errors:?}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PHY-10: a free-surface case runs interFoam / incompressibleVoF: water and air, water
+    /// entering at an inlet, `p_rgh`, gravity, the interface Courant limit; no viscosity or
+    /// turbulence input is asked for.
+    #[test]
+    fn test_phy_10_free_surface_case_is_interfoam() {
+        let dir = meshed_case_dir("phy10-vof");
+        let mut state = family_state(SolverFamily::TransientVofLaminar);
+        state.turbulence_intensity_text.clear();
+        state.turbulence_length_scale_text.clear();
+        state.kinematic_viscosity_text.clear();
+        assert!(state.all_errors(M).is_empty(), "{:?}", state.all_errors(M));
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        for (key, want) in [
+            ("application", "interFoam"),
+            ("solver", "incompressibleVoF"),
+            ("maxAlphaCo", "0.8"),
+        ] {
+            assert_eq!(top_level(&control, key).as_deref(), Some(want), "{key}");
+        }
+        let transport = read(&dir, "constant/transportProperties");
+        assert!(transport.contains("phases (water air);") && transport.contains("sigma 0.07;"));
+        assert!(
+            read(&dir, "constant/physicalProperties.water").contains("rho [1 -3 0 0 0 0 0] 1000;")
+        );
+        assert!(read(&dir, "constant/g").contains("value (0 -9.81 0);"));
+        let alpha = read(&dir, "0/alpha.water");
+        assert!(
+            alpha.contains("type fixedValue;\n        value uniform 1;"),
+            "{alpha}"
+        );
+        assert!(alpha.contains("type inletOutlet;"));
+        assert!(read(&dir, "0/p_rgh").contains("type fixedFluxPressure;"));
+        let solution = read(&dir, "system/fvSolution");
+        assert!(solution.contains("\"alpha.water.*\"") && solution.contains("p_rghFinal"));
+        assert!(read(&dir, "system/fvSchemes").contains("div(phi,alpha) Gauss vanLeer;"));
+        for file in ["0/p", "0/nut", "0/k", "0/T"] {
+            assert!(!dir.join(file).exists(), "{file}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// PHY-10: a transient incompressible case runs pimpleFoam / incompressibleFluid, marched
@@ -1757,9 +2372,9 @@ mod tests {
             ("application", "pimpleFoam"),
             ("solver", "incompressibleFluid"),
             ("endTime", "0.5"),
-            ("deltaT", "0.0002"),
+            ("deltaT", "0.00004"),
             ("adjustTimeStep", "yes"),
-            ("maxCo", "0.8"),
+            ("maxCo", "0.64"),
             ("writeControl", "adjustableRunTime"),
             ("writeInterval", "0.05"),
             ("purgeWrite", "0"),
@@ -1873,8 +2488,14 @@ mod tests {
         let solution = read(&dir, "system/fvSolution");
         assert!(solution.contains("        e 1e-5;"));
         assert!(solution.contains("        e 0.7;"));
-        assert!(solution.contains("pMinFactor 0.1;"));
-        assert!(!solution.contains("pRefCell"));
+        assert!(
+            solution.contains("pMin 10132.5;") && solution.contains("pMax 202650;"),
+            "{solution}"
+        );
+        assert!(
+            solution.contains("pRefCell 0;\n    pRefValue 101325;"),
+            "{solution}"
+        );
         assert!(solution.contains("    e\n    {\n        solver smoothSolver;"));
         let coeffs = function_block(&control, "forceCoeffs1");
         let rho_inf: f64 = coeffs
@@ -1892,6 +2513,28 @@ mod tests {
 
     /// PHY-10: a transient compressible case runs rhoPimpleFoam / fluid, with the compressible
     /// files, PIMPLE with pressure limits and a final solver for the energy too.
+    /// PHY-06: the time scheme the user picks is the `ddtSchemes default` of a transient case;
+    /// a steady case ignores it.
+    #[test]
+    fn test_phy_06_time_scheme_is_written() {
+        for (scheme, want) in [
+            (TimeScheme::Euler, "default Euler;"),
+            (TimeScheme::Backward, "default backward;"),
+            (TimeScheme::CrankNicolson, "default CrankNicolson 0.9;"),
+        ] {
+            let dir = meshed_case_dir("phy06-ddt");
+            let mut state = family_state(SolverFamily::TransientIncompressibleRans);
+            state.controls.time_scheme = scheme;
+            write_case(&dir, &state, M).unwrap();
+            assert!(read(&dir, "system/fvSchemes").contains(want), "{scheme:?}");
+        }
+        let dir = meshed_case_dir("phy06-ddt-steady");
+        let mut state = family_state(SolverFamily::SteadyIncompressibleRans);
+        state.controls.time_scheme = TimeScheme::Backward;
+        write_case(&dir, &state, M).unwrap();
+        assert!(read(&dir, "system/fvSchemes").contains("default steadyState;"));
+    }
+
     #[test]
     fn test_phy_10_transient_compressible_case() {
         let dir = meshed_case_dir("phy10-rhopimple");
@@ -1903,7 +2546,7 @@ mod tests {
             Some("rhoPimpleFoam")
         );
         assert_eq!(top_level(&control, "solver").as_deref(), Some("fluid"));
-        assert_eq!(top_level(&control, "maxCo").as_deref(), Some("1"));
+        assert_eq!(top_level(&control, "maxCo").as_deref(), Some("0.8"));
         let schemes = read(&dir, "system/fvSchemes");
         assert!(schemes.contains("default Euler;"));
         assert!(schemes.contains("div(phi,e) Gauss upwind;"));
@@ -1911,7 +2554,7 @@ mod tests {
         let solution = read(&dir, "system/fvSolution");
         assert!(solution.contains("    eFinal\n"));
         assert!(solution.contains("solver diagonal;"));
-        assert!(solution.contains("pMaxFactor 2;"));
+        assert!(solution.contains("pMax 202650;"), "{solution}");
         assert!(dir.join("0/T").is_file() && dir.join("0/alphat").is_file());
         let _ = std::fs::remove_dir_all(&dir);
     }

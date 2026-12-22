@@ -169,6 +169,7 @@ fn real_phy_29_five_flap_angles_mesh_again_with_the_same_settings() {
         &DomainBox {
             upstream_chords: 5.0,
             downstream_chords: 8.0,
+            ..Default::default()
         },
         &[],
         &patches,

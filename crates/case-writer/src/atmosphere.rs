@@ -49,13 +49,21 @@ pub enum AtmosphereModel {
     Hot,
     /// MIL-HDBK-310 (1997) cold day: the 1-percent low temperature values, 0 to 80 km.
     Cold,
+    /// MIL-10 substitute: the AFGL tropical reference atmosphere (15 N, annual mean), 0 to 50 km.
+    /// MIL-HDBK-310 gives no such profile; see `atmosphere_310` for the source.
+    Tropical,
+    /// MIL-10 substitute: the AFGL subarctic winter reference atmosphere (60 N, January), 0 to
+    /// 50 km, used as the polar atmosphere. MIL-HDBK-310 gives no such profile.
+    Polar,
 }
 
 impl AtmosphereModel {
-    pub const ALL: [AtmosphereModel; 3] = [
+    pub const ALL: [AtmosphereModel; 5] = [
         AtmosphereModel::Standard,
         AtmosphereModel::Hot,
         AtmosphereModel::Cold,
+        AtmosphereModel::Tropical,
+        AtmosphereModel::Polar,
     ];
 
     /// The model's name as the calculator shows it.
@@ -64,6 +72,14 @@ impl AtmosphereModel {
             AtmosphereModel::Standard => "1976 US Standard Atmosphere",
             AtmosphereModel::Hot => "MIL-HDBK-310 hot atmosphere (1-percent high temperature)",
             AtmosphereModel::Cold => "MIL-HDBK-310 cold atmosphere (1-percent low temperature)",
+            AtmosphereModel::Tropical => {
+                "Tropical atmosphere (AFGL-TR-86-0110 model 1, 15 N annual mean; substitute for \
+                 MIL-HDBK-310)"
+            }
+            AtmosphereModel::Polar => {
+                "Polar atmosphere (AFGL-TR-86-0110 model 5, subarctic winter 60 N January; \
+                 substitute for MIL-HDBK-310)"
+            }
         }
     }
 
@@ -73,6 +89,8 @@ impl AtmosphereModel {
             AtmosphereModel::Standard => "Standard (1976 US)",
             AtmosphereModel::Hot => "Hot (MIL-HDBK-310)",
             AtmosphereModel::Cold => "Cold (MIL-HDBK-310)",
+            AtmosphereModel::Tropical => "Tropical (AFGL, substitute)",
+            AtmosphereModel::Polar => "Polar (AFGL subarctic winter, substitute)",
         }
     }
 

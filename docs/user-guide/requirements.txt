@@ -1,0 +1,6 @@
+# Python dependencies of docs/user-guide/build.py (pandoc >= 3.1 and, for PDF, a TeX Live with
+# XeLaTeX + biber + latexmk, and rsvg-convert, are installed separately; see README.md).
+PyYAML>=6.0
+Jinja2>=3.1
+beautifulsoup4>=4.12
+Pillow>=10.0

@@ -1,14 +1,17 @@
 pub mod app_settings;
+pub mod branch_case;
 pub mod case_export;
 pub mod case_files;
 pub mod case_snapshots;
 pub mod cell_query;
 pub mod cli;
 pub mod command_palette;
+pub mod compare_study;
 pub mod evidence_package;
+pub mod export_stamp;
+pub mod gui;
 #[cfg(test)]
 mod gpu_probe;
-pub mod gui;
 pub mod help_page;
 pub mod history_actions;
 pub mod history_requests;
@@ -34,6 +37,7 @@ pub mod stability_derivatives;
 pub mod state_file;
 pub mod state_history;
 pub mod status_bar;
+pub mod study_design;
 pub mod study_merge;
 pub mod study_results;
 pub mod study_run;

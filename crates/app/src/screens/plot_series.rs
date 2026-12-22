@@ -385,6 +385,38 @@ impl ResidualSeries {
     }
 }
 
+/// UIX-18: how residual series `index` is drawn so that, in a grey-scale copy of the plot, the
+/// lines can still be told apart: a colour, taken from a palette whose four steps differ clearly in lightness (not only in hue). Two series differ
+/// in style, or in lightness by at least `MIN_LIGHTNESS_GAP`; the legend carries each name.
+pub fn residual_line(index: usize, dark: bool) -> (egui::Color32, egui_plot::LineStyle) {
+    let [r, g, b] = if dark {
+        RESIDUAL_PALETTE_DARK[index % 4]
+    } else {
+        RESIDUAL_PALETTE_LIGHT[index % 4]
+    };
+    // The first four lines are solid and differ in lightness alone; the next four are dashed,
+    // the four after dotted.
+    let style = match (index / 4) % 3 {
+        0 => egui_plot::LineStyle::Solid,
+        1 => egui_plot::LineStyle::Dashed { length: 10.0 },
+        _ => egui_plot::LineStyle::Dotted { spacing: 6.0 },
+    };
+    (egui::Color32::from_rgb(r, g, b), style)
+}
+
+/// Light lines for the dark plot (lightness .88, .68, .52, .38 of white).
+pub const RESIDUAL_PALETTE_DARK: [[u8; 3]; 4] = [
+    [255, 230, 77],
+    [255, 161, 58],
+    [64, 141, 255],
+    [145, 73, 194],
+];
+/// Dark lines for the light plot (lightness .10, .24, .37, .50).
+pub const RESIDUAL_PALETTE_LIGHT: [[u8; 3]; 4] =
+    [[30, 26, 8], [100, 55, 20], [45, 100, 190], [190, 100, 235]];
+/// The smallest lightness (Rec. 709 luma, 0 to 1) gap between two same-style residual lines.
+pub const MIN_LIGHTNESS_GAP: f32 = 0.10;
+
 #[cfg(test)]
 mod tests {
     use super::*;
