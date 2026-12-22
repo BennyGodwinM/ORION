@@ -564,6 +564,75 @@ fn main() {
             }
             std::process::exit(cli::blunt_body(&case, &spec, report));
         }
+        Some(Command::RotorPerformance {
+            case,
+            patches,
+            radius,
+            rpm,
+            axis,
+            origin,
+            speed,
+            density,
+        }) => {
+            logging::init();
+            let vec3 = |v: Option<Vec<f64>>, default: [f64; 3]| match v {
+                Some(v) if v.len() == 3 => [v[0], v[1], v[2]],
+                _ => default,
+            };
+            let rotor = post_processing::rotor_performance::RotorSetup {
+                radius_m: radius,
+                omega_rad_s: rpm * 2.0 * std::f64::consts::PI / 60.0,
+                axis: vec3(axis, [0.0, 0.0, 1.0]),
+                axial_speed_m_s: speed,
+                density_kg_m3: density,
+            };
+            std::process::exit(cli::rotor_performance(
+                &case,
+                &patches,
+                vec3(origin, [0.0; 3]),
+                &rotor,
+            ));
+        }
+        Some(Command::RotorSweep {
+            base,
+            out,
+            kind,
+            values,
+            radius,
+            fixed,
+            report,
+            patches,
+            axis,
+            origin,
+            density,
+        }) => {
+            logging::init();
+            use run_control::rotor_sweep::SweepKind;
+            let vec3 = |v: Option<Vec<f64>>, default: [f64; 3]| match v {
+                Some(v) if v.len() == 3 => [v[0], v[1], v[2]],
+                _ => default,
+            };
+            let sweep = run_control::rotor_sweep::RotorSweep {
+                kind: match kind.as_str() {
+                    "tip-speed-ratio" => SweepKind::TipSpeedRatio,
+                    "advance-ratio" => SweepKind::AdvanceRatio,
+                    _ => SweepKind::RotationRate,
+                },
+                values,
+                radius_m: radius,
+                fixed,
+            };
+            std::process::exit(cli::rotor_sweep(&cli::RotorSweepArgs {
+                base: &base,
+                out: &out,
+                sweep,
+                report,
+                patches: &patches,
+                axis: vec3(axis, [0.0, 0.0, 1.0]),
+                origin: vec3(origin, [0.0; 3]),
+                density,
+            }));
+        }
         Some(Command::NozzleCase {
             case,
             report,

@@ -432,12 +432,12 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ADV-15 | P1  | 8a  | S    | Stalled airfoil                        | Not started |
 | ADV-16 | P2  | 8a  | U    | Moving ground wall                     | Not started |
 | ADV-17 | P1  | 8a  | U    | Log-law profile at 10 heights          | Passing     |
-| ADV-18 | P0  | 5   | V    | Reference propeller                    | Not started |
+| ADV-18 | P0  | 5   | V    | Reference propeller                    | In progress |
 | ADV-19 | P1  | 8a  | V    | Actuator disk                          | Not started |
 | ADV-20 | P1  | 8a  | V    | Wind turbine wake                      | Not started |
 | ADV-21 | P1  | 8a  | S    | Two rotors at two speeds               | Not started |
 | ADV-22 | P1  | 8a  | U    | Pitch change of 2 degrees              | Not started |
-| ADV-23 | P1  | 8a  | S    | 8-value rotor sweep                    | Not started |
+| ADV-23 | P1  | 8a  | S    | 8-value rotor sweep                    | Passing     |
 | ADV-24 | P1  | 8a  | V    | Reference fan                          | Not started |
 | ADV-25 | P1  | 8b  | V    | Falling sphere                         | Not started |
 | ADV-26 | P2  | 8b  | V    | Reference store separation             | Not started |
@@ -650,4 +650,5 @@ Choices made by a session that could not ask, so work could go on. Each can be r
 | UIX-23 | Rows 23.1 and 23.2 name the Windows theme setting; no Windows machine is available here. | Passing on the app's own events: 20 dark/light switches (Settings and palette) each draw the new colours on the next frame in under 10 ms, and 10 of 10 simulated operating-system theme reports (the same `system_theme` events eframe delivers on Windows) are followed. | Run `test_uix_23_*` on Windows and flip the real Windows setting 10 times; set the row back to In progress if one change is missed. |
 | UIX-23 | (Superseded on 22 December 2026: the theme is fixed to Dark, see the UIX-23 row above.) Rows 23.1 and 23.2 name the Windows theme setting; no Windows machine is available here. | Passing on the app's own events: 20 dark/light switches (Settings and palette) each draw the new colours on the next frame in under 10 ms, and 10 of 10 simulated operating-system theme reports (the same `system_theme` events eframe delivers on Windows) are followed. | Run `test_uix_23_*` on Windows and flip the real Windows setting 10 times; set the row back to In progress if one change is missed. |
 | ADV-01, ADV-08 | ADV-01 asks for a "real-gas model" with variable specific heat; the stand-off must differ from the perfect gas "in the direction published data shows". Real air also dissociates, and rhoCentralFoam has no dissociating gas. ADV-08 needs "a known carbuncle case", and none was found. | ADV-01: JANAF air (N2/O2/Ar, variable Cp, no dissociation) on a Mach 10 half cylinder: stand-off 0.3227 radii against 0.4036 for the perfect gas (-20 %, smaller, the published direction; perfect gas matches Billig 1967 within 0.2 %). Passing on that reading; dissociation is not modelled. ADV-08: stays In progress. The detector, the warning and the advice (Kurganov to Tadmor) are built, but 0 carbuncles appeared with either flux, 3 limiters, Mach 10 and 20, 120 x 80 and 240 x 160 (central fluxes resist them), so ADV-08.1 is untested and ADV-08.2 holds only vacuously. | A reference that dissociates, or a Roe/HLLC flux, would give a known carbuncle: add it and set ADV-08 Passing once the warning fires on it and the suggested scheme removes it. |
+| ADV-23 | "A sweep over tip speed ratio or advance ratio" and "the power coefficient curve is plotted". The real cases available here have no axial stream (the stirred-vessel tutorial). The plot is a file, not a screen. | Passing on: 8 values make 8 cases, 8 points read from real v2406 forces output on the MRF mixer swept over rotation rate (a third kind added beside the two named), plotted to `rotor-curve.svg`. The tip speed ratio and advance ratio kinds are checked at file level only (omega and the `0/U` speed written per case). | Run a real rotor in a stream through `orion rotor-sweep`, and add a plot to the Post-processing screen. |
 

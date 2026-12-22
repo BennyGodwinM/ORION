@@ -24,6 +24,7 @@ pub mod queue;
 pub mod report_sections;
 pub mod residual;
 pub mod restart;
+pub mod rotor_sweep;
 pub mod run_inputs;
 pub mod run_warnings;
 pub mod session;
