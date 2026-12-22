@@ -76,6 +76,7 @@ Source: "{#SourceExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceStepExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "openfoam-notice.txt"; DestDir: "{app}"; DestName: "OPENFOAM-NOTICE.txt"; Flags: ignoreversion
 Source: "..\crates\app\src\third_party_licences.txt"; DestDir: "{app}"; DestName: "THIRD-PARTY-LICENCES.txt"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 ; UIX-29: the fonts and pictures the build carries, and the font licences.
 Source: "..\crates\app\src\bundled_assets.txt"; DestDir: "{app}"; DestName: "THIRD-PARTY-ASSETS.txt"; Flags: ignoreversion
 Source: "licences\font-ubuntu-UFL.txt"; DestDir: "{app}"; DestName: "LICENCE-font-ubuntu-UFL.txt"; Flags: ignoreversion

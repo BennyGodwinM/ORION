@@ -429,6 +429,7 @@ pub(super) fn keyboard_walk(
     let focused_at_start = ctx.memory(|m| m.focused());
     let mut seen: Vec<egui::Id> = Vec::new();
     let mut focus_rect = std::collections::HashMap::new();
+    let mut last_right = f32::MAX;
     let mut last_y = f32::NEG_INFINITY;
     let mut shown = std::collections::HashSet::new();
     for _ in 0..400 {
@@ -456,10 +457,14 @@ pub(super) fn keyboard_walk(
         if let Some(c) = list.iter().find(|c| c.id == id) {
             focus_rect.insert(id, c.rect);
             // The first stop is wherever focus happened to start: not counted.
-            if walk.sequence.len() > 2 && c.rect.min.y + 2.0 < last_y {
+            // Going on to the next column (the control starts right of the last one's end) is
+            // reading order, not a jump up the screen.
+            let next_column = c.rect.min.x >= last_right;
+            if walk.sequence.len() > 2 && c.rect.min.y + 2.0 < last_y && !next_column {
                 walk.order_jumps += 1;
             }
             last_y = c.rect.min.y;
+            last_right = c.rect.max.x;
             let now = painted_near(&out);
             if focused_at_start == Some(id) || painted_differs(&before, &now, c.rect) {
                 shown.insert(id);
@@ -565,11 +570,12 @@ fn test_uix_15_tab_reaches_every_control_and_each_shows_focus() {
         let w = keyboard_walk(ctx, app, clock, dialog);
         controls += w.controls;
         if name != "Command palette" {
-            problems.extend(
-                w.unreached
-                    .iter()
-                    .map(|u| format!("{name}: not reached by Tab: {u}")),
-            );
+            problems.extend(w.unreached.iter().map(|u| {
+                format!(
+                    "{name}: not reached by Tab: {u} (Tab visited {:?})",
+                    w.sequence
+                )
+            }));
         }
         problems.extend(
             w.no_focus_mark

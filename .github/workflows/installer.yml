@@ -55,6 +55,9 @@ jobs:
         run: cargo build --release -p app --bin orion
 
       - name: Build orion-step.exe (GEO-02 STEP reader, OpenCASCADE)
+        env:
+          # CMake 4 on the runner refuses OpenCASCADE's old cmake_minimum_required (< 3.5).
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
         run: |
           cargo build --release -p step-import --features occt --bin orion-step
           $line = (& target\release\orion-step.exe --version | Out-String).Trim()
@@ -118,7 +121,7 @@ jobs:
           if ($p.ExitCode) { throw "setup exited $($p.ExitCode)" }
           $dir = "$env:LOCALAPPDATA\Programs\ORION"
           "ORION_DIR=$dir" >> $env:GITHUB_ENV
-          foreach ($f in 'orion.exe','orion-step.exe','OPENFOAM-NOTICE.txt','THIRD-PARTY-LICENCES.txt','RELEASE-NOTES.md','unins000.exe') {
+          foreach ($f in 'orion.exe','orion-step.exe','OPENFOAM-NOTICE.txt','THIRD-PARTY-LICENCES.txt','LICENSE.txt','RELEASE-NOTES.md','unins000.exe') {
             if (-not (Test-Path "$dir\$f")) { throw "$f was not installed in $dir" }
           }
           if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\ORION.lnk")) { throw "no Start menu shortcut" }
@@ -156,6 +159,56 @@ jobs:
           if ($after -ne $before -or $before -eq 0) { throw "user project changed by uninstall: $before files before, $after after" }
           if (-not (Test-Path "$env:APPDATA\ORION")) { throw "uninstall removed %APPDATA%\ORION" }
           "Uninstall removed all program files and kept the $before-file project and %APPDATA%\ORION."
+
+      - name: VER-21 update package and signed manifest
+        env:
+          # Repo secret holding the Ed25519 signing key (`orion-release keygen`). Tag releases
+          # must be signed with it; other runs sign with a throwaway key so the whole path is
+          # still exercised, and say so.
+          RELEASE_KEY: ${{ secrets.ORION_RELEASE_KEY }}
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          cargo build --release -q -p release-update
+          if ($LASTEXITCODE) { throw "building orion-release failed" }
+          $tool = "$PWD\target\release\orion-release.exe"
+          if ($env:RELEASE_KEY) {
+            $env:ORION_RELEASE_KEY = $env:RELEASE_KEY
+            $signing = 'release key'
+          } elseif ($env:GITHUB_REF_TYPE -eq 'tag') {
+            throw "A tag release must be signed. Add the repository secret ORION_RELEASE_KEY (create the key with 'orion-release keygen')."
+          } else {
+            $env:ORION_RELEASE_KEY = ((& $tool keygen | Select-Object -First 1) -replace '^secret=', '')
+            $signing = 'THROWAWAY test key (no ORION_RELEASE_KEY secret): not for publishing'
+          }
+          $pub = (& $tool public-key | Out-String).Trim()
+          # The update package holds exactly the files the installer installs (minus the uninstaller).
+          $pkg = "dist\orion-$v-update"
+          New-Item -ItemType Directory -Force $pkg | Out-Null
+          Copy-Item target\release\orion.exe, target\release\orion-step.exe $pkg
+          Copy-Item installer\openfoam-notice.txt "$pkg\OPENFOAM-NOTICE.txt"
+          Copy-Item crates\app\src\third_party_licences.txt "$pkg\THIRD-PARTY-LICENCES.txt"
+          Copy-Item LICENSE "$pkg\LICENSE.txt"
+          Copy-Item crates\app\src\bundled_assets.txt "$pkg\THIRD-PARTY-ASSETS.txt"
+          foreach ($l in Get-ChildItem installer\licences -File) { Copy-Item $l.FullName "$pkg\LICENCE-$($l.Name)" }
+          Copy-Item CHANGELOG.md "$pkg\RELEASE-NOTES.md"
+          & $tool manifest $pkg $v CHANGELOG.md
+          if ($LASTEXITCODE) { throw "orion-release manifest failed" }
+          # Verify the way the updater does (public key only), then compare each hash by an
+          # independent tool (VER-21.2).
+          & $tool verify $pkg $pub
+          if ($LASTEXITCODE) { throw "orion-release verify failed" }
+          $manifest = Get-Content "$pkg\manifest.json" -Raw | ConvertFrom-Json
+          foreach ($f in $manifest.files) {
+            $h = (Get-FileHash "$pkg\$($f.path)" -Algorithm SHA256).Hash.ToLower()
+            if ($h -ne $f.sha256) { throw "manifest hash for $($f.path) differs from the file" }
+          }
+          Compress-Archive -Path "$pkg\*" -DestinationPath "dist\orion-$v-update.zip" -Force
+          Copy-Item "$pkg\manifest.json" "dist\orion-$v-manifest.json"
+          Copy-Item "$pkg\manifest.sig" "dist\orion-$v-manifest.sig"
+          Set-Content -Encoding ascii dist\release-public-key.txt $pub
+          Remove-Item -Recurse -Force $pkg
+          "Signed with: $signing. $($manifest.files.Count) files; every manifest hash equals the file hash."
+          "### Update package`n$($manifest.files.Count) files, signed with: $signing`nPublic key: ``$pub``" >> $env:GITHUB_STEP_SUMMARY
 
       - name: FAA-09 tool qualification kit (current release test results)
         run: |

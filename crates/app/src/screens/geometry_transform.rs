@@ -220,7 +220,7 @@ impl TransformPanel {
     }
 
     fn vector_row(&mut self, ui: &mut egui::Ui, title: &str, field: fn(usize) -> TransformField) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(title);
             for (i, axis) in ["X", "Y", "Z"].into_iter().enumerate() {
                 self.text_field(ui, field(i), axis);
@@ -234,8 +234,9 @@ impl TransformPanel {
     /// Draws the panel. Returns the transform to apply when Apply was pressed with valid numbers.
     pub fn ui(&mut self, ui: &mut egui::Ui) -> Option<GeometryTransform> {
         ui.label("Transform geometry");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             for kind in TransformKind::ALL {
+                crate::widgets::selectable::wrap_row_before(ui, kind.label());
                 if crate::widgets::selectable::selectable_label(ui, self.kind == kind, kind.label())
                     .on_hover_text(format!("{} the geometry by typed numbers", kind.label()))
                     .clicked()
@@ -246,7 +247,7 @@ impl TransformPanel {
             }
         });
         if matches!(self.kind, TransformKind::Rotate | TransformKind::Mirror) {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(if self.kind == TransformKind::Rotate {
                     "Axis"
                 } else {
@@ -273,12 +274,14 @@ impl TransformPanel {
             }
             TransformKind::Move => self.vector_row(ui, "Move by", TransformField::Vector),
             TransformKind::Rotate => {
-                ui.horizontal(|ui| self.text_field(ui, TransformField::Single, "Angle (degrees)"));
+                ui.horizontal_wrapped(|ui| {
+                    self.text_field(ui, TransformField::Single, "Angle (degrees)")
+                });
                 self.vector_row(ui, "About point", TransformField::Pivot);
             }
             TransformKind::Mirror => {
                 let label = format!("Plane at {} =", self.axis.label());
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     self.text_field(ui, TransformField::Single, &label);
                     self.pick_button(ui, crate::picking::PickTarget::MirrorPlane);
                 });

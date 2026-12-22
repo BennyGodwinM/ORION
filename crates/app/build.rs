@@ -39,6 +39,14 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
+    // The main thread of a Windows program gets 1 MiB of stack by default. The debug build of
+    // `main` (the command dispatch) needs more than that and overflowed at start-up on the
+    // Windows CI runner, so every `orion` command crashed (exit code 0xC00000FD). Ask the linker
+    // for 16 MiB for the binaries.
+    match std::env::var("CARGO_CFG_TARGET_ENV").as_deref() {
+        Ok("msvc") => println!("cargo:rustc-link-arg-bins=/STACK:16777216"),
+        _ => println!("cargo:rustc-link-arg-bins=-Wl,--stack,16777216"),
+    }
     let mut resource = winresource::WindowsResource::new();
     resource.set_icon(ICON);
     // A missing resource compiler leaves the .exe with the default icon; the build goes on.
