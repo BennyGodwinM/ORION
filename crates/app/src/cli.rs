@@ -1077,6 +1077,117 @@ pub enum Command {
         #[arg(long, value_name = "KIND", value_parser = ["project", "case", "run"])]
         kind: Option<String>,
     },
+    /// INT-18: compress the stored time folders of a case (gzip, the form OpenFOAM reads), or
+    /// with `--restore` expand them again. The first and the latest time and small files stay
+    /// as they are. Without `--apply` nothing is changed: the command says what it would do.
+    /// A file is replaced only after the compressed copy reads back to the same bytes. Exit 0,
+    /// 1 when the folder is not a case or a file cannot be replaced.
+    CompressCase {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Do it (your consent); without it, only report.
+        #[arg(long)]
+        apply: bool,
+        /// Expand compressed files instead of compressing.
+        #[arg(long)]
+        restore: bool,
+    },
+    /// INT-17: make a case write only the data you choose: cutting planes of the named fields
+    /// every `--every` steps (VTK in `postProcessing/inSituSlices`), and the full fields once at
+    /// the end of the run (or every `--full-every` steps), so a large case does not fill the
+    /// disk. `--off` removes the slices and puts the earlier write settings back. Exit 0, 1
+    /// when the case cannot be changed, 2 for an invalid invocation.
+    InSituCase {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// A cutting plane: `NAME=PX,PY,PZ:NX,NY,NZ` (a point on it, then its normal). Repeat.
+        #[arg(long = "slice", value_name = "NAME=P:N")]
+        slices: Vec<String>,
+        /// A field to sample on every slice (repeat, or comma separated).
+        #[arg(long = "field", value_name = "FIELD", value_delimiter = ',')]
+        fields: Vec<String>,
+        /// Write the slices every this many time steps.
+        #[arg(long, value_name = "STEPS", default_value_t = 50)]
+        every: u32,
+        /// Write the full fields every this many steps instead of once, at the end.
+        #[arg(long, value_name = "STEPS")]
+        full_every: Option<u32>,
+        /// Remove the slices and put the earlier write settings back.
+        #[arg(long)]
+        off: bool,
+    },
+    /// INT-15: write a Slurm or PBS job script (`job.slurm`, `job.pbs`) into a case: decompose,
+    /// run the solver under `mpirun`, reconstruct. Every value is checked; nothing is run.
+    /// Exit 0, 1 when the script cannot be written, 2 for an invalid value.
+    ClusterJob {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// `slurm` or `pbs`.
+        #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
+        scheduler: String,
+        /// MPI ranks in all (the case's `decomposeParDict` must name the same number).
+        #[arg(long, value_name = "N", default_value_t = 1)]
+        ranks: u32,
+        /// Nodes the ranks are spread over.
+        #[arg(long, value_name = "N", default_value_t = 1)]
+        nodes: u32,
+        /// Wall time, `HH:MM:SS`.
+        #[arg(long, value_name = "HH:MM:SS", default_value = "01:00:00")]
+        wall_time: String,
+        /// The queue (Slurm: partition).
+        #[arg(long, value_name = "NAME")]
+        queue: Option<String>,
+        /// The account to charge.
+        #[arg(long, value_name = "NAME")]
+        account: Option<String>,
+        /// The solver application.
+        #[arg(long, value_name = "APP", default_value = "simpleFoam")]
+        solver: String,
+        /// OpenFOAM's `etc/bashrc` on the cluster.
+        #[arg(
+            long,
+            value_name = "PATH",
+            default_value = "/opt/openfoam2406/etc/bashrc"
+        )]
+        bashrc: String,
+        /// The job's name; the case folder's name when omitted.
+        #[arg(long, value_name = "NAME")]
+        name: Option<String>,
+    },
+    /// INT-15: copy a case folder to a cluster folder (`HOST:FOLDER`, with `scp`). Exit 0, 1
+    /// when the copy fails, 2 for an invalid place.
+    ClusterPush {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// The cluster folder the case goes into: `USER@HOST:FOLDER`.
+        #[arg(long, value_name = "HOST:FOLDER")]
+        to: String,
+    },
+    /// INT-15: copy a case folder back from a cluster (`HOST:FOLDER/case`, with `scp`) into a
+    /// local folder. Exit 0, 1 when the copy fails, 2 for an invalid place.
+    ClusterPull {
+        /// The cluster case folder: `USER@HOST:FOLDER/case`.
+        from: String,
+        /// The local folder it is copied into.
+        #[arg(long, value_name = "FOLDER")]
+        into: std::path::PathBuf,
+    },
+    /// INT-15: submit the job script in a cluster case folder (`ssh HOST`, then `sbatch` or
+    /// `qsub`). Exit 0 with the scheduler's answer, 1 when it fails, 2 for an invalid place.
+    ClusterSubmit {
+        /// The cluster case folder: `USER@HOST:FOLDER/case`.
+        case: String,
+        /// `slurm` or `pbs`.
+        #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
+        scheduler: String,
+    },
+    /// INT-24: print the last lines of the access log (`access.log` beside the settings): one
+    /// line per start and per cluster command, allowed or refused. Exit 0.
+    AccessLog {
+        /// How many lines to print.
+        #[arg(long, value_name = "N", default_value_t = 50)]
+        lines: usize,
+    },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
     #[command(hide = true)]
@@ -2948,6 +3059,25 @@ pub fn search(
         crate::project_search::results_text(&crate::project_search::search(&items, &query))
     );
     EXIT_SUCCESS
+}
+
+/// INT-15: prints a `cluster_cli` result: the text on stdout and exit 0, or the problem on
+/// stderr and exit 2 (an invalid value) or 1 (the work failed).
+pub fn print_cluster_result(result: Result<String, crate::cluster_cli::Failure>) -> i32 {
+    match result {
+        Ok(text) => {
+            println!("{text}");
+            EXIT_SUCCESS
+        }
+        Err((invalid, e)) => {
+            eprintln!("Error: {e}");
+            if invalid {
+                EXIT_INVALID_INVOCATION
+            } else {
+                EXIT_OPERATIONAL_FAILURE
+            }
+        }
+    }
 }
 
 /// MIL-08: `orion study-derivatives` — see `Command::StudyDerivatives`.

@@ -424,6 +424,125 @@ fn main() {
                 },
             ));
         }
+        Some(Command::CompressCase {
+            case,
+            apply,
+            restore,
+        }) => {
+            logging::init();
+            match app::case_compression::run(&case, apply, restore) {
+                Ok(text) => {
+                    println!("{text}");
+                    std::process::exit(EXIT_SUCCESS);
+                }
+                Err(e) => {
+                    eprintln!("Error: {e}");
+                    std::process::exit(cli::EXIT_OPERATIONAL_FAILURE);
+                }
+            }
+        }
+        Some(Command::InSituCase {
+            case,
+            slices,
+            fields,
+            every,
+            full_every,
+            off,
+        }) => {
+            logging::init();
+            match app::in_situ_case::run(&app::in_situ_case::Request {
+                case: &case,
+                slices: &slices,
+                fields: &fields,
+                every,
+                full_every,
+                off,
+            }) {
+                Ok(text) => {
+                    println!("{text}");
+                    std::process::exit(EXIT_SUCCESS);
+                }
+                Err((invalid, e)) => {
+                    eprintln!("Error: {e}");
+                    std::process::exit(if invalid {
+                        cli::EXIT_INVALID_INVOCATION
+                    } else {
+                        cli::EXIT_OPERATIONAL_FAILURE
+                    });
+                }
+            }
+        }
+        Some(Command::ClusterJob {
+            case,
+            scheduler,
+            ranks,
+            nodes,
+            wall_time,
+            queue,
+            account,
+            solver,
+            bashrc,
+            name,
+        }) => {
+            logging::init();
+            let name = name.unwrap_or_else(|| {
+                case.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            });
+            let spec = run_control::cluster::JobSpec {
+                name,
+                ranks,
+                nodes,
+                wall_time,
+                queue,
+                account,
+                solver,
+                bashrc,
+            };
+            std::process::exit(cli::print_cluster_result(app::cluster_cli::job(
+                &case, &scheduler, &spec,
+            )));
+        }
+        Some(Command::ClusterPush { case, to }) => {
+            logging::init();
+            std::process::exit(cli::print_cluster_result(app::cluster_cli::push(
+                &case,
+                &to,
+                app::network_policy::Policy::default_dir().as_deref(),
+            )));
+        }
+        Some(Command::ClusterPull { from, into }) => {
+            logging::init();
+            std::process::exit(cli::print_cluster_result(app::cluster_cli::pull(
+                &from,
+                &into,
+                app::network_policy::Policy::default_dir().as_deref(),
+            )));
+        }
+        Some(Command::ClusterSubmit { case, scheduler }) => {
+            logging::init();
+            std::process::exit(cli::print_cluster_result(app::cluster_cli::submit(
+                &case,
+                &scheduler,
+                app::network_policy::Policy::default_dir().as_deref(),
+            )));
+        }
+        Some(Command::AccessLog { lines }) => {
+            logging::init();
+            match app::network_policy::Policy::default_dir() {
+                Some(dir) => {
+                    for line in app::access_log::tail(&dir, lines) {
+                        println!("{line}");
+                    }
+                    std::process::exit(EXIT_SUCCESS);
+                }
+                None => {
+                    eprintln!("Error: this account has no settings folder, so there is no access log. Sign in to a normal user account.");
+                    std::process::exit(cli::EXIT_OPERATIONAL_FAILURE);
+                }
+            }
+        }
         Some(Command::StudyDerivatives {
             study,
             out,

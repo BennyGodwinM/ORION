@@ -40,7 +40,7 @@ fn folder_bytes(dir: &Path) -> u64 {
         .sum()
 }
 
-fn processor_dirs(case_dir: &Path) -> Vec<std::path::PathBuf> {
+pub(crate) fn processor_dirs(case_dir: &Path) -> Vec<std::path::PathBuf> {
     let Ok(entries) = std::fs::read_dir(case_dir) else {
         return Vec::new();
     };

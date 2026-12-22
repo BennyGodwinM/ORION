@@ -1,0 +1,279 @@
+//! INT-15: `orion cluster-job`, `cluster-push`, `cluster-pull` and `cluster-submit`. The
+//! scripts and argument lists are made by `run_control::cluster`; this runs `scp` and `ssh`
+//! as separate arguments (no shell) and reports what happened.
+
+use crate::network_policy::Policy;
+use run_control::cluster::{self, JobSpec, Scheduler, Target};
+use std::path::Path;
+use std::process::Command;
+
+/// `Err((true, ..))` is an invalid invocation (exit 2), `Err((false, ..))` an operational one.
+pub type Failure = (bool, String);
+
+fn scheduler(name: &str) -> Result<Scheduler, Failure> {
+    Scheduler::parse(name).ok_or((
+        true,
+        format!("'{name}' is not a scheduler. Use slurm or pbs."),
+    ))
+}
+
+fn target(text: &str) -> Result<Target, Failure> {
+    Target::parse(text).map_err(|e| (true, e))
+}
+
+/// INT-24: the network policy in `app_dir` (the settings folder) decides whether `host` may be
+/// used, and the decision goes to the access log. A command with no host (a local folder) is
+/// not network use.
+fn gate(app_dir: Option<&Path>, event: &str, target: &Target) -> Result<(), Failure> {
+    let Some(host) = &target.host else {
+        return Ok(());
+    };
+    let policy = app_dir.map_or_else(Policy::open, Policy::load);
+    let verdict = policy.check_host(host);
+    if let Some(dir) = app_dir {
+        let name = host.rsplit('@').next().unwrap_or(host);
+        let outcome = if verdict.is_ok() {
+            "allowed"
+        } else {
+            "refused"
+        };
+        crate::access_log::record(dir, outcome, event, &format!("host={name}"));
+    }
+    verdict.map_err(|e| (false, e))
+}
+
+fn run_tool(program: &str, args: &[std::ffi::OsString]) -> Result<(), Failure> {
+    let out = Command::new(program).args(args).output().map_err(|e| {
+        (
+            false,
+            format!("{program} could not start ({e}). Install it, or add it to the PATH."),
+        )
+    })?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let text = String::from_utf8_lossy(&out.stderr);
+    let first = text.lines().next().unwrap_or("no message");
+    Err((
+        false,
+        format!(
+            "{program} failed: {first}. Check the host name, your key and the folder, then try again."
+        ),
+    ))
+}
+
+/// Writes the job script into `case` (as `job.slurm` or `job.pbs`).
+#[allow(clippy::too_many_arguments)]
+pub fn job(case: &Path, sched: &str, spec: &JobSpec) -> Result<String, Failure> {
+    let sched = scheduler(sched)?;
+    let text = cluster::script(sched, spec).map_err(|e| (true, e))?;
+    if !case.join("system").is_dir() {
+        return Err((
+            false,
+            "The folder is not an OpenFOAM case (it has no system folder). Give the case folder."
+                .into(),
+        ));
+    }
+    let path = case.join(sched.script_name());
+    project_store::atomic_write::atomic_write(&path, text.as_bytes()).map_err(|e| {
+        (
+            false,
+            format!(
+                "Could not write {} ({e}). Check that you can write to the case.",
+                sched.script_name()
+            ),
+        )
+    })?;
+    Ok(format!(
+        "cluster-job: wrote {} for {} rank(s) over {} node(s); submit with {} {}",
+        sched.script_name(),
+        spec.ranks,
+        spec.nodes,
+        sched.submit_command(),
+        sched.script_name()
+    ))
+}
+
+/// Copies the case folder into `to`.
+pub fn push(case: &Path, to: &str, app_dir: Option<&Path>) -> Result<String, Failure> {
+    let to = target(to)?;
+    gate(app_dir, "cluster-push", &to)?;
+    if !case.join("system").is_dir() {
+        return Err((
+            false,
+            "The folder is not an OpenFOAM case (it has no system folder). Give the case folder."
+                .into(),
+        ));
+    }
+    run_tool("scp", &cluster::push_args(case, &to))?;
+    Ok(format!(
+        "cluster-push: copied {} to {}",
+        case.file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        to.scp_text()
+    ))
+}
+
+/// Copies the remote case folder `from` into the local folder `into`.
+pub fn pull(from: &str, into: &Path, app_dir: Option<&Path>) -> Result<String, Failure> {
+    let from = target(from)?;
+    gate(app_dir, "cluster-pull", &from)?;
+    if !into.is_dir() {
+        return Err((
+            false,
+            "The local folder does not exist. Make it, or give an existing folder.".into(),
+        ));
+    }
+    run_tool("scp", &cluster::pull_args(&from, into))?;
+    Ok(format!("cluster-pull: copied {} back", from.scp_text()))
+}
+
+/// Submits the job script in the remote case folder.
+pub fn submit(case_dir: &str, sched: &str, app_dir: Option<&Path>) -> Result<String, Failure> {
+    let sched = scheduler(sched)?;
+    let t = target(case_dir)?;
+    gate(app_dir, "cluster-submit", &t)?;
+    let args = cluster::submit_args(sched, &t).map_err(|e| (true, e))?;
+    let os: Vec<std::ffi::OsString> = args.iter().map(std::ffi::OsString::from).collect();
+    let out = Command::new("ssh").args(&os).output().map_err(|e| {
+        (
+            false,
+            format!("ssh could not start ({e}). Install it, or add it to the PATH."),
+        )
+    })?;
+    if !out.status.success() {
+        let text = String::from_utf8_lossy(&out.stderr);
+        return Err((
+            false,
+            format!(
+                "The submit failed: {}. Check that the job script is in the folder and the scheduler is on the host.",
+                text.lines().next().unwrap_or("no message")
+            ),
+        ));
+    }
+    Ok(format!(
+        "cluster-submit: {}",
+        String::from_utf8_lossy(&out.stdout).trim()
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn spec() -> JobSpec {
+        JobSpec {
+            name: "c1".into(),
+            ranks: 4,
+            nodes: 1,
+            wall_time: "01:00:00".into(),
+            queue: None,
+            account: None,
+            solver: "icoFoam".into(),
+            bashrc: "/opt/of/etc/bashrc".into(),
+        }
+    }
+
+    /// The copy to the "cluster" (a folder on this machine: `scp` copies between local paths
+    /// the same way) and back gives files equal to the originals, byte for byte.
+    #[test]
+    #[cfg_attr(windows, ignore = "scp reads C: as a host")]
+    fn test_int_15_copy_out_and_back_gives_equal_files() {
+        if Command::new("scp").arg("-V").output().is_err() {
+            return;
+        }
+        let root = std::env::temp_dir().join(format!("orion-int15-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let case = root.join("local/cavity");
+        std::fs::create_dir_all(case.join("system")).unwrap();
+        std::fs::create_dir_all(case.join("0.5")).unwrap();
+        std::fs::write(case.join("system/controlDict"), "application icoFoam;\n").unwrap();
+        std::fs::write(case.join("0.5/U"), "(1 2 3)\n".repeat(1000)).unwrap();
+        job(&case, "slurm", &spec()).unwrap();
+        let cluster_dir = root.join("cluster");
+        std::fs::create_dir_all(&cluster_dir).unwrap();
+        push(&case, cluster_dir.to_str().unwrap(), None).unwrap();
+        let remote = cluster_dir.join("cavity");
+        for f in ["system/controlDict", "0.5/U", "job.slurm"] {
+            assert_eq!(
+                std::fs::read(case.join(f)).unwrap(),
+                std::fs::read(remote.join(f)).unwrap(),
+                "{f}"
+            );
+        }
+        // The "cluster" writes a result; bring the case back to another local folder.
+        std::fs::write(remote.join("0.5/p"), "result\n").unwrap();
+        let back = root.join("back");
+        std::fs::create_dir_all(&back).unwrap();
+        pull(remote.to_str().unwrap(), &back, None).unwrap();
+        for f in ["system/controlDict", "0.5/U", "0.5/p", "job.slurm"] {
+            assert_eq!(
+                std::fs::read(remote.join(f)).unwrap(),
+                std::fs::read(back.join("cavity").join(f)).unwrap(),
+                "{f}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// INT-24: in No network mode and in Approved hosts only mode, a command that names a host
+    /// that is not allowed is refused before `scp` or `ssh` starts, and the log says so.
+    #[test]
+    fn test_int_24_locked_modes_refuse_hosts_before_anything_runs() {
+        let app = std::env::temp_dir().join(format!("orion-int24c-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&app);
+        std::fs::create_dir_all(&app).unwrap();
+        let case = app.join("case");
+        std::fs::create_dir_all(case.join("system")).unwrap();
+        std::fs::write(app.join("settings.txt"), "Network access = No network\n").unwrap();
+        let e = push(&case, "me@node1:/scratch", Some(&app)).unwrap_err();
+        assert!(!e.0 && e.1.contains("No network"), "{e:?}");
+        assert!(submit("node1:/scratch/case", "slurm", Some(&app)).is_err());
+        assert!(pull("node1:/scratch/case", &app, Some(&app)).is_err());
+        std::fs::write(
+            app.join("settings.txt"),
+            "Network access = Approved hosts only\n",
+        )
+        .unwrap();
+        std::fs::write(app.join("approved-hosts.txt"), "node1\n").unwrap();
+        let e = push(&case, "me@node2:/scratch", Some(&app)).unwrap_err();
+        assert!(e.1.contains("node2") && e.1.contains("approved"), "{e:?}");
+        // An approved host passes the gate (the copy itself then fails: there is no such host
+        // here, and the answer names scp, not the policy).
+        let e = push(&case, "node1:/scratch", Some(&app)).unwrap_err();
+        assert!(!e.1.contains("approved list"), "{e:?}");
+        let log = crate::access_log::tail(&app, 20);
+        assert!(
+            log.iter()
+                .any(|l| l.contains("refused cluster-push host=node2")),
+            "{log:?}"
+        );
+        assert!(
+            log.iter()
+                .any(|l| l.contains("allowed cluster-push host=node1")),
+            "{log:?}"
+        );
+        assert!(
+            log.iter()
+                .any(|l| l.contains("refused cluster-submit host=node1")),
+            "{log:?}"
+        );
+        let _ = std::fs::remove_dir_all(&app);
+    }
+
+    #[test]
+    fn test_int_15_bad_inputs_are_refused_before_anything_runs() {
+        let d = std::env::temp_dir().join(format!("orion-int15b-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        assert!(job(&d, "lsf", &spec()).unwrap_err().0);
+        let mut bad = spec();
+        bad.name = "a;b".into();
+        assert!(job(&d, "pbs", &bad).unwrap_err().0);
+        assert!(!job(&d, "pbs", &spec()).unwrap_err().0, "not a case folder");
+        assert!(push(&d, "-oProxyCommand=x:/y", None).unwrap_err().0);
+        assert!(submit("/local/folder", "slurm", None).unwrap_err().0);
+        assert!(pull("host:/x", &d.join("none"), None).is_err());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
