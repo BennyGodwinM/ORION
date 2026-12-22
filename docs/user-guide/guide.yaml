@@ -1,0 +1,89 @@
+# ORION User Guide - book definition (see README.md for the full contract).
+#
+# Chapter files live in src/ and are listed here IN READING ORDER. A chapter listed here that
+# does not exist fails the build. The version is NOT set here: it is read from the workspace
+# Cargo.toml ([workspace.package] version), the project's single source of truth.
+
+title: ORION User Guide
+subtitle: From geometry to a result you can trust
+description: >-
+  The user guide for ORION, the Windows-native graphical front end for OpenFOAM:
+  geometry, meshing, case setup, run control, post-processing and numerical-trust tooling.
+authors:
+  - The ORION contributors
+
+repository: https://github.com/BennyGodwinM/ORION
+edit_branch: develop
+# The one place the published address is set (canonical URL, sitemap, 404 page). All other
+# links in the site are relative, so the site works from file:// and from any sub-path.
+# Override per build with the GUIDE_SITE_URL environment variable.
+site_url: https://bennygodwinm.github.io/ORION/
+
+license_file: ../../LICENSE      # shown in the footer; rendered as the License appendix at build time
+bibliography: bibliography.bib   # BibTeX / CSL-JSON; cite with [@key]
+paper: a4paper                   # a4paper | letterpaper (PDF)
+
+# Version switcher: a static list (placeholder until older versions are archived on the site).
+# versions:
+#   - {version: "0.1.0", label: latest}
+
+# Unnumbered front matter.
+front:
+  - 00-preface.md
+
+# Numbered chapters (Chapter 1, 2, ...) grouped in Parts (I-V); chapter files are added here in order.
+parts:
+  - title: Getting started
+    chapters:
+      - 01-introduction.md
+      - 02-installation.md
+      - 03-quickstart.md
+      - 04-interface-tour.md
+  - title: Concepts & theory
+    chapters:
+      - 10-cfd-fundamentals.md
+      - 11-turbulence-and-rans.md
+      - 12-meshing-theory.md
+      - 13-numerical-methods.md
+      - 14-forces-and-coefficients.md
+      - 15-numerical-trust.md
+      - 16-projects-history-and-recovery.md
+      - 17-glossary.md
+  - title: Using ORION
+    chapters:
+      - 20-s01-geometry.md
+      - 21-s02-mesh.md
+      - 22-s03-case-setup.md
+      - 23-s04-run-monitoring.md
+      - 24-s05-post-processing.md
+      - 25-s06-history-trust.md
+      - 26-projects-files.md
+      - 27-settings.md
+      - 28-keyboard-shortcuts-accessibility.md
+      - 29-paraview.md
+      - 40-studies-and-optimization.md
+      - 41-advanced-physics-templates.md
+      - 42-standards-and-credibility.md
+      - 43-command-line.md
+  - title: Worked examples
+    chapters:
+      - 30-recipes-index.md
+      - 31-short-recipes.md
+      - 32-example-backward-facing-step.md
+      - 33-example-airfoil-2d-naca0012.md
+      - 34-example-bluff-body-3d.md
+      - 35-example-motorbike-style-external.md
+      - 36-example-design-iteration-with-history.md
+      - 37-example-reproducible-study-headless.md
+      - 38-downloads-and-videos.md
+  - title: Reference
+    chapters:
+      - 50-troubleshooting.md
+      - 51-faq.md
+      - 52-reference-settings.md
+      - 53-file-formats.md
+      - 54-limitations-and-roadmap.md
+      - 99-style-sample.md
+
+# Lettered appendices (Appendix A, B, ...). The License appendix is added by the build.
+appendices: []

@@ -22,6 +22,7 @@
 //! Opt-in: OpenFOAM v2406 sourced in the shell, then
 //! `cargo test -p case-writer --test real_pst_08_flat_plate_totals -- --ignored --nocapture`.
 
+use case_writer::dict_writer::{append_force_coeffs_function_object, ForceCoeffsConfig};
 use case_writer::forces_function_object::write_forces_function_objects;
 use case_writer::wizard_state::ForceReferences;
 use post_processing::forces_reader::{ForceAxes, ForceBreakdownState, PatchForces};
@@ -321,6 +322,105 @@ fn real_pst_08_flat_plate_totals_equal_the_analytic_values() {
             );
             assert!(error < 0.01, "{name} {label}: {} vs {}", ours[i], exact[i]);
         }
+    }
+    std::fs::remove_dir_all(&case).ok();
+}
+
+/// The last row of `forceCoeffs`'s `coefficient.dat` as header name -> value.
+fn last_coefficients(case: &Path) -> std::collections::HashMap<String, f64> {
+    let dir = case.join("postProcessing/forceCoeffs1");
+    let mut file = None;
+    for entry in std::fs::read_dir(&dir).expect("postProcessing/forceCoeffs1") {
+        let candidate = entry.unwrap().path().join("coefficient.dat");
+        if candidate.is_file() {
+            file = Some(candidate);
+        }
+    }
+    let text = std::fs::read_to_string(file.expect("coefficient.dat")).unwrap();
+    let names: Vec<String> = text
+        .lines()
+        .rfind(|l| l.starts_with("# Time"))
+        .expect("a header")
+        .trim_start_matches('#')
+        .split_whitespace()
+        .map(str::to_string)
+        .collect();
+    let row: Vec<f64> = text
+        .lines()
+        .rfind(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .expect("a data row")
+        .split_whitespace()
+        .map(|v| v.parse().unwrap())
+        .collect();
+    names.into_iter().zip(row).collect()
+}
+
+/// PHY-20 on the real solver: the force coefficients written from the user's reference values
+/// (area, length, moment centre, freestream speed and density) equal the analytic flat-plate
+/// values within 1 percent: drag from the wall shear (`rho nu U / h`), lift from the gauge
+/// pressure on the plate and the pitching moment about the moment centre, each divided by
+/// `1/2 rho U^2 Aref` (and `lRef` for the moment). ORION code in the loop is
+/// `append_force_coeffs_function_object`, the writer the Solve step calls.
+#[test]
+#[ignore = "needs OpenFOAM v2406 (blockMesh, simpleFoam) sourced in the shell"]
+fn real_phy_20_flat_plate_force_coefficients_equal_the_analytic_values() {
+    let case = std::env::temp_dir().join(format!("orion-phy20-plate-{}", std::process::id()));
+    std::fs::remove_dir_all(&case).ok();
+    write_case(&case);
+    // Reference values as a user types them: a reference area and length that are not 1, a
+    // moment centre away from the plate, a freestream speed that is the lid speed.
+    let a_ref = LX * LY;
+    let l_ref = LX;
+    let cof_r = [0.5, 0.0, 0.25];
+    let config = ForceCoeffsConfig {
+        patches: vec!["plate".to_string()],
+        lift_dir: [0.0, 0.0, 1.0],
+        drag_dir: [1.0, 0.0, 0.0],
+        pitch_axis: [0.0, 1.0, 0.0],
+        mag_u_inf: U,
+        rho_inf: RHO,
+        l_ref,
+        a_ref,
+        cof_r,
+        p_ref: P_REF_PA,
+    };
+    append_force_coeffs_function_object(&case, &config).expect("forceCoeffs function object");
+    run(&case, "blockMesh");
+    run(&case, "simpleFoam");
+    let got = last_coefficients(&case);
+    println!("forceCoeffs columns: {got:?}");
+
+    let q = 0.5 * RHO * U * U;
+    let shear = RHO * NU * U / H * (LX * LY);
+    let gauge = (RHO * P_KINEMATIC - P_REF_PA) * (LX * LY);
+    let force = [shear, 0.0, -gauge];
+    let moment = cross(sub([LX / 2.0, LY / 2.0, 0.0], cof_r), force);
+    let exact = [
+        ("Cd", force[0] / (q * a_ref)),
+        ("Cl", force[2] / (q * a_ref)),
+        ("CmPitch", moment[1] / (q * a_ref * l_ref)),
+    ];
+    for (name, want) in exact {
+        let have = *got
+            .get(name)
+            .or_else(|| {
+                if name == "CmPitch" {
+                    got.get("Cm")
+                } else {
+                    None
+                }
+            })
+            .unwrap_or_else(|| panic!("no {name} column in {got:?}"));
+        let error = (have - want).abs() / want.abs().max(1e-12);
+        println!(
+            "PHY-20 {name}: ORION {have:+.9e}, analytic {want:+.9e}, error {:.2e} percent",
+            100.0 * error
+        );
+        assert!(
+            error < 0.01,
+            "{name}: ORION {have} vs analytic {want} ({:.3} percent)",
+            100.0 * error
+        );
     }
     std::fs::remove_dir_all(&case).ok();
 }

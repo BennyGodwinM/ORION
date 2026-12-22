@@ -1,0 +1,133 @@
+name: User guide
+
+# Builds the user guide (docs/user-guide) as a static site.
+# - A pull request that touches the guide builds it and uploads the site as a workflow artifact.
+# - A push to develop builds it and publishes it to https://bennygodwinm.github.io/ORION/ by
+#   committing the built site to the Pages branch (GUIDE_PAGES_BRANCH below, "deploy from a branch",
+#   folder /). The project Gantt chart lives under gantt/ on that branch and is left untouched.
+# - Run manually from the Actions tab (workflow_dispatch) at any time; add the `pdf` input to also
+#   build the PDF and the LaTeX bundle as artifacts (slow: installs TeX Live).
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "docs/user-guide/**"
+      - "docs/design/brand.md"
+      - "LICENSE"
+      - "Cargo.toml"
+      - "crates/app/src/theme.rs"
+      - ".github/workflows/user-guide.yml"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "docs/user-guide/**"
+      - "docs/design/brand.md"
+      - "LICENSE"
+      - "Cargo.toml"
+      - ".github/workflows/user-guide.yml"
+  workflow_dispatch:
+    inputs:
+      pdf:
+        description: "Also build the PDF and LaTeX bundle"
+        type: boolean
+        default: false
+
+concurrency:
+  group: user-guide-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  PANDOC_VERSION: "3.1.13"
+  GUIDE_PAGES_BRANCH: claude/project-thread-xtrinb
+
+jobs:
+  build:
+    name: Build the site
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the build stamps the commit and date into the footer
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: docs/user-guide/requirements.txt
+
+      - name: Install pandoc
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/pandoc.deb" \
+            "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-amd64.deb"
+          sudo dpkg -i "$RUNNER_TEMP/pandoc.deb"
+          pandoc --version | head -1
+
+      - name: Install TeX Live, fonts and SVG tools (PDF only)
+        if: inputs.pdf
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            texlive-xetex texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra \
+            texlive-science texlive-bibtex-extra texlive-plain-generic biber latexmk \
+            librsvg2-bin fonts-ibm-plex zip
+
+      - name: Install Python requirements
+        run: pip install -r docs/user-guide/requirements.txt
+
+      - name: Build the guide
+        run: |
+          if [ "${{ inputs.pdf }}" = "true" ]; then FORMAT=--all; else FORMAT=--html; fi
+          python3 docs/user-guide/build.py ${FORMAT}
+
+      - name: Upload the HTML site
+        uses: actions/upload-artifact@v4
+        with:
+          name: user-guide-html
+          path: docs/user-guide/_build/html
+          if-no-files-found: error
+
+      - name: Upload the PDF and LaTeX bundle
+        if: inputs.pdf
+        uses: actions/upload-artifact@v4
+        with:
+          name: user-guide-downloads
+          path: |
+            docs/user-guide/_build/dist/ORION-User-Guide.pdf
+            docs/user-guide/_build/dist/ORION-User-Guide-latex.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish to GitHub Pages branch
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # push the built site to the Pages branch
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: user-guide-html
+          path: site-new
+      - name: Check out the Pages branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GUIDE_PAGES_BRANCH }}
+          path: pages
+      - name: Replace the guide, keep gantt/
+        run: |
+          cd pages
+          # remove everything except .git, gantt/ and the branch README
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name gantt ! -name README.md -exec rm -rf {} +
+          cp -a ../site-new/. .
+          touch .nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No change to publish"; exit 0; fi
+          git commit -m "Publish user guide from develop ${GITHUB_SHA::7}"
+          git push origin "HEAD:${GUIDE_PAGES_BRANCH}"

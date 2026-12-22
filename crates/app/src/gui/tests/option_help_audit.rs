@@ -150,6 +150,11 @@ fn test_uix_04_every_hard_option_shows_its_help_button() {
         settle_and_collect(&ctx, &mut app, &mut clock, &mut shown);
     }
 
+    // PHY-10: a buoyant family's gravity and wall temperature.
+    app.case_setup.wizard.solver_family = Some(SolverFamily::TransientBuoyantRans);
+    app.case_setup.step_index = 1;
+    settle_and_collect(&ctx, &mut app, &mut clock, &mut shown);
+
     // Run & Monitor: stopping on a monitored quantity.
     app.active_tab = 3;
     app.run_monitoring.convergence_enabled = true;

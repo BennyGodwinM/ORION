@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="sf-fig" viewBox="0 0 860 300" width="860" height="300" role="img" aria-labelledby="t d">
+<title id="t">Dependencies between changes</title>
+<desc id="d">Three rows of change boxes. Change 3 imports geometry, change 5 creates a patch on it and change 8 sets a boundary condition on that patch, joined by arrows. Change 4 adds a refinement box and change 6 sets its level. Change 7 changes the base cell size and has no dependants. Each box states whether it can be suppressed.</desc>
+<style>
+.sf-fig{color:#0B0C0E;color:var(--sf-ink,#0B0C0E);--accent:var(--sf-accent,#2F6FEB);--soft:var(--sf-soft,#5B6068);--amber:#A85F00}
+@media (prefers-color-scheme:dark){.sf-fig{color:#E8EAED;color:var(--sf-ink,#E8EAED);--accent:var(--sf-accent,#4C8DFF);--soft:var(--sf-soft,#8A9099);--amber:#F5A524}}
+.sf-fig text{fill:currentColor;font:13px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sf-fig .s{font-size:11px;fill:#5B6068;fill:var(--soft)}
+.sf-fig .m{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.sf-fig .amb{fill:#A85F00;fill:var(--amber)}
+.sf-fig .ambl{fill:none;stroke:#A85F00;stroke:var(--amber);stroke-width:1.6}
+.sf-fig .b{font-weight:600}
+.sf-fig .a{fill:#2F6FEB;fill:var(--accent)}
+.sf-fig .ln{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .thin{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.55}
+.sf-fig .grid{fill:none;stroke:currentColor;stroke-width:1;stroke-opacity:.15}
+.sf-fig .acc{fill:none;stroke:#2F6FEB;stroke:var(--accent);stroke-width:1.6}
+.sf-fig .acc3{stroke-width:2.4}
+.sf-fig .accf{fill:#2F6FEB;fill:var(--accent);stroke:none}
+.sf-fig .dash{stroke-dasharray:6 4}
+.sf-fig .box{fill:none;stroke:currentColor;stroke-width:1.2}
+.sf-fig .tint{fill:#2F6FEB;fill:var(--accent);fill-opacity:.16;stroke:none}
+.sf-fig .grey{fill:currentColor;fill-opacity:.08;stroke:none}
+.sf-fig .body{fill:currentColor;fill-opacity:.25;stroke:currentColor;stroke-width:2.5}
+</style>
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="accf"/></marker>
+</defs>
+<rect x="20" y="40" width="250" height="50" rx="5" class="box tint"/>
+<text x="30" y="61" text-anchor="start" class="b">#3  Import geometry</text>
+<text x="30" y="79" text-anchor="start" class="s">Cannot be suppressed: #5 and #8 depend on it</text>
+<rect x="300" y="40" width="250" height="50" rx="5" class="box"/>
+<text x="310" y="61" text-anchor="start" class="b">#5  Create patch “wing”</text>
+<text x="310" y="79" text-anchor="start" class="s">Cannot be suppressed: #8 depends on it</text>
+<rect x="580" y="40" width="250" height="50" rx="5" class="box"/>
+<text x="590" y="61" text-anchor="start" class="b">#8  Boundary condition on “wing”</text>
+<text x="590" y="79" text-anchor="start" class="s">Can be suppressed</text>
+<line x1="272" y1="65" x2="298" y2="65" class="acc" marker-end="url(#aa)"/>
+<line x1="552" y1="65" x2="578" y2="65" class="acc" marker-end="url(#aa)"/>
+<rect x="20" y="140" width="250" height="50" rx="5" class="box tint"/>
+<text x="30" y="161" text-anchor="start" class="b">#4  Add refinement box 1</text>
+<text x="30" y="179" text-anchor="start" class="s">Cannot be suppressed: #6 depends on it</text>
+<rect x="300" y="140" width="250" height="50" rx="5" class="box"/>
+<text x="310" y="161" text-anchor="start" class="b">#6  Refinement box 1 level</text>
+<text x="310" y="179" text-anchor="start" class="s">Can be suppressed</text>
+<line x1="272" y1="165" x2="298" y2="165" class="acc" marker-end="url(#aa)"/>
+<rect x="20" y="230" width="250" height="50" rx="5" class="box"/>
+<text x="30" y="251" text-anchor="start" class="b">#7  Base cell size</text>
+<text x="30" y="269" text-anchor="start" class="s">Can be suppressed</text>
+<text x="580" y="150" text-anchor="start" class="s">Arrows point from a change to the</text>
+<text x="580" y="165" text-anchor="start" class="s">later change that needs it.</text>
+<text x="580" y="200" text-anchor="start" class="s">Suppressing #3 opens a dialog that</text>
+<text x="580" y="215" text-anchor="start" class="s">names #5 and #8. Nothing is dropped</text>
+<text x="580" y="230" text-anchor="start" class="s">without a message that names it.</text>
+</svg>
