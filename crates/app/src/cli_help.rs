@@ -110,6 +110,7 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
         "Export and share",
         &[
             ("export-case", "Export a clean, portable copy of a case"),
+            ("export-mesh", "Write a case's mesh as a Gmsh file"),
             (
                 "export-polar",
                 "Export the drag polar of finished cases for AVIDES",

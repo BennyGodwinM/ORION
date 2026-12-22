@@ -311,6 +311,10 @@ fn main() {
                 density,
             ));
         }
+        Some(Command::ExportMesh { case, format, out }) => {
+            logging::init();
+            std::process::exit(cli::export_mesh(&case, &format, &out));
+        }
         Some(Command::PeriodicityCheck {
             case,
             tolerance,
