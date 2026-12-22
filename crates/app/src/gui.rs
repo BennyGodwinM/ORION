@@ -6465,7 +6465,7 @@ impl OrionApp {
                 if run_button.clicked() {
                     self.press_run();
                 }
-                self.run_monitoring.cluster_case_ready = self.mesh.case_dir.join("system").is_dir();
+                self.run_monitoring.case_folder = Some(self.mesh.case_dir.clone());
                 let settings_action = self.run_monitoring.render_run_settings(ui);
                 if settings_action.apply_convergence_clicked {
                     self.run_monitoring.submit_convergence_criterion();
@@ -6504,7 +6504,7 @@ impl OrionApp {
                     }
                 }
                 // The settings a failed start may name as the fix (e.g. the core count).
-                self.run_monitoring.cluster_case_ready = self.mesh.case_dir.join("system").is_dir();
+                self.run_monitoring.case_folder = Some(self.mesh.case_dir.clone());
                 let settings_action = self.run_monitoring.render_run_settings(ui);
                 if settings_action.apply_convergence_clicked {
                     self.run_monitoring.submit_convergence_criterion();

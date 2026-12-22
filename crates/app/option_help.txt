@@ -462,6 +462,24 @@ does: Copies the case, submits the job, follows the solver log and draws its res
 normal: Use it when the case is too big for this computer.
 risk: Needs an SSH key login to the cluster that works without a password prompt; the network setting Settings > All settings > Network access can refuse the host.
 
+[run.disk_check] Check disk use
+what: Looks at the time folders of the case and tells how much of them can be compressed.
+does: Reads the folder names and file sizes only; nothing is changed.
+normal: Click it after a long run, before you copy or archive the case.
+risk: On a case with very many files it takes a few seconds; the screen stays usable.
+
+[run.disk_compress] Compress stored times
+what: Compresses the stored result times to save disk space.
+does: After you confirm, each file in the older time folders is replaced by a gzip copy that OpenFOAM reads itself. The first time and the latest time stay as they are, and each plain file is removed only after its compressed copy is written and checked.
+normal: Use it after post-processing a finished run.
+risk: The result readers in ORION need plain files, so expand the files again before you look at those times.
+
+[run.disk_expand] Expand compressed files
+what: Turns the compressed time-folder files back into plain files.
+does: Expands every gzip file of the time folders, byte for byte, and removes the compressed copy once the plain file is checked.
+normal: Use it before post-processing a compressed case.
+risk: It needs the disk space the plain files take.
+
 [run.divergence_guard] Stop if the run diverges
 what: A guard that stops the run when a residual grows past a limit.
 does: Stops the solver and keeps the last good time, so a diverging run does not use hours or fill the disk.

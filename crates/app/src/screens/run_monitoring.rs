@@ -538,8 +538,10 @@ pub struct RunMonitoring {
     pub decomposition_preview: DecompositionPreviewState,
     /// RUN-14: the cluster run section's values and progress.
     pub cluster: crate::screens::cluster_run_panel::ClusterRunPanel,
-    /// Whether there is a case folder to send (set by the app each frame).
-    pub cluster_case_ready: bool,
+    /// The case folder the cluster and disk-use sections work on (set by the app each frame).
+    pub case_folder: Option<std::path::PathBuf>,
+    /// INT-18: the disk-use section.
+    pub disk: crate::screens::disk_use_panel::DiskUsePanel,
     /// RUN-06: where a running preview sends its result.
     pub decomposition_preview_rx: Option<std::sync::mpsc::Receiver<DecompositionPreviewResult>>,
     /// TOR-04-vLvHbD1: the monitored-quantity convergence criterion the user has configured, if
@@ -707,7 +709,8 @@ impl Default for RunMonitoring {
             decomposition_case: None,
             decomposition_preview: DecompositionPreviewState::Empty,
             cluster: Default::default(),
-            cluster_case_ready: false,
+            case_folder: None,
+            disk: Default::default(),
             decomposition_preview_rx: None,
             convergence_criterion: None,
             convergence_quantity: MonitoredQuantity::Cd,
@@ -2931,8 +2934,14 @@ impl RunMonitoring {
             self.render_convergence_settings(ui, &mut action);
         });
         view.section(ui, PANEL, "Cluster run", |ui| {
-            let case_ready = self.cluster_case_ready;
+            let case_ready = self
+                .case_folder
+                .as_ref()
+                .is_some_and(|c| c.join("system").is_dir());
             action.cluster_run_clicked = self.cluster.render(ui, case_ready);
+        });
+        view.section(ui, PANEL, "Disk use", |ui| {
+            self.disk.render(ui, self.case_folder.as_deref());
         });
         self.options_view = view;
         action

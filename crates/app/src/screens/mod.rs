@@ -7,6 +7,7 @@ pub mod cluster_run_panel;
 pub mod convergence_study;
 pub mod credibility_record;
 pub mod design_tools;
+pub mod disk_use_panel;
 pub mod droplet_tracking;
 pub mod general_settings;
 pub mod geometry_edit;

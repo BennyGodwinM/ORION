@@ -38,6 +38,9 @@ run.cluster_ranks,Run & Monitor,Cluster run,Ranks,basic
 run.cluster_wall_time,Run & Monitor,Cluster run,Cluster wall time (HH:MM:SS),basic
 run.cluster_bashrc,Run & Monitor,Cluster run,OpenFOAM bashrc on the cluster,basic
 run.cluster_start,Run & Monitor,Cluster run,Run on cluster,basic
+run.disk_check,Run & Monitor,Disk use,Check disk use,basic
+run.disk_compress,Run & Monitor,Disk use,Compress stored times,basic
+run.disk_expand,Run & Monitor,Disk use,Expand compressed files,basic
 post.colour_by,Post-Processing,Colour,Colour by,basic
 post.colour_range,Post-Processing,Colour,Colour range,basic
 post.colour_map,Post-Processing,Colour,Colour map,basic
