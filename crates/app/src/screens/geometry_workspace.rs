@@ -602,6 +602,10 @@ pub struct GeometryWorkspace {
     /// ctrl-click = add a face, drag a rectangle on the preview = box-select) and the patches
     /// named from it so far.
     pub selected_faces: Vec<u32>,
+    /// GEO-09: how a click in the 3D view selects faces.
+    pub face_select_mode: geometry::select::FaceSelectMode,
+    /// GEO-09: the angle for "Feature angle" selection, degrees (default 30).
+    pub face_select_angle_deg: f64,
     /// The preview's screen-to-model mapping from the last frame it was drawn.
     pub preview_transform: Option<PreviewTransform>,
     /// Where the top-down preview was last painted: the box-select surface (issue #123 tests
@@ -721,6 +725,8 @@ impl Default for GeometryWorkspace {
             repair_started_at: None,
             repair_note: None,
             selected_faces: Vec::new(),
+            face_select_mode: geometry::select::FaceSelectMode::default(),
+            face_select_angle_deg: geometry::features::DEFAULT_FEATURE_ANGLE_DEG,
             preview_transform: None,
             preview_rect: None,
             preview_drag_start: None,
@@ -730,6 +736,7 @@ impl Default for GeometryWorkspace {
             domain: DomainBox {
                 upstream_chords: 10.0,
                 downstream_chords: 20.0,
+                ..Default::default()
             },
             refinement_boxes: Vec::new(),
             add_box_problem: None,
@@ -2510,6 +2517,25 @@ impl GeometryWorkspace {
             // Issue #83 review: a chord value that is not greater than 0 shows its problem and fix
             // next to the field (and write_case refuses to mesh with it).
             let error = ui.visuals().error_fg_color;
+            // GEO-12: the domain's shape (box, cylinder or half-space).
+            ui.horizontal(|ui| {
+                let label = ui.label("Domain shape");
+                egui::ComboBox::from_id_source("geo_domain_shape")
+                    .selected_text(self.domain.shape.label())
+                    .show_ui(ui, |ui| {
+                        for shape in geometry::domain::DomainShape::ALL {
+                            crate::widgets::selectable::selectable_value(
+                                ui,
+                                &mut self.domain.shape,
+                                shape,
+                                shape.label(),
+                            );
+                        }
+                    })
+                    .response
+                    .labelled_by(label.id);
+            });
+            ui.label(self.domain.shape.hint());
             ui.horizontal(|ui| {
                 let label = ui.label("Upstream (chords)");
                 let response = ui
@@ -2732,6 +2758,7 @@ impl GeometryWorkspace {
     pub fn render_3d_view(&mut self, ui: &mut egui::Ui) {
         self.sync_pick_scene();
         ui.label("3D view");
+        self.face_select_ui(ui);
         self.view.pick_toolbar(ui, &crate::picking::PickMode::ALL);
         if let Some(target) = self.pick_armed {
             ui.label(format!(
@@ -2758,6 +2785,52 @@ impl GeometryWorkspace {
         self.transform_panel.pick_armed = self.pick_armed;
     }
 
+    /// GEO-09: switches how a click selects faces and arms the 3D view's matching pick.
+    pub fn set_face_select_mode(&mut self, mode: geometry::select::FaceSelectMode) {
+        use crate::picking::PickMode;
+        use geometry::select::FaceSelectMode;
+        self.face_select_mode = mode;
+        self.pick_armed = None;
+        self.view.set_pick_mode(Some(match mode {
+            FaceSelectMode::Box => PickMode::BoxRegion,
+            _ => PickMode::Face,
+        }));
+    }
+
+    /// GEO-09: the face-selection mode control (Click / Box / Feature angle / Connected
+    /// surface) with the labelled feature-angle field.
+    fn face_select_ui(&mut self, ui: &mut egui::Ui) {
+        use geometry::select::FaceSelectMode;
+        let before = self.face_select_mode;
+        let mut mode = before;
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Face selection:");
+            for m in FaceSelectMode::ALL {
+                crate::widgets::selectable::selectable_value(ui, &mut mode, m, m.label())
+                    .on_hover_text(m.hint());
+            }
+            if mode == FaceSelectMode::FeatureAngle {
+                let label = ui.label("Feature angle (degrees)");
+                ui.add(
+                    egui::DragValue::new(&mut self.face_select_angle_deg)
+                        .range(0.0..=180.0)
+                        .speed(0.5),
+                )
+                .labelled_by(label.id);
+            }
+        });
+        if mode == FaceSelectMode::FeatureAngle {
+            if let Some(problem) =
+                geometry::select::selection_angle_problem(self.face_select_angle_deg)
+            {
+                ui.colored_label(ui.visuals().error_fg_color, problem);
+            }
+        }
+        if mode != before {
+            self.set_face_select_mode(mode);
+        }
+    }
+
     /// UIX-36: fills the armed input from `selection` (and disarms it), or, with none armed,
     /// selects the picked faces.
     pub fn apply_pick(&mut self, selection: &crate::picking::Selection) {
@@ -2765,7 +2838,14 @@ impl GeometryWorkspace {
         let target = self.pick_armed.take();
         let faces = || -> Option<Vec<u32>> {
             match &selection.picked {
-                Picked::Face(t) => Some(vec![*t]),
+                Picked::Face(t) => Some(match self.view.pick_scene() {
+                    Some(scene) => self.face_select_mode.faces_for_click(
+                        &scene.mesh,
+                        *t,
+                        self.face_select_angle_deg,
+                    ),
+                    None => vec![*t],
+                }),
                 Picked::Part(p) => self
                     .view
                     .pick_scene()
