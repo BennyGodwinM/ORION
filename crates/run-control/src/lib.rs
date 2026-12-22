@@ -3,6 +3,7 @@ pub mod averaging_start;
 pub mod case_loads;
 pub mod convergence;
 pub mod convergence_report;
+pub mod decomposition_preview;
 pub mod divergence;
 pub mod eta;
 pub mod export_provenance;

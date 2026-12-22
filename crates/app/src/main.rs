@@ -237,6 +237,20 @@ fn main() {
             logging::init();
             std::process::exit(cli::check_references(phase.as_deref()));
         }
+        Some(Command::DecompositionPreview {
+            case,
+            cores,
+            method,
+            openfoam,
+        }) => {
+            logging::init();
+            std::process::exit(cli::decomposition_preview(
+                &case,
+                cores,
+                &method,
+                openfoam.as_deref(),
+            ));
+        }
         Some(Command::ShockCheck {
             case,
             mach,
