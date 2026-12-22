@@ -10,7 +10,8 @@ import pathlib, zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE.parent / "user-guide" / "site" / "static" / "downloads"
-EXAMPLES = {"airfoil-polar": "orion-example-airfoil-polar", "quickstart-wing-box": "orion-example-quickstart"}
+EXAMPLES = {"airfoil-polar": "orion-example-airfoil-polar", "quickstart-wing-box": "orion-example-quickstart",
+            "finite-wing": "orion-example-finite-wing"}
 STAMP = (2026, 12, 22, 0, 0, 0)
 
 OUT.mkdir(parents=True, exist_ok=True)

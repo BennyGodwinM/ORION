@@ -209,6 +209,10 @@ Under **Function objects**, tick what the solver should write while it runs: **P
 
 The list **Turbulence model** offers `kEpsilon` (the default), `kOmegaSST` and `SpalartAllmaras`. The choice decides which turbulence fields the case carries (`k` and `epsilon`, `k` and `omega`, or `nuTilda`) and which wall function is used. **Wall treatment** chooses `Wall functions (first cell y+ 30 or more)` or `Resolve the wall (first cell y+ about 1)`; a model that cannot resolve the wall shows an error beside the field. A laminar family shows `Laminar flow: no turbulence model is used.` instead.
 
+### Chemistry (reacting family) {#sec:s03-chemistry}
+
+A reacting case (`reactingFoam`) shows a **Chemistry** section under the flow inputs. It starts with the built-in one-step methane and air chemistry. To use your own, click **Import OpenFOAM chemistry...** and choose the `reactions` file and then the thermo file (`thermo.compressibleGas`), or click **Import CHEMKIN mechanism...** and choose the CHEMKIN mechanism, its thermodynamics file and a transport file in OpenFOAM's dictionary format; ORION converts them with the installation's `chemkinToFoam`. ORION checks the files before it takes them: every species needs a thermo entry, and the mechanism must hold `O2` and `N2`, because the inflow is the fuel mixed with air. An error is shown under the buttons and names the file, the problem and the fix; the chemistry stays as it was. After an import, **Fuel species** picks the fuel (methane when present, else hydrogen and other common fuels), the fuel mass fraction applies to it, and the case gets one mass-fraction file per species. **Reference flame chemistry** loads the one-step methane chemistry tuned to the published flame speed of 0.36 m/s; **Built-in chemistry** goes back to the start. Each change is one entry in the change history, and the case is written again by the next **Solve**.
+
 ## Step 3: Numerics
 
 ![Step 3, Numerics.](img/screens/s03-case-setup-step3-dark.png){#fig:s03-step3 width=90%}

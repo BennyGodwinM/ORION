@@ -2,6 +2,7 @@ pub mod abl;
 pub mod acoustic_pulse;
 pub mod atmosphere;
 pub mod atmosphere_310;
+pub mod chemistry_import;
 pub mod compressible;
 pub mod compressible_bc;
 pub mod design_point;
