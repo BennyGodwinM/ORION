@@ -545,11 +545,11 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|----------------------------------------------------|-------------|
 | MIL-01 | P1  | 6   | S    | pitzDaily mesh study V&V report                    | Passing     |
 | MIL-02 | P1  | 6   | S    | Study with 3 criteria, 1 set to fail               | Passing     |
-| MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | In progress |
+| MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | Passing     |
 | MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | Passing |
 | MIL-05 | P1  | 6   | U    | Steady RANS run with a symmetry plane              | Passing     |
 | MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | In progress |
-| MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | In progress |
+| MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | Passing     |
 | MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Passing     |
 | MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Passing     |
 | MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | In progress |

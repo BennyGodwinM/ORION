@@ -6,6 +6,7 @@ pub mod cell_query;
 pub mod cli;
 pub mod command_palette;
 pub mod evidence_package;
+pub mod export_stamp;
 pub mod gui;
 pub mod help_page;
 pub mod history_actions;

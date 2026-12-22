@@ -216,6 +216,8 @@ pub struct StudyMatrixEditor {
     pub export_request: bool,
     /// The last export's outcome: a success line or a problem with the next step.
     pub export_note: Option<Result<String, String>>,
+    /// MIL-03 / MIL-07: the identity and marking the cases file carries; set before an export.
+    pub stamp: crate::export_stamp::ExportStamp,
     /// PHY-29: why the app cannot run the study (no written case), set before each frame.
     pub run_block: Option<String>,
     /// The Run study button was pressed; the app makes the cases and queues them.
@@ -398,7 +400,7 @@ impl StudyMatrixEditor {
                 "The cases cannot be exported: {e} Fix the study matrix, then export again."
             )),
             Some(Ok(cases)) => {
-                let text = cases_csv(set, &cases);
+                let text = self.stamp.csv(&cases_csv(set, &cases));
                 let name = path
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())

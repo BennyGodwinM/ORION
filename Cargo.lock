@@ -223,6 +223,7 @@ dependencies = [
 name = "app"
 version = "0.1.0"
 dependencies = [
+ "ab_glyph",
  "assert_cmd",
  "bytemuck",
  "case-writer",

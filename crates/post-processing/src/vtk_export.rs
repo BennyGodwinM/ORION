@@ -437,11 +437,23 @@ pub fn export_vtk_with_progress(
     path: &Path,
     progress: &ExportProgress,
 ) -> Result<usize, ExportError> {
+    export_vtk_stamped(case_dir, fields, path, progress, |text| text)
+}
+
+/// `export_vtk_with_progress` with `stamp` applied to the file's text before it is written
+/// (MIL-03 / MIL-07: the identity and marking go in as an XML comment).
+pub fn export_vtk_stamped(
+    case_dir: &Path,
+    fields: &ResultFields,
+    path: &Path,
+    progress: &ExportProgress,
+    stamp: impl FnOnce(String) -> String,
+) -> Result<usize, ExportError> {
     let mesh = ExportMesh::load(case_dir)?;
     if progress.cancelled() {
         return Err(ExportError::Cancelled);
     }
-    let text = vtu_text_with_progress(&mesh, fields, progress)?;
+    let text = stamp(vtu_text_with_progress(&mesh, fields, progress)?);
     write_atomic_with_progress(path, &text, progress)?;
     Ok(mesh.cell_count())
 }
@@ -464,7 +476,23 @@ pub fn export_cell_values_with_progress(
     path: &Path,
     progress: &ExportProgress,
 ) -> Result<usize, ExportError> {
-    let text = cell_values_csv_with_progress(cell_centres, fields, progress)?;
+    export_cell_values_stamped(cell_centres, fields, path, progress, |text| text)
+}
+
+/// `export_cell_values_with_progress` with `stamp` applied to the file's text before it is
+/// written (MIL-03 / MIL-07: `# ` identity and marking lines).
+pub fn export_cell_values_stamped(
+    cell_centres: &[[f64; 3]],
+    fields: &ResultFields,
+    path: &Path,
+    progress: &ExportProgress,
+    stamp: impl FnOnce(String) -> String,
+) -> Result<usize, ExportError> {
+    let text = stamp(cell_values_csv_with_progress(
+        cell_centres,
+        fields,
+        progress,
+    )?);
     write_atomic_with_progress(path, &text, progress)?;
     Ok(cell_centres.len())
 }
