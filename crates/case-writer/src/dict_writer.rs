@@ -31,8 +31,8 @@
 use crate::units::LengthUnit;
 use crate::wizard_state::{
     flow_direction, BoundaryField, ErrorLocation, FieldCondition, FieldError, ForceReferences,
-    PatchAssignment, PatchRole, PhysicalInputs, SolverSettings, TurbulenceModel, WallTreatment,
-    WizardState,
+    PatchAssignment, PatchRole, PhysicalInputs, SolverSettings, TimeScheme, TurbulenceModel,
+    WallTreatment, WizardState,
 };
 use std::path::Path;
 
@@ -183,7 +183,12 @@ pub fn write_case(
             let control_dict = set_top_level_entry(
                 control_dict,
                 "maxCo",
-                &crate::compressible::written_pimple_max_courant(t.max_courant).to_string(),
+                &crate::compressible::written_pimple_max_courant(
+                    t.max_courant,
+                    family.is_compressible(),
+                    state.controls.time_scheme != TimeScheme::Euler,
+                )
+                .to_string(),
             );
             let control_dict = set_top_level_entry(
                 control_dict,
@@ -894,7 +899,7 @@ fn fv_schemes_text(state: &WizardState) -> String {
         bounded(&state.schemes.div_scheme)
     };
     let ddt = if family.is_transient() {
-        "Euler"
+        state.controls.time_scheme.foam()
     } else {
         "steadyState"
     };
@@ -2000,6 +2005,28 @@ mod tests {
 
     /// PHY-10: a transient compressible case runs rhoPimpleFoam / fluid, with the compressible
     /// files, PIMPLE with pressure limits and a final solver for the energy too.
+    /// PHY-06: the time scheme the user picks is the `ddtSchemes default` of a transient case;
+    /// a steady case ignores it.
+    #[test]
+    fn test_phy_06_time_scheme_is_written() {
+        for (scheme, want) in [
+            (TimeScheme::Euler, "default Euler;"),
+            (TimeScheme::Backward, "default backward;"),
+            (TimeScheme::CrankNicolson, "default CrankNicolson 0.9;"),
+        ] {
+            let dir = meshed_case_dir("phy06-ddt");
+            let mut state = family_state(SolverFamily::TransientIncompressibleRans);
+            state.controls.time_scheme = scheme;
+            write_case(&dir, &state, M).unwrap();
+            assert!(read(&dir, "system/fvSchemes").contains(want), "{scheme:?}");
+        }
+        let dir = meshed_case_dir("phy06-ddt-steady");
+        let mut state = family_state(SolverFamily::SteadyIncompressibleRans);
+        state.controls.time_scheme = TimeScheme::Backward;
+        write_case(&dir, &state, M).unwrap();
+        assert!(read(&dir, "system/fvSchemes").contains("default steadyState;"));
+    }
+
     #[test]
     fn test_phy_10_transient_compressible_case() {
         let dir = meshed_case_dir("phy10-rhopimple");
