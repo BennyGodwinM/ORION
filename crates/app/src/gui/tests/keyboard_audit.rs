@@ -429,7 +429,18 @@ fn test_uix_15_the_workflow_from_geometry_to_result_needs_no_pointer() {
     assert_eq!(taken.load(Ordering::SeqCst), 1, "F5 started the solver");
     k.wait_for("the run finishing", |a| !a.run_monitoring.is_running());
 
-    said(&k, "Next: look at the result on the Post-Processing tab");
+    // The app opens the result tab itself when the run ends. The stub backend writes no
+    // result time directory, so there the bar carries the step's own warning instead of
+    // "Next: look at the result" (that sentence is unit-tested in `workflow_state`).
+    k.settle();
+    assert!(
+        painted_containing(
+            &k.out,
+            "Next: look at the result on the Post-Processing tab"
+        ) || painted_containing(&k.out, "Post-Processing has errors"),
+        "the Next line after the run: {:?}",
+        texts(&k.out).into_iter().map(|t| t.0).collect::<Vec<_>>()
+    );
     // Post-Processing: Ctrl+5, and Ctrl+S saves the project.
     k.press(egui::Key::Num5, ctrl);
     assert_eq!(k.app.active_tab, 4);

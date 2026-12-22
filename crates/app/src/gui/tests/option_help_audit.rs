@@ -155,6 +155,10 @@ fn test_uix_04_every_hard_option_shows_its_help_button() {
     app.case_setup.step_index = 1;
     settle_and_collect(&ctx, &mut app, &mut clock, &mut shown);
 
+    // PHY-10: a reacting family's fuel mass fraction and ignition temperature.
+    app.case_setup.wizard.solver_family = Some(SolverFamily::TransientReactingLaminar);
+    settle_and_collect(&ctx, &mut app, &mut clock, &mut shown);
+
     // PHY-03: a large-eddy simulation's SGS model, filter width, inflow turbulence and
     // averaging start.
     app.case_setup.wizard.solver_family = Some(SolverFamily::TransientIncompressibleLes);

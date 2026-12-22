@@ -377,7 +377,8 @@ fn test_menu_items_display_accelerators() {
 
 // ---- app-level egui harness ------------------------------------------------------------
 
-const SCREEN: egui::Vec2 = egui::vec2(1280.0, 900.0);
+// The window the harness lays out at. 960 high: the top bar, the workflow steps and the next-step bar take 120 points of chrome that the old workflow bar did not.
+const SCREEN: egui::Vec2 = egui::vec2(1280.0, 960.0);
 
 fn unique_dir(label: &str) -> PathBuf {
     static COUNTER: AtomicU32 = AtomicU32::new(0);
@@ -3372,6 +3373,118 @@ fn test_mon_09_monitoring_view_with_20_variables_stays_within_its_frame_budget()
             && crate::gui::live_repaint_interval(std::time::Duration::from_millis(500))
                 == std::time::Duration::from_secs(1)
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// This process's CPU time (user plus system) in seconds and its resident memory in bytes,
+/// read from `/proc/self` (Linux).
+#[cfg(target_os = "linux")]
+fn process_cpu_and_rss() -> (f64, u64) {
+    let stat = std::fs::read_to_string("/proc/self/stat").unwrap();
+    // Fields after the `(name)` entry; utime and stime are the 14th and 15th overall.
+    let after = &stat[stat.rfind(')').unwrap() + 2..];
+    let fields: Vec<&str> = after.split_whitespace().collect();
+    let ticks: f64 = fields[11].parse::<f64>().unwrap() + fields[12].parse::<f64>().unwrap();
+    let status = std::fs::read_to_string("/proc/self/status").unwrap();
+    let kb: u64 = status
+        .lines()
+        .find_map(|l| l.strip_prefix("VmRSS:"))
+        .and_then(|v| v.split_whitespace().next()?.parse().ok())
+        .unwrap();
+    (ticks / 100.0, kb * 1024)
+}
+
+/// MON-09.1 and MON-09.2, opt-in (`ORION_REAL_MON09=1`, Linux, `cargo test --release -p app
+/// --lib -- --ignored test_mon_09_one_hour`; `ORION_MON09_SECONDS` shortens it, default 3600):
+/// the monitoring view of a run that grows by about 5 iterations a second with 20 plotted
+/// variables, drawn and tessellated at the pace a live run repaints (`live_repaint_interval`),
+/// for an hour. CPU time and resident memory are read from `/proc/self` every minute; the
+/// CPU share over the whole hour must stay under 5 percent of one core and the memory under
+/// 200 MB. It measures the app's own work (frame logic and egui tessellation); GPU command
+/// submission on Windows is not part of this machine's numbers.
+#[test]
+#[ignore = "an hour long; set ORION_REAL_MON09=1 and run with --ignored in release"]
+#[cfg(target_os = "linux")]
+fn test_mon_09_one_hour_run_with_20_variables_cpu_and_memory() {
+    if std::env::var("ORION_REAL_MON09").as_deref() != Ok("1") {
+        return;
+    }
+    let seconds: u64 = std::env::var("ORION_MON09_SECONDS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(3600);
+    let (dir, _, _, mut app, ctx) = s04_app("s04-mon09-hour");
+    // One batch per poll: 1 iteration, so a poll every 200 ms (the repaint pace of a frame
+    // costing a few milliseconds) is about 5 iterations a second, a fast run of a case with 20
+    // solved variables (a 20-variable case is a big one: a real log of it grows about 2.6 KB an
+    // iteration, each sample and its log lines cost the app about 7 KB). Made as they are
+    // polled, so the hour's output is not held in memory ahead of the run.
+    fn batch(n: u64) -> Vec<String> {
+        (1..=1u64)
+            .flat_map(|j| {
+                let i = n + j;
+                let mut lines = vec![format!("Time = {i}")];
+                for k in 0..20 {
+                    let residual = 1.0 / (1.0 + (i as f64) * 0.001 * (k as f64 + 1.0));
+                    lines.push(format!(
+                        "smoothSolver:  Solving for var{k}, Initial residual = {residual}, \
+                         Final residual = {residual}, No Iterations 2"
+                    ));
+                }
+                lines.push(format!("ExecutionTime = {i}.5 s  ClockTime = {i} s"));
+                lines
+            })
+            .collect()
+    }
+    let backend = StubBackend::new().with_output_generator(batch);
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    for _ in 0..20 {
+        frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    }
+    let (cpu_start, rss_start) = process_cpu_and_rss();
+    let started = std::time::Instant::now();
+    let mut next_report = std::time::Duration::from_secs(60);
+    let mut peak_rss = rss_start;
+    let mut last_frame = std::time::Duration::from_millis(1);
+    while started.elapsed() < std::time::Duration::from_secs(seconds) {
+        let frame_started = std::time::Instant::now();
+        let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+        let _ = ctx.tessellate(output.shapes, output.pixels_per_point);
+        last_frame = frame_started.elapsed();
+        let wait = crate::gui::live_repaint_interval(last_frame).saturating_sub(last_frame);
+        std::thread::sleep(wait);
+        if started.elapsed() >= next_report {
+            next_report += std::time::Duration::from_secs(60);
+            let (cpu, rss) = process_cpu_and_rss();
+            peak_rss = peak_rss.max(rss);
+            eprintln!(
+                "MON-09 {:>5} s: {} samples, frame {last_frame:?}, cpu share so far {:.2} %, rss {} MB",
+                started.elapsed().as_secs(),
+                app.run_monitoring.samples().len(),
+                (cpu - cpu_start) / started.elapsed().as_secs_f64() * 100.0,
+                rss / 1_000_000
+            );
+        }
+    }
+    let (cpu_end, rss_end) = process_cpu_and_rss();
+    peak_rss = peak_rss.max(rss_end);
+    let share = (cpu_end - cpu_start) / started.elapsed().as_secs_f64();
+    eprintln!(
+        "MON-09 done: {} s, {} samples, {:.2} percent of one core, rss {} MB at start, {} MB at end, \
+         {} MB peak, last frame {last_frame:?}",
+        started.elapsed().as_secs(),
+        app.run_monitoring.samples().len(),
+        share * 100.0,
+        rss_start / 1_000_000,
+        rss_end / 1_000_000,
+        peak_rss / 1_000_000
+    );
+    assert!(app.run_monitoring.samples().len() > (seconds as usize) * 3);
+    assert_eq!(app.run_monitoring.residual_fields().len(), 20);
+    assert!(share < 0.05, "{share} of one core");
+    assert!(peak_rss < 200_000_000, "{peak_rss} bytes resident");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -6814,6 +6927,76 @@ fn test_pst_04_surface_pressure_force_per_wall_patch_beside_the_forces_output() 
         ),
         "{lines:#?}"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// NUM-16: the Force Comparison section is in Post-Processing. A direction that is not a number
+/// is refused next to the field with the fix; a case with no `phi` result shows the problem and
+/// the next action instead of numbers; and neither leaves a stale result on show.
+#[test]
+fn test_num_16_force_comparison_section_shows_inputs_errors_and_the_missing_result() {
+    use crate::screens::post_processing::{FORCE_COMPARISON_BUTTON, FORCE_COMPARISON_TITLE};
+    let (dir, case_dir, mut app, ctx) = s05_app("num16-gui");
+    write_reference_case(&case_dir);
+    let output = open_s05(&ctx, &mut app, &[FORCE_COMPARISON_TITLE]);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, FORCE_COMPARISON_TITLE);
+    let opened = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &[FORCE_COMPARISON_BUTTON, "Force direction (x, y, z)"],
+    );
+    assert!(painted(&opened, "surface integral"));
+    assert!(painted(&opened, "momentum balance"));
+    // Either the density is asked for (kinematic p), or the solver's own is used (p in Pa).
+    assert!(
+        painted(&opened, "Fluid density (kg/m³)")
+            || painted(
+                &opened,
+                "This case's pressure is in Pa, so the solver's own density is used."
+            )
+    );
+
+    // A direction that is not a number: the problem and the fix, next to the inputs.
+    app.post_processing.force_cmp.direction[1] = "up".into();
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &opened,
+        FORCE_COMPARISON_BUTTON,
+    );
+    let refused = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &["The force direction y \"up\" is not a number. Type a number such as 1 or 0."],
+    );
+    assert!(!app.post_processing.force_cmp.running());
+
+    // The reference case was never solved with phi: the result says so and what to do.
+    app.post_processing.force_cmp.direction[1] = "0".into();
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &refused,
+        FORCE_COMPARISON_BUTTON,
+    );
+    for _ in 0..200 {
+        settled_with(&ctx, &mut app, TALL_WINDOW, &[FORCE_COMPARISON_BUTTON]);
+        if app.post_processing.force_cmp.result.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let shown = settled_with(&ctx, &mut app, TALL_WINDOW, &[]);
+    assert!(painted_containing(&shown, "Run the solver"));
+    assert!(!painted_containing(&shown, "is not a number"));
+    assert!(matches!(
+        app.post_processing.force_cmp.result,
+        Some(Err(ref e)) if e.contains("Run the solver")
+    ));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -16596,9 +16779,10 @@ fn test_issue_183_focus_lands_on_the_open_tab_after_a_confirmed_discard() {
     );
     assert!(!app.unrecorded_confirm_open, "the dialog closed");
     let landed = focused_rect(&ctx).expect("focus did not go nowhere");
-    // The workflow bar is the top row (y 2 to 20); its first tab is the window's first control.
+    // The workflow steps are the second row (below the top bar, y 44 to 88); the window's first
+    // control is the Project button in the top bar.
     assert!(
-        landed.max.y < 30.0 && landed.min.x > 150.0,
+        landed.min.y > 40.0 && landed.max.y < 100.0 && landed.min.x > 100.0,
         "focus is on the open (second) workflow tab, not the first control: {landed:?}"
     );
     // The next Tab goes on from there rather than restarting at the first control.
@@ -18562,7 +18746,13 @@ fn test_uix_32_compact_toolbar_tooltips_and_labels() {
         let node = update
             .nodes
             .iter()
-            .find(|(_, n)| n.name() == Some(*tab))
+            .find(|(_, n)| {
+                // The step's name is "<tab>: <state>"; the status bar also says "Mesh: ...", so
+                // only a node in the bars at the top counts.
+                n.name()
+                    .is_some_and(|name| name.starts_with(&format!("{tab}: ")))
+                    && n.bounds().is_some_and(|b| b.y1 < 100.0)
+            })
             .unwrap_or_else(|| panic!("{tab} keeps its accessible name"));
         let rect = node.1.bounds().expect("on screen");
         let centre = egui::pos2(
@@ -18709,8 +18899,9 @@ fn test_uix_27_the_file_and_the_screen_hold_the_same_values() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// UIX-02 / UIX-18: the workflow bar says, in words, how each step stands: a new project shows
-/// all five not started, and the line follows the project (here: a solved setup is complete).
+/// UIX-02 / UIX-18: each workflow step says, in words under its name, how it stands: a new
+/// project shows all five "not started", and the words follow the project (here: a solved setup
+/// is "complete").
 #[test]
 fn test_uix_02_workflow_bar_shows_each_step_state_in_words() {
     let (dir, file) = temp_state_file("uix02-bar");
@@ -18718,18 +18909,22 @@ fn test_uix_02_workflow_bar_shows_each_step_state_in_words() {
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, vec![]);
     let out = frame(&ctx, &mut app, vec![]);
-    assert!(
-        painted(
-            &out,
-            "Workflow steps  ·  Geometry: not started  ·  Mesh: not started  ·  Case Setup: \
-             not started  ·  Run & Monitor: not started  ·  Post-Processing: not started"
-        ),
-        "{:?}",
-        text_list(&out)
-    );
+    let words = |out: &egui::FullOutput, word: &str| {
+        text_list(out).iter().filter(|t| t.as_str() == word).count()
+    };
+    for tab in &WORKFLOW_TABS[..5] {
+        assert!(
+            painted(&out, tab),
+            "{tab} is on the bar: {:?}",
+            text_list(&out)
+        );
+    }
+    assert_eq!(words(&out, "not started"), 5, "{:?}", text_list(&out));
+    assert_eq!(words(&out, "complete"), 0);
     app.case_setup.solved = true;
     let out = frame(&ctx, &mut app, vec![]);
-    assert!(painted_containing(&out, "Case Setup: complete"));
+    assert_eq!(words(&out, "complete"), 1, "{:?}", text_list(&out));
+    assert_eq!(words(&out, "not started"), 4);
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -19298,7 +19493,10 @@ fn test_tor_06_emazp5m_a_rollback_asked_for_on_the_screen_is_applied_saved_and_r
 mod currency_tests;
 // BAS-06: 20+ injected faults, each with a clear message and a suggested action.
 mod fault_injection_tests;
+// The audits below drive egui's `style.debug`, which exists in debug builds only (release test
+// builds, e.g. the opt-in MON-09 hour, skip them).
 // UIX-24: contrast scan of the main screens in both themes.
+#[cfg(debug_assertions)]
 mod contrast_scan;
 
 /// Epic czhzI0d: a Case Setup suppression made through the screen's own rebuild keeps a snapshot
@@ -21438,8 +21636,10 @@ fn test_pst_11_compare_with_another_run_in_post_processing() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 // UIX-06 / UIX-32 / BAS-13: scripted hover audit — every control shows a tooltip.
+#[cfg(debug_assertions)]
 mod tooltip_audit;
 // UIX-17: the screen-reader tree has a name on every control.
+#[cfg(debug_assertions)]
 mod accessibility_scan;
 
 /// ORN-C-002 / ORN-C-004: a design-point file (as AVIDES would write next to its geometry)
@@ -21529,11 +21729,15 @@ fn test_orn_c_004_import_design_point_fills_references_with_sources() {
     assert_eq!(app.case_setup.wizard.inlet_velocity_text, "60");
 }
 // UIX-04: every marked hard option shows its help button.
+#[cfg(debug_assertions)]
 mod option_help_audit;
 // UIX-01: every icon has its text label in the default setting.
+#[cfg(debug_assertions)]
 mod icon_label_audit;
 // UIX-03: Case Setup shows only the chosen solver family's controls.
+#[cfg(debug_assertions)]
 mod family_audit;
+#[cfg(debug_assertions)]
 mod shortcut_audit;
 // UIX-33: the command audit (groups, 3 clicks, 3 levels).
 mod command_audit;
@@ -21553,10 +21757,14 @@ mod clip_plane;
 mod edit_geometry;
 
 // REL-06: Windows ending the session writes the recovery copy at once.
+#[cfg(debug_assertions)]
 mod button_audit;
+#[cfg(debug_assertions)]
 mod design_tools_flow;
+#[cfg(debug_assertions)]
 mod graphics_contrast_scan;
 mod large_model;
+#[cfg(debug_assertions)]
 mod panel_options_audit;
 mod rebind_audit;
 mod run_pipeline_tests;

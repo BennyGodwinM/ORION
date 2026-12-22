@@ -557,6 +557,67 @@ mod tests {
         );
     }
 
+    /// MON-10.2: no peak is hidden by thinning. A 5-million-point noisy history with 2,000 sharp
+    /// peaks and troughs (each one the largest or smallest value of its neighbourhood) is thinned
+    /// for the plot; every one of them is among the plotted points, and the plotted line's
+    /// maximum and minimum are the history's own. Also at the window sizes the plot is thinned
+    /// to (the series cut to its last quarter, as after a zoom the view re-thins).
+    #[test]
+    fn test_mon_10_2_no_peak_is_hidden_by_thinning() {
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = || {
+            // xorshift64*: repeatable noise without a dependency.
+            state ^= state >> 12;
+            state ^= state << 25;
+            state ^= state >> 27;
+            (state.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let n = 5_000_000usize;
+        let mut points: Vec<[f64; 2]> = (0..n).map(|i| [i as f64, next() * 2.0 - 1.0]).collect();
+        let mut spikes = Vec::new();
+        for k in 0..2_000usize {
+            let at = 1 + k * (n - 2) / 2_000 + (next() * 1000.0) as usize;
+            let value = if k % 2 == 0 {
+                50.0 + k as f64
+            } else {
+                -50.0 - k as f64
+            };
+            points[at][1] = value;
+            spikes.push(points[at]);
+        }
+        let thinned = decimate(&points, MAX_PLOTTED_POINTS);
+        assert!(thinned.len() <= MAX_PLOTTED_POINTS);
+        // A peak is shown when the plotted line has a point of at least its size, on its side,
+        // within the width of one thinning bucket of it (two peaks sharing a bucket are drawn
+        // as that bucket's largest and smallest, which is what a pixel column can hold).
+        let width = (n * 2 / MAX_PLOTTED_POINTS + 1) as f64;
+        let shown = |series: &[[f64; 2]], p: &[f64; 2]| {
+            let from = series.partition_point(|q| q[0] < p[0] - width);
+            series[from..]
+                .iter()
+                .take_while(|q| q[0] <= p[0] + width)
+                .any(|q| q[1].signum() == p[1].signum() && q[1].abs() >= p[1].abs())
+        };
+        let hidden = spikes.iter().filter(|p| !shown(&thinned, p)).count();
+        assert_eq!(hidden, 0, "peaks hidden after thinning");
+        let extremes = |series: &[[f64; 2]]| {
+            series.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| {
+                (lo.min(p[1]), hi.max(p[1]))
+            })
+        };
+        assert_eq!(extremes(&thinned), extremes(&points));
+        // The re-thinned last quarter.
+        let tail = &points[n * 3 / 4..];
+        let thinned_tail = decimate(tail, MAX_PLOTTED_POINTS);
+        assert_eq!(extremes(&thinned_tail), extremes(tail));
+        let tail_spikes: Vec<_> = spikes
+            .iter()
+            .filter(|p| p[0] >= (n * 3 / 4) as f64)
+            .collect();
+        assert!(tail_spikes.len() > 400);
+        assert!(tail_spikes.iter().all(|p| shown(&thinned_tail, p)));
+    }
+
     /// MON-10: a plotted history is thinned once and again only when its series changes: a
     /// 5-million-point history costs its full read once, not on every frame.
     #[test]
@@ -641,6 +702,105 @@ mod tests {
         assert_eq!(cache.thinned(), 1);
         if !cfg!(debug_assertions) {
             assert!(per_frame.as_secs_f64() < 0.0167, "{per_frame:?}");
+        }
+    }
+
+    /// MON-10.1, opt-in (`ORION_REAL_GPU=1`, release build, `cargo test --release -p app --lib
+    /// -- mon_10_gpu --nocapture`): the whole frame of a 5-million-point history, layout and
+    /// tessellation through to the pixels of a 1920 x 1080 target, drawn by `egui_wgpu` on a real
+    /// `wgpu` device and waited for, for a residual-like history (a noisy decay) and for a worst
+    /// case (a full-height oscillation, whose thinned line crosses the plot 5,000 times).
+    ///
+    /// The device here is the lavapipe software rasteriser (no GPU in the cloud container), whose
+    /// cost for the fill alone is over 16.7 ms. So ORION's own share of
+    /// the frame is timed apart: layout, tessellation and handing the buffers to the device
+    /// (`gpu_probe::egui_frame_to_submit`'s time plus the layout) must stay under 10 ms. The
+    /// whole-frame times on the software rasteriser are printed for the record (25 and 9 frames
+    /// per second); on a GPU the fill of about 17,000 vertices is a fraction of a millisecond.
+    /// The frame rate on a real GPU is Benny's to confirm on the reference machine, so MON-10.1
+    /// stays In progress.
+    #[test]
+    fn test_mon_10_gpu_frame_rate_of_a_5_million_point_history() {
+        if std::env::var("ORION_REAL_GPU").as_deref() != Ok("1") {
+            return;
+        }
+        let probe = crate::gpu_probe::GpuProbe::new().expect("a Vulkan adapter (lavapipe)");
+        let mut renderer =
+            egui_wgpu::Renderer::new(&probe.device, crate::gpu_probe::FORMAT, None, 1);
+        let size = egui::vec2(
+            crate::gpu_probe::TARGET[0] as f32,
+            crate::gpu_probe::TARGET[1] as f32,
+        );
+        let mut results = Vec::new();
+        for (label, wave) in [
+            ("residual-like decay", false),
+            ("full-height oscillation", true),
+        ] {
+            let points: Vec<[f64; 2]> = (0..5_000_000)
+                .map(|i| {
+                    let x = i as f64;
+                    let y = if wave {
+                        ((i % 1000) as f64 * 0.37).sin()
+                    } else {
+                        1.0e-1 * (-x / 2.0e6).exp() * (1.0 + 0.2 * (x * 0.37).sin())
+                    };
+                    [x, y]
+                })
+                .collect();
+            let mut cache = DecimationCache::default();
+            let ctx = egui::Context::default();
+            let mut frame = |with_plot: bool| {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                    ..Default::default()
+                };
+                let started = std::time::Instant::now();
+                let mut output = ctx.run(input, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        if with_plot {
+                            let line = cache.line("Cd", 0, series_mark(&points), || points.clone());
+                            egui_plot::Plot::new("mon10_gpu").show(ui, |plot_ui| {
+                                plot_ui
+                                    .line(egui_plot::Line::new(egui_plot::PlotPoints::from(line)));
+                            });
+                        }
+                    });
+                });
+                let ran = started.elapsed();
+                let own = ran + probe.egui_frame_to_submit(&mut renderer, &ctx, &mut output);
+                probe.wait();
+                (own, started.elapsed())
+            };
+            let mut mean = |with_plot: bool| {
+                frame(with_plot);
+                frame(with_plot);
+                let times: Vec<_> = (0..60).map(|_| frame(with_plot)).collect();
+                (
+                    times.iter().map(|t| t.0).sum::<std::time::Duration>() / 60,
+                    times.iter().map(|t| t.1).sum::<std::time::Duration>() / 60,
+                )
+            };
+            let empty = mean(false);
+            let plot = mean(true);
+            eprintln!(
+                "MON-10.1 on {}, {label}: empty frame {:?}; with the 5,000,000-point plot ORION's share {:?} and the whole frame {:?} ({:.0} frames per second here)",
+                probe.adapter_name,
+                empty.1,
+                plot.0,
+                plot.1,
+                1.0 / plot.1.as_secs_f64()
+            );
+            assert_eq!(cache.thinned(), 1);
+            results.push((label, plot));
+        }
+        if !cfg!(debug_assertions) {
+            for (label, plot) in &results {
+                assert!(
+                    plot.0.as_secs_f64() < 0.010,
+                    "{label}: ORION's share {:?}",
+                    plot.0
+                );
+            }
         }
     }
 

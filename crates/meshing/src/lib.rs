@@ -9,6 +9,7 @@ pub mod control_surface;
 pub mod foam_files;
 pub mod guidance;
 pub mod layer_coverage;
+pub mod mesh_formats;
 pub mod patch_faces;
 pub mod poly_topology;
 pub mod preview;

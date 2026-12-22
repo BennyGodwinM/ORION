@@ -628,6 +628,38 @@ pub enum Command {
         #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
         density: f64,
     },
+    /// NUM-18: a periodicity check of a solved CASE: for each pair of cyclic patches compares the
+    /// two sides (face count, area vectors, net flux, pressure force and momentum flux) and
+    /// prints the mismatch in percent. A pair inside the tolerance is periodic; a periodic setup
+    /// that gave a result that is not periodic is reported as such. Exit 0 when every pair is
+    /// periodic (or the case has no cyclic pair), 1 when a pair is not periodic or the case
+    /// cannot give the values (stderr names the problem and the next action), 2 for an invalid
+    /// input.
+    PeriodicityCheck {
+        /// The solved case folder.
+        case: std::path::PathBuf,
+        /// The largest accepted mismatch between the two sides, percent.
+        #[arg(long, default_value_t = post_processing::periodicity_check::DEFAULT_TOLERANCE_PERCENT)]
+        tolerance: f64,
+        /// Fluid density, kg/m3, for an incompressible solver's kinematic pressure and flux.
+        #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
+        density: f64,
+    },
+    /// INT-09: writes CASE's OpenFOAM mesh as a Gmsh 2.2 ASCII `.msh` file, one physical surface per
+    /// patch (the patch names survive a read back with `gmshToFoam`) and one physical volume. Every
+    /// cell must be a tetrahedron, hexahedron, prism or pyramid. Prints the cell and patch counts
+    /// written to stdout. Exit 0 on success, 1 when the mesh is missing or has a cell Gmsh has no
+    /// element for (stderr names the fix), 2 for an unknown format or an existing output file.
+    ExportMesh {
+        /// The meshed case folder.
+        case: std::path::PathBuf,
+        /// The format: gmsh.
+        #[arg(long, default_value = "gmsh")]
+        format: String,
+        /// The file to write; an existing file is never overwritten.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+    },
     /// RUN-06: a preview of how CASE's mesh splits across CORES processors with a METHOD
     /// (scotch, simple or hierarchical): decomposes a scratch copy of the mesh (the case is not
     /// touched) and prints, on stdout, the cells on each processor, the load imbalance (the
@@ -2346,6 +2378,73 @@ pub fn symmetry_check(
             EXIT_OPERATIONAL_FAILURE
         }
     }
+}
+
+/// NUM-18: `orion periodicity-check` — see `Command::PeriodicityCheck`.
+pub fn periodicity_check(case: &std::path::Path, tolerance: f64, density: f64) -> i32 {
+    if !density.is_finite() || density <= 0.0 {
+        eprintln!("Error: --density must be above 0 kg/m3.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    if !tolerance.is_finite() || tolerance < 0.0 {
+        eprintln!("Error: --tolerance must be a percentage of 0 or more.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    match post_processing::periodicity_check::check_case(case, density, tolerance) {
+        Ok(check) => {
+            print!("{}", check.report());
+            if check.periodic {
+                EXIT_SUCCESS
+            } else {
+                EXIT_OPERATIONAL_FAILURE
+            }
+        }
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// INT-09: `orion export-mesh` — see `Command::ExportMesh`.
+pub fn export_mesh(case: &std::path::Path, format: &str, out: &std::path::Path) -> i32 {
+    if !format.eq_ignore_ascii_case("gmsh") {
+        eprintln!(
+            "Error: '{format}' is not a format ORION writes itself. Use --format gmsh, or run \
+             foamMeshToFluent or foamToVTK in the case for Fluent or VTK."
+        );
+        return EXIT_INVALID_INVOCATION;
+    }
+    if out.exists() {
+        eprintln!("Error: the output file already exists. Choose a new --out file.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let text = match meshing::mesh_formats::gmsh_text(case) {
+        Ok(t) => t,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let summary = match meshing::mesh_formats::MeshSummary::of_case(case) {
+        Ok(s) => s,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    if let Err(e) = std::fs::write(out, text) {
+        eprintln!(
+            "Error: the file could not be written ({}). Choose a folder you can write to.",
+            e.kind()
+        );
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    println!("cells {}", summary.cells);
+    for (name, faces) in &summary.patches {
+        println!("patch {name} {faces}");
+    }
+    EXIT_SUCCESS
 }
 
 /// RUN-06: `orion decomposition-preview` — see `Command::DecompositionPreview`.
@@ -4386,6 +4485,49 @@ mod tests {
 
     /// NUM-16: the force direction parses (axis letters or three numbers) and an invalid one,
     /// or an unknown method, exits 2 before any file is read.
+    /// INT-09: `orion export-mesh` refuses an unknown format and an existing file (exit 2) and a
+    /// folder with no mesh (exit 1, naming the fix).
+    #[test]
+    fn test_int_09_export_mesh_arguments_and_exit_codes() {
+        let missing = std::path::Path::new("definitely-not-a-case-folder");
+        let out = std::env::temp_dir().join(format!("orion-int09-{}.msh", std::process::id()));
+        std::fs::remove_file(&out).ok();
+        assert_eq!(export_mesh(missing, "cgns", &out), EXIT_INVALID_INVOCATION);
+        assert_eq!(export_mesh(missing, "gmsh", &out), EXIT_OPERATIONAL_FAILURE);
+        std::fs::write(&out, "x").unwrap();
+        assert_eq!(export_mesh(missing, "gmsh", &out), EXIT_INVALID_INVOCATION);
+        std::fs::remove_file(&out).ok();
+        let cli = Cli::try_parse_from(["orion", "export-mesh", "case", "--out", "a.msh"]).unwrap();
+        assert!(
+            matches!(cli.command, Some(Command::ExportMesh { ref format, .. }) if format == "gmsh")
+        );
+    }
+
+    /// NUM-18: `orion periodicity-check` refuses a bad density or tolerance (exit 2), a folder
+    /// with no result exits 1 with the next action, and the arguments parse.
+    #[test]
+    fn test_num_18_periodicity_check_arguments_and_exit_codes() {
+        let missing = std::path::Path::new("definitely-not-a-case-folder");
+        assert_eq!(
+            periodicity_check(missing, 0.5, 0.0),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            periodicity_check(missing, -1.0, 1.0),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            periodicity_check(missing, 0.5, 1.0),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        let cli = Cli::try_parse_from(["orion", "periodicity-check", "case", "--tolerance", "1"])
+            .unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::PeriodicityCheck { tolerance, .. }) if tolerance == 1.0
+        ));
+    }
+
     /// NUM-18: `orion symmetry-check` refuses an invalid normal, point, density or tolerance
     /// with exit 2 before reading the case; a case without results exits 1 naming the next action.
     #[test]

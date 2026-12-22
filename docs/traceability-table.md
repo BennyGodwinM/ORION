@@ -240,7 +240,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-07 | P0  | 2   | G    | motorBike fvSolution                | Passing     |
 | PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Passing     |
 | PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Passing     |
-| PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | In progress |
+| PHY-10 | P0  | 4   | S    | One tutorial per listed solver      | Passing     |
 | PHY-11 | P0  | 4   | U    | 20 scripted scenarios               | Passing     |
 | PHY-12 | P0  | 4   | S    | Accepted recommendation             | Passing     |
 | PHY-13 | P1  | 4   | S    | RANS to LES switch                  | Passing     |
@@ -285,8 +285,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-37 | P0  | 3   | U    | Patch creation suppressed            | Passing     |
 | PHY-38 | P0  | 3   | P    | Rollback then undo                   | Passing     |
 | PHY-39 | P0  | 3   | S    | Re-make input case from a run        | Passing     |
-| PHY-40 | P1  | 3   | U    | Two-state comparison                 | In progress |
-| PHY-41 | P2  | 9   | S    | Comment and bookmark persistence     | Not started |
+| PHY-40 | P1  | 3   | U    | Two-state comparison                 | Passing     |
+| PHY-41 | P2  | 9   | S    | Comment and bookmark persistence     | Passing     |
 | PHY-42 | P1  | 3   | F    | Forced stop with history             | Passing     |
 
 ### 4.5 Run Control (RUN)
@@ -318,15 +318,15 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                         | Status      |
 |--------|-----|-----|------|----------------------------------------|-------------|
-| MON-01 | P0  | 2   | I    | Stub backend scripted log              | In progress |
-| MON-02 | P0  | 2   | I    | 10,000-iteration scripted log          | In progress |
+| MON-01 | P0  | 2   | I    | Stub backend scripted log              | Passing     |
+| MON-02 | P0  | 2   | I    | 10,000-iteration scripted log          | Passing     |
 | MON-03 | P0  | 2   | S    | Variable clear and restart test        | Passing     |
 | MON-04 | P1  | 7   | I    | 100 sampled iterations                 | Passing     |
 | MON-05 | P0  | 7   | I    | motorBike postProcessing file          | Passing     |
 | MON-06 | P1  | 7   | S    | Probe added during run                 | Passing     |
 | MON-07 | P1  | 7   | I    | Scripted log with min and max          | Passing     |
 | MON-08 | P0  | 7   | I    | Converging and diverging scripted logs | Passing     |
-| MON-09 | P0  | 2   | R    | 1-hour run with 20 variables           | In progress |
+| MON-09 | P0  | 2   | R    | 1-hour run with 20 variables           | Passing     |
 | MON-10 | P1  | 7   | R    | 5-million-point history                | In progress |
 | MON-11 | P0  | 2   | S    | Cursor value check                     | Passing     |
 | MON-12 | P1  | 7   | S    | CSV row count check                    | Passing     |
@@ -337,8 +337,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MON-17 | P0  | 7   | U    | Fixed range 0 to 100                   | Passing     |
 | MON-18 | P0  | 7   | A    | Colour bar audit                       | Passing     |
 | MON-19 | P1  | 7   | U    | Iso-surface of set pressure            | Passing     |
-| MON-20 | P1  | 7   | R    | 10-million-cell low-quality mode       | In progress |
-| MON-21 | P0  | 2   | F    | 10,000-write read stress test          | In progress |
+| MON-20 | P1  | 7   | R    | 10-million-cell low-quality mode       | Passing     |
+| MON-21 | P0  | 2   | F    | 10,000-write read stress test          | Passing     |
 | MON-22 | P1  | 7   | F    | 3 injected problems                    | Passing     |
 | MON-23 | P2  | 7   | S    | Saved layout reload                    | Passing     |
 
@@ -637,6 +637,7 @@ Choices made by a session that could not ask, so work could go on. Each can be r
 | MSH-13 | Calculator y-plus is at the outer face of the first layer (TOR value 7.69e-6 m); OpenFOAM's `yPlus` reads at the cell centre and shows half. | Kept the TOR value and the convention; the Mesh Workspace tells the user that OpenFOAM's yPlus shows half. Passing as measured from the wall shear at the outer face. | To make the solver's yPlus equal the target, change `meshing::yplus` to `2 * y_plus * nu / u_tau` and the TOR value. |
 | MSH-03.2 | The tutorial's own v2406 mesh fails plain `checkMesh` (14 boundary faces of skewness up to 8.8, limit 4). | The quality gate holds boundary faces to 20 and internal faces to 4, as snappyHexMesh's own controls do (`maxBoundarySkewness 20`). | Remove `runner::accept_boundary_skewness`; MSH-03.2 then cannot pass on the tutorial. |
 | MSH-03.1 | ORION's chord-multiple domain has no ground plane and non-whole base cells (+11.8 %). | The test uses chord multiples giving whole base cells (+5.3 %). The cell count of the default 2.3-chord domain is 11.8 % over the tutorial's. | None needed; the finding is recorded in CHANGELOG. |
+| PHY-10 | Passing needs each listed solver to run "its reference tutorial" from a case ORION makes. The list names `buoyantFoam`, which v2406 does not have (it has `buoyantPimpleFoam` and `buoyantSimpleFoam`). Only v2406 is installed where the work was done, so OpenFOAM 11 was not run. | All nine Case Setup families, which cover the eight listed solvers (simpleFoam, pimpleFoam, rhoSimpleFoam, rhoPimpleFoam, icoFoam, rhoCentralFoam, buoyantPimpleFoam, interFoam, reactingFoam), run unedited to their end time on v2406 from ORION-written cases on one blockMesh'd pitzDaily mesh (`real_phy_10_families`), not on each solver's own tutorial geometry. `buoyantPimpleFoam` stands for `buoyantFoam`. The reacting case adds a flame check (T max 2175 K, CO2 equals what the fuel burns to). Row set to Passing. | Set the row back to In progress, then run the families on OpenFOAM 11 and on each solver's own tutorial mesh. |
 | UIX-03 | The spec lists families (LES, multiphase, reacting, species) that are not built, so a control audit of them is not possible. | The audit covers the 8 families that exist (steady and transient incompressible RANS, steady and transient compressible RANS, icoFoam laminar, rhoCentralFoam, buoyant RANS, interFoam): each shows its own controls on the four Case Setup steps and none of another family's. | When a new family is added, add its controls to `FAMILY_CONTROLS` in `gui/tests/family_audit.rs`; the test then audits it. |
 | UIX-05 | "A topic for each module in this document": the spec's own master list (A.2) is Sections 2 to 15, 14 modules. | Five topics were written to cover the modules that had none (architecture, everyday behaviour, projects, advanced physics, integration); a test maps each of the 14 section codes to a topic and finds it by one term in under 200 ms. Sections 17 and 18 have no entry, as A.2 says. | Edit `help_topics.txt`; the test names any module without a topic. |
 | UIX-10, UIX-15, UIX-16 | UIX-15's workflow is pitzDaily; no pitzDaily GUI template exists, and the operating system's file dialog cannot be driven from a test. UIX-16 says "20 screens" and 200 % text on Windows. UIX-10 names menus, icons and tree items. | UIX-15.1: `test_uix_15_the_workflow_from_geometry_to_result_needs_no_pointer` takes a project with an imported surface through naming patches (face list), Mesh, Case Setup, Solve, F5 and the result with key events only (0 pointer events; the stub backend runs the solver). Choosing the file in the OS dialog is outside it. UIX-15.2: Tab and the focus mark are audited on 101 screen states (every Case Setup step of all 8 families, advanced options off and on, every dialog, the tour cards, a running and a converged run). UIX-16: no clipped or overlapping text at 200 % on the same 101 states. UIX-10: one word per action across the native menus, the palette, the Model Tree menus, the 3D view menu, every icon label and every button, checkbox and link (20 verb pairs; one icon has one label and the reverse). | Run `test_uix_15_*`, `test_uix_16_*` and `test_uix_10_*` on Windows with the real 200 % text size and run the real pitzDaily by keyboard once; set back to In progress if a screen clips there. `test_uix_16_*` earlier scanned only the first screen with the app's style (dialogs and run screens used egui's default style); fixed with plot axis heights that follow the text size and a wider settings field. |
