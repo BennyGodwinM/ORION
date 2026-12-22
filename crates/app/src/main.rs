@@ -490,6 +490,50 @@ fn main() {
             }
             std::process::exit(cli::wedge_shock(&case, &spec, report));
         }
+        Some(Command::FlatPlate {
+            case,
+            report,
+            tu,
+            speed,
+            length,
+            cell_x,
+        }) => {
+            logging::init();
+            let mut spec = meshing::flat_plate_transition::PlateSpec::default();
+            if let Some(v) = tu {
+                spec.tu_percent = v;
+            }
+            if let Some(v) = speed {
+                spec.u_inf_m_s = v;
+            }
+            if let Some(v) = length {
+                spec.length_m = v;
+            }
+            if let Some(v) = cell_x {
+                spec.cell_x_m = v;
+            }
+            std::process::exit(cli::flat_plate(&case, &spec, report));
+        }
+        Some(Command::ActuatorDisk {
+            case,
+            report,
+            ct,
+            speed,
+            radius,
+        }) => {
+            logging::init();
+            let mut spec = meshing::actuator_disk::DiskSpec::default();
+            if let Some(v) = ct {
+                spec.thrust_coefficient = v;
+            }
+            if let Some(v) = speed {
+                spec.u_inf_m_s = v;
+            }
+            if let Some(v) = radius {
+                spec.radius_m = v;
+            }
+            std::process::exit(cli::actuator_disk(&case, &spec, report));
+        }
         Some(Command::NozzleCase {
             case,
             report,

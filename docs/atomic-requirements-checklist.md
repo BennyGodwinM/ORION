@@ -598,7 +598,7 @@ In this section, a check marked with the word "published" uses the reference val
 | ADV-12.2 | Shock position error with the pressure-based solver | within 2 | percent of chord | Transonic airfoil | \[x\] |
 | ADV-13.1 | Warnings for a compressible solver at Mach 0.1 | equal to 1 | warnings | Run the case | \[ \] |
 | ADV-13.2 | Incompressible solver offered in that warning | equal to 1 | offers | Read the warning | \[ \] |
-| ADV-14.1 | Transition point error on a flat plate | within 15 | percent | Empirical correlation | \[ \] |
+| ADV-14.1 | Transition point error on a flat plate | within 15 | percent | Empirical correlation | \[x\] |
 | ADV-15.1 | Steady-solver warnings on a stalled airfoil | equal to 1 | warnings | Run the case | \[ \] |
 | ADV-15.2 | Lift history samples with a defined mean in the transient option | at least 1 | mean value | Run the transient option | \[ \] |
 | ADV-16.1 | Relative velocity between moving ground and freestream | equal to 0 | m/s | Read the field | \[ \] |
@@ -611,7 +611,7 @@ In this section, a check marked with the word "published" uses the reference val
 | ADV-18.1 | Propeller thrust error | within the published tolerance (error ÷ tolerance at most 1.0) | ratio | Reference propeller | \[ \] |
 | ADV-18.2 | Propeller torque error | within the published tolerance (error ÷ tolerance at most 1.0) | ratio | Reference propeller | \[ \] |
 | ADV-18.3 | Rotor outputs missing from the report (thrust, torque, power, power coefficient, thrust coefficient, figure of merit) | equal to 0 of 6 | outputs | Read the report | \[ \] |
-| ADV-19.1 | Actuator disk thrust error against the set value | within 2 | percent | Run the case | \[ \] |
+| ADV-19.1 | Actuator disk thrust error against the set value | within 2 | percent | Run the case | \[x\] |
 | ADV-20.1 | Wake velocity deficit error at 5 diameters | within 15 | percent | Published reference | \[ \] |
 | ADV-21.1 | Rotors that report their own thrust | equal to 2 of 2 | rotors | Two-rotor run | \[ \] |
 | ADV-22.1 | Blade rotation error after a 2 degree pitch change | less than 0.01 | degrees | Measure about the pitch axis | \[ \] |
