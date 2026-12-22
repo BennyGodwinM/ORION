@@ -677,11 +677,66 @@ fn main() {
             }
             std::process::exit(cli::actuator_disk(&case, &spec, report));
         }
+        Some(Command::ActuatorLine { case, report, lift }) => {
+            logging::init();
+            let mut spec = meshing::actuator_line::LineSpec::default();
+            if let Some(v) = lift {
+                spec.lift_over_rho = v;
+            }
+            std::process::exit(cli::actuator_line(&case, &spec, report));
+        }
+        Some(Command::RampInlet {
+            case,
+            report,
+            mach,
+            turn1,
+            turn2,
+            cell,
+        }) => {
+            logging::init();
+            let mut spec = meshing::ramp_inlet::RampSpec::default();
+            if let Some(v) = mach {
+                spec.mach = v;
+            }
+            if let Some(v) = turn1 {
+                spec.delta1_deg = v;
+            }
+            if let Some(v) = turn2 {
+                spec.delta2_deg = v;
+            }
+            if let Some(v) = cell {
+                spec.cell_m = v;
+            }
+            std::process::exit(cli::ramp_inlet(&case, &spec, report));
+        }
+        Some(Command::InletAnalysis {
+            case,
+            axis,
+            position,
+            cut_axis,
+            range,
+            pressure,
+            temperature,
+            mach,
+            capture_area,
+        }) => {
+            logging::init();
+            std::process::exit(cli::inlet_analysis(
+                &case,
+                &axis,
+                position,
+                &cut_axis,
+                &range,
+                (pressure, temperature, mach),
+                capture_area,
+            ));
+        }
         Some(Command::FallingSphere {
             case,
             report,
             diameter,
             density,
+            prescribed_speed,
         }) => {
             logging::init();
             let mut spec = meshing::falling_sphere::SphereSpec::default();
@@ -691,7 +746,33 @@ fn main() {
             if let Some(v) = density {
                 spec.sphere_density_kg_m3 = v;
             }
-            std::process::exit(cli::falling_sphere(&case, &spec, report));
+            std::process::exit(cli::falling_sphere(&case, &spec, report, prescribed_speed));
+        }
+        Some(Command::HoverRotor {
+            case,
+            report,
+            collective,
+            rpm,
+            level,
+            iterations,
+            first_order,
+        }) => {
+            logging::init();
+            let mut spec = meshing::hover_rotor::HoverSpec::default();
+            if let Some(v) = collective {
+                spec.collective_deg = v;
+            }
+            if let Some(v) = rpm {
+                spec.rpm = v;
+            }
+            if let Some(v) = level {
+                spec.surface_level = v;
+            }
+            if let Some(v) = iterations {
+                spec.iterations = v;
+            }
+            spec.second_order = !first_order;
+            std::process::exit(cli::hover_rotor(&case, &spec, report));
         }
         Some(Command::NozzleCase {
             case,

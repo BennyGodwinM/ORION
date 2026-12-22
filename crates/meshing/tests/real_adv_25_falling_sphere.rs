@@ -2,10 +2,17 @@
 //! `pimpleFoam` with `sixDoFRigidBodyMotion`), OpenFOAM v2406 runs `blockMesh` and `pimpleFoam`,
 //! and the terminal velocity the sphere reaches must be within 3 percent of the drag balance.
 //!
+//! The second test is the PRESCRIBED motion half of the row: the sphere is moved along the axis at
+//! a set speed through still air (OpenFOAM's `solidBody` `linearMotion`), the drag the `forces`
+//! function object measures must be within 3 percent of Schiller-Naumann's (Galilean invariance
+//! of the steady drag), and the mesh must have travelled `speed * time`.
+//!
 //! Opt-in: OpenFOAM v2406 sourced in the shell, then
 //! `cargo test -p meshing --test real_adv_25_falling_sphere -- --ignored --nocapture`.
 
-use meshing::falling_sphere::{case_report, write_sphere, SphereSpec};
+use meshing::falling_sphere::{
+    case_report, prescribed_report, write_prescribed, write_sphere, SphereSpec,
+};
 use std::path::Path;
 use std::process::Command;
 
@@ -58,6 +65,44 @@ fn real_adv_25_falling_sphere_reaches_the_drag_balance_speed() {
         "error {} percent",
         r.error_percent()
     );
+    if std::env::var("ORION_KEEP_CASE").is_err() {
+        std::fs::remove_dir_all(&dir).ok();
+    } else {
+        println!("case kept in {}", dir.display());
+    }
+}
+
+#[test]
+#[ignore = "needs OpenFOAM v2406; about a minute"]
+fn real_adv_25_prescribed_motion_gives_the_steady_drag_and_follows_its_path() {
+    let spec = SphereSpec::default();
+    let speed = 0.034;
+    let dir = std::env::temp_dir().join(format!("orion-adv25p-{}", std::process::id()));
+    std::fs::remove_dir_all(&dir).ok();
+    write_prescribed(&dir, &spec, speed).expect("case");
+    run(&dir, "blockMesh", &[]);
+    run(&dir, "pimpleFoam", &[]);
+    let r = prescribed_report(&dir, &spec, speed).expect("report");
+    println!(
+        "ADV-25 prescribed {speed} m/s (Re {:.3}): drag {:.4e} N, Cd {:.3}; Schiller-Naumann {:.3} ({:+.2} %), Oseen {:.3} ({:+.2} %); drift {:.2} %; path error {:?} m",
+        r.reynolds,
+        r.drag_n,
+        r.cd,
+        r.cd_schiller_naumann,
+        r.error_percent(),
+        r.cd_oseen,
+        r.oseen_error_percent(),
+        100.0 * r.drift,
+        r.path_error_m
+    );
+    assert!(
+        r.error_percent().abs() < 3.0,
+        "{} percent",
+        r.error_percent()
+    );
+    assert!(r.drift < 0.01, "drag still changing: {}", r.drift);
+    let e = r.path_error_m.expect("mesh points of the last time");
+    assert!(e.abs() < 1e-3 * spec.diameter_m, "path error {e} m");
     if std::env::var("ORION_KEEP_CASE").is_err() {
         std::fs::remove_dir_all(&dir).ok();
     } else {

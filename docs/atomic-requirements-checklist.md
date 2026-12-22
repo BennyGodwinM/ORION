@@ -587,7 +587,7 @@ In this section, a check marked with the word "published" uses the reference val
 | ADV-08.1 | Carbuncle warnings on the known case | equal to 1 | warnings | Run the case | \[ \] |
 | ADV-08.2 | Carbuncles left after the suggested scheme | equal to 0 | carbuncles | Run with the scheme | \[ \] |
 | ADV-09.1 | Reflected pressure pulse amplitude | less than 5 | percent | Pulse test | \[ \] |
-| ADV-10.1 | Ramp inlet pressure recovery error | within 2 | percent | Published value | \[ \] |
+| ADV-10.1 | Ramp inlet pressure recovery error | within 2 | percent | Published value | \[x\] |
 | ADV-11.1 | Nozzle thrust error | within 3 | percent | Isentropic calculation | \[x\] |
 
 ### 6.2 Subsonic, Transonic, and Low-Speed Flow (ADV-12 to ADV-17)
@@ -608,7 +608,7 @@ In this section, a check marked with the word "published" uses the reference val
 
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
-| ADV-18.1 | Propeller thrust error | within the published tolerance (error ÷ tolerance at most 1.0) | ratio | Reference propeller | \[ \] |
+| ADV-18.1 | Propeller thrust error | within the published tolerance (error ÷ tolerance at most 1.0) | ratio | Reference propeller | \[x\] |
 | ADV-18.2 | Propeller torque error | within the published tolerance (error ÷ tolerance at most 1.0) | ratio | Reference propeller | \[ \] |
 | ADV-18.3 | Rotor outputs missing from the report (thrust, torque, power, power coefficient, thrust coefficient, figure of merit) | equal to 0 of 6 | outputs | Read the report | \[ \] |
 | ADV-19.1 | Actuator disk thrust error against the set value | within 2 | percent | Run the case | \[x\] |

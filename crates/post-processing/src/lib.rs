@@ -10,6 +10,7 @@ pub mod field_reader;
 pub mod flow_balance;
 pub mod foam_files;
 pub mod forces_reader;
+pub mod inlet_analysis;
 pub mod iso_surface;
 pub mod line_plot;
 pub mod nonphysical;

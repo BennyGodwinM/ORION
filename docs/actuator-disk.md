@@ -33,6 +33,6 @@ mistake. A thrust balance alone does not prove the force acts on the disk.
 
 ## Not done
 
-The actuator line model (the requirement asks for both), a GUI control, a 3D case (the disk is a
+The actuator line is in `docs/actuator-line.md`. A GUI control, a 3D case (the disk is a
 cell zone of any shape; only the wedge is tested), a disk driven by a table of `Ct` and `Cp`
 against speed, and OpenFOAM 11.

@@ -13,7 +13,7 @@
 //! motion solver is the net weight, `g (1 - rho/rho_s)`. In a wedge the sphere's mass is the
 //! sector's share of it.
 
-use crate::case_io::{expansion_ratio, write};
+use crate::case_io::{expansion_ratio, latest_time, write};
 use std::path::Path;
 
 /// The falling sphere case (SI units). The fall is along +x.
@@ -354,6 +354,188 @@ pub fn write_sphere(dir: &Path, spec: &SphereSpec) -> Result<(), Vec<String>> {
     Ok(())
 }
 
+/// Run length of the prescribed-motion case in relaxation times of the sphere. The impulsive
+/// start's drag settles to the steady value long before this.
+const PRESCRIBED_RELAXATION_TIMES: f64 = 8.0;
+
+/// Writes the same sphere as `write_sphere` but with a PRESCRIBED motion (ADV-25: "prescribed
+/// motion and free motion from the forces"): the whole mesh, sphere and domain, translates along
+/// the fall at `speed_m_s` by OpenFOAM's `solidBody` motion solver (`linearMotion`) while the air
+/// is at rest far away (`farField` holds the lab-frame velocity 0). The sphere starts at that
+/// speed at once. A `forces` function object measures the drag; steady drag on a body moving
+/// through still fluid equals the drag in a uniform stream (Galilean invariance), so it is
+/// compared with `1/2 rho Cd A v^2` with Schiller-Naumann's `Cd`.
+pub fn write_prescribed(dir: &Path, spec: &SphereSpec, speed_m_s: f64) -> Result<(), Vec<String>> {
+    if !(speed_m_s.is_finite() && speed_m_s > 0.0) {
+        return Err(vec![
+            "The prescribed speed must be a number above 0 m/s. Enter a speed such as 0.034."
+                .into(),
+        ]);
+    }
+    let re = spec.reynolds(speed_m_s);
+    if re > 5.0 {
+        return Err(vec![format!(
+            "The prescribed speed gives a Reynolds number of {re:.1}: the case assumes a laminar, nearly Stokes flow below 5. Enter a lower speed."
+        )]);
+    }
+    write_sphere(dir, spec)?;
+    let one = |r: Result<(), String>| r.map_err(|e| vec![e]);
+    let tau = spec.relaxation_time_s();
+    let end = PRESCRIBED_RELAXATION_TIMES * tau;
+    let dt = spec.time_step_s();
+    one(write(
+        dir,
+        "constant/dynamicMeshDict",
+        "dictionary",
+        &format!(
+            "dynamicFvMesh   dynamicMotionSolverFvMesh;\nmotionSolverLibs (fvMotionSolvers);\nmotionSolver    solidBody;\nsolidBodyMotionFunction linearMotion;\nlinearMotionCoeffs\n{{\n    velocity ({speed_m_s:e} 0 0);\n}}\n"
+        ),
+    ))?;
+    one(write(
+        dir,
+        "system/controlDict",
+        "dictionary",
+        &format!(
+            "application     pimpleFoam;\nstartFrom       startTime;\nstartTime       0;\nstopAt          endTime;\nendTime         {end:e};\ndeltaT          {dt:e};\nwriteControl    runTime;\nwriteInterval   {end:e};\npurgeWrite      1;\nwriteFormat     ascii;\nwritePrecision  10;\ntimeFormat      general;\ntimePrecision   8;\nrunTimeModifiable false;\n\
+             functions\n{{\n    forces\n    {{\n        type            forces;\n        libs            (forces);\n        patches         (sphere);\n        rho             rhoInf;\n        rhoInf          {rho};\n        CofR            (0 0 0);\n        writeControl    timeStep;\n        writeInterval   1;\n    }}\n}}\n",
+            rho = spec.air_density_kg_m3
+        ),
+    ))?;
+    Ok(())
+}
+
+/// The prescribed-motion run against the drag law.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PrescribedResult {
+    /// Drag of the whole sphere (the wedge's force times 360 / wedge angle), mean over the last
+    /// tenth of the run, N.
+    pub drag_n: f64,
+    pub cd: f64,
+    pub cd_schiller_naumann: f64,
+    pub cd_oseen: f64,
+    pub reynolds: f64,
+    /// Drag change over the averaging window as a fraction of the mean (steadiness).
+    pub drift: f64,
+    /// Distance the mesh moved against the prescribed `speed * time`, m (None when the final
+    /// time's mesh points were not written).
+    pub path_error_m: Option<f64>,
+    pub samples: usize,
+}
+
+impl PrescribedResult {
+    /// Error of the drag against Schiller-Naumann, percent.
+    pub fn error_percent(&self) -> f64 {
+        100.0 * (self.cd / self.cd_schiller_naumann - 1.0)
+    }
+
+    pub fn oseen_error_percent(&self) -> f64 {
+        100.0 * (self.cd / self.cd_oseen - 1.0)
+    }
+}
+
+/// Reads `force.dat` rows: `time, total (x y z), pressure (x y z), viscous (x y z)`; returns
+/// `(time, total x)`.
+pub fn parse_force_x(text: &str) -> Vec<(f64, f64)> {
+    text.lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .filter_map(|l| {
+            let v: Vec<f64> = l
+                .replace(['(', ')'], " ")
+                .split_whitespace()
+                .filter_map(|s| s.parse().ok())
+                .collect();
+            (v.len() >= 4).then(|| (v[0], v[1]))
+        })
+        .collect()
+}
+
+/// The smallest x of an ascii `points` file.
+fn min_x_of_points(text: &str) -> Option<f64> {
+    let mut min = f64::INFINITY;
+    for l in text.lines() {
+        let l = l.trim();
+        if let Some(inner) = l.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
+            if let Some(x) = inner
+                .split_whitespace()
+                .next()
+                .and_then(|s| s.parse::<f64>().ok())
+            {
+                min = min.min(x);
+            }
+        }
+    }
+    min.is_finite().then_some(min)
+}
+
+/// Analyses the drag samples of a prescribed-motion run.
+pub fn analyse_prescribed(
+    forces: &[(f64, f64)],
+    spec: &SphereSpec,
+    speed_m_s: f64,
+) -> Result<PrescribedResult, String> {
+    if forces.len() < 20 {
+        return Err("The run wrote too few force samples. Run pimpleFoam to the end.".into());
+    }
+    let t_end = forces[forces.len() - 1].0;
+    let window: Vec<&(f64, f64)> = forces.iter().filter(|s| s.0 >= 0.9 * t_end).collect();
+    if window.len() < 3 {
+        return Err(
+            "The run wrote too few force samples near its end. Run pimpleFoam to the end.".into(),
+        );
+    }
+    let share = spec.wedge_deg / 360.0;
+    // The sphere moves along +x, so the drag acts along -x.
+    let mean = -window.iter().map(|s| s.1).sum::<f64>() / window.len() as f64 / share;
+    let (first, last) = (window[0].1, window[window.len() - 1].1);
+    let area = std::f64::consts::PI * spec.radius_m().powi(2);
+    let cd = 2.0 * mean / (spec.air_density_kg_m3 * speed_m_s * speed_m_s * area);
+    let re = spec.reynolds(speed_m_s);
+    Ok(PrescribedResult {
+        drag_n: mean,
+        cd,
+        cd_schiller_naumann: cd_schiller_naumann(re),
+        cd_oseen: cd_oseen(re),
+        reynolds: re,
+        drift: (last - first).abs() / (mean.abs() * share),
+        path_error_m: None,
+        samples: forces.len(),
+    })
+}
+
+/// Reads a solved prescribed-motion case: the drag and, from the mesh points of the last time
+/// and of the start, the distance the mesh travelled against `speed * time`.
+pub fn prescribed_report(
+    dir: &Path,
+    spec: &SphereSpec,
+    speed_m_s: f64,
+) -> Result<PrescribedResult, String> {
+    let base = dir.join("postProcessing/forces");
+    let file = std::fs::read_dir(&base)
+        .ok()
+        .and_then(|d| {
+            d.filter_map(|e| e.ok())
+                .map(|e| e.path().join("force.dat"))
+                .find(|p| p.exists())
+        })
+        .ok_or("The case has no force file. Run blockMesh and pimpleFoam in it first.")?;
+    let text = std::fs::read_to_string(&file).map_err(|e| {
+        format!(
+            "Could not read the force file ({}). Run pimpleFoam again.",
+            e.kind()
+        )
+    })?;
+    let forces = parse_force_x(&text);
+    let mut result = analyse_prescribed(&forces, spec, speed_m_s)?;
+    let t_end = forces[forces.len() - 1].0;
+    let moved = latest_time(dir).ok().and_then(|time| {
+        let now = std::fs::read_to_string(dir.join(&time).join("polyMesh/points")).ok()?;
+        let start = std::fs::read_to_string(dir.join("constant/polyMesh/points")).ok()?;
+        Some(min_x_of_points(&now)? - min_x_of_points(&start)?)
+    });
+    result.path_error_m = moved.map(|m| m - speed_m_s * t_end);
+    Ok(result)
+}
+
 /// One sample of the sphere's motion.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sample {
@@ -526,6 +708,51 @@ mod tests {
             assert!(dir.join("0").join(f).exists(), "{f}");
         }
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn adv_25_prescribed_case_moves_the_mesh_at_the_set_speed() {
+        let dir = std::env::temp_dir().join(format!("orion-adv25p-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        write_prescribed(&dir, &SphereSpec::default(), 0.034).unwrap();
+        let dm = std::fs::read_to_string(dir.join("constant/dynamicMeshDict")).unwrap();
+        assert!(dm.contains("solidBodyMotionFunction linearMotion"));
+        assert!(dm.contains("velocity (3.4e-2 0 0)"), "{dm}");
+        assert!(!dm.contains("sixDoFRigidBodyMotion"));
+        let cd = std::fs::read_to_string(dir.join("system/controlDict")).unwrap();
+        assert!(cd.contains("type            forces") && cd.contains("patches         (sphere)"));
+        assert!(write_prescribed(&dir, &SphereSpec::default(), 0.0).is_err());
+        let fast = write_prescribed(&dir, &SphereSpec::default(), 2.0).unwrap_err();
+        assert!(fast[0].contains("Reynolds number") && fast[0].contains("lower speed"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn adv_25_prescribed_drag_reads_back_from_forces() {
+        let s = SphereSpec::default();
+        let v = 0.034;
+        let re = s.reynolds(v);
+        let area = std::f64::consts::PI * s.radius_m().powi(2);
+        let drag = 0.5 * s.air_density_kg_m3 * cd_schiller_naumann(re) * area * v * v;
+        let wedge_force = -drag * s.wedge_deg / 360.0;
+        let text: String = (1..=200)
+            .map(|i| {
+                format!(
+                    "{} ({wedge_force} 0 0) ({} 0 0) (0 0 0)\n",
+                    i as f64 * 1e-5,
+                    wedge_force * 0.7
+                )
+            })
+            .collect();
+        let r = analyse_prescribed(&parse_force_x(&format!("# Time\n{text}")), &s, v).unwrap();
+        assert!(r.error_percent().abs() < 1e-6, "{}", r.error_percent());
+        assert!((r.drag_n - drag).abs() < 1e-12 * drag.max(1.0));
+        assert!(r.drift < 1e-9);
+        assert!(analyse_prescribed(&[], &s, v).is_err());
+        assert_eq!(
+            min_x_of_points("2\n(\n(1.5 0 0)\n(-0.25 2 3)\n)\n"),
+            Some(-0.25)
+        );
     }
 
     #[test]

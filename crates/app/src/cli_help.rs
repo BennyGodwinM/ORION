@@ -76,7 +76,16 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("wedge-shock", "Write a Mach 3 wedge oblique-shock case"),
             ("flat-plate", "Write a flat plate transition case (T3A)"),
             ("actuator-disk", "Write an actuator disk case"),
+            (
+                "actuator-line",
+                "Write an actuator line (lifting line) case",
+            ),
             ("falling-sphere", "Write a sphere falling in still air case"),
+            (
+                "hover-rotor",
+                "Write the Caradonna-Tung hovering rotor case",
+            ),
+            ("ramp-inlet", "Write a two-ramp supersonic inlet case"),
             (
                 "hypersonic-plate",
                 "Write the reference hypersonic flat plate case",
@@ -111,6 +120,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
         "Read results",
         &[
             ("compare", "Compare two runs as a difference field"),
+            (
+                "inlet-analysis",
+                "Recovery, distortion and mass flow of an inlet plane",
+            ),
             ("average", "Time average and RMS of a transient run"),
             ("spectrum", "Frequency spectrum of a probe signal"),
             (
