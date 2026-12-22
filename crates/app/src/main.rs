@@ -372,6 +372,28 @@ fn main() {
             logging::init();
             std::process::exit(cli::forward_step_case(&args));
         }
+        Some(Command::TransonicAirfoil {
+            case,
+            solver,
+            report,
+            mach,
+            alpha,
+            transits,
+            sector_cells,
+            radial_cells,
+            outer_radius,
+        }) => {
+            logging::init();
+            let overrides = cli::TransonicOverrides {
+                mach,
+                alpha,
+                transits,
+                sector_cells,
+                radial_cells,
+                outer_radius,
+            };
+            std::process::exit(cli::transonic_airfoil(&case, &solver, report, &overrides));
+        }
         Some(Command::PulseCase {
             case,
             outlet,
@@ -419,6 +441,34 @@ fn main() {
                     ..case_writer::abl::AblSpec::default()
                 },
             ));
+        }
+        Some(Command::HypersonicPlate {
+            case,
+            report,
+            mach,
+            wall_temperature,
+            transits,
+            plate_cells,
+            height_cells,
+        }) => {
+            logging::init();
+            let mut spec = case_writer::hypersonic_plate::HypersonicPlateSpec::default();
+            if let Some(v) = mach {
+                spec.mach = v;
+            }
+            if let Some(v) = wall_temperature {
+                spec.wall_temperature_k = v;
+            }
+            if let Some(v) = transits {
+                spec.transits = v;
+            }
+            if let Some(v) = plate_cells {
+                spec.plate_cells = v;
+            }
+            if let Some(v) = height_cells {
+                spec.height_cells = v;
+            }
+            std::process::exit(cli::hypersonic_plate(&case, &spec, report));
         }
         Some(Command::HeatedPlate {
             case,
