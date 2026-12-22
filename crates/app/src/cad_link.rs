@@ -63,13 +63,16 @@ pub enum Check {
 }
 
 /// The linked CAD file.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CadLink {
     pub path: PathBuf,
     pub stamp: Stamp,
     /// How many times the geometry was updated from the file after the first import.
     #[serde(default)]
     pub updates: u32,
+    /// INT-08: the values of a parametric model's dimensions the geometry was built with.
+    #[serde(default)]
+    pub dimensions: std::collections::BTreeMap<String, f64>,
 }
 
 impl CadLink {
@@ -78,6 +81,7 @@ impl CadLink {
             path,
             stamp,
             updates: 0,
+            dimensions: Default::default(),
         }
     }
 
