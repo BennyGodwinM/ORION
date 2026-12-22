@@ -3698,6 +3698,7 @@ impl OrionApp {
         self.open_project(dir.to_path_buf(), name.to_string());
         // INT-07: the link to the CAD file the geometry was read from, saved beside the project.
         self.geometry.cad_link = crate::cad_link::load(dir, name);
+        self.geometry.restore_parametric();
         self.geometry.cad_check = crate::cad_link::Check::Unchanged;
         self.geometry.cad_link_unsaved = false;
         self.undo = project_store::undo::UndoStack::new();
@@ -4767,7 +4768,7 @@ impl OrionApp {
 fn geometry_import_filter() -> (&'static str, &'static [&'static str]) {
     (
         "Geometry",
-        &["stl", "step", "stp", "igs", "iges", "obj", "ply"],
+        &["stl", "step", "stp", "igs", "iges", "obj", "ply", "scad"],
     )
 }
 
@@ -5294,6 +5295,11 @@ impl OrionApp {
                 self.geometry.cad_link_unsaved = false;
             }
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn save_cad_link_if_unsaved_for_test(&mut self) {
+        self.save_cad_link_if_unsaved();
     }
 
     fn render_geometry_workspace(&mut self, ui: &mut egui::Ui) {

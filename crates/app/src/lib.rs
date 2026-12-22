@@ -33,6 +33,7 @@ pub mod mesh_currency;
 pub mod network_policy;
 pub mod option_help;
 pub mod option_panel;
+pub mod parametric_cad;
 pub mod picking;
 pub mod plugins;
 pub mod project;
