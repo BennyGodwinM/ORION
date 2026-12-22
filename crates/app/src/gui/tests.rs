@@ -2945,7 +2945,7 @@ fn test_mon_22_monitoring_view_lists_run_warnings() {
 }
 
 /// MON-12: "Export residuals (CSV)…" writes every plotted point (one row per iteration) and
-/// "Export residual plot (PNG)…" crops the renderer's screenshot to the plot's area.
+/// "Export residual plot…" crops the renderer's screenshot to the plot's area.
 #[test]
 fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
     use crate::screens::plot_export::{EXPORT_RESIDUALS_CSV_LABEL, EXPORT_RESIDUALS_IMAGE_LABEL};
@@ -3652,6 +3652,64 @@ fn test_solver_crash_mid_run_names_its_exit_code_and_the_log() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// ARC-05: while the solver runs, every frame that handles an input event is ready in under
+/// 100 ms (the GUI input delay limit); when the solver process then stops, the GUI stays active,
+/// shows its failure state, and still answers input in under 100 ms.
+#[test]
+fn test_arc_05_gui_input_delay_stays_under_100_ms_and_a_stopped_solver_shows_a_failure_state() {
+    let (dir, _, _, mut app, ctx) = s04_app("s04-arc05");
+    let batches: Vec<Vec<String>> = (1..=60)
+        .map(|i| iteration_lines(i, 0.5 / i as f64, 0.5 / i as f64))
+        .collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_exit_code(139);
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let input = |x: f32| {
+        vec![egui::Event::PointerMoved(egui::pos2(
+            200.0 + x,
+            200.0 + x / 2.0,
+        ))]
+    };
+    let mut slowest = std::time::Duration::ZERO;
+    let mut frames = 0;
+    let failure = "The solver process stopped unexpectedly: simpleFoam exited with code 139.";
+    loop {
+        let started = std::time::Instant::now();
+        let output = frame_at(&ctx, &mut app, TALL_WINDOW, input(frames as f32));
+        let took = started.elapsed();
+        frames += 1;
+        let painted = text_list(&output);
+        if painted.iter().any(|t| t == failure) {
+            // The solver has stopped: the failure state is visible and the GUI still answers.
+            assert!(painted.iter().any(|t| t == "Retry"), "Retry is offered");
+            let started = std::time::Instant::now();
+            frame_at(&ctx, &mut app, TALL_WINDOW, input(500.0));
+            let after = started.elapsed();
+            eprintln!(
+                "ARC-05: slowest input frame while running {slowest:?}, after stop {after:?}"
+            );
+            assert!(
+                after < std::time::Duration::from_millis(100),
+                "{after:?} after the solver stopped"
+            );
+            break;
+        }
+        slowest = slowest.max(took);
+        assert!(frames < 2000, "the failure state never appeared");
+        // The solver is polled on a clock, not on every frame.
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(frames > 5, "frames ran while the solver was running");
+    assert!(
+        slowest < std::time::Duration::from_millis(100),
+        "the slowest input frame took {slowest:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Records every run notification the app raises, instead of showing a toast.
 #[derive(Default)]
 struct RecordingNotifier {
@@ -4303,7 +4361,7 @@ fn test_tor_05_z7skugs_add_cut_plane_then_click_viewport_reads_exact_value() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// TOR-05-z7SkUGs, Keyboard & focus: with the keyboard alone (Tab to "Pick at Plane Centre",
+/// TOR-05-z7SkUGs, Keyboard & focus: with the keyboard alone (Tab to "Pick plane centre",
 /// Enter) the point readout shows the values at the plane's centre.
 #[test]
 fn test_tor_05_z7skugs_keyboard_picks_the_plane_centre() {
@@ -6236,10 +6294,10 @@ fn test_tor_05_icihwpf_axis_columns_rendered_from_case_axes() {
 }
 
 /// PST-08 — Given the converged "wing"/"fuselage" run, When the user types another moment
-/// centre in the Force Breakdown and clicks "Apply centre and axes", Then the table names the
+/// centre in the Force Breakdown and clicks "Apply axes", Then the table names the
 /// chosen centre and the Total pitching moment is the case's moment moved to it
 /// (M + (old - new) x F); a lift direction parallel to drag is refused with its fix next to
-/// the inputs, and "Use Case Setup values" goes back to the case's own centre.
+/// the inputs, and "Use setup values" goes back to the case's own centre.
 #[test]
 fn test_pst_08_choose_moment_centre_and_axes_in_force_breakdown() {
     use crate::screens::post_processing::{
@@ -6324,7 +6382,7 @@ fn test_pst_08_choose_moment_centre_and_axes_in_force_breakdown() {
 }
 
 /// MIL-09 — Given the converged "wing"/"fuselage" run, When the user picks Wind axes with alpha 10
-/// and beta 5 degrees and clicks "Apply centre and axes", Then the table names the axis system,
+/// and beta 5 degrees and clicks "Apply axes", Then the table names the axis system,
 /// the reference area and length, and shows the Total force turned into wind axes (hand
 /// calculation of x_w = x_s cos b + y_s sin b with x_s = x cos a + z sin a); an angle out of range
 /// is refused with its fix next to the inputs.
@@ -6741,7 +6799,7 @@ fn test_pst_04_surface_pressure_force_per_wall_patch_beside_the_forces_output() 
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// PST-13: Post-Processing offers Export VTK… and Export cell values (CSV)… beside the
+/// PST-13: Post-Processing offers Export VTK… and Export cell values… beside the
 /// report export; each asks where to save and writes a file with the case's cell count.
 #[test]
 fn test_pst_13_export_vtk_and_cell_values_buttons_write_the_cases_cells() {
@@ -15836,7 +15894,7 @@ fn tab_walk_gutters(
 
 /// Issue #177: the dock gutters are in the Tab order and Tab reaches all three, going forward and
 /// back, in each state of the Geometry Workspace: nothing imported, a mesh imported, and a mesh
-/// with a face selected. A disabled control on the way (the "Name selection as patch…" button
+/// with a face selected. A disabled control on the way (the "Name as patch…" button
 /// with nothing selected) used to end the forward walk before the Log panel and the gutters.
 #[test]
 fn test_issue_177_tab_and_shift_tab_reach_every_gutter() {
@@ -16108,7 +16166,7 @@ fn test_issue_177_tab_and_shift_tab_walk_every_screen_whole() {
     }
 
     // Populated: a meshed case, with Case Setup started (Solve disabled until every step is
-    // valid), a geometry with nothing selected (its "Name selection as patch…" disabled) and then
+    // valid), a geometry with nothing selected (its "Name as patch…" disabled) and then
     // with a face selected (enabled).
     let (dir, _case_dir, mut app, ctx, _) = s02_app("issue177-walk", 1);
     mesh_through_s02(&ctx, &mut app);
@@ -20767,7 +20825,7 @@ fn test_pst_15_study_results_table_sorts_by_lift() {
 }
 
 /// INT-13 — Given a study with results and another study's exported table that repeats one of
-/// its settings, When Merge with another study (CSV)… is pressed and the files chosen, Then the
+/// its settings, When Merge another study… is pressed and the files chosen, Then the
 /// merged file has one row per setting (no duplicate rows) and the note counts the duplicate.
 #[test]
 fn test_int_13_merge_with_another_study_writes_one_table() {
@@ -20841,7 +20899,7 @@ fn test_int_13_merge_with_another_study_writes_one_table() {
 }
 
 /// NUM-12 — Given a study with results for alpha 0, 4, 8, When a CSV of 100 measured points
-/// is loaded with Load measured data (CSV)…, Then the plot's legend names the measured data, the
+/// is loaded with Load measured data…, Then the plot's legend names the measured data, the
 /// note counts 100 points, and Export differences (CSV)… writes the difference table, whose
 /// rows equal a hand calculation.
 #[test]
@@ -21443,3 +21501,6 @@ mod query_audit;
 mod greyscale_audit;
 // REL-04: frame times while a 500 MB project autosaves (ignored; run in release).
 mod autosave_load;
+mod button_audit;
+mod panel_options_audit;
+mod theme_switch_audit;

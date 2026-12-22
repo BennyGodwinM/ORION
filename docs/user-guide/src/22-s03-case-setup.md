@@ -226,7 +226,7 @@ The list **Turbulence model** offers `kEpsilon` (the default), `kOmegaSST` and `
 
 : Step 3: Numerics. {#tbl:22-9-step-3-numerics}
 
-**Reset solver controls to defaults** restores the controls above. **Reset to defaults** restores the schemes to the preset's defaults.
+**Reset solver controls** restores the controls above. **Reset to defaults** restores the schemes to the preset's defaults.
 
 | Message | Cause |
 |---|---|
@@ -303,7 +303,7 @@ Every completed edit to a Case Setup field is recorded in the change history as 
 
 Below the wizard, **Export setup (text)…** saves every Case Setup input as a text file (TOML, one setting per line, `case-setup.toml` by default) and **Import setup (text)…** loads one, so a setup can be diffed, kept under version control and reused. An import that cannot be applied says why and changes nothing.
 
-**Import design point (JSON)…** reads an `orion-design-point/1` file written by another tool (for example `model.design-point.json` next to the geometry). It fills the reference area, reference length (chord), moment centre, freestream density, inlet velocity, kinematic viscosity, angle of attack and sideslip, lists each value with the file key it came from, and keeps that source as the justification of the change-history entry. Force monitoring is switched on when a reference value is set. Its format is described in `docs/contracts/design-point-format.md`.
+**Import design point…** reads an `orion-design-point/1` file written by another tool (for example `model.design-point.json` next to the geometry). It fills the reference area, reference length (chord), moment centre, freestream density, inlet velocity, kinematic viscosity, angle of attack and sideslip, lists each value with the file key it came from, and keeps that source as the justification of the change-history entry. Force monitoring is switched on when a reference value is set. Its format is described in `docs/contracts/design-point-format.md`.
 
 ## Parametric studies
 
@@ -311,7 +311,7 @@ Under the wizard, the Case Setup tab also holds the study panels, each in collap
 
 - **Parameters**: **Add parameter** adds a named parameter of a kind (velocity, Mach number, altitude, alpha, beta, gamma, aileron, flap, elevator, rudder or gear) with a unit, range and optional expression. A control-surface parameter is bound to a hinged patch with **Set hinge**. Alpha and beta turn the inflow vector and the force axes together.
 - **Study matrix**: full factorial, one factor at a time, or an explicit list of cases (**Add factor**, **Add case**), previewed before use. **Export cases (CSV)…** writes the list. **Run study** makes one case folder per case and queues them for the run queue; flow-only studies share one mesh, and running a study again makes only new or out-of-date cases. **Warm start** starts each case from the nearest finished one.
-- **Study results**: the table and plot of the finished cases, **Export results (CSV)…**, **Load measured data (CSV)…** with the difference table, **Merge with another study (CSV)…**, and **Remake out-of-date cases…** (deletes and remakes with confirmation, **Cancel** being the default).
+- **Study results**: the table and plot of the finished cases, **Export results (CSV)…**, **Load measured data…** with the difference table, **Merge another study…**, and **Remake out-of-date cases…** (deletes and remakes with confirmation, **Cancel** being the default).
 - **Stability and control derivatives**: **Compute derivatives** from a study that varies a parameter, in body, stability or wind axes (the export has a fit residual), and **Export derivatives (CSV)…**.
 - **Envelope load cases**: **Make load cases** builds a flight-envelope matrix.
 
