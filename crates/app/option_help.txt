@@ -372,6 +372,12 @@ does: Lower values slow the change of k, epsilon or omega, which keeps the run s
 normal: 0.7 to 0.9 for most runs.
 risk: Too high can give negative turbulence values and a crash; too low slows convergence.
 
+[case.time_scheme] Time scheme
+what: How the solver steps forward in time: Euler, Backward or Crank-Nicolson.
+does: The second-order schemes keep time-resolved features such as vortices sharper than Euler does.
+normal: Euler for a first run; Backward for results that depend on the time history.
+risk: Crank-Nicolson at a high Courant number can oscillate; Euler smears unsteady flow.
+
 [case.simplec] Use SIMPLEC
 what: The consistent form of the SIMPLE pressure-velocity coupling.
 does: Allows larger relaxation factors, so steady runs often converge in fewer iterations.

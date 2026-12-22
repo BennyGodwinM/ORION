@@ -17,6 +17,7 @@ case_setup.wizard.controls.residual_turbulence_text: string
 case_setup.wizard.controls.residual_u_text: string
 case_setup.wizard.controls.sideslip_text: string
 case_setup.wizard.controls.simplec: bool
+case_setup.wizard.controls.time_scheme: string
 case_setup.wizard.controls.time_step_text: string
 case_setup.wizard.controls.write_interval_text: string
 case_setup.wizard.drag_direction_text: string
@@ -192,6 +193,7 @@ mesh.mesh_settings.ami_zones[].zone.rotation: object
 mesh.mesh_settings.ami_zones[].zone.rotation.RadPerSecond: float
 mesh.mesh_settings.base_cell_size: float
 mesh.mesh_settings.base_cell_size_derived: bool
+mesh.mesh_settings.export_vtk: bool
 mesh.mesh_settings.feature_angle_deg: float
 mesh.mesh_settings.geometry_box_levels: array
 mesh.mesh_settings.geometry_box_levels[]: integer
@@ -229,6 +231,14 @@ mesh.mesh_settings.surface_levels[].derived: bool
 mesh.mesh_settings.surface_levels[].max: integer
 mesh.mesh_settings.surface_levels[].min: integer
 mesh.mesh_settings.surface_levels[].patch: string
+mesh.mesh_settings.tuning: object
+mesh.mesh_settings.tuning.layer_feature_angle_deg: integer
+mesh.mesh_settings.tuning.layer_relax_iter: integer
+mesh.mesh_settings.tuning.n_feature_snap_iter: integer
+mesh.mesh_settings.tuning.n_relax_iter: integer
+mesh.mesh_settings.tuning.n_smooth_patch: integer
+mesh.mesh_settings.tuning.n_solve_iter: integer
+mesh.mesh_settings.tuning.relaxed_quality: bool
 mesh.mesh_settings.zones: array
 mesh.mesh_settings.zones[]: object
 mesh.mesh_settings.zones[].level: integer
