@@ -7,6 +7,7 @@
 //! closes it.
 
 use crate::theme_file::Problem;
+use crate::widgets::group::GroupExt;
 use crate::widgets::modal::{self, ModalFocus};
 
 pub const THEME_TITLE: &str = "Settings > Theme";
@@ -155,9 +156,8 @@ impl ThemeScreen {
                     }
                 });
             egui::CollapsingHeader::new(TOKENS_HEADING)
-                .id_source("theme_token_names")
                 .default_open(false)
-                .show(ui, |ui| {
+                .show_remembered(ui, "theme_settings/token_names", |ui| {
                     ui.label(format!(
                         "{} tokens. dark.* and light.* are the colours of each theme; \
                          failed_metric.1 to .6 colour the failed mesh checks; map.<name>.<n> are \

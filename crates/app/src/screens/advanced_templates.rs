@@ -875,97 +875,100 @@ impl TemplateForm {
     ) -> bool {
         let mut written = false;
         let error = ui.visuals().error_fg_color;
-        let header = egui::CollapsingHeader::new(HEADING)
-            .id_source("advanced_templates_section")
-            .default_open(false);
+        let header = egui::CollapsingHeader::new(HEADING).default_open(false);
         let Some(header) =
             view.collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
         else {
             return false;
         };
-        header.show(ui, |ui| {
-            ui.label(INTRO_TEXT);
-            ui.horizontal_wrapped(|ui| {
-                let l = ui.label("Template");
-                let before = self.template;
-                egui::ComboBox::from_id_source("template_choice")
-                    .selected_text(self.template.label())
-                    .show_ui(ui, |ui| {
-                        for t in Template::ALL {
-                            crate::widgets::selectable::selectable_value(
-                                ui,
-                                &mut self.template,
-                                t,
-                                t.label(),
-                            );
+        crate::widgets::group::GroupExt::show_remembered(
+            header,
+            ui,
+            "advanced_templates/section",
+            |ui| {
+                ui.label(INTRO_TEXT);
+                ui.horizontal_wrapped(|ui| {
+                    let l = ui.label("Template");
+                    let before = self.template;
+                    egui::ComboBox::from_id_source("template_choice")
+                        .selected_text(self.template.label())
+                        .show_ui(ui, |ui| {
+                            for t in Template::ALL {
+                                crate::widgets::selectable::selectable_value(
+                                    ui,
+                                    &mut self.template,
+                                    t,
+                                    t.label(),
+                                );
+                            }
+                        })
+                        .response
+                        .labelled_by(l.id);
+                    if self.template != before {
+                        self.note = None;
+                        self.result_note = None;
+                    }
+                });
+                self.template_fields(ui);
+                ui.add_space(4.0);
+                ui.strong("What theory predicts");
+                match self.prediction() {
+                    Some(lines) => {
+                        for l in lines {
+                            ui.label(l);
                         }
-                    })
-                    .response
-                    .labelled_by(l.id);
-                if self.template != before {
-                    self.note = None;
-                    self.result_note = None;
-                }
-            });
-            self.template_fields(ui);
-            ui.add_space(4.0);
-            ui.strong("What theory predicts");
-            match self.prediction() {
-                Some(lines) => {
-                    for l in lines {
-                        ui.label(l);
+                    }
+                    None => {
+                        for p in self.problems() {
+                            ui.colored_label(error, p);
+                        }
                     }
                 }
-                None => {
-                    for p in self.problems() {
-                        ui.colored_label(error, p);
+                ui.horizontal_wrapped(|ui| {
+                    field(ui, "Template folder", &mut self.target, "", 320.0);
+                    if ui.button(CHOOSE_LABEL).clicked() {
+                        self.choose_request = true;
                     }
-                }
-            }
-            ui.horizontal_wrapped(|ui| {
-                field(ui, "Template folder", &mut self.target, "", 320.0);
-                if ui.button(CHOOSE_LABEL).clicked() {
-                    self.choose_request = true;
-                }
-            });
-            ui.horizontal_wrapped(|ui| {
-                if ui
-                    .button(WRITE_LABEL)
-                    .on_hover_text("Write the template's OpenFOAM files into the folder")
-                    .clicked()
-                {
-                    written = self.write(own_case);
-                }
-                if self.template.has_result()
-                    && ui
-                        .button(READ_LABEL)
-                        .on_hover_text("Read the solved case in the folder against theory")
+                });
+                ui.horizontal_wrapped(|ui| {
+                    if ui
+                        .button(WRITE_LABEL)
+                        .on_hover_text("Write the template's OpenFOAM files into the folder")
                         .clicked()
-                {
-                    self.read_result();
+                    {
+                        written = self.write(own_case);
+                    }
+                    if self.template.has_result()
+                        && ui
+                            .button(READ_LABEL)
+                            .on_hover_text("Read the solved case in the folder against theory")
+                            .clicked()
+                    {
+                        self.read_result();
+                    }
+                });
+                match &self.note {
+                    Some(Ok(s)) => {
+                        ui.label(s.as_str());
+                    }
+                    Some(Err(problems)) => {
+                        for p in problems {
+                            ui.colored_label(error, p.as_str());
+                        }
+                    }
+                    None => {}
                 }
-            });
-            match &self.note {
-                Some(Ok(s)) => {
-                    ui.label(s.as_str());
-                }
-                Some(Err(problems)) => {
-                    for p in problems {
+                match &self.result_note {
+                    Some(Ok(s)) => {
+                        ui.label(s.as_str());
+                    }
+                    Some(Err(p)) => {
                         ui.colored_label(error, p.as_str());
                     }
+                    None => {}
                 }
-                None => {}
-            }
-            match &self.result_note {
-                Some(Ok(s)) => {
-                    ui.label(s.as_str());
-                }
-                Some(Err(p)) => {
-                    ui.colored_label(error, p.as_str());
-                }
-                None => {}
-            }
-        });
+            },
+        );
         written
     }
 }

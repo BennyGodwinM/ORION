@@ -2,11 +2,13 @@ active_tab: integer
 collapsed_tree_groups: array
 collapsed_tree_groups[]: string
 compact_toolbar: bool
+floating_panels: object
 general: object
 general.autosave_seconds: integer
 general.default_unit: string
 general.notification_sound: bool
 general.theme: string
+group_states: object
 hidden_residuals: array
 hidden_residuals[]: string
 last_project_dir: string

@@ -13,6 +13,7 @@
 use crate::theme;
 use crate::viewport::MeshViewport;
 use crate::widgets::error_banner::ErrorBanner;
+use crate::widgets::group::GroupExt;
 use crate::widgets::skippable::add_enabled_skippable;
 use geometry::mesh::TriangleMesh;
 use post_processing::axis_systems::AxisSystem;
@@ -1933,9 +1934,10 @@ impl PostProcessing {
             heading = heading.color(ui.visuals().error_fg_color);
         }
         egui::CollapsingHeader::new(heading)
-            .id_source("nonphysical_check")
             .default_open(false)
-            .show(ui, |ui| self.render_nonphysical_details(ui));
+            .show_remembered(ui, "post_processing/nonphysical_check", |ui| {
+                self.render_nonphysical_details(ui)
+            });
     }
 
     /// NUM-17: the body of the check's section (see `render_nonphysical_check`).
@@ -4672,9 +4674,8 @@ impl PostProcessing {
             ui.ctx().request_repaint_after(Duration::from_millis(50));
         }
         egui::CollapsingHeader::new(COMPARE_HEADING)
-            .id_source("post-processing-compare")
             .default_open(self.compare_other.is_some())
-            .show(ui, |ui| {
+            .show_remembered(ui, "post_processing/compare", |ui| {
                 ui.horizontal(|ui| {
                     let label = ui.label(COMPARE_PATH_LABEL);
                     ui.add(
@@ -4828,9 +4829,8 @@ impl PostProcessing {
     /// Plot, the plot of value against distance, and CSV export.
     pub fn render_line_plot(&mut self, ui: &mut egui::Ui) {
         egui::CollapsingHeader::new(egui::RichText::new(LINE_PLOT_TITLE).strong())
-            .id_source("plot_over_line")
             .default_open(false)
-            .show(ui, |ui| {
+            .show_remembered(ui, "post_processing/line_plot", |ui| {
                 let variables = match (&self.fields, &self.poly_mesh) {
                     (Some(f), Some(m)) => line_plot::LineVariable::all(f, m.cell_centers.len()),
                     _ => Vec::new(),
@@ -5009,21 +5009,22 @@ impl PostProcessing {
     /// PST-04: the Surface pressure force section.
     pub fn render_surface_pressure(&self, ui: &mut egui::Ui) {
         egui::CollapsingHeader::new(egui::RichText::new(SURFACE_PRESSURE_TITLE).strong())
-            .id_source("surface_pressure_force")
             .default_open(false)
-            .show(ui, |ui| match self.surface_pressure_lines() {
-                Ok(lines) => {
-                    for line in lines {
-                        ui.label(line);
-                    }
-                    ui.label(
+            .show_remembered(ui, "post_processing/surface_pressure", |ui| {
+                match self.surface_pressure_lines() {
+                    Ok(lines) => {
+                        for line in lines {
+                            ui.label(line);
+                        }
+                        ui.label(
                         "Integrated as the sum of p × face area × outward normal, with each wall \
                          face's own cell pressure (exact for zeroGradient pressure walls) and \
                          pRef 0.",
                     );
-                }
-                Err(e) => {
-                    ui.label(e);
+                    }
+                    Err(e) => {
+                        ui.label(e);
+                    }
                 }
             });
     }
@@ -5048,60 +5049,64 @@ impl PostProcessing {
             _ => WALL_CHECK_TITLE.to_string(),
         };
         egui::CollapsingHeader::new(egui::RichText::new(heading).strong())
-            .id_source("wall_treatment_check")
             .default_open(false)
-            .show(ui, |ui| match &self.wall_check {
-                None => {
-                    ui.label("No case is loaded.");
-                }
-                Some(Err(e)) => {
-                    ui.label(e.as_str());
-                }
-                Some(Ok(c)) => {
-                    let (faces, out) = c.totals();
-                    ui.label(wall_check_summary(faces, out, c.percent()));
-                    if let Some(line) = self.y_plus_method_line() {
-                        ui.label(line);
+            .show_remembered(
+                ui,
+                "post_processing/wall_treatment_check",
+                |ui| match &self.wall_check {
+                    None => {
+                        ui.label("No case is loaded.");
                     }
-                    egui::Grid::new("wall_treatment_grid")
-                        .striped(true)
-                        .show(ui, |ui| {
-                            for h in [
-                                "Patch",
-                                "Wall model",
-                                "Needs y+",
-                                "y+ min to max",
-                                "Faces out of range",
-                            ] {
-                                ui.strong(h);
-                            }
-                            ui.end_row();
-                            for p in &c.patches {
-                                ui.label(p.patch.as_str());
-                                ui.label(p.model.as_deref().unwrap_or("none given in nut"));
-                                match p.range {
-                                    Some(r) if r.min > 0.0 => {
-                                        ui.label(format!("{} to {} ({})", r.min, r.max, r.label))
-                                    }
-                                    Some(r) => ui.label(format!("{} or less ({})", r.max, r.label)),
-                                    None => ui.label("not checked: no known range"),
-                                };
-                                ui.label(format!("{:.3} to {:.3}", p.y_plus_min, p.y_plus_max));
-                                if p.range.is_some() {
-                                    ui.label(format!(
-                                        "{} of {} ({})",
-                                        p.out_of_range,
-                                        p.faces,
-                                        format_percent(p.percent())
-                                    ));
-                                } else {
-                                    ui.label("—");
+                    Some(Err(e)) => {
+                        ui.label(e.as_str());
+                    }
+                    Some(Ok(c)) => {
+                        let (faces, out) = c.totals();
+                        ui.label(wall_check_summary(faces, out, c.percent()));
+                        if let Some(line) = self.y_plus_method_line() {
+                            ui.label(line);
+                        }
+                        egui::Grid::new("wall_treatment_grid")
+                            .striped(true)
+                            .show(ui, |ui| {
+                                for h in [
+                                    "Patch",
+                                    "Wall model",
+                                    "Needs y+",
+                                    "y+ min to max",
+                                    "Faces out of range",
+                                ] {
+                                    ui.strong(h);
                                 }
                                 ui.end_row();
-                            }
-                        });
-                }
-            });
+                                for p in &c.patches {
+                                    ui.label(p.patch.as_str());
+                                    ui.label(p.model.as_deref().unwrap_or("none given in nut"));
+                                    match p.range {
+                                        Some(r) if r.min > 0.0 => ui
+                                            .label(format!("{} to {} ({})", r.min, r.max, r.label)),
+                                        Some(r) => {
+                                            ui.label(format!("{} or less ({})", r.max, r.label))
+                                        }
+                                        None => ui.label("not checked: no known range"),
+                                    };
+                                    ui.label(format!("{:.3} to {:.3}", p.y_plus_min, p.y_plus_max));
+                                    if p.range.is_some() {
+                                        ui.label(format!(
+                                            "{} of {} ({})",
+                                            p.out_of_range,
+                                            p.faces,
+                                            format_percent(p.percent())
+                                        ));
+                                    } else {
+                                        ui.label("—");
+                                    }
+                                    ui.end_row();
+                                }
+                            });
+                    }
+                },
+            );
     }
 
     /// TOR-05-qfryvEN: the field selector — lists the five derived fields and shows the
@@ -5160,38 +5165,39 @@ impl PostProcessing {
         let mut reset = false;
         let frame = &mut self.force_frame;
         egui::CollapsingHeader::new(egui::RichText::new(FORCE_BREAKDOWN_TITLE).strong())
-            .id_source("force_breakdown")
             .default_open(false)
-            .show(ui, |ui| match &self.forces {
-                None => {
-                    ui.label("No case is loaded.");
-                }
-                Some(ForceBreakdownState::NoWallPatches) => {
-                    ui.label(FORCE_EMPTY_TEXT);
-                }
-                Some(ForceBreakdownState::MonitoringOff) => {
-                    ui.label(FORCE_MONITORING_OFF_TEXT);
-                }
-                Some(ForceBreakdownState::Unavailable(message)) => {
-                    ui.colored_label(ui.visuals().error_fg_color, message);
-                    reload = ui
-                        .push_id("force_breakdown_reload", |ui| ui.button(RELOAD_LABEL))
-                        .inner
-                        .clicked();
-                }
-                Some(ForceBreakdownState::Ready(breakdown)) => {
-                    let (a, r) = Self::render_force_frame(ui, frame);
-                    (apply, reset) = (a, r);
-                    let (framed, case_centre) = match frame.chosen {
-                        Some((centre, axes)) => (
-                            breakdown.in_frame(centre, Some(axes)),
-                            Some(breakdown.moment_centre),
-                        ),
-                        None => (breakdown.clone(), None),
-                    };
-                    let system = frame.chosen_system.unwrap_or((AxisSystem::Body, 0.0, 0.0));
-                    let shown = framed.in_axis_system(system.0, system.1, system.2);
-                    Self::render_force_table(ui, &shown, &framed, case_centre, system);
+            .show_remembered(ui, "post_processing/force_breakdown", |ui| {
+                match &self.forces {
+                    None => {
+                        ui.label("No case is loaded.");
+                    }
+                    Some(ForceBreakdownState::NoWallPatches) => {
+                        ui.label(FORCE_EMPTY_TEXT);
+                    }
+                    Some(ForceBreakdownState::MonitoringOff) => {
+                        ui.label(FORCE_MONITORING_OFF_TEXT);
+                    }
+                    Some(ForceBreakdownState::Unavailable(message)) => {
+                        ui.colored_label(ui.visuals().error_fg_color, message);
+                        reload = ui
+                            .push_id("force_breakdown_reload", |ui| ui.button(RELOAD_LABEL))
+                            .inner
+                            .clicked();
+                    }
+                    Some(ForceBreakdownState::Ready(breakdown)) => {
+                        let (a, r) = Self::render_force_frame(ui, frame);
+                        (apply, reset) = (a, r);
+                        let (framed, case_centre) = match frame.chosen {
+                            Some((centre, axes)) => (
+                                breakdown.in_frame(centre, Some(axes)),
+                                Some(breakdown.moment_centre),
+                            ),
+                            None => (breakdown.clone(), None),
+                        };
+                        let system = frame.chosen_system.unwrap_or((AxisSystem::Body, 0.0, 0.0));
+                        let shown = framed.in_axis_system(system.0, system.1, system.2);
+                        Self::render_force_table(ui, &shown, &framed, case_centre, system);
+                    }
                 }
             });
         if apply {
