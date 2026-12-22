@@ -11207,13 +11207,21 @@ enum Clip {
 
 /// Issue #125: every painted text that loses part of itself, and how — cut at a side, cut
 /// through vertically, or elided (`Galley::elided`, what `.truncate()` produces).
+/// The text egui's debug overlay (`show_interactive_widgets`) paints when the pointer rests on
+/// a widget: the list of widgets under it and the egui source line that printed it. It is a
+/// tool of the audits, not screen text.
+pub(super) fn is_egui_debug_text(text: &str) -> bool {
+    text.starts_with("Widgets in order")
+        || (text.contains("egui-0.") && text.contains("context.rs:"))
+}
+
 fn clipped_texts(output: &egui::FullOutput) -> Vec<(Clip, String)> {
     fn walk(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<(Clip, String)>) {
         match shape {
             egui::Shape::Text(t) => {
                 let rect = t.galley.rect.translate(t.pos.to_vec2());
                 let text = t.galley.text().to_string();
-                if text.trim().is_empty() {
+                if text.trim().is_empty() || is_egui_debug_text(&text) {
                     return;
                 }
                 let visible_rows = rect.max.y > clip.min.y && rect.min.y < clip.max.y;

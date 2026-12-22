@@ -699,6 +699,7 @@ fn overlapping_texts(output: &egui::FullOutput) -> Vec<String> {
                 // The sense words egui's debug overlay paints over each widget are not screen text.
                 // (Turned text, such as a plot's y axis title, has no box of this shape.)
                 if text.trim().is_empty()
+                    || super::is_egui_debug_text(&text)
                     || t.angle != 0.0
                     || ["click", "drag", "click+drag"].contains(&text.as_str())
                 {
