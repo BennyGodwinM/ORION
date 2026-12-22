@@ -300,7 +300,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | Passing |
 | RUN-06 | P1  | 8a  | U    | Decomposed mesh imbalance              | Not started |
 | RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | Passing |
-| RUN-08 | P0  | 2   | S    | End-time change during run             | In progress |
+| RUN-08 | P0  | 2   | S    | End-time change during run             | Passing |
 | RUN-09 | P0  | 2   | S    | Restart from latest, chosen, and start | Passing     |
 | RUN-10 | P0  | 3   | I    | 8 queued cases                         | Passing     |
 | RUN-11 | P1  | 3   | I    | Wall-time limit                        | Passing     |

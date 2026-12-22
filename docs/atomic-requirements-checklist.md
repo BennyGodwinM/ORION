@@ -377,8 +377,8 @@ The specification and the reference cases give the limits. Where the specificati
 | RUN-07.1 | Time to a restartable directory after a graceful stop | less than 10 | s | Timer | \[x\] |
 | RUN-07.2 | Time to end all solver processes after an immediate stop | less than 3 | s | Timer | \[x\] |
 | RUN-07.3 | Orphan processes after an immediate stop | equal to 0 | processes | List processes | \[x\] |
-| RUN-08.1 | Delay for an end-time change to take effect | at most 1 | write interval | Change during a run | \[ \] |
-| RUN-08.2 | End-time changes missing from the history | equal to 0 | changes | Read the history | \[ \] |
+| RUN-08.1 | Delay for an end-time change to take effect | at most 1 | write interval | Change during a run | \[x\] |
+| RUN-08.2 | End-time changes missing from the history | equal to 0 | changes | Read the history | \[x\] |
 | RUN-09.1 | Restart options that start from the wrong time | equal to 0 of 3 | options | Read the first log line | \[ \] |
 | RUN-10.1 | Queued cases that run out of order | equal to 0 of 8 | cases | Read the run order | \[ \] |
 | RUN-10.2 | Cancelled cases that start | equal to 0 | cases | Cancel and watch | \[ \] |
