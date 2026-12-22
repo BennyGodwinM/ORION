@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-22T16:09:52Z",
+ "generated": "2026-12-22T20:11:54Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "4c10396",
+ "develop_sha": "1b356fa",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,13 +972,13 @@
  "trace": {
   "rows": 390,
   "status": {
-   "In progress": 42,
-   "Not started": 33,
-   "Passing": 311,
+   "In progress": 41,
+   "Not started": 32,
+   "Passing": 313,
    "In progress (MSH-17.1 literal limit unreachable, see 7.4)": 1,
    "In progress (RUN-15.1 met on a CPU-only machine; no GPU or AmgX build to run a case, see 7.4)": 1,
    "In progress (CGNS and VTK files read with the same cell count; results to CGNS only on the command line, see 7.4)": 1,
-   "In progress (SU2 mesh, configuration, runner and comparison built; the real SU2 run is not done, see 7.4)": 1
+   "In progress (built and run against real SU2 v8.1.0; drag 10 percent apart on the refined mesh, see 7.4)": 1
   },
   "families": {
    "ADV": {
@@ -9295,30 +9295,45 @@
    "title": "Validate ADV-19 line, ADV-10 ramp inlet, ADV-18 hover rotor, ADV-25 prescribed motion",
    "url": "https://github.com/BennyGodwinM/ORION/pull/630",
    "created": "2026-12-22T14:52:53Z",
-   "merged": null,
-   "closed": null,
+   "merged": "2026-12-22T17:31:06Z",
+   "closed": "2026-12-22T17:31:06Z",
    "draft": false,
    "base": "develop",
    "head": "claude/project-thread-oelk12",
    "author": "BennyGodwinM",
-   "state": "open",
+   "state": "merged",
    "kind": "mvp",
-   "landed": null
+   "landed": "develop"
   },
   {
    "number": 631,
    "title": "INT-11: record real SU2 comparison, SU2 version from banner",
    "url": "https://github.com/BennyGodwinM/ORION/pull/631",
    "created": "2026-12-22T15:26:19Z",
-   "merged": null,
-   "closed": null,
+   "merged": "2026-12-22T16:44:49Z",
+   "closed": "2026-12-22T16:44:50Z",
    "draft": false,
    "base": "develop",
    "head": "claude/project-thread-42bd52",
    "author": "BennyGodwinM",
-   "state": "open",
+   "state": "merged",
    "kind": "mvp",
-   "landed": null
+   "landed": "develop"
+  },
+  {
+   "number": 632,
+   "title": "docs: refresh README status (develop 4c10396)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/632",
+   "created": "2026-12-22T16:10:06Z",
+   "merged": "2026-12-22T16:10:16Z",
+   "closed": "2026-12-22T16:10:16Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/readme-status-1222d",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -11568,7 +11583,7 @@
   "2026-12-18": 34,
   "2026-12-19": 86,
   "2026-12-21": 85,
-  "2026-12-22": 358
+  "2026-12-22": 368
  },
  "annotations": [
   {
@@ -11616,17 +11631,12 @@
   {
    "title": "Refresh Gantt, README and contracts",
    "state": "working",
-   "updated": "2026-12-22T16:09:24Z"
+   "updated": "2026-12-22T20:11:26Z"
   },
   {
-   "title": "Advance run control (part 7)",
+   "title": "Validate advanced flow cases (part 5)",
    "state": "working",
-   "updated": "2026-12-22T16:04:17Z"
-  },
-  {
-   "title": "Validate advanced flow cases (part 4)",
-   "state": "working",
-   "updated": "2026-12-22T16:04:01Z"
+   "updated": "2026-12-22T20:09:08Z"
   }
  ]
 }
