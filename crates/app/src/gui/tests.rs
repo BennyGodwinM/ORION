@@ -414,7 +414,14 @@ fn export_report_shortcut_pressed(input: &egui::InputState) -> bool {
 
 /// A fresh launch with nothing persisted.
 fn test_app() -> OrionApp {
-    relaunch(PersistedState::default())
+    // The optional tools at the bottom of Case Setup (Study, droplets, pipe flow, templates) start
+    // closed for a user; the many tests of those tools start with the group opened, as a user
+    // would have left it (`test_case_setup_optional_tools_start_closed` covers the closed start).
+    let mut persisted = PersistedState::default();
+    persisted
+        .group_states
+        .insert("case_setup/addon_tools".to_string(), true);
+    relaunch(persisted)
 }
 
 /// A launch from what the previous run persisted — exactly what `OrionApp::new` does.
@@ -11210,6 +11217,74 @@ fn clipped_texts(output: &egui::FullOutput) -> Vec<(Clip, String)> {
     out
 }
 
+/// ADV-34: the Chemistry section of a reacting case at the 1024 x 768 minimum window, with an
+/// imported mechanism and a long error under the buttons: every part is on screen and no text
+/// is cut short or elided.
+#[test]
+fn test_adv_34_chemistry_section_is_shown_and_not_clipped_at_the_minimum_window() {
+    let dir = unique_dir("adv34-chemistry-ui");
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, "Chemistry UI");
+    let ctx = egui::Context::default();
+    ctx.style_mut(|s| s.debug.show_interactive_widgets = true);
+    app.active_tab = 2;
+    WINDOW_SIZE.with(|s| s.set(MIN_CLIENT));
+    app.case_setup.start(
+        SolverFamily::TransientReactingLaminar,
+        &[MeshPatch {
+            name: "domain".to_string(),
+            patch_type: Some("patch".to_string()),
+        }],
+    );
+    app.case_setup.step_index = 1;
+    // Built-in chemistry first.
+    frame(&ctx, &mut app, vec![]);
+    let output = frame(&ctx, &mut app, vec![]);
+    let words = text_list(&output);
+    for want in [
+        "Chemistry",
+        crate::screens::case_setup_wizard::CHEMISTRY_BUILTIN_TEXT,
+        crate::screens::case_setup_wizard::CHEMISTRY_IMPORT_LABEL,
+        crate::screens::case_setup_wizard::CHEMISTRY_CHEMKIN_LABEL,
+        crate::screens::case_setup_wizard::CHEMISTRY_REFERENCE_LABEL,
+        crate::screens::case_setup_wizard::CHEMISTRY_BUILTIN_LABEL,
+    ] {
+        assert!(
+            words.iter().any(|w| w == want),
+            "{want:?} not shown: {words:?}"
+        );
+    }
+    // An imported mechanism and a long error.
+    app.case_setup.set_chemistry(
+        Some(case_writer::chemistry_import::reference_flame()),
+        "test",
+    );
+    app.case_setup.chemistry_note = Some(Err(
+        "Could not import reactions-with-a-long-name.foam and thermo-with-a-long-name.foam: the \
+         species `XX` has no entry in the thermo file. Add its JANAF coefficients to the thermo \
+         file, or remove it from the reactions file, and import again."
+            .to_string(),
+    ));
+    frame(&ctx, &mut app, vec![]);
+    let output = frame(&ctx, &mut app, vec![]);
+    let words = text_list(&output);
+    for want in [
+        "Fuel species",
+        "Imported chemistry: 5 species, 1 reaction, fuel CH4",
+    ] {
+        assert!(
+            words.iter().any(|w| w == want),
+            "{want:?} not shown: {words:?}"
+        );
+    }
+    let clipped: Vec<_> = clipped_texts(&output)
+        .into_iter()
+        .filter(|(kind, _)| *kind != Clip::Vertical)
+        .collect();
+    assert!(clipped.is_empty(), "cut-off text: {clipped:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Issue #53 — Given every workflow screen with data on it, at the 1024 x 768 minimum window,
 /// Then no value or label is cut short at its field's or panel's edge, And (issue #53) no
 /// requirement ID is shown to the user.
@@ -13635,42 +13710,38 @@ fn drawn_dark(ctx: &egui::Context) -> bool {
     ctx.style().visuals.dark_mode
 }
 
-/// TOR-01-6l9iSS9 — Given Settings > General is open and the theme is "Dark", When the
-/// user chooses "Light" and activates "Save", Then within 1 second the application draws in the
-/// light theme, with no restart, And after the user closes and relaunches the application,
-/// Settings > General shows "Light" and the application draws in the light theme.
+/// UIX-23 (dark mode enforced): Settings > General no longer offers a theme choice, it says the
+/// theme is Dark; a state file left by an older version with "Light" or "Follow system" loads and
+/// still draws dark after a relaunch, and saving never brings a light theme back.
 #[test]
-fn test_tor_01_6l9iss9_the_theme_applies_without_a_restart_and_survives_a_restart() {
+fn test_tor_01_6l9iss9_the_theme_is_fixed_to_dark_and_an_old_choice_is_ignored() {
     let (dir, file) = temp_state_file("issue73-theme");
     let mut app = launch_with(&file);
-    app.general.saved.theme = ThemeChoice::Dark;
+    app.general.saved.theme = ThemeChoice::Light;
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, vec![]);
-    assert!(drawn_dark(&ctx));
+    assert!(drawn_dark(&ctx), "an old Light choice still draws dark");
+    assert_eq!(app.mode, Mode::Dark);
     let output = open_general_settings(&ctx, &mut app);
-    let output = click(&ctx, &mut app, &output, "Light");
-    let started = std::time::Instant::now();
+    assert!(
+        painted(&output, crate::screens::general_settings::THEME_FIXED_TEXT),
+        "the dialog says the theme is fixed: {:?}",
+        text_list(&output)
+    );
+    assert!(!painted(&output, "Light"), "no light choice is offered");
+    assert!(
+        !painted(&output, "Follow system"),
+        "no follow-system choice is offered"
+    );
     click(&ctx, &mut app, &output, "Save");
-    assert!(!drawn_dark(&ctx), "the light theme is drawn");
-    assert_eq!(app.mode, Mode::Light);
-    // 1 s is the requirement, measured in an optimized build; an unoptimized build on a loaded
-    // CI machine is several times slower (the Windows runner took over 1 s here), so there the
-    // check only catches a hang.
-    let limit = if cfg!(debug_assertions) { 10 } else { 1 };
-    assert!(started.elapsed() < Duration::from_secs(limit));
+    assert!(drawn_dark(&ctx), "saving draws dark");
     force_stop_launch(app);
 
     let mut app = launch_with(&file);
-    assert_eq!(app.general.saved.theme, ThemeChoice::Light);
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, vec![]);
-    assert!(
-        !drawn_dark(&ctx),
-        "the light theme is drawn after a relaunch"
-    );
-    let output = open_general_settings(&ctx, &mut app);
-    assert_eq!(app.general.saved.theme, ThemeChoice::Light);
-    assert!(painted(&output, "Light"));
+    assert!(drawn_dark(&ctx), "dark again after a relaunch");
+    assert_eq!(app.mode, Mode::Dark);
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -13857,19 +13928,18 @@ fn windows_switches_to(ctx: &egui::Context, app: &mut OrionApp, theme: eframe::T
     ctx.set_visuals(theme.egui_visuals());
 }
 
-/// TOR-01-gyEHbsC — Given the theme is "Follow system" and Windows is in dark mode, When Windows
-/// is switched to light mode, Then the application draws in the light theme in the very next
-/// frame (it is woken by Windows' own change event, within a second), And when Windows is
-/// switched back it draws dark again — and an idle window sleeps: nothing polls. A theme chosen
-/// in Settings does not move, but still gets its own colours back after eframe's reset.
+/// TOR-01-gyEHbsC (dark mode enforced) — Windows' dark/light setting no longer changes the
+/// colours: when Windows goes light the app still draws its dark colours in the very next frame
+/// (eframe resets the visuals to plain egui's on every report, and the app puts its own back),
+/// and an idle window sleeps: nothing polls.
 #[test]
-fn test_tor_01_gyehbsc_follow_system_tracks_windows_changes_without_polling() {
+fn test_tor_01_gyehbsc_windows_theme_changes_never_make_the_app_light() {
     let mut app = test_app();
-    assert_eq!(app.general.saved.theme, ThemeChoice::FollowSystem);
+    assert_eq!(app.general.saved.theme, ThemeChoice::Dark);
     let ctx = egui::Context::default();
     let output = frame(&ctx, &mut app, vec![]);
     assert!(drawn_dark(&ctx) && visuals_are(&ctx, Mode::Dark));
-    // Idle: no frame is asked for, so the window sleeps until Windows (or the user) wakes it.
+    // Idle: no frame is asked for, so the window sleeps until the user wakes it.
     // (The first frames after startup still lay themselves out.)
     let mut idle = frame(&ctx, &mut app, vec![]);
     for _ in 0..4 {
@@ -13882,41 +13952,30 @@ fn test_tor_01_gyehbsc_follow_system_tracks_windows_changes_without_polling() {
         repaint_delay(&output)
     );
 
-    windows_switches_to(&ctx, &mut app, eframe::Theme::Light);
-    assert!(
-        !visuals_are(&ctx, Mode::Light),
-        "eframe's reset left plain egui colours"
-    );
-    frame(&ctx, &mut app, vec![]);
-    assert!(
-        !drawn_dark(&ctx) && visuals_are(&ctx, Mode::Light),
-        "Windows went light: the app's light colours"
-    );
-    windows_switches_to(&ctx, &mut app, eframe::Theme::Dark);
-    frame(&ctx, &mut app, vec![]);
-    assert!(
-        drawn_dark(&ctx) && visuals_are(&ctx, Mode::Dark),
-        "Windows went dark again: the app's dark colours"
-    );
-
-    // A repeated report of the same theme still resets the visuals: ours come back.
-    windows_switches_to(&ctx, &mut app, eframe::Theme::Dark);
-    frame(&ctx, &mut app, vec![]);
-    assert!(visuals_are(&ctx, Mode::Dark));
-
-    // A theme chosen in Settings does not follow Windows, and survives eframe's reset.
-    app.general.saved.theme = ThemeChoice::Light;
-    windows_switches_to(&ctx, &mut app, eframe::Theme::Dark);
-    frame(&ctx, &mut app, vec![]);
-    assert!(
-        !drawn_dark(&ctx) && visuals_are(&ctx, Mode::Light),
-        "Light stays Light"
-    );
+    for theme in [
+        eframe::Theme::Light,
+        eframe::Theme::Dark,
+        eframe::Theme::Light,
+    ] {
+        windows_switches_to(&ctx, &mut app, theme);
+        frame(&ctx, &mut app, vec![]);
+        assert!(
+            drawn_dark(&ctx) && visuals_are(&ctx, Mode::Dark),
+            "Windows went {theme:?}: the app's dark colours"
+        );
+    }
+    // An old Light or Follow-system choice in the state file does not move it either.
+    for old in [ThemeChoice::Light, ThemeChoice::FollowSystem] {
+        app.general.saved.theme = old;
+        windows_switches_to(&ctx, &mut app, eframe::Theme::Light);
+        frame(&ctx, &mut app, vec![]);
+        assert!(drawn_dark(&ctx) && visuals_are(&ctx, Mode::Dark), "{old:?}");
+    }
     // With nothing reported (no event yet), what was seen before stands.
     app.note_system_theme(None);
     frame(&ctx, &mut app, vec![]);
-    assert!(visuals_are(&ctx, Mode::Light));
-    // eframe follows the Windows setting and reports it: the app applies its colours over it.
+    assert!(visuals_are(&ctx, Mode::Dark));
+    // eframe still reports the Windows setting: the app applies its colours over it.
     assert!(native_options().follow_system_theme);
 }
 
@@ -18947,37 +19006,25 @@ fn test_uix_02_workflow_bar_shows_each_step_state_in_words() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// UIX-28: the palette lists 50 commands, and the newer ones do their work: the theme commands
-/// change Settings > General and the settings file's values (and so the colours on the next
-/// frame), the toggles flip, the tab commands move along the workflow bar, and each command that
+/// UIX-28: the palette lists 50 commands, and the newer ones do their work: there is no command
+/// to leave the dark theme, the toggles flip, the tab commands move along the workflow bar, and each command that
 /// needs something says what is missing instead of doing nothing.
 #[test]
 fn test_uix_28_fifty_commands_and_the_new_ones_act() {
     use crate::command_palette::CommandId as C;
-    use crate::screens::general_settings::ThemeChoice;
     assert!(crate::command_palette::COMMANDS.len() >= 50);
     let (dir, file) = temp_state_file("uix28-fifty");
     let mut app = launch_with(&file);
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, vec![]);
 
-    // Themes.
-    app.general.saved.theme = ThemeChoice::Dark;
-    assert_eq!(
-        app.palette_unavailable(C::UseDarkTheme),
-        Some("ORION already uses the dark theme.")
+    // The theme is fixed to dark: no command changes it.
+    assert!(
+        crate::command_palette::COMMANDS
+            .iter()
+            .all(|c| !c.name.contains("Light") && !c.name.contains("System Theme")),
+        "no palette command leaves the dark theme"
     );
-    assert_eq!(app.palette_unavailable(C::UseLightTheme), None);
-    app.run_palette_command(C::UseLightTheme, &ctx);
-    assert_eq!(app.general.saved.theme, ThemeChoice::Light);
-    assert_eq!(app.settings.get("Theme"), ThemeChoice::Light.label());
-    frame(&ctx, &mut app, vec![]);
-    assert_eq!(app.mode, crate::theme::Mode::Light);
-    app.run_palette_command(C::UseDarkTheme, &ctx);
-    frame(&ctx, &mut app, vec![]);
-    assert_eq!(app.mode, crate::theme::Mode::Dark);
-    app.run_palette_command(C::FollowSystemTheme, &ctx);
-    assert_eq!(app.general.saved.theme, ThemeChoice::FollowSystem);
 
     // Toggles.
     let sound = app.general.saved.notification_sound;
@@ -21789,6 +21836,72 @@ mod run_pipeline_tests;
 mod session_end_audit;
 mod theme_switch_audit;
 
+/// INT-05: a solver template a plugin adds is in the New Project dialog's "Start from" list, and
+/// a project started from it has the template's case folder, with the note that names the steps.
+#[test]
+fn test_int_05_a_plugin_template_shows_in_the_new_project_dialog_and_writes_its_case() {
+    let plugins = unique_dir("plugin-templates");
+    let sample =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/examples/sample-plugin");
+    for entry in walk(&sample) {
+        let to = plugins
+            .join("sample")
+            .join(entry.strip_prefix(&sample).unwrap());
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(&entry, &to).unwrap();
+    }
+    let dir = unique_dir("plugin-new-project");
+    let mut app = test_app();
+    app.geometry.project_dir = dir.clone();
+    app.active_tab = 0;
+    let ctx = egui::Context::default();
+    app.geometry.new_project_name = "Cavity Plugin".to_string();
+    let output = frames_until_visible(&ctx, &mut app, &["New Project"]);
+    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD);
+    // The dialog read the plugins when it opened; this test points it at the sample.
+    app.geometry.plugins_found = Some(crate::plugins::load_all(&plugins));
+    let output = frames_until_visible(&ctx, &mut app, &["Create", "Empty project"]);
+    click(&ctx, &mut app, &output, "Empty project");
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &["Lid-driven cavity (icoFoam) (plugin Sample plugin)"],
+    );
+    click(
+        &ctx,
+        &mut app,
+        &output,
+        "Lid-driven cavity (icoFoam) (plugin Sample plugin)",
+    );
+    let output = frames_until_visible(&ctx, &mut app, &["Create"]);
+    assert!(app.geometry.new_project_plugin_template.is_some());
+    click(&ctx, &mut app, &output, "Create");
+    frames_until_visible(&ctx, &mut app, &[crate::screens::template_picker::HEADING]);
+    let case = crate::project::case_dir(&dir, "Cavity Plugin");
+    for f in ["system/controlDict", "system/blockMeshDict", "0/U", "0/p"] {
+        assert!(case.join(f).is_file(), "the plugin template wrote no {f}");
+    }
+    let note = app.template_note.as_ref().expect("a note");
+    assert!(note.problem.is_none(), "{:?}", note.problem);
+    assert_eq!(note.label, "Lid-driven cavity (icoFoam)");
+    assert!(note.steps.iter().any(|s| s == "icoFoam"));
+    assert!(app.geometry.pending_plugin_template.is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&plugins);
+}
+
+fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        if entry.path().is_dir() {
+            out.extend(walk(&entry.path()));
+        } else {
+            out.push(entry.path());
+        }
+    }
+    out
+}
+
 /// PRJ-02: a project started from a template in the New Project dialog has the template written
 /// into its own case folder, with the note that names the commands; an empty project has none.
 #[test]
@@ -21813,7 +21926,7 @@ fn test_prj_02_new_project_from_a_template_writes_the_case_folder() {
     }
     let note = app.template_note.as_ref().expect("a note");
     assert!(note.problem.is_none(), "{:?}", note.problem);
-    assert!(note.steps.contains(&"simpleFoam"));
+    assert!(note.steps.iter().any(|s| s == "simpleFoam"));
     assert!(
         app.geometry.pending_template.is_none(),
         "the template is written once"
@@ -21853,3 +21966,9 @@ fn test_prj_02_new_project_from_a_template_writes_the_case_folder() {
 }
 // BAS-08: the UI frame time stays under 50 ms during import, meshing and solving.
 mod frame_time_audit;
+
+// UIX-15: keyboard-only workflow and the 100-screen focus audit.
+mod keyboard_audit;
+
+// UIX-10: terminology audit across menus, icons, tree and controls.
+mod terminology_audit;

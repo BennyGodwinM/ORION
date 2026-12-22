@@ -19,7 +19,7 @@ fn kind_of(label: &str) -> String {
 
 /// An app whose Model Tree holds every kind of item: patches, a refinement box, a mesh, a
 /// written case, a run, a study and its cases, queued cases and probes.
-fn full_tree_app() -> (PathBuf, OrionApp) {
+pub(super) fn full_tree_app() -> (PathBuf, OrionApp) {
     let (dir, case_dir, mut app, _ctx) = s05_app("uix34-audit");
     write_reference_case(&case_dir);
     app.run_monitoring.case_dir = case_dir.clone();

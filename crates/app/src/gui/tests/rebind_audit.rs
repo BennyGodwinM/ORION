@@ -5,7 +5,7 @@
 use super::*;
 use crate::keymap::{entries, Bound, Keymap, Shortcut};
 
-/// The 20 commands rebound: workflow tabs, view, theme and toggles that run without a dialog.
+/// The 20 commands rebound: workflow tabs, view, files and toggles that run without a dialog.
 const REBOUND: [&str; 20] = [
     "Go to Geometry",
     "Go to Mesh",
@@ -19,9 +19,9 @@ const REBOUND: [&str; 20] = [
     "Zoom to Selection",
     "Reset View",
     "Clear Selection",
-    "Use Dark Theme",
-    "Use Light Theme",
-    "Follow System Theme",
+    "Copy Coordinates",
+    "Reload Theme File",
+    "Cancel Mesh Run",
     "Toggle Notification Sound",
     "Toggle Advanced Options",
     "Next Workflow Tab",

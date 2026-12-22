@@ -645,6 +645,54 @@ pub enum Command {
         #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
         density: f64,
     },
+    /// INT-09: writes CASE's OpenFOAM mesh as a Gmsh 2.2 ASCII `.msh` file, one physical surface per
+    /// patch (the patch names survive a read back with `gmshToFoam`) and one physical volume. Every
+    /// cell must be a tetrahedron, hexahedron, prism or pyramid. Prints the cell and patch counts
+    /// written to stdout. Exit 0 on success, 1 when the mesh is missing or has a cell Gmsh has no
+    /// element for (stderr names the fix), 2 for an unknown format or an existing output file.
+    ExportMesh {
+        /// The meshed case folder.
+        case: std::path::PathBuf,
+        /// The format: gmsh.
+        #[arg(long, default_value = "gmsh")]
+        format: String,
+        /// The file to write; an existing file is never overwritten.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+    },
+    /// INT-04: record the actions made in a project's GUI sessions as a script file. Every change
+    /// the GUI makes is in the project's change history with a snapshot of the case after it;
+    /// this writes them, in order, as one plain-text JSON file (the imported geometry goes in a
+    /// folder named like the file with `.objects` added). The file is replayed with
+    /// `replay-actions`. Exit 0 on success, 1 when the project has no recorded changes or one
+    /// was made before snapshots were kept, 2 for an existing output file.
+    RecordActions {
+        /// The folder that holds the project.
+        project_dir: std::path::PathBuf,
+        /// The project's name.
+        name: String,
+        /// The script file to write; an existing file is never overwritten.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+    },
+    /// INT-04: replay an action script into a new project NAME in PROJECT_DIR: every recorded
+    /// action is applied in order, each result is checked against the recorded one, and the same
+    /// change history is recorded. With `--write-case CASE`, Case Setup's files are then written
+    /// into the case folder CASE (which needs the system/controlDict meshing writes), exactly as
+    /// the Solve button writes them. Exit 0 on success, 1 when an action does not give the
+    /// recorded case or a file cannot be written, 2 for an unreadable script or a project name
+    /// that is already used.
+    ReplayActions {
+        /// The script file written by `record-actions`.
+        script: std::path::PathBuf,
+        /// The folder to make the new project in.
+        project_dir: std::path::PathBuf,
+        /// The new project's name.
+        name: String,
+        /// Also write Case Setup's files into this case folder.
+        #[arg(long, value_name = "CASE")]
+        write_case: Option<std::path::PathBuf>,
+    },
     /// RUN-06: a preview of how CASE's mesh splits across CORES processors with a METHOD
     /// (scotch, simple or hierarchical): decomposes a scratch copy of the mesh (the case is not
     /// touched) and prints, on stdout, the cells on each processor, the load imbalance (the
@@ -700,6 +748,70 @@ pub enum Command {
         #[arg(long, value_name = "DISTRIBUTION:VERSION")]
         openfoam: Option<String>,
     },
+    /// ADV-12: write the reference transonic airfoil (inviscid NACA 0012, Mach 0.8, 1.25
+    /// degrees, an O-grid of 24 576 cells, or 73 728 for the pressure-based choice) into CASE for the chosen solver. Run `blockMesh`, the
+    /// solver and `postProcess -func writeCellCentres -latestTime` there, then the same command
+    /// with `--report` prints the shock positions and the lift and drag against the reference.
+    /// Exit 0 on success, 1 when the run is missing (stderr names the fix), 2 for an unknown
+    /// solver name.
+    TransonicAirfoil {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// density-based: rhoCentralFoam, central fluxes made for shocks; explicit, so the
+        /// smallest cell sets the time step. pressure-based: rhoPimpleFoam with transonic yes;
+        /// implicit, larger time steps, for mostly subsonic flow with local shocks.
+        #[arg(long, default_value = "density-based")]
+        solver: String,
+        /// Read the solved case and print the shock positions instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Freestream Mach number (default 0.8).
+        #[arg(long)]
+        mach: Option<f64>,
+        /// Angle of attack, degrees (default 1.25).
+        #[arg(long)]
+        alpha: Option<f64>,
+        /// Run length in chord transit times (default 40).
+        #[arg(long)]
+        transits: Option<f64>,
+        /// Cells along each of the four airfoil sectors (default 96, or 192 pressure-based).
+        #[arg(long)]
+        sector_cells: Option<u32>,
+        /// Cells from the airfoil to the outer boundary (default 64, or 96 pressure-based).
+        #[arg(long)]
+        radial_cells: Option<u32>,
+        /// Outer boundary radius, chords (default 20).
+        #[arg(long)]
+        outer_radius: Option<f64>,
+    },
+    /// ADV-04: write a laminar hypersonic flat plate (Mach 6 at 20 km, isothermal wall, a
+    /// 0.1 m plate, rhoCentralFoam) into CASE. Run `blockMesh`, `rhoCentralFoam` and
+    /// `postProcess -func writeCellCentres -latestTime` there, then the same command with
+    /// `--report` prints the wall heat flux and Stanton number along the plate against Eckert's
+    /// reference-temperature method. Exit 0 on success, 1 when an input is invalid or the run is
+    /// missing (stderr names the fix).
+    HypersonicPlate {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the heat flux instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Freestream Mach number (default 6).
+        #[arg(long)]
+        mach: Option<f64>,
+        /// Wall temperature, K (default 300).
+        #[arg(long, value_name = "K")]
+        wall_temperature: Option<f64>,
+        /// Run length in plate transits at the freestream speed (default 10).
+        #[arg(long)]
+        transits: Option<f64>,
+        /// Cells along the plate (default 150).
+        #[arg(long)]
+        plate_cells: Option<u32>,
+        /// Cells across the height (default 100).
+        #[arg(long)]
+        height_cells: Option<u32>,
+    },
     /// NUM-08 / NUM-10: a comparison study of a written, meshed CASE over one setting: `--vary
     /// schemes` (first-order upwind, second-order linearUpwind and limited limitedLinear: the
     /// Case Setup presets) or `--vary turbulence` (kEpsilon, kOmegaSST, SpalartAllmaras). SETUP
@@ -729,6 +841,48 @@ pub enum Command {
         /// OpenFOAM).
         #[arg(long, value_name = "DISTRIBUTION:VERSION")]
         openfoam: Option<String>,
+    },
+    /// ADV-06: write a Mach 3 wedge (a 15 degree ramp, inviscid rhoCentralFoam) into CASE. Run
+    /// `blockMesh`, `rhoCentralFoam` and `postProcess -func writeCellCentres -latestTime` there,
+    /// then the same command with `--report` detects the oblique shock in the pressure field
+    /// and prints its angle and strength against oblique shock theory. Exit 0 on success, 1
+    /// when an input is invalid or the run is missing (stderr names the fix).
+    WedgeShock {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the shock instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Freestream Mach number (default 3).
+        #[arg(long)]
+        mach: Option<f64>,
+        /// Ramp angle, degrees (default 15).
+        #[arg(long)]
+        theta: Option<f64>,
+        /// Cell size, m (default 0.0005).
+        #[arg(long)]
+        cell: Option<f64>,
+    },
+    /// ADV-11: write a converging-diverging nozzle (planar half-nozzle, inviscid rhoCentralFoam,
+    /// total-pressure inlet, supersonic exit) into CASE from the nozzle pressure ratio and the
+    /// ambient conditions. Run `blockMesh` and `rhoCentralFoam` there, then the same command with
+    /// `--report` prints the exit-plane thrust and mass flow against the isentropic calculation.
+    /// Exit 0 on success, 1 when an input is invalid or the run is missing (stderr names the fix).
+    NozzleCase {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the thrust instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Total pressure over ambient pressure (default: the design ratio of the area ratio).
+        #[arg(long)]
+        pressure_ratio: Option<f64>,
+        /// Ambient pressure, Pa (default 101325).
+        #[arg(long, value_name = "PA")]
+        ambient_pressure: Option<f64>,
+        /// Exit over throat area ratio (default 2).
+        #[arg(long)]
+        area_ratio: Option<f64>,
     },
     /// ADV-09: write a 1D acoustic pulse case (`rhoCentralFoam`, still air, a 100 Pa pulse
     /// running toward the outlet) into CASE with the outlet condition under test. Run `blockMesh`
@@ -1035,12 +1189,43 @@ pub enum Command {
         /// The case folder to write into.
         #[arg(required_unless_present = "list")]
         case: Option<std::path::PathBuf>,
-        /// `external-aero`, `internal-flow` or `icing-prep`.
+        /// `external-aero`, `internal-flow` or `icing-prep`, or `plugin:<plugin>/<template>`
+        /// for a solver template a plugin adds (see `orion plugins`).
         #[arg(long, value_name = "NAME", required_unless_present = "list")]
         template: Option<String>,
-        /// Print the templates and exit.
+        /// Print the templates, those of installed plugins too, and exit.
         #[arg(long)]
         list: bool,
+        /// The plugins folder, instead of `%APPDATA%\ORION\plugins` (or `ORION_PLUGINS`).
+        #[arg(long, value_name = "DIR")]
+        plugins: Option<std::path::PathBuf>,
+    },
+    /// INT-05: list the plugins installed in the plugins folder and what each adds (solver
+    /// templates for `orion new-case`, mesh recipes for `orion apply-mesh-recipe`), then the
+    /// problems found: a plugin folder that cannot be read, a part that did not load, or a kind
+    /// this version does not read. A plugin is a folder of plain files with a `plugin.toml`; it
+    /// holds no code. stdout gets one line per plugin part. Exit 0 always (a problem is a line on
+    /// stderr, not a failure).
+    Plugins {
+        /// The plugins folder, instead of `%APPDATA%\ORION\plugins` (or `ORION_PLUGINS`).
+        #[arg(long, value_name = "DIR")]
+        plugins: Option<std::path::PathBuf>,
+    },
+    /// INT-05: apply a mesh recipe that a plugin adds to CASE: the recipe's files are copied into
+    /// the case's system folder (a blockMeshDict, for one). A file already there is never
+    /// replaced unless `--replace` is given. stdout gets `recipe` and each `step`. Exit 0 on
+    /// success, 1 when the case cannot take it (stderr names the fix), 2 for an unknown recipe.
+    ApplyMeshRecipe {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// The recipe, as `<plugin>/<recipe>` (see `orion plugins`).
+        recipe: String,
+        /// Replace files the case already has.
+        #[arg(long)]
+        replace: bool,
+        /// The plugins folder, instead of `%APPDATA%\ORION\plugins` (or `ORION_PLUGINS`).
+        #[arg(long, value_name = "DIR")]
+        plugins: Option<std::path::PathBuf>,
     },
     /// PRJ-10: add a note or tags to a project, one of its study cases or one of its runs, or show
     /// them. They are kept in `NAME.notes.json` beside the project file and found by `orion
@@ -1692,11 +1877,20 @@ pub fn flow_balance(
 }
 
 /// PRJ-02: `orion new-case` — see `Command::NewCase`.
-pub fn new_case(case: Option<&std::path::Path>, template: Option<&str>, list: bool) -> i32 {
+pub fn new_case(
+    case: Option<&std::path::Path>,
+    template: Option<&str>,
+    list: bool,
+    plugins: Option<&std::path::Path>,
+) -> i32 {
     use crate::case_templates::CaseTemplate;
     if list {
         for t in CaseTemplate::ALL {
             println!("{}\t{}", t.slug(), t.label());
+        }
+        let loaded = load_plugins(plugins);
+        for t in loaded.templates() {
+            println!("plugin:{}\t{}", t.name(), t.title);
         }
         return EXIT_SUCCESS;
     }
@@ -1706,6 +1900,9 @@ pub fn new_case(case: Option<&std::path::Path>, template: Option<&str>, list: bo
         );
         return EXIT_INVALID_INVOCATION;
     };
+    if let Some(plugin_name) = name.strip_prefix("plugin:") {
+        return new_plugin_case(case, plugin_name, plugins);
+    }
     let Some(template) = CaseTemplate::from_slug(name) else {
         eprintln!("Error: '{name}' is not a template. Run 'orion new-case --list' for the names.");
         return EXIT_INVALID_INVOCATION;
@@ -1728,6 +1925,98 @@ pub fn new_case(case: Option<&std::path::Path>, template: Option<&str>, list: bo
             for p in problems {
                 eprintln!("Error: {p}");
             }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+fn load_plugins(folder: Option<&std::path::Path>) -> crate::plugins::Loaded {
+    match folder {
+        Some(dir) => crate::plugins::load_all(dir),
+        None => crate::plugins::load_installed(),
+    }
+}
+
+/// INT-05: `orion new-case --template plugin:<plugin>/<template>`.
+fn new_plugin_case(case: &std::path::Path, name: &str, plugins: Option<&std::path::Path>) -> i32 {
+    let loaded = load_plugins(plugins);
+    let Some(template) = loaded.template(name) else {
+        eprintln!(
+            "Error: no installed plugin adds a solver template '{name}'. Run 'orion plugins' to \
+             see what is installed."
+        );
+        return EXIT_INVALID_INVOCATION;
+    };
+    match crate::plugins::write_template(case, &template) {
+        Ok(w) => {
+            println!("template plugin:{}", w.name);
+            println!("files {}", w.files);
+            for step in &w.steps {
+                println!("step {step}");
+            }
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// INT-05: `orion plugins` — see `Command::Plugins`.
+pub fn plugins(folder: Option<&std::path::Path>) -> i32 {
+    let loaded = load_plugins(folder);
+    if loaded.plugins.is_empty() && loaded.problems.is_empty() {
+        eprintln!(
+            "No plugins are installed. Put a plugin folder in the plugins folder; \
+             docs/examples/sample-plugin is a sample."
+        );
+    }
+    for plugin in &loaded.plugins {
+        println!("plugin\t{}\t{}\t{}", plugin.id, plugin.version, plugin.name);
+        for t in &plugin.solver_templates {
+            println!("solver-template\t{}\t{}", t.name(), t.title);
+        }
+        for r in &plugin.mesh_recipes {
+            println!("mesh-recipe\t{}\t{}", r.name(), r.title);
+        }
+        for problem in &plugin.problems {
+            eprintln!("Problem: {problem}");
+        }
+    }
+    for problem in &loaded.problems {
+        eprintln!("Problem: {problem}");
+    }
+    EXIT_SUCCESS
+}
+
+/// INT-05: `orion apply-mesh-recipe` — see `Command::ApplyMeshRecipe`.
+pub fn apply_mesh_recipe(
+    case: &std::path::Path,
+    recipe: &str,
+    replace: bool,
+    plugins: Option<&std::path::Path>,
+) -> i32 {
+    let loaded = load_plugins(plugins);
+    let Some(found) = loaded.recipe(recipe) else {
+        eprintln!(
+            "Error: no installed plugin adds a mesh recipe '{recipe}'. Run 'orion plugins' to \
+             see what is installed."
+        );
+        return EXIT_INVALID_INVOCATION;
+    };
+    match crate::plugins::apply_recipe(case, &found, replace) {
+        Ok(w) => {
+            println!("recipe {}", w.name);
+            for step in &w.steps {
+                println!("step {step}");
+            }
+            EXIT_SUCCESS
+        }
+        Err(why) => {
+            eprintln!("Error: {why}");
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -1895,6 +2184,101 @@ pub fn gas_properties(
         eprintln!("wrote constant/thermophysicalProperties");
     }
     EXIT_SUCCESS
+}
+
+/// Inputs of `orion transonic-airfoil` that replace the reference case's values.
+#[derive(Default)]
+pub struct TransonicOverrides {
+    pub mach: Option<f64>,
+    pub alpha: Option<f64>,
+    pub transits: Option<f64>,
+    pub sector_cells: Option<u32>,
+    pub radial_cells: Option<u32>,
+    pub outer_radius: Option<f64>,
+}
+
+/// ADV-12: `orion transonic-airfoil` — see `Command::TransonicAirfoil`.
+pub fn transonic_airfoil(
+    case: &std::path::Path,
+    solver: &str,
+    report: bool,
+    overrides: &TransonicOverrides,
+) -> i32 {
+    use meshing::transonic_airfoil::{
+        case_report, write_transonic_airfoil, TransonicAirfoilSpec, TransonicSolver, REFERENCE_CD,
+        REFERENCE_CL,
+    };
+    let solver = match solver {
+        "density-based" => TransonicSolver::DensityBased,
+        "pressure-based" => TransonicSolver::PressureBased,
+        other => {
+            eprintln!(
+                "Error: unknown solver '{other}'. Use --solver density-based or pressure-based."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let mut spec = TransonicAirfoilSpec::reference(solver);
+    if let Some(v) = overrides.mach {
+        spec.mach = v;
+    }
+    if let Some(v) = overrides.alpha {
+        spec.alpha_deg = v;
+    }
+    if let Some(v) = overrides.transits {
+        spec.transits = v;
+    }
+    if let Some(v) = overrides.sector_cells {
+        spec.mesh.cells_per_sector = v;
+    }
+    if let Some(v) = overrides.radial_cells {
+        spec.mesh.radial_cells = v;
+    }
+    if let Some(v) = overrides.outer_radius {
+        spec.mesh.outer_radius = v * spec.mesh.chord;
+    }
+    if report {
+        return match case_report(case, &spec) {
+            Ok((r, coeffs)) => {
+                let show = |x: Option<f64>| x.map_or("none".to_string(), |v| format!("{v:.4}"));
+                let forces = coeffs.map_or("no forceCoeffs output".to_string(), |(cl, cd)| {
+                    format!(
+                        "Cl {cl:.4} (reference {REFERENCE_CL}), Cd {cd:.5} (reference {REFERENCE_CD})"
+                    )
+                });
+                println!(
+                    "transonic-airfoil: {}, upper shock x/c {}, lower shock x/c {}, {forces}",
+                    solver.application(),
+                    show(r.upper_x_c),
+                    show(r.lower_x_c)
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_transonic_airfoil(case, &spec) {
+        Ok(s) => {
+            println!(
+                "transonic-airfoil: {}, U {:.2} m/s, {} cells, end time {:.4e} s",
+                solver.application(),
+                s.speed_m_s,
+                s.cells,
+                s.end_time_s
+            );
+            eprintln!("{}", solver.help());
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
 }
 
 /// ADV-09: `orion pulse-case` — see `Command::PulseCase`.
@@ -2081,6 +2465,201 @@ pub fn heated_plate(
     match write_heated_plate(case, spec) {
         Ok(()) => {
             println!("heated-plate: analytic surface {sa:.3} K, heated face {ba:.3} K");
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-04: `orion hypersonic-plate` — see `Command::HypersonicPlate`.
+pub fn hypersonic_plate(
+    case: &std::path::Path,
+    spec: &case_writer::hypersonic_plate::HypersonicPlateSpec,
+    report: bool,
+) -> i32 {
+    use case_writer::hypersonic_plate::{
+        eckert, heat_flux_stations, mean_error_percent, write_hypersonic_plate,
+    };
+    if report {
+        let time = match latest_time_folder(case) {
+            Some(t) => t,
+            None => {
+                eprintln!(
+                    "Error: the case has no solved time folder. Run blockMesh and rhoCentralFoam in it first."
+                );
+                return EXIT_OPERATIONAL_FAILURE;
+            }
+        };
+        return match heat_flux_stations(case, &time, spec) {
+            Ok(stations) => {
+                for k in [0.25, 0.5, 0.75, 1.0] {
+                    let x = k * spec.plate_length_m;
+                    if let Some(st) = stations
+                        .iter()
+                        .min_by(|a, b| (a.x_m - x).abs().total_cmp(&(b.x_m - x).abs()))
+                    {
+                        println!(
+                            "hypersonic-plate: x {:.4} m, heat flux {:.0} W/m2 (Eckert {:.0}, {:+.1} percent), Stanton {:.3e} (Eckert {:.3e})",
+                            st.x_m,
+                            st.q_w_m2,
+                            st.eckert_q_w_m2,
+                            st.error_percent(),
+                            st.stanton,
+                            st.eckert_stanton
+                        );
+                    }
+                }
+                let mean = mean_error_percent(&stations, spec, 0.3);
+                println!(
+                    "hypersonic-plate: mean absolute heat-flux error over the last 70 percent of the plate: {}",
+                    mean.map_or("none".to_string(), |m| format!("{m:.1} percent"))
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_hypersonic_plate(case, spec) {
+        Ok(()) => {
+            let e = eckert(spec, spec.plate_length_m);
+            println!(
+                "hypersonic-plate: U {:.1} m/s, end time {:.4e} s, Eckert heat flux at the plate end {:.0} W/m2 (reference temperature {:.0} K)",
+                spec.speed_m_s(),
+                spec.end_time_s(),
+                e.heat_flux_w_m2,
+                e.t_ref_k
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// The newest numeric time folder of a case, as its folder name.
+fn latest_time_folder(case: &std::path::Path) -> Option<String> {
+    std::fs::read_dir(case)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let n = e.file_name().to_string_lossy().to_string();
+            n.parse::<f64>().ok().map(|t| (t, n))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, n)| n)
+}
+
+/// ADV-06: `orion wedge-shock` — see `Command::WedgeShock`.
+pub fn wedge_shock(
+    case: &std::path::Path,
+    spec: &meshing::wedge_shock::WedgeSpec,
+    report: bool,
+) -> i32 {
+    use meshing::wedge_shock::{case_report, write_wedge};
+    if report {
+        let Some(time) = latest_time_folder(case) else {
+            eprintln!(
+                "Error: the case has no solved time folder. Run blockMesh and rhoCentralFoam in it first."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        };
+        return match (spec.theory(), case_report(case, &time, spec)) {
+            (Some((beta, ratio)), Ok(r)) => {
+                println!(
+                    "wedge-shock: shock angle {:.2} degrees (theory {beta:.2}, {:+.2} degrees), pressure ratio {:.3} (theory {ratio:.3}, {:+.1} percent)",
+                    r.angle_deg,
+                    r.angle_deg - beta,
+                    r.pressure_ratio,
+                    (r.pressure_ratio / ratio - 1.0) * 100.0
+                );
+                EXIT_SUCCESS
+            }
+            (_, Err(e)) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+            (None, _) => {
+                eprintln!("Error: the ramp angle has no attached shock. Lower it.");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_wedge(case, spec) {
+        Ok(()) => {
+            let (beta, ratio) = spec.theory().unwrap_or((f64::NAN, f64::NAN));
+            println!(
+                "wedge-shock: U {:.1} m/s, end time {:.4e} s, theory: shock angle {beta:.2} degrees, pressure ratio {ratio:.3}",
+                spec.speed_m_s(),
+                spec.end_time_s()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-11: `orion nozzle-case` — see `Command::NozzleCase`.
+pub fn nozzle_case(
+    case: &std::path::Path,
+    spec: &meshing::nozzle_thrust::NozzleSpec,
+    report: bool,
+) -> i32 {
+    use meshing::nozzle_thrust::{exit_result, write_nozzle};
+    let iso = spec.isentropic();
+    if report {
+        let Some(time) = latest_time_folder(case) else {
+            eprintln!(
+                "Error: the case has no solved time folder. Run blockMesh and rhoCentralFoam in it first."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        };
+        return match exit_result(case, &time, spec) {
+            Ok(r) => {
+                println!(
+                    "nozzle-case: thrust {:.2} N per metre (isentropic {:.2}, {:+.2} percent), mass flow {:.4} kg/s per metre (isentropic {:.4}, {:+.2} percent), exit pressure {:.0} Pa (isentropic {:.0})",
+                    r.thrust_n_m,
+                    iso.thrust_n_m,
+                    (r.thrust_n_m / iso.thrust_n_m - 1.0) * 100.0,
+                    r.mass_flow_kg_s_m,
+                    iso.mass_flow_kg_s_m,
+                    (r.mass_flow_kg_s_m / iso.mass_flow_kg_s_m - 1.0) * 100.0,
+                    r.exit_pressure_pa,
+                    iso.exit_pressure_pa
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_nozzle(case, spec) {
+        Ok(()) => {
+            println!(
+                "nozzle-case: exit Mach {:.3}, isentropic thrust {:.2} N per metre, mass flow {:.4} kg/s per metre, end time {:.4e} s",
+                iso.exit_mach,
+                iso.thrust_n_m,
+                iso.mass_flow_kg_s_m,
+                spec.end_time_s()
+            );
             EXIT_SUCCESS
         }
         Err(problems) => {
@@ -2389,6 +2968,115 @@ pub fn periodicity_check(case: &std::path::Path, tolerance: f64, density: f64) -
             EXIT_OPERATIONAL_FAILURE
         }
     }
+}
+
+/// INT-04: `orion record-actions` — see `Command::RecordActions`.
+pub fn record_actions(project_dir: &std::path::Path, name: &str, out: &std::path::Path) -> i32 {
+    if out.exists() {
+        eprintln!("Error: the output file already exists. Choose a new --out file.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let (script, objects) = match crate::action_script::record(project_dir, name) {
+        Ok(r) => r,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    if let Err(why) = crate::action_script::save(&script, &objects, out) {
+        eprintln!("Error: {why}.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    println!(
+        "recorded {} action(s) of project {name}",
+        script.actions.len()
+    );
+    EXIT_SUCCESS
+}
+
+/// INT-04: `orion replay-actions` — see `Command::ReplayActions`.
+pub fn replay_actions(
+    script: &std::path::Path,
+    project_dir: &std::path::Path,
+    name: &str,
+    write_case: Option<&std::path::Path>,
+) -> i32 {
+    let loaded = match crate::action_script::load(script) {
+        Ok(s) => s,
+        Err(why) => {
+            eprintln!("Error: {why}. Record the session again with 'orion record-actions'.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    if project_store::project_file::project_exists(project_dir, name) {
+        eprintln!(
+            "Error: a project named '{name}' already exists in that folder. Choose another name."
+        );
+        return EXIT_INVALID_INVOCATION;
+    }
+    let objects = crate::action_script::objects_folder(script);
+    let replayed = match crate::action_script::replay(&loaded, &objects, project_dir, name) {
+        Ok(r) => r,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    if let Some(case) = write_case {
+        if let Err(why) = crate::action_script::write_case_files(&replayed.state, case) {
+            eprintln!(
+                "Error: Case Setup's files could not be written ({why}). The project '{name}' \
+                 was made; fix the case folder and write the files from Case Setup."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    }
+    println!(
+        "replayed {} action(s) into project {name}",
+        replayed.actions
+    );
+    EXIT_SUCCESS
+}
+
+/// INT-09: `orion export-mesh` — see `Command::ExportMesh`.
+pub fn export_mesh(case: &std::path::Path, format: &str, out: &std::path::Path) -> i32 {
+    if !format.eq_ignore_ascii_case("gmsh") {
+        eprintln!(
+            "Error: '{format}' is not a format ORION writes itself. Use --format gmsh, or run \
+             foamMeshToFluent or foamToVTK in the case for Fluent or VTK."
+        );
+        return EXIT_INVALID_INVOCATION;
+    }
+    if out.exists() {
+        eprintln!("Error: the output file already exists. Choose a new --out file.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let text = match meshing::mesh_formats::gmsh_text(case) {
+        Ok(t) => t,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let summary = match meshing::mesh_formats::MeshSummary::of_case(case) {
+        Ok(s) => s,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    if let Err(e) = std::fs::write(out, text) {
+        eprintln!(
+            "Error: the file could not be written ({}). Choose a folder you can write to.",
+            e.kind()
+        );
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    println!("cells {}", summary.cells);
+    for (name, faces) in &summary.patches {
+        println!("patch {name} {faces}");
+    }
+    EXIT_SUCCESS
 }
 
 /// RUN-06: `orion decomposition-preview` — see `Command::DecompositionPreview`.
@@ -4429,6 +5117,24 @@ mod tests {
 
     /// NUM-16: the force direction parses (axis letters or three numbers) and an invalid one,
     /// or an unknown method, exits 2 before any file is read.
+    /// INT-09: `orion export-mesh` refuses an unknown format and an existing file (exit 2) and a
+    /// folder with no mesh (exit 1, naming the fix).
+    #[test]
+    fn test_int_09_export_mesh_arguments_and_exit_codes() {
+        let missing = std::path::Path::new("definitely-not-a-case-folder");
+        let out = std::env::temp_dir().join(format!("orion-int09-{}.msh", std::process::id()));
+        std::fs::remove_file(&out).ok();
+        assert_eq!(export_mesh(missing, "cgns", &out), EXIT_INVALID_INVOCATION);
+        assert_eq!(export_mesh(missing, "gmsh", &out), EXIT_OPERATIONAL_FAILURE);
+        std::fs::write(&out, "x").unwrap();
+        assert_eq!(export_mesh(missing, "gmsh", &out), EXIT_INVALID_INVOCATION);
+        std::fs::remove_file(&out).ok();
+        let cli = Cli::try_parse_from(["orion", "export-mesh", "case", "--out", "a.msh"]).unwrap();
+        assert!(
+            matches!(cli.command, Some(Command::ExportMesh { ref format, .. }) if format == "gmsh")
+        );
+    }
+
     /// NUM-18: `orion periodicity-check` refuses a bad density or tolerance (exit 2), a folder
     /// with no result exits 1 with the next action, and the arguments parse.
     #[test]
@@ -4628,6 +5334,94 @@ mod tests {
             forward_step_case(&args(&["--limiter", "superbee"])),
             EXIT_INVALID_INVOCATION
         );
+    }
+
+    /// ADV-12: `orion transonic-airfoil` writes either solver's case, reports a missing run as
+    /// 1 and an unknown solver as 2.
+    #[test]
+    fn test_adv_12_transonic_airfoil_command() {
+        let dir = std::env::temp_dir().join(format!("orion-transonic-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(
+            transonic_airfoil(
+                &dir,
+                "pressure-based",
+                false,
+                &TransonicOverrides::default()
+            ),
+            EXIT_SUCCESS
+        );
+        let control = std::fs::read_to_string(dir.join("system/controlDict")).unwrap();
+        assert!(control.contains("application     rhoPimpleFoam;"));
+        assert_eq!(
+            transonic_airfoil(&dir, "pressure-based", true, &TransonicOverrides::default()),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        assert_eq!(
+            transonic_airfoil(&dir, "implicit", false, &TransonicOverrides::default()),
+            EXIT_INVALID_INVOCATION
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-04: `orion hypersonic-plate` writes the case, reports a missing run as 1 and an
+    /// invalid Mach number as 1 with the fix on stderr.
+    #[test]
+    fn test_adv_04_hypersonic_plate_command() {
+        use case_writer::hypersonic_plate::HypersonicPlateSpec;
+        let dir = std::env::temp_dir().join(format!("orion-hyperplate-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = HypersonicPlateSpec::default();
+        assert_eq!(hypersonic_plate(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("system/blockMeshDict").exists());
+        assert_eq!(
+            hypersonic_plate(&dir, &spec, true),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        let bad = HypersonicPlateSpec { mach: 1.0, ..spec };
+        assert_eq!(
+            hypersonic_plate(&dir, &bad, false),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-06: `orion wedge-shock` writes the case, reports a missing run as 1 and an
+    /// unattached shock as 1.
+    #[test]
+    fn test_adv_06_wedge_shock_command() {
+        use meshing::wedge_shock::WedgeSpec;
+        let dir = std::env::temp_dir().join(format!("orion-wedge-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = WedgeSpec::default();
+        assert_eq!(wedge_shock(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("system/blockMeshDict").exists());
+        assert_eq!(wedge_shock(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let bad = WedgeSpec {
+            theta_deg: 45.0,
+            ..spec
+        };
+        assert_eq!(wedge_shock(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-11: `orion nozzle-case` writes the case, reports a missing run as 1 and a pressure
+    /// ratio that puts a shock in the nozzle as 1.
+    #[test]
+    fn test_adv_11_nozzle_case_command() {
+        use meshing::nozzle_thrust::NozzleSpec;
+        let dir = std::env::temp_dir().join(format!("orion-nozzle-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = NozzleSpec::default();
+        assert_eq!(nozzle_case(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("system/blockMeshDict").exists());
+        assert_eq!(nozzle_case(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let bad = NozzleSpec {
+            pressure_ratio: 1.5,
+            ..spec
+        };
+        assert_eq!(nozzle_case(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// ADV-09: `orion pulse-case` writes the case, reports a missing run as 1 and an unknown

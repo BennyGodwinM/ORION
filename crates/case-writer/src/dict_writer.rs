@@ -1211,6 +1211,15 @@ fn reacting_files_text(
     settings: &SolverSettings,
 ) -> Vec<(&'static str, String)> {
     use crate::reacting_chemistry::{REACTIONS_BODY, SPECIES, THERMO_BODY};
+    // ADV-34: the user's own mechanism replaces the built-in one-step chemistry.
+    let imported = state.imported_chemistry.as_ref();
+    let species: Vec<String> = match imported {
+        Some(c) => c.species.clone(),
+        None => SPECIES.iter().map(|s| s.to_string()).collect(),
+    };
+    let fuel_name = imported.map_or("CH4", |c| c.fuel.as_str()).to_string();
+    let oxidiser_name = crate::chemistry_import::OXIDISER;
+    let inert_name = crate::chemistry_import::INERT;
     let thermo = state
         .thermo_inputs()
         .ok()
@@ -1223,13 +1232,14 @@ fn reacting_files_text(
         .expect("validated by the caller");
     let properties = |object: &str| {
         format!(
-            "{}thermoType\n{{\n    type            hePsiThermo;\n    mixture         reactingMixture;\n    \
+            "{header}thermoType\n{{\n    type            hePsiThermo;\n    mixture         reactingMixture;\n    \
              transport       sutherland;\n    thermo          janaf;\n    energy          sensibleEnthalpy;\n    \
              equationOfState perfectGas;\n    specie          specie;\n}}\n\n\
-             inertSpecie         N2;\n\nchemistryReader     foamChemistryReader;\n\n\
+             inertSpecie         {inert};\n\nchemistryReader     foamChemistryReader;\n\n\
              foamChemistryFile   \"<constant>/reactions\";\n\n\
              foamChemistryThermoFile \"<constant>/thermo.compressibleGas\";\n",
-            foam_file_header("dictionary", object)
+            header = foam_file_header("dictionary", object),
+            inert = inert_name
         )
     };
     let chemistry = format!(
@@ -1257,15 +1267,17 @@ fn reacting_files_text(
         (
             "constant/reactions",
             format!(
-                "{}{REACTIONS_BODY}",
-                foam_file_header("dictionary", "reactions")
+                "{}{}",
+                foam_file_header("dictionary", "reactions"),
+                imported.map_or(REACTIONS_BODY, |c| c.reactions.as_str())
             ),
         ),
         (
             "constant/thermo.compressibleGas",
             format!(
-                "{}{THERMO_BODY}",
-                foam_file_header("dictionary", "thermo.compressibleGas")
+                "{}{}",
+                foam_file_header("dictionary", "thermo.compressibleGas"),
+                imported.map_or(THERMO_BODY, |c| c.thermo.as_str())
             ),
         ),
         ("constant/chemistryProperties", chemistry),
@@ -1289,17 +1301,22 @@ fn reacting_files_text(
             ),
         ),
     ];
-    // Mass fractions of the inflow: methane as asked, the rest air (oxygen and nitrogen).
+    // Mass fractions of the inflow: the fuel as asked, the rest air (oxygen and nitrogen).
     let o2 = crate::wizard_state::AIR_OXYGEN_MASS_FRACTION * (1.0 - mix.fuel_mass_fraction);
-    let inflow = |specie: &str| match specie {
-        "CH4" => mix.fuel_mass_fraction,
-        "O2" => o2,
-        "N2" => 1.0 - mix.fuel_mass_fraction - o2,
-        _ => 0.0,
+    let inflow = |specie: &str| {
+        if specie == fuel_name {
+            mix.fuel_mass_fraction
+        } else if specie == oxidiser_name {
+            o2
+        } else if specie == inert_name {
+            1.0 - mix.fuel_mass_fraction - o2
+        } else {
+            0.0
+        }
     };
     // The domain starts as hot nitrogen: the chemistry lights the mixture as it flows in.
-    let initial = |specie: &str| if specie == "N2" { 1.0 } else { 0.0 };
-    for specie in SPECIES {
+    let initial = |specie: &str| if specie == inert_name { 1.0 } else { 0.0 };
+    for specie in &species {
         let (value, start) = (inflow(specie), initial(specie));
         let boundary = patch_boundary_entries(state, |role| {
             match role {
@@ -1324,15 +1341,17 @@ fn reacting_files_text(
     files
 }
 
-/// The path of a species' mass-fraction file.
+/// The path of a species' mass-fraction file (`0/<specie>`). The names of an imported
+/// mechanism are not known at compile time, so each distinct name is kept once for the life of
+/// the program (a mechanism has tens of species at most).
 fn specie_file_name(specie: &str) -> &'static str {
-    match specie {
-        "O2" => "0/O2",
-        "H2O" => "0/H2O",
-        "CH4" => "0/CH4",
-        "CO2" => "0/CO2",
-        _ => "0/N2",
-    }
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static NAMES: OnceLock<Mutex<HashMap<String, &'static str>>> = OnceLock::new();
+    let mut names = NAMES.get_or_init(Default::default).lock().unwrap();
+    names
+        .entry(specie.to_string())
+        .or_insert_with(|| Box::leak(format!("0/{specie}").into_boxed_str()))
 }
 
 /// `fvSchemes` of `reactingFoam` as OpenFOAM's counterFlowFlame2D tutorial: the user's
@@ -2934,6 +2953,43 @@ mod tests {
         for file in ["0/nut", "0/k", "0/epsilon", "0/alpha.water"] {
             assert!(!dir.join(file).exists(), "{file}");
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// ADV-34: an imported mechanism replaces the built-in chemistry: its reactions and thermo
+    /// files are written as given, one mass-fraction file per species, the fuel carries the
+    /// fuel mass fraction and any other species starts at zero.
+    #[test]
+    fn test_adv_34_imported_chemistry_is_written_into_the_case() {
+        let dir = meshed_case_dir("adv34-import");
+        let mut state = family_state(SolverFamily::TransientReactingLaminar);
+        state.turbulence_intensity_text.clear();
+        state.turbulence_length_scale_text.clear();
+        state.kinematic_viscosity_text.clear();
+        state.fuel_mass_fraction_text = "0.028".into();
+        let reactions = "species ( O2 H2 H2O OH N2 );\nreactions\n{\n    hydrogenReaction\n    {\n        type irreversibleArrheniusReaction;\n        reaction \"2H2 + O2 = 2H2O\";\n        A 1e10;\n        beta 0;\n        Ta 8000;\n    }\n}\n";
+        let one = |n: &str| {
+            format!("{n}\n{{\n    specie {{ molWeight 2; }}\n    thermodynamics {{ highCpCoeffs (1); lowCpCoeffs (1); }}\n}}\n")
+        };
+        let thermo: String = ["O2", "H2", "H2O", "OH", "N2"]
+            .iter()
+            .map(|n| one(n))
+            .collect();
+        state.imported_chemistry =
+            Some(crate::chemistry_import::import_chemistry(reactions, &thermo).unwrap());
+        assert_eq!(state.imported_chemistry.as_ref().unwrap().fuel, "H2");
+        write_case(&dir, &state, M).unwrap();
+        assert!(read(&dir, "constant/reactions").contains("hydrogenReaction"));
+        assert!(!read(&dir, "constant/reactions").contains("methaneReaction"));
+        assert!(read(&dir, "constant/thermo.compressibleGas").contains("molWeight 2;"));
+        assert!(read(&dir, "0/H2").contains("type fixedValue;\n        value uniform 0.028;"));
+        assert!(read(&dir, "0/OH").contains("value uniform 0;"));
+        assert!(!dir.join("0/CH4").exists());
+        assert!(read(&dir, "0/N2").contains("internalField uniform 1;"));
+        // The project file keeps the mechanism.
+        let json = serde_json::to_string(&state).unwrap();
+        let back: WizardState = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.imported_chemistry, state.imported_chemistry);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

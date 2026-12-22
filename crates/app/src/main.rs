@@ -33,6 +33,28 @@ fn main() {
             logging::init();
             std::process::exit(cli::export_case(&case, &dest));
         }
+        Some(Command::RecordActions {
+            project_dir,
+            name,
+            out,
+        }) => {
+            logging::init();
+            std::process::exit(cli::record_actions(&project_dir, &name, &out));
+        }
+        Some(Command::ReplayActions {
+            script,
+            project_dir,
+            name,
+            write_case,
+        }) => {
+            logging::init();
+            std::process::exit(cli::replay_actions(
+                &script,
+                &project_dir,
+                &name,
+                write_case.as_deref(),
+            ));
+        }
         Some(Command::BranchCase { case, out, set }) => {
             logging::init();
             std::process::exit(cli::branch_case(&case, &out, &set));
@@ -200,9 +222,33 @@ fn main() {
             case,
             template,
             list,
+            plugins,
         }) => {
             logging::init();
-            std::process::exit(cli::new_case(case.as_deref(), template.as_deref(), list));
+            std::process::exit(cli::new_case(
+                case.as_deref(),
+                template.as_deref(),
+                list,
+                plugins.as_deref(),
+            ));
+        }
+        Some(Command::Plugins { plugins }) => {
+            logging::init();
+            std::process::exit(cli::plugins(plugins.as_deref()));
+        }
+        Some(Command::ApplyMeshRecipe {
+            case,
+            recipe,
+            replace,
+            plugins,
+        }) => {
+            logging::init();
+            std::process::exit(cli::apply_mesh_recipe(
+                &case,
+                &recipe,
+                replace,
+                plugins.as_deref(),
+            ));
         }
         Some(Command::PipeCase {
             case,
@@ -311,6 +357,10 @@ fn main() {
                 density,
             ));
         }
+        Some(Command::ExportMesh { case, format, out }) => {
+            logging::init();
+            std::process::exit(cli::export_mesh(&case, &format, &out));
+        }
         Some(Command::PeriodicityCheck {
             case,
             tolerance,
@@ -345,6 +395,28 @@ fn main() {
         Some(Command::ForwardStepCase(args)) => {
             logging::init();
             std::process::exit(cli::forward_step_case(&args));
+        }
+        Some(Command::TransonicAirfoil {
+            case,
+            solver,
+            report,
+            mach,
+            alpha,
+            transits,
+            sector_cells,
+            radial_cells,
+            outer_radius,
+        }) => {
+            logging::init();
+            let overrides = cli::TransonicOverrides {
+                mach,
+                alpha,
+                transits,
+                sector_cells,
+                radial_cells,
+                outer_radius,
+            };
+            std::process::exit(cli::transonic_airfoil(&case, &solver, report, &overrides));
         }
         Some(Command::PulseCase {
             case,
@@ -393,6 +465,75 @@ fn main() {
                     ..case_writer::abl::AblSpec::default()
                 },
             ));
+        }
+        Some(Command::HypersonicPlate {
+            case,
+            report,
+            mach,
+            wall_temperature,
+            transits,
+            plate_cells,
+            height_cells,
+        }) => {
+            logging::init();
+            let mut spec = case_writer::hypersonic_plate::HypersonicPlateSpec::default();
+            if let Some(v) = mach {
+                spec.mach = v;
+            }
+            if let Some(v) = wall_temperature {
+                spec.wall_temperature_k = v;
+            }
+            if let Some(v) = transits {
+                spec.transits = v;
+            }
+            if let Some(v) = plate_cells {
+                spec.plate_cells = v;
+            }
+            if let Some(v) = height_cells {
+                spec.height_cells = v;
+            }
+            std::process::exit(cli::hypersonic_plate(&case, &spec, report));
+        }
+        Some(Command::WedgeShock {
+            case,
+            report,
+            mach,
+            theta,
+            cell,
+        }) => {
+            logging::init();
+            let mut spec = meshing::wedge_shock::WedgeSpec::default();
+            if let Some(v) = mach {
+                spec.mach = v;
+            }
+            if let Some(v) = theta {
+                spec.theta_deg = v;
+            }
+            if let Some(v) = cell {
+                spec.cell_m = v;
+            }
+            std::process::exit(cli::wedge_shock(&case, &spec, report));
+        }
+        Some(Command::NozzleCase {
+            case,
+            report,
+            pressure_ratio,
+            ambient_pressure,
+            area_ratio,
+        }) => {
+            logging::init();
+            let mut spec = meshing::nozzle_thrust::NozzleSpec::default();
+            if let Some(v) = area_ratio {
+                spec.area_ratio = v;
+                spec.pressure_ratio = spec.design_pressure_ratio();
+            }
+            if let Some(v) = ambient_pressure {
+                spec.ambient_pressure_pa = v;
+            }
+            if let Some(v) = pressure_ratio {
+                spec.pressure_ratio = v;
+            }
+            std::process::exit(cli::nozzle_case(&case, &spec, report));
         }
         Some(Command::HeatedPlate {
             case,

@@ -79,6 +79,13 @@ impl Tour {
         self.focus_next = true;
     }
 
+    /// Shows card `card` (tests walk every card).
+    #[cfg(test)]
+    pub fn show_card(&mut self, card: usize) {
+        self.card = Some(card.min(CARDS.len() - 1));
+        self.focus_next = true;
+    }
+
     /// Ends the tour for good.
     pub fn end(&mut self) {
         self.card = None;

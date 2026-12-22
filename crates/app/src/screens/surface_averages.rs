@@ -171,11 +171,16 @@ impl SurfaceAverages {
         } else {
             egui_plot::Plot::new("surface_average_plot")
                 .height(160.0)
-                .x_axis_label("Iteration")
+                .x_grid_spacer(crate::screens::plot_series::whole_number_marks)
+                .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
+                    ui,
+                    "Iteration",
+                )])
                 .y_axis_label(match shown {
                     SurfaceField::Pressure => "p",
                     SurfaceField::Velocity => "|U|",
                 })
+                .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
                 .show(ui, |plot_ui| {
                     for (name, points) in lines {
                         plot_ui.line(
