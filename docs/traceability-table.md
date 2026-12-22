@@ -548,7 +548,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | Passing     |
 | MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | Passing |
 | MIL-05 | P1  | 6   | U    | Steady RANS run with a symmetry plane              | Passing     |
-| MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | In progress |
+| MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | Passing     |
 | MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | Passing     |
 | MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Passing     |
 | MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Passing     |
@@ -556,7 +556,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | Passing     |
 | MIL-12 | P1  | 6   | U    | Exported study table                               | Passing     |
 | MIL-13 | P1  | 9   | A    | Hazard log review                                  | Passing     |
-| MIL-14 | P1  | 9   | A    | Release package                                    | In progress |
+| MIL-14 | P1  | 9   | A    | Release package                                    | Passing     |
 | MIL-15 | P2  | 9   | S    | Standard-user install, file-system monitor         | In progress |
 
 ### 6.6 FAA Certification Support (FAA)
@@ -571,7 +571,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Passing     |
 | FAA-07 | P1  | 9   | A    | Release notes review                               | Passing     |
 | FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | Passing     |
-| FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | In progress |
+| FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | Passing     |
 | FAA-10 | P2  | 6   | S    | Envelope with 6 corner points at 2 altitudes       | Passing     |
 | FAA-11 | P2  | 8b  | I    | Ice-accretion case record and exported shape       | Passing     |
 
