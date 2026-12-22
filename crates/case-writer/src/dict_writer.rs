@@ -194,6 +194,18 @@ pub fn write_case(
                 }
                 .to_string(),
             );
+            // interFoam also limits the Courant number at the interface, and the step.
+            let control_dict = if state.family().is_vof() {
+                let control_dict = set_top_level_entry(
+                    control_dict,
+                    "maxAlphaCo",
+                    &crate::compressible::written_pimple_max_courant(t.max_courant, false, false)
+                        .to_string(),
+                );
+                set_top_level_entry(control_dict, "maxDeltaT", "1")
+            } else {
+                control_dict
+            };
             let control_dict = set_top_level_entry(
                 control_dict,
                 "writeControl",
@@ -309,6 +321,9 @@ fn files_text(
     let turbulence = inflow_turbulence(inputs);
     // Validated by the caller; `None` for an incompressible family.
     let thermo = state.thermo_inputs().ok().flatten();
+    if state.family().is_vof() {
+        return vof_files_text(state, inputs, settings);
+    }
     if state.family().is_laminar() {
         return laminar_files_text(state, inputs, settings);
     }
@@ -924,6 +939,9 @@ fn fv_schemes_text(state: &WizardState) -> String {
     if family.is_density_based() {
         return density_based_fv_schemes_text(state);
     }
+    if family.is_vof() {
+        return vof_fv_schemes_text(state);
+    }
     // PHY-10: steady convection is written `bounded`; a transient family's is the scheme as
     // typed (less any `bounded`), marched with first-order implicit Euler.
     let div = if family.is_transient() {
@@ -985,6 +1003,147 @@ fn fv_schemes_text(state: &WizardState) -> String {
         grad = state.schemes.grad_scheme.trim(),
         laplacian = state.schemes.laplacian_scheme.trim(),
         sn_grad = sn_grad_scheme(&state.schemes.laplacian_scheme),
+    )
+}
+
+/// PHY-10: the files of the free-surface family (`interFoam`): water and air (fixed, documented
+/// properties at 20 C), an `alpha.water` field that is 1 at an inlet and 0 elsewhere (water
+/// flowing into a domain full of air), `p_rgh` and the gravity vector. v2406 reads
+/// `transportProperties`; OpenFOAM 11's `incompressibleVoF` reads `physicalProperties` and one
+/// `physicalProperties.<phase>` per phase.
+fn vof_files_text(
+    state: &WizardState,
+    inputs: &PhysicalInputs,
+    settings: &SolverSettings,
+) -> Vec<(&'static str, String)> {
+    use crate::wizard_state::{
+        VOF_AIR_NU, VOF_AIR_RHO, VOF_SURFACE_TENSION, VOF_WATER_NU, VOF_WATER_RHO,
+    };
+    let gravity = state
+        .buoyancy_inputs()
+        .ok()
+        .flatten()
+        .map_or([0.0, -9.81, 0.0], |b| b.gravity_m_s2);
+    let phase = |object: &str, nu: f64, rho: f64| {
+        format!(
+            "{}viscosityModel constant;\n\nnu [0 2 -1 0 0 0 0] {nu};\nrho [1 -3 0 0 0 0 0] {rho};\n",
+            foam_file_header("dictionary", object)
+        )
+    };
+    let transport = format!(
+        "{}phases (water air);\n\nwater\n{{\n    transportModel Newtonian;\n    nu {VOF_WATER_NU};\n    rho {VOF_WATER_RHO};\n}}\n\nair\n{{\n    transportModel Newtonian;\n    nu {VOF_AIR_NU};\n    rho {VOF_AIR_RHO};\n}}\n\nsigma {VOF_SURFACE_TENSION};\n",
+        foam_file_header("dictionary", "transportProperties"),
+    );
+    let physical = format!(
+        "{}phases (water air);\n\nsigma {VOF_SURFACE_TENSION};\n",
+        foam_file_header("dictionary", "physicalProperties"),
+    );
+    // alpha.water: water in at an inlet, free outflow of either phase, no flux through a wall.
+    let alpha = field_file(
+        "volScalarField",
+        "alpha.water",
+        "[0 0 0 0 0 0 0]",
+        "0",
+        patch_boundary_entries(state, |role| {
+            match role {
+            PatchRole::Inlet => "        type fixedValue;\n        value uniform 1;\n".to_string(),
+            PatchRole::Outlet | PatchRole::Freestream => {
+                "        type inletOutlet;\n        inletValue uniform 0;\n        value uniform 0;\n"
+                    .to_string()
+            }
+            PatchRole::Wall => "        type zeroGradient;\n".to_string(),
+        }
+        }),
+    );
+    // p_rgh: a fixed total pressure of 0 at an outlet, the flux balancing the weight elsewhere.
+    let p_rgh = field_file(
+        "volScalarField",
+        "p_rgh",
+        "[1 -1 -2 0 0 0 0]",
+        "0",
+        patch_boundary_entries(state, |role| match role {
+            PatchRole::Outlet | PatchRole::Freestream => {
+                "        type fixedValue;\n        value uniform 0;\n".to_string()
+            }
+            PatchRole::Inlet | PatchRole::Wall => {
+                "        type fixedFluxPressure;\n        value uniform 0;\n".to_string()
+            }
+        }),
+    );
+    let _ = inputs;
+    vec![
+        ("system/fvSchemes", fv_schemes_text(state)),
+        (
+            "system/fvSolution",
+            fv_solution_text(state.schemes.turbulence_model, settings, state),
+        ),
+        ("constant/transportProperties", transport),
+        ("constant/physicalProperties", physical),
+        (
+            "constant/physicalProperties.water",
+            phase("physicalProperties.water", VOF_WATER_NU, VOF_WATER_RHO),
+        ),
+        (
+            "constant/physicalProperties.air",
+            phase("physicalProperties.air", VOF_AIR_NU, VOF_AIR_RHO),
+        ),
+        ("constant/g", gravity_text(gravity)),
+        (
+            "constant/momentumTransport",
+            laminar_transport_text("momentumTransport"),
+        ),
+        (
+            "constant/turbulenceProperties",
+            laminar_transport_text("turbulenceProperties"),
+        ),
+        ("0/U", velocity_field_text(state, inputs, settings)),
+        ("0/p_rgh", p_rgh),
+        ("0/alpha.water", alpha),
+    ]
+}
+
+/// `fvSchemes` of `interFoam` as OpenFOAM's damBreak tutorial: the user's convection scheme
+/// for the momentum, `vanLeer` for the phase fraction.
+fn vof_fv_schemes_text(state: &WizardState) -> String {
+    let div = state.schemes.div_scheme.trim();
+    let div = div.strip_prefix("bounded ").unwrap_or(div).trim();
+    format!(
+        "{header}ddtSchemes\n{{\n    default {ddt};\n}}\n\n\
+         gradSchemes\n{{\n    default {grad};\n}}\n\n\
+         divSchemes\n{{\n    default none;\n    div(rhoPhi,U) {div};\n    div(phi,alpha) Gauss vanLeer;\n    \
+         div(phirb,alpha) Gauss linear;\n    div(((rho*nuEff)*dev2(T(grad(U))))) Gauss linear;\n}}\n\n\
+         laplacianSchemes\n{{\n    default {laplacian};\n}}\n\n\
+         interpolationSchemes\n{{\n    default linear;\n}}\n\n\
+         snGradSchemes\n{{\n    default {sn_grad};\n}}\n",
+        header = foam_file_header("dictionary", "fvSchemes"),
+        ddt = state.controls.time_scheme.foam(),
+        grad = state.schemes.grad_scheme.trim(),
+        laplacian = state.schemes.laplacian_scheme.trim(),
+        sn_grad = sn_grad_scheme(&state.schemes.laplacian_scheme),
+    )
+}
+
+/// `fvSolution` of `interFoam` as OpenFOAM's damBreak tutorial: MULES for the phase fraction,
+/// PIMPLE with three pressure correctors and no momentum predictor.
+fn vof_fv_solution_text(state: &WizardState) -> String {
+    let marker =
+        crate::initial_conditions::marker(state.initial_condition, state.map_source.as_deref());
+    let marker = if marker.is_empty() {
+        String::new()
+    } else {
+        format!("\n{marker}")
+    };
+    format!(
+        "{header}solvers\n{{\n    \"alpha.water.*\"\n    {{\n        nAlphaCorr 2;\n        nAlphaSubCycles 1;\n        \
+         cAlpha 1;\n        MULESCorr yes;\n        nLimiterIter 5;\n        solver smoothSolver;\n        \
+         smoother symGaussSeidel;\n        tolerance 1e-8;\n        relTol 0;\n    }}\n\n    \
+         \"pcorr.*\"\n    {{\n        solver PCG;\n        preconditioner DIC;\n        tolerance 1e-5;\n        relTol 0;\n    }}\n\n    \
+         p_rgh\n    {{\n        solver PCG;\n        preconditioner DIC;\n        tolerance 1e-7;\n        relTol 0.05;\n    }}\n\n    \
+         p_rghFinal\n    {{\n        $p_rgh;\n        relTol 0;\n    }}\n\n    \
+         U\n    {{\n        solver smoothSolver;\n        smoother symGaussSeidel;\n        tolerance 1e-6;\n        relTol 0;\n    }}\n}}\n\n\
+         PIMPLE\n{{\n    momentumPredictor no;\n    nOuterCorrectors 1;\n    nCorrectors 3;\n    nNonOrthogonalCorrectors 0;\n}}\n\n\
+         relaxationFactors\n{{\n    equations\n    {{\n        \".*\" 1;\n    }}\n}}\n{marker}",
+        header = foam_file_header("dictionary", "fvSolution"),
     )
 }
 
@@ -1066,6 +1225,9 @@ fn fv_solution_text(
     let family = state.family();
     if family.is_density_based() {
         return density_based_fv_solution_text(state);
+    }
+    if family.is_vof() {
+        return vof_fv_solution_text(state);
     }
     if family.is_transient() || family.is_compressible() {
         return family_fv_solution_text(model, settings, state);
@@ -1976,7 +2138,7 @@ mod tests {
             state.freestream_temperature_text = "288.15".into();
             state.freestream_pressure_text = "101325".into();
         }
-        if family.is_buoyant() {
+        if family.uses_gravity() {
             state.gravity_text = crate::wizard_state::DEFAULT_GRAVITY_TEXT.into();
         }
         state
@@ -2119,6 +2281,48 @@ mod tests {
             errors.iter().any(|e| e.message.contains("Gravity")),
             "{errors:?}"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PHY-10: a free-surface case runs interFoam / incompressibleVoF: water and air, water
+    /// entering at an inlet, `p_rgh`, gravity, the interface Courant limit; no viscosity or
+    /// turbulence input is asked for.
+    #[test]
+    fn test_phy_10_free_surface_case_is_interfoam() {
+        let dir = meshed_case_dir("phy10-vof");
+        let mut state = family_state(SolverFamily::TransientVofLaminar);
+        state.turbulence_intensity_text.clear();
+        state.turbulence_length_scale_text.clear();
+        state.kinematic_viscosity_text.clear();
+        assert!(state.all_errors(M).is_empty(), "{:?}", state.all_errors(M));
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        for (key, want) in [
+            ("application", "interFoam"),
+            ("solver", "incompressibleVoF"),
+            ("maxAlphaCo", "0.8"),
+        ] {
+            assert_eq!(top_level(&control, key).as_deref(), Some(want), "{key}");
+        }
+        let transport = read(&dir, "constant/transportProperties");
+        assert!(transport.contains("phases (water air);") && transport.contains("sigma 0.07;"));
+        assert!(
+            read(&dir, "constant/physicalProperties.water").contains("rho [1 -3 0 0 0 0 0] 1000;")
+        );
+        assert!(read(&dir, "constant/g").contains("value (0 -9.81 0);"));
+        let alpha = read(&dir, "0/alpha.water");
+        assert!(
+            alpha.contains("type fixedValue;\n        value uniform 1;"),
+            "{alpha}"
+        );
+        assert!(alpha.contains("type inletOutlet;"));
+        assert!(read(&dir, "0/p_rgh").contains("type fixedFluxPressure;"));
+        let solution = read(&dir, "system/fvSolution");
+        assert!(solution.contains("\"alpha.water.*\"") && solution.contains("p_rghFinal"));
+        assert!(read(&dir, "system/fvSchemes").contains("div(phi,alpha) Gauss vanLeer;"));
+        for file in ["0/p", "0/nut", "0/k", "0/T"] {
+            assert!(!dir.join(file).exists(), "{file}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
