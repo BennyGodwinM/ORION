@@ -612,6 +612,42 @@ does: The other value is the result of the run.
 normal: Flow rate when you know the system's flow; pressure drop to find the flow a pump gives.
 risk: A pressure drop far from the real one gives a Reynolds number in the wrong regime.
 
+[study.template_abl_roughness] Atmospheric boundary layer roughness
+what: The reference wind speed, its height and the ground roughness length z0 of a neutral atmospheric boundary layer.
+does: Sets the logarithmic wind profile the inlet is given and the ground's rough-wall treatment.
+normal: z0 near 0.03 m for open grass, 0.1 m for farmland and 1 m for a city.
+risk: A first cell centre lower than z0 breaks the rough-wall function and gives a wrong wall shear.
+
+[study.template_porous_coefficients] Porous zone coefficients
+what: The loss coefficient of a screen, or the Darcy and Forchheimer coefficients, plus the zone length and the flow speed.
+does: Sets the pressure drop the porous zone adds to the flow.
+normal: A screen loss coefficient K of 1 to 5; a zone at least three cells long.
+risk: A zone thinner than three cells under-predicts the pressure drop.
+
+[study.template_plate] Heated plate conduction case
+what: The plate thickness and conductivity, the air gap and the heat flux for a solid plate coupled to the air next to it.
+does: Writes a conjugate heat transfer case with a solid region and a fluid region.
+normal: A heat flux that raises the plate by tens of kelvin, not hundreds.
+risk: A very large heat flux makes the air buoyancy-driven and the steady run may not converge.
+
+[study.template_pulse_outlet] Pressure pulse outlet
+what: How the outlet treats waves that reach it, plus the pulse amplitude.
+does: Chooses a non-reflecting outlet or a fixed-pressure one; the pulse amplitude sets the size of the wave.
+normal: Non-reflecting outlet with an amplitude small against the ambient pressure.
+risk: A fixed-pressure outlet reflects the pulse back and spoils the run.
+
+[study.template_venturi] Venturi tube
+what: The inlet and throat diameters and the inlet velocity of a venturi tube.
+does: Sets the area ratio, which fixes the pressure drop at the throat.
+normal: A throat diameter of 0.4 to 0.7 of the inlet diameter.
+risk: A throat that is too narrow can fall below vapour pressure and cavitate in a liquid.
+
+[study.template_gas_model] Gas model
+what: The gas the thermophysical properties describe and the temperatures they are checked at.
+does: Writes thermophysicalProperties for the chosen gas model and shows how it differs from the reference air data.
+normal: Sutherland for ordinary air; a polynomial model when the temperature range is wide.
+risk: A model used outside the range it was fitted for gives wrong viscosity and heat capacity.
+
 [case.end_time] End time
 what: The simulated time a transient run stops at, in seconds.
 does: Sets controlDict endTime; the run marches in time steps until it reaches it.
