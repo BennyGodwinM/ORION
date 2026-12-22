@@ -21552,6 +21552,7 @@ mod edit_geometry;
 
 // REL-06: Windows ending the session writes the recovery copy at once.
 mod button_audit;
+mod design_tools_flow;
 mod graphics_contrast_scan;
 mod large_model;
 mod panel_options_audit;
