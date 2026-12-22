@@ -88,8 +88,8 @@ The specification and the reference cases give the limits. Where the specificati
 | BAS-08.1 | Maximum UI frame time during import, meshing, and solving | less than 50 | ms | Profiler | \[ \] |
 | BAS-09.1 | Numeric fields with no unit shown | equal to 0 | fields | UI audit script | \[ \] |
 | BAS-09.2 | SI to Imperial conversion error | less than 0.001 | percent | Table-driven test | \[ \] |
-| BAS-10.1 | Invalid inputs accepted | equal to 0 of 30 | inputs | Invalid-input test run | \[ \] |
-| BAS-10.2 | Files written after a rejected input | equal to 0 | files | Directory comparison | \[ \] |
+| BAS-10.1 | Invalid inputs accepted | equal to 0 of 30 | inputs | Invalid-input test run | \[x\] |
+| BAS-10.2 | Files written after a rejected input | equal to 0 | files | Directory comparison | \[x\] |
 | BAS-11.1 | Total log size after rotation | at most 100 | MB | Generate logs until rotation | \[ \] |
 | BAS-12.1 | Settings lost after restart | equal to 0 | settings | Change all, restart, compare | \[ \] |
 | BAS-13.1 | Setup fields with no tooltip | equal to 0 | fields | Lint check in CI | \[ \] |
@@ -679,8 +679,8 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-17.1 | Injected negative values not found | equal to 0 | values | Inject one | \[ \] |
 | NUM-18.1 | Left-right force ratio difference from 1 | within 0.5 | percent | Symmetric cylinder | \[ \] |
 | NUM-19.1 | Library cases with a missing source, tolerance, or basis | equal to 0 | cases | Library script | \[ \] |
-| NUM-20.1 | Fields filled in each reference case definition | equal to 5 of 5 fields (source, citation, quantity, tolerance with unit, tolerance basis) | fields | A script reads every definition of the next phase on the day before it starts | \[ \] |
-| NUM-20.2 | Reference cases of the next phase without a definition | equal to 0 cases | cases | A script lists the propeller, ramp inlet, nozzle, store separation, and flexible flap cases and counts the missing ones | \[ \] |
+| NUM-20.1 | Fields filled in each reference case definition | equal to 5 of 5 fields (source, citation, quantity, tolerance with unit, tolerance basis) | fields | A script reads every definition of the next phase on the day before it starts | \[x\] |
+| NUM-20.2 | Reference cases of the next phase without a definition | equal to 0 cases | cases | A script lists the propeller, ramp inlet, nozzle, store separation, and flexible flap cases and counts the missing ones | \[x\] |
 
 ## 7. Integration, Verification, and Standards Checks (INT, VER, MIL, FAA)
 

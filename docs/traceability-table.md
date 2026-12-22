@@ -80,7 +80,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | BAS-07 | P0  | 1   | I    | Stub backend with long operations          | Passing     |
 | BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | In progress |
 | BAS-09 | P0  | 1   | U    | SI to Imperial conversion table            | In progress |
-| BAS-10 | P0  | 1   | U    | 30 invalid-input cases                     | In progress |
+| BAS-10 | P0  | 1   | U    | 30 invalid-input cases                     | Passing     |
 | BAS-11 | P1  | 1   | I    | Log rotation at 100 MB                     | Passing     |
 | BAS-12 | P1  | 1   | S    | Settings restart test                      | Passing     |
 | BAS-13 | P1  | 9   | A    | Tooltip lint in CI                         | Passing     |
@@ -479,7 +479,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-17 | P0  | 6   | F    | Field with injected negative value                                                                                     | Passing     |
 | NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Not started |
 | NUM-19 | P0  | 6   | A    | Validation library script                                                                                              | In progress |
-| NUM-20 | P0  | 6   | S    | Definition record of each reference case, including propeller, ramp inlet, nozzle, store separation, and flexible flap | Not started |
+| NUM-20 | P0  | 6   | S    | Definition record of each reference case, including propeller, ramp inlet, nozzle, store separation, and flexible flap | Passing     |
 
 ### 6.3 Integration and Toolchain (INT)
 
