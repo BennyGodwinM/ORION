@@ -28,6 +28,7 @@ pub mod mesh_currency;
 pub mod option_help;
 pub mod option_panel;
 pub mod picking;
+pub mod plugins;
 pub mod project;
 pub mod project_search;
 pub mod project_state;
