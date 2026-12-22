@@ -34,6 +34,9 @@ pub enum SolverFamily {
     /// `interFoam` (OpenFOAM 11 `incompressibleVoF`): laminar, transient flow of water and air
     /// with a free surface (volume of fluid), gravity and surface tension.
     TransientVofLaminar,
+    /// `reactingFoam` (OpenFOAM 11 `multicomponentFluid`): laminar, transient flow of a
+    /// reacting gas mixture (one-step methane combustion, finite-rate Arrhenius chemistry).
+    TransientReactingLaminar,
     /// PHY-03: large-eddy simulation, `pimpleFoam` (OpenFOAM 11 `incompressibleFluid`) with an
     /// LES sub-grid-scale model: resolves the large eddies in time, so it needs a time step from
     /// a Courant target of 1 or less and an averaging start time.
@@ -46,7 +49,7 @@ pub enum SolverFamily {
 
 impl SolverFamily {
     /// Every family, in the order the selector lists them.
-    pub const ALL: [SolverFamily; 10] = [
+    pub const ALL: [SolverFamily; 11] = [
         SolverFamily::SteadyIncompressibleRans,
         SolverFamily::TransientIncompressibleRans,
         SolverFamily::SteadyCompressibleRans,
@@ -55,6 +58,7 @@ impl SolverFamily {
         SolverFamily::TransientDensityBasedLaminar,
         SolverFamily::TransientBuoyantRans,
         SolverFamily::TransientVofLaminar,
+        SolverFamily::TransientReactingLaminar,
         SolverFamily::TransientIncompressibleLes,
         SolverFamily::TransientIncompressibleDes,
     ];
@@ -88,9 +92,21 @@ impl SolverFamily {
             }
             SolverFamily::TransientBuoyantRans => "Transient buoyant RANS (buoyantPimpleFoam)",
             SolverFamily::TransientVofLaminar => "Transient free-surface laminar (interFoam)",
+            SolverFamily::TransientReactingLaminar => "Transient reacting laminar (reactingFoam)",
             SolverFamily::TransientIncompressibleLes => "Transient incompressible LES (pimpleFoam)",
             SolverFamily::TransientIncompressibleDes => "Transient incompressible DES (pimpleFoam)",
         }
+    }
+
+    /// A reacting gas mixture: species mass fractions, finite-rate chemistry and heat release.
+    pub fn is_reacting(self) -> bool {
+        matches!(self, SolverFamily::TransientReactingLaminar)
+    }
+
+    /// The fluid is fixed by the family (water and air, or a methane/air mixture), so no
+    /// kinematic viscosity is asked for.
+    pub fn has_fixed_fluid(self) -> bool {
+        self.is_vof() || self.is_reacting()
     }
 
     /// PHY-04: detached-eddy simulation (a RANS model near walls, eddies resolved elsewhere).
@@ -146,6 +162,7 @@ impl SolverFamily {
             SolverFamily::TransientIncompressibleLaminar
                 | SolverFamily::TransientDensityBasedLaminar
                 | SolverFamily::TransientVofLaminar
+                | SolverFamily::TransientReactingLaminar
         )
     }
 
@@ -160,6 +177,7 @@ impl SolverFamily {
                 | SolverFamily::TransientDensityBasedLaminar
                 | SolverFamily::TransientBuoyantRans
                 | SolverFamily::TransientVofLaminar
+                | SolverFamily::TransientReactingLaminar
                 | SolverFamily::TransientIncompressibleLes
                 | SolverFamily::TransientIncompressibleDes
         )
@@ -174,6 +192,7 @@ impl SolverFamily {
                 | SolverFamily::TransientCompressibleRans
                 | SolverFamily::TransientDensityBasedLaminar
                 | SolverFamily::TransientBuoyantRans
+                | SolverFamily::TransientReactingLaminar
         )
     }
 
@@ -208,6 +227,7 @@ impl SolverFamily {
             }
             SolverFamily::TransientBuoyantRans => (P::HeatTransfer, T::Transient, Tu::Rans),
             SolverFamily::TransientVofLaminar => (P::Multiphase, T::Transient, Tu::Laminar),
+            SolverFamily::TransientReactingLaminar => (P::Combustion, T::Transient, Tu::Laminar),
             SolverFamily::TransientIncompressibleLes => (P::Incompressible, T::Transient, Tu::Les),
             SolverFamily::TransientIncompressibleDes => (P::Incompressible, T::Transient, Tu::Des),
         };
@@ -229,6 +249,7 @@ impl SolverFamily {
             SolverFamily::TransientDensityBasedLaminar => "rhoCentralFoam",
             SolverFamily::TransientBuoyantRans => "buoyantPimpleFoam",
             SolverFamily::TransientVofLaminar => "interFoam",
+            SolverFamily::TransientReactingLaminar => "reactingFoam",
             SolverFamily::TransientIncompressibleLes | SolverFamily::TransientIncompressibleDes => {
                 "pimpleFoam"
             }
@@ -241,6 +262,8 @@ impl SolverFamily {
             "shockFluid"
         } else if self.is_vof() {
             "incompressibleVoF"
+        } else if self.is_reacting() {
+            "multicomponentFluid"
         } else if self.is_compressible() {
             "fluid"
         } else {
@@ -270,6 +293,11 @@ impl SolverFamily {
             == (P::Multiphase, T::Transient, Tu::Laminar)
         {
             return Some(SolverFamily::TransientVofLaminar);
+        }
+        if (choice.physics, choice.time, choice.turbulence)
+            == (P::Combustion, T::Transient, Tu::Laminar)
+        {
+            return Some(SolverFamily::TransientReactingLaminar);
         }
         if (choice.physics, choice.time, choice.turbulence)
             == (P::HeatTransfer, T::Transient, Tu::Rans)
@@ -754,6 +782,9 @@ pub enum FieldId {
     /// A buoyant family's gravity vector (m/s^2) and optional wall temperature (K).
     Gravity,
     WallTemperature,
+    /// A reacting family's inlet fuel mass fraction and initial (ignition) temperature (K).
+    FuelMassFraction,
+    IgnitionTemperature,
     /// PHY-03: the simulated time at which an LES run starts averaging, s.
     AveragingStart,
     /// PHY-04: the cell size in the separated region and the shear-layer thickness it must
@@ -982,6 +1013,13 @@ pub struct WizardState {
     /// A buoyant family's wall temperature in K; blank leaves the walls adiabatic.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub wall_temperature_text: String,
+    /// A reacting family's methane mass fraction in the inflow, as typed (0 to 0.3).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub fuel_mass_fraction_text: String,
+    /// A reacting family's starting gas temperature in K: the chemistry needs a hot domain to
+    /// light the incoming mixture.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ignition_temperature_text: String,
     /// PHY-03: the large-eddy simulation inputs (SGS model, filter width, averaging start,
     /// inflow turbulence). Not saved while at their defaults, so other families' files are
     /// unchanged.
@@ -991,6 +1029,16 @@ pub struct WizardState {
     /// shear-layer thickness). Not saved while at their defaults.
     #[serde(default, skip_serializing_if = "crate::les::DesSettings::is_default")]
     pub des: crate::les::DesSettings,
+}
+
+/// A reacting family's validated mixture inputs.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ReactingInputs {
+    /// Methane mass fraction of the inflow (the rest is air: 23.3 percent oxygen, the rest
+    /// nitrogen).
+    pub fuel_mass_fraction: f64,
+    /// The temperature of the gas in the domain at the start, K.
+    pub ignition_temperature_k: f64,
 }
 
 /// A buoyant family's validated gravity and wall temperature.
@@ -1783,6 +1831,10 @@ impl WizardState {
         if self.family().uses_gravity() {
             self.gravity_text = DEFAULT_GRAVITY_TEXT.to_string();
         }
+        if self.family().is_reacting() {
+            self.fuel_mass_fraction_text = DEFAULT_FUEL_MASS_FRACTION_TEXT.to_string();
+            self.ignition_temperature_text = DEFAULT_IGNITION_TEMPERATURE_TEXT.to_string();
+        }
         if self.family().is_compressible() {
             self.freestream_temperature_text = ISA_SEA_LEVEL_TEMPERATURE_TEXT.to_string();
             self.freestream_pressure_text =
@@ -1901,7 +1953,40 @@ impl WizardState {
         errors.extend(self.wall_treatment_error());
         errors.extend(self.thermo_inputs().err().unwrap_or_default());
         errors.extend(self.buoyancy_inputs().err().unwrap_or_default());
+        errors.extend(self.reacting_inputs().err().unwrap_or_default());
         errors
+    }
+
+    /// A reacting family's validated fuel mass fraction (above 0, at most 0.3: the methane/air
+    /// flammable range is about 0.03 to 0.15) and starting gas temperature in K (at most 3500);
+    /// `Ok(None)` for any other family.
+    pub fn reacting_inputs(&self) -> Result<Option<ReactingInputs>, Vec<FieldError>> {
+        if !self.family().is_reacting() {
+            return Ok(None);
+        }
+        let fuel = parse_positive(
+            &self.fuel_mass_fraction_text,
+            FieldId::FuelMassFraction,
+            "Fuel mass fraction",
+            "(no unit)",
+            DEFAULT_FUEL_MASS_FRACTION_TEXT,
+            Some(MAX_FUEL_MASS_FRACTION),
+        );
+        let ignition = parse_positive(
+            &self.ignition_temperature_text,
+            FieldId::IgnitionTemperature,
+            "Ignition temperature",
+            "K",
+            DEFAULT_IGNITION_TEMPERATURE_TEXT,
+            Some(MAX_IGNITION_TEMPERATURE),
+        );
+        match (fuel, ignition) {
+            (Ok(fuel_mass_fraction), Ok(ignition_temperature_k)) => Ok(Some(ReactingInputs {
+                fuel_mass_fraction,
+                ignition_temperature_k,
+            })),
+            (f, i) => Err([f.err(), i.err()].into_iter().flatten().collect()),
+        }
     }
 
     /// A buoyant family's validated gravity vector (m/s^2, not zero: no gravity is no
@@ -1948,7 +2033,11 @@ impl WizardState {
     pub fn low_mach_warning(&self) -> Option<LowMachWarning> {
         let family = self.family();
         // The density-based solver is the right one at any Mach number it is chosen for.
-        if !family.is_compressible() || family.is_density_based() || family.is_buoyant() {
+        if !family.is_compressible()
+            || family.is_density_based()
+            || family.is_buoyant()
+            || family.is_reacting()
+        {
             return None;
         }
         let speed = self.physical_inputs().ok()?.inlet_velocity_mps;
@@ -2748,8 +2837,12 @@ impl WizardState {
             .map(si(Quantity::Length))
         };
         // Free-surface flow of water and air: the viscosities are the two fluids' own.
-        let nu = if self.family().is_vof() {
-            Ok(VOF_WATER_NU)
+        let nu = if self.family().has_fixed_fluid() {
+            Ok(if self.family().is_vof() {
+                VOF_WATER_NU
+            } else {
+                REACTING_NU
+            })
         } else {
             parse_positive(
                 &self.kinematic_viscosity_text,
@@ -2867,6 +2960,24 @@ pub const VOF_WATER_RHO: f64 = 1000.0;
 pub const VOF_AIR_NU: f64 = 1.48e-5;
 pub const VOF_AIR_RHO: f64 = 1.0;
 pub const VOF_SURFACE_TENSION: f64 = 0.07;
+
+/// PHY-10: the change-history names of a reacting family's mixture inputs.
+pub const REACTING_HISTORY_FIELDS: [(FieldId, &str); 2] = [
+    (FieldId::FuelMassFraction, "Fuel mass fraction"),
+    (FieldId::IgnitionTemperature, "Ignition temperature (K)"),
+];
+
+/// The mixture a reacting case is started with: lean methane/air (the stoichiometric methane
+/// mass fraction is 0.055), in a domain of 1500 K gas.
+pub const DEFAULT_FUEL_MASS_FRACTION_TEXT: &str = "0.05";
+pub const DEFAULT_IGNITION_TEMPERATURE_TEXT: &str = "1500";
+pub const MAX_FUEL_MASS_FRACTION: f64 = 0.3;
+pub const MAX_IGNITION_TEMPERATURE: f64 = 3500.0;
+/// The mass fraction of oxygen in air; the rest is nitrogen (argon is counted as nitrogen).
+pub const AIR_OXYGEN_MASS_FRACTION: f64 = 0.233;
+/// A reacting case's placeholder kinematic viscosity (m^2/s): the mixture's own comes from the
+/// Sutherland law, this is never written.
+pub const REACTING_NU: f64 = 1.5e-5;
 
 /// The gravity written when a buoyant case is started: standard gravity pulling toward -y.
 pub const DEFAULT_GRAVITY_TEXT: &str = "0 -9.81 0";
@@ -3026,6 +3137,14 @@ impl WizardState {
         if family.uses_gravity() && self.gravity_text.trim().is_empty() {
             self.gravity_text = DEFAULT_GRAVITY_TEXT.to_string();
         }
+        if family.is_reacting() {
+            if self.fuel_mass_fraction_text.trim().is_empty() {
+                self.fuel_mass_fraction_text = DEFAULT_FUEL_MASS_FRACTION_TEXT.to_string();
+            }
+            if self.ignition_temperature_text.trim().is_empty() {
+                self.ignition_temperature_text = DEFAULT_IGNITION_TEMPERATURE_TEXT.to_string();
+            }
+        }
         if family.is_compressible() {
             if self.freestream_temperature_text.trim().is_empty() {
                 self.freestream_temperature_text = ISA_SEA_LEVEL_TEMPERATURE_TEXT.to_string();
@@ -3039,8 +3158,8 @@ impl WizardState {
 
     /// PHY-13: `history_field_values` limited to the settings the current family shows: a laminar
     /// family has no turbulence inputs, a transient one no iteration count, residual targets,
-    /// relaxation factors or SIMPLEC, a steady one no time controls, a free-surface one no
-    /// viscosity (it uses water and air as they are).
+    /// relaxation factors or SIMPLEC, a steady one no time controls, a free-surface or reacting one no
+    /// viscosity (it uses its own fluid).
     pub fn applicable_history_values(&self) -> Vec<(String, String)> {
         let family = self.family();
         let turbulence = [
@@ -3076,7 +3195,7 @@ impl WizardState {
                 !les_hidden
                     && !(family.is_laminar() && turbulence.contains(&name.as_str()))
                     && !(family.is_transient() && steady_only.contains(&name.as_str()))
-                    && !(family.is_vof() && name == "Kinematic viscosity (m^2/s)")
+                    && !(family.has_fixed_fluid() && name == "Kinematic viscosity (m^2/s)")
             })
             .collect()
     }
@@ -3248,6 +3367,11 @@ impl WizardState {
                 values.push((name.to_string(), self.field_text(*id).to_string()));
             }
         }
+        if self.family().is_reacting() {
+            for (id, name) in &REACTING_HISTORY_FIELDS {
+                values.push((name.to_string(), self.field_text(*id).to_string()));
+            }
+        }
         for (i, name) in FUNCTION_OBJECT_FIELDS.iter().enumerate() {
             values.push((
                 name.to_string(),
@@ -3288,6 +3412,7 @@ impl WizardState {
             .iter()
             .chain(THERMO_HISTORY_FIELDS.iter())
             .chain(BUOYANT_HISTORY_FIELDS.iter())
+            .chain(REACTING_HISTORY_FIELDS.iter())
             .chain(LES_HISTORY_FIELDS.iter())
             .chain(DES_HISTORY_FIELDS.iter())
             .find(|(_, name)| *name == field)
@@ -3507,6 +3632,8 @@ impl WizardState {
             FieldId::FreestreamPressure => &self.freestream_pressure_text,
             FieldId::Gravity => &self.gravity_text,
             FieldId::WallTemperature => &self.wall_temperature_text,
+            FieldId::FuelMassFraction => &self.fuel_mass_fraction_text,
+            FieldId::IgnitionTemperature => &self.ignition_temperature_text,
             FieldId::AveragingStart => &self.les.averaging_start_text,
             FieldId::SeparatedCellSize => &self.des.separated_cell_size_text,
             FieldId::ShearLayerThickness => &self.des.shear_layer_thickness_text,
@@ -3550,6 +3677,8 @@ impl WizardState {
             FieldId::FreestreamPressure => &mut self.freestream_pressure_text,
             FieldId::Gravity => &mut self.gravity_text,
             FieldId::WallTemperature => &mut self.wall_temperature_text,
+            FieldId::FuelMassFraction => &mut self.fuel_mass_fraction_text,
+            FieldId::IgnitionTemperature => &mut self.ignition_temperature_text,
             FieldId::AveragingStart => &mut self.les.averaging_start_text,
             FieldId::SeparatedCellSize => &mut self.des.separated_cell_size_text,
             FieldId::ShearLayerThickness => &mut self.des.shear_layer_thickness_text,

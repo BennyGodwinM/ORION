@@ -37,11 +37,14 @@ fn other_family_terms(family: case_writer::wizard_state::SolverFamily) -> Vec<&'
         "PIMPLE",
         "outer corrector",
     ];
+    // A reacting family asks for an ignition temperature and writes the species.
+    const REACTING: [&str; 2] = ["Ignition", "Species"];
     const THERMO: [&str; 4] = ["Temperature", "thermophysical", "Specific heat", "Prandtl"];
     OTHER_FAMILY_TERMS
         .into_iter()
         .filter(|t| !(family.is_transient() && TRANSIENT.contains(t)))
         .filter(|t| !(family.is_compressible() && THERMO.contains(t)))
+        .filter(|t| !(family.is_reacting() && REACTING.contains(t)))
         .filter(|t| !(family.is_les() && *t == "LES delta"))
         .collect()
 }
@@ -101,9 +104,9 @@ fn test_uix_03_family_selector_offers_only_fitting_families() {
         }
     }
     assert_eq!(
-        offered_any, 11,
+        offered_any, 12,
         "PHY-10: steady or transient, incompressible or compressible RANS, laminar transient \
-         incompressible, and laminar hypersonic (steady or transient), transient buoyant RANS, laminar transient free-surface flow, transient incompressible LES, and transient incompressible DES, each fit one family"
+         incompressible, and laminar hypersonic (steady or transient), transient buoyant RANS, laminar transient free-surface flow, transient incompressible LES, transient incompressible DES, and laminar transient combustion, each fit one family"
     );
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
@@ -168,7 +171,7 @@ struct FamilyControl {
     must: bool,
 }
 
-const FAMILY_CONTROLS: [FamilyControl; 20] = [
+const FAMILY_CONTROLS: [FamilyControl; 22] = [
     // Steady iteration controls belong to the steady families.
     FamilyControl {
         word: "Number of iterations",
@@ -273,9 +276,20 @@ const FAMILY_CONTROLS: [FamilyControl; 20] = [
         shown_by: |f| f.is_buoyant(),
         must: true,
     },
+    // The mixture and starting temperature belong to the reacting family alone.
+    FamilyControl {
+        word: "Fuel mass fraction",
+        shown_by: |f| f.is_reacting(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Ignition temperature",
+        shown_by: |f| f.is_reacting(),
+        must: true,
+    },
     FamilyControl {
         word: "Kinematic viscosity",
-        shown_by: |f| !f.is_vof(),
+        shown_by: |f| !f.has_fixed_fluid(),
         must: true,
     },
 ];
