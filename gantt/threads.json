@@ -1,72 +1,37 @@
 [
   {
-    "title": "Advance military and FAA requirements",
-    "state": "working",
-    "updated": "2026-12-22T04:00:02Z"
-  },
-  {
-    "title": "Land geometry import and repair",
-    "state": "working",
-    "updated": "2026-12-22T03:59:59Z"
-  },
-  {
-    "title": "Advance monitoring and post-processing",
-    "state": "working",
-    "updated": "2026-12-22T03:59:56Z"
-  },
-  {
-    "title": "Add remaining solver families",
-    "state": "working",
-    "updated": "2026-12-22T03:59:47Z"
-  },
-  {
     "title": "Refresh Gantt, README and contracts",
     "state": "working",
-    "updated": "2026-12-22T03:59:41Z"
+    "updated": "2026-12-22T08:03:27Z"
   },
   {
-    "title": "Advance physics requirements",
+    "title": "Validate advanced flow cases (part 2)",
     "state": "working",
-    "updated": "2026-12-22T03:59:34Z"
+    "updated": "2026-12-22T08:03:27Z"
   },
   {
     "title": "Build release and update path",
     "state": "working",
-    "updated": "2026-12-22T03:59:33Z"
+    "updated": "2026-12-22T08:03:19Z"
   },
   {
-    "title": "Advance interface requirements",
+    "title": "Redesign ORION UI like AVIDES",
     "state": "working",
-    "updated": "2026-12-22T03:59:21Z"
+    "updated": "2026-12-22T08:03:10Z"
   },
   {
-    "title": "Validate advanced flow cases",
+    "title": "Advance run control (part 5)",
     "state": "working",
-    "updated": "2026-12-22T03:59:14Z"
+    "updated": "2026-12-22T08:02:15Z"
+  },
+  {
+    "title": "Add hypersonic and rotor cases",
+    "state": "working",
+    "updated": "2026-12-22T08:02:14Z"
   },
   {
     "title": "Advance reliability requirements",
     "state": "working",
-    "updated": "2026-12-22T03:59:11Z"
-  },
-  {
-    "title": "Finish advanced template screens",
-    "state": "working",
-    "updated": "2026-12-22T03:58:59Z"
-  },
-  {
-    "title": "Advance run control and integration",
-    "state": "working",
-    "updated": "2026-12-22T03:58:51Z"
-  },
-  {
-    "title": "Advance meshing requirements",
-    "state": "working",
-    "updated": "2026-12-22T03:58:41Z"
-  },
-  {
-    "title": "Advance study and optimization",
-    "state": "working",
-    "updated": "2026-12-22T03:58:31Z"
+    "updated": "2026-12-22T07:59:34Z"
   }
 ]
