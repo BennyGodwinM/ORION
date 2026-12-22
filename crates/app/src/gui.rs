@@ -3322,6 +3322,17 @@ impl OrionApp {
                 "Dismiss",
             ));
         }
+        // PRJ-01: a project folder that was zipped, moved and opened elsewhere has run records
+        // pointing at the old place; they are pointed at this folder and saved that way.
+        if crate::save_as::relocate_run_history(&mut self.run_monitoring.history, &dir, &name) {
+            if let Err(e) = self
+                .run_monitoring
+                .history
+                .save(&dir.join(run_history_file_name(&name)))
+            {
+                tracing::warn!("the moved run history could not be saved: {e}");
+            }
+        }
         // PRJ-01 / ARC-07: each project meshes and solves in its own case folder, inside the
         // project folder. Work already in flight keeps the folder it started in (the mesher and
         // the solver session hold their own copy of the path).
@@ -6460,6 +6471,9 @@ impl OrionApp {
         if self.history_trust.credibility.visible {
             let facts = self.setup_facts();
             self.history_trust.credibility.set_setup_facts(facts);
+            // NUM-15: the mesh's checkMesh rows.
+            let checks = (!self.mesh.checks().is_empty()).then(|| self.mesh.checks().to_vec());
+            self.history_trust.credibility.set_mesh_checks(checks);
         }
         HistoryTrust::scroll_area().show(ui, |ui| {
             self.render_history_trust_change_log(ui);
@@ -6485,10 +6499,11 @@ impl OrionApp {
         });
         // MIL-04: the measured data set loaded in Study Results goes into every report, with
         // its pedigree.
-        self.history_trust.credibility.measured_data = match &self.study_results.measured {
+        let measured = match &self.study_results.measured {
             Some(Ok(table)) => Some(table.clone()),
             _ => None,
         };
+        self.history_trust.credibility.set_measured_data(measured);
         // TOR-07-6iiNBJ9: "Attach to Report" puts the record into the Post-Processing (S-05)
         // Report Preview and the exported report.
         if let Some(lines) = self.history_trust.credibility.attach_request.take() {

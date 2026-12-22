@@ -114,13 +114,13 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
-| PRJ-01 | P0  | 1   | S    | Zip, move, open on clean machine         | In progress |
+| PRJ-01 | P0  | 1   | S    | Zip, move, open on clean machine         | Passing     |
 | PRJ-02 | P0  | 4   | S    | One template per solver family           | In progress |
 | PRJ-03 | P1  | 6   | R    | 2 GB case copy                           | Passing     |
 | PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | Passing     |
 | PRJ-05 | P0  | 3   | I    | Three runs, history vs logs              | Passing     |
 | PRJ-06 | P1  | 8a  | S    | motorBike import                         | Not started |
-| PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | In progress |
+| PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | Passing     |
 | PRJ-08 | P0  | 1   | S    | Scripted right-click menus               | Passing     |
 | PRJ-09 | P0  | 2   | U+V  | Flat plate reference area change         | Passing     |
 | PRJ-10 | P2  | 9   | S    | Notes persistence                        | Not started |
@@ -249,7 +249,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                           | Status      |
 |--------|-----|-----|------|------------------------------------------|-------------|
-| PHY-14 | P0  | 2   | I    | Smoke test of every offered type         | In progress |
+| PHY-14 | P0  | 2   | I    | Smoke test of every offered type         | Passing     |
 | PHY-15 | P0  | 4   | U    | Standard atmosphere table, 10,000 m      | Passing     |
 | PHY-16 | P0  | 2   | U    | Alpha 5 degrees, beta 2 degrees          | Passing     |
 | PHY-17 | P0  | 4   | S    | Coarse-to-fine mapping case              | Passing     |
@@ -280,7 +280,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                       | Status      |
 |--------|-----|-----|------|--------------------------------------|-------------|
-| PHY-35 | P0  | 3   | P    | 200 scripted edits                   | In progress |
+| PHY-35 | P0  | 3   | P    | 200 scripted edits                   | Passing     |
 | PHY-36 | P0  | 3   | P+S  | 10-change history, suppress change 3 | Passing     |
 | PHY-37 | P0  | 3   | U    | Patch creation suppressed            | Passing     |
 | PHY-38 | P0  | 3   | P    | Rollback then undo                   | Passing     |
@@ -474,7 +474,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-12 | P0  | 6   | S    | CSV of 100 measured points                                                                                             | Passing     |
 | NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Not started |
 | NUM-14 | P1  | 6   | A    | Help text limits sections                                                                                              | Passing |
-| NUM-15 | P1  | 6   | S    | Credibility record of a run                                                                                            | In progress |
+| NUM-15 | P1  | 6   | S    | Credibility record of a run                                                                                            | Passing |
 | NUM-16 | P2  | 7   | V    | Flat plate                                                                                                             | Not started |
 | NUM-17 | P0  | 6   | F    | Field with injected negative value                                                                                     | Passing     |
 | NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Not started |

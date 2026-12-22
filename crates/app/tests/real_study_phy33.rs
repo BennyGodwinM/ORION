@@ -608,3 +608,117 @@ printf '{"done":{"alpha":%s}}\n' "$lo"
     assert_eq!(calls.get(), 20);
     assert!((best.values["alpha"] - known).abs() < 0.05, "{best:?}");
 }
+
+/// Every `Solving for <field>, Initial residual = <r>, Final residual = <r>, No Iterations <n>`
+/// line of a solver log, as written.
+fn residual_lines(log: &str) -> Vec<String> {
+    log.lines()
+        .filter(|l| l.contains("Solving for") && l.contains("Initial residual"))
+        .map(|l| l.trim().to_string())
+        .collect()
+}
+
+/// PRJ-07 against the real solver: the case is solved in the application (the GUI's run queue,
+/// one core), exported with `case_export::export_case`, and the exported folder is run from a
+/// plain bash terminal with OpenFOAM v2406 sourced and nothing of ORION on the path
+/// (`./Allrun`). Every residual line of the two solver logs (each field's initial and final
+/// residual and its iteration count, for every iteration) is identical.
+///
+/// Run with `cargo test -p app --test real_study_phy33 -- --ignored --nocapture real_prj_07`
+#[test]
+#[ignore = "needs OpenFOAM v2406 (WSL2 'Ubuntu' or a wsl.exe shim)"]
+fn real_prj_07_exported_case_runs_from_a_plain_terminal_with_the_same_residuals() {
+    let root = std::env::temp_dir().join(format!("orion-real-prj07-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let base = root.join("case");
+    airfoil_case(&base);
+    let f = base.join("system/fvSolution");
+    let t = std::fs::read_to_string(&f).unwrap();
+    std::fs::write(&f, t.replace("RES_P", "1e-4").replace("RES_U", "1e-4")).unwrap();
+    run("blockMesh", &[], &base);
+    run("transformPoints", &["-rotate-x", "90"], &base);
+    exported_case_matches_the_in_app_run(&root, &base);
+}
+
+/// The same check on OpenFOAM's own pitzDaily tutorial (`simpleFoam`, k-epsilon, backward-facing
+/// step), the case PRJ-07 names.
+#[test]
+#[ignore = "needs OpenFOAM v2406 (WSL2 'Ubuntu' or a wsl.exe shim)"]
+fn real_prj_07_pitzdaily_exported_runs_from_a_plain_terminal_with_the_same_residuals() {
+    let root = std::env::temp_dir().join(format!("orion-real-prj07p-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let base = root.join("case");
+    copy_tree(
+        Path::new("/usr/lib/openfoam/openfoam2406/tutorials/incompressible/simpleFoam/pitzDaily"),
+        &base,
+    );
+    run("blockMesh", &[], &base);
+    exported_case_matches_the_in_app_run(&root, &base);
+}
+
+/// Solves `base` through the GUI's queue, exports it and runs the export from a plain terminal;
+/// every residual line must be the same.
+fn exported_case_matches_the_in_app_run(root: &Path, base: &Path) {
+    // The in-app run: the GUI's queue and pre-solve step, one core.
+    let installation = OpenFoamInstallation::new(
+        "Ubuntu",
+        "/usr/lib/openfoam/openfoam2406",
+        OpenFoamVersion::V2406,
+    );
+    let queue = RunQueue::new();
+    queue.add_with_name(base.to_path_buf(), "case".to_string());
+    let backend_installation = installation.clone();
+    let pre_solve: PreSolve = Arc::new(|case_dir, installation, backend, stop| {
+        app::cli::headless_mesh(case_dir, installation, backend, 1, stop)
+    });
+    assert!(queue.start_parallel(
+        installation,
+        Arc::new(move || {
+            Box::new(Wsl2Bridge::for_installation(&backend_installation)) as Box<dyn Backend + Send>
+        }),
+        pre_solve,
+        Arc::new(|| {}),
+        SweepControl::default(),
+        1,
+    ));
+    assert!(queue.wait_idle(std::time::Duration::from_secs(60 * 10)));
+    assert!(queue
+        .entries()
+        .iter()
+        .all(|e| matches!(e.state, QueueState::Converged)));
+    let in_app = residual_lines(&std::fs::read_to_string(base.join("run.log")).unwrap());
+
+    // The export, then a plain terminal: bash, OpenFOAM's bashrc, ./Allrun. No ORION, no shim.
+    let exported = root.join("exported");
+    app::case_export::export_case(
+        base,
+        &exported,
+        None,
+        &project_store::marking::HandlingMarking::default(),
+    )
+    .unwrap();
+    let out = Command::new("bash")
+        .arg("-c")
+        .arg("source /usr/lib/openfoam/openfoam2406/etc/bashrc >/dev/null 2>&1; ./Allrun")
+        .current_dir(&exported)
+        .env_remove("WM_PROJECT_DIR")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "Allrun failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let terminal =
+        residual_lines(&std::fs::read_to_string(exported.join("log.simpleFoam")).unwrap());
+    println!(
+        "residual lines: in the app {}, from the terminal {}; first: {}",
+        in_app.len(),
+        terminal.len(),
+        in_app[0]
+    );
+    assert!(in_app.len() > 100, "the run is a real one");
+    let differing = in_app.iter().zip(&terminal).filter(|(a, b)| a != b).count()
+        + in_app.len().abs_diff(terminal.len());
+    assert_eq!(differing, 0, "residual lines that differ");
+}
