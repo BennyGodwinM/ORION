@@ -4,6 +4,7 @@
 //! part of the project state (`ProjectState::parameters`); this holds only what is being typed
 //! and the problems found.
 
+use crate::widgets::group::GroupExt;
 use egui::{DragValue, Ui};
 use std::collections::BTreeMap;
 use study::{check_one, Parameter, ParameterKind, ParameterSet};
@@ -149,11 +150,12 @@ impl StudyParameters {
     }
 
     pub fn render(&mut self, ui: &mut Ui) {
-        let header = egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
-            .id_source("study_parameters_section")
-            .default_open(true);
+        let header =
+            egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading()).default_open(true);
         if let Some(header) = self.options_view.collapsing(PANEL, HEADING, header) {
-            header.show(ui, |ui| self.render_body(ui));
+            header.show_remembered(ui, "study_parameters/study_parameters", |ui| {
+                self.render_body(ui)
+            });
         }
     }
 

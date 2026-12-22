@@ -3,20 +3,20 @@
 //! long run), one row per iteration; the image is the plot's own area cropped from a screenshot.
 
 use crate::screens::plot_series::ResidualSeries;
-use crate::screens::post_processing::{crop_color_image, encode_png, IMAGE_CAPTURE_TIMEOUT};
+use crate::screens::post_processing::{crop_color_image, IMAGE_CAPTURE_TIMEOUT};
 use run_control::force_coeffs::ForceCoeffSample;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// The export buttons' labels.
 pub const EXPORT_RESIDUALS_CSV_LABEL: &str = "Export residuals (CSV)…";
-pub const EXPORT_RESIDUALS_IMAGE_LABEL: &str = "Export residual plot (PNG)…";
-pub const EXPORT_COEFFS_CSV_LABEL: &str = "Export force coefficients (CSV)…";
-pub const EXPORT_COEFFS_IMAGE_LABEL: &str = "Export force coefficient plot (PNG)…";
-pub const EXPORT_CONTINUITY_CSV_LABEL: &str = "Export continuity errors (CSV)…";
-pub const EXPORT_CONTINUITY_IMAGE_LABEL: &str = "Export continuity error plot (PNG)…";
-pub const EXPORT_FIELD_RANGE_CSV_LABEL: &str = "Export field minimum and maximum (CSV)…";
-pub const EXPORT_FIELD_RANGE_IMAGE_LABEL: &str = "Export field minimum and maximum plot (PNG)…";
+pub const EXPORT_RESIDUALS_IMAGE_LABEL: &str = "Export residual plot…";
+pub const EXPORT_COEFFS_CSV_LABEL: &str = "Export coefficients (CSV)…";
+pub const EXPORT_COEFFS_IMAGE_LABEL: &str = "Export coefficient plot…";
+pub const EXPORT_CONTINUITY_CSV_LABEL: &str = "Export continuity (CSV)…";
+pub const EXPORT_CONTINUITY_IMAGE_LABEL: &str = "Export continuity plot…";
+pub const EXPORT_FIELD_RANGE_CSV_LABEL: &str = "Export range (CSV)…";
+pub const EXPORT_FIELD_RANGE_IMAGE_LABEL: &str = "Export range plot…";
 
 const CAPTURE_FAILED: &str = "Could not capture the plot. Try again, or use Windows' Snipping \
      Tool (Win+Shift+S).";
@@ -138,6 +138,8 @@ pub struct PlotExporter {
     pending: Option<(PathBuf, PlotKind, Instant)>,
     /// The last export's result, shown under the plots.
     pub note: Option<Result<String, String>>,
+    /// MIL-03 / MIL-07: the identity and marking every export carries; set before an export.
+    pub stamp: crate::export_stamp::ExportStamp,
 }
 
 impl PlotExporter {
@@ -157,7 +159,7 @@ impl PlotExporter {
     pub fn write_csv(&mut self, kind: PlotKind, path: &Path, text: &str, rows: usize) {
         let name = Self::name(path);
         self.note = Some(
-            project_store::atomic_write::atomic_write(path, text.as_bytes())
+            project_store::atomic_write::atomic_write(path, self.stamp.csv(text).as_bytes())
                 .map(|()| {
                     format!(
                         "Exported {rows} rows of the {} plot to {name}.",
@@ -237,7 +239,8 @@ impl PlotExporter {
                 if crop.size[0] == 0 || crop.size[1] == 0 {
                     Err(CAPTURE_FAILED.to_string())
                 } else {
-                    encode_png(&crop)
+                    self.stamp
+                        .png(&crop)
                         .and_then(|bytes| {
                             project_store::atomic_write::atomic_write(path, &bytes)
                                 .map_err(|e| e.kind().to_string())
@@ -361,6 +364,58 @@ mod tests {
             text,
             "iteration,Cl,Cd,Cm\n10,5e-1,2e-2,-1e-1\n20,6e-1,2.1e-2,-1.1e-1\n"
         );
+    }
+
+    /// MIL-03 / MIL-07: a plot's CSV and PNG carry the stamp; with none set they are as before.
+    #[test]
+    fn test_mil_07_plot_exports_carry_the_stamp() {
+        use project_store::marking::{Distribution, HandlingMarking};
+        let dir = std::env::temp_dir().join(format!("orion-plot-stamp-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut exporter = PlotExporter::default();
+        exporter.record_rect(
+            PlotKind::Residuals,
+            egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(300.0, 100.0)),
+        );
+        let screenshot = egui::ColorImage::new([320, 120], egui::Color32::from_rgb(10, 20, 30));
+        let plain = dir.join("plain.csv");
+        exporter.write_csv(PlotKind::Residuals, &plain, "time,Ux\n1,0.5\n", 1);
+        assert_eq!(std::fs::read_to_string(&plain).unwrap(), "time,Ux\n1,0.5\n");
+        exporter.stamp = crate::export_stamp::ExportStamp::new(
+            Some(post_processing::provenance::ConfigIdentity {
+                orion_version: "0.1.0".into(),
+                build_id: "abc123".into(),
+                openfoam: Some("OpenFOAM v2406".into()),
+                wsl_distribution: Some("Ubuntu".into()),
+                inputs_sha256: Ok("cd".repeat(32)),
+            }),
+            HandlingMarking {
+                distribution: Some(Distribution::A),
+                ..Default::default()
+            },
+        );
+        let marked = dir.join("marked.csv");
+        exporter.write_csv(PlotKind::Residuals, &marked, "time,Ux\n1,0.5\n", 1);
+        let text = std::fs::read_to_string(&marked).unwrap();
+        assert!(text.starts_with("# DISTRIBUTION STATEMENT A."), "{text}");
+        assert!(text.contains(&"cd".repeat(32)) && text.ends_with("time,Ux\n1,0.5\n"));
+        let image = dir.join("marked.png");
+        exporter.write_image(PlotKind::Residuals, &image, &screenshot, 1.0);
+        let reader = png::Decoder::new(std::io::BufReader::new(
+            std::fs::File::open(&image).unwrap(),
+        ))
+        .read_info()
+        .unwrap();
+        let keys: Vec<_> = reader
+            .info()
+            .utf8_text
+            .iter()
+            .map(|c| c.keyword.clone())
+            .collect();
+        assert!(keys.contains(&crate::export_stamp::PNG_IDENTITY_KEY.to_string()));
+        assert!(keys.contains(&crate::export_stamp::PNG_MARKING_KEY.to_string()));
+        assert!(reader.info().height > 100, "the banner strip is missing");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

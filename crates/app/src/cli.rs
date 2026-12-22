@@ -126,6 +126,28 @@ pub enum Command {
         /// The new folder to write the clean copy to.
         dest: std::path::PathBuf,
     },
+    /// PRJ-03: branch a case — copy CASE to the new folder OUT with one parameter changed.
+    ///
+    /// The mesh (`constant/polyMesh`, `constant/triSurface`) is hard-linked to CASE's, so a
+    /// large case branches in seconds; where links are not possible (another drive) it is
+    /// copied. Everything else is copied. `--set name=value` changes one parameter in the
+    /// branch only: `speed` (inlet speed, m/s), `alpha`, `beta` (degrees), or `end_time`,
+    /// `delta_t`, `write_interval`, `kinematic_viscosity`. The branch keeps `branch_case.json`
+    /// naming its parent case and the change. Re-meshing a branch first makes its mesh private,
+    /// so the two cases never affect each other. OUT must not exist or be an empty folder.
+    /// stdout gets one line (`branched case <name>: …`); exit code 0 on success, 1 when the
+    /// case cannot be branched (no controlDict, no room, the change does not apply), 2 for an
+    /// invalid invocation.
+    BranchCase {
+        /// The case folder to branch.
+        case: std::path::PathBuf,
+        /// The new case folder to write.
+        #[arg(long)]
+        out: std::path::PathBuf,
+        /// The one change, as name=value (for example speed=40).
+        #[arg(long = "set", value_name = "NAME=VALUE")]
+        set: String,
+    },
     /// MIL-06: read an evidence package (a folder exported from the credibility record), check
     /// the SHA-256 of every file against its manifest, and write its case to DEST, ready to run
     /// again with ./Allrun.
@@ -313,6 +335,11 @@ pub enum Command {
         /// Outermost radial cell over the cell at the airfoil.
         #[arg(long, default_value_t = 200.0)]
         radial_grading: f64,
+        /// The plane the 2D mesh lies in: `xy` (empty direction z, the default) or `xz` (empty
+        /// direction y). ORION turns the inflow by the angle of attack in the x-z plane, so an
+        /// airfoil swept over alpha needs `xz`.
+        #[arg(long, default_value = "xy", value_parser = ["xy", "xz"])]
+        plane: String,
         /// Replace an existing system/blockMeshDict.
         #[arg(long)]
         overwrite: bool,
@@ -548,6 +575,15 @@ pub enum Command {
     /// afterwards. Exit 0 when written, 1 when an input is invalid (stderr names each problem and
     /// the fix; nothing is written), 2 for an unknown scheme or limiter name.
     ForwardStepCase(ForwardStepArgs),
+    /// NUM-20: reads the written definition of each reference case of a phase and prints one
+    /// line per case with its open data source, quantity and tolerance. Exit 0 when all 5
+    /// fields are filled for every case, 1 when a field is blank (stderr names it), 2 for an
+    /// unknown phase. Without `--phase` it reads every case.
+    CheckReferences {
+        /// The phase to check: 0 to 9, with 8a and 8b.
+        #[arg(long, value_name = "PHASE")]
+        phase: Option<String>,
+    },
     /// MSH-20: checks the shock zone of a solved compressible blunt-body case (its latest `p`)
     /// against the recommended cell size (Billig's standoff distance over 10) and prints the
     /// shock faces, the largest spacing across the shock and, when it is too coarse, the
@@ -565,6 +601,85 @@ pub enum Command {
         /// Body shape: cylinder (2D, or a blunt leading edge) or sphere.
         #[arg(long, default_value = "cylinder")]
         body: String,
+    },
+    /// NUM-18: a symmetry check of a solved CASE: splits the wall faces by a mirror plane, adds up
+    /// the pressure and viscous force on each half and compares them. Prints the two forces, the
+    /// ratio of their magnitudes and the difference between one force and the mirror image of
+    /// the other; a symmetric result has both within the tolerance. A symmetric setup that gives
+    /// an asymmetric result is reported as such. Exit 0 when symmetric, 1 when asymmetric or the
+    /// case cannot give the forces (stderr names the problem and the next action), 2 for an
+    /// invalid input.
+    SymmetryCheck {
+        /// The solved case folder.
+        case: std::path::PathBuf,
+        /// The plane's normal: x, y, z or three numbers such as 0,1,0.
+        #[arg(long, default_value = "y", value_name = "DIR")]
+        normal: String,
+        /// A point on the plane, as x,y,z (default 0,0,0).
+        #[arg(long, value_name = "X,Y,Z")]
+        point: Option<String>,
+        /// The largest accepted difference from symmetry, percent.
+        #[arg(long, default_value_t = post_processing::symmetry_check::DEFAULT_TOLERANCE_PERCENT)]
+        tolerance: f64,
+        /// Wall patches to include, comma-separated (default: every wall patch).
+        #[arg(long, value_delimiter = ',')]
+        patches: Vec<String>,
+        /// Fluid density, kg/m3, for an incompressible solver's kinematic pressure.
+        #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
+        density: f64,
+    },
+    /// NUM-18: a periodicity check of a solved CASE: for each pair of cyclic patches compares the
+    /// two sides (face count, area vectors, net flux, pressure force and momentum flux) and
+    /// prints the mismatch in percent. A pair inside the tolerance is periodic; a periodic setup
+    /// that gave a result that is not periodic is reported as such. Exit 0 when every pair is
+    /// periodic (or the case has no cyclic pair), 1 when a pair is not periodic or the case
+    /// cannot give the values (stderr names the problem and the next action), 2 for an invalid
+    /// input.
+    PeriodicityCheck {
+        /// The solved case folder.
+        case: std::path::PathBuf,
+        /// The largest accepted mismatch between the two sides, percent.
+        #[arg(long, default_value_t = post_processing::periodicity_check::DEFAULT_TOLERANCE_PERCENT)]
+        tolerance: f64,
+        /// Fluid density, kg/m3, for an incompressible solver's kinematic pressure and flux.
+        #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
+        density: f64,
+    },
+    /// INT-09: writes CASE's OpenFOAM mesh as a Gmsh 2.2 ASCII `.msh` file, one physical surface per
+    /// patch (the patch names survive a read back with `gmshToFoam`) and one physical volume. Every
+    /// cell must be a tetrahedron, hexahedron, prism or pyramid. Prints the cell and patch counts
+    /// written to stdout. Exit 0 on success, 1 when the mesh is missing or has a cell Gmsh has no
+    /// element for (stderr names the fix), 2 for an unknown format or an existing output file.
+    ExportMesh {
+        /// The meshed case folder.
+        case: std::path::PathBuf,
+        /// The format: gmsh.
+        #[arg(long, default_value = "gmsh")]
+        format: String,
+        /// The file to write; an existing file is never overwritten.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+    },
+    /// RUN-06: a preview of how CASE's mesh splits across CORES processors with a METHOD
+    /// (scotch, simple or hierarchical): decomposes a scratch copy of the mesh (the case is not
+    /// touched) and prints, on stdout, the cells on each processor, the load imbalance (the
+    /// busiest processor's cells above the average, in percent) and the faces at processor
+    /// boundaries; the independent count from `cellDecomposition` and `decomposePar`'s own
+    /// imbalance go to stderr. Exit 0 on success, 1 when the mesh is missing or decomposePar
+    /// fails, 2 for an invalid input (fewer than 2 cores, an unknown method).
+    DecompositionPreview {
+        /// The meshed case folder.
+        case: std::path::PathBuf,
+        /// The number of processors (2 or more).
+        #[arg(long)]
+        cores: u32,
+        /// The method: scotch, simple or hierarchical.
+        #[arg(long, default_value = "scotch")]
+        method: String,
+        /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
+        /// OpenFOAM).
+        #[arg(long, value_name = "DISTRIBUTION:VERSION")]
+        openfoam: Option<String>,
     },
     /// NUM-06: a time-step convergence study of a transient CASE (already meshed): three copies
     /// in a new `time-step-study-<n>` folder beside it, with time steps DT, RATIO x DT and
@@ -663,6 +778,36 @@ pub enum Command {
         /// Cells across the height (default 100).
         #[arg(long)]
         height_cells: Option<u32>,
+    },
+    /// NUM-08 / NUM-10: a comparison study of a written, meshed CASE over one setting: `--vary
+    /// schemes` (first-order upwind, second-order linearUpwind and limited limitedLinear: the
+    /// Case Setup presets) or `--vary turbulence` (kEpsilon, kOmegaSST, SpalartAllmaras). SETUP
+    /// is the case's Case Setup file (Case Setup > Export setup). One case per option is made
+    /// in a new `compare-<setting>-<n>.study` folder beside CASE (the mesh is kept, each case
+    /// rewritten from SETUP with that one setting changed) and solved; then stdout holds the
+    /// comparison table as CSV (each case's final force coefficients, then the max-min and
+    /// percent-of-mean spread rows) and the study folder holds comparison-table.csv and
+    /// comparison-plot.pdf. Exit 0 when the study completes, 1 when a run fails or has no
+    /// coefficients, 2 for an invalid input (unknown --vary, unreadable setup).
+    CompareStudy {
+        /// The written and meshed case folder.
+        case: std::path::PathBuf,
+        /// The case's Case Setup file (TOML).
+        #[arg(long, value_name = "FILE")]
+        setup: std::path::PathBuf,
+        /// What to vary: `schemes` or `turbulence`.
+        #[arg(long, value_name = "WHAT")]
+        vary: String,
+        /// The length unit the setup's lengths are in: mm, cm, m, in or ft.
+        #[arg(long, default_value = "m")]
+        length_unit: String,
+        /// How many cases to solve at once.
+        #[arg(long, default_value_t = 1)]
+        parallel: usize,
+        /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
+        /// OpenFOAM).
+        #[arg(long, value_name = "DISTRIBUTION:VERSION")]
+        openfoam: Option<String>,
     },
     /// ADV-09: write a 1D acoustic pulse case (`rhoCentralFoam`, still air, a 100 Pa pulse
     /// running toward the outlet) into CASE with the outlet condition under test. Run `blockMesh`
@@ -790,8 +935,9 @@ pub enum Command {
         #[arg(long, value_name = "NAME")]
         fluid: Option<String>,
     },
-    /// ADV-37: read a solved case and print the mass flow of each inlet and outlet patch, the
-    /// mass flow balance error and, with `--from` and `--to`, the static and total pressure drop
+    /// ADV-37 / NUM-03: read a solved case and print the mass flow of each inlet and outlet patch,
+    /// the mass flow balance error, the momentum balance (and, with `--compressible`, the energy
+    /// balance) with its imbalance in percent and, with `--from` and `--to`, the static and total pressure drop
     /// and the loss coefficient between two patches (needs the `surfaceAverage_<patch>` outputs of
     /// the run). Exit 0 when printed, 1 when the case cannot give them (stderr names the problem
     /// and the next action), 2 for an invalid invocation.
@@ -801,12 +947,25 @@ pub enum Command {
         /// Fluid density, kg/m3 (for the incompressible solvers' kinematic flux and pressure).
         #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
         density: f64,
+        /// The case is from a compressible solver (its flux is kg/s and its pressure Pa, so keep
+        /// the default density of 1): the energy balance is computed too.
+        #[arg(long)]
+        compressible: bool,
         /// The patch the flow enters through, for the pressure drop.
         #[arg(long, requires = "to")]
         from: Option<String>,
         /// The patch the flow leaves through.
         #[arg(long, requires = "from")]
         to: Option<String>,
+        /// NUM-16: also compare the force on the walls along this direction (x, y, z or three
+        /// numbers such as 1,0,0): its pressure part, viscous part and total by the surface
+        /// integral, the total by the momentum balance, and how far apart the two are.
+        #[arg(long, value_name = "DIR")]
+        force_direction: Option<String>,
+        /// NUM-16: the method whose total is reported as the selected one: `surface` (default)
+        /// or `momentum`.
+        #[arg(long, value_name = "METHOD", default_value = "surface")]
+        force_method: String,
     },
     /// MIL-08: compute the static stability and control derivatives of a finished study (a
     /// sweep over angle of attack, sideslip or a control deflection) and write them with their
@@ -847,6 +1006,172 @@ pub enum Command {
         /// The axis systems to report (comma separated).
         #[arg(long, value_name = "A,B", value_delimiter = ',', default_value = "stability,body", value_parser = ["body", "stability", "wind"])]
         axes: Vec<String>,
+    },
+    /// NUM-11: write a Latin hypercube design (a simple uncertainty-propagation sample) over the
+    /// parameters given with `--var`, as a CSV of `--samples` rows, one column per parameter.
+    ///
+    /// `--var alpha=-2:8` is uniform between the two limits; `--var speed=normal:40:2` is normal
+    /// with that mean and standard deviation. Each parameter's range is cut into `--samples`
+    /// equally likely strata, each used once, and the columns are paired so they are nearly
+    /// uncorrelated; the same `--seed` gives the same design. The sample has exactly each
+    /// parameter's mean and variance. Run the rows as an explicit-list study, then
+    /// `orion propagate-uncertainty` gives the output's mean and variance. Exit 0 when OUT was
+    /// written, 1 when the design is invalid or OUT cannot be written, 2 for an invalid
+    /// invocation.
+    LhsDesign {
+        /// A sampled parameter: NAME=LOW:HIGH or NAME=normal:MEAN:STDDEV (repeat for each).
+        #[arg(long = "var", value_name = "SPEC", required = true)]
+        vars: Vec<String>,
+        /// The number of samples (cases).
+        #[arg(long, value_name = "N", default_value_t = 100)]
+        samples: usize,
+        /// The random seed.
+        #[arg(long, value_name = "N", default_value_t = 1)]
+        seed: u64,
+        /// The CSV to write.
+        #[arg(long, value_name = "FILE")]
+        out: std::path::PathBuf,
+    },
+    /// NUM-11: the mean and variance of one coefficient over the finished cases of a study that
+    /// ran a Latin hypercube design. stdout gets one line. Exit 0 on success, 1 when the study
+    /// cannot be read or has fewer than 2 results, 2 for an invalid invocation.
+    PropagateUncertainty {
+        /// The study folder (`<project name>.study`).
+        study: std::path::PathBuf,
+        /// The coefficient column, for example `Cd`.
+        #[arg(long, value_name = "NAME")]
+        coefficient: String,
+    },
+    /// INT-12: optimize parameters against an objective, with a fixed number of evaluations.
+    ///
+    /// `--var alpha=-2:8` gives each parameter's bounds. Every evaluation runs the program given
+    /// with `--evaluator` (plus each `--evaluator-arg`), which receives the parameters as
+    /// `NAME=VALUE` arguments and writes the objective to minimize as the last line of its
+    /// output (it can run a solver case: see `orion branch-case`). The search is ORION's
+    /// built-in Nelder-Mead simplex, or, with `--tool`, an open-source optimizer or
+    /// design-of-experiments program that talks to ORION in JSON lines on its standard input and
+    /// output (the protocol is in the study crate's `optimize` module documentation). stdout gets
+    /// every evaluation and the best one as CSV; `--out` also writes it. Exit 0 on success, 1
+    /// when an evaluation or the tool fails, 2 for an invalid invocation.
+    Optimize {
+        /// A parameter and its bounds: NAME=LOW:HIGH (repeat for each).
+        #[arg(long = "var", value_name = "SPEC", required = true)]
+        vars: Vec<String>,
+        /// The evaluator program.
+        #[arg(long, value_name = "PROGRAM")]
+        evaluator: String,
+        /// An argument for the evaluator, before the parameters (repeatable).
+        #[arg(long = "evaluator-arg", value_name = "ARG", allow_hyphen_values = true)]
+        evaluator_args: Vec<String>,
+        /// The number of evaluations.
+        #[arg(long, value_name = "N", default_value_t = 20)]
+        evals: usize,
+        /// Stop early when every simplex vertex is within this of the best, in every parameter's
+        /// own unit (built-in optimizer only; 0 uses all evaluations).
+        #[arg(long, value_name = "TOL", default_value_t = 0.0)]
+        tolerance: f64,
+        /// An external optimizer program to search instead of the built-in one.
+        #[arg(long, value_name = "PROGRAM")]
+        tool: Option<String>,
+        /// An argument for the external optimizer (repeatable).
+        #[arg(long = "tool-arg", value_name = "ARG", allow_hyphen_values = true)]
+        tool_args: Vec<String>,
+        /// Also write the evaluations to this CSV.
+        #[arg(long, value_name = "FILE")]
+        out: Option<std::path::PathBuf>,
+    },
+    /// INT-14: build a surrogate table of one coefficient from a finished study (cubic radial
+    /// basis interpolation with a linear trend over the study's varied parameters) and print its
+    /// model error: each case predicted from all the others (leave one out), as a percent of the
+    /// coefficient's range and of its own value. With `--at alpha=3,flap=7` it also prints the
+    /// surrogate's value there (and says when that is outside the study's range). `--table`
+    /// writes the cases with their leave-one-out errors. Exit 0 on success, 1 when the study
+    /// cannot give a surrogate, 2 for an invalid invocation.
+    Surrogate {
+        /// The study folder (`<project name>.study`).
+        study: std::path::PathBuf,
+        /// The coefficient column, for example `Cl`.
+        #[arg(long, value_name = "NAME")]
+        coefficient: String,
+        /// The parameters to interpolate over, comma separated (default: every varied one).
+        #[arg(long, value_name = "A,B", value_delimiter = ',')]
+        params: Vec<String>,
+        /// A point to predict: NAME=VALUE,NAME=VALUE.
+        #[arg(long, value_name = "POINT", allow_hyphen_values = true)]
+        at: Option<String>,
+        /// Write the cases and their leave-one-out errors to this CSV.
+        #[arg(long, value_name = "FILE")]
+        table: Option<std::path::PathBuf>,
+    },
+    /// PRJ-02: write a ready-made case template into CASE (made if missing): `external-aero`
+    /// (a NACA 0012 at 4 degrees, kOmegaSST), `internal-flow` (a straight water pipe) or
+    /// `icing-prep` (a cylinder in a 50 m/s stream, with `droplets.json` for the droplet
+    /// tracking). Each runs with `blockMesh` and `simpleFoam` and no edit. `--list` prints the
+    /// templates. stdout gets `template`, `cells` and each `step`; exit 0 when written, 1 when the
+    /// folder holds another case (stderr names the fix; nothing is overwritten), 2 for an invalid
+    /// invocation (an unknown template).
+    NewCase {
+        /// The case folder to write into.
+        #[arg(required_unless_present = "list")]
+        case: Option<std::path::PathBuf>,
+        /// `external-aero`, `internal-flow` or `icing-prep`.
+        #[arg(long, value_name = "NAME", required_unless_present = "list")]
+        template: Option<String>,
+        /// Print the templates and exit.
+        #[arg(long)]
+        list: bool,
+    },
+    /// PRJ-10: add a note or tags to a project, one of its study cases or one of its runs, or show
+    /// them. They are kept in `NAME.notes.json` beside the project file and found by `orion
+    /// search`. `--on project` (the default), `--on case:case-004` or `--on run:run-1`; `--text`
+    /// replaces the note (an empty text clears it); `--add-tag` and `--remove-tag` can be
+    /// repeated. With none of the three, the note and tags are printed. Exit 0 on success, 1 when
+    /// the project has no project file in DIR, a tag or note is invalid, or the file cannot be
+    /// written (stderr names the fix; nothing is written), 2 for an invalid invocation.
+    Note {
+        /// The folder holding the project file (`NAME.orion.json`).
+        dir: std::path::PathBuf,
+        /// The project's name.
+        name: String,
+        /// What the note is on: `project`, `case:<folder>` or `run:<id>`.
+        #[arg(long, value_name = "WHAT", default_value = "project")]
+        on: String,
+        /// The note text (replaces any note; empty clears it).
+        #[arg(long, value_name = "TEXT")]
+        text: Option<String>,
+        /// A tag to add (repeatable).
+        #[arg(long = "add-tag", value_name = "TAG")]
+        add_tags: Vec<String>,
+        /// A tag to remove (repeatable).
+        #[arg(long = "remove-tag", value_name = "TAG")]
+        remove_tags: Vec<String>,
+    },
+    /// PRJ-11: search the projects in DIR, their study cases and their runs by name, tag, date or
+    /// solver; the notes (PRJ-10) are searched too. Every option given must match. stdout gets
+    /// one tab-separated line per match (kind, project, id, date, solver, tags, label or first
+    /// line of the note) and then the count. Exit 0 (also for no match), 1 when DIR cannot be
+    /// read or a date is invalid, 2 for an invalid invocation.
+    Search {
+        /// The folder holding the projects.
+        dir: std::path::PathBuf,
+        /// Words that must all appear (any case) in the name, label, id, tags or notes.
+        #[arg(long, value_name = "WORDS", default_value = "")]
+        text: String,
+        /// A tag the item must carry (repeatable; all must match).
+        #[arg(long = "tag", value_name = "TAG")]
+        tags: Vec<String>,
+        /// The solver the item's controlDict names, for example `simpleFoam`.
+        #[arg(long, value_name = "SOLVER")]
+        solver: Option<String>,
+        /// Only items dated on or after this day (YYYY-MM-DD).
+        #[arg(long, value_name = "DATE")]
+        since: Option<String>,
+        /// Only items dated on or before this day (YYYY-MM-DD).
+        #[arg(long, value_name = "DATE")]
+        until: Option<String>,
+        /// Only this kind: `project`, `case` or `run`.
+        #[arg(long, value_name = "KIND", value_parser = ["project", "case", "run"])]
+        kind: Option<String>,
     },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
@@ -1063,6 +1388,34 @@ pub fn export_case(case: &std::path::Path, dest: &std::path::Path) -> i32 {
     }
 }
 
+/// PRJ-03: `orion branch-case <CASE> --out <DIR> --set name=value`. Returns the exit code.
+pub fn branch_case(case: &std::path::Path, out: &std::path::Path, set: &str) -> i32 {
+    if let Err(e) = crate::branch_case::parse_change(set) {
+        eprintln!("Error: {e}");
+        return EXIT_INVALID_INVOCATION;
+    }
+    match crate::branch_case::branch_case(case, out, set) {
+        Ok(report) => {
+            let name = out
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned()) // path-ok: the folder name only
+                .unwrap_or_default();
+            tracing::info!(
+                "branch-case: {} linked, {} copied",
+                report.copy.linked_files,
+                report.copy.copied_files
+            );
+            println!("{}", report.summary(&name));
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            tracing::error!("branch-case: {e}");
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
 /// MIL-06: `orion import-evidence <PACKAGE> <DEST>`. Returns the exit code.
 pub fn import_evidence(package: &std::path::Path, dest: &std::path::Path) -> i32 {
     match crate::evidence_package::import_package(package, dest) {
@@ -1099,6 +1452,24 @@ pub fn version_description(files: &[std::path::PathBuf], out: &std::path::Path) 
 }
 
 /// MIL-07: the error when a project's marking file cannot be read.
+/// MIL-03 / MIL-07: the identity and the project's marking for a file `orion` writes from
+/// `case`. The WSL2 distribution is the one chosen in Settings > OpenFOAM, when saved. A marking
+/// that cannot be read stops the export (`Err` holds the message), so marked data never leaves
+/// unmarked.
+pub fn cli_export_stamp(
+    case: &std::path::Path,
+) -> Result<crate::export_stamp::ExportStamp, String> {
+    let marking = project_store::marking::HandlingMarking::for_case_dir(case)
+        .map_err(|e| marking_unreadable(&e))?;
+    let saved: Option<SavedState> =
+        crate::state_file::StateFile::in_app_data().and_then(|f| f.load());
+    let chosen = saved.and_then(|s| s.openfoam.chosen);
+    Ok(crate::export_stamp::ExportStamp::new(
+        Some(crate::config_identity(case, chosen.as_ref())),
+        marking,
+    ))
+}
+
 fn marking_unreadable(e: &std::io::Error) -> String {
     format!(
         "Error: the project's handling marking (<project>.marking.json) could not be read \
@@ -1296,14 +1667,63 @@ pub fn bend_case(
     }
 }
 
+/// NUM-16: `x`, `y`, `z` or three comma-separated numbers (not all zero) as a direction.
+pub fn parse_force_direction(text: &str) -> Result<[f64; 3], String> {
+    let bad = || {
+        format!(
+            "the force direction '{text}' is not x, y, z or three numbers such as 1,0,0 \
+             (not all zero)"
+        )
+    };
+    let v = match text.trim().to_ascii_lowercase().as_str() {
+        "x" => [1.0, 0.0, 0.0],
+        "y" => [0.0, 1.0, 0.0],
+        "z" => [0.0, 0.0, 1.0],
+        other => {
+            let parts: Vec<f64> = other
+                .split(',')
+                .map(|t| t.trim().parse::<f64>())
+                .collect::<Result<_, _>>()
+                .map_err(|_| bad())?;
+            let [a, b, c] = parts[..] else {
+                return Err(bad());
+            };
+            [a, b, c]
+        }
+    };
+    if v.iter().all(|c| c.is_finite()) && v.iter().any(|c| *c != 0.0) {
+        Ok(v)
+    } else {
+        Err(bad())
+    }
+}
+
 /// ADV-37: `orion flow-balance` — see `Command::FlowBalance`.
 pub fn flow_balance(
     case: &std::path::Path,
     density: f64,
+    compressible: bool,
     from: Option<&str>,
     to: Option<&str>,
+    force: Option<(&str, &str)>,
 ) -> i32 {
     use post_processing::flow_balance::{flow_balance, pressure_loss};
+    // NUM-16: the force options are checked before any file is read.
+    let force = match force.map(|(direction, method)| {
+        let direction = parse_force_direction(direction)?;
+        let method =
+            post_processing::domain_balance::ForceMethod::parse(method).ok_or_else(|| {
+                format!("unknown force method '{method}'. Use --force-method surface or momentum")
+            })?;
+        Ok::<_, String>((direction, method))
+    }) {
+        None => None,
+        Some(Ok(f)) => Some(f),
+        Some(Err(why)) => {
+            eprintln!("Error: {why}.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
     if !density.is_finite() || density <= 0.0 {
         eprintln!("Error: --density must be above 0 kg/m3.");
         return EXIT_INVALID_INVOCATION;
@@ -1316,6 +1736,25 @@ pub fn flow_balance(
         }
     };
     print!("{}", balance.report());
+    // NUM-03: the momentum balance, and the energy balance of a compressible case.
+    match post_processing::domain_balance::domain_balance(case, density, compressible) {
+        Ok(domain) => {
+            print!("{}", domain.report());
+            if let Some((direction, method)) = force {
+                match domain.momentum.force_comparison(direction) {
+                    Ok(c) => print!("{}", c.report(method)),
+                    Err(e) => {
+                        eprintln!("Error: {e}");
+                        return EXIT_INVALID_INVOCATION;
+                    }
+                }
+            }
+        }
+        Err(e) => {
+            eprintln!("Error: the momentum balance could not be made: {e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    }
     if let (Some(from), Some(to)) = (from, to) {
         match pressure_loss(case, &balance, from, to, density, true) {
             Ok(l) => println!(
@@ -1329,6 +1768,48 @@ pub fn flow_balance(
         }
     }
     EXIT_SUCCESS
+}
+
+/// PRJ-02: `orion new-case` — see `Command::NewCase`.
+pub fn new_case(case: Option<&std::path::Path>, template: Option<&str>, list: bool) -> i32 {
+    use crate::case_templates::CaseTemplate;
+    if list {
+        for t in CaseTemplate::ALL {
+            println!("{}\t{}", t.slug(), t.label());
+        }
+        return EXIT_SUCCESS;
+    }
+    let (Some(case), Some(name)) = (case, template) else {
+        eprintln!(
+            "Error: give a case folder and --template. Run 'orion new-case --list' for the names."
+        );
+        return EXIT_INVALID_INVOCATION;
+    };
+    let Some(template) = CaseTemplate::from_slug(name) else {
+        eprintln!("Error: '{name}' is not a template. Run 'orion new-case --list' for the names.");
+        return EXIT_INVALID_INVOCATION;
+    };
+    match crate::case_templates::write_template(case, template) {
+        Ok(w) => {
+            println!("template {}", template.slug());
+            if w.cells > 0 {
+                println!("cells {}", w.cells);
+            }
+            for step in &w.steps {
+                println!("step {step}");
+            }
+            for note in &w.notes {
+                eprintln!("{note}");
+            }
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
 }
 
 /// ADV-36: `orion pipe-case` — see `Command::PipeCase`.
@@ -2002,6 +2483,274 @@ pub fn time_step_study(
     }
 }
 
+/// NUM-08 / NUM-10: `orion compare-study` — see `Command::CompareStudy`.
+pub fn compare_study(
+    case: &std::path::Path,
+    setup: &std::path::Path,
+    vary: &str,
+    length_unit: &str,
+    parallel: usize,
+    openfoam: Option<&str>,
+) -> i32 {
+    use crate::compare_study as cs;
+    let Some(kind) = cs::CompareKind::parse(vary) else {
+        eprintln!("Error: unknown setting '{vary}'. Use --vary schemes or --vary turbulence.");
+        return EXIT_INVALID_INVOCATION;
+    };
+    let unit = match length_unit.to_ascii_lowercase().as_str() {
+        "mm" => case_writer::units::LengthUnit::Millimetre,
+        "cm" => case_writer::units::LengthUnit::Centimetre,
+        "m" => case_writer::units::LengthUnit::Metre,
+        "in" => case_writer::units::LengthUnit::Inch,
+        "ft" => case_writer::units::LengthUnit::Foot,
+        other => {
+            eprintln!(
+                "Error: unknown length unit '{other}'. Use --length-unit mm, cm, m, in or ft."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let state = match std::fs::read_to_string(setup)
+        .map_err(|e| format!("it could not be read ({e})"))
+        .and_then(|t| crate::setup_file::from_text(&t))
+    {
+        Ok(state) => state,
+        Err(why) => {
+            eprintln!(
+                "Error: the setup file cannot be used: {why}. Export it again with Case Setup > \
+                 Export setup."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let study_dir = cs::next_study_folder(case, kind);
+    let made = match cs::prepare(case, &state, Some(unit), kind, &study_dir) {
+        Ok(made) => made,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let saved: SavedState = crate::state_file::StateFile::in_app_data()
+        .and_then(|f| f.load())
+        .unwrap_or_default();
+    let installation = match resolve_installation(
+        openfoam,
+        &saved.openfoam,
+        &wsl2_bridge::installation::WslProbe,
+    ) {
+        Ok(installation) => installation,
+        Err(refusal) => {
+            eprintln!("{}", refusal.message);
+            return refusal.exit_code;
+        }
+    };
+    eprintln!("{}: {} cases solving.", kind.title(), made.len());
+    let timeout = std::time::Duration::from_secs(6 * 3600);
+    if let Err(why) = cs::run(&made, &installation, parallel, timeout) {
+        eprintln!("Error: {why}.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    match cs::write_outputs(&study_dir, kind) {
+        Ok((_, table)) => {
+            print!("{table}");
+            eprintln!(
+                "Wrote {} and {} in the study folder.",
+                cs::TABLE_FILE,
+                cs::PLOT_FILE
+            );
+            EXIT_SUCCESS
+        }
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// NUM-18: `orion symmetry-check` — see `Command::SymmetryCheck`.
+pub fn symmetry_check(
+    case: &std::path::Path,
+    normal: &str,
+    point: Option<&str>,
+    tolerance: f64,
+    patches: &[String],
+    density: f64,
+) -> i32 {
+    use post_processing::symmetry_check::{check_case, SymmetryPlane};
+    let invalid = |why: String| {
+        eprintln!("Error: {why}.");
+        EXIT_INVALID_INVOCATION
+    };
+    let normal = match parse_force_direction(normal) {
+        Ok(n) => n,
+        Err(why) => return invalid(why.replace("force direction", "normal")),
+    };
+    let point = match point {
+        None => [0.0; 3],
+        Some(text) => {
+            let parts: Result<Vec<f64>, _> =
+                text.split(',').map(|t| t.trim().parse::<f64>()).collect();
+            match parts.ok().as_deref() {
+                Some(&[x, y, z]) => [x, y, z],
+                _ => {
+                    return invalid(format!(
+                        "the point '{text}' is not three numbers such as 0,0,0"
+                    ))
+                }
+            }
+        }
+    };
+    if !density.is_finite() || density <= 0.0 {
+        return invalid("--density must be above 0 kg/m3".to_string());
+    }
+    let plane = match SymmetryPlane::new(point, normal) {
+        Ok(p) => p,
+        Err(why) => return invalid(why),
+    };
+    match check_case(case, patches, density, plane, tolerance) {
+        Ok(check) => {
+            print!("{}", check.report());
+            if check.symmetric {
+                EXIT_SUCCESS
+            } else {
+                EXIT_OPERATIONAL_FAILURE
+            }
+        }
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// NUM-18: `orion periodicity-check` — see `Command::PeriodicityCheck`.
+pub fn periodicity_check(case: &std::path::Path, tolerance: f64, density: f64) -> i32 {
+    if !density.is_finite() || density <= 0.0 {
+        eprintln!("Error: --density must be above 0 kg/m3.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    if !tolerance.is_finite() || tolerance < 0.0 {
+        eprintln!("Error: --tolerance must be a percentage of 0 or more.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    match post_processing::periodicity_check::check_case(case, density, tolerance) {
+        Ok(check) => {
+            print!("{}", check.report());
+            if check.periodic {
+                EXIT_SUCCESS
+            } else {
+                EXIT_OPERATIONAL_FAILURE
+            }
+        }
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// INT-09: `orion export-mesh` — see `Command::ExportMesh`.
+pub fn export_mesh(case: &std::path::Path, format: &str, out: &std::path::Path) -> i32 {
+    if !format.eq_ignore_ascii_case("gmsh") {
+        eprintln!(
+            "Error: '{format}' is not a format ORION writes itself. Use --format gmsh, or run \
+             foamMeshToFluent or foamToVTK in the case for Fluent or VTK."
+        );
+        return EXIT_INVALID_INVOCATION;
+    }
+    if out.exists() {
+        eprintln!("Error: the output file already exists. Choose a new --out file.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let text = match meshing::mesh_formats::gmsh_text(case) {
+        Ok(t) => t,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let summary = match meshing::mesh_formats::MeshSummary::of_case(case) {
+        Ok(s) => s,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    if let Err(e) = std::fs::write(out, text) {
+        eprintln!(
+            "Error: the file could not be written ({}). Choose a folder you can write to.",
+            e.kind()
+        );
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    println!("cells {}", summary.cells);
+    for (name, faces) in &summary.patches {
+        println!("patch {name} {faces}");
+    }
+    EXIT_SUCCESS
+}
+
+/// RUN-06: `orion decomposition-preview` — see `Command::DecompositionPreview`.
+pub fn decomposition_preview(
+    case: &std::path::Path,
+    cores: u32,
+    method: &str,
+    openfoam: Option<&str>,
+) -> i32 {
+    use case_writer::dict_writer::DecompositionMethod;
+    let Some(method) = DecompositionMethod::from_keyword(&method.to_ascii_lowercase()) else {
+        eprintln!("Error: unknown method '{method}'. Use --method scotch, simple or hierarchical.");
+        return EXIT_INVALID_INVOCATION;
+    };
+    if cores < 2 {
+        eprintln!("Error: --cores {cores} is too few. Give 2 or more processors.");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let saved: SavedState = crate::state_file::StateFile::in_app_data()
+        .and_then(|f| f.load())
+        .unwrap_or_default();
+    let installation = match resolve_installation(
+        openfoam,
+        &saved.openfoam,
+        &wsl2_bridge::installation::WslProbe,
+    ) {
+        Ok(installation) => installation,
+        Err(refusal) => {
+            eprintln!("{}", refusal.message);
+            return refusal.exit_code;
+        }
+    };
+    let mut bridge = wsl2_bridge::Wsl2Bridge::for_installation(&installation);
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    match run_control::decomposition_preview::preview(
+        &mut bridge,
+        &installation.distribution,
+        case,
+        &std::env::temp_dir(),
+        cores,
+        method,
+        &cancel,
+    ) {
+        Ok(p) => {
+            for line in p.stats.report_lines() {
+                println!("{line}");
+            }
+            if let Some(i) = p.independent_imbalance_percent {
+                eprintln!("Independent count from cellDecomposition: {i:.4} %.");
+            }
+            if let Some(r) = p.reported_imbalance_percent {
+                eprintln!("decomposePar reports: {r:.4} %.");
+            }
+            EXIT_SUCCESS
+        }
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
 /// MSH-20: `orion shock-check` — see `Command::ShockCheck`.
 pub fn shock_check(case: &std::path::Path, mach: f64, nose_radius: f64, body: &str) -> i32 {
     use meshing::shock_zone::{check_case, standoff_distance, BluntBody};
@@ -2036,6 +2785,59 @@ pub fn shock_check(case: &std::path::Path, mach: f64, nose_radius: f64, body: &s
             eprintln!("Error: {problem}");
             EXIT_OPERATIONAL_FAILURE
         }
+    }
+}
+
+/// NUM-20: `orion check-references` — see `Command::CheckReferences`.
+pub fn check_references(phase: Option<&str>) -> i32 {
+    use numerical_trust::reference_definitions as defs;
+    if let Some(p) = phase {
+        if !defs::is_known_phase(p) {
+            eprintln!(
+                "Error: unknown phase '{p}'. Use --phase with one of {}.",
+                defs::PHASES.join(", ")
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    }
+    let cases = match defs::embedded() {
+        Ok(c) => c,
+        Err(problem) => {
+            eprintln!("Error: {problem}. Reinstall ORION or report this build.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let report = defs::check_phase(&cases, phase);
+    for check in &report.cases {
+        let Some(def) = cases.iter().find(|c| c.id == check.id) else {
+            continue;
+        };
+        println!(
+            "{}\t{}/5\t{}\t{}\t{} {}",
+            def.id,
+            check.filled(),
+            def.open_data_source,
+            def.quantity,
+            def.tolerance.map(|t| t.to_string()).unwrap_or_default(),
+            def.tolerance_unit
+        );
+        if !check.missing.is_empty() {
+            eprintln!(
+                "Error: reference case '{}' has no {}. Fill it in docs/verification/reference-cases.toml.",
+                check.id,
+                check.missing.join(", ")
+            );
+        }
+    }
+    println!(
+        "check-references: {} cases, {:.0} percent of fields filled",
+        report.cases.len(),
+        report.percent_filled()
+    );
+    if report.is_complete() {
+        EXIT_SUCCESS
+    } else {
+        EXIT_OPERATIONAL_FAILURE
     }
 }
 
@@ -2233,6 +3035,244 @@ pub fn forward_step_case(args: &ForwardStepArgs) -> i32 {
             EXIT_OPERATIONAL_FAILURE
         }
     }
+}
+
+fn write_text(path: &std::path::Path, text: &str) -> Result<(), i32> {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    project_store::atomic_write::atomic_write(path, text.as_bytes()).map_err(|e| {
+        eprintln!("Error: could not write {name} ({e}). Choose a folder you can write to.");
+        EXIT_OPERATIONAL_FAILURE
+    })
+}
+
+/// NUM-11: `orion lhs-design` — see `Command::LhsDesign`.
+pub fn lhs_design(vars: &[String], samples: usize, seed: u64, out: &std::path::Path) -> i32 {
+    let variables: Result<Vec<_>, String> = vars
+        .iter()
+        .map(|v| crate::study_design::parse_variable(v))
+        .collect();
+    let csv = variables.and_then(|v| crate::study_design::design_csv(&v, samples, seed));
+    match csv {
+        Ok(csv) => match write_text(out, &csv) {
+            Ok(()) => {
+                println!(
+                    "wrote a Latin hypercube design of {samples} samples over {} parameter{} (seed {seed})",
+                    vars.len(),
+                    if vars.len() == 1 { "" } else { "s" }
+                );
+                EXIT_SUCCESS
+            }
+            Err(code) => code,
+        },
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// NUM-11: `orion propagate-uncertainty` — see `Command::PropagateUncertainty`.
+pub fn propagate_uncertainty(study: &std::path::Path, coefficient: &str) -> i32 {
+    let text = crate::study_results::read_study(study)
+        .and_then(|r| crate::study_design::propagation_text(&r, coefficient));
+    match text {
+        Ok(t) => {
+            println!("{t}");
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// INT-12: `orion optimize` — see `Command::Optimize`.
+#[allow(clippy::too_many_arguments)]
+pub fn optimize(
+    vars: &[String],
+    evaluator: &str,
+    evaluator_args: &[String],
+    evals: usize,
+    tolerance: f64,
+    tool: Option<&str>,
+    tool_args: &[String],
+    out: Option<&std::path::Path>,
+) -> i32 {
+    let request = crate::study_design::SearchRequest {
+        vars,
+        evaluator,
+        evaluator_args,
+        evals,
+        tolerance,
+        tool,
+        tool_args,
+    };
+    let never = std::sync::atomic::AtomicBool::new(false);
+    let found = crate::study_design::search(&request, &never, &mut |count, result| match result {
+        Ok(v) => eprintln!("evaluation {count} of {evals}: objective {v}"),
+        Err(e) => eprintln!("evaluation {count} of {evals} failed: {e}"),
+    });
+    match found {
+        Ok(f) => {
+            let csv = f.csv();
+            print!("{csv}");
+            if let Some(path) = out {
+                if let Err(code) = write_text(path, &csv) {
+                    return code;
+                }
+            }
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// INT-14: `orion surrogate` — see `Command::Surrogate`.
+pub fn surrogate(
+    study: &std::path::Path,
+    coefficient: &str,
+    params: &[String],
+    at: Option<&str>,
+    table: Option<&std::path::Path>,
+) -> i32 {
+    let run = || -> Result<(String, String), String> {
+        let results = crate::study_results::read_study(study)?;
+        let s = crate::study_design::fit_surrogate(&results, coefficient, params)?;
+        let at = at.map(crate::study_design::parse_point).transpose()?;
+        let text = crate::study_design::surrogate_text(&s, coefficient, at.as_ref())?;
+        Ok((text, s.table_csv()))
+    };
+    match run() {
+        Ok((text, csv)) => {
+            if let Some(path) = table {
+                if let Err(code) = write_text(path, &csv) {
+                    return code;
+                }
+            }
+            println!("{text}");
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// PRJ-10: `orion note` — see `Command::Note`.
+pub fn note(
+    dir: &std::path::Path,
+    name: &str,
+    on: &str,
+    text: Option<&str>,
+    add_tags: &[String],
+    remove_tags: &[String],
+) -> i32 {
+    use project_store::annotations::{Annotations, Target};
+    let run = || -> Result<String, String> {
+        if !project_store::project_file::project_exists(dir, name) {
+            return Err(format!(
+                "There is no project '{name}' in that folder. Check the name, or run 'orion \
+                 search' on the folder to list its projects."
+            ));
+        }
+        let target = match on.split_once(':') {
+            None if on == "project" => Target::Project,
+            Some(("case", id)) if !id.is_empty() => Target::Case(id.to_string()),
+            Some(("run", id)) if !id.is_empty() => Target::Run(id.to_string()),
+            _ => {
+                return Err(format!(
+                    "'{on}' is not something a note can be on. Use project, case:<folder> (for \
+                     example case:case-004) or run:<id>."
+                ))
+            }
+        };
+        let mut notes = Annotations::load(dir, name)
+            .map_err(|e| format!("The project's notes could not be read ({e}). Check the file."))?;
+        let changing = text.is_some() || !add_tags.is_empty() || !remove_tags.is_empty();
+        if let Some(t) = text {
+            notes.set_text(&target, t)?;
+        }
+        for tag in add_tags {
+            notes.add_tag(&target, tag)?;
+        }
+        for tag in remove_tags {
+            if !notes.remove_tag(&target, tag) {
+                return Err(format!(
+                    "'{on}' has no tag '{tag}'. Check the spelling, or show its tags without \
+                     --remove-tag."
+                ));
+            }
+        }
+        if changing {
+            notes.save(dir, name).map_err(|e| {
+                format!("The notes could not be written ({e}). Choose a folder you can write to.")
+            })?;
+        }
+        let note = notes.note(&target);
+        Ok(format!(
+            "{on}: tags [{}]; note: {}",
+            note.tags.join(", "),
+            if note.text.is_empty() {
+                "(none)"
+            } else {
+                &note.text
+            }
+        ))
+    };
+    match run() {
+        Ok(line) => {
+            println!("{line}");
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// PRJ-11: `orion search` — see `Command::Search`.
+pub fn search(
+    dir: &std::path::Path,
+    text: &str,
+    tags: &[String],
+    solver: Option<&str>,
+    since: Option<&str>,
+    until: Option<&str>,
+    kind: Option<&str>,
+) -> i32 {
+    for date in [since, until].into_iter().flatten() {
+        if let Some(problem) = crate::project_search::date_problem(date) {
+            eprintln!("Error: {problem}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    }
+    if !dir.is_dir() {
+        eprintln!("Error: the folder to search could not be read. Check that it exists.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    let items = crate::project_search::index(dir);
+    let query = crate::project_search::Query {
+        text: text.to_string(),
+        tags: tags.to_vec(),
+        solver: solver.map(str::to_string),
+        since: since.map(str::to_string),
+        until: until.map(str::to_string),
+        kind: kind.and_then(crate::project_search::Kind::parse),
+    };
+    print!(
+        "{}",
+        crate::project_search::results_text(&crate::project_search::search(&items, &query))
+    );
+    EXIT_SUCCESS
 }
 
 /// MIL-08: `orion study-derivatives` — see `Command::StudyDerivatives`.
@@ -2476,11 +3516,18 @@ pub fn o_grid(case: &std::path::Path, grid: &meshing::block_mesh::OGrid, overwri
 pub fn airfoil_grid(
     case: &std::path::Path,
     grid: &meshing::block_mesh::AirfoilOGrid,
+    xz_plane: bool,
     overwrite: bool,
 ) -> i32 {
     write_block_mesh(
         case,
-        meshing::block_mesh::o_grid_airfoil(grid),
+        meshing::block_mesh::o_grid_airfoil(grid).map(|m| {
+            if xz_plane {
+                m.turned_into_xz_plane()
+            } else {
+                m
+            }
+        }),
         overwrite,
         "airfoil-grid",
     )
@@ -2683,6 +3730,13 @@ pub fn export_loads(case: &std::path::Path, out: &std::path::Path, args: &LoadAr
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
+    let stamp = match cli_export_stamp(case) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
     let stem = out
         .file_stem()
         .map(|n| n.to_string_lossy().into_owned()) // path-ok: the file stem only
@@ -2702,8 +3756,8 @@ pub fn export_loads(case: &std::path::Path, out: &std::path::Path, args: &LoadAr
             .unwrap_or_default()
     };
     for (path, text) in [
-        (out, loads.face_csv()),
-        (sections_out.as_path(), loads.section_csv()),
+        (out, stamp.csv(&loads.face_csv())),
+        (sections_out.as_path(), stamp.csv(&loads.section_csv())),
     ] {
         if let Err(e) = project_store::atomic_write::atomic_write(path, text.as_bytes()) {
             eprintln!(
@@ -2741,6 +3795,13 @@ pub fn export_alder(
         Ok(t) => t,
         Err(e) => {
             eprintln!("Error: {e}. Nothing was exported.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let text = match cli_export_stamp(case) {
+        Ok(stamp) => stamp.csv(&text),
+        Err(e) => {
+            eprintln!("{e}");
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -3558,7 +4619,11 @@ pub fn prepare_app_data(dir: &std::path::Path) -> Result<(), String> {
 ///
 /// Satisfies TOR-01-SXtfmvw (--version) and TOR-01-WdZJz4m (exit 2 on invalid invocation).
 pub fn parse() -> Cli {
-    match Cli::try_parse() {
+    use clap::FromArgMatches;
+    let parsed = crate::cli_help::command()
+        .try_get_matches()
+        .and_then(|matches| Cli::from_arg_matches(&matches));
+    match parsed {
         Ok(cli) => cli,
         Err(err) => {
             use clap::error::ErrorKind;
@@ -3581,6 +4646,13 @@ pub fn parse() -> Cli {
 mod tests {
     /// ADV-37: `orion bend-case` writes the bend dictionary for turbulent water and refuses a
     /// laminar flow (exit 1) and an unknown fluid (exit 2).
+    #[test]
+    fn test_num_20_check_references_exit_codes() {
+        assert_eq!(check_references(Some("6")), EXIT_SUCCESS);
+        assert_eq!(check_references(None), EXIT_SUCCESS);
+        assert_eq!(check_references(Some("8")), EXIT_INVALID_INVOCATION);
+    }
+
     #[test]
     fn test_adv_37_bend_case_command_writes_the_case_and_refuses_bad_input() {
         let dir = std::env::temp_dir().join(format!("orion-bend-cli-{}", std::process::id()));
@@ -3634,6 +4706,121 @@ mod tests {
 
     /// MSH-20: `orion shock-check` exits 2 for an unknown body and 1 for a case it cannot
     /// read or a Mach number with no shock.
+    /// RUN-06: `orion decomposition-preview` parses, and refuses an invalid input before it
+    /// touches OpenFOAM: fewer than 2 cores or an unknown method exit 2.
+    #[test]
+    fn test_run_06_decomposition_preview_arguments_and_exit_codes() {
+        let cli = Cli::try_parse_from(["orion", "decomposition-preview", "case", "--cores", "4"])
+            .unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::DecompositionPreview { cores: 4, ref method, .. }) if method == "scotch"
+        ));
+        let case = std::path::Path::new("case");
+        assert_eq!(
+            decomposition_preview(case, 1, "scotch", None),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            decomposition_preview(case, 4, "metis", None),
+            EXIT_INVALID_INVOCATION
+        );
+    }
+
+    /// NUM-16: the force direction parses (axis letters or three numbers) and an invalid one,
+    /// or an unknown method, exits 2 before any file is read.
+    /// INT-09: `orion export-mesh` refuses an unknown format and an existing file (exit 2) and a
+    /// folder with no mesh (exit 1, naming the fix).
+    #[test]
+    fn test_int_09_export_mesh_arguments_and_exit_codes() {
+        let missing = std::path::Path::new("definitely-not-a-case-folder");
+        let out = std::env::temp_dir().join(format!("orion-int09-{}.msh", std::process::id()));
+        std::fs::remove_file(&out).ok();
+        assert_eq!(export_mesh(missing, "cgns", &out), EXIT_INVALID_INVOCATION);
+        assert_eq!(export_mesh(missing, "gmsh", &out), EXIT_OPERATIONAL_FAILURE);
+        std::fs::write(&out, "x").unwrap();
+        assert_eq!(export_mesh(missing, "gmsh", &out), EXIT_INVALID_INVOCATION);
+        std::fs::remove_file(&out).ok();
+        let cli = Cli::try_parse_from(["orion", "export-mesh", "case", "--out", "a.msh"]).unwrap();
+        assert!(
+            matches!(cli.command, Some(Command::ExportMesh { ref format, .. }) if format == "gmsh")
+        );
+    }
+
+    /// NUM-18: `orion periodicity-check` refuses a bad density or tolerance (exit 2), a folder
+    /// with no result exits 1 with the next action, and the arguments parse.
+    #[test]
+    fn test_num_18_periodicity_check_arguments_and_exit_codes() {
+        let missing = std::path::Path::new("definitely-not-a-case-folder");
+        assert_eq!(
+            periodicity_check(missing, 0.5, 0.0),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            periodicity_check(missing, -1.0, 1.0),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            periodicity_check(missing, 0.5, 1.0),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        let cli = Cli::try_parse_from(["orion", "periodicity-check", "case", "--tolerance", "1"])
+            .unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::PeriodicityCheck { tolerance, .. }) if tolerance == 1.0
+        ));
+    }
+
+    /// NUM-18: `orion symmetry-check` refuses an invalid normal, point, density or tolerance
+    /// with exit 2 before reading the case; a case without results exits 1 naming the next action.
+    #[test]
+    fn test_num_18_symmetry_check_arguments_and_exit_codes() {
+        let missing = std::path::Path::new("no-such-case");
+        assert_eq!(
+            symmetry_check(missing, "up", None, 0.5, &[], 1.0),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            symmetry_check(missing, "y", Some("1,2"), 0.5, &[], 1.0),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            symmetry_check(missing, "y", None, 0.5, &[], 0.0),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            symmetry_check(missing, "y", Some("0,0,0"), 0.5, &[], 1.0),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        let cli =
+            Cli::try_parse_from(["orion", "symmetry-check", "case", "--patches", "a,b"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::SymmetryCheck { ref patches, tolerance, .. })
+                if patches == &["a", "b"] && tolerance == 0.5
+        ));
+    }
+
+    #[test]
+    fn test_num_16_force_direction_and_method_arguments() {
+        assert_eq!(parse_force_direction("x"), Ok([1.0, 0.0, 0.0]));
+        assert_eq!(parse_force_direction(" Z "), Ok([0.0, 0.0, 1.0]));
+        assert_eq!(parse_force_direction("1, 0.5,0"), Ok([1.0, 0.5, 0.0]));
+        for bad in ["", "w", "1,2", "0,0,0", "1,2,x"] {
+            assert!(parse_force_direction(bad).is_err(), "{bad}");
+        }
+        let missing = std::path::Path::new("no-such-case");
+        assert_eq!(
+            flow_balance(missing, 1.0, false, None, None, Some(("up", "surface"))),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            flow_balance(missing, 1.0, false, None, None, Some(("x", "magic"))),
+            EXIT_INVALID_INVOCATION
+        );
+    }
+
     #[test]
     fn test_msh_20_shock_check_exit_codes() {
         let missing = std::env::temp_dir().join("orion-shock-check-missing-case");
@@ -3952,10 +5139,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("orion-flow-cli-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert_eq!(
-            flow_balance(&dir, 1000.0, None, None),
+            flow_balance(&dir, 1000.0, false, None, None, None),
             EXIT_OPERATIONAL_FAILURE
         );
-        assert_eq!(flow_balance(&dir, 0.0, None, None), EXIT_INVALID_INVOCATION);
+        assert_eq!(
+            flow_balance(&dir, 0.0, false, None, None, None),
+            EXIT_INVALID_INVOCATION
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -4059,6 +5249,39 @@ mod tests {
     }
 
     use super::*;
+
+    /// NUM-08 / NUM-10: `compare-study` parses, and refuses an unknown setting, length unit or
+    /// setup file with exit 2 before making or running anything.
+    #[test]
+    fn test_num_08_compare_study_parses_and_refuses_bad_input() {
+        let cli = Cli::try_parse_from([
+            "orion",
+            "compare-study",
+            "c",
+            "--setup",
+            "s.toml",
+            "--vary",
+            "schemes",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::CompareStudy { parallel: 1, .. })
+        ));
+        let none = std::path::Path::new("none");
+        assert_eq!(
+            compare_study(none, none, "mesh", "m", 1, None),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            compare_study(none, none, "schemes", "yd", 1, None),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            compare_study(none, none, "turbulence", "m", 1, None),
+            EXIT_INVALID_INVOCATION
+        );
+    }
     use clap::Parser;
 
     /// `run-script sweep.toml` (relative to the current folder) still hands the backend full

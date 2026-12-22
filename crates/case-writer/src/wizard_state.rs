@@ -21,15 +21,46 @@ pub enum SolverFamily {
     SteadyCompressibleRans,
     /// `rhoPimpleFoam` / OpenFOAM 11 `fluid`, marched in time, perfect gas.
     TransientCompressibleRans,
+    /// `icoFoam` (OpenFOAM 11 `incompressibleFluid` with laminar momentum transport): laminar
+    /// transient incompressible flow with the PISO loop, no turbulence model.
+    TransientIncompressibleLaminar,
+    /// `rhoCentralFoam` (OpenFOAM 11 `shockFluid`): the density-based central-scheme solver for
+    /// supersonic and hypersonic flow, laminar (no turbulence model), perfect gas, marched in
+    /// time.
+    TransientDensityBasedLaminar,
+    /// `buoyantPimpleFoam` (OpenFOAM 11 `fluid`): transient compressible RANS with gravity,
+    /// solving `p_rgh` (the pressure less the hydrostatic part) and the enthalpy.
+    TransientBuoyantRans,
+    /// `interFoam` (OpenFOAM 11 `incompressibleVoF`): laminar, transient flow of water and air
+    /// with a free surface (volume of fluid), gravity and surface tension.
+    TransientVofLaminar,
+    /// `reactingFoam` (OpenFOAM 11 `multicomponentFluid`): laminar, transient flow of a
+    /// reacting gas mixture (one-step methane combustion, finite-rate Arrhenius chemistry).
+    TransientReactingLaminar,
+    /// PHY-03: large-eddy simulation, `pimpleFoam` (OpenFOAM 11 `incompressibleFluid`) with an
+    /// LES sub-grid-scale model: resolves the large eddies in time, so it needs a time step from
+    /// a Courant target of 1 or less and an averaging start time.
+    TransientIncompressibleLes,
+    /// PHY-04: detached-eddy simulation, `pimpleFoam` with a DES, DDES or IDDES model built on
+    /// the Spalart-Allmaras or the k-omega SST RANS model: RANS in the boundary layer, LES in
+    /// the separated region.
+    TransientIncompressibleDes,
 }
 
 impl SolverFamily {
     /// Every family, in the order the selector lists them.
-    pub const ALL: [SolverFamily; 4] = [
+    pub const ALL: [SolverFamily; 11] = [
         SolverFamily::SteadyIncompressibleRans,
         SolverFamily::TransientIncompressibleRans,
         SolverFamily::SteadyCompressibleRans,
         SolverFamily::TransientCompressibleRans,
+        SolverFamily::TransientIncompressibleLaminar,
+        SolverFamily::TransientDensityBasedLaminar,
+        SolverFamily::TransientBuoyantRans,
+        SolverFamily::TransientVofLaminar,
+        SolverFamily::TransientReactingLaminar,
+        SolverFamily::TransientIncompressibleLes,
+        SolverFamily::TransientIncompressibleDes,
     ];
 
     /// UIX-03: whether this family is the one the physics wizard's answers call for, so the
@@ -53,7 +84,86 @@ impl SolverFamily {
             SolverFamily::TransientCompressibleRans => {
                 "Transient compressible RANS (rhoPimpleFoam)"
             }
+            SolverFamily::TransientIncompressibleLaminar => {
+                "Transient incompressible laminar (icoFoam)"
+            }
+            SolverFamily::TransientDensityBasedLaminar => {
+                "Transient hypersonic laminar (rhoCentralFoam)"
+            }
+            SolverFamily::TransientBuoyantRans => "Transient buoyant RANS (buoyantPimpleFoam)",
+            SolverFamily::TransientVofLaminar => "Transient free-surface laminar (interFoam)",
+            SolverFamily::TransientReactingLaminar => "Transient reacting laminar (reactingFoam)",
+            SolverFamily::TransientIncompressibleLes => "Transient incompressible LES (pimpleFoam)",
+            SolverFamily::TransientIncompressibleDes => "Transient incompressible DES (pimpleFoam)",
         }
+    }
+
+    /// A reacting gas mixture: species mass fractions, finite-rate chemistry and heat release.
+    pub fn is_reacting(self) -> bool {
+        matches!(self, SolverFamily::TransientReactingLaminar)
+    }
+
+    /// The fluid is fixed by the family (water and air, or a methane/air mixture), so no
+    /// kinematic viscosity is asked for.
+    pub fn has_fixed_fluid(self) -> bool {
+        self.is_vof() || self.is_reacting()
+    }
+
+    /// PHY-04: detached-eddy simulation (a RANS model near walls, eddies resolved elsewhere).
+    pub fn is_des(self) -> bool {
+        matches!(self, SolverFamily::TransientIncompressibleDes)
+    }
+
+    /// Resolves eddies in time (LES or DES): a Courant target of 1 or less, a second-order time
+    /// scheme, a non-dissipative convection scheme and averaged statistics from a chosen time.
+    pub fn is_scale_resolving(self) -> bool {
+        self.is_les() || self.is_des()
+    }
+
+    /// PHY-03: large-eddy simulation: the large eddies are resolved, the small ones modelled by
+    /// a sub-grid-scale model (`constant/momentumTransport` `simulationType LES`).
+    pub fn is_les(self) -> bool {
+        matches!(self, SolverFamily::TransientIncompressibleLes)
+    }
+
+    /// Volume of fluid: water and air with a sharp interface (`alpha.water`).
+    pub fn is_vof(self) -> bool {
+        matches!(self, SolverFamily::TransientVofLaminar)
+    }
+
+    /// A gravity vector is an input (constant/g).
+    pub fn uses_gravity(self) -> bool {
+        self.is_buoyant() || self.is_vof()
+    }
+
+    /// Gravity acts on the flow: the pressure is split into `p_rgh` and the hydrostatic part,
+    /// the energy is the enthalpy and a gravity vector is an input.
+    pub fn is_buoyant(self) -> bool {
+        matches!(self, SolverFamily::TransientBuoyantRans)
+    }
+
+    /// Whether the solver can grow and shrink its time step to a Courant limit: `icoFoam`
+    /// cannot (every step is the time step the user sets).
+    pub fn adjusts_time_step(self) -> bool {
+        !matches!(self, SolverFamily::TransientIncompressibleLaminar)
+    }
+
+    /// `rhoCentralFoam`: solves the conserved density, momentum and energy with a central flux
+    /// scheme instead of a pressure-velocity loop.
+    pub fn is_density_based(self) -> bool {
+        matches!(self, SolverFamily::TransientDensityBasedLaminar)
+    }
+
+    /// No turbulence model: the momentum equation is solved as is, so the turbulence inputs
+    /// (intensity, length scale, model, wall treatment) and the turbulence fields do not exist.
+    pub fn is_laminar(self) -> bool {
+        matches!(
+            self,
+            SolverFamily::TransientIncompressibleLaminar
+                | SolverFamily::TransientDensityBasedLaminar
+                | SolverFamily::TransientVofLaminar
+                | SolverFamily::TransientReactingLaminar
+        )
     }
 
     /// Marched in time: `Euler` time derivative, a time step and a Courant limit, no
@@ -61,7 +171,15 @@ impl SolverFamily {
     pub fn is_transient(self) -> bool {
         matches!(
             self,
-            SolverFamily::TransientIncompressibleRans | SolverFamily::TransientCompressibleRans
+            SolverFamily::TransientIncompressibleRans
+                | SolverFamily::TransientCompressibleRans
+                | SolverFamily::TransientIncompressibleLaminar
+                | SolverFamily::TransientDensityBasedLaminar
+                | SolverFamily::TransientBuoyantRans
+                | SolverFamily::TransientVofLaminar
+                | SolverFamily::TransientReactingLaminar
+                | SolverFamily::TransientIncompressibleLes
+                | SolverFamily::TransientIncompressibleDes
         )
     }
 
@@ -70,7 +188,11 @@ impl SolverFamily {
     pub fn is_compressible(self) -> bool {
         matches!(
             self,
-            SolverFamily::SteadyCompressibleRans | SolverFamily::TransientCompressibleRans
+            SolverFamily::SteadyCompressibleRans
+                | SolverFamily::TransientCompressibleRans
+                | SolverFamily::TransientDensityBasedLaminar
+                | SolverFamily::TransientBuoyantRans
+                | SolverFamily::TransientReactingLaminar
         )
     }
 
@@ -84,6 +206,38 @@ impl SolverFamily {
         }
     }
 
+    /// PHY-13: the Physics answers that call for this family (what `for_physics` maps back to
+    /// it), so a family change leaves the answers and the family in agreement.
+    pub fn physics_answers(self) -> crate::physics::PhysicsChoice {
+        use crate::physics::{
+            PhysicsChoice, PhysicsType as P, TimeTreatment as T, TurbulenceApproach as Tu,
+        };
+        let (physics, time, turbulence) = match self {
+            SolverFamily::SteadyIncompressibleRans => (P::Incompressible, T::Steady, Tu::Rans),
+            SolverFamily::TransientIncompressibleRans => {
+                (P::Incompressible, T::Transient, Tu::Rans)
+            }
+            SolverFamily::SteadyCompressibleRans => (P::Compressible, T::Steady, Tu::Rans),
+            SolverFamily::TransientCompressibleRans => (P::Compressible, T::Transient, Tu::Rans),
+            SolverFamily::TransientIncompressibleLaminar => {
+                (P::Incompressible, T::Transient, Tu::Laminar)
+            }
+            SolverFamily::TransientDensityBasedLaminar => {
+                (P::Hypersonic, T::Transient, Tu::Laminar)
+            }
+            SolverFamily::TransientBuoyantRans => (P::HeatTransfer, T::Transient, Tu::Rans),
+            SolverFamily::TransientVofLaminar => (P::Multiphase, T::Transient, Tu::Laminar),
+            SolverFamily::TransientReactingLaminar => (P::Combustion, T::Transient, Tu::Laminar),
+            SolverFamily::TransientIncompressibleLes => (P::Incompressible, T::Transient, Tu::Les),
+            SolverFamily::TransientIncompressibleDes => (P::Incompressible, T::Transient, Tu::Des),
+        };
+        PhysicsChoice {
+            physics,
+            time,
+            turbulence,
+        }
+    }
+
     /// The OpenFOAM v2406 application (`controlDict` `application`).
     pub fn v2406_application(self) -> &'static str {
         match self {
@@ -91,12 +245,26 @@ impl SolverFamily {
             SolverFamily::TransientIncompressibleRans => "pimpleFoam",
             SolverFamily::SteadyCompressibleRans => "rhoSimpleFoam",
             SolverFamily::TransientCompressibleRans => "rhoPimpleFoam",
+            SolverFamily::TransientIncompressibleLaminar => "icoFoam",
+            SolverFamily::TransientDensityBasedLaminar => "rhoCentralFoam",
+            SolverFamily::TransientBuoyantRans => "buoyantPimpleFoam",
+            SolverFamily::TransientVofLaminar => "interFoam",
+            SolverFamily::TransientReactingLaminar => "reactingFoam",
+            SolverFamily::TransientIncompressibleLes | SolverFamily::TransientIncompressibleDes => {
+                "pimpleFoam"
+            }
         }
     }
 
     /// The OpenFOAM 11 `foamRun` solver module (`controlDict` `solver`).
     pub fn of11_module(self) -> &'static str {
-        if self.is_compressible() {
+        if self.is_density_based() {
+            "shockFluid"
+        } else if self.is_vof() {
+            "incompressibleVoF"
+        } else if self.is_reacting() {
+            "multicomponentFluid"
+        } else if self.is_compressible() {
             "fluid"
         } else {
             "incompressibleFluid"
@@ -106,6 +274,41 @@ impl SolverFamily {
     /// PHY-01: the family a physics-wizard answer maps to, when Case Setup writes it.
     pub fn for_physics(choice: crate::physics::PhysicsChoice) -> Option<SolverFamily> {
         use crate::physics::{PhysicsType as P, TimeTreatment as T, TurbulenceApproach as Tu};
+        if (choice.physics, choice.time, choice.turbulence)
+            == (P::Incompressible, T::Transient, Tu::Laminar)
+        {
+            return Some(SolverFamily::TransientIncompressibleLaminar);
+        }
+        if (choice.physics, choice.time, choice.turbulence)
+            == (P::Incompressible, T::Transient, Tu::Les)
+        {
+            return Some(SolverFamily::TransientIncompressibleLes);
+        }
+        if (choice.physics, choice.time, choice.turbulence)
+            == (P::Incompressible, T::Transient, Tu::Des)
+        {
+            return Some(SolverFamily::TransientIncompressibleDes);
+        }
+        if (choice.physics, choice.time, choice.turbulence)
+            == (P::Multiphase, T::Transient, Tu::Laminar)
+        {
+            return Some(SolverFamily::TransientVofLaminar);
+        }
+        if (choice.physics, choice.time, choice.turbulence)
+            == (P::Combustion, T::Transient, Tu::Laminar)
+        {
+            return Some(SolverFamily::TransientReactingLaminar);
+        }
+        if (choice.physics, choice.time, choice.turbulence)
+            == (P::HeatTransfer, T::Transient, Tu::Rans)
+        {
+            return Some(SolverFamily::TransientBuoyantRans);
+        }
+        // Hypersonic: the density-based solver, which marches in time even toward a steady
+        // state, laminar (no turbulence model).
+        if (choice.physics, choice.turbulence) == (P::Hypersonic, Tu::Laminar) {
+            return Some(SolverFamily::TransientDensityBasedLaminar);
+        }
         if choice.turbulence != Tu::Rans {
             return None;
         }
@@ -576,6 +779,36 @@ pub enum FieldId {
     /// PHY-10: a compressible family's freestream temperature (K) and pressure.
     FreestreamTemperature,
     FreestreamPressure,
+    /// A buoyant family's gravity vector (m/s^2) and optional wall temperature (K).
+    Gravity,
+    WallTemperature,
+    /// A reacting family's inlet fuel mass fraction and initial (ignition) temperature (K).
+    FuelMassFraction,
+    IgnitionTemperature,
+    /// PHY-03: the simulated time at which an LES run starts averaging, s.
+    AveragingStart,
+    /// PHY-04: the cell size in the separated region and the shear-layer thickness it must
+    /// resolve, in the project's length unit.
+    SeparatedCellSize,
+    ShearLayerThickness,
+}
+
+/// PHY-13: what a solver-family change would do to the case (see
+/// `WizardState::family_change_preview`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct FamilyChange {
+    pub from: SolverFamily,
+    pub to: SolverFamily,
+    /// Settings the new family does not have, by their change-history name.
+    pub removed: Vec<String>,
+    /// Settings the new family adds, with the value they start at.
+    pub added: Vec<(String, String)>,
+    /// Settings both have whose value differs: name, old, new.
+    pub changed: Vec<(String, String, String)>,
+    /// `true` when the case files could be worked out for both families (the case validates).
+    pub files_known: bool,
+    pub files_removed: Vec<String>,
+    pub files_added: Vec<String>,
 }
 
 /// What a `FieldError` is about.
@@ -591,6 +824,8 @@ pub enum ErrorLocation {
     FunctionObjects,
     /// PHY-05: the wall treatment (resolving the wall with a model that cannot).
     WallTreatment,
+    /// PHY-04: the turbulence model (a DES case built on a model that has no DES form).
+    TurbulenceModel,
     /// Writing the case to disk (not a form field).
     CaseDirectory,
     /// PHY-17: the initial conditions (a mapped start with no previous case chosen).
@@ -772,6 +1007,46 @@ pub struct WizardState {
     /// unit system's pressure unit.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub freestream_pressure_text: String,
+    /// A buoyant family's gravity vector `x y z` in m/s^2.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub gravity_text: String,
+    /// A buoyant family's wall temperature in K; blank leaves the walls adiabatic.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub wall_temperature_text: String,
+    /// A reacting family's methane mass fraction in the inflow, as typed (0 to 0.3).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub fuel_mass_fraction_text: String,
+    /// A reacting family's starting gas temperature in K: the chemistry needs a hot domain to
+    /// light the incoming mixture.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ignition_temperature_text: String,
+    /// PHY-03: the large-eddy simulation inputs (SGS model, filter width, averaging start,
+    /// inflow turbulence). Not saved while at their defaults, so other families' files are
+    /// unchanged.
+    #[serde(default, skip_serializing_if = "crate::les::LesSettings::is_default")]
+    pub les: crate::les::LesSettings,
+    /// PHY-04: the detached-eddy simulation inputs (variant, separated-region cell size,
+    /// shear-layer thickness). Not saved while at their defaults.
+    #[serde(default, skip_serializing_if = "crate::les::DesSettings::is_default")]
+    pub des: crate::les::DesSettings,
+}
+
+/// A reacting family's validated mixture inputs.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ReactingInputs {
+    /// Methane mass fraction of the inflow (the rest is air: 23.3 percent oxygen, the rest
+    /// nitrogen).
+    pub fuel_mass_fraction: f64,
+    /// The temperature of the gas in the domain at the start, K.
+    pub ignition_temperature_k: f64,
+}
+
+/// A buoyant family's validated gravity and wall temperature.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BuoyancyInputs {
+    pub gravity_m_s2: [f64; 3],
+    /// `None`: the walls are adiabatic.
+    pub wall_temperature_k: Option<f64>,
 }
 
 /// PHY-21: the optional function objects, each off until the user picks it.
@@ -829,6 +1104,49 @@ impl FunctionObjectChoices {
     }
 }
 
+/// PHY-06: the time scheme of a transient family (`ddtSchemes default`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum TimeScheme {
+    /// First-order implicit Euler: bounded, the most numerical damping of time-resolved features.
+    #[default]
+    Euler,
+    /// Second-order backward differencing: more accurate, stable at moderate Courant numbers.
+    Backward,
+    /// Second-order Crank-Nicolson with a blending of 0.9 (1 is pure Crank-Nicolson, 0 Euler):
+    /// least damping, needs a small Courant number.
+    CrankNicolson,
+}
+
+impl TimeScheme {
+    pub const ALL: [TimeScheme; 3] = [
+        TimeScheme::Euler,
+        TimeScheme::Backward,
+        TimeScheme::CrankNicolson,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TimeScheme::Euler => "Euler (first order)",
+            TimeScheme::Backward => "Backward (second order)",
+            TimeScheme::CrankNicolson => "Crank-Nicolson 0.9 (second order)",
+        }
+    }
+
+    /// The `ddtSchemes default` entry.
+    pub fn foam(self) -> &'static str {
+        match self {
+            TimeScheme::Euler => "Euler",
+            TimeScheme::Backward => "backward",
+            TimeScheme::CrankNicolson => "CrankNicolson 0.9",
+        }
+    }
+
+    /// The change-history text (the label).
+    pub fn from_history_value(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|t| t.label() == value)
+    }
+}
+
 /// PHY-07 / PHY-16: the flow angles and the steady pressure-velocity controls, as typed. Each is
 /// a declared default, prefilled visibly in the wizard, editable, and still validated.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -858,6 +1176,8 @@ pub struct SolverControls {
     /// PHY-10: let the solver adjust the time step to keep the Courant number at `maxCo`
     /// (`adjustTimeStep yes`). Off: every step is `deltaT`.
     pub adjust_time_step: bool,
+    /// PHY-06: the time scheme of a transient family (`ddtSchemes`).
+    pub time_scheme: TimeScheme,
 }
 
 impl Default for SolverControls {
@@ -878,6 +1198,7 @@ impl Default for SolverControls {
             max_courant_text: "1".into(),
             write_interval_text: "0.01".into(),
             adjust_time_step: true,
+            time_scheme: TimeScheme::Euler,
         }
     }
 }
@@ -1277,7 +1598,7 @@ fn parse_probe_locations(
         return Err(FieldError::field(
             id,
             "The project has no length unit, so the probe points cannot be converted to \
-             metres. Create a project with \"New Project\" on the Geometry Workspace (S-01) to \
+             metres. Create a project with \"New Project\" on the Geometry Workspace to \
              choose its unit."
                 .to_string(),
         ));
@@ -1439,13 +1760,15 @@ impl WizardState {
     }
 
     /// BAS-09: the fields whose unit follows the project's unit system.
-    pub const UNIT_SYSTEM_FIELDS: [(FieldId, Quantity); 6] = [
+    pub const UNIT_SYSTEM_FIELDS: [(FieldId, Quantity); 8] = [
         (FieldId::InletVelocity, Quantity::Velocity),
         (FieldId::TurbulenceLengthScale, Quantity::Length),
         (FieldId::KinematicViscosity, Quantity::KinematicViscosity),
         (FieldId::FreestreamDensity, Quantity::Density),
         (FieldId::ReferencePressure, Quantity::Pressure),
         (FieldId::FreestreamPressure, Quantity::Pressure),
+        (FieldId::SeparatedCellSize, Quantity::Length),
+        (FieldId::ShearLayerThickness, Quantity::Length),
     ];
 
     /// BAS-09: switches the project's unit system, converting every typed value of
@@ -1473,6 +1796,27 @@ impl WizardState {
             .map(|(_, q)| self.unit_system.unit(*q))
     }
 
+    /// PHY-03: what an LES case starts with: a Courant target of 1 or less and a second-order
+    /// time scheme (first-order Euler damps the resolved eddies). The averaging start time has
+    /// no default: the user chooses it.
+    fn apply_les_defaults(&mut self) {
+        if !self.family().is_scale_resolving() {
+            return;
+        }
+        let courant_ok = self
+            .controls
+            .max_courant_text
+            .trim()
+            .parse::<f64>()
+            .is_ok_and(|c| c > 0.0 && c <= crate::les::LES_MAX_COURANT);
+        if !courant_ok {
+            self.controls.max_courant_text = LES_DEFAULT_MAX_COURANT_TEXT.to_string();
+        }
+        if self.controls.time_scheme == TimeScheme::Euler {
+            self.controls.time_scheme = TimeScheme::Backward;
+        }
+    }
+
     /// TOR-03-IKDRVS2: prefills the declared, visible defaults for viscosity and (when the
     /// chord is known) the turbulence length scale. Never inlet velocity or intensity, and
     /// never a force or moment reference (TOR-03-N4s1gMg: those are shown empty).
@@ -1482,7 +1826,15 @@ impl WizardState {
             .length_scale_default_text_shown(chord_m)
             .unwrap_or_default();
         self.reference_lengths_in_project_unit = true;
+        self.apply_les_defaults();
         // PHY-10: a compressible family starts from the ISA sea-level freestream.
+        if self.family().uses_gravity() {
+            self.gravity_text = DEFAULT_GRAVITY_TEXT.to_string();
+        }
+        if self.family().is_reacting() {
+            self.fuel_mass_fraction_text = DEFAULT_FUEL_MASS_FRACTION_TEXT.to_string();
+            self.ignition_temperature_text = DEFAULT_IGNITION_TEMPERATURE_TEXT.to_string();
+        }
         if self.family().is_compressible() {
             self.freestream_temperature_text = ISA_SEA_LEVEL_TEMPERATURE_TEXT.to_string();
             self.freestream_pressure_text =
@@ -1600,14 +1952,92 @@ impl WizardState {
         errors.extend(self.function_objects_config(unit).err().unwrap_or_default());
         errors.extend(self.wall_treatment_error());
         errors.extend(self.thermo_inputs().err().unwrap_or_default());
+        errors.extend(self.buoyancy_inputs().err().unwrap_or_default());
+        errors.extend(self.reacting_inputs().err().unwrap_or_default());
         errors
+    }
+
+    /// A reacting family's validated fuel mass fraction (above 0, at most 0.3: the methane/air
+    /// flammable range is about 0.03 to 0.15) and starting gas temperature in K (at most 3500);
+    /// `Ok(None)` for any other family.
+    pub fn reacting_inputs(&self) -> Result<Option<ReactingInputs>, Vec<FieldError>> {
+        if !self.family().is_reacting() {
+            return Ok(None);
+        }
+        let fuel = parse_positive(
+            &self.fuel_mass_fraction_text,
+            FieldId::FuelMassFraction,
+            "Fuel mass fraction",
+            "(no unit)",
+            DEFAULT_FUEL_MASS_FRACTION_TEXT,
+            Some(MAX_FUEL_MASS_FRACTION),
+        );
+        let ignition = parse_positive(
+            &self.ignition_temperature_text,
+            FieldId::IgnitionTemperature,
+            "Ignition temperature",
+            "K",
+            DEFAULT_IGNITION_TEMPERATURE_TEXT,
+            Some(MAX_IGNITION_TEMPERATURE),
+        );
+        match (fuel, ignition) {
+            (Ok(fuel_mass_fraction), Ok(ignition_temperature_k)) => Ok(Some(ReactingInputs {
+                fuel_mass_fraction,
+                ignition_temperature_k,
+            })),
+            (f, i) => Err([f.err(), i.err()].into_iter().flatten().collect()),
+        }
+    }
+
+    /// A buoyant family's validated gravity vector (m/s^2, not zero: no gravity is no
+    /// buoyancy, and a `p_rgh` case with none is the wrong solver) and wall temperature in K
+    /// (`None` when blank: adiabatic walls); `Ok(None)` for any other family.
+    pub fn buoyancy_inputs(&self) -> Result<Option<BuoyancyInputs>, Vec<FieldError>> {
+        if !self.family().uses_gravity() {
+            return Ok(None);
+        }
+        let gravity = match parse_vector(&self.gravity_text) {
+            Some(g) if g.iter().any(|c| *c != 0.0) => Ok(g),
+            _ => Err(FieldError::field(
+                FieldId::Gravity,
+                format!(
+                    "Gravity must be three numbers x y z in m/s^2, not all zero. Enter a vector \
+                     such as '{DEFAULT_GRAVITY_TEXT}' (standard gravity pulling toward -y)."
+                ),
+            )),
+        };
+        let wall = if self.wall_temperature_text.trim().is_empty() || !self.family().is_buoyant() {
+            Ok(None)
+        } else {
+            parse_positive(
+                &self.wall_temperature_text,
+                FieldId::WallTemperature,
+                "Wall temperature",
+                "K",
+                "310",
+                None,
+            )
+            .map(Some)
+        };
+        match (gravity, wall) {
+            (Ok(gravity_m_s2), Ok(wall_temperature_k)) => Ok(Some(BuoyancyInputs {
+                gravity_m_s2,
+                wall_temperature_k,
+            })),
+            (g, w) => Err([g.err(), w.err()].into_iter().flatten().collect()),
+        }
     }
 
     /// ADV-13: the warning for a compressible family below Mach 0.3, once the inlet speed and
     /// the freestream temperature are valid. `None` otherwise.
     pub fn low_mach_warning(&self) -> Option<LowMachWarning> {
         let family = self.family();
-        if !family.is_compressible() {
+        // The density-based solver is the right one at any Mach number it is chosen for.
+        if !family.is_compressible()
+            || family.is_density_based()
+            || family.is_buoyant()
+            || family.is_reacting()
+        {
             return None;
         }
         let speed = self.physical_inputs().ok()?.inlet_velocity_mps;
@@ -1668,14 +2098,25 @@ impl WizardState {
             "1e-4",
             None,
         );
-        let co = parse_positive(
-            &c.max_courant_text,
-            FieldId::MaxCourant,
-            "Maximum Courant number",
-            "(no unit)",
-            "1",
-            Some(MAX_COURANT),
-        );
+        // A fixed-step family (icoFoam) has no Courant limit to ask for.
+        let co = if self.family().adjusts_time_step() {
+            // PHY-03: an LES time step targets a Courant number of 1 or less.
+            let (max, example) = if self.family().is_scale_resolving() {
+                (crate::les::LES_MAX_COURANT, "0.5")
+            } else {
+                (MAX_COURANT, "1")
+            };
+            parse_positive(
+                &c.max_courant_text,
+                FieldId::MaxCourant,
+                "Maximum Courant number",
+                "(no unit)",
+                example,
+                Some(max),
+            )
+        } else {
+            Ok(1.0)
+        };
         let write = parse_positive(
             &c.write_interval_text,
             FieldId::WriteInterval,
@@ -1714,7 +2155,9 @@ impl WizardState {
                     time_step_s: dt,
                     max_courant: co,
                     write_interval_s: write,
-                    adjust_time_step: c.adjust_time_step,
+                    // PHY-03: an LES run always takes its step from the Courant target.
+                    adjust_time_step: (c.adjust_time_step || self.family().is_scale_resolving())
+                        && self.family().adjusts_time_step(),
                 }))
             }
             (end, dt, co, write) => Err([end.err(), dt.err(), co.err(), write.err()]
@@ -1757,9 +2200,49 @@ impl WizardState {
         }
     }
 
+    /// The turbulence fields the case solves for: the chosen model's, none for a laminar family.
+    pub fn transported_turbulence_fields(&self) -> &'static [&'static str] {
+        if self.family().is_laminar() {
+            &[]
+        } else if self.family().is_les() {
+            self.les.sgs_model.transported_fields()
+        } else {
+            self.schemes.turbulence_model.transported_fields()
+        }
+    }
+
+    /// Whether the turbulence intensity is an input: every RANS case; an LES case only when it
+    /// makes inflow fluctuations or solves the sub-grid kinetic energy; never a laminar case.
+    pub fn uses_turbulence_intensity(&self) -> bool {
+        let family = self.family();
+        if family.is_laminar() {
+            false
+        } else if family.is_les() {
+            self.les.inflow == crate::les::InflowGeneration::RandomFluctuations
+                || self.les.sgs_model.needs_k()
+        } else {
+            true
+        }
+    }
+
+    /// Whether the turbulence length scale is an input: every RANS case; an LES case only when
+    /// it solves the sub-grid kinetic energy (the length scale sets its inflow value).
+    pub fn uses_turbulence_length_scale(&self) -> bool {
+        let family = self.family();
+        if family.is_laminar() {
+            false
+        } else if family.is_les() {
+            self.les.sgs_model.needs_k()
+        } else {
+            true
+        }
+    }
+
     /// PHY-05: standard k-epsilon is a high-Reynolds model, so it cannot resolve the wall.
     pub fn wall_treatment_error(&self) -> Option<FieldError> {
-        (self.wall_treatment == WallTreatment::ResolveWall
+        (!self.family().is_laminar()
+            && !self.family().is_les()
+            && self.wall_treatment == WallTreatment::ResolveWall
             && self.schemes.turbulence_model == TurbulenceModel::KEpsilon)
             .then(|| FieldError {
                 location: ErrorLocation::WallTreatment,
@@ -1792,14 +2275,14 @@ impl WizardState {
         let residual_fields = choices.residuals.then(|| {
             ["p", "U"]
                 .iter()
-                .chain(self.schemes.turbulence_model.transported_fields())
+                .chain(self.transported_turbulence_fields())
                 .map(|f| f.to_string())
                 .collect()
         });
         let min_max_fields = choices.field_min_max.then(|| {
             ["p", "U"]
                 .iter()
-                .chain(self.schemes.turbulence_model.transported_fields())
+                .chain(self.transported_turbulence_fields())
                 .map(|f| f.to_string())
                 .collect()
         });
@@ -1851,7 +2334,13 @@ impl WizardState {
         Ok(crate::function_objects::FunctionObjectsConfig {
             probes,
             residual_fields,
-            field_average: choices.field_average,
+            // PHY-03: an LES case always averages, from the time the user chose.
+            field_average: choices.field_average || self.family().is_scale_resolving(),
+            field_average_start: self
+                .family()
+                .is_scale_resolving()
+                .then(|| self.les.averaging_start_text.trim().parse::<f64>().ok())
+                .flatten(),
             surface_patches,
             min_max_fields,
             surface_average_patches,
@@ -1996,7 +2485,7 @@ impl WizardState {
                 location: ErrorLocation::ForceMonitoring,
                 message: "The project has no length unit, so the moment centre and reference \
                           lengths cannot be converted to metres. Create a project with \"New \
-                          Project\" on the Geometry Workspace (S-01) to choose its unit."
+                          Project\" on the Geometry Workspace to choose its unit."
                     .to_string(),
             });
             return Err(errors);
@@ -2155,8 +2644,122 @@ impl WizardState {
         .flatten()
         .chain(self.solver_control_errors())
         .chain(self.transient_settings().err().unwrap_or_default())
+        .chain(self.les_errors())
+        .chain(self.des_errors())
         .chain(self.initial_conditions_error())
         .collect()
+    }
+
+    /// PHY-03: an LES run needs the time its averaging starts, with no default: blank, not a
+    /// number, negative, or not before the end time is an error naming the field and the fix.
+    pub fn les_errors(&self) -> Vec<FieldError> {
+        if !self.family().is_scale_resolving() {
+            return Vec::new();
+        }
+        let text = self.les.averaging_start_text.trim();
+        let example = default_text(
+            self.controls
+                .end_time_text
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|e| e.is_finite() && *e > 0.0)
+                .map_or(0.5, |e| e / 2.0),
+        );
+        let error = |message: String| vec![FieldError::field(FieldId::AveragingStart, message)];
+        if text.is_empty() {
+            return error(format!(
+                "Averaging start time is required. Enter the simulated time (s) after which                  the flow has settled and averaging should begin, e.g. {example}."
+            ));
+        }
+        let Some(start) = text.parse::<f64>().ok().filter(|v| v.is_finite()) else {
+            return error(format!(
+                "Averaging start time must be a number. Enter the time in s, e.g. {example}."
+            ));
+        };
+        if start < 0.0 {
+            return error(format!(
+                "Averaging start time must not be negative. Enter a time of 0 s or more, e.g.                  {example}."
+            ));
+        }
+        match self.controls.end_time_text.trim().parse::<f64>() {
+            Ok(end) if end.is_finite() && start >= end => error(format!(
+                "Averaging start time ({start} s) is not before the end time ({end} s), so                  nothing would be averaged. Enter a time before the end time, e.g. {example}."
+            )),
+            _ => Vec::new(),
+        }
+    }
+
+    /// PHY-04: a DES case is built on the Spalart-Allmaras or the k-omega SST model (k-epsilon
+    /// has no DES form), and the separated-region cell size and shear-layer thickness, when
+    /// typed, must be positive numbers.
+    pub fn des_errors(&self) -> Vec<FieldError> {
+        if !self.family().is_des() {
+            return Vec::new();
+        }
+        let mut errors = Vec::new();
+        if self.schemes.turbulence_model == TurbulenceModel::KEpsilon {
+            errors.push(FieldError {
+                location: ErrorLocation::TurbulenceModel,
+                message: "Detached-eddy simulation is built on the SpalartAllmaras or the \
+                          kOmegaSST model; kEpsilon has no DES form. Choose SpalartAllmaras or \
+                          kOmegaSST as the turbulence model."
+                    .to_string(),
+            });
+        }
+        errors.extend(self.des_length_inputs().err().unwrap_or_default());
+        errors
+    }
+
+    /// PHY-04: the separated-region cell size and the shear-layer thickness in metres: `Some`
+    /// for each that is typed. Errors name the field and the fix.
+    #[allow(clippy::type_complexity)]
+    pub fn des_length_inputs(&self) -> Result<(Option<f64>, Option<f64>), Vec<FieldError>> {
+        let sys = self.unit_system;
+        let one = |text: &str, id: FieldId, name: &str, example: f64| {
+            if text.trim().is_empty() {
+                return Ok(None);
+            }
+            parse_positive(
+                text,
+                id,
+                name,
+                sys.unit(Quantity::Length),
+                &example_in(sys, Quantity::Length, example),
+                None,
+            )
+            .map(|v| Some(sys.to_si(Quantity::Length, v)))
+        };
+        let cell = one(
+            &self.des.separated_cell_size_text,
+            FieldId::SeparatedCellSize,
+            "Separated-region cell size",
+            0.001,
+        );
+        let thickness = one(
+            &self.des.shear_layer_thickness_text,
+            FieldId::ShearLayerThickness,
+            "Shear-layer thickness",
+            0.02,
+        );
+        match (cell, thickness) {
+            (Ok(c), Ok(t)) => Ok((c, t)),
+            (c, t) => Err([c.err(), t.err()].into_iter().flatten().collect()),
+        }
+    }
+
+    /// PHY-04: the grey-area warning of a DES case (`les::grey_area_warning`), when both the
+    /// cell size and the shear-layer thickness are typed: a warning, never an error.
+    pub fn des_warnings(&self) -> Vec<String> {
+        if !self.family().is_des() {
+            return Vec::new();
+        }
+        match self.des_length_inputs() {
+            Ok((Some(cell), Some(thickness))) => crate::les::grey_area_warning(cell, thickness)
+                .into_iter()
+                .collect(),
+            _ => Vec::new(),
+        }
     }
 
     /// PHY-17: the name of the previous case's folder a mapped start maps from.
@@ -2206,32 +2809,51 @@ impl WizardState {
             None,
         )
         .map(si(Quantity::Velocity));
-        let intensity = parse_positive(
-            &self.turbulence_intensity_text,
-            FieldId::TurbulenceIntensity,
-            "Turbulence intensity",
-            "%",
-            "5",
-            Some(100.0),
-        );
-        let length = parse_positive(
-            &self.turbulence_length_scale_text,
-            FieldId::TurbulenceLengthScale,
-            "Turbulence length scale",
-            sys.unit(Quantity::Length),
-            &example_in(sys, Quantity::Length, 0.01),
-            None,
-        )
-        .map(si(Quantity::Length));
-        let nu = parse_positive(
-            &self.kinematic_viscosity_text,
-            FieldId::KinematicViscosity,
-            "Kinematic viscosity",
-            sys.unit(Quantity::KinematicViscosity),
-            &example_in(sys, Quantity::KinematicViscosity, 1.5e-5),
-            None,
-        )
-        .map(si(Quantity::KinematicViscosity));
+        // A laminar family has no turbulence inputs: they are not asked for, and the values
+        // carried here (never written) only keep the type whole.
+        let intensity = if !self.uses_turbulence_intensity() {
+            Ok(0.0)
+        } else {
+            parse_positive(
+                &self.turbulence_intensity_text,
+                FieldId::TurbulenceIntensity,
+                "Turbulence intensity",
+                "%",
+                "5",
+                Some(100.0),
+            )
+        };
+        let length = if !self.uses_turbulence_length_scale() {
+            Ok(0.0)
+        } else {
+            parse_positive(
+                &self.turbulence_length_scale_text,
+                FieldId::TurbulenceLengthScale,
+                "Turbulence length scale",
+                sys.unit(Quantity::Length),
+                &example_in(sys, Quantity::Length, 0.01),
+                None,
+            )
+            .map(si(Quantity::Length))
+        };
+        // Free-surface flow of water and air: the viscosities are the two fluids' own.
+        let nu = if self.family().has_fixed_fluid() {
+            Ok(if self.family().is_vof() {
+                VOF_WATER_NU
+            } else {
+                REACTING_NU
+            })
+        } else {
+            parse_positive(
+                &self.kinematic_viscosity_text,
+                FieldId::KinematicViscosity,
+                "Kinematic viscosity",
+                sys.unit(Quantity::KinematicViscosity),
+                &example_in(sys, Quantity::KinematicViscosity, 1.5e-5),
+                None,
+            )
+            .map(si(Quantity::KinematicViscosity))
+        };
         match (velocity, intensity, length, nu) {
             (Ok(u), Ok(i), Ok(l), Ok(nu)) => Ok(PhysicalInputs {
                 inlet_velocity_mps: u,
@@ -2324,8 +2946,68 @@ pub const THERMO_HISTORY_FIELDS: [(FieldId, &str); 2] = [
     (FieldId::FreestreamPressure, "Freestream pressure"),
 ];
 
+/// PHY-10: the change-history names of a buoyant family's gravity and wall temperature,
+/// recorded only while the family is buoyant.
+pub const BUOYANT_HISTORY_FIELDS: [(FieldId, &str); 2] = [
+    (FieldId::Gravity, "Gravity (m/s^2)"),
+    (FieldId::WallTemperature, "Wall temperature (K)"),
+];
+
+/// Water at 20 C: kinematic viscosity (m^2/s), density (kg/m^3) and, with air's, the surface
+/// tension (N/m) of the free-surface (interFoam) case.
+pub const VOF_WATER_NU: f64 = 1e-6;
+pub const VOF_WATER_RHO: f64 = 1000.0;
+pub const VOF_AIR_NU: f64 = 1.48e-5;
+pub const VOF_AIR_RHO: f64 = 1.0;
+pub const VOF_SURFACE_TENSION: f64 = 0.07;
+
+/// PHY-10: the change-history names of a reacting family's mixture inputs.
+pub const REACTING_HISTORY_FIELDS: [(FieldId, &str); 2] = [
+    (FieldId::FuelMassFraction, "Fuel mass fraction"),
+    (FieldId::IgnitionTemperature, "Ignition temperature (K)"),
+];
+
+/// The mixture a reacting case is started with: lean methane/air (the stoichiometric methane
+/// mass fraction is 0.055), in a domain of 1500 K gas.
+pub const DEFAULT_FUEL_MASS_FRACTION_TEXT: &str = "0.05";
+pub const DEFAULT_IGNITION_TEMPERATURE_TEXT: &str = "1500";
+pub const MAX_FUEL_MASS_FRACTION: f64 = 0.3;
+pub const MAX_IGNITION_TEMPERATURE: f64 = 3500.0;
+/// The mass fraction of oxygen in air; the rest is nitrogen (argon is counted as nitrogen).
+pub const AIR_OXYGEN_MASS_FRACTION: f64 = 0.233;
+/// A reacting case's placeholder kinematic viscosity (m^2/s): the mixture's own comes from the
+/// Sutherland law, this is never written.
+pub const REACTING_NU: f64 = 1.5e-5;
+
+/// The gravity written when a buoyant case is started: standard gravity pulling toward -y.
+pub const DEFAULT_GRAVITY_TEXT: &str = "0 -9.81 0";
+
+/// PHY-03: the Courant target an LES case starts at when the family is chosen over one whose
+/// target is above 1 (or unset).
+pub const LES_DEFAULT_MAX_COURANT_TEXT: &str = "0.5";
+
+/// PHY-03: the change-history names of an LES case's text inputs, recorded only for an LES
+/// family.
+pub const LES_HISTORY_FIELDS: [(FieldId, &str); 1] =
+    [(FieldId::AveragingStart, crate::les::AVERAGING_START_FIELD)];
+
+/// PHY-04: the change-history names of a DES case's text inputs, recorded only for a DES family.
+pub const DES_HISTORY_FIELDS: [(FieldId, &str); 2] = [
+    (
+        FieldId::SeparatedCellSize,
+        crate::les::SEPARATED_CELL_SIZE_FIELD,
+    ),
+    (
+        FieldId::ShearLayerThickness,
+        crate::les::SHEAR_LAYER_THICKNESS_FIELD,
+    ),
+];
+
 /// PHY-10: the change-history name of the adjustable time step choice.
 pub const ADJUST_TIME_STEP_FIELD: &str = "Adjust time step to the Courant limit";
+
+/// PHY-06: the change-history name of the time scheme choice.
+pub const TIME_SCHEME_FIELD: &str = "Time scheme";
 
 /// PHY-07: the change-history name of the SIMPLEC choice.
 pub const SIMPLEC_FIELD: &str = "SIMPLEC";
@@ -2386,6 +3068,138 @@ impl TurbulenceModel {
 }
 
 impl WizardState {
+    /// PHY-13: what changing the solver family to `to` does to this case, worked out on a
+    /// copy (this state is not touched): the settings the new family does not have (removed),
+    /// the ones it adds, the ones both have whose value differs, and the case files written for
+    /// the old and the new family. Everything the user typed that both families keep stays.
+    pub fn family_change_preview(
+        &self,
+        to: SolverFamily,
+        chord_m: Option<f64>,
+        unit: Option<LengthUnit>,
+    ) -> FamilyChange {
+        let mut after = self.clone();
+        after.apply_family_change(to, chord_m);
+        let before_values = self.applicable_history_values();
+        let after_values = after.applicable_history_values();
+        let find = |list: &[(String, String)], name: &str| {
+            list.iter().find(|(n, _)| n == name).map(|(_, v)| v.clone())
+        };
+        let mut change = FamilyChange {
+            from: self.family(),
+            to,
+            removed: Vec::new(),
+            added: Vec::new(),
+            changed: Vec::new(),
+            files_known: false,
+            files_removed: Vec::new(),
+            files_added: Vec::new(),
+        };
+        for (name, old) in &before_values {
+            match find(&after_values, name) {
+                None => change.removed.push(name.clone()),
+                Some(new) if new != *old => change.changed.push((name.clone(), old.clone(), new)),
+                Some(_) => {}
+            }
+        }
+        for (name, new) in &after_values {
+            if find(&before_values, name).is_none() {
+                change.added.push((name.clone(), new.clone()));
+            }
+        }
+        let before_files = crate::dict_writer::case_file_names(self, unit);
+        let after_files = crate::dict_writer::case_file_names(&after, unit);
+        if let (Some(before), Some(after)) = (before_files, after_files) {
+            change.files_removed = before
+                .iter()
+                .filter(|f| !after.contains(f))
+                .cloned()
+                .collect();
+            change.files_added = after
+                .iter()
+                .filter(|f| !before.contains(f))
+                .cloned()
+                .collect();
+            change.files_known = true;
+        }
+        change
+    }
+
+    /// PHY-13: changes the solver family (and the Physics answers with it), giving the settings
+    /// the new family adds their declared defaults. Settings both families share are kept.
+    pub fn apply_family_change(&mut self, to: SolverFamily, _chord_m: Option<f64>) {
+        self.solver_family = Some(to);
+        self.physics = Some(to.physics_answers());
+        // Only what the new family adds is filled in; the viscosity, length scale and every
+        // other value the user typed stay as they are.
+        let family = self.family();
+        self.apply_les_defaults();
+        if family.uses_gravity() && self.gravity_text.trim().is_empty() {
+            self.gravity_text = DEFAULT_GRAVITY_TEXT.to_string();
+        }
+        if family.is_reacting() {
+            if self.fuel_mass_fraction_text.trim().is_empty() {
+                self.fuel_mass_fraction_text = DEFAULT_FUEL_MASS_FRACTION_TEXT.to_string();
+            }
+            if self.ignition_temperature_text.trim().is_empty() {
+                self.ignition_temperature_text = DEFAULT_IGNITION_TEMPERATURE_TEXT.to_string();
+            }
+        }
+        if family.is_compressible() {
+            if self.freestream_temperature_text.trim().is_empty() {
+                self.freestream_temperature_text = ISA_SEA_LEVEL_TEMPERATURE_TEXT.to_string();
+            }
+            if self.freestream_pressure_text.trim().is_empty() {
+                self.freestream_pressure_text =
+                    significant_text(self.unit_system.from_si(Quantity::Pressure, 101_325.0));
+            }
+        }
+    }
+
+    /// PHY-13: `history_field_values` limited to the settings the current family shows: a laminar
+    /// family has no turbulence inputs, a transient one no iteration count, residual targets,
+    /// relaxation factors or SIMPLEC, a steady one no time controls, a free-surface or reacting one no
+    /// viscosity (it uses its own fluid).
+    pub fn applicable_history_values(&self) -> Vec<(String, String)> {
+        let family = self.family();
+        let turbulence = [
+            "Turbulence intensity (%)",
+            "Turbulence length scale (m)",
+            "Residual target turbulence",
+            "Relaxation factor turbulence",
+            TURBULENCE_MODEL_FIELD,
+            WALL_TREATMENT_FIELD,
+        ];
+        let steady_only = [
+            "Number of iterations",
+            "Residual target p",
+            "Residual target U",
+            "Residual target turbulence",
+            "Relaxation factor p",
+            "Relaxation factor U",
+            "Relaxation factor turbulence",
+            SIMPLEC_FIELD,
+        ];
+        self.history_field_values()
+            .into_iter()
+            .filter(|(name, _)| {
+                // PHY-03: an LES case has an SGS model, not a RANS model or wall treatment, and
+                // asks for the turbulence intensity and length scale only when it uses them.
+                let les_hidden = family.is_les()
+                    && (name == TURBULENCE_MODEL_FIELD
+                        || name == WALL_TREATMENT_FIELD
+                        || (name == "Turbulence intensity (%)"
+                            && !self.uses_turbulence_intensity())
+                        || (name == "Turbulence length scale (m)"
+                            && !self.uses_turbulence_length_scale()));
+                !les_hidden
+                    && !(family.is_laminar() && turbulence.contains(&name.as_str()))
+                    && !(family.is_transient() && steady_only.contains(&name.as_str()))
+                    && !(family.has_fixed_fluid() && name == "Kinematic viscosity (m^2/s)")
+            })
+            .collect()
+    }
+
     /// Every user-editable field as (change-history field name, value), in on-screen order:
     /// each non-constraint patch's role, the inflow/fluid values (raw text as typed), the
     /// turbulence model, and the three schemes.
@@ -2495,9 +3309,66 @@ impl WizardState {
                 }
                 .to_string(),
             ));
+            values.push((
+                TIME_SCHEME_FIELD.to_string(),
+                self.controls.time_scheme.label().to_string(),
+            ));
+        }
+        if self.family().is_scale_resolving() {
+            for (id, name) in &LES_HISTORY_FIELDS {
+                values.push((name.to_string(), self.field_text(*id).to_string()));
+            }
+        }
+        if self.family().is_des() {
+            for (id, name) in &DES_HISTORY_FIELDS {
+                values.push((name.to_string(), self.field_text(*id).to_string()));
+            }
+        }
+        // PHY-04: the DES variant, recorded while it is not the default or the family is DES.
+        if self.family().is_des() || !self.des.is_default() {
+            values.push((
+                crate::les::DES_VARIANT_FIELD.to_string(),
+                self.des.variant.label().to_string(),
+            ));
+        }
+        // PHY-03: the SGS model and filter width are recorded for an LES case (or when they were
+        // changed), the inflow choice for an LES or DES case, so a replay of an older history
+        // changes nothing.
+        let les_default = crate::les::LesSettings::default();
+        if self.family().is_les()
+            || self.les.sgs_model != les_default.sgs_model
+            || self.les.delta != les_default.delta
+        {
+            values.push((
+                crate::les::SGS_MODEL_FIELD.to_string(),
+                self.les.sgs_model.name().to_string(),
+            ));
+            values.push((
+                crate::les::LES_DELTA_FIELD.to_string(),
+                self.les.delta.name().to_string(),
+            ));
+        }
+        if self.family().is_scale_resolving() || self.les.inflow != les_default.inflow {
+            values.push((
+                crate::les::INFLOW_GENERATION_FIELD.to_string(),
+                self.les.inflow.label().to_string(),
+            ));
         }
         if self.family().is_compressible() {
             for (id, name) in &THERMO_HISTORY_FIELDS {
+                values.push((name.to_string(), self.field_text(*id).to_string()));
+            }
+        }
+        if self.family().uses_gravity() {
+            for (id, name) in &BUOYANT_HISTORY_FIELDS {
+                if *id == FieldId::WallTemperature && !self.family().is_buoyant() {
+                    continue;
+                }
+                values.push((name.to_string(), self.field_text(*id).to_string()));
+            }
+        }
+        if self.family().is_reacting() {
+            for (id, name) in &REACTING_HISTORY_FIELDS {
                 values.push((name.to_string(), self.field_text(*id).to_string()));
             }
         }
@@ -2540,9 +3411,40 @@ impl WizardState {
         if let Some((id, _)) = TRANSIENT_HISTORY_FIELDS
             .iter()
             .chain(THERMO_HISTORY_FIELDS.iter())
+            .chain(BUOYANT_HISTORY_FIELDS.iter())
+            .chain(REACTING_HISTORY_FIELDS.iter())
+            .chain(LES_HISTORY_FIELDS.iter())
+            .chain(DES_HISTORY_FIELDS.iter())
             .find(|(_, name)| *name == field)
         {
             *self.field_text_mut(*id) = value.to_string();
+            return Ok(true);
+        }
+        if field == crate::les::DES_VARIANT_FIELD {
+            self.des.variant = crate::les::DesVariant::from_label(value)
+                .ok_or_else(|| format!("'{value}' is not a DES variant this wizard offers"))?;
+            return Ok(true);
+        }
+        if field == crate::les::SGS_MODEL_FIELD {
+            self.les.sgs_model = crate::les::SgsModel::from_name(value)
+                .ok_or_else(|| format!("'{value}' is not an SGS model this wizard offers"))?;
+            return Ok(true);
+        }
+        if field == crate::les::LES_DELTA_FIELD {
+            self.les.delta = crate::les::LesDelta::from_name(value).ok_or_else(|| {
+                format!("'{value}' is not an LES filter width this wizard offers")
+            })?;
+            return Ok(true);
+        }
+        if field == crate::les::INFLOW_GENERATION_FIELD {
+            self.les.inflow = crate::les::InflowGeneration::from_label(value).ok_or_else(|| {
+                format!("'{value}' is not an inflow turbulence choice this wizard offers")
+            })?;
+            return Ok(true);
+        }
+        if field == TIME_SCHEME_FIELD {
+            self.controls.time_scheme = TimeScheme::from_history_value(value)
+                .ok_or_else(|| format!("'{value}' is not a time scheme this wizard offers"))?;
             return Ok(true);
         }
         if field == ADJUST_TIME_STEP_FIELD {
@@ -2728,6 +3630,13 @@ impl WizardState {
             FieldId::WriteInterval => &self.controls.write_interval_text,
             FieldId::FreestreamTemperature => &self.freestream_temperature_text,
             FieldId::FreestreamPressure => &self.freestream_pressure_text,
+            FieldId::Gravity => &self.gravity_text,
+            FieldId::WallTemperature => &self.wall_temperature_text,
+            FieldId::FuelMassFraction => &self.fuel_mass_fraction_text,
+            FieldId::IgnitionTemperature => &self.ignition_temperature_text,
+            FieldId::AveragingStart => &self.les.averaging_start_text,
+            FieldId::SeparatedCellSize => &self.des.separated_cell_size_text,
+            FieldId::ShearLayerThickness => &self.des.shear_layer_thickness_text,
         }
     }
 
@@ -2766,6 +3675,13 @@ impl WizardState {
             FieldId::WriteInterval => &mut self.controls.write_interval_text,
             FieldId::FreestreamTemperature => &mut self.freestream_temperature_text,
             FieldId::FreestreamPressure => &mut self.freestream_pressure_text,
+            FieldId::Gravity => &mut self.gravity_text,
+            FieldId::WallTemperature => &mut self.wall_temperature_text,
+            FieldId::FuelMassFraction => &mut self.fuel_mass_fraction_text,
+            FieldId::IgnitionTemperature => &mut self.ignition_temperature_text,
+            FieldId::AveragingStart => &mut self.les.averaging_start_text,
+            FieldId::SeparatedCellSize => &mut self.des.separated_cell_size_text,
+            FieldId::ShearLayerThickness => &mut self.des.shear_layer_thickness_text,
         }
     }
 }
@@ -3469,5 +4385,161 @@ mod tests {
         assert_eq!(s.preset(family), Some(SchemePreset::Balanced));
         s.div_scheme = "Gauss vanLeer".into();
         assert_eq!(s.preset(family), None);
+    }
+
+    /// PHY-13: the preview of a family change lists exactly the settings that go away and the
+    /// ones that come, leaves the case untouched (so cancelling changes nothing), and applying
+    /// it changes the family, the Physics answers and the added defaults only.
+    #[test]
+    fn test_phy_13_family_change_lists_removed_and_added_settings_and_cancel_changes_nothing() {
+        let mut state = filled();
+        state.solver_family = Some(SolverFamily::SteadyIncompressibleRans);
+        state.physics = Some(SolverFamily::SteadyIncompressibleRans.physics_answers());
+        let before = state.clone();
+
+        // RANS to laminar: the turbulence inputs go, nothing is added.
+        let to_laminar =
+            state.family_change_preview(SolverFamily::TransientIncompressibleLaminar, None, None);
+        assert_eq!(state, before, "a preview never changes the case");
+        for gone in [
+            "Turbulence intensity (%)",
+            "Turbulence length scale (m)",
+            "Number of iterations",
+        ] {
+            assert!(
+                to_laminar.removed.iter().any(|n| n == gone),
+                "{gone}: {to_laminar:?}"
+            );
+        }
+        for new in ["End time (s)", "Time step (s)"] {
+            assert!(
+                to_laminar.added.iter().any(|(n, _)| n == new),
+                "{new}: {to_laminar:?}"
+            );
+        }
+
+        // Steady to compressible: the gas inputs come with their declared defaults.
+        let to_gas = state.family_change_preview(SolverFamily::SteadyCompressibleRans, None, None);
+        assert!(to_gas
+            .added
+            .iter()
+            .any(|(n, v)| n == "Freestream temperature (K)" && v == "288.15"));
+        assert!(to_gas.removed.is_empty(), "{to_gas:?}");
+
+        // Applying is the preview's after-state; the shared values stay.
+        let mut applied = state.clone();
+        applied.apply_family_change(SolverFamily::SteadyCompressibleRans, None);
+        assert_eq!(applied.family(), SolverFamily::SteadyCompressibleRans);
+        assert_eq!(
+            applied.physics,
+            Some(SolverFamily::SteadyCompressibleRans.physics_answers())
+        );
+        assert_eq!(applied.inlet_velocity_text, "20");
+        let listed: Vec<&str> = to_gas.added.iter().map(|(n, _)| n.as_str()).collect();
+        let now: Vec<(String, String)> = applied.applicable_history_values();
+        let was: Vec<(String, String)> = state.applicable_history_values();
+        for (name, _) in &now {
+            assert_eq!(
+                !was.iter().any(|(n, _)| n == name),
+                listed.contains(&name.as_str()),
+                "{name}"
+            );
+        }
+    }
+
+    /// PHY-13 / PHY-03: changing RANS to LES lists what goes (the RANS model, wall treatment,
+    /// iteration count, residual targets, relaxation), what comes (the SGS model, filter width,
+    /// inflow turbulence, averaging start, time controls) and which of the turbulence inputs are
+    /// no longer asked for; cancelling (not applying) leaves the case as it was; applying sets
+    /// the LES defaults (Courant 0.5, second-order time) and leaves the averaging start blank.
+    #[test]
+    fn test_phy_13_rans_to_les_lists_every_removed_and_added_setting() {
+        let mut state = filled();
+        state.solver_family = Some(SolverFamily::SteadyIncompressibleRans);
+        state.physics = Some(SolverFamily::SteadyIncompressibleRans.physics_answers());
+        // A Courant target above 1 is not an LES one: the change starts it at 0.5.
+        state.controls.max_courant_text = "5".into();
+        let before = state.clone();
+        let change =
+            state.family_change_preview(SolverFamily::TransientIncompressibleLes, None, None);
+        // Cancel: the preview changed nothing.
+        assert_eq!(state, before);
+        for gone in [
+            "Number of iterations",
+            "Residual target p",
+            "Residual target U",
+            "Relaxation factor p",
+            "Relaxation factor U",
+            "SIMPLEC",
+            TURBULENCE_MODEL_FIELD,
+            WALL_TREATMENT_FIELD,
+            // With the default WALE model and no inflow fluctuations, neither is used.
+            "Turbulence intensity (%)",
+            "Turbulence length scale (m)",
+        ] {
+            assert!(
+                change.removed.iter().any(|n| n == gone),
+                "{gone} should be removed: {change:?}"
+            );
+        }
+        for new in [
+            "End time (s)",
+            "Time step (s)",
+            "Maximum Courant number",
+            "Time scheme",
+            crate::les::AVERAGING_START_FIELD,
+            crate::les::SGS_MODEL_FIELD,
+            crate::les::LES_DELTA_FIELD,
+            crate::les::INFLOW_GENERATION_FIELD,
+        ] {
+            assert!(
+                change.added.iter().any(|(n, _)| n == new),
+                "{new} should be added: {change:?}"
+            );
+        }
+        // Apply: the defaults, and no averaging start chosen for the user.
+        let mut applied = state.clone();
+        applied.apply_family_change(SolverFamily::TransientIncompressibleLes, None);
+        assert_eq!(applied.family(), SolverFamily::TransientIncompressibleLes);
+        assert_eq!(applied.controls.time_scheme, TimeScheme::Backward);
+        assert_eq!(applied.controls.max_courant_text, "0.5");
+        assert!(applied.les.averaging_start_text.is_empty());
+        assert!(applied
+            .les_errors()
+            .iter()
+            .any(|e| e.message.contains("Averaging start time is required")));
+        // Applying changes exactly what the preview listed.
+        let listed: Vec<&str> = change.added.iter().map(|(n, _)| n.as_str()).collect();
+        let now = applied.applicable_history_values();
+        let was = state.applicable_history_values();
+        for (name, _) in &now {
+            assert_eq!(
+                !was.iter().any(|(n, _)| n == name),
+                listed.contains(&name.as_str()),
+                "{name}"
+            );
+        }
+        for (name, _) in &was {
+            assert_eq!(
+                !now.iter().any(|(n, _)| n == name),
+                change.removed.contains(name),
+                "{name}"
+            );
+        }
+        // The LES choices round-trip through the change history.
+        applied.les.sgs_model = crate::les::SgsModel::DynamicKEqn;
+        applied.les.delta = crate::les::LesDelta::VanDriest;
+        applied.les.inflow = crate::les::InflowGeneration::RandomFluctuations;
+        applied.les.averaging_start_text = "0.2".into();
+        let mut copy = applied.clone();
+        copy.les = crate::les::LesSettings::default();
+        for (field, value) in applied.history_field_values() {
+            assert_eq!(
+                copy.apply_history_field(&field, &value),
+                Ok(true),
+                "{field}"
+            );
+        }
+        assert_eq!(copy.les, applied.les);
     }
 }

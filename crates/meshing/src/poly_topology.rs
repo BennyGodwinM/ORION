@@ -123,6 +123,11 @@ impl PolyTopology {
         Ok(())
     }
 
+    /// How many faces are internal (they come first in the face list; the rest are boundary).
+    pub fn n_internal_faces(&self) -> usize {
+        self.neighbour.len()
+    }
+
     pub fn n_cells(&self) -> usize {
         self.owner
             .iter()
@@ -402,6 +407,26 @@ pub fn failed_cells_for_check(
             Ok(cells)
         }
     }
+}
+
+/// MSH-03.2: the faces in the set `checkMesh` wrote for the face-set check `check`, when that set
+/// holds only boundary faces; `Ok(false)` when it holds an internal face or no face. An error
+/// names the missing or unreadable set file.
+pub fn failed_faces_all_boundary(
+    case_dir: &Path,
+    topology: &PolyTopology,
+    check: &QualityCheck,
+) -> Result<bool, String> {
+    let Some((set_name, SetKind::Face)) = quality_parser::set_for_check(&check.name) else {
+        return Ok(false);
+    };
+    let path = case_dir
+        .join("constant")
+        .join("polyMesh")
+        .join("sets")
+        .join(set_name);
+    let ids = foam_files::read_set(&path).map_err(|e| e.to_string())?;
+    Ok(!ids.is_empty() && ids.iter().all(|&f| f >= topology.n_internal_faces()))
 }
 
 /// MSH-33: the cell and face sets under `constant/polyMesh/sets/` — those `checkMesh` wrote

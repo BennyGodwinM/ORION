@@ -1,4 +1,4 @@
-//! The History & Trust screen (S-06). The Change History region (Epics notBBDU and czhzI0d)
+//! The History & Trust screen. The Change History region (Epics notBBDU and czhzI0d)
 //! composes the S-06 wireframe's `PageHeader`, `Table`, and `AlertDialog` regions
 //! (`docs/product-vision-planning/ux/wireframes/S-06-history-trust.html`); the `Form`/`Card`
 //! mesh-convergence region and the credibility-record `Card` (Epic KbcEj8T) live in
@@ -60,7 +60,7 @@ pub const RESTORE_BUTTON: &str = "Restore this change";
 /// TOR-06-yOALijI: the conflict dialog's resolving action.
 pub const RESOLVE_BUTTON: &str = "Resolve and Suppress";
 /// TOR-06-emazp5M: the row action that opens the roll-back confirmation.
-pub const ROLL_BACK_BUTTON: &str = "Roll back to here";
+pub const ROLL_BACK_BUTTON: &str = "Roll back here";
 /// The roll-back confirmation's confirming action.
 pub const ROLL_BACK_CONFIRM: &str = "Roll back";
 /// TOR-06-q2GCtyK: the control on the row of the roll-back that can still be undone.
@@ -142,7 +142,7 @@ struct RowView {
     /// when the only reason the change cannot be suppressed on its own is that others depend on
     /// it: the click then opens the dialog that names them.
     suppress_offered: bool,
-    /// `Ok` enables "Roll back to here"; `Err` is the reason shown in text.
+    /// `Ok` enables "Roll back here"; `Err` is the reason shown in text.
     roll_back: Result<(), String>,
     /// On a suppressed row: the suppressed change that must be restored first, because this
     /// one uses a patch only that change creates.
@@ -2275,7 +2275,7 @@ mod czhzi0d_tests {
         }
     }
 
-    /// TOR-06-emazp5M — "Roll back to here" is enabled only when the case can go back to that
+    /// TOR-06-emazp5M — "Roll back here" is enabled only when the case can go back to that
     /// change; otherwise the reason is in visible text: the last change (nothing to undo), a
     /// change recorded without a snapshot.
     #[test]
@@ -2689,7 +2689,7 @@ mod czhzi0d_tests {
 
     // ---- TOR-06-xudsVCW ----------------------------------------------------------------------
 
-    /// TOR-06-xudsVCW — Given a solver run is in progress, When the user tries "Roll back to here"
+    /// TOR-06-xudsVCW — Given a solver run is in progress, When the user tries "Roll back here"
     /// or "Suppress this change", Then the action is refused and the case stays unchanged, And a
     /// message names the running job and says how to stop it.
     #[test]
@@ -2719,7 +2719,7 @@ mod czhzi0d_tests {
         let instruction = shot.rect(&stop_instruction("The solver run"));
         assert!(notice.min.y < shot.rect("11 changes recorded").min.y);
         assert!(instruction.min.y < shot.rect("11 changes recorded").min.y);
-        assert!(stop_instruction("The solver run").contains("Stop it on Run & Monitoring (S-04)"));
+        assert!(stop_instruction("The solver run").contains("Stop it on Run & Monitoring"));
         // Every row's reason names the job, and every action stays put.
         let cells = shot.cells(2);
         assert!(
@@ -2755,7 +2755,7 @@ mod czhzi0d_tests {
 
     // ---- Keyboard & focus --------------------------------------------------------------------
 
-    /// UX Baseline "Keyboard & focus": the whole flow — reach "Roll back to here" on a row, open
+    /// UX Baseline "Keyboard & focus": the whole flow — reach "Roll back here" on a row, open
     /// its dialog, move inside it, cancel, come back to the same control, confirm — with keys only.
     #[test]
     fn test_roll_back_is_operable_with_keys_only_and_focus_returns_to_the_row_button() {
@@ -2766,10 +2766,7 @@ mod czhzi0d_tests {
         while h.focused().is_none() || h.focused() != target(&h) {
             h.press(egui::Key::Tab, egui::Modifiers::NONE);
             steps += 1;
-            assert!(
-                steps < 40,
-                "Tab never reached \"Roll back to here\" on row #4"
-            );
+            assert!(steps < 40, "Tab never reached \"Roll back here\" on row #4");
         }
         // Enter opens the dialog with Cancel focused (the safe default).
         h.press(egui::Key::Enter, egui::Modifiers::NONE);

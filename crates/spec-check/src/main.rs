@@ -114,8 +114,38 @@ fn dependency_scan(args: &[String]) -> ! {
     }
 }
 
+/// `p0-coverage` (VER-02): prints the P0 requirements that no test in `crates/` cites, one per
+/// line. Exit 0 when there are none, 1 when there are, 2 when a file cannot be read.
+fn p0_coverage() -> ! {
+    let table = match std::fs::read_to_string("docs/traceability-table.md") {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!(
+                "Error: could not read the traceability table ({}). Run from the repository root.",
+                e.kind()
+            );
+            std::process::exit(2);
+        }
+    };
+    let p0 = spec_check::p0_coverage::p0_ids(&table);
+    let tests = spec_check::p0_coverage::scan_tree(std::path::Path::new("crates"));
+    let missing = spec_check::p0_coverage::uncovered(&p0, &tests);
+    for id in &missing {
+        println!("{id}");
+    }
+    eprintln!(
+        "{} of {} P0 requirements have no test that cites them.",
+        missing.len(),
+        p0.len()
+    );
+    std::process::exit(i32::from(!missing.is_empty()));
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("p0-coverage") {
+        p0_coverage();
+    }
     if args.first().map(String::as_str) == Some("install-size") {
         install_size(&args[1..]);
     }

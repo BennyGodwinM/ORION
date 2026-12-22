@@ -1,7 +1,12 @@
+// A Windows GUI-subsystem program: double-clicking `orion.exe` opens no console window. A start
+// from a terminal still prints there (`console_attach`).
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use app::cli::{self, Cli, Command, EXIT_SUCCESS};
 use app::{gui, logging};
 
 fn main() {
+    app::console_attach::attach_parent_console();
     let cli: Cli = cli::parse();
 
     // `orion --headless <script>` (CLAUDE.md "Local Environment") is the same run as
@@ -28,6 +33,10 @@ fn main() {
             logging::init();
             std::process::exit(cli::export_case(&case, &dest));
         }
+        Some(Command::BranchCase { case, out, set }) => {
+            logging::init();
+            std::process::exit(cli::branch_case(&case, &out, &set));
+        }
         Some(Command::ImportEvidence { package, dest }) => {
             logging::init();
             std::process::exit(cli::import_evidence(&package, &dest));
@@ -35,6 +44,95 @@ fn main() {
         Some(Command::VersionDescription { files, out }) => {
             logging::init();
             std::process::exit(cli::version_description(&files, &out));
+        }
+        Some(Command::LhsDesign {
+            vars,
+            samples,
+            seed,
+            out,
+        }) => {
+            logging::init();
+            std::process::exit(cli::lhs_design(&vars, samples, seed, &out));
+        }
+        Some(Command::PropagateUncertainty { study, coefficient }) => {
+            logging::init();
+            std::process::exit(cli::propagate_uncertainty(&study, &coefficient));
+        }
+        Some(Command::Optimize {
+            vars,
+            evaluator,
+            evaluator_args,
+            evals,
+            tolerance,
+            tool,
+            tool_args,
+            out,
+        }) => {
+            logging::init();
+            std::process::exit(cli::optimize(
+                &vars,
+                &evaluator,
+                &evaluator_args,
+                evals,
+                tolerance,
+                tool.as_deref(),
+                &tool_args,
+                out.as_deref(),
+            ));
+        }
+        Some(Command::Surrogate {
+            study,
+            coefficient,
+            params,
+            at,
+            table,
+        }) => {
+            logging::init();
+            std::process::exit(cli::surrogate(
+                &study,
+                &coefficient,
+                &params,
+                at.as_deref(),
+                table.as_deref(),
+            ));
+        }
+        Some(Command::Note {
+            dir,
+            name,
+            on,
+            text,
+            add_tags,
+            remove_tags,
+        }) => {
+            logging::init();
+            std::process::exit(cli::note(
+                &dir,
+                &name,
+                &on,
+                text.as_deref(),
+                &add_tags,
+                &remove_tags,
+            ));
+        }
+        Some(Command::Search {
+            dir,
+            text,
+            tags,
+            solver,
+            since,
+            until,
+            kind,
+        }) => {
+            logging::init();
+            std::process::exit(cli::search(
+                &dir,
+                &text,
+                &tags,
+                solver.as_deref(),
+                since.as_deref(),
+                until.as_deref(),
+                kind.as_deref(),
+            ));
         }
         Some(Command::MergeStudies { first, second, out }) => {
             logging::init();
@@ -80,16 +178,31 @@ fn main() {
         Some(Command::FlowBalance {
             case,
             density,
+            compressible,
             from,
             to,
+            force_direction,
+            force_method,
         }) => {
             logging::init();
             std::process::exit(cli::flow_balance(
                 &case,
                 density,
+                compressible,
                 from.as_deref(),
                 to.as_deref(),
+                force_direction
+                    .as_deref()
+                    .map(|direction| (direction, force_method.as_str())),
             ));
+        }
+        Some(Command::NewCase {
+            case,
+            template,
+            list,
+        }) => {
+            logging::init();
+            std::process::exit(cli::new_case(case.as_deref(), template.as_deref(), list));
         }
         Some(Command::PipeCase {
             case,
@@ -155,6 +268,72 @@ fn main() {
                 probe,
                 component.as_deref(),
                 coefficient.as_deref(),
+                openfoam.as_deref(),
+            ));
+        }
+        Some(Command::CompareStudy {
+            case,
+            setup,
+            vary,
+            length_unit,
+            parallel,
+            openfoam,
+        }) => {
+            logging::init();
+            std::process::exit(cli::compare_study(
+                &case,
+                &setup,
+                &vary,
+                &length_unit,
+                parallel,
+                openfoam.as_deref(),
+            ));
+        }
+        Some(Command::CheckReferences { phase }) => {
+            logging::init();
+            std::process::exit(cli::check_references(phase.as_deref()));
+        }
+        Some(Command::SymmetryCheck {
+            case,
+            normal,
+            point,
+            tolerance,
+            patches,
+            density,
+        }) => {
+            logging::init();
+            std::process::exit(cli::symmetry_check(
+                &case,
+                &normal,
+                point.as_deref(),
+                tolerance,
+                &patches,
+                density,
+            ));
+        }
+        Some(Command::ExportMesh { case, format, out }) => {
+            logging::init();
+            std::process::exit(cli::export_mesh(&case, &format, &out));
+        }
+        Some(Command::PeriodicityCheck {
+            case,
+            tolerance,
+            density,
+        }) => {
+            logging::init();
+            std::process::exit(cli::periodicity_check(&case, tolerance, density));
+        }
+        Some(Command::DecompositionPreview {
+            case,
+            cores,
+            method,
+            openfoam,
+        }) => {
+            logging::init();
+            std::process::exit(cli::decomposition_preview(
+                &case,
+                cores,
+                &method,
                 openfoam.as_deref(),
             ));
         }
@@ -423,6 +602,7 @@ fn main() {
             radial_cells,
             cells_per_sector,
             radial_grading,
+            plane,
             overwrite,
         }) => {
             logging::init();
@@ -437,6 +617,7 @@ fn main() {
                     cells_per_sector,
                     radial_grading,
                 },
+                plane == "xz",
                 overwrite,
             ));
         }

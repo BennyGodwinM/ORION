@@ -13,6 +13,8 @@ pub struct ReferenceCase {
     pub name: &'static str,
     pub data_source: &'static str,
     pub tolerance: &'static str,
+    /// NUM-19: where the tolerance comes from.
+    pub tolerance_basis: &'static str,
 }
 
 pub const LIBRARY: &[ReferenceCase] = &[
@@ -20,31 +22,36 @@ pub const LIBRARY: &[ReferenceCase] = &[
         id: "roache-gci",
         name: "Roache grid convergence data set",
         data_source: "Celik et al. 2008, J. Fluids Eng. 130(7) 078001, Table 1",
-        tolerance: "1% on the GCI and the observed order (MSH-39)",
+        tolerance: "1% on the GCI and the observed order",
+        tolerance_basis: "Acceptance criterion: the GCI and observed order must reproduce the published table to 1 percent.",
     },
     ReferenceCase {
         id: "flat-plate-forces",
         name: "Flat plate force coefficients",
         data_source: "Analytic flat-plate force coefficients",
-        tolerance: "1% on the force coefficients (PHY-20, PST-08)",
+        tolerance: "1% on the force coefficients",
+        tolerance_basis: "Acceptance criterion: force coefficients agree with the analytic flat-plate values to 1 percent.",
     },
     ReferenceCase {
         id: "flat-plate-yplus",
         name: "Flat plate y-plus",
         data_source: "First-layer height from the y-plus calculator at a stated Reynolds number",
-        tolerance: "10% on the solved y-plus (MSH-13)",
+        tolerance: "10% on the solved y-plus",
+        tolerance_basis: "Acceptance criterion: the solved y-plus stays within 10 percent of the calculator target.",
     },
     ReferenceCase {
         id: "pipe-wedge",
         name: "Laminar pipe flow (wedge mesh)",
         data_source: "Analytic laminar pipe-flow velocity profile",
-        tolerance: "2% on the velocity profile (MSH-07)",
+        tolerance: "2% on the velocity profile",
+        tolerance_basis: "Acceptance criterion: the laminar velocity profile agrees with the analytic profile to 2 percent.",
     },
     ReferenceCase {
         id: "flat-plate-mach6",
         name: "Flat plate at Mach 6",
         data_source: "Eckert reference-temperature method",
-        tolerance: "15% on the wall heat flux (ADV-04)",
+        tolerance: "15% on the wall heat flux",
+        tolerance_basis: "Acceptance criterion: the wall heat flux is within 15 percent of the reference-temperature method, the accuracy that method itself claims.",
     },
 ];
 
@@ -72,6 +79,11 @@ mod tests {
                 "{} has no stated tolerance",
                 r.id
             );
+            assert!(
+                !r.tolerance_basis.trim().is_empty(),
+                "{} has no basis for its tolerance",
+                r.id
+            );
             assert_eq!(find(r.id), Some(r));
         }
         let mut ids: Vec<_> = LIBRARY.iter().map(|r| r.id).collect();
@@ -79,5 +91,28 @@ mod tests {
         ids.dedup();
         assert_eq!(ids.len(), LIBRARY.len());
         assert_eq!(find("no-such-case"), None);
+    }
+
+    /// NUM-19: the library script. Every case of the credibility library, and every one of the
+    /// reference case definitions behind `orion check-references` (all phases), names a data
+    /// source, a tolerance and the basis of that tolerance; none is missing.
+    #[test]
+    fn test_num_19_no_library_case_lacks_a_source_a_tolerance_or_a_basis() {
+        for r in LIBRARY {
+            assert!(!r.data_source.trim().is_empty(), "{}: source", r.id);
+            assert!(!r.tolerance.trim().is_empty(), "{}: tolerance", r.id);
+            assert!(!r.tolerance_basis.trim().is_empty(), "{}: basis", r.id);
+        }
+        let definitions = crate::reference_definitions::embedded().expect("definitions parse");
+        assert!(definitions.len() >= 21, "every catalogue case is defined");
+        let report = crate::reference_definitions::check_phase(&definitions, None);
+        assert!(
+            report.is_complete(),
+            "a reference case misses its source, tolerance or basis: {report:?}"
+        );
+        for d in &definitions {
+            assert!(!d.open_data_source.trim().is_empty(), "{}: source", d.id);
+            assert!(!d.tolerance_basis.trim().is_empty(), "{}: basis", d.id);
+        }
     }
 }

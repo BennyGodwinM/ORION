@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 140" role="img" aria-labelledby="t">
+  <title id="t">Case, Mesh check, Solver, Results</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g font-family="Inter, Arial, sans-serif" font-size="18" text-anchor="middle" fill="currentColor" stroke="currentColor" stroke-width="2">
+    <rect x="10" y="40" width="130" height="60" rx="4" fill="none"/>
+    <rect x="195" y="40" width="130" height="60" rx="4" fill="none"/>
+    <rect x="380" y="40" width="130" height="60" rx="4" fill="none"/>
+    <rect x="565" y="40" width="130" height="60" rx="4" fill="#2F6FEB" stroke="#2F6FEB"/>
+    <path d="M140 70H190" marker-end="url(#a)" fill="none"/>
+    <path d="M325 70H375" marker-end="url(#a)" fill="none"/>
+    <path d="M510 70H560" marker-end="url(#a)" fill="none"/>
+    <g stroke="none">
+      <text x="75" y="76">Case</text>
+      <text x="260" y="76">Mesh check</text>
+      <text x="445" y="76">Solver</text>
+      <text x="630" y="76" fill="#FFFFFF">Results</text>
+    </g>
+  </g>
+</svg>

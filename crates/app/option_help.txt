@@ -372,6 +372,18 @@ does: Lower values slow the change of k, epsilon or omega, which keeps the run s
 normal: 0.7 to 0.9 for most runs.
 risk: Too high can give negative turbulence values and a crash; too low slows convergence.
 
+[case.time_scheme] Time scheme
+what: How the solver steps forward in time: Euler, Backward or Crank-Nicolson.
+does: The second-order schemes keep time-resolved features such as vortices sharper than Euler does.
+normal: Euler for a first run; Backward for results that depend on the time history.
+risk: Crank-Nicolson at a high Courant number can oscillate; Euler smears unsteady flow.
+
+[case.change_family] Change solver family
+what: Moves the case to another solver family, such as steady to transient or RANS to laminar.
+does: Lists the settings that would be removed, added and changed, and the case files that would be written differently, before anything changes.
+normal: Check the lists, then Apply; Cancel keeps the case exactly as it is.
+risk: Settings only the old family has are dropped; the values you typed for settings both families have are kept.
+
 [case.simplec] Use SIMPLEC
 what: The consistent form of the SIMPLE pressure-velocity coupling.
 does: Allows larger relaxation factors, so steady runs often converge in fewer iterations.
@@ -407,6 +419,12 @@ what: How the mesh is split between the cores.
 does: scotch splits it automatically to keep the parts equal and the shared faces few; simple and hierarchical split it into boxes.
 normal: scotch, for almost every case.
 risk: A poor split leaves some cores waiting for the others, which slows the whole run.
+
+[run.decomposition_preview] Preview decomposition
+what: Shows how the chosen method splits this mesh across the chosen cores, before the run starts.
+does: Splits a scratch copy of the mesh, so your case is not changed. It shows the cells on each core and the load imbalance, which is how far the busiest core is above the average. It also shows the faces shared between cores.
+normal: An imbalance of a few percent or less; scotch usually gives it.
+risk: A high imbalance (more than about 10 percent) makes the other cores wait for the busiest one; try scotch, or fewer cores.
 
 [run.divergence_guard] Stop if the run diverges
 what: A guard that stops the run when a residual grows past a limit.
@@ -606,11 +624,83 @@ does: Removes the entry length, so the pressure drop is the developed value from
 normal: On when comparing with the Moody chart.
 risk: Off adds the entry region's extra pressure drop, which looks like a wrong friction factor.
 
+[study.pipe_tracer] Passive scalar
+what: A dissolved substance carried by the flow that does not change it, released on the inner part of the inlet.
+does: Adds a scalar transport equation to the pipe case and lets Read flow balance check that the scalar in equals the scalar out.
+normal: A fraction of the radius between 0.2 and 0.8.
+risk: A fraction of 0 or below, or above 1, is refused; a very thin core needs more radial cells to stay sharp.
+
 [study.pipe_drive] Flow rate or pressure drop
 what: What drives the pipe flow: a set flow rate or a set pressure drop.
 does: The other value is the result of the run.
 normal: Flow rate when you know the system's flow; pressure drop to find the flow a pump gives.
 risk: A pressure drop far from the real one gives a Reynolds number in the wrong regime.
+
+[study.template_abl_roughness] Atmospheric boundary layer roughness
+what: The reference wind speed, its height and the ground roughness length z0 of a neutral atmospheric boundary layer.
+does: Sets the logarithmic wind profile the inlet is given and the ground's rough-wall treatment.
+normal: z0 near 0.03 m for open grass, 0.1 m for farmland and 1 m for a city.
+risk: A first cell centre lower than z0 breaks the rough-wall function and gives a wrong wall shear.
+
+[study.template_porous_coefficients] Porous zone coefficients
+what: The loss coefficient of a screen, or the Darcy and Forchheimer coefficients, plus the zone length and the flow speed.
+does: Sets the pressure drop the porous zone adds to the flow.
+normal: A screen loss coefficient K of 1 to 5; a zone at least three cells long.
+risk: A zone thinner than three cells under-predicts the pressure drop.
+
+[study.template_plate] Heated plate conduction case
+what: The plate thickness and conductivity, the air gap and the heat flux for a solid plate coupled to the air next to it.
+does: Writes a conjugate heat transfer case with a solid region and a fluid region.
+normal: A heat flux that raises the plate by tens of kelvin, not hundreds.
+risk: A very large heat flux makes the air buoyancy-driven and the steady run may not converge.
+
+[study.template_pulse_outlet] Pressure pulse outlet
+what: How the outlet treats waves that reach it, plus the pulse amplitude.
+does: Chooses a non-reflecting outlet or a fixed-pressure one; the pulse amplitude sets the size of the wave.
+normal: Non-reflecting outlet with an amplitude small against the ambient pressure.
+risk: A fixed-pressure outlet reflects the pulse back and spoils the run.
+
+[study.template_venturi] Venturi tube
+what: The inlet and throat diameters and the inlet velocity of a venturi tube.
+does: Sets the area ratio, which fixes the pressure drop at the throat.
+normal: A throat diameter of 0.4 to 0.7 of the inlet diameter.
+risk: A throat that is too narrow can fall below vapour pressure and cavitate in a liquid.
+
+[study.template_gas_model] Gas model
+what: The gas the thermophysical properties describe and the temperatures they are checked at.
+does: Writes thermophysicalProperties for the chosen gas model and shows how it differs from the reference air data.
+normal: Sutherland for ordinary air; a polynomial model when the temperature range is wide.
+risk: A model used outside the range it was fitted for gives wrong viscosity and heat capacity.
+
+[study.design_lhs] Latin hypercube design
+what: The parameters to sample, each with its range (alpha=-2:8) or a normal spread (speed=normal:40:2), the number of samples and a seed.
+does: Makes the cases that cover every range evenly with the fewest runs, and can use them as the study's list of cases.
+normal: 10 to 20 samples per parameter; the same seed gives the same design.
+risk: Too few samples leave the mean and variance of the result poorly known.
+
+[study.design_surrogate] Uncertainty and surrogate
+what: The coefficient to read from the finished study cases, the parameters to interpolate over and an optional point to predict.
+does: Gives the mean and variance of the coefficient, or fits a surrogate and shows its error measured by leaving each case out in turn.
+normal: A model error of a few percent of the coefficient's range or less.
+risk: A prediction outside the range of the cases is an extrapolation and its model error does not apply.
+
+[study.design_optimize] Optimization search
+what: The parameters with their bounds, a program that takes them as NAME=VALUE arguments and prints the objective, and the number of evaluations.
+does: Runs the program once per evaluation and searches for the parameters that give the lowest objective.
+normal: 20 to 60 evaluations for two or three parameters.
+risk: Each evaluation may run a solver, so a long search can take many hours; Stop ends it after the evaluation in progress.
+
+[study.design_branch] Branch a case
+what: One parameter of the case and its new value, and the folder for the new case.
+does: Copies the case to a new folder with the mesh linked, not copied, and changes only that parameter in the copy.
+normal: A new folder beside the case, named for the change.
+risk: Re-meshing a branch first makes its mesh private, so the two cases never affect each other.
+
+[study.design_compare] Compare numerical settings
+what: Whether to vary the convection scheme or the turbulence model.
+does: Makes one case per option from the meshed case and Case Setup, and queues them. After they run it gives a table and plot of the force differences.
+normal: A spread of a few percent between options on a converged mesh.
+risk: A large spread means the result depends on the numerical choice and should not be trusted without a finer mesh.
 
 [case.end_time] End time
 what: The simulated time a transient run stops at, in seconds.
@@ -647,3 +737,69 @@ what: The absolute static pressure of the oncoming air (not a gauge pressure).
 does: Sets the pressure field p of a compressible case and the reference pressure the forces subtract.
 normal: 101325 Pa at ISA sea level, about 26500 Pa at 10 km.
 risk: Entering a gauge pressure (0) gives zero density and the run fails at once.
+
+[case.gravity] Gravity
+what: The gravity vector x y z in metres per second squared.
+does: Writes constant/g. It makes warm fluid rise (buoyant case) or pulls the water down (free-surface case). The pressure is split into p_rgh and the hydrostatic part.
+normal: 0 -9.81 0 (standard gravity pulling toward -y); point it along the downward axis of your mesh.
+risk: A vector of all zeros removes buoyancy, and a vector along the wrong axis makes the fluid rise toward the floor.
+
+[case.wall_temperature] Wall temperature
+what: The temperature, in kelvin, held on every Wall patch. Leave it blank for walls that do not exchange heat.
+does: Fixes T on the walls, so the walls heat or cool the fluid beside them and drive the buoyant flow.
+normal: A few to a few tens of kelvin from the freestream value, such as 308 K against 288 K.
+risk: A large difference needs a smaller time step, and a very large one is outside the perfect-gas model with constant properties.
+
+[case.fuel_mass_fraction] Fuel mass fraction
+what: The mass fraction of methane in the gas that enters at the inlets. The rest is air.
+does: Sets the methane, oxygen and nitrogen fractions at every Inlet patch. The chemistry burns methane with the oxygen it meets.
+normal: 0.05 to 0.06 for a mixture close to stoichiometric (0.055). Flames hold between about 0.03 and 0.15.
+risk: A value outside the flammable range gives no flame, and a rich mixture leaves unburnt methane at the outlet.
+
+[case.ignition_temperature] Ignition temperature
+what: The temperature, in kelvin, of the gas that fills the domain at the start of the run.
+does: Starts T at this value everywhere, so the cold mixture from the inlet is lit as it flows into the hot gas.
+normal: 1200 to 2000 K. The one-step methane reaction needs well over 1000 K to react.
+risk: A cold start never ignites. A very hot start gives a large pressure jump in the first steps, so the time step must be small.
+
+[case.sgs_model] SGS model
+what: The sub-grid-scale model of a large-eddy simulation: how the eddies smaller than a cell act on the resolved flow.
+does: Adds an eddy viscosity (and, for kEqn and dynamicKEqn, a transport equation for the sub-grid kinetic energy k) to the momentum equation.
+normal: WALE is a good start; Smagorinsky is the simplest; the k-equation models cost more.
+risk: Smagorinsky adds viscosity even in laminar flow and near walls, which can suppress transition; a model on a mesh too coarse to resolve the large eddies gives a poor result whatever the choice.
+
+[case.les_delta] LES filter width
+what: How the cell size sets the filter width the sub-grid model works at.
+does: cubeRootVol uses the cube root of the cell volume; vanDriest damps it near walls.
+normal: cubeRootVol on a mesh that is close to cubic; vanDriest where walls are resolved.
+risk: A cell much longer in one direction makes the cube root a poor measure of the eddies it can resolve.
+
+[case.averaging_start] Averaging start time
+what: The simulated time at which the mean and fluctuation fields start to be averaged.
+does: Starts the fieldAverage function object there, writing the mean velocity and pressure and the velocity fluctuations.
+normal: After the flow has lost its start, for example after one or two flow-through times of the domain.
+risk: Averaging from too early includes the start-up transient; averaging over too short a time leaves the statistics noisy. There is no default: it depends on your flow.
+
+[case.inflow_turbulence] Inflow turbulence
+what: Whether the inlet adds random fluctuations to the mean velocity (turbulentInlet).
+does: Sizes the fluctuations from the turbulence intensity, so the flow does not enter as a smooth stream.
+normal: Random fluctuations when the inflow should be turbulent; none when the flow develops its own turbulence.
+risk: The fluctuations are random in space and time, so they decay quickly. A long inlet section, or a precursor run, gives a more realistic inflow.
+
+[case.des_variant] DES variant
+what: Which detached-eddy model sits on the RANS model: DES, DDES or IDDES.
+does: Writes the model as SpalartAllmarasDDES, kOmegaSSTIDDES and so on, with the filter width that variant needs.
+normal: DDES, which shields the boundary layer from switching to LES; IDDES for wall-modelled LES of attached flow.
+risk: Plain DES can switch to LES inside a boundary layer on a fine mesh and separate the flow too early.
+
+[case.separated_cell_size] Separated-region cell size
+what: The size of the cells in the region where the flow separates and the eddies are resolved.
+does: Only used for a warning: compared with the shear-layer thickness it tells you if the mesh is too coarse for the eddy-resolving branch.
+normal: A twentieth of the shear-layer thickness or smaller. Leave blank to skip the check.
+risk: Cells much larger than that leave the model in its RANS mode in the shear layer (the grey area). The result is then a URANS result.
+
+[case.shear_layer_thickness] Shear-layer thickness
+what: The thickness of the shear layer that springs from the separation point, such as the layer behind a step or over a stalled wing.
+does: Only used for a warning, with the separated-region cell size.
+normal: A rough estimate from the geometry, for example the step height. Leave blank to skip the check.
+risk: An estimate that is too large hides a mesh that is too coarse.

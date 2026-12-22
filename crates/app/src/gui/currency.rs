@@ -10,8 +10,8 @@ use crate::mesh_currency::{self, HowChanged, MeshBasis, OutOfDate};
 use crate::widgets::error_banner::ErrorBanner;
 use serde_json::Value;
 
-/// The label of the refused Run's action: it takes the user to the Mesh Workspace (S-02).
-pub(super) const GO_TO_MESH_LABEL: &str = "Open Mesh Workspace (S-02)";
+/// The label of the refused Run's action: it takes the user to the Mesh Workspace.
+pub(super) const GO_TO_MESH_LABEL: &str = "Open Mesh Workspace";
 
 impl OrionApp {
     /// The case inputs of the case as it is on the screens now (the value a state comparison
@@ -111,7 +111,7 @@ impl OrionApp {
         }
     }
 
-    /// The refused Run's action: the user goes to the Mesh Workspace (S-02), where "Mesh" is.
+    /// The refused Run's action: the user goes to the Mesh Workspace, where "Mesh" is.
     pub(super) fn leave_refused_run_for_mesh_workspace(&mut self) {
         self.run_monitoring.state = RunScreenState::Empty;
         self.active_tab = 1;

@@ -88,8 +88,8 @@ The specification and the reference cases give the limits. Where the specificati
 | BAS-08.1 | Maximum UI frame time during import, meshing, and solving | less than 50 | ms | Profiler | \[ \] |
 | BAS-09.1 | Numeric fields with no unit shown | equal to 0 | fields | UI audit script | \[ \] |
 | BAS-09.2 | SI to Imperial conversion error | less than 0.001 | percent | Table-driven test | \[ \] |
-| BAS-10.1 | Invalid inputs accepted | equal to 0 of 30 | inputs | Invalid-input test run | \[ \] |
-| BAS-10.2 | Files written after a rejected input | equal to 0 | files | Directory comparison | \[ \] |
+| BAS-10.1 | Invalid inputs accepted | equal to 0 of 30 | inputs | Invalid-input test run | \[x\] |
+| BAS-10.2 | Files written after a rejected input | equal to 0 | files | Directory comparison | \[x\] |
 | BAS-11.1 | Total log size after rotation | at most 100 | MB | Generate logs until rotation | \[ \] |
 | BAS-12.1 | Settings lost after restart | equal to 0 | settings | Change all, restart, compare | \[ \] |
 | BAS-13.1 | Setup fields with no tooltip | equal to 0 | fields | Lint check in CI | \[ \] |
@@ -120,15 +120,15 @@ The specification and the reference cases give the limits. Where the specificati
 | REL-09.2 | Free space that triggers the safe pause | equal to 1 | GB | Fill a test disk | \[x\] |
 | REL-09.3 | Damaged files after the disk fills | equal to 0 | files | Checksum all project files | \[x\] |
 | REL-10.1 | Single flipped bits found on open | equal to 1 of 1 | faults | Flip one bit, open the file | \[ \] |
-| REL-11.1 | Time for live residuals to resume after the GUI restarts | less than 5 | s | Kill GUI mid-solve, relaunch, time it | \[ \] |
-| REL-11.2 | Missing points in the residual history | equal to 0 | points | Compare with the solver log | \[ \] |
+| REL-11.1 | Time for live residuals to resume after the GUI restarts | less than 5 | s | Kill GUI mid-solve, relaunch, time it | \[x\] |
+| REL-11.2 | Missing points in the residual history | equal to 0 | points | Compare with the solver log | \[x\] |
 | REL-12.1 | Iterations lost after the solver is killed | at most 1 | write interval | Kill at a random iteration, resume | \[ \] |
 | REL-13.1 | Missing points after a GUI crash | equal to 0 | points | Compare history with the log | \[ \] |
 | REL-14.1 | Truncated time directories used for resume | equal to 0 | directories | Truncate by hand, resume | \[ \] |
 | REL-15.1 | Final force coefficient difference after stop and resume | within 0.1 | percent | Compare with an uninterrupted run | \[ \] |
 | REL-15.2 | Gaps in iteration numbering after resume | equal to 0 | gaps | Read the solver log | \[ \] |
 | REL-16.1 | Latest valid time directories removed by pruning | equal to 0 | directories | Prune with a 10 GB limit | \[ \] |
-| REL-17.1 | Close choices that leave a restartable case | equal to 3 of 3 | choices | Test each choice | \[ \] |
+| REL-17.1 | Close choices that leave a restartable case | equal to 3 of 3 | choices | Test each choice | \[x\] |
 
 ### 2.4 Project and Case Management (PRJ)
 
@@ -189,8 +189,8 @@ The specification and the reference cases give the limits. Where the specificati
 | MSH-01.1 | Mesh types that pass checkMesh with zero failed checks | equal to 5 of 5 | types | Mesh the same body five ways | \[ \] |
 | MSH-02.1 | O-grid expansion ratio difference from the dictionary | equal to 0 | ratio | Compare mesh and dictionary | \[ \] |
 | MSH-02.2 | Failed checkMesh checks on the O-grid | equal to 0 | checks | Run checkMesh | \[ \] |
-| MSH-03.1 | motorBike cell count difference from the expected count | less than 10 | percent | Count cells | \[ \] |
-| MSH-03.2 | Failed checkMesh checks on motorBike | equal to 0 | checks | Run checkMesh | \[ \] |
+| MSH-03.1 | motorBike cell count difference from the expected count | less than 10 | percent | Count cells | \[x\] |
+| MSH-03.2 | Failed checkMesh checks on motorBike | equal to 0 | checks | Run checkMesh | \[x\] |
 | MSH-04.1 | Polyhedral cells with more than 6 faces after conversion | at least 1 | cells | Count cells by face number | \[ \] |
 | MSH-04.2 | Solver iterations completed on the polyhedral mesh | at least 1 | iterations | Run one iteration | \[ \] |
 | MSH-05.1 | Tutorial runs that finish on a Gmsh-made mesh | equal to 1 | runs | Import and run | \[ \] |
@@ -199,8 +199,8 @@ The specification and the reference cases give the limits. Where the specificati
 | MSH-06.3 | 3D warnings in the 2D solver log | equal to 0 | warnings | Search the log | \[ \] |
 | MSH-07.1 | Pipe flow profile error against the analytic profile | less than 2 | percent | Compare with analytic values | \[ \] |
 | MSH-07.2 | Wedge angle | less than 5 | degrees | Read the setting | \[ \] |
-| MSH-08.1 | Preview time for a 10-million-cell target | less than 5 | s | Timer | \[ \] |
-| MSH-08.2 | Preview cell size error | less than 1 | percent | Compare with the setting | \[ \] |
+| MSH-08.1 | Preview time for a 10-million-cell target | less than 5 | s | Timer | \[x\] |
+| MSH-08.2 | Preview cell size error | less than 1 | percent | Compare with the setting | \[x\] |
 
 ### 3.3 Refinement and Adaptive Meshing (MSH-09 to MSH-18)
 
@@ -253,7 +253,7 @@ The specification and the reference cases give the limits. Where the specificati
 | MSH-31.2 | Failures reported for a good mesh | equal to 0 | failures | Run on a good mesh | \[x\] |
 | MSH-32.1 | Metric values that differ from checkMesh | equal to 0 | values | Compare 6 metrics | \[ \] |
 | MSH-33.1 | Selected failed cells that differ from the checkMesh set | equal to 0 | cells | Compare sets | \[x\] |
-| MSH-34.1 | Known failure patterns with the documented remedy | equal to 5 of 5 | patterns | Run 5 patterns | \[ \] |
+| MSH-34.1 | Known failure patterns with the documented remedy | equal to 5 of 5 | patterns | Run 5 patterns | \[x\] |
 | MSH-35.1 | Cell count difference of the VTK mesh in ParaView | equal to 0 | cells | Open and compare | \[x\] |
 | MSH-36.1 | Solves that start on a failing mesh with no override | equal to 0 | solves | Try to start | \[ \] |
 | MSH-36.2 | Overrides with no recorded reason | equal to 0 | overrides | Read the change history | \[ \] |
@@ -365,20 +365,20 @@ The specification and the reference cases give the limits. Where the specificati
 
 | Check | Quantity | Limit | Unit | Method | Done |
 | --- | --- | --- | --- | --- | --- |
-| RUN-01.1 | Manual steps needed on the pitzDaily template | equal to 0 | steps | Press Run and watch | \[ \] |
-| RUN-01.2 | Pipeline stages that fail to complete | equal to 0 of 5 | stages | Read the stage log | \[ \] |
-| RUN-02.1 | Stages that leave an invalid case when run alone | equal to 0 of 4 | stages | Validate after each | \[ \] |
+| RUN-01.1 | Manual steps needed on the pitzDaily template | equal to 0 | steps | Press Run and watch | \[x\] |
+| RUN-01.2 | Pipeline stages that fail to complete | equal to 0 of 5 | stages | Read the stage log | \[x\] |
+| RUN-02.1 | Stages that leave an invalid case when run alone | equal to 0 of 4 | stages | Validate after each | \[x\] |
 | RUN-03.1 | OpenFOAM versions detected correctly | equal to 2 of 2 | versions | v2406 and 11 machines | \[ \] |
 | RUN-04.1 | Lines for which pitzDaily fails to complete | equal to 0 of 2 | lines | Run on both lines | \[ \] |
-| RUN-05.1 | Processors made by a 4-core decomposition | equal to 4 | processors | Count directories | \[ \] |
-| RUN-05.2 | Default core count difference from physical cores minus one | equal to 0 | cores | Read the default | \[ \] |
-| RUN-05.3 | Reconstructed result difference from serial | within the solver tolerance (error ÷ tolerance at most 1.0) | ratio | Compare fields | \[ \] |
-| RUN-06.1 | Load imbalance difference from an independent calculation | less than 1 | percent | Independent script | \[ \] |
-| RUN-07.1 | Time to a restartable directory after a graceful stop | less than 10 | s | Timer | \[ \] |
-| RUN-07.2 | Time to end all solver processes after an immediate stop | less than 3 | s | Timer | \[ \] |
-| RUN-07.3 | Orphan processes after an immediate stop | equal to 0 | processes | List processes | \[ \] |
-| RUN-08.1 | Delay for an end-time change to take effect | at most 1 | write interval | Change during a run | \[ \] |
-| RUN-08.2 | End-time changes missing from the history | equal to 0 | changes | Read the history | \[ \] |
+| RUN-05.1 | Processors made by a 4-core decomposition | equal to 4 | processors | Count directories | \[x\] |
+| RUN-05.2 | Default core count difference from physical cores minus one | equal to 0 | cores | Read the default | \[x\] |
+| RUN-05.3 | Reconstructed result difference from serial | within the solver tolerance (error ÷ tolerance at most 1.0) | ratio | Compare fields | \[x\] |
+| RUN-06.1 | Load imbalance difference from an independent calculation | less than 1 | percent | Independent script | \[x\] |
+| RUN-07.1 | Time to a restartable directory after a graceful stop | less than 10 | s | Timer | \[x\] |
+| RUN-07.2 | Time to end all solver processes after an immediate stop | less than 3 | s | Timer | \[x\] |
+| RUN-07.3 | Orphan processes after an immediate stop | equal to 0 | processes | List processes | \[x\] |
+| RUN-08.1 | Delay for an end-time change to take effect | at most 1 | write interval | Change during a run | \[x\] |
+| RUN-08.2 | End-time changes missing from the history | equal to 0 | changes | Read the history | \[x\] |
 | RUN-09.1 | Restart options that start from the wrong time | equal to 0 of 3 | options | Read the first log line | \[ \] |
 | RUN-10.1 | Queued cases that run out of order | equal to 0 of 8 | cases | Read the run order | \[ \] |
 | RUN-10.2 | Cancelled cases that start | equal to 0 | cases | Cancel and watch | \[ \] |
@@ -524,7 +524,7 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-29.1 | Regions missing from the default layout (tree, 3D view, properties, bottom panel) | equal to 0 | regions | Screenshot test at 1920 by 1080 | \[ \] |
 | UIX-29.2 | Share of the window area used by the 3D view at 1920 by 1080 | at least 50 | percent | Screenshot measure | \[ \] |
 | UIX-29.3 | Tools with an icon and no text label | equal to 0 | tools | Tool audit | \[ \] |
-| UIX-29.4 | Third-party brand names, logos, or icon sets not in the licence list | equal to 0 | items | Scan of text, icons, and installer files | \[ \] |
+| UIX-29.4 | Third-party brand names, logos, or icon sets not in the licence list | equal to 0 | items | Scan of text, icons, and installer files | \[x\] |
 | UIX-30.1 | Time for the 3D view, the plots, and the wiki to change after a theme switch | less than 1 | s | Timer on each of the 3 | \[ \] |
 | UIX-30.2 | Elements that keep the old theme, 20 screens | equal to 0 | elements | Screenshot scan | \[ \] |
 | UIX-30.3 | Colour map legends under 4.5 to 1 contrast in either theme | equal to 0 | legends | Contrast scan of every colour map | \[ \] |
@@ -564,7 +564,7 @@ The specification and the reference cases give the limits. Where the specificati
 | UIX-40.2 | Icon size error after a move between a 100 percent and a 150 percent monitor | at most 1 | pixel | A screenshot measure before and after the move, with no restart | \[ \] |
 | UIX-41.1 | User-visible string literals outside the resource files | equal to 0 | literals | A source scan | \[ \] |
 | UIX-41.2 | Truncated labels in a test language 40 percent longer than English, on 20 listed screens | equal to 0 | labels | A screenshot audit of the 20 screens | \[ \] |
-| UIX-41.3 | Failures to open and run a project in a folder with 10 non-ASCII characters in its name | equal to 0 | failures | A scripted open and run of the reference case | \[ \] |
+| UIX-41.3 | Failures to open and run a project in a folder with 10 non-ASCII characters in its name | equal to 0 | failures | A scripted open and run of the reference case | \[x\] |
 
 ## 6. Advanced Physics and Numerical Quality Checks (ADV, NUM)
 
@@ -658,8 +658,8 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-01.1 | Converged runs reported as fail | equal to 0 | runs | Synthetic converged run | \[ \] |
 | NUM-01.2 | Drifting runs reported as pass | equal to 0 | runs | Synthetic drifting run | \[ \] |
 | NUM-02.1 | Iterative error estimate error | within 20 | percent | Synthetic drift signal | \[ \] |
-| NUM-03.1 | Duct mass imbalance | less than 0.1 | percent | Closed-form duct | \[ \] |
-| NUM-03.2 | Report difference from an independent calculation | equal to 0 | percent | Independent script | \[ \] |
+| NUM-03.1 | Duct mass imbalance | less than 0.1 | percent | Closed-form duct | \[x\] |
+| NUM-03.2 | Report difference from an independent calculation | equal to 0 | percent | Independent script | \[x\] |
 | NUM-04.1 | Out-of-range wall face percentage error | less than 1 | percentage points | Mesh with a known region | \[ \] |
 | NUM-05.1 | Courant number difference from the solver log | equal to 0 | Courant number | Compare | \[x\] |
 | NUM-05.2 | Warnings missing for a time step that is too large | equal to 0 | warnings | Run an oversize step | \[x\] |
@@ -673,14 +673,14 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-12.1 | Measured points that fail to load from a 100-point CSV | equal to 0 | points | Load and count | \[ \] |
 | NUM-12.2 | Difference table values that differ from a hand calculation | equal to 0 | values | Compare | \[ \] |
 | NUM-13.1 | Library cases that fail to run and compare in one step | equal to 0 | cases | Run the library | \[ \] |
-| NUM-14.1 | Solvers and models with no limits section in help | equal to 0 | entries | Help text audit | \[ \] |
-| NUM-15.1 | Credibility record items missing or not marked | equal to 0 of 4 | items | Read a record | \[ \] |
-| NUM-16.1 | Momentum-balance drag difference from surface-integrated drag | within 3 | percent | Flat plate | \[ \] |
+| NUM-14.1 | Solvers and models with no limits section in help | equal to 0 | entries | Help text audit | \[x\] |
+| NUM-15.1 | Credibility record items missing or not marked | equal to 0 of 4 | items | Read a record | \[x\] |
+| NUM-16.1 | Momentum-balance drag difference from surface-integrated drag | within 3 | percent | Flat plate | \[x\] |
 | NUM-17.1 | Injected negative values not found | equal to 0 | values | Inject one | \[ \] |
-| NUM-18.1 | Left-right force ratio difference from 1 | within 0.5 | percent | Symmetric cylinder | \[ \] |
-| NUM-19.1 | Library cases with a missing source, tolerance, or basis | equal to 0 | cases | Library script | \[ \] |
-| NUM-20.1 | Fields filled in each reference case definition | equal to 5 of 5 fields (source, citation, quantity, tolerance with unit, tolerance basis) | fields | A script reads every definition of the next phase on the day before it starts | \[ \] |
-| NUM-20.2 | Reference cases of the next phase without a definition | equal to 0 cases | cases | A script lists the propeller, ramp inlet, nozzle, store separation, and flexible flap cases and counts the missing ones | \[ \] |
+| NUM-18.1 | Left-right force ratio difference from 1 | within 0.5 | percent | Symmetric cylinder | \[x\] |
+| NUM-19.1 | Library cases with a missing source, tolerance, or basis | equal to 0 | cases | Library script | \[x\] |
+| NUM-20.1 | Fields filled in each reference case definition | equal to 5 of 5 fields (source, citation, quantity, tolerance with unit, tolerance basis) | fields | A script reads every definition of the next phase on the day before it starts | \[x\] |
+| NUM-20.2 | Reference cases of the next phase without a definition | equal to 0 cases | cases | A script lists the propeller, ramp inlet, nozzle, store separation, and flexible flap cases and counts the missing ones | \[x\] |
 
 ## 7. Integration, Verification, and Standards Checks (INT, VER, MIL, FAA)
 
@@ -690,8 +690,8 @@ In this section, a check marked with the word "published" uses the reference val
 | --- | --- | --- | --- | --- | --- |
 | INT-01.1 | Closed-source tools needed to finish the pitzDaily workflow | equal to 0 | tools | Bill of materials | \[ \] |
 | INT-01.2 | Core tools with no licence listed | equal to 0 | tools | Bill of materials | \[ \] |
-| INT-02.1 | Result difference between a script run and a GUI run | equal to 0 | values | Run both, compare | \[ \] |
-| INT-02.2 | GUI inputs needed by the script run | equal to 0 | inputs | Run with no display | \[ \] |
+| INT-02.1 | Result difference between a script run and a GUI run | equal to 0 | values | Run both, compare | \[x\] |
+| INT-02.2 | GUI inputs needed by the script run | equal to 0 | inputs | Run with no display | \[x\] |
 | INT-03.1 | Command-line pitzDaily runs that finish on a machine with no display | equal to 1 | runs | Run it | \[ \] |
 | INT-04.1 | Case file differences after replaying a 50-action recording | equal to 0 | files | Replay and compare | \[ \] |
 | INT-05.1 | Solver templates added by the sample plugin that show in the wizard | equal to 1 | templates | Install and open | \[ \] |
@@ -715,8 +715,8 @@ In this section, a check marked with the word "published" uses the reference val
 | INT-19.2 | Licences not approved by a reviewer | equal to 0 | licences | Review | \[ \] |
 | INT-20.1 | Places missing the OpenFOAM notice (About window, installer) | equal to 0 of 2 | places | Read both | \[ \] |
 | INT-21.1 | Projects that use a different installation from the one selected | equal to 0 | projects | Select and run | \[ \] |
-| INT-22.1 | pitzDaily workflow steps that fail with the network off | equal to 0 | steps | Run offline | \[ \] |
-| INT-23.1 | Outgoing project data during a full workflow | equal to 0 | bytes | Network monitor | \[ \] |
+| INT-22.1 | pitzDaily workflow steps that fail with the network off | equal to 0 | steps | Run offline | \[x\] |
+| INT-23.1 | Outgoing project data during a full workflow | equal to 0 | bytes | Network monitor | \[x\] |
 | INT-24.1 | Network connections opened in locked mode | equal to 0 | connections | Network monitor | \[ \] |
 
 ### 7.2 Performance, Verification, and Release (VER)

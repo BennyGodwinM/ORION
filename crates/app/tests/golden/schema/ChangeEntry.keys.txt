@@ -1,5 +1,7 @@
 before_snapshot: string
+bookmark_at: integer
 category: string
+comment_on: integer
 description: string
 field: string
 justification: string

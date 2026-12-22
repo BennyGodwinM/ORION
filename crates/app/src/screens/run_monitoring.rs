@@ -1,4 +1,4 @@
-//! The Run & Monitoring screen (S-04) — starts/stops `simpleFoam` over the existing WSL2
+//! The Run & Monitoring screen — starts/stops `simpleFoam` over the existing WSL2
 //! `Backend` trait via `run_control::session::RunSession`, with no extra background thread
 //! (`RunSession::poll` is driven once per UI frame — by `gui.rs` on every frame, whichever tab
 //! is showing; `Backend::poll_output`/`try_wait` are already non-blocking).
@@ -12,6 +12,7 @@ use crate::screens::plot_export::{
 };
 use crate::widgets::core_count::CoreCountField;
 use crate::widgets::error_banner::ErrorBanner;
+use crate::widgets::group::GroupExt;
 use crate::widgets::skippable::add_enabled_skippable;
 use run_control::convergence::ConvergenceCriterion;
 use run_control::force_coeffs::MonitoredQuantity;
@@ -46,6 +47,10 @@ pub const STOP_BUTTON: &str = "Stop";
 pub const KILL_NOW_BUTTON: &str = "Stop now";
 /// TOR-04-J9U9MFT: the button a stopped run offers to continue from its last time directory.
 pub const RESUME_BUTTON: &str = "Resume";
+/// RUN-07: freezes a running solver without losing its state.
+pub const PAUSE_BUTTON: &str = "Pause";
+/// RUN-07: lets a paused run go on (not the Resume of a stopped run, `RESUME_BUTTON`).
+pub const CONTINUE_BUTTON: &str = "Continue";
 
 /// RUN-09: the title of the confirmation shown before a restart clears later results.
 pub const CLEAR_RESULTS_DIALOG_TITLE: &str = "Clear later results?";
@@ -335,6 +340,8 @@ pub struct PopulatedAction {
     pub stop_clicked: bool,
     /// Issue #101 review: "Stop now" while the run is stopping.
     pub kill_now_clicked: bool,
+    /// RUN-07: Pause (while running) or Continue (while paused).
+    pub pause_toggle_clicked: bool,
     /// TOR-04-J9U9MFT: Resume (after Stop) or Run (after a finished run) — start the solver
     /// again from the case's latest time directory.
     pub run_clicked: bool,
@@ -344,6 +351,48 @@ pub struct PopulatedAction {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct RunSettingsAction {
     pub apply_convergence_clicked: bool,
+    /// RUN-06: "Preview decomposition" was clicked; the app starts the preview.
+    pub preview_decomposition_clicked: bool,
+}
+
+/// RUN-06: what the decomposition preview area shows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum DecompositionPreviewState {
+    /// Nothing has been previewed and the case has no processor folders.
+    #[default]
+    Empty,
+    /// A preview is running on a scratch copy of the mesh.
+    Loading,
+    /// The preview could not be made: the problem and the next action.
+    Failed(String),
+    /// The preview, as report lines, and where it came from.
+    Ready { lines: Vec<String>, source: String },
+}
+
+/// RUN-06: the message a finished preview thread sends back.
+pub type DecompositionPreviewResult =
+    Result<run_control::decomposition_preview::DecompositionPreview, String>;
+
+/// RUN-06: a decomposition imbalance above this many percent gets a warning line.
+/// RUN-06: the preview button's label.
+pub const DECOMPOSITION_PREVIEW_LABEL: &str = "Preview decomposition";
+
+pub const IMBALANCE_WARNING_PERCENT: f64 = 10.0;
+
+/// RUN-06: the preview as the lines the panel shows; a high imbalance adds a warning.
+pub fn preview_lines(p: &run_control::decomposition_preview::DecompositionPreview) -> Vec<String> {
+    let mut lines = p.stats.report_lines();
+    if p.stats.imbalance_percent() > IMBALANCE_WARNING_PERCENT {
+        lines.insert(
+            1,
+            format!(
+                "Warning: the busiest processor has {:.1} % more cells than the average, so the \
+                 other cores wait for it. Choose the scotch method or fewer cores.",
+                p.stats.imbalance_percent()
+            ),
+        );
+    }
+    lines
 }
 
 /// MON-08: the window a coefficient's tolerance is judged over when no monitored convergence
@@ -483,6 +532,10 @@ pub struct RunMonitoring {
     pub decomposition: case_writer::dict_writer::DecompositionMethod,
     /// The case `decomposition` was last read from.
     decomposition_case: Option<PathBuf>,
+    /// RUN-06: what the "Preview decomposition" area shows.
+    pub decomposition_preview: DecompositionPreviewState,
+    /// RUN-06: where a running preview sends its result.
+    pub decomposition_preview_rx: Option<std::sync::mpsc::Receiver<DecompositionPreviewResult>>,
     /// TOR-04-vLvHbD1: the monitored-quantity convergence criterion the user has configured, if
     /// any — applied to the session on `begin_run`.
     pub convergence_criterion: Option<ConvergenceCriterion>,
@@ -646,6 +699,8 @@ impl Default for RunMonitoring {
             cores: CoreCountField::detect(),
             decomposition: Default::default(),
             decomposition_case: None,
+            decomposition_preview: DecompositionPreviewState::Empty,
+            decomposition_preview_rx: None,
             convergence_criterion: None,
             convergence_quantity: MonitoredQuantity::Cd,
             convergence_tolerance_percent: "0.1".to_string(),
@@ -1369,27 +1424,31 @@ impl RunMonitoring {
         if !self.is_running() || self.is_stopping() {
             return;
         }
-        ui.collapsing("Change run parameters", |ui| {
-            egui::Grid::new("live_run_parameters").show(ui, |ui| {
-                for (index, parameter) in LiveParameter::ALL.into_iter().enumerate() {
-                    let label = ui.label(parameter.label());
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.live_values[index])
-                            .id(live_field_id(parameter))
-                            .desired_width(100.0),
-                    )
-                    .labelled_by(label.id);
-                    ui.end_row();
+        egui::CollapsingHeader::new("Change run parameters").show_remembered(
+            ui,
+            "run_monitoring/change_run_parameters",
+            |ui| {
+                egui::Grid::new("live_run_parameters").show(ui, |ui| {
+                    for (index, parameter) in LiveParameter::ALL.into_iter().enumerate() {
+                        let label = ui.label(parameter.label());
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.live_values[index])
+                                .id(live_field_id(parameter))
+                                .desired_width(100.0),
+                        )
+                        .labelled_by(label.id);
+                        ui.end_row();
+                    }
+                });
+                if let Some(error) = &self.live_error {
+                    ui.colored_label(ui.visuals().error_fg_color, error);
                 }
-            });
-            if let Some(error) = &self.live_error {
-                ui.colored_label(ui.visuals().error_fg_color, error);
-            }
-            if ui.button("Apply to running solver").clicked() {
-                self.apply_live_parameters();
-            }
-            ui.weak("The solver reads the new values at its next time step.");
-        });
+                if ui.button("Apply to solver").clicked() {
+                    self.apply_live_parameters();
+                }
+                ui.weak("The solver reads the new values at its next time step.");
+            },
+        );
     }
 
     /// What is shown above the run controls: live parameters, warnings, live values and the status.
@@ -2341,6 +2400,35 @@ impl RunMonitoring {
         }
     }
 
+    /// RUN-07: whether the run is paused (frozen, not stopped).
+    pub fn is_paused(&self) -> bool {
+        self.session.as_ref().is_some_and(|s| s.is_paused())
+    }
+
+    /// RUN-07: Pause a running solver, or Continue a paused one. A signal that could not be sent
+    /// shows its reason and the next action in the run message; the run is left as it was.
+    pub fn toggle_pause(&mut self) {
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        if session.status != RunStatus::Running || session.is_stopping() {
+            return;
+        }
+        let result = if session.is_paused() {
+            session.unpause()
+        } else {
+            session.pause()
+        };
+        if let Err(problem) = result {
+            tracing::error!("run could not be paused or continued");
+            self.run_message = Some(ErrorBanner::new(
+                format!("The run state did not change: {problem}"),
+                "Try again, or use Stop.",
+                "Dismiss",
+            ));
+        }
+    }
+
     /// Issue #101 review: whether "Stop now" is on offer (the run is stopping, not yet killed).
     pub fn can_kill_now(&self) -> bool {
         self.session.as_ref().is_some_and(|s| s.can_kill_now())
@@ -2469,9 +2557,8 @@ impl RunMonitoring {
         }
         let lines = report.lines();
         egui::CollapsingHeader::new(&lines[0])
-            .id_source("run_time_step_report")
             .default_open(false)
-            .show(ui, |ui| {
+            .show_remembered(ui, "run_monitoring/time_step_report", |ui| {
                 for line in lines.iter().skip(1) {
                     ui.label(line.trim_start());
                 }
@@ -2506,9 +2593,8 @@ impl RunMonitoring {
             return;
         };
         egui::CollapsingHeader::new(TRANSIENT_ANALYSIS_HEADING)
-            .id_source("run_transient_analysis")
             .default_open(false)
-            .show(ui, |ui| {
+            .show_remembered(ui, "run_monitoring/transient_analysis", |ui| {
                 ui.horizontal(|ui| {
                     let label = ui.label(AVERAGE_FROM_LABEL);
                     ui.add(
@@ -2549,9 +2635,8 @@ impl RunMonitoring {
             count(S::Diverging)
         );
         egui::CollapsingHeader::new(heading)
-            .id_source("run_value_states")
             .default_open(false)
-            .show(ui, |ui| {
+            .show_remembered(ui, "run_monitoring/value_states", |ui| {
                 egui::Grid::new("run_value_states_grid")
                     .striped(true)
                     .show(ui, |ui| {
@@ -2654,6 +2739,11 @@ impl RunMonitoring {
         let iteration = self.samples().last().map(|s| s.iteration);
         match (self.run_status(), iteration) {
             (None, _) => EMPTY_STATE_TEXT.to_string(),
+            // RUN-07: a frozen run says so whatever stage it was in.
+            (Some(RunStatus::Running), Some(i)) if self.is_paused() => {
+                format!("Iteration {i} · Status: Paused")
+            }
+            (Some(RunStatus::Running), None) if self.is_paused() => "Status: Paused".to_string(),
             // Issue #84: a parallel run's decompose and reconstruct stages are named.
             (Some(RunStatus::Running), i) if self.stage_text().is_some() => {
                 let stage = self.stage_text().unwrap_or_default();
@@ -2712,6 +2802,72 @@ impl RunMonitoring {
         self.decomposition =
             case_writer::dict_writer::read_decomposition_method(case_dir).unwrap_or_default();
         self.decomposition_case = Some(case_dir.to_path_buf());
+        // RUN-06: a case that was already decomposed shows its processor folders' balance.
+        self.decomposition_preview =
+            match run_control::decomposition_preview::read_processor_dirs(case_dir) {
+                Ok(stats) => DecompositionPreviewState::Ready {
+                    lines: stats.report_lines(),
+                    source: "from the case's processor folders".to_string(),
+                },
+                Err(_) => DecompositionPreviewState::Empty,
+            };
+        self.decomposition_preview_rx = None;
+    }
+
+    /// RUN-06: takes a finished preview's result (called every frame while one runs).
+    pub fn poll_decomposition_preview(&mut self) {
+        let Some(rx) = &self.decomposition_preview_rx else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(Ok(preview)) => {
+                self.decomposition_preview = DecompositionPreviewState::Ready {
+                    lines: preview_lines(&preview),
+                    source: "previewed on a scratch copy of the mesh".to_string(),
+                };
+                self.decomposition_preview_rx = None;
+            }
+            Ok(Err(why)) => {
+                self.decomposition_preview = DecompositionPreviewState::Failed(why);
+                self.decomposition_preview_rx = None;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.decomposition_preview = DecompositionPreviewState::Failed(
+                    "the preview stopped without a result; click Preview decomposition again"
+                        .to_string(),
+                );
+                self.decomposition_preview_rx = None;
+            }
+        }
+    }
+
+    /// RUN-06: starts a preview on a worker thread with `backend`; the result arrives through
+    /// `poll_decomposition_preview`.
+    pub fn start_decomposition_preview(
+        &mut self,
+        case_dir: PathBuf,
+        distribution: String,
+        cores: u32,
+        mut backend: Box<dyn Backend + Send>,
+    ) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let method = self.decomposition;
+        self.decomposition_preview = DecompositionPreviewState::Loading;
+        self.decomposition_preview_rx = Some(rx);
+        std::thread::spawn(move || {
+            let cancel = std::sync::atomic::AtomicBool::new(false);
+            let result = run_control::decomposition_preview::preview(
+                backend.as_mut(),
+                &distribution,
+                &case_dir,
+                &std::env::temp_dir(),
+                cores,
+                method,
+                &cancel,
+            );
+            let _ = tx.send(result);
+        });
     }
 
     /// RUN-05: writes a changed method into the case at once, so it is kept with the project.
@@ -2745,7 +2901,7 @@ impl RunMonitoring {
         ui.label("Run settings");
         view.header(ui, PANEL);
         view.section(ui, PANEL, "Parallel run", |ui| {
-            self.render_parallel_run(ui);
+            self.render_parallel_run(ui, &mut action);
         });
         view.section(ui, PANEL, "Guards and warnings", |ui| {
             self.render_guards_and_warnings(ui);
@@ -2761,7 +2917,7 @@ impl RunMonitoring {
     }
 
     /// RUN-05 / TOR-04-RGQuJRC: the core count and the decomposition method.
-    fn render_parallel_run(&mut self, ui: &mut egui::Ui) {
+    fn render_parallel_run(&mut self, ui: &mut egui::Ui, action: &mut RunSettingsAction) {
         ui.horizontal(|ui| {
             self.cores.ui(ui, "Core count", run_core_count_field_id());
             crate::option_help::button(ui, "run.cores");
@@ -2789,6 +2945,57 @@ impl RunMonitoring {
         });
         if self.decomposition != before {
             self.save_decomposition();
+        }
+        self.render_decomposition_preview(ui, action);
+    }
+
+    /// RUN-06: the "Preview decomposition" button and its result: the cells on each core, the
+    /// load imbalance and the faces at processor boundaries. Loading, empty, failed and ready
+    /// states each say so in text.
+    fn render_decomposition_preview(&mut self, ui: &mut egui::Ui, action: &mut RunSettingsAction) {
+        self.poll_decomposition_preview();
+        let cores = self.cores.value.unwrap_or(1);
+        let running = self.decomposition_preview == DecompositionPreviewState::Loading;
+        ui.horizontal(|ui| {
+            let response = ui.button(DECOMPOSITION_PREVIEW_LABEL).on_hover_text(
+                "Splits a scratch copy of the mesh with the chosen method and core count; the \
+                 case is not changed.",
+            );
+            if response.clicked() && !running {
+                action.preview_decomposition_clicked = true;
+            }
+            crate::option_help::button(ui, "run.decomposition_preview");
+        });
+        match &self.decomposition_preview {
+            DecompositionPreviewState::Empty if cores < 2 => {
+                ui.label("No decomposition preview: set the core count to 2 or more.");
+            }
+            DecompositionPreviewState::Empty => {
+                ui.label(
+                    "No decomposition preview yet. Click Preview decomposition to see how the \
+                     mesh splits across the cores.",
+                );
+            }
+            DecompositionPreviewState::Loading => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label("Previewing the decomposition on a scratch copy of the mesh…");
+                });
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(100));
+            }
+            DecompositionPreviewState::Failed(why) => {
+                ui.colored_label(
+                    ui.visuals().error_fg_color,
+                    format!("Could not preview the decomposition: {why}."),
+                );
+            }
+            DecompositionPreviewState::Ready { lines, source } => {
+                ui.label(format!("Decomposition ({source}):"));
+                for line in lines {
+                    ui.label(line);
+                }
+            }
         }
     }
 
@@ -3003,6 +3210,23 @@ impl RunMonitoring {
                 if stop.clicked() {
                     action.stop_clicked = true;
                 }
+                // RUN-07: Pause freezes the solver where it is; Continue lets it go on.
+                if !self.is_stopping() {
+                    let (label, hint) = if self.is_paused() {
+                        (
+                            CONTINUE_BUTTON,
+                            "Let the paused solver go on from where it stopped",
+                        )
+                    } else {
+                        (
+                            PAUSE_BUTTON,
+                            "Freeze the solver where it is, without stopping it",
+                        )
+                    };
+                    if ui.button(label).on_hover_text(hint).clicked() {
+                        action.pause_toggle_clicked = true;
+                    }
+                }
                 // Issue #101 review / RUN-07: Stop waits for the solver's final write; it can be
                 // cut short with an immediate stop.
                 if self.can_kill_now() {
@@ -3057,9 +3281,8 @@ impl RunMonitoring {
                 if report.passes { "PASS" } else { "FAIL" }
             );
             egui::CollapsingHeader::new(heading)
-                .id_source("run_convergence_report")
                 .default_open(false)
-                .show(ui, |ui| {
+                .show_remembered(ui, "run_monitoring/convergence_report", |ui| {
                     for line in report.lines().into_iter().skip(1) {
                         ui.label(line);
                     }
@@ -3161,11 +3384,19 @@ impl RunMonitoring {
                 }
             })
             .show(ui, |plot_ui| {
-                for field in &plotted {
+                let dark = plot_ui.ctx().style().visuals.dark_mode;
+                for (i, field) in plotted.iter().enumerate() {
                     let points = egui_plot::PlotPoints::from(
                         crate::screens::plot_series::to_log10(series.plotted_kind(kind, field)),
                     );
-                    plot_ui.line(egui_plot::Line::new(points).name(field));
+                    // UIX-18: lines differ in style and lightness, not only in hue.
+                    let (colour, style) = crate::screens::plot_series::residual_line(i, dark);
+                    plot_ui.line(
+                        egui_plot::Line::new(points)
+                            .name(field)
+                            .color(colour)
+                            .style(style),
+                    );
                 }
             });
         drop(series);
@@ -4393,6 +4624,114 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// RUN-07: Pause and Continue are on offer while the run is running; Pause freezes the
+    /// solver (the status line says Paused and the button turns into Continue), Continue lets it
+    /// go on, Stop on a paused run still ends it, and neither is on offer once the run has
+    /// ended. A pause that cannot be sent shows its reason and the next action.
+    #[test]
+    fn test_run_07_pause_and_continue_buttons_follow_the_run() {
+        let mut screen = RunMonitoring {
+            cores: CoreCountField::fixed(1),
+            ..RunMonitoring::default()
+        };
+        let dir = unique_dir("run07-pause");
+        std::fs::create_dir_all(&dir).unwrap();
+        let backend = StubBackend::new().with_delay_polls(1_000_000);
+        let pauses = backend.pauses();
+        screen.begin_run(
+            &dir,
+            dir.join("test.runs.json"),
+            "2026-11-23T09:14:00Z".to_string(),
+            &test_install(),
+            || Box::new(backend),
+        );
+        let drawn = |screen: &mut RunMonitoring| -> Vec<String> {
+            let ctx = egui::Context::default();
+            let mut texts = Vec::new();
+            for _ in 0..2 {
+                let output = ctx.run(egui::RawInput::default(), |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        screen.render_populated_state(ui);
+                    });
+                });
+                texts = output
+                    .shapes
+                    .iter()
+                    .filter_map(|c| match &c.shape {
+                        egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                        _ => None,
+                    })
+                    .collect();
+            }
+            texts
+        };
+        let texts = drawn(&mut screen);
+        assert!(
+            texts.iter().any(|t| t == PAUSE_BUTTON),
+            "Pause while running"
+        );
+        assert!(!texts.iter().any(|t| t == CONTINUE_BUTTON));
+
+        screen.toggle_pause();
+        assert!(screen.is_paused());
+        assert_eq!(screen.status_text(), "Status: Paused");
+        let texts = drawn(&mut screen);
+        assert!(
+            texts.iter().any(|t| t == CONTINUE_BUTTON),
+            "Continue while paused"
+        );
+        assert!(!texts.iter().any(|t| t == PAUSE_BUTTON));
+        assert!(
+            texts.iter().any(|t| t == STOP_BUTTON),
+            "Stop stays on offer"
+        );
+
+        screen.toggle_pause();
+        assert!(!screen.is_paused());
+        assert_eq!(*pauses.lock().unwrap(), vec![true, false]);
+
+        // Stop on a paused run resumes the solver first, then ends it.
+        screen.toggle_pause();
+        screen.stop();
+        assert!(!screen.is_paused());
+        assert_eq!(*pauses.lock().unwrap(), vec![true, false, true, false]);
+        let texts = drawn(&mut screen);
+        assert!(
+            !texts
+                .iter()
+                .any(|t| t == PAUSE_BUTTON || t == CONTINUE_BUTTON),
+            "neither is on offer while stopping"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // A pause that cannot be sent: the run goes on, with the reason and the next action.
+        let mut screen = RunMonitoring {
+            cores: CoreCountField::fixed(1),
+            ..RunMonitoring::default()
+        };
+        let dir = unique_dir("run07-pause-fails");
+        std::fs::create_dir_all(&dir).unwrap();
+        let backend = StubBackend::new()
+            .with_delay_polls(1_000_000)
+            .with_pause_failing("wsl.exe could not run");
+        screen.begin_run(
+            &dir,
+            dir.join("test.runs.json"),
+            "2026-11-23T09:14:00Z".to_string(),
+            &test_install(),
+            || Box::new(backend),
+        );
+        screen.toggle_pause();
+        assert!(!screen.is_paused());
+        let message = screen.run_message.as_ref().expect("a message");
+        assert!(
+            message.problem.contains("could not be paused"),
+            "{}",
+            message.problem
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// Issue #101 review (BAS-08): while the solver is stopping, "Stop now" is on offer; using
     /// it ends the solver at once (without waiting for the stop timeout) and the screen goes
     /// Stopped. It is not on offer before Stop, or after it has been used.
@@ -5210,6 +5549,201 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
             .contains("leave it empty for no cap"));
         assert!(memory_cap_problem("0").is_some());
         assert_eq!(memory_cap_problem(" "), None);
+    }
+
+    /// RUN-06: a backend that, like `decomposePar`, leaves `processorN` folders (with their
+    /// owner and boundary files) in the `-case` folder.
+    struct DecomposingBackend {
+        cells: Vec<u64>,
+        started: bool,
+    }
+
+    impl Backend for DecomposingBackend {
+        fn start(
+            &mut self,
+            _distribution: &str,
+            program: &str,
+            args: &[String],
+        ) -> Result<(), wsl2_bridge::BackendError> {
+            assert_eq!(program, "decomposePar");
+            let at = args.iter().position(|a| a == "-case").unwrap();
+            let case = PathBuf::from(&args[at + 1]);
+            for (n, cells) in self.cells.iter().enumerate() {
+                let mesh = case.join(format!("processor{n}/constant/polyMesh"));
+                std::fs::create_dir_all(&mesh).unwrap();
+                std::fs::write(
+                    mesh.join("owner"),
+                    format!(
+                        "FoamFile\n{{\n    note \"nPoints:1  nCells:{cells}  nFaces:1\";\n}}\n"
+                    ),
+                )
+                .unwrap();
+                std::fs::write(
+                    mesh.join("boundary"),
+                    "1\n(\n    procBoundary0to1\n    {\n        type processor;\n        \
+                     nFaces 20;\n    }\n)\n",
+                )
+                .unwrap();
+            }
+            self.started = true;
+            Ok(())
+        }
+        fn poll_output(&mut self) -> Vec<String> {
+            Vec::new()
+        }
+        fn try_wait(&mut self) -> Option<Result<i32, wsl2_bridge::BackendError>> {
+            self.started.then_some(Ok(0))
+        }
+        fn cancel(&mut self) -> Result<(), wsl2_bridge::BackendError> {
+            Ok(())
+        }
+    }
+
+    fn preview_screen_text(screen: &mut RunMonitoring) -> String {
+        let ctx = egui::Context::default();
+        let mut text = String::new();
+        for _ in 0..2 {
+            let output = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    screen.render_decomposition_preview(ui, &mut RunSettingsAction::default());
+                });
+            });
+            text = output
+                .shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+        }
+        text
+    }
+
+    /// RUN-06: the preview area has an empty, a loading, a failed and a ready state, each said
+    /// in text; a finished preview shows the cells on each processor, the load imbalance and the
+    /// faces at processor boundaries, equal to a count made from the same numbers; a high
+    /// imbalance is warned about.
+    #[test]
+    fn test_run_06_preview_states_and_numbers() {
+        let case = unique_dir("run06");
+        std::fs::create_dir_all(case.join("constant/polyMesh")).unwrap();
+        let mut screen = RunMonitoring {
+            cores: CoreCountField::fixed(4),
+            ..RunMonitoring::default()
+        };
+        assert!(preview_screen_text(&mut screen).contains("No decomposition preview yet"));
+        screen.cores = CoreCountField::fixed(1);
+        assert!(preview_screen_text(&mut screen).contains("set the core count to 2 or more"));
+        screen.cores = CoreCountField::fixed(4);
+
+        screen.decomposition_preview = DecompositionPreviewState::Loading;
+        assert!(preview_screen_text(&mut screen).contains("Previewing the decomposition"));
+        screen.decomposition_preview =
+            DecompositionPreviewState::Failed("the case has no mesh".to_string());
+        assert!(preview_screen_text(&mut screen)
+            .contains("Could not preview the decomposition: the case has no mesh."));
+
+        // Without a boundary file the preview refuses, naming the next action.
+        screen.start_decomposition_preview(
+            case.clone(),
+            "Ubuntu".to_string(),
+            4,
+            Box::new(DecomposingBackend {
+                cells: vec![],
+                started: false,
+            }),
+        );
+        for _ in 0..500 {
+            screen.poll_decomposition_preview();
+            if screen.decomposition_preview != DecompositionPreviewState::Loading {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(matches!(
+            &screen.decomposition_preview,
+            DecompositionPreviewState::Failed(w) if w.contains("run the mesh first")
+        ));
+
+        std::fs::write(case.join("constant/polyMesh/boundary"), "0\n(\n)\n").unwrap();
+        let cells = vec![108u64, 92, 100, 100];
+        screen.start_decomposition_preview(
+            case.clone(),
+            "Ubuntu".to_string(),
+            4,
+            Box::new(DecomposingBackend {
+                cells: cells.clone(),
+                started: false,
+            }),
+        );
+        assert_eq!(
+            screen.decomposition_preview,
+            DecompositionPreviewState::Loading
+        );
+        for _ in 0..1000 {
+            screen.poll_decomposition_preview();
+            if screen.decomposition_preview != DecompositionPreviewState::Loading {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let text = preview_screen_text(&mut screen);
+        assert!(
+            text.contains("4 processors, 400 cells, load imbalance 8.00 %"),
+            "{text}"
+        );
+        assert!(
+            text.contains("processor 0: 108 cells, 20 processor faces"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("Warning"),
+            "8 % is not above the warning limit: {text}"
+        );
+        // The case itself is untouched: the preview ran on a scratch copy.
+        assert!(!case.join("processor0").exists());
+
+        let skewed = run_control::decomposition_preview::DecompositionPreview {
+            stats: run_control::decomposition_preview::DecompositionStats {
+                processors: [150u64, 50]
+                    .iter()
+                    .map(|c| run_control::decomposition_preview::ProcessorStats {
+                        cells: *c,
+                        processor_faces: 10,
+                        neighbours: 1,
+                    })
+                    .collect(),
+            },
+            independent_imbalance_percent: None,
+            reported_imbalance_percent: None,
+        };
+        let lines = preview_lines(&skewed);
+        assert!(lines[1].starts_with("Warning: the busiest processor has 50.0 % more cells"));
+        let _ = std::fs::remove_dir_all(&case);
+    }
+
+    /// RUN-06: a case that was already decomposed shows its processor folders' balance when it
+    /// is opened.
+    #[test]
+    fn test_run_06_existing_processor_folders_are_shown_on_open() {
+        let case = unique_dir("run06-open");
+        for (n, cells) in [100u64, 100].iter().enumerate() {
+            let mesh = case.join(format!("processor{n}/constant/polyMesh"));
+            std::fs::create_dir_all(&mesh).unwrap();
+            std::fs::write(mesh.join("owner"), format!("note \"nCells:{cells}\";\n")).unwrap();
+            std::fs::write(mesh.join("boundary"), "0\n(\n)\n").unwrap();
+        }
+        let mut screen = RunMonitoring::default();
+        screen.load_decomposition_for(&case);
+        assert!(matches!(
+            &screen.decomposition_preview,
+            DecompositionPreviewState::Ready { lines, source }
+                if lines[0].contains("2 processors, 200 cells, load imbalance 0.00 %")
+                    && source.contains("processor folders")
+        ));
+        let _ = std::fs::remove_dir_all(&case);
     }
 
     #[test]

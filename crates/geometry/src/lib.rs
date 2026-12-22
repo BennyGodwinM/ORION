@@ -1,9 +1,16 @@
 pub mod domain;
+pub mod edit;
 pub mod features;
 pub mod fixtures;
+pub mod measure;
 pub mod mesh;
+pub mod mesh_file;
+pub mod obj;
 pub mod patch;
+pub mod ply;
 pub mod repair;
+pub mod section;
+pub mod select;
 pub mod stl;
 pub mod transform;
 pub mod watertight;

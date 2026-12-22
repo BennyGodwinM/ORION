@@ -11,6 +11,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use wsl2_bridge::{Backend, BackendError, DetachedProcess, RunFiles};
 
+/// MON-09: makes the n-th poll's output lines (`StubBackend::with_output_generator`).
+pub type OutputGenerator = fn(u64) -> Vec<String>;
+
 /// TOR-02-yyvFKQN / TOR-02-eWkXWt8: configurable canned behavior so a fast test can prove the
 /// progress-indicator and cancel-before-done paths deterministically, without a real process.
 pub struct StubBackend {
@@ -21,6 +24,9 @@ pub struct StubBackend {
     /// returning `output` all at once — simulates residual lines streaming in over several
     /// frames. `try_wait` reports "still running" until every batch has been popped.
     output_per_poll: Option<VecDeque<Vec<String>>>,
+    /// MON-09: when set, each `poll_output` call returns `generator(n)` for n = 0, 1, 2, ... and
+    /// the run never ends by itself — a long run without holding every batch in memory.
+    output_generator: Option<(OutputGenerator, u64)>,
     exit_code: i32,
     /// TOR-02-8ZWRzWX: per-program exit codes, keyed by the OpenFOAM program actually run (for
     /// an `mpirun -np N <program> ...` start, `<program>`), overriding `exit_code` — lets a test
@@ -94,6 +100,10 @@ pub struct StubBackend {
     current_program: String,
     /// REL-11: every `start_detached` (launched program, files), shared like `observations`.
     detached_starts: Arc<Mutex<Vec<(String, RunFiles)>>>,
+    /// RUN-07: the pause (`true`) and resume (`false`) requests so far, in order.
+    pauses: Arc<Mutex<Vec<bool>>>,
+    /// RUN-07: when set, `pause` fails with this message.
+    pause_fails: Option<String>,
     /// REL-11: every `reattach`, shared like `observations`.
     reattached: Arc<Mutex<Vec<DetachedProcess>>>,
 }
@@ -130,6 +140,7 @@ impl StubBackend {
             force_unreachable: None,
             output: Vec::new(),
             output_per_poll: None,
+            output_generator: None,
             exit_code: 0,
             program_exit_codes: HashMap::new(),
             program_outputs: HashMap::new(),
@@ -159,6 +170,8 @@ impl StubBackend {
             current_parallel: false,
             current_program: String::new(),
             detached_starts: Default::default(),
+            pauses: Default::default(),
+            pause_fails: None,
             reattached: Default::default(),
         }
     }
@@ -238,6 +251,17 @@ impl StubBackend {
         Arc::clone(&self.detached_starts)
     }
 
+    /// RUN-07: every pause (`true`) and resume (`false`) request so far, in order.
+    pub fn pauses(&self) -> Arc<Mutex<Vec<bool>>> {
+        Arc::clone(&self.pauses)
+    }
+
+    /// RUN-07: makes `pause` fail with `message`, as a bridge that cannot reach the solver does.
+    pub fn with_pause_failing(mut self, message: &str) -> Self {
+        self.pause_fails = Some(message.to_string());
+        self
+    }
+
     /// REL-11: every reattach so far.
     pub fn reattached(&self) -> Arc<Mutex<Vec<DetachedProcess>>> {
         Arc::clone(&self.reattached)
@@ -313,6 +337,13 @@ impl StubBackend {
     /// has been popped, then reports the configured exit code.
     pub fn with_output_per_poll(mut self, batches: Vec<Vec<String>>) -> Self {
         self.output_per_poll = Some(batches.into());
+        self
+    }
+
+    /// MON-09: every `poll_output` call returns `generator(n)`, n counting from 0, for as long as
+    /// the run lasts (it ends only when cancelled).
+    pub fn with_output_generator(mut self, generator: OutputGenerator) -> Self {
+        self.output_generator = Some((generator, 0));
         self
     }
 
@@ -574,6 +605,13 @@ impl Backend for StubBackend {
     }
 
     fn poll_output(&mut self) -> Vec<String> {
+        if let Some((generator, next)) = &mut self.output_generator {
+            if self.cancelled {
+                return Vec::new();
+            }
+            *next += 1;
+            return generator(*next - 1);
+        }
         if let Some(batches) = &mut self.output_per_poll {
             return batches.pop_front().unwrap_or_default();
         }
@@ -604,6 +642,19 @@ impl Backend for StubBackend {
 
     fn process_id(&self) -> Option<u32> {
         self.running.load(Ordering::SeqCst).then_some(STUB_PID)
+    }
+
+    fn pause(&mut self) -> Result<(), BackendError> {
+        if let Some(message) = &self.pause_fails {
+            return Err(BackendError::ProcessError(message.clone()));
+        }
+        self.pauses.lock().unwrap().push(true);
+        Ok(())
+    }
+
+    fn unpause(&mut self) -> Result<(), BackendError> {
+        self.pauses.lock().unwrap().push(false);
+        Ok(())
     }
 
     fn memory_used_bytes(&mut self) -> Option<u64> {
@@ -656,6 +707,7 @@ impl Backend for StubBackend {
             return Some(Ok(-1));
         }
         let still_producing = match &self.output_per_poll {
+            _ if self.output_generator.is_some() => true,
             Some(batches) => !batches.is_empty(),
             None if self.polls_so_far < self.delay_polls => {
                 self.polls_so_far += 1;

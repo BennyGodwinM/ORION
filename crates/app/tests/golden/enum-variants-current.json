@@ -4,6 +4,16 @@
     "Y",
     "Z"
   ],
+  "DesVariant": [
+    "Ddes",
+    "Des",
+    "Iddes"
+  ],
+  "DomainShape": [
+    "Box",
+    "Cylinder",
+    "HalfSpace"
+  ],
   "FieldCondition": [
     "FixedValue",
     "FreestreamPressure",
@@ -24,10 +34,18 @@
     "RolledBack",
     "Suppressed"
   ],
+  "InflowGeneration": [
+    "None",
+    "RandomFluctuations"
+  ],
   "InitialCondition": [
     "PotentialFlow",
     "Uniform",
     "MapFromPrevious"
+  ],
+  "LesDelta": [
+    "CubeRootVol",
+    "VanDriest"
   ],
   "LinearSolverPreset": [
     "Krylov",
@@ -70,6 +88,12 @@
     "RadPerSecond",
     "Rpm"
   ],
+  "SgsModel": [
+    "DynamicKEqn",
+    "KEqn",
+    "Smagorinsky",
+    "Wale"
+  ],
   "StudyMatrix": [
     "Explicit",
     "FullFactorial",
@@ -79,6 +103,11 @@
     "Dark",
     "FollowSystem",
     "Light"
+  ],
+  "TimeScheme": [
+    "Backward",
+    "CrankNicolson",
+    "Euler"
   ],
   "TimeTreatment": [
     "Steady",

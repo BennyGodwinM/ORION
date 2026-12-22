@@ -8,8 +8,10 @@
 //! Epic czhzI0d (#156) adds `snapshots` (a content-addressed snapshot store) and
 //! `rollback_journal` (an all-or-nothing, crash-recoverable roll-back).
 
+pub mod annotations;
 pub mod atomic_write;
 pub mod autosave;
+pub mod case_copy;
 pub mod disk_space;
 pub mod lock;
 pub mod marking;

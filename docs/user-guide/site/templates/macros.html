@@ -1,0 +1,11 @@
+{% macro nav_item(c, page) -%}
+<li class="nav-chapter">
+  <a class="nav-link" href="{{ c.page }}"{% if page.chapter is defined and page.chapter and page.chapter.slug == c.slug %} aria-current="page"{% endif %}>
+    {%- if c.number %}<span class="num">{{ c.number }}</span>{% endif %}<span class="label">{{ c.title_html|safe }}</span></a>
+  {% if page.chapter is defined and page.chapter and page.chapter.slug == c.slug and page.toc %}
+  <ul class="nav-sections">
+    {% for t in page.toc if t.level == 2 %}<li><a href="#{{ t.id }}">{{ t.text }}</a></li>{% endfor %}
+  </ul>
+  {% endif %}
+</li>
+{%- endmacro %}

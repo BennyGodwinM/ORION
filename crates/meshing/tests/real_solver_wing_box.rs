@@ -89,6 +89,7 @@ fn wing_box() -> (TriangleMesh, PatchSet, DomainBox) {
     let domain = DomainBox {
         upstream_chords: 10.0,
         downstream_chords: 20.0,
+        ..Default::default()
     };
     (mesh, patches, domain)
 }
@@ -612,8 +613,7 @@ fn real_tor_02_eiousox_unresolved_wing_fails_named_patches() {
             check.problem.as_deref(),
             Some(
                 "Patch 'wing' has 0 faces: the mesh does not resolve this surface. Reduce the \
-                 base cell size or raise the refinement level for 'wing' on the Mesh Workspace \
-                 (S-02), then mesh again."
+                 base cell size or raise the refinement level for 'wing' on the Mesh Workspace, then mesh again."
             )
         );
     }

@@ -1,4 +1,4 @@
-//! The Geometry Workspace (S-01) — import an STL, run the watertight check and repair, name
+//! The Geometry Workspace — import an STL, run the watertight check and repair, name
 //! patches from a selection, and define a domain/refinement box (Epic 5SBgt9C). The reference
 //! screen the walking skeleton (Epic mVeMcNZ) proved every baseline UX/Tool Hygiene requirement
 //! on now carries the real geometry capability.
@@ -107,12 +107,21 @@ pub enum ImportFailure {
     Stl(StlError),
     /// GEO-02: the STEP reader could not read or tessellate the file.
     Step(step_import::StepImportError),
+    /// GEO-03: the file is an IGES file the CAD reader could not read.
+    Iges(step_import::StepImportError),
+    /// GEO-03: an OBJ or PLY file (`format` names which) could not be read.
+    MeshFile {
+        format: &'static str,
+        error: geometry::mesh_file::MeshFileError,
+    },
 }
 
 /// GEO-02: what a STEP import found: the schema and face count from the file, and the
 /// tessellation the CAD kernel made at the user's tolerance.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StepImportSummary {
+    /// GEO-03: `true` when the file was IGES (read by the same CAD helper as STEP).
+    pub iges: bool,
     pub schema: Option<step_import::StepSchema>,
     /// `ADVANCED_FACE` entities in the file (each face definition once).
     pub file_face_entities: usize,
@@ -122,11 +131,14 @@ pub struct StepImportSummary {
 impl StepImportSummary {
     /// The line the Geometry panel shows after a STEP import.
     pub fn text(&self) -> String {
-        let schema = self
-            .schema
-            .as_ref()
-            .map(|s| format!("STEP {s}"))
-            .unwrap_or_else(|| "STEP".to_string());
+        let schema = if self.iges {
+            "IGES".to_string()
+        } else {
+            self.schema
+                .as_ref()
+                .map(|s| format!("STEP {s}"))
+                .unwrap_or_else(|| "STEP".to_string())
+        };
         let r = &self.report;
         let mut text = format!(
             "{schema} · {} CAD faces · {} · tessellated at {} mm: largest deviation {:.4} mm ({})",
@@ -158,8 +170,26 @@ fn import_step(
     cancelled: &AtomicBool,
 ) -> Result<(TriangleMesh, StepImportSummary), ImportFailure> {
     use step_import::StepImportError as E;
-    let header = step_import::read_header(path).map_err(ImportFailure::Step)?;
-    let helper = step_import::helper_path().ok_or(ImportFailure::Step(E::HelperMissing))?;
+    // GEO-03: IGES goes through the same helper; its failures are reported as IGES ones.
+    let iges = step_import::is_iges_extension(path);
+    let fail = |e: E| {
+        if iges {
+            ImportFailure::Iges(e)
+        } else {
+            ImportFailure::Step(e)
+        }
+    };
+    let header = if iges {
+        step_import::read_iges_header(path)
+            .map(|()| step_import::StepHeader {
+                schema: None,
+                advanced_faces: 0,
+            })
+            .map_err(fail)?
+    } else {
+        step_import::read_header(path).map_err(fail)?
+    };
+    let helper = step_import::helper_path().ok_or_else(|| fail(E::HelperMissing))?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
@@ -173,13 +203,14 @@ fn import_step(
         angle_deg: step_import::DEFAULT_ANGLE_DEG,
     };
     let result = step_import::run(&helper, &request, cancelled)
-        .map_err(ImportFailure::Step)
+        .map_err(fail)
         .and_then(|report| {
             let mesh =
                 geometry::stl::parse_cancelable(&surface, cancelled).map_err(ImportFailure::Stl)?;
             Ok((
                 mesh,
                 StepImportSummary {
+                    iges,
                     schema: header.schema,
                     file_face_entities: header.advanced_faces,
                     report,
@@ -280,6 +311,50 @@ pub fn geometry_defects_text(d: GeometryDefects) -> String {
 }
 
 /// Formats a count with thousands separators: 1000000 -> "1,000,000".
+/// GEO-07: the counts of the fixes beyond hole filling, e.g. "2 duplicate triangles removed ·
+/// 1 degenerate triangle removed · 4 triangles flipped".
+/// A measured number to four significant-ish places, without trailing noise.
+fn measure_number(v: f64) -> String {
+    format!("{v:.4}")
+}
+
+pub(crate) fn units_symbol(units: Units) -> &'static str {
+    match units {
+        Units::Millimeters => "mm",
+        Units::Centimeters => "cm",
+        Units::Meters => "m",
+        Units::Inches => "in",
+        Units::Feet => "ft",
+    }
+}
+
+pub fn repair_fixes_text(report: &RepairReport) -> String {
+    format!(
+        "{} removed · {} removed · {} flipped",
+        count_of(
+            report.duplicates_removed,
+            "duplicate triangle",
+            "duplicate triangles"
+        ),
+        count_of(
+            report.degenerates_removed,
+            "degenerate triangle",
+            "degenerate triangles"
+        ),
+        count_of(report.normals_flipped, "triangle", "triangles"),
+    )
+}
+
+/// The Repair result line under the model summary.
+pub fn repair_report_text(report: &RepairReport) -> String {
+    format!(
+        "Repaired: {} closed · volume change {:.2}% · {}",
+        count_of(report.loops_fixed, "loop", "loops"),
+        report.volume_change_percent(),
+        repair_fixes_text(report)
+    )
+}
+
 pub fn format_count(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
@@ -390,7 +465,11 @@ pub struct PreviewTransform {
 
 impl PreviewTransform {
     pub fn fit(mesh: &TriangleMesh, rect: egui::Rect) -> Self {
-        let bbox = mesh.bounding_box();
+        Self::fit_bbox(mesh.bounding_box(), rect)
+    }
+
+    /// Like `fit`, from a bounding box already measured.
+    pub fn fit_bbox(bbox: geometry::mesh::BoundingBox, rect: egui::Rect) -> Self {
         let du = bbox.extent(0).max(f32::EPSILON);
         let dv = bbox.extent(1).max(f32::EPSILON);
         let scale = (rect.width() / du).min(rect.height() / dv);
@@ -471,6 +550,12 @@ pub struct GeometryWorkspace {
 
     /// Units selected in the "New Project" dialog alongside the name.
     pub new_project_units: Units,
+    /// PRJ-02: the case template chosen in the "New Project" dialog's "Start from" list
+    /// (`None`: an empty project).
+    pub new_project_template: Option<crate::case_templates::CaseTemplate>,
+    /// PRJ-02: the template of the project just created; `gui.rs` takes it
+    /// (`take_pending_template`) and writes it into the project's case folder.
+    pub pending_template: Option<crate::case_templates::CaseTemplate>,
     /// GEO-04: the unit the next imported file is read in (`None`: the file's own, else the
     /// project's).
     pub import_unit: Option<Units>,
@@ -527,6 +612,10 @@ pub struct GeometryWorkspace {
     /// ctrl-click = add a face, drag a rectangle on the preview = box-select) and the patches
     /// named from it so far.
     pub selected_faces: Vec<u32>,
+    /// GEO-09: how a click in the 3D view selects faces.
+    pub face_select_mode: geometry::select::FaceSelectMode,
+    /// GEO-09: the angle for "Feature angle" selection, degrees (default 30).
+    pub face_select_angle_deg: f64,
     /// The preview's screen-to-model mapping from the last frame it was drawn.
     pub preview_transform: Option<PreviewTransform>,
     /// Where the top-down preview was last painted: the box-select surface (issue #123 tests
@@ -551,7 +640,7 @@ pub struct GeometryWorkspace {
     /// focus (the dock's tab bodies are not disabled by the modal's `add_enabled_ui`).
     pub modal_open: bool,
 
-    /// TOR-02-LHT4CV6: the material point the Mesh Workspace (S-02) checks before meshing.
+    /// TOR-02-LHT4CV6: the material point the Mesh Workspace checks before meshing.
     pub material_point: [f32; 3],
 
     /// TOR-01-puC1MPt / TOR-01-15Ha9W0: the "Wrap Surface" panel's state.
@@ -594,12 +683,47 @@ pub struct GeometryWorkspace {
     pub view: crate::viewport::MeshViewport,
     /// The GPU render state the view draws with (set by `gui.rs` each frame; `None` in tests).
     pub render_state: Option<egui_wgpu::RenderState>,
+    /// GEO-11: the points picked for the distance and angle readouts (A, B, C).
+    pub measure_points: [Option<[f64; 3]>; 3],
+    /// GEO-11: the model's measurements, with the mesh revision they were made for.
+    pub measure_cache: Option<(u64, Option<geometry::measure::Measurements>)>,
+    /// GEO-16: measurements being worked out on a background thread, for this mesh revision.
+    pub measure_pending: Option<(u64, mpsc::Receiver<Option<geometry::measure::Measurements>>)>,
     /// UIX-36: the input whose "Pick" button is armed.
     pub pick_armed: Option<crate::picking::PickTarget>,
     /// What the view's pick scene was built from: (mesh revision, patch fingerprint).
     pub pick_scene_key: Option<(u64, usize)>,
+    /// GEO-16: a pick scene being built on a background thread (a large model's takes seconds),
+    /// with the key it will be for.
+    pub pending_pick_scene: Option<((u64, usize), mpsc::Receiver<PreparedView>)>,
+    /// GEO-14: the clip plane is on, its axis (0 = x, 1 = y, 2 = z), its place along the model
+    /// (0 to 1), and whether the low side is cut instead of the high side.
+    pub clip_enabled: bool,
+    pub clip_axis: usize,
+    pub clip_fraction: f32,
+    pub clip_flip: bool,
+    /// GEO-15: the Edit geometry section's tool body and offset.
+    pub edit_panel: crate::screens::geometry_edit::EditPanel,
+    /// GEO-14: the slab index the section outline is read from, with the mesh revision it is for.
+    pub section_index: Option<(u64, geometry::section::SectionIndex)>,
+    /// GEO-16: the mesh's bounding box and the mesh revision it was measured at.
+    pub bounding_box_cache: std::cell::Cell<Option<(u64, geometry::mesh::BoundingBox)>>,
     /// The note under the view after a pick filled an input.
     pub pick_note: Option<String>,
+}
+
+/// GEO-11 / GEO-16: where the model's measurements stand.
+enum Measured {
+    Ready(geometry::measure::Measurements),
+    /// A large model's measurements are being worked out on a background thread.
+    Working,
+    NoModel,
+}
+
+/// GEO-16: what a background thread builds for a large model's 3D view.
+pub struct PreparedView {
+    vertices: Vec<crate::viewport::Vertex>,
+    scene: crate::picking::PickScene,
 }
 
 impl Default for GeometryWorkspace {
@@ -620,6 +744,8 @@ impl Default for GeometryWorkspace {
             error: None,
             import_started_at: None,
             new_project_units: Units::Millimeters,
+            new_project_template: None,
+            pending_template: None,
             import_unit: None,
             import_note: None,
             step_tolerance_mm: step_import::DEFAULT_TOLERANCE_MM,
@@ -642,6 +768,8 @@ impl Default for GeometryWorkspace {
             repair_started_at: None,
             repair_note: None,
             selected_faces: Vec::new(),
+            face_select_mode: geometry::select::FaceSelectMode::default(),
+            face_select_angle_deg: geometry::features::DEFAULT_FEATURE_ANGLE_DEG,
             preview_transform: None,
             preview_rect: None,
             preview_drag_start: None,
@@ -651,6 +779,7 @@ impl Default for GeometryWorkspace {
             domain: DomainBox {
                 upstream_chords: 10.0,
                 downstream_chords: 20.0,
+                ..Default::default()
             },
             refinement_boxes: Vec::new(),
             add_box_problem: None,
@@ -675,8 +804,19 @@ impl Default for GeometryWorkspace {
             options_view: Default::default(),
             view: crate::viewport::MeshViewport::new(),
             render_state: None,
+            measure_points: [None; 3],
+            measure_cache: None,
+            measure_pending: None,
             pick_armed: None,
             pick_scene_key: None,
+            pending_pick_scene: None,
+            clip_enabled: false,
+            clip_axis: 0,
+            clip_fraction: 0.5,
+            clip_flip: false,
+            edit_panel: Default::default(),
+            section_index: None,
+            bounding_box_cache: std::cell::Cell::new(None),
             pick_note: None,
         }
     }
@@ -765,7 +905,13 @@ impl GeometryWorkspace {
             units: self.new_project_units,
         });
         self.project_just_created = true;
+        self.pending_template = self.new_project_template;
         Ok(())
+    }
+
+    /// PRJ-02: the template to write into the case folder of the project just created, once.
+    pub fn take_pending_template(&mut self) -> Option<crate::case_templates::CaseTemplate> {
+        self.pending_template.take()
     }
 
     /// Issue #138: `true` once, after the dialog has created a project file — the signal for the
@@ -785,7 +931,7 @@ impl GeometryWorkspace {
     pub fn unsupported_format_error() -> ErrorBanner {
         ErrorBanner::new(
             "Could not import this file: unsupported format.",
-            "Choose an STL or STEP file.",
+            "Choose an STL, STEP, IGES, OBJ or PLY file.",
             RETRY_LABEL,
         )
     }
@@ -794,8 +940,12 @@ impl GeometryWorkspace {
     /// enters the Loading state, so the UI keeps drawing (spinner, Cancel) while a large STL is
     /// parsed and checked. An unsupported extension fails immediately (TOR-01-UcNx2Rb).
     pub fn begin_import(&mut self, path: &std::path::Path) {
-        let is_step = step_import::is_step_extension(path);
-        if !is_step && !geometry::stl::is_supported_extension(path) {
+        // GEO-03: STEP and IGES go through the OpenCASCADE helper; OBJ and PLY and STL are
+        // parsed in-process.
+        let is_step = step_import::is_step_extension(path) || step_import::is_iges_extension(path);
+        let is_obj = geometry::obj::is_supported_extension(path);
+        let is_ply = geometry::ply::is_supported_extension(path);
+        if !is_step && !is_obj && !is_ply && !geometry::stl::is_supported_extension(path) {
             self.error = Some(Self::unsupported_format_error());
             self.state = ScreenState::Error;
             return;
@@ -812,6 +962,20 @@ impl GeometryWorkspace {
                 import_step(&path, step_tolerance_mm, &cancelled).map(|(mesh, summary)| {
                     step = Some(summary);
                     mesh
+                })
+            } else if is_obj {
+                geometry::obj::parse_cancelable(&path, &cancelled).map_err(|error| {
+                    ImportFailure::MeshFile {
+                        format: "OBJ",
+                        error,
+                    }
+                })
+            } else if is_ply {
+                geometry::ply::parse_cancelable(&path, &cancelled).map_err(|error| {
+                    ImportFailure::MeshFile {
+                        format: "PLY",
+                        error,
+                    }
                 })
             } else {
                 geometry::stl::parse_cancelable(&path, &cancelled).map_err(ImportFailure::Stl)
@@ -936,6 +1100,7 @@ impl GeometryWorkspace {
                 self.imported_mesh = Some(mesh);
                 self.mesh_revision += 1;
                 self.transforms.clear();
+                self.measure_points = [None; 3];
                 self.imported_file_name = outcome.file_name;
                 self.repair_report = None;
                 self.patches = PatchSet::default();
@@ -950,18 +1115,43 @@ impl GeometryWorkspace {
                 self.error = None;
                 self.state = ScreenState::Populated;
             }
-            Err(ImportFailure::Step(step_import::StepImportError::Cancelled)) => {
+            Err(
+                ImportFailure::Step(step_import::StepImportError::Cancelled)
+                | ImportFailure::Iges(step_import::StepImportError::Cancelled)
+                | ImportFailure::MeshFile {
+                    error: geometry::mesh_file::MeshFileError::Cancelled,
+                    ..
+                },
+            ) => {
                 self.state = ScreenState::Empty;
             }
-            Err(ImportFailure::Step(e)) => {
-                tracing::error!("geometry: STEP import failed: {e}");
+            Err(failure @ (ImportFailure::Step(_) | ImportFailure::Iges(_))) => {
+                let (label, e) = match failure {
+                    ImportFailure::Iges(e) => ("IGES", e),
+                    ImportFailure::Step(e) => ("STEP", e),
+                    _ => unreachable!("only CAD failures reach this arm"),
+                };
+                tracing::error!("geometry: {label} import failed: {e}");
                 let mut problem = e.to_string();
                 if let Some(first) = problem.get_mut(0..1) {
                     first.make_ascii_lowercase();
                 }
                 self.error = Some(ErrorBanner::new(
-                    format!("Could not import this STEP file: {problem}."),
+                    format!("Could not import this {label} file: {problem}."),
                     e.next_action(),
+                    RETRY_LABEL,
+                ));
+                self.state = ScreenState::Error;
+            }
+            Err(ImportFailure::MeshFile { format, error }) => {
+                tracing::error!("geometry: {format} import failed: {error}");
+                let mut problem = error.to_string();
+                if let Some(first) = problem.get_mut(0..1) {
+                    first.make_ascii_lowercase();
+                }
+                self.error = Some(ErrorBanner::new(
+                    format!("Could not import this {format} file: {problem}."),
+                    format!("Export the geometry again as a valid {format} file, or as STL, and import that."),
                     RETRY_LABEL,
                 ));
                 self.state = ScreenState::Error;
@@ -1186,10 +1376,11 @@ impl GeometryWorkspace {
         match rx.try_recv() {
             Ok((mesh, report, defects)) => {
                 tracing::info!(
-                    "geometry: repaired {}; {} remain; volume change {:.2}%",
+                    "geometry: repaired {}; {} remain; volume change {:.2}%; {}",
                     count_of(report.loops_fixed, "loop", "loops"),
                     open_edge_loops_text(report.remaining_open_loops),
-                    report.volume_change_percent()
+                    report.volume_change_percent(),
+                    repair_fixes_text(&report)
                 );
                 self.imported_mesh = Some(mesh);
                 self.mesh_revision += 1;
@@ -1462,12 +1653,26 @@ impl GeometryWorkspace {
         self.selected_faces.clear();
     }
 
+    /// GEO-16: the imported mesh's bounding box, measured once per mesh revision — a pass over
+    /// every vertex is milliseconds on a large model and the screen asks every frame.
+    pub fn mesh_bounding_box(&self) -> Option<geometry::mesh::BoundingBox> {
+        let mesh = self.imported_mesh.as_ref()?;
+        if let Some((revision, bbox)) = self.bounding_box_cache.get() {
+            if revision == self.mesh_revision {
+                return Some(bbox);
+            }
+        }
+        let bbox = mesh.bounding_box();
+        self.bounding_box_cache
+            .set(Some((self.mesh_revision, bbox)));
+        Some(bbox)
+    }
+
     /// TOR-01-Mni3Uff: the domain box's chord multiples applied to the imported mesh's
     /// bounding-box X-extent, in the geometry's own length units. `None` before any geometry
     /// is imported.
     pub fn domain_dimensions(&self) -> Option<(f64, f64)> {
-        let mesh = self.imported_mesh.as_ref()?;
-        let chord = mesh.bounding_box().extent(0) as f64;
+        let chord = self.mesh_bounding_box()?.extent(0) as f64;
         Some(self.domain.dimensions(chord))
     }
 
@@ -1476,8 +1681,7 @@ impl GeometryWorkspace {
     /// the extent is not a positive finite length.
     pub fn chord_meters(&self) -> Option<f64> {
         let units = self.length_units()?;
-        let mesh = self.imported_mesh.as_ref()?;
-        let chord = units.to_meters(mesh.bounding_box().extent(0) as f64);
+        let chord = units.to_meters(self.mesh_bounding_box()?.extent(0) as f64);
         (chord.is_finite() && chord > 0.0).then_some(chord)
     }
 
@@ -1640,9 +1844,8 @@ impl GeometryWorkspace {
 
     fn render_refinement_boxes(&mut self, ui: &mut egui::Ui) {
         let speed = self
-            .imported_mesh
-            .as_ref()
-            .map(|m| (m.bounding_box().extent(0) as f64 * 0.01).max(1e-6))
+            .mesh_bounding_box()
+            .map(|b| (b.extent(0) as f64 * 0.01).max(1e-6))
             .unwrap_or(0.01);
         let error = ui.visuals().error_fg_color;
         let warn = ui.visuals().warn_fg_color;
@@ -1762,9 +1965,9 @@ impl GeometryWorkspace {
     /// rendering path, not a duplicate. Returns (label response, button response).
     pub fn render_empty_state(ui: &mut egui::Ui) -> (egui::Response, egui::Response) {
         let label = ui.label(Self::empty_state_text());
-        let button = ui
-            .button(Self::empty_state_button_label())
-            .on_hover_text("Choose an STL or STEP file to import as the geometry of this project");
+        let button = ui.button(Self::empty_state_button_label()).on_hover_text(
+            "Choose an STL, STEP, IGES, OBJ or PLY file to import as the geometry of this project",
+        );
         (label, button)
     }
 
@@ -1829,6 +2032,7 @@ impl GeometryWorkspace {
             .response
             .labelled_by(units_label.id)
             .on_hover_text("The length unit geometry is measured in for this project");
+        crate::screens::template_picker::show(ui, &mut self.new_project_template);
         ui.horizontal(|ui| {
             if ui
                 .button("Create")
@@ -2182,11 +2386,7 @@ impl GeometryWorkspace {
             self.render_step_tolerance(ui);
         }
         if let Some(report) = &self.repair_report {
-            ui.label(format!(
-                "Repaired: {} closed · volume change {:.2}%",
-                count_of(report.loops_fixed, "loop", "loops"),
-                report.volume_change_percent()
-            ));
+            ui.label(repair_report_text(report));
         }
         ui.label(open_edge_loops_text(self.watertight_loop_count));
         if let Some(defects) = self.geometry_defects {
@@ -2275,6 +2475,17 @@ impl GeometryWorkspace {
             "{} face(s) selected",
             format_count(self.selected_faces.len())
         ));
+        // GEO-09: how a click selects faces (one face, a connected surface, or by feature angle).
+        self.face_select_ui(ui);
+
+        ui.separator();
+        view.section(ui, PANEL, "Clip plane", |ui| self.render_clip_panel(ui));
+
+        ui.separator();
+        view.section(ui, PANEL, "Edit geometry", |ui| self.render_edit_panel(ui));
+
+        ui.separator();
+        view.section(ui, PANEL, "Measure", |ui| self.render_measure_panel(ui));
 
         ui.separator();
         view.section(ui, PANEL, "Patches", |ui| {
@@ -2314,7 +2525,7 @@ impl GeometryWorkspace {
             if crate::widgets::skippable::add_enabled_skippable(
                 ui,
                 !self.selected_faces.is_empty(),
-                egui::Button::new("Name selection as patch…"),
+                egui::Button::new("Name as patch…"),
             )
             .clicked()
             {
@@ -2385,6 +2596,25 @@ impl GeometryWorkspace {
             // Issue #83 review: a chord value that is not greater than 0 shows its problem and fix
             // next to the field (and write_case refuses to mesh with it).
             let error = ui.visuals().error_fg_color;
+            // GEO-12: the domain's shape (box, cylinder or half-space).
+            ui.horizontal(|ui| {
+                let label = ui.label("Domain shape");
+                egui::ComboBox::from_id_source("geo_domain_shape")
+                    .selected_text(self.domain.shape.label())
+                    .show_ui(ui, |ui| {
+                        for shape in geometry::domain::DomainShape::ALL {
+                            crate::widgets::selectable::selectable_value(
+                                ui,
+                                &mut self.domain.shape,
+                                shape,
+                                shape.label(),
+                            );
+                        }
+                    })
+                    .response
+                    .labelled_by(label.id);
+            });
+            ui.label(self.domain.shape.hint());
             ui.horizontal(|ui| {
                 let label = ui.label("Upstream (chords)");
                 let response = ui
@@ -2467,6 +2697,133 @@ impl GeometryWorkspace {
         self.options_view = view;
     }
 
+    /// GEO-11: the model's measurements, recomputed only when the mesh changes.
+    fn measurements(&mut self, ctx: &egui::Context) -> Measured {
+        let Some(mesh) = self.imported_mesh.as_ref() else {
+            return Measured::NoModel;
+        };
+        if let Some((revision, rx)) = &self.measure_pending {
+            if *revision == self.mesh_revision {
+                match rx.try_recv() {
+                    Ok(measured) => {
+                        self.measure_cache = Some((self.mesh_revision, measured));
+                        self.measure_pending = None;
+                    }
+                    Err(mpsc::TryRecvError::Empty) => {
+                        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                        return Measured::Working;
+                    }
+                    Err(mpsc::TryRecvError::Disconnected) => self.measure_pending = None,
+                }
+            } else {
+                self.measure_pending = None;
+            }
+        }
+        if self.measure_cache.map(|(rev, _)| rev) != Some(self.mesh_revision) {
+            // GEO-16: a large model is measured on a background thread.
+            if mesh.triangles.len() > Self::BACKGROUND_PICK_SCENE_TRIANGLES {
+                let (tx, rx) = mpsc::channel();
+                let owned = mesh.clone();
+                std::thread::spawn(move || {
+                    let _ = tx.send(geometry::measure::measure(&owned));
+                });
+                self.measure_pending = Some((self.mesh_revision, rx));
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                return Measured::Working;
+            }
+            self.measure_cache = Some((self.mesh_revision, geometry::measure::measure(mesh)));
+        }
+        match self.measure_cache.and_then(|(_, m)| m) {
+            Some(m) => Measured::Ready(m),
+            None => Measured::NoModel,
+        }
+    }
+
+    /// GEO-11: the Measure section — the model's bounding box, surface area and enclosed
+    /// volume, and the distance and angle between points picked in the 3D view.
+    pub fn render_measure_panel(&mut self, ui: &mut egui::Ui) {
+        let m = match self.measurements(ui.ctx()) {
+            Measured::Ready(m) => m,
+            Measured::Working => {
+                ui.label("Measuring the model…");
+                return;
+            }
+            Measured::NoModel => {
+                ui.label("No model to measure. Import a geometry file to see its size.");
+                return;
+            }
+        };
+        let unit = self.length_units().map_or("model units", units_symbol);
+        let size = m.bbox_size();
+        ui.label(format!(
+            "Bounding box size: {} × {} × {} {unit}",
+            measure_number(size[0]),
+            measure_number(size[1]),
+            measure_number(size[2])
+        ));
+        ui.label(format!(
+            "Bounding box minimum: {}, {}, {} {unit}",
+            measure_number(m.bbox_min[0]),
+            measure_number(m.bbox_min[1]),
+            measure_number(m.bbox_min[2])
+        ));
+        ui.label(format!(
+            "Bounding box maximum: {}, {}, {} {unit}",
+            measure_number(m.bbox_max[0]),
+            measure_number(m.bbox_max[1]),
+            measure_number(m.bbox_max[2])
+        ));
+        ui.label(format!(
+            "Surface area: {} {unit}²",
+            measure_number(m.surface_area)
+        ));
+        if m.volume_is_reliable {
+            ui.label(format!(
+                "Enclosed volume: {} {unit}³",
+                measure_number(m.enclosed_volume)
+            ));
+        } else {
+            ui.label("Enclosed volume: not available — the surface is open. Repair it first.");
+        }
+        ui.add_space(4.0);
+        for i in 0..3u8 {
+            ui.horizontal(|ui| {
+                let name = crate::picking::measure_point_name(i);
+                let text = match self.measure_points[i as usize] {
+                    Some(p) => format!("Measure point {name}: {}", crate::picking::format_point(p)),
+                    None => format!("Measure point {name}: not picked"),
+                };
+                ui.label(text);
+                self.pick_button(ui, crate::picking::PickTarget::MeasurePoint(i));
+            });
+        }
+        let [a, b, c] = self.measure_points;
+        match (a, b) {
+            (Some(a), Some(b)) => ui.label(format!(
+                "Distance A to B: {} {unit}",
+                measure_number(geometry::measure::distance(a, b))
+            )),
+            _ => ui.label("Distance A to B: pick points A and B."),
+        };
+        match (a, b, c) {
+            (Some(a), Some(b), Some(c)) => {
+                let text = match geometry::measure::angle_at_vertex(a, b, c) {
+                    Some(deg) => format!("Angle A-B-C at B: {deg:.2}°"),
+                    None => "Angle A-B-C at B: undefined — two of the points coincide.".to_string(),
+                };
+                ui.label(text)
+            }
+            _ => ui.label("Angle A-B-C at B: pick points A, B and C."),
+        };
+        if ui
+            .button("Clear measure points")
+            .on_hover_text("Forget points A, B and C so you can pick new ones.")
+            .clicked()
+        {
+            self.measure_points = [None; 3];
+        }
+    }
+
     /// UIX-36: a "Pick" button for `target`; a click arms it (or disarms it when armed).
     fn pick_button(&mut self, ui: &mut egui::Ui, target: crate::picking::PickTarget) {
         if crate::picking::pick_button(ui, target, self.pick_armed) {
@@ -2487,11 +2844,17 @@ impl GeometryWorkspace {
         }
     }
 
-    /// UIX-36: the view's pick scene, rebuilt when the mesh or the patches change.
-    fn sync_pick_scene(&mut self) {
+    /// A model with more triangles than this gets its pick scene built off the UI thread.
+    const BACKGROUND_PICK_SCENE_TRIANGLES: usize = 200_000;
+
+    /// UIX-36: the view's pick scene, rebuilt when the mesh or the patches change. GEO-16: for a
+    /// large model the build (edge connectivity over every triangle) runs on a background thread
+    /// so frames keep their pace; until it lands the view shows the model without picking.
+    fn sync_pick_scene(&mut self, ctx: &egui::Context) {
         let Some(mesh) = &self.imported_mesh else {
             self.view.set_pick_scene(None);
             self.pick_scene_key = None;
+            self.pending_pick_scene = None;
             return;
         };
         let fingerprint = self
@@ -2502,6 +2865,28 @@ impl GeometryWorkspace {
             .sum::<usize>()
             + self.patches.patches.len() * 104_729;
         let key = (self.mesh_revision, fingerprint);
+        if let Some((pending_key, rx)) = &self.pending_pick_scene {
+            match rx.try_recv() {
+                Ok(prepared) if *pending_key == key => {
+                    self.view.set_prepared_surface(prepared.vertices, mesh);
+                    self.view.set_pick_scene(Some(Arc::new(prepared.scene)));
+                    self.view.clear_selection();
+                    self.pick_scene_key = Some(key);
+                    self.pending_pick_scene = None;
+                    return;
+                }
+                // Built for a mesh or patches that have since changed: discard and rebuild.
+                Ok(_) | Err(mpsc::TryRecvError::Disconnected) => self.pending_pick_scene = None,
+                Err(mpsc::TryRecvError::Empty) => {
+                    if *pending_key == key {
+                        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                        return;
+                    }
+                    // Stale build still running: let it finish unused and start the right one.
+                    self.pending_pick_scene = None;
+                }
+            }
+        }
         if self.pick_scene_key == Some(key) {
             return;
         }
@@ -2511,18 +2896,154 @@ impl GeometryWorkspace {
             .iter()
             .map(|p| (p.name.clone(), p.face_indices.clone()))
             .collect();
-        let scene = crate::picking::PickScene::new(mesh.clone(), &named, None);
+        if mesh.triangles.len() > Self::BACKGROUND_PICK_SCENE_TRIANGLES {
+            let (tx, rx) = mpsc::channel();
+            let owned = mesh.clone();
+            std::thread::spawn(move || {
+                let vertices = crate::viewport::build_surface_vertices(&owned);
+                let scene = crate::picking::PickScene::new(owned, &named, None);
+                let _ = tx.send(PreparedView { vertices, scene });
+            });
+            self.view.set_prepared_surface(Vec::new(), mesh);
+            self.view.set_pick_scene(None);
+            self.pending_pick_scene = Some((key, rx));
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            return;
+        }
         self.view.set_mesh(mesh);
+        let scene = crate::picking::PickScene::new(mesh.clone(), &named, None);
         self.view.set_pick_scene(Some(Arc::new(scene)));
         self.view.clear_selection();
         self.pick_scene_key = Some(key);
+    }
+
+    /// GEO-14: the clip plane's position in model coordinates, from its place along the model.
+    pub fn clip_offset(&self) -> Option<f32> {
+        let bbox = self.mesh_bounding_box()?;
+        let (lo, hi) = (bbox.min[self.clip_axis], bbox.max[self.clip_axis]);
+        Some(lo + self.clip_fraction.clamp(0.0, 1.0) * (hi - lo))
+    }
+
+    /// GEO-14: the section outlines of the mesh at the clip plane (one closed outline per cut
+    /// through a closed body). Builds the slab index the first time, and again when the mesh or
+    /// the axis changes.
+    pub fn clip_section(&mut self) -> Vec<geometry::section::SectionLoop> {
+        let (Some(offset), Some(mesh)) = (self.clip_offset(), self.imported_mesh.as_ref()) else {
+            return Vec::new();
+        };
+        let stale = self.section_index.as_ref().is_none_or(|(revision, index)| {
+            *revision != self.mesh_revision || index.axis() != self.clip_axis
+        });
+        if stale {
+            self.section_index = Some((
+                self.mesh_revision,
+                geometry::section::SectionIndex::new(mesh, self.clip_axis),
+            ));
+        }
+        match &self.section_index {
+            Some((_, index)) => index.section(mesh, offset),
+            None => Vec::new(),
+        }
+    }
+
+    /// GEO-14: puts the clip plane and its section outline into the 3D view (or takes them out
+    /// when the plane is off).
+    fn sync_clip_plane(&mut self, ui: &egui::Ui) {
+        if !self.clip_enabled || self.imported_mesh.is_none() {
+            self.view.set_clip_plane(None);
+            self.view.set_outlines(Vec::new());
+            return;
+        }
+        let Some(offset) = self.clip_offset() else {
+            return;
+        };
+        self.view.set_clip_plane(Some(crate::viewport::ClipPlane {
+            axis: self.clip_axis,
+            offset,
+            flip: self.clip_flip,
+        }));
+        let color = crate::theme::color32(crate::theme::tokens_for(ui.visuals()).cut_plane);
+        let outlines = self
+            .clip_section()
+            .into_iter()
+            .map(|l| {
+                let mut points = l.points;
+                if l.closed {
+                    if let Some(first) = points.first().copied() {
+                        points.push(first);
+                    }
+                }
+                (points, color)
+            })
+            .collect();
+        self.view.set_outlines(outlines);
+    }
+
+    /// GEO-14: the Clip plane section — show or hide the plane, choose its axis and position,
+    /// and which side is cut away.
+    pub fn render_clip_panel(&mut self, ui: &mut egui::Ui) {
+        if self.imported_mesh.is_none() {
+            ui.label("No model to cut. Import a geometry file to place a clip plane.");
+            return;
+        }
+        ui.checkbox(&mut self.clip_enabled, "Show clip plane")
+            .on_hover_text(
+                "Cut the model away on one side of a plane and outline where the plane meets it",
+            );
+        if !self.clip_enabled {
+            return;
+        }
+        ui.horizontal(|ui| {
+            let label = ui.label("Plane normal");
+            egui::ComboBox::from_id_source("geo_clip_axis")
+                .selected_text(["X", "Y", "Z"][self.clip_axis.min(2)])
+                .show_ui(ui, |ui| {
+                    for (axis, name) in ["X", "Y", "Z"].into_iter().enumerate() {
+                        crate::widgets::selectable::selectable_value(
+                            ui,
+                            &mut self.clip_axis,
+                            axis,
+                            name,
+                        );
+                    }
+                })
+                .response
+                .on_hover_text("The axis the plane is perpendicular to")
+                .labelled_by(label.id);
+        });
+        ui.horizontal(|ui| {
+            let label = ui.label("Position");
+            ui.add(egui::Slider::new(&mut self.clip_fraction, 0.0..=1.0).show_value(false))
+                .on_hover_text("Slide the plane from the model's low end to its high end")
+                .labelled_by(label.id);
+        });
+        ui.checkbox(&mut self.clip_flip, "Cut the other side")
+            .on_hover_text("Cut away the low side of the plane instead of the high side");
+        let unit = self.length_units().map_or("model units", units_symbol);
+        if let Some(offset) = self.clip_offset() {
+            let axis = ["x", "y", "z"][self.clip_axis.min(2)];
+            ui.label(format!(
+                "Plane at {axis} = {} {unit}",
+                measure_number(f64::from(offset))
+            ));
+        }
+        let outlines = self.clip_section().len();
+        ui.label(match outlines {
+            0 => "The plane does not meet the model.".to_string(),
+            1 => "Section outline: 1 loop".to_string(),
+            n => format!("Section outline: {n} loops"),
+        });
     }
 
     /// UIX-36: the Geometry screen's 3D view, with the pick-mode toolbar. A pick fills the
     /// armed input; with none armed, a face, part or box pick selects those faces for naming
     /// as a patch.
     pub fn render_3d_view(&mut self, ui: &mut egui::Ui) {
-        self.sync_pick_scene();
+        self.sync_pick_scene(ui.ctx());
+        self.sync_clip_plane(ui);
+        if self.pending_pick_scene.is_some() {
+            ui.label("Preparing the model for picking…");
+        }
         ui.label("3D view");
         self.view.pick_toolbar(ui, &crate::picking::PickMode::ALL);
         if let Some(target) = self.pick_armed {
@@ -2550,6 +3071,52 @@ impl GeometryWorkspace {
         self.transform_panel.pick_armed = self.pick_armed;
     }
 
+    /// GEO-09: switches how a click selects faces and arms the 3D view's matching pick.
+    pub fn set_face_select_mode(&mut self, mode: geometry::select::FaceSelectMode) {
+        use crate::picking::PickMode;
+        use geometry::select::FaceSelectMode;
+        self.face_select_mode = mode;
+        self.pick_armed = None;
+        self.view.set_pick_mode(Some(match mode {
+            FaceSelectMode::Box => PickMode::BoxRegion,
+            _ => PickMode::Face,
+        }));
+    }
+
+    /// GEO-09: the face-selection mode control (Click / Box / Feature angle / Connected
+    /// surface) with the labelled feature-angle field.
+    fn face_select_ui(&mut self, ui: &mut egui::Ui) {
+        use geometry::select::FaceSelectMode;
+        let before = self.face_select_mode;
+        let mut mode = before;
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Face selection:");
+            for m in FaceSelectMode::ALL {
+                crate::widgets::selectable::selectable_value(ui, &mut mode, m, m.label())
+                    .on_hover_text(m.hint());
+            }
+            if mode == FaceSelectMode::FeatureAngle {
+                let label = ui.label("Feature angle (degrees)");
+                ui.add(
+                    egui::DragValue::new(&mut self.face_select_angle_deg)
+                        .range(0.0..=180.0)
+                        .speed(0.5),
+                )
+                .labelled_by(label.id);
+            }
+        });
+        if mode == FaceSelectMode::FeatureAngle {
+            if let Some(problem) =
+                geometry::select::selection_angle_problem(self.face_select_angle_deg)
+            {
+                ui.colored_label(ui.visuals().error_fg_color, problem);
+            }
+        }
+        if mode != before {
+            self.set_face_select_mode(mode);
+        }
+    }
+
     /// UIX-36: fills the armed input from `selection` (and disarms it), or, with none armed,
     /// selects the picked faces.
     pub fn apply_pick(&mut self, selection: &crate::picking::Selection) {
@@ -2557,7 +3124,14 @@ impl GeometryWorkspace {
         let target = self.pick_armed.take();
         let faces = || -> Option<Vec<u32>> {
             match &selection.picked {
-                Picked::Face(t) => Some(vec![*t]),
+                Picked::Face(t) => Some(match self.view.pick_scene() {
+                    Some(scene) => self.face_select_mode.faces_for_click(
+                        &scene.mesh,
+                        *t,
+                        self.face_select_angle_deg,
+                    ),
+                    None => vec![*t],
+                }),
                 Picked::Part(p) => self
                     .view
                     .pick_scene()
@@ -2589,6 +3163,15 @@ impl GeometryWorkspace {
                         Some(format!("Refinement box {} set from the box region.", i + 1));
                 }
             }
+            Some(PickTarget::MeasurePoint(i)) => {
+                if let (Some(p), Some(slot)) = (
+                    PickTarget::point_of(selection),
+                    self.measure_points.get_mut(i as usize),
+                ) {
+                    *slot = Some(p);
+                    self.pick_note = None;
+                }
+            }
             Some(t @ (PickTarget::TransformPivot | PickTarget::MirrorPlane)) => {
                 if let Some(p) = PickTarget::point_of(selection) {
                     self.transform_panel.apply_pick(t, p);
@@ -2618,7 +3201,10 @@ impl GeometryWorkspace {
         };
         let size = egui::vec2(ui.available_width().clamp(200.0, 480.0), 220.0);
         let (response, painter) = ui.allocate_painter(size, egui::Sense::click_and_drag());
-        let transform = PreviewTransform::fit(mesh, response.rect.shrink(8.0));
+        let Some(bbox) = self.mesh_bounding_box() else {
+            return;
+        };
+        let transform = PreviewTransform::fit_bbox(bbox, response.rect.shrink(8.0));
         let stroke =
             egui::Stroke::new(1.0_f32, ui.visuals().widgets.noninteractive.fg_stroke.color);
         let selected_color = ui.visuals().selection.bg_fill;
@@ -2941,7 +3527,7 @@ endsolid cube
     /// populate a mesh.
     #[test]
     fn test_import_from_path_rejects_unsupported_extension() {
-        let path = write_temp_stl("not an stl", "obj");
+        let path = write_temp_stl("not an stl", "xyz");
         let mut screen = GeometryWorkspace::default();
 
         screen.import_from_path(&path);
@@ -2951,7 +3537,7 @@ endsolid cube
         let banner = screen.error.expect("error banner should be set");
         assert_eq!(
             banner.display_text(),
-            "Could not import this file: unsupported format. Choose an STL or STEP file."
+            "Could not import this file: unsupported format. Choose an STL, STEP, IGES, OBJ or PLY file."
         );
         assert_eq!(banner.action_label, RETRY_LABEL);
 
@@ -3623,7 +4209,8 @@ endsolid cube
         assert!(
             screen
                 .geometry_tree_lines()
-                .contains(&"Refinement box 1".to_string()),
+                .iter()
+                .any(|i: &String| i == "Refinement box 1"),
             "the refinement region appears in the geometry tree"
         );
         assert_eq!(screen.refinement_box_labels(), vec!["Refinement box 1"]);

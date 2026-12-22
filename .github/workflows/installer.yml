@@ -8,6 +8,7 @@ name: Windows installer
 #   - VER-08: the installed orion.exe runs; uninstall removes every installed file but keeps a
 #     project the user made and %APPDATA%\ORION,
 #   - MIL-14: the software version description with the SHA-256 of each delivered file.
+#   - FAA-09: the tool qualification kit with the test results of this release.
 # The installer, the description and SHA256SUMS.txt are uploaded as the "orion-installer"
 # artifact; a pushed tag v<version> also publishes them as a GitHub release.
 #
@@ -156,13 +157,24 @@ jobs:
           if (-not (Test-Path "$env:APPDATA\ORION")) { throw "uninstall removed %APPDATA%\ORION" }
           "Uninstall removed all program files and kept the $before-file project and %APPDATA%\ORION."
 
+      - name: FAA-09 tool qualification kit (current release test results)
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          # Failing tests are not hidden: the kit lists each test case with its own result.
+          cargo test --workspace --no-fail-fast 2>&1 | Tee-Object -FilePath test-results.txt | Select-Object -Last 5
+          $global:LASTEXITCODE = 0
+          cargo run -p spec-check --release -- qualification-kit --results test-results.txt --out dist\ORION-$v-tool-qualification-kit.md
+          if ($LASTEXITCODE) { throw "qualification-kit failed" }
+          Copy-Item test-results.txt dist\ORION-$v-test-results.txt
+
       - name: MIL-14 release package
         run: |
           $v = '${{ steps.version.outputs.version }}'
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target\installer\orion-$v-setup.exe dist\
           # orion.exe and orion-step.exe are delivered inside the installer; their hashes are listed too.
-          & target\release\orion.exe version-description dist\orion-$v-setup.exe target\release\orion.exe target\release\orion-step.exe --out dist\ORION-$v-version-description.md
+          & target\release\orion.exe version-description dist\orion-$v-setup.exe target\release\orion.exe target\release\orion-step.exe dist\ORION-$v-tool-qualification-kit.md dist\ORION-$v-test-results.txt --out dist\ORION-$v-version-description.md
           if ($LASTEXITCODE) { throw "version-description failed" }
           Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"

@@ -80,11 +80,59 @@ pub enum DomainFaceKind {
     Outlet,
     /// Parallel to the flow (±Y, ±Z).
     Side,
+    /// GEO-12: the half-space domain's symmetry plane (its type is fixed by the mesh).
+    Symmetry,
 }
 
-/// Whether `name` is one of the domain box's own patches.
+/// GEO-12: the cylinder domain's single curved far-field wall.
+pub const DOMAIN_FARFIELD_PATCH: &str = "domainFarfield";
+
+/// GEO-12: the half-space domain's symmetry-plane face (the box's lower Y face).
+pub const DOMAIN_SYMMETRY_PATCH: &str = "domainSymmetryPlane";
+
+/// Whether `name` is one of the domain's own patches (any shape).
 pub fn is_domain_patch(name: &str) -> bool {
     DOMAIN_FACES.iter().any(|f| f.name == name)
+        || name == DOMAIN_FARFIELD_PATCH
+        || name == DOMAIN_SYMMETRY_PATCH
+}
+
+/// GEO-12: where a domain patch sits relative to the flow, by name, for any domain shape.
+pub fn domain_patch_kind(name: &str) -> Option<DomainFaceKind> {
+    if let Some(f) = DOMAIN_FACES.iter().find(|f| f.name == name) {
+        return Some(f.kind);
+    }
+    match name {
+        DOMAIN_FARFIELD_PATCH => Some(DomainFaceKind::Side),
+        DOMAIN_SYMMETRY_PATCH => Some(DomainFaceKind::Symmetry),
+        _ => None,
+    }
+}
+
+/// GEO-12: the patches `blockMeshDict` writes for a domain of `shape`, each with its OpenFOAM
+/// patch type, in the order written. A box has six (inlet, outlet, four far-field faces); a
+/// cylinder three (inlet, outlet, far-field wall); a half-space the box's six with the lower
+/// Y face a `symmetryPlane`.
+pub fn domain_patches(shape: geometry::domain::DomainShape) -> Vec<(&'static str, &'static str)> {
+    use geometry::domain::DomainShape;
+    match shape {
+        DomainShape::Box => DOMAIN_FACES.iter().map(|f| (f.name, "patch")).collect(),
+        DomainShape::Cylinder => vec![
+            (DOMAIN_FACES[0].name, "patch"),
+            (DOMAIN_FACES[1].name, "patch"),
+            (DOMAIN_FARFIELD_PATCH, "patch"),
+        ],
+        DomainShape::HalfSpace => DOMAIN_FACES
+            .iter()
+            .map(|f| {
+                if f.name == "domainYMin" {
+                    (DOMAIN_SYMMETRY_PATCH, "symmetryPlane")
+                } else {
+                    (f.name, "patch")
+                }
+            })
+            .collect(),
+    }
 }
 
 /// Issue #38: the project's length unit; every length this writer emits is converted to metres
@@ -196,7 +244,7 @@ pub struct MeshSettings {
     /// TOR-02-MJCfHfs: user-added refinement zones.
     #[serde(default)]
     pub zones: Vec<RefinementZone>,
-    /// TOR-02-5mrbAla: the level of each Geometry Workspace (S-01) refinement box, in the same
+    /// TOR-02-5mrbAla: the level of each Geometry Workspace refinement box, in the same
     /// order; `None` = still the shown default (`DEFAULT_BOX_ZONE_LEVEL`).
     #[serde(default)]
     pub geometry_box_levels: Vec<Option<u32>>,
@@ -532,7 +580,7 @@ impl MeshSettings {
         if self.base_cell_size.is_none() {
             return Err(
                 "the mesh has no base cell size. Enter a base cell size on the Mesh \
-                        Workspace (S-02)."
+                        Workspace."
                     .to_string(),
             );
         }
@@ -651,14 +699,35 @@ pub fn near_surface_refinement(settings: &MeshSettings) -> Vec<(f64, u32)> {
 /// geometry's bounding box expanded upstream/downstream along X (the chord axis), with a flat
 /// upstream-sized margin on Y and Z.
 pub fn domain_bounds(mesh: &TriangleMesh, domain: &DomainBox) -> ([f64; 3], [f64; 3]) {
+    use geometry::domain::DomainShape;
     let bbox = mesh.bounding_box();
     let (upstream, downstream) = domain.dimensions(bbox.extent(0) as f64);
     let lo = bbox.min.map(f64::from);
     let hi = bbox.max.map(f64::from);
-    (
-        [lo[0] - upstream, lo[1] - upstream, lo[2] - upstream],
-        [hi[0] + downstream, hi[1] + upstream, hi[2] + upstream],
-    )
+    let mut min = [lo[0] - upstream, lo[1] - upstream, lo[2] - upstream];
+    let mut max = [hi[0] + downstream, hi[1] + upstream, hi[2] + upstream];
+    match domain.shape {
+        DomainShape::Box => {}
+        DomainShape::HalfSpace => min[1] = lo[1],
+        DomainShape::Cylinder => {
+            let (c, r) = cylinder_geometry(mesh, domain);
+            min[1] = c[0] - r;
+            max[1] = c[0] + r;
+            min[2] = c[1] - r;
+            max[2] = c[1] + r;
+        }
+    }
+    (min, max)
+}
+
+/// GEO-12: the cylinder domain's axis position (Y, Z) and radius, project unit.
+pub fn cylinder_geometry(mesh: &TriangleMesh, domain: &DomainBox) -> ([f64; 2], f64) {
+    let bbox = mesh.bounding_box();
+    let centre = [
+        (f64::from(bbox.min[1]) + f64::from(bbox.max[1])) / 2.0,
+        (f64::from(bbox.min[2]) + f64::from(bbox.max[2])) / 2.0,
+    ];
+    (centre, f64::from(domain.cylinder_radius(&bbox)))
 }
 
 /// TOR-02-EOJS2ka: the cell-limit refusal for the refinement shells of `settings` on `mesh` in
@@ -711,7 +780,7 @@ pub fn background_cells(
         if !(length.is_finite() && length > 0.0) {
             return Err(format!(
                 "the domain has no length along {} — set the upstream and downstream distances \
-                 above 0 on the Geometry Workspace (S-01)",
+                 above 0 on the Geometry Workspace",
                 ["X", "Y", "Z"][a]
             ));
         }
@@ -751,7 +820,7 @@ pub fn named_patches_with_faces(mesh: &TriangleMesh, patches: &PatchSet) -> Vec<
         .collect()
 }
 
-/// TOR-02-nR3Jm1M: the first patch named on the Geometry Workspace (S-01) whose faces are not
+/// TOR-02-nR3Jm1M: the first patch named on the Geometry Workspace whose faces are not
 /// strictly inside the domain box — such a patch would lie on or outside the domain boundary,
 /// so the mesh would not contain it.
 pub fn patch_outside_domain(
@@ -770,7 +839,12 @@ pub fn patch_outside_domain(
             }
             for &vi in &mesh.triangles[face] {
                 let v = mesh.vertices[vi as usize].map(f64::from);
-                if (0..3).any(|a| v[a] <= dmin[a] || v[a] >= dmax[a]) {
+                // A half-space's symmetry plane touches the body's lowest point on purpose.
+                let on_ground_ok = domain.shape == geometry::domain::DomainShape::HalfSpace;
+                if (0..3).any(|a| {
+                    (v[a] <= dmin[a] && !(a == 1 && on_ground_ok && v[a] == dmin[a]))
+                        || v[a] >= dmax[a]
+                }) {
                     inside = false;
                 }
             }
@@ -787,7 +861,7 @@ pub fn patch_outside_domain_problem(patch: &str) -> String {
     format!(
         "Cannot mesh: patch '{patch}' lies on or outside the domain boundary, so the mesh would \
          not contain it. Set the upstream and downstream distances above 0 on the Geometry \
-         Workspace (S-01) so the domain encloses '{patch}'."
+         Workspace so the domain encloses '{patch}'."
     )
 }
 
@@ -947,7 +1021,7 @@ pub fn write_case(
     if !(feature_angle > 0.0 && feature_angle < 180.0) {
         return Err(invalid(format!(
             "the feature edge angle ({feature_angle}°) must be between 0 and 180 degrees. Set \
-             it on the Mesh Workspace (S-02)."
+             it on the Mesh Workspace."
         )));
     }
 
@@ -958,7 +1032,7 @@ pub fn write_case(
         let levels = settings.levels_for(region).ok_or_else(|| {
             invalid(format!(
                 "the mesh settings have no refinement levels for surface '{region}'. Set its Min \
-                 and Max level on the Mesh Workspace (S-02)."
+                 and Max level on the Mesh Workspace."
             ))
         })?;
         region_levels.push(levels.clone());
@@ -1000,7 +1074,7 @@ pub fn write_case(
     std::fs::write(case_dir.join("system/fvSolution"), fv_solution_text())?;
     std::fs::write(
         case_dir.join("system/blockMeshDict"),
-        block_mesh_dict_text(dmin, dmax, counts, unit),
+        block_mesh_dict_text_for(mesh, domain, dmin, dmax, counts, unit),
     )?;
     let box_levels: Vec<u32> = (0..refinement_boxes.len())
         .map(|i| settings.geometry_box_level(i))
@@ -1173,6 +1247,16 @@ fn block_mesh_dict_text(
     counts: [u32; 3],
     unit: LengthUnit,
 ) -> String {
+    block_mesh_dict_text_shaped(min, max, counts, unit, geometry::domain::DomainShape::Box)
+}
+
+fn block_mesh_dict_text_shaped(
+    min: [f64; 3],
+    max: [f64; 3],
+    counts: [u32; 3],
+    unit: LengthUnit,
+    shape: geometry::domain::DomainShape,
+) -> String {
     let m = |v: f64| unit.to_written_metres(v);
     let (x_min, y_min, z_min) = (m(min[0]), m(min[1]), m(min[2]));
     let (x_max, y_max, z_max) = (m(max[0]), m(max[1]), m(max[2]));
@@ -1186,24 +1270,159 @@ fn block_mesh_dict_text(
          boundary\n(\n{boundary});\n",
         header = foam_file_header("blockMeshDict"),
         marker = SI_LENGTHS_MARKER,
-        boundary = domain_boundary_text(),
+        boundary = domain_boundary_text_for(shape),
     )
 }
 
 /// The `boundary` entries of `blockMeshDict`: one `type patch` per domain face
-/// (`DOMAIN_FACES`). The Case Setup Wizard sets each one's boundary condition.
-fn domain_boundary_text() -> String {
+/// (`DOMAIN_FACES`). The Case Setup Wizard sets each one's boundary condition. A half-space
+/// writes its lower Y face as the `symmetryPlane` patch `DOMAIN_SYMMETRY_PATCH`.
+fn domain_boundary_text_for(shape: geometry::domain::DomainShape) -> String {
+    let patches = domain_patches(shape);
     DOMAIN_FACES
         .iter()
-        .map(|f| {
+        .zip(patches)
+        .map(|(f, (name, patch_type))| {
             let [a, b, c, d] = f.quad;
             format!(
-                "    {}\n    {{\n        type patch;\n        faces\n        (\n            \
+                "    {name}\n    {{\n        type {patch_type};\n        faces\n        (\n            \
                  ({a} {b} {c} {d})\n        );\n    }}\n",
-                f.name
             )
         })
         .collect()
+}
+
+/// GEO-12: the `blockMeshDict` of the background domain of `domain.shape` — the box (or
+/// half-space) of `block_mesh_dict_text`, or the five-block cylinder of
+/// `cylinder_block_mesh_dict_text`.
+fn block_mesh_dict_text_for(
+    mesh: &TriangleMesh,
+    domain: &DomainBox,
+    min: [f64; 3],
+    max: [f64; 3],
+    counts: [u32; 3],
+    unit: LengthUnit,
+) -> String {
+    use geometry::domain::DomainShape;
+    match domain.shape {
+        DomainShape::Box => block_mesh_dict_text(min, max, counts, unit),
+        DomainShape::HalfSpace => {
+            block_mesh_dict_text_shaped(min, max, counts, unit, DomainShape::HalfSpace)
+        }
+        DomainShape::Cylinder => {
+            let (centre, radius) = cylinder_geometry(mesh, domain);
+            cylinder_block_mesh_dict_text(min[0], max[0], centre, radius, counts, unit)
+        }
+    }
+}
+
+/// GEO-12: a cylinder along +X from `x0` to `x1`, axis through `centre` (Y, Z), as a five-block
+/// O-grid: a square core of half-width `radius / 2` and four outer blocks whose far sides are
+/// `arc` edges on the circle. Patches: `domainInlet` (x0 end), `domainOutlet` (x1 end),
+/// `domainFarfield` (the curved wall). The cell counts across the section follow the larger of
+/// the background Y and Z counts; along the axis the X count.
+pub fn cylinder_block_mesh_dict_text(
+    x0: f64,
+    x1: f64,
+    centre: [f64; 2],
+    radius: f64,
+    counts: [u32; 3],
+    unit: LengthUnit,
+) -> String {
+    let m = |v: f64| unit.to_written_metres(v);
+    let n = counts[1].max(counts[2]);
+    let core = n.div_ceil(2).max(1);
+    let nx = counts[0];
+    let a = radius / 2.0;
+    let c = radius / std::f64::consts::SQRT_2;
+    let [cy, cz] = centre;
+    // Section points, counter-clockwise in (Y, Z) starting at the lower-left (225°).
+    let inner = [(-a, -a), (a, -a), (a, a), (-a, a)];
+    let outer = [(-c, -c), (c, -c), (c, c), (-c, c)];
+    let mut vertices = String::new();
+    for x in [x0, x1] {
+        for ring in [&inner, &outer] {
+            for (y, z) in ring {
+                vertices.push_str(&format!("    ({} {} {})\n", m(x), m(cy + y), m(cz + z)));
+            }
+        }
+    }
+    // Vertex ids: x0 inner 0-3, x0 outer 4-7, x1 inner 8-11, x1 outer 12-15.
+    let mut blocks =
+        format!("    hex (0 1 2 3 8 9 10 11) ({core} {core} {nx}) simpleGrading (1 1 1)\n");
+    for k in 0..4usize {
+        let k1 = (k + 1) % 4;
+        blocks.push_str(&format!(
+            "    hex ({} {} {} {} {} {} {} {}) ({core} {core} {nx}) simpleGrading (1 1 1)\n",
+            4 + k,
+            4 + k1,
+            k1,
+            k,
+            12 + k,
+            12 + k1,
+            8 + k1,
+            8 + k
+        ));
+    }
+    // Arc mid-points on the circle: bottom (−Z), +Y, top (+Z), −Y.
+    let mids = [(0.0, -radius), (radius, 0.0), (0.0, radius), (-radius, 0.0)];
+    let mut edges = String::new();
+    for (k, (my, mz)) in mids.iter().enumerate() {
+        let k1 = (k + 1) % 4;
+        for (layer, x) in [(4, x0), (12, x1)] {
+            edges.push_str(&format!(
+                "    arc {} {} ({} {} {})\n",
+                layer + k,
+                layer + k1,
+                m(x),
+                m(cy + my),
+                m(cz + mz)
+            ));
+        }
+    }
+    let inlet: String = std::iter::once("(0 3 2 1)".to_string())
+        .chain((0..4).map(|k| format!("({} {} {} {})", 4 + k, k, (k + 1) % 4, 4 + (k + 1) % 4)))
+        .map(|f| format!("            {f}\n"))
+        .collect();
+    let outlet: String = std::iter::once("(8 9 10 11)".to_string())
+        .chain((0..4).map(|k| {
+            format!(
+                "({} {} {} {})",
+                12 + k,
+                12 + (k + 1) % 4,
+                8 + (k + 1) % 4,
+                8 + k
+            )
+        }))
+        .map(|f| format!("            {f}\n"))
+        .collect();
+    let farfield: String = (0..4)
+        .map(|k| {
+            let k1 = (k + 1) % 4;
+            format!(
+                "            ({} {} {} {})\n",
+                4 + k,
+                4 + k1,
+                12 + k1,
+                12 + k
+            )
+        })
+        .collect();
+    let patch = |name: &str, faces: &str| {
+        format!(
+            "    {name}\n    {{\n        type patch;\n        faces\n        (\n{faces}        );\n    }}\n"
+        )
+    };
+    format!(
+        "{header}{marker}\nscale   1;\n\nvertices\n(\n{vertices});\n\n\
+         blocks\n(\n{blocks});\n\nedges\n(\n{edges});\n\n\
+         boundary\n(\n{inlet_p}{outlet_p}{far_p});\n",
+        header = foam_file_header("blockMeshDict"),
+        marker = SI_LENGTHS_MARKER,
+        inlet_p = patch(DOMAIN_FACES[0].name, &inlet),
+        outlet_p = patch(DOMAIN_FACES[1].name, &outlet),
+        far_p = patch(DOMAIN_FARFIELD_PATCH, &farfield),
+    )
 }
 
 /// The `snappyHexMeshDict` text. `wall_patches` are the named patches that own faces (each a
@@ -1654,6 +1873,7 @@ mod tests {
             &DomainBox {
                 upstream_chords: 5.0,
                 downstream_chords: 10.0,
+                ..Default::default()
             },
             &[RefinementBox {
                 center: case.refinement.0,
@@ -1900,6 +2120,7 @@ mod tests {
         let domain = DomainBox {
             upstream_chords: 10.0,
             downstream_chords: 20.0,
+            ..Default::default()
         };
         let boxes = vec![RefinementBox {
             center: [0.5, 0.5, 0.0],
@@ -1945,6 +2166,7 @@ mod tests {
         let domain = DomainBox {
             upstream_chords: 10.0,
             downstream_chords: 20.0,
+            ..Default::default()
         };
         let refinement_boxes = vec![RefinementBox {
             center: [0.5, 0.5, 0.0],
@@ -1983,6 +2205,181 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Writes a case for `box_geometry([2, 1, 1])` (chord 2) in `domain` and returns its
+    /// `blockMeshDict`.
+    fn geo_12_block_mesh_dict(domain: &DomainBox, label: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("orion-geo12-{label}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (mesh, patches) = box_geometry([2.0, 1.0, 1.0]);
+        write_case(
+            &dir,
+            &mesh,
+            LengthUnit::Metre,
+            domain,
+            &[],
+            &patches,
+            [-1.0, 0.5, 0.5],
+            &settings_for(&mesh, &patches),
+        )
+        .expect("write_case");
+        let text = std::fs::read_to_string(dir.join("system/blockMeshDict")).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        text
+    }
+
+    /// The vertex coordinates of a written `blockMeshDict`.
+    fn dict_vertices(text: &str) -> Vec<[f64; 3]> {
+        let body = text
+            .split("vertices")
+            .nth(1)
+            .unwrap()
+            .split(");")
+            .next()
+            .unwrap();
+        body.lines()
+            .filter_map(|l| {
+                let inner = l.trim().strip_prefix('(')?.strip_suffix(')')?;
+                let v: Vec<f64> = inner
+                    .split_whitespace()
+                    .map(|n| n.parse().unwrap())
+                    .collect();
+                (v.len() == 3).then(|| [v[0], v[1], v[2]])
+            })
+            .collect()
+    }
+
+    /// The names in a written `blockMeshDict`'s `boundary` list, with their types.
+    fn dict_patches(text: &str) -> Vec<(String, String)> {
+        let body = text.split("boundary\n(").nth(1).unwrap();
+        let lines: Vec<&str> = body.lines().collect();
+        let mut out = Vec::new();
+        for (i, l) in lines.iter().enumerate() {
+            if lines.get(i + 1) == Some(&"    {") {
+                let ty = lines[i + 2]
+                    .trim()
+                    .trim_start_matches("type ")
+                    .trim_end_matches(';');
+                out.push((l.trim().to_string(), ty.to_string()));
+            }
+        }
+        out
+    }
+
+    /// GEO-12 acceptance: a domain 10 chords upstream and 20 downstream is a box with exactly
+    /// those dimensions and six named faces — an inlet, an outlet and four far-field faces.
+    #[test]
+    fn test_geo_12_box_domain_has_exact_chord_dimensions_and_six_named_faces() {
+        let domain = DomainBox {
+            upstream_chords: 10.0,
+            downstream_chords: 20.0,
+            ..Default::default()
+        };
+        let text = geo_12_block_mesh_dict(&domain, "box");
+        let v = dict_vertices(&text);
+        assert_eq!(v.len(), 8);
+        let (lo, hi) = (v[0], v[6]);
+        // Chord 2: 20 upstream, 40 downstream; the body spans x 0..2, y and z 0..1, with an
+        // upstream-sized margin on Y and Z.
+        assert_eq!([lo[0], hi[0]], [-20.0, 42.0]);
+        assert_eq!([lo[1], hi[1]], [-20.0, 21.0]);
+        assert_eq!([lo[2], hi[2]], [-20.0, 21.0]);
+        let names: Vec<(String, String)> = dict_patches(&text);
+        let expected = [
+            "domainInlet",
+            "domainOutlet",
+            "domainYMin",
+            "domainYMax",
+            "domainZMin",
+            "domainZMax",
+        ];
+        assert_eq!(
+            names.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+            expected
+        );
+        assert!(names.iter().all(|(_, t)| t == "patch"));
+        assert_eq!(
+            domain_patch_kind("domainInlet"),
+            Some(DomainFaceKind::Inlet)
+        );
+        assert_eq!(
+            domain_patch_kind("domainOutlet"),
+            Some(DomainFaceKind::Outlet)
+        );
+        assert_eq!(domain_patch_kind("domainZMax"), Some(DomainFaceKind::Side));
+    }
+
+    /// GEO-12: a cylinder domain is five blocks along the flow with arc edges on its wall, a
+    /// named inlet, outlet and far-field patch, the exact length and the stated radius.
+    #[test]
+    fn test_geo_12_cylinder_domain_has_inlet_outlet_farfield_length_and_radius() {
+        let domain = DomainBox {
+            upstream_chords: 10.0,
+            downstream_chords: 20.0,
+            shape: geometry::domain::DomainShape::Cylinder,
+        };
+        let text = geo_12_block_mesh_dict(&domain, "cyl");
+        let names = dict_patches(&text);
+        assert_eq!(
+            names.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+            ["domainInlet", "domainOutlet", "domainFarfield"]
+        );
+        assert_eq!(text.matches("hex (").count(), 5);
+        assert_eq!(text.matches("    arc ").count(), 8);
+        let v = dict_vertices(&text);
+        assert_eq!(v.len(), 16);
+        // Length: -20 .. 42 along X.
+        let xs: Vec<f64> = v.iter().map(|p| p[0]).collect();
+        assert_eq!(xs.iter().cloned().fold(f64::INFINITY, f64::min), -20.0);
+        assert_eq!(xs.iter().cloned().fold(f64::NEG_INFINITY, f64::max), 42.0);
+        // Radius: half-diagonal of the body's 1 x 1 section plus 20 upstream margin; the outer
+        // ring's eight vertices all lie on that circle about the body's axis (0.5, 0.5).
+        let radius = 0.5_f64.hypot(0.5) + 20.0;
+        for p in v.iter().filter(|p| {
+            let d = (p[1] - 0.5).hypot(p[2] - 0.5);
+            d > radius * 0.9
+        }) {
+            assert!(
+                ((p[1] - 0.5).hypot(p[2] - 0.5) - radius).abs() < 1e-3,
+                "{p:?}"
+            );
+        }
+        assert_eq!(
+            v.iter()
+                .filter(|p| (p[1] - 0.5).hypot(p[2] - 0.5) > radius * 0.9)
+                .count(),
+            8
+        );
+        // blockMesh's own cell count: five blocks of core x core x nx cells.
+        assert!(block_mesh_cell_count(&text).unwrap() > 0);
+    }
+
+    /// GEO-12: a half-space domain is the box with its lower Y face on the body's lowest point,
+    /// written as the `symmetryPlane` patch.
+    #[test]
+    fn test_geo_12_half_space_domain_has_a_symmetry_plane_face_at_the_body() {
+        let domain = DomainBox {
+            upstream_chords: 10.0,
+            downstream_chords: 20.0,
+            shape: geometry::domain::DomainShape::HalfSpace,
+        };
+        let text = geo_12_block_mesh_dict(&domain, "half");
+        let v = dict_vertices(&text);
+        assert_eq!([v[0][1], v[6][1]], [0.0, 21.0]);
+        assert_eq!([v[0][0], v[6][0]], [-20.0, 42.0]);
+        let patches = dict_patches(&text);
+        assert_eq!(patches.len(), 6);
+        assert!(patches.contains(&(
+            "domainSymmetryPlane".to_string(),
+            "symmetryPlane".to_string()
+        )));
+        assert!(!patches.iter().any(|(n, _)| n == "domainYMin"));
+        assert!(is_domain_patch("domainSymmetryPlane") && is_domain_patch("domainFarfield"));
+        assert_eq!(
+            domain_patch_kind("domainSymmetryPlane"),
+            Some(DomainFaceKind::Symmetry)
+        );
+    }
+
     /// MSH-30: the blade preset's levels show in the generated snappyHexMeshDict, one `level`
     /// per blade surface.
     #[test]
@@ -2008,6 +2405,7 @@ mod tests {
             &DomainBox {
                 upstream_chords: 10.0,
                 downstream_chords: 20.0,
+                ..Default::default()
             },
             &[],
             &patches,
@@ -2042,6 +2440,7 @@ mod tests {
         let domain = DomainBox {
             upstream_chords: 10.0,
             downstream_chords: 20.0,
+            ..Default::default()
         };
         let patches = PatchSet::default();
         let mut settings = settings_for(&mesh, &patches);
@@ -2139,6 +2538,7 @@ mod tests {
         let domain = DomainBox {
             upstream_chords: 10.0,
             downstream_chords: 20.0,
+            ..Default::default()
         };
         let patches = PatchSet::default();
         let mut settings = settings_for(&mesh, &patches);
@@ -2199,6 +2599,7 @@ mod tests {
         let domain = DomainBox {
             upstream_chords: 10.0,
             downstream_chords: 20.0,
+            ..Default::default()
         };
         let patches = PatchSet::default();
         let mut settings = settings_for(&mesh, &patches);
@@ -2259,6 +2660,7 @@ mod tests {
         let domain = DomainBox {
             upstream_chords: 1.0,
             downstream_chords: 1.0,
+            ..Default::default()
         };
         let mut patches = PatchSet::default();
         patches.name_patch(&[0], DOMAIN_FACES[0].name);
@@ -2292,6 +2694,7 @@ mod tests {
         let domain = DomainBox {
             upstream_chords: 1.0,
             downstream_chords: 1.0,
+            ..Default::default()
         };
         let mut patches = PatchSet::default();
         patches.name_patch(&[0], "inlet } }; patch { type wall");
@@ -2521,6 +2924,7 @@ mod tests {
         let domain = DomainBox {
             upstream_chords: 5.0,
             downstream_chords: 10.0,
+            ..Default::default()
         };
         let write = |settings: &MeshSettings| {
             write_case(
@@ -2572,6 +2976,7 @@ mod tests {
                 &DomainBox {
                     upstream_chords: 5.0,
                     downstream_chords: 10.0,
+                    ..Default::default()
                 },
                 &[],
                 &patches,
@@ -2643,6 +3048,7 @@ mod tests {
             &DomainBox {
                 upstream_chords: 5.0,
                 downstream_chords: 10.0,
+                ..Default::default()
             },
             &[],
             &patches,
@@ -2728,6 +3134,7 @@ mod tests {
         let domain = DomainBox {
             upstream_chords: 1.0,
             downstream_chords: 1.0,
+            ..Default::default()
         };
         for (layers, point) in [
             (
@@ -2781,6 +3188,7 @@ mod tests {
         let good_domain = DomainBox {
             upstream_chords: 1.0,
             downstream_chords: 1.0,
+            ..Default::default()
         };
         let good_box = RefinementBox {
             center: [0.0, 0.0, 0.0],
@@ -2801,7 +3209,7 @@ mod tests {
             cases.push((
                 DomainBox {
                     upstream_chords: 1.0,
-                    downstream_chords: bad,
+                    downstream_chords: bad, ..Default::default()
                 },
                 good_box,
                 "Downstream (chords) must be a number of 0 or more. Enter 0 or a positive number of \
@@ -2974,6 +3382,7 @@ mod tests {
             &DomainBox {
                 upstream_chords: 10.0,
                 downstream_chords: 20.0,
+                ..Default::default()
             },
             &[],
             &PatchSet::default(),
@@ -3015,6 +3424,7 @@ mod tests {
             DomainBox {
                 upstream_chords: 10.0,
                 downstream_chords: 20.0,
+                ..Default::default()
             },
         )
     }
@@ -3370,6 +3780,7 @@ mod tests {
         let flush = DomainBox {
             upstream_chords: 0.0,
             downstream_chords: 20.0,
+            ..Default::default()
         };
         assert_eq!(
             patch_outside_domain(&mesh, &patches, &flush).as_deref(),
@@ -3379,7 +3790,7 @@ mod tests {
             patch_outside_domain_problem("wing"),
             "Cannot mesh: patch 'wing' lies on or outside the domain boundary, so the mesh would \
              not contain it. Set the upstream and downstream distances above 0 on the Geometry \
-             Workspace (S-01) so the domain encloses 'wing'."
+             Workspace so the domain encloses 'wing'."
         );
     }
 }

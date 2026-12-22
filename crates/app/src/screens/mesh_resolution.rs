@@ -1,4 +1,4 @@
-//! The Mesh Workspace (S-02) "Mesh resolution" panel (Epic wrFr73e, issue #55). It holds the
+//! The Mesh Workspace "Mesh resolution" panel (Epic wrFr73e, issue #55). It holds the
 //! global base cell size (TOR-02-92ZLqEt), each surface's Min/Max refinement level
 //! (TOR-02-lPT1Yub), and the refinement zones (TOR-02-MJCfHfs, TOR-02-5mrbAla).
 //!
@@ -146,7 +146,20 @@ pub struct ZoneDraft {
     pub coordinates: Vec<String>,
     pub radius: String,
     pub source: Option<PathBuf>,
+    /// UIX-09: the bounds of the closed surface in `source`, read when it was chosen (the
+    /// viewport draws the zone as these bounds); `None` while no readable file is chosen.
+    pub source_bounds: Option<([f64; 3], [f64; 3])>,
     pub level: String,
+}
+
+/// The bounds of the STL surface in `path`, as doubles; `None` when it cannot be read.
+fn surface_bounds(path: &std::path::Path) -> Option<([f64; 3], [f64; 3])> {
+    let mesh = geometry::stl::parse(path).ok()?;
+    if mesh.triangles.is_empty() {
+        return None;
+    }
+    let bb = mesh.bounding_box();
+    Some((bb.min.map(f64::from), bb.max.map(f64::from)))
 }
 
 impl ZoneDraft {
@@ -156,6 +169,7 @@ impl ZoneDraft {
             coordinates: vec![String::new(); kind.coordinate_labels().len()],
             radius: String::new(),
             source: None,
+            source_bounds: None,
             level: String::new(),
         }
     }
@@ -192,11 +206,13 @@ impl ZoneDraft {
                 Some(source.clone()),
             ),
         };
+        let source_bounds = source.as_deref().and_then(surface_bounds);
         Self {
             kind,
             coordinates,
             radius,
             source,
+            source_bounds,
             level: zone.level.to_string(),
         }
     }
@@ -671,12 +687,19 @@ impl ResolutionPanel {
     /// sphere and cylinder zone whose numbers parse (named as in the list), and each
     /// surface-offset shell while shells are on (named "Shell k"). Each is a set of polylines in
     /// the geometry's coordinates (the project unit, as typed). Zones still being typed draw
-    /// nothing; a closed-surface zone is shown by its surface, not an outline.
+    /// nothing; a closed-surface zone is drawn as its surface's bounds.
     pub fn outlines(&self) -> Vec<(String, Vec<meshing::zone_outline::Polyline>)> {
         use meshing::zone_outline as zo;
         let num = |t: &str| t.trim().parse::<f64>().ok().filter(|v| v.is_finite());
         let mut out = Vec::new();
         for (i, draft) in self.zones.iter().enumerate() {
+            if draft.kind == ZoneKind::ClosedSurface {
+                // UIX-09: a closed-surface zone is drawn as its surface's bounds.
+                if let Some((min, max)) = draft.source_bounds {
+                    out.push((self.zone_name(i), zo::box_outline(min, max)));
+                }
+                continue;
+            }
             let coords: Option<Vec<f64>> = draft.coordinates.iter().map(|c| num(c)).collect();
             let Some(c) = coords else { continue };
             let p = |o: usize| [c[o], c[o + 1], c[o + 2]];
@@ -735,6 +758,7 @@ impl ResolutionPanel {
 
     pub fn set_zone_source(&mut self, index: usize, path: PathBuf) {
         if let Some(zone) = self.zones.get_mut(index) {
+            zone.source_bounds = surface_bounds(&path);
             zone.source = Some(path);
         }
     }
@@ -1228,7 +1252,7 @@ impl ResolutionPanel {
             crate::option_help::button(ui, "mesh.surface_levels");
         });
         if self.rows.is_empty() {
-            ui.weak("Import a geometry on the Geometry Workspace (S-01) to set surface levels.");
+            ui.weak("Import a geometry on the Geometry Workspace to set surface levels.");
         }
         if !self.rows.is_empty() {
             // The explanation sits under the button, so it wraps at any text size (UIX-16).
@@ -1590,6 +1614,7 @@ pub(crate) mod tests {
         let domain = DomainBox {
             upstream_chords: 10.0,
             downstream_chords: 20.0,
+            ..Default::default()
         };
         (mesh, patches, domain)
     }

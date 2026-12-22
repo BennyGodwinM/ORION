@@ -29,6 +29,15 @@ pub const NON_ORTHOGONALITY_LIMIT_DEG: f64 = 70.0;
 /// `primitiveMesh::skewThreshold_` (primitiveMeshCheck.C): faces above 4 are "highly skew" and
 /// written to the `skewFaces` set.
 pub const SKEWNESS_LIMIT: f64 = 4.0;
+/// MSH-03.2: the `maxBoundarySkewness` ORION writes to `meshQualityControls` (and the OpenFOAM
+/// tutorials' `meshQualityDict` uses): snappyHexMesh itself accepts a boundary face up to this
+/// skewness, where `checkMesh` flags every face above `SKEWNESS_LIMIT`. The OpenFOAM v2406
+/// `motorBike` tutorial's own mesh has 14 such boundary faces (max 8.8) and "fails" plain
+/// `checkMesh`, so the gate (`runner::accept_boundary_skewness`) holds a boundary face to this
+/// limit and an internal face to `SKEWNESS_LIMIT`.
+pub const BOUNDARY_SKEWNESS_LIMIT: f64 = 20.0;
+/// The Limit column text of a skewness row that passed under the two limits.
+pub const SKEWNESS_SPLIT_LIMIT_TEXT: &str = "max 4 internal, 20 boundary";
 /// `primitiveMesh::aspectThreshold_` (primitiveMeshCheck.C): cells above 1000 are written to
 /// the `highAspectRatioCells` set.
 pub const ASPECT_RATIO_LIMIT: f64 = 1000.0;
@@ -115,7 +124,7 @@ pub struct QualityCheck {
     /// and "Override…" is not offered until the mesh passes it (the "Named patches" check).
     #[serde(default)]
     pub overridable_blocked: bool,
-    /// The failure's problem and next action, shown on the Mesh Workspace (S-02) — set by
+    /// The failure's problem and next action, shown on the Mesh Workspace — set by
     /// checks ORION computes itself (TOR-02-EioUsOx).
     #[serde(default)]
     pub problem: Option<String>,

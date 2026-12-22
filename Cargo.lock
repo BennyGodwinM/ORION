@@ -223,6 +223,7 @@ dependencies = [
 name = "app"
 version = "0.1.0"
 dependencies = [
+ "ab_glyph",
  "assert_cmd",
  "bytemuck",
  "case-writer",
@@ -241,6 +242,7 @@ dependencies = [
  "glow",
  "meshing",
  "muda",
+ "naga",
  "notify-rust",
  "numerical-trust",
  "png 0.18.1",
@@ -248,6 +250,7 @@ dependencies = [
  "predicates",
  "project-store",
  "raw-window-handle 0.6.2",
+ "regex",
  "rfd",
  "run-control",
  "serde",
@@ -2932,6 +2935,7 @@ dependencies = [
  "case-writer",
  "geometry",
  "post-processing",
+ "project-store",
  "serde",
  "stub-backend",
  "wsl2-bridge",
@@ -3185,6 +3189,7 @@ dependencies = [
  "serde",
  "serde_json",
  "stub-backend",
+ "toml 0.8.2",
  "tracing",
  "tracing-subscriber",
  "wsl2-bridge",

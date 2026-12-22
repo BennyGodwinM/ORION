@@ -274,6 +274,91 @@ mod tests {
         assert_eq!(titles.len(), all.len());
     }
 
+    /// UIX-05: the master list of modules (spec A.2: Sections 2 to 15, 14 entries) each has a
+    /// help topic, and a term from each topic finds that topic first in under 200 ms.
+    #[test]
+    fn test_uix_05_a_topic_for_each_of_the_14_spec_modules() {
+        let all = topics();
+        // (section code, the topic that covers it, a term that names it)
+        let modules: [(&str, &str, &str); 14] = [
+            ("ARC", "How ORION works with OpenFOAM", "telemetry"),
+            ("BAS", "Everyday behaviour", "long operation"),
+            ("REL", "Saving, autosave and recovery", "autosave"),
+            ("PRJ", "Projects, cases and export", "allrun"),
+            ("GEO", "Importing geometry", "stl"),
+            ("MSH", "Meshing with snappyHexMesh", "snappyHexMesh"),
+            ("PHY", "Setting up a case", "atmosphere"),
+            ("RUN", "Starting, stopping and resuming a run", "resume"),
+            ("MON", "Watching a run", "residual"),
+            ("PST", "Looking at results", "iso-surface"),
+            ("UIX", "Getting started", "workflow"),
+            ("ADV", "Advanced physics templates", "venturi"),
+            ("NUM", "Mesh convergence and GCI", "GCI"),
+            ("INT", "Exchanging data with other tools", "polar"),
+        ];
+        for (code, title, term) in modules {
+            assert!(
+                all.iter().any(|t| t.title == title),
+                "{code}: no topic '{title}'"
+            );
+            let start = std::time::Instant::now();
+            let found = search(all, term);
+            let took = start.elapsed();
+            assert!(
+                took < std::time::Duration::from_millis(200),
+                "{code} {term}: {took:?}"
+            );
+            let first = found.first().map(|&i| all[i].title.as_str());
+            assert_eq!(first, Some(title), "{code}: searching '{term}'");
+        }
+    }
+
+    /// NUM-14: every turbulence model and every solver family the Case Setup offers has a help
+    /// topic "Limits: <name>" whose text says where it is weak. A new model or family fails this
+    /// test until its topic is written.
+    #[test]
+    fn test_num_14_every_solver_and_model_has_a_limits_topic() {
+        use case_writer::wizard_state::{SolverFamily, TurbulenceModel};
+        let all = parse(TOPICS).expect("a valid topics file");
+        let names: Vec<String> = TurbulenceModel::ALL
+            .iter()
+            .map(|m| m.name().to_string())
+            // PHY-03: the sub-grid-scale models of the LES family are turbulence models too.
+            .chain(
+                case_writer::les::SgsModel::ALL
+                    .iter()
+                    .map(|m| m.name().to_string()),
+            )
+            .chain(SolverFamily::ALL.iter().map(|f| f.label().to_string()))
+            .collect();
+        for name in &names {
+            let topic = all
+                .iter()
+                .find(|t| t.title == format!("Limits: {name}"))
+                .unwrap_or_else(|| {
+                    panic!("no help topic 'Limits: {name}'. Add one to help_topics.txt")
+                });
+            assert_eq!(topic.module, "Case Setup", "{name}");
+            assert!(
+                topic
+                    .paragraphs
+                    .iter()
+                    .any(|p| p.starts_with("Where it is weak:") && p.len() > 120),
+                "'Limits: {name}' needs a 'Where it is weak:' paragraph"
+            );
+        }
+        // And no topic for something that is not offered.
+        let limits = all
+            .iter()
+            .filter(|t| t.title.starts_with("Limits: "))
+            .count();
+        assert_eq!(
+            limits,
+            names.len(),
+            "a Limits topic names no model or solver"
+        );
+    }
+
     /// UIX-05: ten sample terms each find the right topic first, in under 200 ms each.
     #[test]
     fn test_uix_05_ten_sample_terms_find_their_topic_in_under_200_ms() {

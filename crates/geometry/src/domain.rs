@@ -3,10 +3,56 @@
 
 use crate::mesh::{BoundingBox, TriangleMesh};
 
+/// GEO-12: the shape of the flow domain around the model.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum DomainShape {
+    /// A box: the model's bounding box grown upstream, downstream and to every side.
+    #[default]
+    Box,
+    /// A cylinder with its axis along the flow (+X), around the model.
+    Cylinder,
+    /// A box whose lower Y face is a symmetry plane (a ground) touching the model's lowest
+    /// point; the model sits on it and the other five faces are open boundaries.
+    HalfSpace,
+}
+
+impl DomainShape {
+    pub const ALL: [DomainShape; 3] = [
+        DomainShape::Box,
+        DomainShape::Cylinder,
+        DomainShape::HalfSpace,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            DomainShape::Box => "Box",
+            DomainShape::Cylinder => "Cylinder",
+            DomainShape::HalfSpace => "Half-space",
+        }
+    }
+
+    pub fn hint(self) -> &'static str {
+        match self {
+            DomainShape::Box => "A box with a named inlet, outlet and four far-field faces.",
+            DomainShape::Cylinder => {
+                "A cylinder along the flow with a named inlet, outlet and far-field wall. Its \
+                 radius reaches the Upstream margin beyond the body's bounding box."
+            }
+            DomainShape::HalfSpace => {
+                "A box whose lower Y face is a symmetry plane (ground) through the body's lowest \
+                 point."
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DomainBox {
     pub upstream_chords: f64,
     pub downstream_chords: f64,
+    /// GEO-12: the domain's shape. A project saved before shapes existed reads as a box.
+    #[serde(default)]
+    pub shape: DomainShape,
 }
 
 impl DomainBox {
@@ -188,6 +234,7 @@ mod refinement_box_tests {
         let domain = DomainBox {
             upstream_chords: 10.0,
             downstream_chords: 20.0,
+            ..Default::default()
         };
         let (min, max) = RefinementBox::around_body(&wing_box(), &domain)
             .unwrap()
@@ -206,6 +253,7 @@ mod refinement_box_tests {
         let domain = DomainBox {
             upstream_chords: 0.25,
             downstream_chords: 1.0,
+            ..Default::default()
         };
         let mesh = wing_box();
         let (domain_min, domain_max) = domain.world_bounds(&mesh);
@@ -255,6 +303,7 @@ mod refinement_box_tests {
             let domain = DomainBox {
                 upstream_chords: bad,
                 downstream_chords: 20.0,
+                ..Default::default()
             };
             assert_eq!(
                 domain.upstream_problem().as_deref(),
@@ -268,6 +317,7 @@ mod refinement_box_tests {
             let domain = DomainBox {
                 upstream_chords: 10.0,
                 downstream_chords: bad,
+                ..Default::default()
             };
             assert!(domain.downstream_problem().is_some(), "{bad}");
             assert_eq!(RefinementBox::around_body(&wing_box(), &domain), None);
@@ -280,6 +330,7 @@ mod refinement_box_tests {
         let domain = DomainBox {
             upstream_chords: 10.0,
             downstream_chords: 20.0,
+            ..Default::default()
         };
         let mesh = wing_box();
         let mut b = RefinementBox::around_body(&mesh, &domain).unwrap();
@@ -290,6 +341,16 @@ mod refinement_box_tests {
 }
 
 impl DomainBox {
+    /// GEO-12: the cylinder domain's radius, project unit: the half-diagonal of the body's
+    /// bounding box in the cross-flow (Y, Z) plane plus the Upstream margin (`upstream_chords`
+    /// chords), so the body is always enclosed with that clearance.
+    pub fn cylinder_radius(&self, bbox: &BoundingBox) -> f32 {
+        let hy = bbox.extent(1) / 2.0;
+        let hz = bbox.extent(2) / 2.0;
+        let (upstream, _) = self.dimensions(bbox.extent(0) as f64);
+        (hy * hy + hz * hz).sqrt() + upstream as f32
+    }
+
     /// The domain box's world-space (min, max) corners around `mesh` — mirrors
     /// `meshing::case_writer::block_mesh_dict_text`'s own domain-box formula (upstream/downstream
     /// margin along the chord axis X, an upstream-sized margin on Y/Z) so the material-point
@@ -299,16 +360,33 @@ impl DomainBox {
         let chord = bbox.extent(0) as f64;
         let (upstream, downstream) = self.dimensions(chord);
         let (upstream, downstream) = (upstream as f32, downstream as f32);
-        let min = [
+        let mut min = [
             bbox.min[0] - upstream,
             bbox.min[1] - upstream,
             bbox.min[2] - upstream,
         ];
-        let max = [
+        let mut max = [
             bbox.max[0] + downstream,
             bbox.max[1] + upstream,
             bbox.max[2] + upstream,
         ];
+        match self.shape {
+            DomainShape::Box => {}
+            DomainShape::HalfSpace => min[1] = bbox.min[1],
+            DomainShape::Cylinder => {
+                // The cylinder's axis runs along X through the bounding box's centre; its
+                // radius reaches `upstream` beyond the box's corner. Enclosing box returned.
+                let radius = self.cylinder_radius(&bbox);
+                let centre = [
+                    (bbox.min[1] + bbox.max[1]) / 2.0,
+                    (bbox.min[2] + bbox.max[2]) / 2.0,
+                ];
+                min[1] = centre[0] - radius;
+                max[1] = centre[0] + radius;
+                min[2] = centre[1] - radius;
+                max[2] = centre[1] + radius;
+            }
+        }
         (min, max)
     }
 }
@@ -426,6 +504,7 @@ mod tests {
         let domain = DomainBox {
             upstream_chords: 10.0,
             downstream_chords: 20.0,
+            ..Default::default()
         };
         let chord = 2.5_f64; // e.g. a 2.5 m bounding-box X-extent
         let (upstream, downstream) = domain.dimensions(chord);
@@ -548,6 +627,7 @@ mod tests {
         let domain = DomainBox {
             upstream_chords: 1.0,
             downstream_chords: 2.0,
+            ..Default::default()
         };
         let (min, max) = domain.world_bounds(&mesh);
         // chord = extent(0) = 1.0, so upstream margin = 1.0, downstream margin = 2.0.
@@ -555,5 +635,18 @@ mod tests {
         assert!((max[0] - 3.0).abs() < 1e-6);
         assert!((min[1] - (-1.0)).abs() < 1e-6);
         assert!((max[1] - 2.0).abs() < 1e-6);
+    }
+}
+
+#[cfg(test)]
+mod geo_12_tests {
+    use super::*;
+
+    /// GEO-12: a project saved before domain shapes existed reads as a box.
+    #[test]
+    fn test_geo_12_old_domain_reads_as_a_box() {
+        let d: DomainBox =
+            serde_json::from_str(r#"{"upstream_chords":5.0,"downstream_chords":9.0}"#).unwrap();
+        assert_eq!(d.shape, DomainShape::Box);
     }
 }
