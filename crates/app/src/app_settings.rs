@@ -64,8 +64,9 @@ pub const DEFS: [Def; 20] = [
     Def {
         name: THEME,
         group: "General",
-        kind: Kind::Choice(&["Dark", "Light", "Follow system"]),
-        default: "Follow system",
+        // ORION always draws dark: the one choice is kept so the file and the screen list it.
+        kind: Kind::Choice(&["Dark"]),
+        default: "Dark",
     },
     Def {
         name: DEFAULT_UNIT,
@@ -386,7 +387,10 @@ mod tests {
         ];
         let mut values = Values::default();
         for (d, new) in DEFS.iter().zip(changed) {
-            assert_ne!(values.get(d.name), new, "{} actually changes", d.name);
+            // The theme has one choice (Dark): there is nothing to change it to.
+            if d.name != THEME {
+                assert_ne!(values.get(d.name), new, "{} actually changes", d.name);
+            }
             values.set(d.name, new).unwrap();
         }
         let (read, problems) = Values::from_text(&values.to_text());
@@ -415,14 +419,10 @@ mod tests {
             "30",
             "the later bad line did not replace it"
         );
-        assert_eq!(
-            v.get(THEME),
-            "Follow system",
-            "a refused value keeps the default"
-        );
+        assert_eq!(v.get(THEME), "Dark", "a refused value keeps the default");
         assert_eq!(problems.len(), 4);
         assert_eq!(problems[0].line, 1);
-        assert!(problems[0].problem.contains("Dark, Light, Follow system"));
+        assert!(problems[0].problem.contains("Dark"));
         assert!(problems[1].problem.contains("Name = value"));
         assert!(problems[2].problem.contains("no setting named"));
         assert!(problems[3].problem.contains("whole number from 1 to 60"));
