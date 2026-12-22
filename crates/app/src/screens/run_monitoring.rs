@@ -5567,7 +5567,14 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         ) -> Result<(), wsl2_bridge::BackendError> {
             assert_eq!(program, "decomposePar");
             let at = args.iter().position(|a| a == "-case").unwrap();
-            let case = PathBuf::from(&args[at + 1]);
+            // The screen hands the backend a WSL path (/mnt/c/...); on Windows the test writes
+            // the processor folders to the same place by its drive path.
+            let case = match args[at + 1].strip_prefix("/mnt/") {
+                Some(rest) if cfg!(windows) && rest.len() > 1 => {
+                    PathBuf::from(format!("{}:{}", rest[..1].to_uppercase(), &rest[1..]))
+                }
+                _ => PathBuf::from(&args[at + 1]),
+            };
             for (n, cells) in self.cells.iter().enumerate() {
                 let mesh = case.join(format!("processor{n}/constant/polyMesh"));
                 std::fs::create_dir_all(&mesh).unwrap();

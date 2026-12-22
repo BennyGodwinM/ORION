@@ -1925,7 +1925,12 @@ fn settled_with(
         }
         previous = Some(painted);
     }
-    panic!("{wanted:?} never became visible and still");
+    let last: Vec<String> = previous
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(t, _)| t)
+        .collect();
+    panic!("{wanted:?} never became visible and still; the last frame painted {last:?}");
 }
 
 /// The rect of the row label `#n` in the Change History table (the leftmost exact match).

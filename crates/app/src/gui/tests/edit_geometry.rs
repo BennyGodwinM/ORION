@@ -43,7 +43,8 @@ fn test_geo_15_subtract_button_cuts_a_hole_and_undo_restores_the_surface() {
         frames_until_visible(&ctx, &mut app, &["Subtract tool body"])
     };
     click(&ctx, &mut app, &output, "Subtract tool body");
-    for _ in 0..200 {
+    // The boolean runs on a background thread; a debug build on a slow runner needs well over 2 s.
+    for _ in 0..3000 {
         frame(&ctx, &mut app, vec![]);
         if app.geometry.edit_panel.pending.is_none() {
             break;
