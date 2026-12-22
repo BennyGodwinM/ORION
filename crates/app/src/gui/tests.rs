@@ -3661,6 +3661,64 @@ fn test_solver_crash_mid_run_names_its_exit_code_and_the_log() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// ARC-05: while the solver runs, every frame that handles an input event is ready in under
+/// 100 ms (the GUI input delay limit); when the solver process then stops, the GUI stays active,
+/// shows its failure state, and still answers input in under 100 ms.
+#[test]
+fn test_arc_05_gui_input_delay_stays_under_100_ms_and_a_stopped_solver_shows_a_failure_state() {
+    let (dir, _, _, mut app, ctx) = s04_app("s04-arc05");
+    let batches: Vec<Vec<String>> = (1..=60)
+        .map(|i| iteration_lines(i, 0.5 / i as f64, 0.5 / i as f64))
+        .collect();
+    let backend = StubBackend::new()
+        .with_output_per_poll(batches)
+        .with_exit_code(139);
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    let input = |x: f32| {
+        vec![egui::Event::PointerMoved(egui::pos2(
+            200.0 + x,
+            200.0 + x / 2.0,
+        ))]
+    };
+    let mut slowest = std::time::Duration::ZERO;
+    let mut frames = 0;
+    let failure = "The solver process stopped unexpectedly: simpleFoam exited with code 139.";
+    loop {
+        let started = std::time::Instant::now();
+        let output = frame_at(&ctx, &mut app, TALL_WINDOW, input(frames as f32));
+        let took = started.elapsed();
+        frames += 1;
+        let painted = text_list(&output);
+        if painted.iter().any(|t| t == failure) {
+            // The solver has stopped: the failure state is visible and the GUI still answers.
+            assert!(painted.iter().any(|t| t == "Retry"), "Retry is offered");
+            let started = std::time::Instant::now();
+            frame_at(&ctx, &mut app, TALL_WINDOW, input(500.0));
+            let after = started.elapsed();
+            eprintln!(
+                "ARC-05: slowest input frame while running {slowest:?}, after stop {after:?}"
+            );
+            assert!(
+                after < std::time::Duration::from_millis(100),
+                "{after:?} after the solver stopped"
+            );
+            break;
+        }
+        slowest = slowest.max(took);
+        assert!(frames < 2000, "the failure state never appeared");
+        // The solver is polled on a clock, not on every frame.
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(frames > 5, "frames ran while the solver was running");
+    assert!(
+        slowest < std::time::Duration::from_millis(100),
+        "the slowest input frame took {slowest:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Records every run notification the app raises, instead of showing a toast.
 #[derive(Default)]
 struct RecordingNotifier {

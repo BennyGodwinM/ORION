@@ -312,6 +312,17 @@ pub fn generated_files(
     Ok(files_text(state, &inputs, &settings))
 }
 
+/// PHY-13: the paths of the files Case Setup would write for `state`, or `None` while the case
+/// does not validate yet.
+pub fn case_file_names(state: &WizardState, unit: Option<LengthUnit>) -> Option<Vec<String>> {
+    generated_files(state, unit).ok().map(|files| {
+        files
+            .into_iter()
+            .map(|(path, _)| path.to_string())
+            .collect()
+    })
+}
+
 fn files_text(
     state: &WizardState,
     inputs: &PhysicalInputs,
