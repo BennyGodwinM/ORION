@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-19T03:10:45Z",
+ "generated": "2026-12-22T04:00:41Z",
  "repo": "BennyGodwinM/ORION",
- "develop_sha": "5569674",
+ "develop_sha": "1e4fa34",
  "epics": [
   {
    "id": "mVeMcNZ",
@@ -972,9 +972,10 @@
  "trace": {
   "rows": 390,
   "status": {
-   "Not started": 139,
-   "In progress": 106,
-   "Passing": 145
+   "In progress": 109,
+   "Not started": 85,
+   "Passing": 195,
+   "In progress (5 patterns in the rule table; 4 reproduced on real v2406, surface skewness only from fixtures)": 1
   },
   "families": {
    "ADV": {
@@ -7215,6 +7216,516 @@
    "state": "merged",
    "kind": "mvp",
    "landed": "develop"
+  },
+  {
+   "number": 492,
+   "title": "test(PST-08): real flat-plate force and moment totals vs analytic",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/492",
+   "created": "2026-12-19T03:13:47Z",
+   "merged": "2026-12-19T03:14:31Z",
+   "closed": "2026-12-19T03:14:31Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-5xk5gp",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 493,
+   "title": "docs: audit requirement statuses against code and tests",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/493",
+   "created": "2026-12-19T03:17:07Z",
+   "merged": "2026-12-19T03:18:13Z",
+   "closed": "2026-12-19T03:18:13Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-mcgq7d",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 494,
+   "title": "test(PST-03): iso-surfaces, streamlines and volume voxels vs independent VTK",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/494",
+   "created": "2026-12-19T03:19:11Z",
+   "merged": "2026-12-19T03:19:25Z",
+   "closed": "2026-12-19T03:19:25Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-5xk5gp",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 495,
+   "title": "test(PST-12): 100-frame animation has every frame in time order",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/495",
+   "created": "2026-12-19T03:23:09Z",
+   "merged": "2026-12-19T03:23:16Z",
+   "closed": "2026-12-19T03:23:16Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-5xk5gp",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 496,
+   "title": "PHY-08/PHY-06: rhoCentralFoam forward-step case with gas, flux, limiter and time inputs",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/496",
+   "created": "2026-12-19T03:24:28Z",
+   "merged": "2026-12-19T03:25:01Z",
+   "closed": "2026-12-19T03:25:01Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-k3u91n",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 497,
+   "title": "Windows installer (VER-08) with ARC-01 dependency scan",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/497",
+   "created": "2026-12-19T03:26:54Z",
+   "merged": "2026-12-19T03:27:25Z",
+   "closed": "2026-12-19T03:27:25Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-wjw5ui",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 498,
+   "title": "ADV-03: gas viscosity and conductivity laws (Passing)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/498",
+   "created": "2026-12-19T03:27:57Z",
+   "merged": "2026-12-19T03:29:35Z",
+   "closed": "2026-12-19T03:29:35Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-qq296d",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 499,
+   "title": "MSH-41: statistics match checkMesh; MSH-31/33 real report and failed-cell checks",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/499",
+   "created": "2026-12-19T03:33:21Z",
+   "merged": "2026-12-19T03:33:28Z",
+   "closed": "2026-12-19T03:33:28Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-k3u91n",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 500,
+   "title": "UIX-04: help buttons with four-part text on 100 hard options",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/500",
+   "created": "2026-12-19T03:36:11Z",
+   "merged": "2026-12-19T03:36:15Z",
+   "closed": "2026-12-19T03:36:15Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-mp4wx2",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 501,
+   "title": "ADV-09: compressible outlets, non-reflecting pulse check (Passing)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/501",
+   "created": "2026-12-19T03:38:13Z",
+   "merged": "2026-12-19T03:39:15Z",
+   "closed": "2026-12-19T03:39:15Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/adv09-pulse",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 502,
+   "title": "UIX-01: icon label audit (labels on by default, hideable)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/502",
+   "created": "2026-12-19T03:39:12Z",
+   "merged": "2026-12-19T03:40:47Z",
+   "closed": "2026-12-19T03:40:47Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-mp4wx2",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 503,
+   "title": "Read design-point files for AVIDES geometry and reference values (ORN-C-013)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/503",
+   "created": "2026-12-19T03:40:41Z",
+   "merged": "2026-12-19T03:44:04Z",
+   "closed": "2026-12-19T03:44:04Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-ojkseh",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 504,
+   "title": "MSH-20: coarse-shock-zone warning with a real Mach 6 blunt-body check",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/504",
+   "created": "2026-12-19T03:42:03Z",
+   "merged": "2026-12-19T03:42:40Z",
+   "closed": "2026-12-19T03:42:40Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-k3u91n",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 505,
+   "title": "ADV-30: porous media and screens (Passing)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/505",
+   "created": "2026-12-19T03:45:11Z",
+   "merged": "2026-12-19T03:46:22Z",
+   "closed": "2026-12-19T03:46:22Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/adv30-porous",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 506,
+   "title": "UIX-03: offer a solver family only when the Physics answers fit it",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/506",
+   "created": "2026-12-19T03:45:13Z",
+   "merged": "2026-12-19T03:45:17Z",
+   "closed": "2026-12-19T03:45:17Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-mp4wx2",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 507,
+   "title": "Case Setup: transient and compressible RANS families (PHY-10)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/507",
+   "created": "2026-12-19T03:47:23Z",
+   "merged": "2026-12-19T03:53:19Z",
+   "closed": "2026-12-19T03:53:19Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-pphvns",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 508,
+   "title": "ADV-17: atmospheric boundary layer inflow (Passing)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/508",
+   "created": "2026-12-19T03:51:42Z",
+   "merged": "2026-12-19T03:52:04Z",
+   "closed": "2026-12-19T03:52:04Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/adv17-abl",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 509,
+   "title": "ADV-29: conjugate heat transfer heated plate (Passing)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/509",
+   "created": "2026-12-19T03:58:09Z",
+   "merged": "2026-12-19T03:58:34Z",
+   "closed": "2026-12-19T03:58:34Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/adv29-cht",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 510,
+   "title": "MSH-18: real check of the cell-count estimate, fix level-buffer underestimate",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/510",
+   "created": "2026-12-19T03:58:31Z",
+   "merged": "2026-12-19T03:58:54Z",
+   "closed": "2026-12-19T03:58:55Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-q16gky",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 511,
+   "title": "BAS-05: Ctrl+N, Ctrl+Y and Delete shortcuts with a scripted test of all seven",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/511",
+   "created": "2026-12-19T03:59:39Z",
+   "merged": "2026-12-19T04:01:15Z",
+   "closed": "2026-12-19T04:01:15Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-tu6aqf",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 512,
+   "title": "GEO-02: STEP import through OpenCASCADE (orion-step helper)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/512",
+   "created": "2026-12-19T04:02:14Z",
+   "merged": "2026-12-19T04:05:30Z",
+   "closed": "2026-12-19T04:05:30Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-35awza",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 513,
+   "title": "REL-02: autosave writes to a separate recovery folder",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/513",
+   "created": "2026-12-19T04:10:00Z",
+   "merged": "2026-12-19T04:10:08Z",
+   "closed": "2026-12-19T04:10:08Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-tu6aqf",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 514,
+   "title": "UIX-28: palette runs every menu-bar command; File > New Project",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/514",
+   "created": "2026-12-19T04:14:27Z",
+   "merged": "2026-12-19T04:14:34Z",
+   "closed": "2026-12-19T04:14:34Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-tu6aqf",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 515,
+   "title": "UIX-14: no sentence over 25 words, with a scan of every shipped string",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/515",
+   "created": "2026-12-19T04:26:24Z",
+   "merged": "2026-12-19T04:26:31Z",
+   "closed": "2026-12-19T04:26:31Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-tu6aqf",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 516,
+   "title": "One gas model for all compressible writers; forward-step outlet choice",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/516",
+   "created": "2026-12-19T04:27:14Z",
+   "merged": "2026-12-19T04:28:42Z",
+   "closed": "2026-12-19T04:28:42Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-blx7f0",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 517,
+   "title": "Develop health: clippy clean, Linux tests green, path-message fixes",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/517",
+   "created": "2026-12-19T04:28:31Z",
+   "merged": "2026-12-19T04:28:46Z",
+   "closed": "2026-12-19T04:28:46Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-wiijl2",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 518,
+   "title": "One patch per STEP body, named from the file (ORN-C-003)",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/518",
+   "created": "2026-12-19T04:30:01Z",
+   "merged": "2026-12-19T04:30:51Z",
+   "closed": "2026-12-19T04:30:51Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-ojkseh",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 519,
+   "title": "REL-04: frame time while a 500 MB project autosaves",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/519",
+   "created": "2026-12-19T04:34:12Z",
+   "merged": "2026-12-19T04:36:04Z",
+   "closed": "2026-12-19T04:36:04Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-tu6aqf",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 520,
+   "title": "ADV-13: low-Mach warning offers an incompressible solver",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/520",
+   "created": "2026-12-19T04:35:37Z",
+   "merged": "2026-12-19T04:37:39Z",
+   "closed": "2026-12-19T04:37:39Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-blx7f0",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 521,
+   "title": "test: fix stale issue 62 message expectation on develop",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/521",
+   "created": "2026-12-19T04:42:20Z",
+   "merged": "2026-12-19T04:42:36Z",
+   "closed": "2026-12-19T04:42:36Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-5f6d1s",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 522,
+   "title": "MSH-34 five mesh-failure patterns with remedies; MSH-35 foamToVTK export",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/522",
+   "created": "2026-12-19T04:48:01Z",
+   "merged": "2026-12-19T04:48:09Z",
+   "closed": "2026-12-19T04:48:09Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-q16gky",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 523,
+   "title": "feat(reliability): REL-09 disk-space check before saves, autosaves and Save As",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/523",
+   "created": "2026-12-19T04:57:33Z",
+   "merged": "2026-12-19T04:57:39Z",
+   "closed": "2026-12-19T04:57:39Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-5f6d1s",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 524,
+   "title": "NUM-05 time-step report and NUM-06 time-step convergence study",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/524",
+   "created": "2026-12-19T05:03:57Z",
+   "merged": "2026-12-19T05:04:19Z",
+   "closed": "2026-12-19T05:04:20Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-sd1ce2",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
+  },
+  {
+   "number": 525,
+   "title": "MSH-27: MRF fan tutorial runs to convergence with ORION's rotor zone",
+   "url": "https://github.com/BennyGodwinM/ORION/pull/525",
+   "created": "2026-12-19T05:07:04Z",
+   "merged": "2026-12-19T05:07:11Z",
+   "closed": "2026-12-19T05:07:11Z",
+   "draft": false,
+   "base": "develop",
+   "head": "claude/project-thread-sd1ce2",
+   "author": "BennyGodwinM",
+   "state": "merged",
+   "kind": "mvp",
+   "landed": "develop"
   }
  ],
  "issues": [
@@ -8419,6 +8930,12 @@
    "epic": "5SBgt9C"
   },
   {
+   "id": "TOR-01-Hq4vS8e",
+   "title": "The Geometry Workspace shall import STEP files (AP203, AP214, AP242) through OpenCASCADE, tessellated at a tolerance the user sets (GEO-02)",
+   "area": "01-geometry",
+   "epic": null
+  },
+  {
    "id": "TOR-01-KWk35x0",
    "title": "The application shall associate a label with every form field, identify an invalid field in text naming the problem and the fix, and move focus to the first invalid field on a failed submission",
    "area": "01-geometry",
@@ -8455,6 +8972,12 @@
    "epic": "mVeMcNZ"
   },
   {
+   "id": "TOR-01-UcNx2Rb",
+   "title": "The Geometry Workspace shall reject an unsupported file format with a named problem and a retry action",
+   "area": "01-geometry",
+   "epic": null
+  },
+  {
    "id": "TOR-01-WdZJz4m",
    "title": "The tool shall exit with code 2 on invalid invocation",
    "area": "01-geometry",
@@ -8469,12 +8992,6 @@
   {
    "id": "TOR-01-aTvQGp0",
    "title": "The Geometry Workspace shall report the exact count of open-edge loops found by the watertight check",
-   "area": "01-geometry",
-   "epic": "5SBgt9C"
-  },
-  {
-   "id": "TOR-01-fYqRRO5",
-   "title": "The Geometry Workspace shall reject an unsupported file format with a named problem and a retry action",
    "area": "01-geometry",
    "epic": "5SBgt9C"
   },
@@ -9405,10 +9922,10 @@
  ],
  "coverage": {
   "01-geometry": {
-   "total": 39,
-   "verified": 32,
-   "assigned": 32,
-   "complete_epic": 32
+   "total": 40,
+   "verified": 31,
+   "assigned": 31,
+   "complete_epic": 31
   },
   "02-meshing": {
    "total": 29,
@@ -9454,8 +9971,9 @@
   }
  },
  "commits": {
-  "2026-12-16": 7,
-  "2026-12-17": 252
+  "2026-12-17": 170,
+  "2026-12-18": 34,
+  "2026-12-19": 70
  },
  "annotations": [
   {
@@ -9501,74 +10019,74 @@
  ],
  "threads": [
   {
-   "title": "Advance ORION validation and MIL/FAA",
+   "title": "Advance military and FAA requirements",
    "state": "working",
-   "updated": "2026-12-19T03:10:25Z"
+   "updated": "2026-12-22T04:00:02Z"
   },
   {
-   "title": "Refresh ORION Gantt, README and contracts",
+   "title": "Land geometry import and repair",
    "state": "working",
-   "updated": "2026-12-19T03:10:19Z"
+   "updated": "2026-12-22T03:59:59Z"
   },
   {
-   "title": "Audit ORION requirements traceability",
+   "title": "Advance monitoring and post-processing",
    "state": "working",
-   "updated": "2026-12-19T03:10:15Z"
+   "updated": "2026-12-22T03:59:56Z"
   },
   {
-   "title": "Fix ORION Linux test failures and clippy",
+   "title": "Add remaining solver families",
    "state": "working",
-   "updated": "2026-12-19T03:10:10Z"
+   "updated": "2026-12-22T03:59:47Z"
   },
   {
-   "title": "Close AVIDES geometry contracts in ORION",
+   "title": "Refresh Gantt, README and contracts",
    "state": "working",
-   "updated": "2026-12-19T03:10:05Z"
+   "updated": "2026-12-22T03:59:41Z"
   },
   {
-   "title": "Advance ORION reliability and UX",
+   "title": "Advance physics requirements",
    "state": "working",
-   "updated": "2026-12-19T03:09:59Z"
+   "updated": "2026-12-22T03:59:34Z"
   },
   {
-   "title": "Advance ORION study and meshing",
+   "title": "Build release and update path",
    "state": "working",
-   "updated": "2026-12-19T03:09:56Z"
+   "updated": "2026-12-22T03:59:33Z"
   },
   {
-   "title": "Advance ORION monitoring and post-processing",
+   "title": "Advance interface requirements",
    "state": "working",
-   "updated": "2026-12-19T03:09:51Z"
+   "updated": "2026-12-22T03:59:21Z"
   },
   {
-   "title": "Update contracts file for 18 Dec",
-   "state": "done",
-   "updated": "2026-12-18T08:01:40Z"
+   "title": "Validate advanced flow cases",
+   "state": "working",
+   "updated": "2026-12-22T03:59:14Z"
   },
   {
-   "title": "Advance ORION roadmap (part 3)",
-   "state": "done",
-   "updated": "2026-12-17T12:01:29Z"
+   "title": "Advance reliability requirements",
+   "state": "working",
+   "updated": "2026-12-22T03:59:11Z"
   },
   {
-   "title": "Continue ORION validation and MIL/FAA (part 6)",
-   "state": "done",
-   "updated": "2026-12-17T11:58:04Z"
+   "title": "Finish advanced template screens",
+   "state": "working",
+   "updated": "2026-12-22T03:58:59Z"
   },
   {
-   "title": "Continue ORION reliability and UX (part 7)",
-   "state": "done",
-   "updated": "2026-12-17T11:44:41Z"
+   "title": "Advance run control and integration",
+   "state": "working",
+   "updated": "2026-12-22T03:58:51Z"
   },
   {
-   "title": "Continue ORION monitoring and post-processing (part 8)",
-   "state": "done",
-   "updated": "2026-12-17T11:14:11Z"
+   "title": "Advance meshing requirements",
+   "state": "working",
+   "updated": "2026-12-22T03:58:41Z"
   },
   {
-   "title": "Continue ORION study and meshing (part 5)",
-   "state": "done",
-   "updated": "2026-12-17T11:03:51Z"
+   "title": "Advance study and optimization",
+   "state": "working",
+   "updated": "2026-12-22T03:58:31Z"
   }
  ]
 }

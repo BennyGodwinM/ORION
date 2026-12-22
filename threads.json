@@ -1,72 +1,72 @@
 [
   {
-    "title": "Advance ORION validation and MIL/FAA",
+    "title": "Advance military and FAA requirements",
     "state": "working",
-    "updated": "2026-12-19T03:10:25Z"
+    "updated": "2026-12-22T04:00:02Z"
   },
   {
-    "title": "Refresh ORION Gantt, README and contracts",
+    "title": "Land geometry import and repair",
     "state": "working",
-    "updated": "2026-12-19T03:10:19Z"
+    "updated": "2026-12-22T03:59:59Z"
   },
   {
-    "title": "Audit ORION requirements traceability",
+    "title": "Advance monitoring and post-processing",
     "state": "working",
-    "updated": "2026-12-19T03:10:15Z"
+    "updated": "2026-12-22T03:59:56Z"
   },
   {
-    "title": "Fix ORION Linux test failures and clippy",
+    "title": "Add remaining solver families",
     "state": "working",
-    "updated": "2026-12-19T03:10:10Z"
+    "updated": "2026-12-22T03:59:47Z"
   },
   {
-    "title": "Close AVIDES geometry contracts in ORION",
+    "title": "Refresh Gantt, README and contracts",
     "state": "working",
-    "updated": "2026-12-19T03:10:05Z"
+    "updated": "2026-12-22T03:59:41Z"
   },
   {
-    "title": "Advance ORION reliability and UX",
+    "title": "Advance physics requirements",
     "state": "working",
-    "updated": "2026-12-19T03:09:59Z"
+    "updated": "2026-12-22T03:59:34Z"
   },
   {
-    "title": "Advance ORION study and meshing",
+    "title": "Build release and update path",
     "state": "working",
-    "updated": "2026-12-19T03:09:56Z"
+    "updated": "2026-12-22T03:59:33Z"
   },
   {
-    "title": "Advance ORION monitoring and post-processing",
+    "title": "Advance interface requirements",
     "state": "working",
-    "updated": "2026-12-19T03:09:51Z"
+    "updated": "2026-12-22T03:59:21Z"
   },
   {
-    "title": "Update contracts file for 18 Dec",
-    "state": "done",
-    "updated": "2026-12-18T08:01:40Z"
+    "title": "Validate advanced flow cases",
+    "state": "working",
+    "updated": "2026-12-22T03:59:14Z"
   },
   {
-    "title": "Advance ORION roadmap (part 3)",
-    "state": "done",
-    "updated": "2026-12-17T12:01:29Z"
+    "title": "Advance reliability requirements",
+    "state": "working",
+    "updated": "2026-12-22T03:59:11Z"
   },
   {
-    "title": "Continue ORION validation and MIL/FAA (part 6)",
-    "state": "done",
-    "updated": "2026-12-17T11:58:04Z"
+    "title": "Finish advanced template screens",
+    "state": "working",
+    "updated": "2026-12-22T03:58:59Z"
   },
   {
-    "title": "Continue ORION reliability and UX (part 7)",
-    "state": "done",
-    "updated": "2026-12-17T11:44:41Z"
+    "title": "Advance run control and integration",
+    "state": "working",
+    "updated": "2026-12-22T03:58:51Z"
   },
   {
-    "title": "Continue ORION monitoring and post-processing (part 8)",
-    "state": "done",
-    "updated": "2026-12-17T11:14:11Z"
+    "title": "Advance meshing requirements",
+    "state": "working",
+    "updated": "2026-12-22T03:58:41Z"
   },
   {
-    "title": "Continue ORION study and meshing (part 5)",
-    "state": "done",
-    "updated": "2026-12-17T11:03:51Z"
+    "title": "Advance study and optimization",
+    "state": "working",
+    "updated": "2026-12-22T03:58:31Z"
   }
 ]
