@@ -5567,7 +5567,8 @@ GAMG:  Solving for p, Initial residual = 0.00005, Final residual = 0.000005, No 
         ) -> Result<(), wsl2_bridge::BackendError> {
             assert_eq!(program, "decomposePar");
             let at = args.iter().position(|a| a == "-case").unwrap();
-            let case = PathBuf::from(&args[at + 1]);
+            let case = wsl2_bridge::wsl_to_windows_path(&args[at + 1])
+                .unwrap_or_else(|| PathBuf::from(&args[at + 1]));
             for (n, cells) in self.cells.iter().enumerate() {
                 let mesh = case.join(format!("processor{n}/constant/polyMesh"));
                 std::fs::create_dir_all(&mesh).unwrap();

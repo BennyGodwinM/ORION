@@ -598,7 +598,12 @@ fn frames_until_visible(
     app: &mut OrionApp,
     wanted: &[&str],
 ) -> egui::FullOutput {
-    for _ in 0..20 {
+    // 20 quick frames, then up to 20 s more: a result probed on a background thread can take
+    // longer than 20 frames on a loaded CI runner.
+    for n in 0..2020 {
+        if n >= 20 {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
         let output = frame(ctx, app, vec![]);
         let painted = text_list(&output);
         if wanted.iter().all(|w| painted.iter().any(|p| p == w)) {
@@ -1905,9 +1910,9 @@ fn settled_with(
     wanted: &[&str],
 ) -> egui::FullOutput {
     let mut previous: Option<Vec<(String, egui::Rect)>> = None;
-    // Up to 60 quick frames, then up to 5 s more: a result loaded on a background thread can
+    // Up to 60 quick frames, then up to 30 s more: a result loaded on a background thread can
     // take longer than 60 frames when the whole suite runs in parallel.
-    for n in 0..560 {
+    for n in 0..3060 {
         if n >= 60 {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
@@ -8207,7 +8212,16 @@ fn test_tor_05_qfryven_field_selector_lists_derived_fields_matching_analytic_val
                 .post_viewport
                 .world_to_screen(target, rect)
                 .expect("in front of the camera");
-            let output = click_pos(&ctx, &mut app, TALL_WINDOW, pos);
+            let mut output = click_pos(&ctx, &mut app, TALL_WINDOW, pos);
+            // The field is computed on a background thread: wait for the readout.
+            let prefix = format!("{label} = ");
+            for _ in 0..3000 {
+                if text_list(&output).iter().any(|t| t.starts_with(&prefix)) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+            }
             let (value, line) = readout_value(&output, label);
             let expected = analytic(*centre);
             assert!(
@@ -13529,6 +13543,15 @@ fn test_issue_149_a_history_entry_the_project_never_got_is_noted() {
     };
 
     // 1. Open: a clean copy of the project, and a log that is one edit ahead.
+    // Entries made in the very second of the project's save count as saved, so start just after
+    // a second begins: the open, edit and exit below then finish inside it, even on a slow runner.
+    let into_second = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .subsec_millis();
+    std::thread::sleep(std::time::Duration::from_millis(u64::from(
+        (1000 - into_second) % 1000,
+    )));
     let dir = unique_dir("history-ahead-open");
     let name = "Ahead Study";
     let mut app = test_app();
