@@ -210,16 +210,17 @@
 
   <details class="toc-inline">
     <summary>On this page</summary>
-    <ul><li class="toc-l3"><a href="#downloads-and-videos-downloadable-example-projects">Downloadable example projects</a></li><li class="toc-l3"><a href="#downloads-and-videos-video-tutorials">Video tutorials</a></li><li class="toc-l3"><a href="#downloads-and-videos-reporting-a-problem-with-an-example">Reporting a problem with an example</a></li></ul>
+    <ul><li class="toc-l3"><a href="#downloads-and-videos-downloadable-examples">Downloadable examples</a></li><li class="toc-l3"><a href="#downloads-and-videos-video-tutorials">Video tutorials</a></li><li class="toc-l3"><a href="#downloads-and-videos-reporting-a-problem-with-an-example">Reporting a problem with an example</a></li></ul>
   </details>
 
   <div class="prose">
 
 <p>This chapter is the home of the material you follow along with: complete example projects you can download and open in ORION, and short videos that walk through the same steps as the worked examples in this part of the guide.</p>
-<p>::: note {title=“Status”} The downloadable examples and the tutorial videos are being produced. Until they are linked below, the worked examples in this part (backward-facing step, 2D airfoil, 3D bluff body, motorBike-style external flow, design iteration with history, and a reproducible headless study) contain every click and every setting, so you can build each one by hand. :::</p>
-<h3 data-number="35.0.1" id="downloads-and-videos-downloadable-example-projects"><span class="header-section-number">35.0.1</span> Downloadable example projects<a aria-label="Link to this section" class="headerlink" href="#downloads-and-videos-downloadable-example-projects">#</a></h3>
-<p>Each example is a ZIP file that holds an ORION project (<code>&lt;name&gt;.orion.json</code> and its <code>&lt;name&gt;.case</code> folder), a short <code>README.txt</code> with the expected results, and the geometry file where one is used. To use one: unzip it to a folder you can write to, then choose <strong>File &gt; Open</strong> in ORION and pick the <code>.orion.json</code> file.</p>
+<p>::: note {title=“What is real in this chapter”} Both examples were run end to end, with real OpenFOAM v2406 and the real ORION program, before they were published, and the numbers in each <code>README.md</code> are the numbers that run gave. The video is a real screen recording of ORION, but of the <strong>Linux development build running in a virtual display</strong>, because that is where it could be recorded. The window frame, the file dialog and the font rendering therefore look different from Windows. The ORION screens, the clicks and the results are the same. A Windows recording will replace it when one is available. :::</p>
+<h3 data-number="35.0.1" id="downloads-and-videos-downloadable-examples"><span class="header-section-number">35.0.1</span> Downloadable examples<a aria-label="Link to this section" class="headerlink" href="#downloads-and-videos-downloadable-examples">#</a></h3>
+<p>Each example is a ZIP file. Unzip it to a folder you can write to and read the <code>README.md</code> inside it first: it lists every file, the settings, the expected results and the known limits.</p>
 <div class="table-wrap"><table>
+
 <thead>
 <tr class="header">
 <th scope="col">Example</th>
@@ -229,15 +230,60 @@
 </thead>
 <tbody>
 <tr class="odd">
-<td><em>Added when the example is published</em></td>
-<td></td>
-<td></td>
+<td><strong>Quick start: a box in a wind tunnel.</strong> The 12-triangle STL file from the quick start, the settings to type in, and the results to expect (about 113,660 cells, converged at about iteration 85). About 2 KB.</td>
+<td><a href="quickstart.html">Quick start</a></td>
+<td><a class="external" href="https://bennygodwinm.github.io/ORION/static/downloads/orion-example-quickstart.zip" rel="noopener">orion-example-quickstart.zip</a></td>
+</tr>
+<tr class="even">
+<td><strong>2D NACA 0012 lift polar.</strong> A finished case with its 14,000-cell mesh, a five-angle sweep (0 to 8 degrees) that runs headless, and the verified polar (CL, CD, Cm) to compare with. About 0.9 MB.</td>
+<td><a href="example-airfoil-2d-naca0012.html">Example 2: NACA 0012</a>, <a href="example-reproducible-study-headless.html">Reproducible headless study</a></td>
+<td><a class="external" href="https://bennygodwinm.github.io/ORION/static/downloads/orion-example-airfoil-polar.zip" rel="noopener">orion-example-airfoil-polar.zip</a></td>
 </tr>
 </tbody>
 </table></div>
-<h3 data-number="35.0.2" id="downloads-and-videos-video-tutorials"><span class="header-section-number">35.0.2</span> Video tutorials<a aria-label="Link to this section" class="headerlink" href="#downloads-and-videos-video-tutorials">#</a></h3>
-<p>Each video follows one worked example from an empty project to a result, at the pace of a person doing it for the first time, and uses the matching downloadable project as its starting point.</p>
+<h4 data-number="35.0.1.1" id="downloads-and-videos-running-the-airfoil-polar"><span class="header-section-number">35.0.1.1</span> Running the airfoil polar<a aria-label="Link to this section" class="headerlink" href="#downloads-and-videos-running-the-airfoil-polar">#</a></h4>
+<p>On Windows, open PowerShell in the unzipped folder and run <code>.\run-example.ps1</code>. The script runs the sweep with OpenFOAM v2406 in WSL2 and writes <code>polar\polar.csv</code>. Compare it with <code>expected\polar.csv</code>. The reference run took about a minute. The numbers on the reference run were:</p>
 <div class="table-wrap"><table>
+<thead>
+<tr class="header">
+<th scope="col">Angle of attack (degrees)</th>
+<th scope="col">CL</th>
+<th scope="col">CD</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0</td>
+<td>0.0000</td>
+<td>0.01479</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>0.2041</td>
+<td>0.01275</td>
+</tr>
+<tr class="odd">
+<td>4</td>
+<td>0.4054</td>
+<td>0.01359</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>0.5959</td>
+<td>0.01713</td>
+</tr>
+<tr class="odd">
+<td>8</td>
+<td>0.7629</td>
+<td>0.02270</td>
+</tr>
+</tbody>
+</table></div>
+<p>A second run from the unzipped file gave the same CL, CD and Cm to every printed digit. Only the time stamps and the case-input checksums in the file header differ.</p>
+<p>Two things the example is honest about. The mesh is a coarse wall-function mesh, so the lift slope is 5 to 13 percent below thin-airfoil theory and CD at 0 degrees is high; and the setup diverges at 10 degrees, so the sweep stops at 8. The <code>README.md</code> in the ZIP explains both.</p>
+<h3 data-number="35.0.2" id="downloads-and-videos-video-tutorials"><span class="header-section-number">35.0.2</span> Video tutorials<a aria-label="Link to this section" class="headerlink" href="#downloads-and-videos-video-tutorials">#</a></h3>
+<div class="table-wrap"><table>
+
 <thead>
 <tr class="header">
 <th scope="col">Video</th>
@@ -247,14 +293,15 @@
 </thead>
 <tbody>
 <tr class="odd">
-<td><em>Added when the video is published</em></td>
-<td></td>
-<td></td>
+<td><strong>Quick start, start to finish</strong> (about 3.5 minutes, with captions). Imports the STL, names the wing patch, places the material point, meshes, sets up the case, runs it with a stop on converged forces, and opens the field view and the force breakdown.</td>
+<td><a href="quickstart.html">Quick start</a></td>
+<td><a class="external" href="https://bennygodwinm.github.io/ORION/static/downloads/orion-quickstart.mp4" rel="noopener">orion-quickstart.mp4</a> (3.9 MB, MP4, H.264)</td>
 </tr>
 </tbody>
 </table></div>
+<p>The long waits (meshing about 23 seconds, solving about 17 seconds) are shown at 2 to 3 times speed with a visible “faster” badge. Nothing else is cut or sped up. The first and last frames say it is the Linux build in a virtual display.</p>
 <h3 data-number="35.0.3" id="downloads-and-videos-reporting-a-problem-with-an-example"><span class="header-section-number">35.0.3</span> Reporting a problem with an example<a aria-label="Link to this section" class="headerlink" href="#downloads-and-videos-reporting-a-problem-with-an-example">#</a></h3>
-<p>If an example does not open, or your numbers differ from the ones in its <code>README.txt</code> by more than the tolerance stated there, open an issue on the <a class="external" href="https://github.com/BennyGodwinM/ORION/issues" rel="noopener">ORION repository</a> and attach the project’s change history (the <code>.orion.json</code> file) and the solver log.</p>
+<p>If an example does not open, or your numbers differ from the ones in its <code>README.md</code> by more than the tolerance stated there, open an issue on the <a class="external" href="https://github.com/BennyGodwinM/ORION/issues" rel="noopener">ORION repository</a> and attach the project’s change history (the <code>.orion.json</code> file) and the solver log.</p>
 
   </div>
 
@@ -268,7 +315,7 @@
 <aside class="rail" aria-label="On this page">
   <nav class="toc" aria-label="On this page">
     <h2 class="toc-title">On this page</h2>
-    <ul><li class="toc-l3"><a href="#downloads-and-videos-downloadable-example-projects">Downloadable example projects</a></li><li class="toc-l3"><a href="#downloads-and-videos-video-tutorials">Video tutorials</a></li><li class="toc-l3"><a href="#downloads-and-videos-reporting-a-problem-with-an-example">Reporting a problem with an example</a></li></ul>
+    <ul><li class="toc-l3"><a href="#downloads-and-videos-downloadable-examples">Downloadable examples</a></li><li class="toc-l3"><a href="#downloads-and-videos-video-tutorials">Video tutorials</a></li><li class="toc-l3"><a href="#downloads-and-videos-reporting-a-problem-with-an-example">Reporting a problem with an example</a></li></ul>
   </nav>
 </aside>
 </div>
@@ -283,7 +330,7 @@
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>12a27a879</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>2c290e8dc</code></p>
   </div>
 </footer>
 
