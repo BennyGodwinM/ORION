@@ -10,6 +10,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Finite-wing example (`orion-example-finite-wing.zip`, docs/examples/finite-wing) with sectional loads (`orion export-loads`), a Gmsh mesh imported through **Import mesh**, an angle-of-attack study of 0/4/8 degrees run from the app, and a verified result (CL 0.0008, 0.257, 0.503; 20 strips that sum to the total force). Unzipped and re-run with real OpenFOAM v2406 it gave identical numbers. Opt-in test `example_finite_wing` in `app/tests/real_examples.rs`.
+- Tutorial videos for the quick start, the finite wing and the airfoil polar (recorded with the scripts in docs/examples/videos, honestly labelled as the Linux build in a virtual display). The quick-start video was re-recorded: its title and end cards had text cut off at the frame edges.
+- Mesh import: a patch named `symmetry`, `symmetryPlane`, `empty` or `wedge` gets that type after `gmshToFoam` or `fluentMeshToFoam` (the converters write every patch as `patch`), and `wall`, `walls`, `wall_*`, `*_wall` become walls, so Case Setup can use them.
 - UIX-03 (Passing): `gui/tests/family_audit.rs` now checks, for each of the 8 solver families on all four Case Setup steps (advanced options, force monitoring and probes on, tall window), that the family shows the controls that are its own (iteration targets and relaxation for steady, end time and write interval for transient, turbulence inputs unless laminar, freestream gas state for compressible, gravity for buoyant and free-surface, wall temperature for buoyant only) and none that belong to another family (15 control words, 50+ shown and 40+ absent).
 - UIX-05 (Passing): five help topics for the modules that had none: "How ORION works with OpenFOAM", "Everyday behaviour", "Projects, cases and export", "Advanced physics templates", "Exchanging data with other tools". `test_uix_05_a_topic_for_each_of_the_14_spec_modules` maps the 14 modules of spec A.2 (Sections 2 to 15) to a topic and finds each by a term in under 200 ms.
 - PRJ-02: case templates. `orion new-case <case> --template external-aero|internal-flow|icing-prep` writes a complete, runnable case (mesh, fields, schemes, solver settings; the icing template also writes `droplets.json`). Each meshes and runs to the end on OpenFOAM v2406 with no edit (`real_case_templates`; `docs/case-templates.md`). `orion droplet-case` on a copy of a solved `simpleFoam` case now makes the copy a transient tracking case (controlDict, Euler schemes, `T`), which it did not before, so a steady flow case could not be tracked without editing. GUI picker not built yet.
@@ -726,6 +729,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   whose data is missing is left out. Checked on a real OpenFOAM v2406 pitzDaily run.
 
 ### Fixed
+- Import mesh (and any converter run) failed silently when the project folder path contains a space: OpenFOAM drops the space from the mesh file path. The WSL bridge now rewrites every argument under the case path to the same space-free link it already used for `-case` (test `env_script_links_a_case_path_with_a_space_and_rewrites_paths_under_it`).
 - MON-06: removing a probe while the solver runs no longer freezes the probe plot. The rows
   narrow with no note of which probe went, so the reader now matches each value to its probe
   by the case's current probe list: the removed probe's line ends (named "(removed)") and the

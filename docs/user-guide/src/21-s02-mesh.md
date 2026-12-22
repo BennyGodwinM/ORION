@@ -112,7 +112,7 @@ Scroll down to read the Mesh Check table (@fig:s02-checks).
 
 - **Check mesh only** runs the mesh checks on the existing mesh without meshing again.
 - If ORION is closed while meshing runs, the next time the screen opens it shows `Meshing was interrupted` with the stage it had reached. **Re-run same dictionaries** runs meshing again with the dictionaries the cut-off run used; **Dismiss** hides the notice and changes no file.
-- **Import mesh…** opens a file dialog titled `Import a Gmsh or Fluent mesh` (filter `.msh`). The file's first bytes tell Gmsh and Fluent apart. ORION converts it with `gmshToFoam` or `fluentMeshToFoam` and then runs `checkMesh -allGeometry` alone (no `blockMesh` or `snappyHexMesh`). The result goes through the same Mesh Check table and quality gate as any mesh.
+- **Import mesh…** opens a file dialog titled `Import a Gmsh or Fluent mesh` (filter `.msh`). The file's first bytes tell Gmsh and Fluent apart. ORION converts it with `gmshToFoam` or `fluentMeshToFoam` and then runs `checkMesh -allGeometry` alone (no `blockMesh` or `snappyHexMesh`). The result goes through the same Mesh Check table and quality gate as any mesh. The converters write every patch as a plain `patch`, so ORION then sets the type from the patch name: `symmetry`, `symmetryPlane`, `empty` and `wedge` keep their own type, and `wall`, `walls`, `wall_*` and `*_wall` become walls. Name the patches in Gmsh accordingly (the finite-wing example uses `wing_wall` and `symmetry`).
 
 ### Cancelling
 
