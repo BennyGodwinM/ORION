@@ -255,8 +255,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-17 | P0  | 4   | S    | Coarse-to-fine mapping case              | In progress |
 | PHY-18 | P0  | 4   | S    | Three scheme presets on tutorial         | Passing     |
 | PHY-19 | P0  | 4   | S    | One tutorial per family                  | Passing     |
-| PHY-20 | P0  | 2   | V    | Flat plate                               | In progress |
-| PHY-21 | P0  | 2   | G+S  | pitzDaily controlDict                    | In progress |
+| PHY-20 | P0  | 2   | V    | Flat plate                               | Passing     |
+| PHY-21 | P0  | 2   | G+S  | pitzDaily controlDict                    | Passing     |
 | PHY-22 | P0  | 2   | U    | Syntax error in raw editor               | Passing     |
 | PHY-23 | P0  | 2   | U    | Case with one missing boundary condition | Passing     |
 
