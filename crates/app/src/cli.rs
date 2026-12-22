@@ -4234,7 +4234,11 @@ pub fn prepare_app_data(dir: &std::path::Path) -> Result<(), String> {
 ///
 /// Satisfies TOR-01-SXtfmvw (--version) and TOR-01-WdZJz4m (exit 2 on invalid invocation).
 pub fn parse() -> Cli {
-    match Cli::try_parse() {
+    use clap::FromArgMatches;
+    let parsed = crate::cli_help::command()
+        .try_get_matches()
+        .and_then(|matches| Cli::from_arg_matches(&matches));
+    match parsed {
         Ok(cli) => cli,
         Err(err) => {
             use clap::error::ErrorKind;
