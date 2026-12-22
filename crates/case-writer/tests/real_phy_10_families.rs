@@ -75,6 +75,10 @@ fn state_for(base: &Path, family: SolverFamily) -> WizardState {
     state.controls.end_time_text = "0.01".into();
     state.controls.time_step_text = "1e-5".into();
     state.controls.write_interval_text = "0.005".into();
+    if family.is_buoyant() {
+        // Walls 20 K above the freestream air.
+        state.wall_temperature_text = "308.15".into();
+    }
     if !family.adjusts_time_step() {
         // icoFoam cannot adapt its step: the user's step is every step, so it is chosen for
         // the mesh (about 0.2 at 10 m/s on the 0.3 mm cells of the channel's step).
@@ -145,7 +149,16 @@ fn real_phy_10_every_family_runs_unedited() {
     let out = PathBuf::from(std::env::var("ORION_PHY10_OUT").expect("ORION_PHY10_OUT"));
     let bashrc = std::env::var("ORION_OPENFOAM_BASHRC").expect("ORION_OPENFOAM_BASHRC");
     let mut drops = Vec::new();
+    // `ORION_PHY10_ONLY` = a v2406 application name runs just that family (the steady
+    // pressure-drop comparison needs both steady families, so it is skipped then).
+    let only = std::env::var("ORION_PHY10_ONLY").ok();
     for family in SolverFamily::ALL {
+        if only
+            .as_deref()
+            .is_some_and(|o| o != family.v2406_application())
+        {
+            continue;
+        }
         let case = out.join(family.v2406_application());
         let _ = std::fs::remove_dir_all(&case);
         copy_dir(&base, &case);
@@ -195,6 +208,9 @@ fn real_phy_10_every_family_runs_unedited() {
     }
     // PHY-06.1 again at a tighter user limit: the limit is a ceiling for any value the user types.
     // (The density-based run keeps its own 0.2 limit above: it is stable to about 0.5.)
+    if only.is_some() {
+        return;
+    }
     for family in SolverFamily::ALL
         .into_iter()
         .filter(|f| f.is_transient() && !f.is_density_based())
