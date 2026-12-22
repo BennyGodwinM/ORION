@@ -13,6 +13,23 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Importing a geometry closed the whole app: the GEO-14 clip plane made the 3D viewport's fragment shader read the camera uniform, but the bind group only exposed it to the vertex stage, so wgpu's validation panicked (`mesh_viewport_pipeline ... Visibility flags don't include the shader stage`) the first time the Geometry screen drew a model. The uniform is now visible to both stages. Found while taking screenshots of a loaded project for the AVIDES-style redesign; verified by importing the quick-start box in the real GUI.
 
 ### Added
+- MON-01, MON-02, MON-21 (Passing): a real 10,000-iteration pitzDaily run through ORION's own
+  `RunSession` (OpenFOAM v2406, `writeInterval 1`, `purgeWrite 5`, a field reader running the
+  whole time): 0 of 123,962 panel values differed from the log, 0 of 10,000 points missing, no
+  solver write error, 54,782 whole field reads and 0 wrong; a log line reached the session in a
+  median 48 ms (worst 611 ms). Opt-in test `real_mon_10000_iterations` (`ORION_REAL_MON=1`).
+- MON-20 (Passing, substitute): the low-quality 3D view of a 10-million-cell block draws 57
+  frames per second (limit 30) through ORION's mesh pipeline on a software wgpu device
+  (lavapipe; full quality 15). MON-10.2 (no peak hidden by thinning) has a 5-million-point test;
+  MON-10.1 stays In progress (ORION's share of a frame is about 1 ms, the fill needs a GPU).
+  New `gpu_probe` test helper; opt-in with `ORION_REAL_GPU=1`.
+  `docs/verification/monitoring-measurements-2026-12-22.md`.
+- MON-09 (Passing, substitute): a one-hour run of the monitoring view with 20 variables and about
+  5 iterations a second used 3.25 percent of one core (limit 5) and 140 MB at the end (limit 200),
+  measured from `/proc/self` without a GPU. Memory grows about 9 KB an iteration, so the limit
+  holds up to roughly 22,000 iterations in the hour. Opt-in test
+  `test_mon_09_one_hour_run_with_20_variables_cpu_and_memory`; `StubBackend::with_output_generator`. Release builds of the app's tests compile
+  again (the audits that need egui's debug-only `style.debug` are debug-build only).
 - User guide chapter 40 (studies) now describes the Study design and optimization group, and chapter 20 the New Project "Start from" list; both said these were command-line only. The Branch folder hint no longer shows a half-built name before a value is typed. Checked on screen at 1024 x 768 under a virtual display: the New Project dialog with its template list, the template note, and all five parts of the group open, with no cut-off or overlapping text.
 - Bug fixes from the critical review: (1) `orion.exe` is a Windows GUI-subsystem program, so a double-click opens no console window; started from a terminal it attaches to that console and still prints (`console_attach`; a Windows test reads the PE subsystem field and checks that piped output still works). (2) `orion --help` lists the commands in six groups with one plain line each, and no help page, of the program or of a command, shows a requirement or test code (`cli_help`; tests enforce both). (3) README: the "tests fail by design on Linux" sentence is replaced by what is true (0 failures; two offline-only checks named).
 - PHY-02 (Passing) and PHY-09 (Passing): `gui/tests/family_audit.rs` reads every Case Setup step (advanced options, force monitoring and probes on) of each of the 10 solver families and finds no control of another family: an LES case shows the SGS model, filter width, inflow turbulence and averaging start and no other family does; a DES case shows the variant and the separated-region inputs; steady and transient RANS, laminar, LES and DES (single-phase incompressible) show no phase-fraction, solid-region, surface-tension, gravity or wall-temperature control, which only the buoyant and free-surface families show. ORION writes no solid-region (conjugate heat transfer) case, so no family shows a solid-region control.
