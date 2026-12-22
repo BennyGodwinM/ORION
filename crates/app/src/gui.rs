@@ -862,6 +862,7 @@ struct OrionApp {
     droplets: crate::screens::droplet_tracking::DropletForm,
     /// ADV-36 / ADV-37 / ADV-38: the Pipe flow section under the Droplet tracking section.
     pipe_flow: crate::screens::pipe_flow::PipeForm,
+    adv_templates: crate::screens::advanced_templates::TemplateForm,
     /// Set when the switch confirmation is cancelled: the restored banner's action takes focus.
     refocus_project_banner: bool,
     /// Issue #57: the last Undo/Redo refusal put in `project_banner`, so the next successful
@@ -1519,6 +1520,7 @@ impl OrionApp {
             study_results: Default::default(),
             droplets: Default::default(),
             pipe_flow: Default::default(),
+            adv_templates: Default::default(),
             switch_confirm_banner: None,
             refocus_project_banner: false,
             undo_refusal: None,
@@ -5334,6 +5336,16 @@ impl OrionApp {
                 } else {
                     self.pipe_flow.target = text;
                 }
+            }
+        }
+        // ADV-03 / ADV-09 / ADV-17 / ADV-29 / ADV-30 / ADV-40: advanced physics templates.
+        ui.add_space(8.0);
+        if self.adv_templates.render(ui, &self.mesh.case_dir, &options) {
+            tracing::info!("advanced template case written");
+        }
+        if std::mem::take(&mut self.adv_templates.choose_request) {
+            if let Some(dir) = (self.map_source_dialog)() {
+                self.adv_templates.target = dir.to_string_lossy().into_owned(); // path-ok: the folder field holds the path the user picked, not a message
             }
         }
     }

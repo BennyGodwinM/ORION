@@ -548,6 +548,15 @@ pub enum Command {
     /// afterwards. Exit 0 when written, 1 when an input is invalid (stderr names each problem and
     /// the fix; nothing is written), 2 for an unknown scheme or limiter name.
     ForwardStepCase(ForwardStepArgs),
+    /// NUM-20: reads the written definition of each reference case of a phase and prints one
+    /// line per case with its open data source, quantity and tolerance. Exit 0 when all 5
+    /// fields are filled for every case, 1 when a field is blank (stderr names it), 2 for an
+    /// unknown phase. Without `--phase` it reads every case.
+    CheckReferences {
+        /// The phase to check: 0 to 9, with 8a and 8b.
+        #[arg(long, value_name = "PHASE")]
+        phase: Option<String>,
+    },
     /// MSH-20: checks the shock zone of a solved compressible blunt-body case (its latest `p`)
     /// against the recommended cell size (Billig's standoff distance over 10) and prints the
     /// shock faces, the largest spacing across the shock and, when it is too coarse, the
@@ -1810,6 +1819,59 @@ pub fn shock_check(case: &std::path::Path, mach: f64, nose_radius: f64, body: &s
             eprintln!("Error: {problem}");
             EXIT_OPERATIONAL_FAILURE
         }
+    }
+}
+
+/// NUM-20: `orion check-references` — see `Command::CheckReferences`.
+pub fn check_references(phase: Option<&str>) -> i32 {
+    use numerical_trust::reference_definitions as defs;
+    if let Some(p) = phase {
+        if !defs::is_known_phase(p) {
+            eprintln!(
+                "Error: unknown phase '{p}'. Use --phase with one of {}.",
+                defs::PHASES.join(", ")
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    }
+    let cases = match defs::embedded() {
+        Ok(c) => c,
+        Err(problem) => {
+            eprintln!("Error: {problem}. Reinstall ORION or report this build.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let report = defs::check_phase(&cases, phase);
+    for check in &report.cases {
+        let Some(def) = cases.iter().find(|c| c.id == check.id) else {
+            continue;
+        };
+        println!(
+            "{}\t{}/5\t{}\t{}\t{} {}",
+            def.id,
+            check.filled(),
+            def.open_data_source,
+            def.quantity,
+            def.tolerance.map(|t| t.to_string()).unwrap_or_default(),
+            def.tolerance_unit
+        );
+        if !check.missing.is_empty() {
+            eprintln!(
+                "Error: reference case '{}' has no {}. Fill it in docs/verification/reference-cases.toml.",
+                check.id,
+                check.missing.join(", ")
+            );
+        }
+    }
+    println!(
+        "check-references: {} cases, {:.0} percent of fields filled",
+        report.cases.len(),
+        report.percent_filled()
+    );
+    if report.is_complete() {
+        EXIT_SUCCESS
+    } else {
+        EXIT_OPERATIONAL_FAILURE
     }
 }
 
@@ -3369,6 +3431,13 @@ pub fn parse() -> Cli {
 mod tests {
     /// ADV-37: `orion bend-case` writes the bend dictionary for turbulent water and refuses a
     /// laminar flow (exit 1) and an unknown fluid (exit 2).
+    #[test]
+    fn test_num_20_check_references_exit_codes() {
+        assert_eq!(check_references(Some("6")), EXIT_SUCCESS);
+        assert_eq!(check_references(None), EXIT_SUCCESS);
+        assert_eq!(check_references(Some("8")), EXIT_INVALID_INVOCATION);
+    }
+
     #[test]
     fn test_adv_37_bend_case_command_writes_the_case_and_refuses_bad_input() {
         let dir = std::env::temp_dir().join(format!("orion-bend-cli-{}", std::process::id()));

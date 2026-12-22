@@ -158,6 +158,10 @@ fn main() {
                 openfoam.as_deref(),
             ));
         }
+        Some(Command::CheckReferences { phase }) => {
+            logging::init();
+            std::process::exit(cli::check_references(phase.as_deref()));
+        }
         Some(Command::ShockCheck {
             case,
             mach,
