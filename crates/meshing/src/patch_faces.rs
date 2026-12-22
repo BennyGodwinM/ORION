@@ -1,6 +1,6 @@
 //! TOR-02-EioUsOx (issue #55): reads each patch's face count from the mesh's
 //! `constant/polyMesh/boundary`. The "Named patches" mesh check fails when a patch named on the
-//! Geometry Workspace (S-01) ends up with 0 faces — the wing that never intersected a cell. That
+//! Geometry Workspace ends up with 0 faces — the wing that never intersected a cell. That
 //! check cannot be overridden (TOR-02-JUj2d4X).
 
 use crate::quality_parser::{QualityCheck, NAMED_PATCHES};
@@ -102,7 +102,7 @@ pub fn read_boundary(case_dir: &Path) -> Result<Vec<BoundaryPatch>, String> {
 pub fn zero_faces_problem(patch: &str) -> String {
     format!(
         "Patch '{patch}' has 0 faces: the mesh does not resolve this surface. Reduce the base \
-         cell size or raise the refinement level for '{patch}' on the Mesh Workspace (S-02), \
+         cell size or raise the refinement level for '{patch}' on the Mesh Workspace, \
          then mesh again."
     )
 }
@@ -314,8 +314,7 @@ mod tests {
             check.problem.as_deref(),
             Some(
                 "Patch 'wing' has 0 faces: the mesh does not resolve this surface. Reduce the \
-                 base cell size or raise the refinement level for 'wing' on the Mesh Workspace \
-                 (S-02), then mesh again."
+                 base cell size or raise the refinement level for 'wing' on the Mesh Workspace, then mesh again."
             )
         );
         let _ = std::fs::remove_dir_all(&dir);

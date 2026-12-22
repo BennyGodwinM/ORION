@@ -5,7 +5,7 @@
 use std::io;
 use std::path::Path;
 
-/// Everything Post-Processing (S-05) is displaying when the user exports.
+/// Everything Post-Processing is displaying when the user exports.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ReportContent {
     pub case_name: String,

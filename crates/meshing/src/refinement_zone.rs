@@ -10,7 +10,7 @@ use crate::case_writer::MAX_SURFACE_LEVEL;
 use geometry::mesh::TriangleMesh;
 use std::path::{Path, PathBuf};
 
-/// The level a refinement box added on the Geometry Workspace (S-01) is shown with — labelled
+/// The level a refinement box added on the Geometry Workspace is shown with — labelled
 /// "Default: 2" on S-02 until the user edits it (TOR-02-5mrbAla). It is never applied unseen.
 pub const DEFAULT_BOX_ZONE_LEVEL: u32 = 2;
 
@@ -105,7 +105,7 @@ pub const SPHERE_RADIUS_PROBLEM: &str =
 pub const CYLINDER_RADIUS_PROBLEM: &str =
     "Cylinder radius must be greater than 0. Enter a positive radius.";
 pub const NOT_CLOSED_PROBLEM: &str = "Cannot use this surface as a refinement zone: it is not \
-     closed. Repair it on the Geometry Workspace (S-01) or choose a closed surface.";
+     closed. Repair it on the Geometry Workspace or choose a closed surface.";
 pub const OUTSIDE_DOMAIN_PROBLEM: &str = "This refinement zone lies outside the domain, so it \
      would refine no cells. Move it inside the domain box or remove it.";
 
@@ -364,7 +364,7 @@ mod tests {
         assert_eq!(
             err.message,
             "Cannot use this surface as a refinement zone: it is not closed. Repair it on the \
-             Geometry Workspace (S-01) or choose a closed surface."
+             Geometry Workspace or choose a closed surface."
         );
     }
 

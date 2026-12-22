@@ -59,7 +59,7 @@ pub struct HistoryContext {
 /// application both show.
 pub fn stop_instruction(job: &str) -> String {
     format!(
-        "{job} is running. Stop it on Run & Monitoring (S-04) — or wait for it to finish — then \
+        "{job} is running. Stop it on Run & Monitoring — or wait for it to finish — then \
          try again."
     )
 }

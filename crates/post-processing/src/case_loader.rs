@@ -1,4 +1,4 @@
-//! Loads everything Post-Processing (S-05) shows for one case, straight from the case folder
+//! Loads everything Post-Processing shows for one case, straight from the case folder
 //! — the final time directory's fields, the polyMesh, `nu`, and the solver named in
 //! `system/controlDict` — so a case solved from a plain WSL terminal reads exactly like one
 //! solved through the application (TOR-05-jOrfkkV). Designed to run on a background thread

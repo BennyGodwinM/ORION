@@ -1550,7 +1550,7 @@ fn parse_probe_locations(
         return Err(FieldError::field(
             id,
             "The project has no length unit, so the probe points cannot be converted to \
-             metres. Create a project with \"New Project\" on the Geometry Workspace (S-01) to \
+             metres. Create a project with \"New Project\" on the Geometry Workspace to \
              choose its unit."
                 .to_string(),
         ));
@@ -2396,7 +2396,7 @@ impl WizardState {
                 location: ErrorLocation::ForceMonitoring,
                 message: "The project has no length unit, so the moment centre and reference \
                           lengths cannot be converted to metres. Create a project with \"New \
-                          Project\" on the Geometry Workspace (S-01) to choose its unit."
+                          Project\" on the Geometry Workspace to choose its unit."
                     .to_string(),
             });
             return Err(errors);

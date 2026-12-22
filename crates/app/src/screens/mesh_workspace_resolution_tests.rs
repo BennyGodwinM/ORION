@@ -350,7 +350,7 @@ fn test_tor_02_vxorsec_invalid_zone_blocks_mesh() {
     assert!(
         texts.contains(
             &"Cannot use this surface as a refinement zone: it is not closed. Repair it on the \
-              Geometry Workspace (S-01) or choose a closed surface."
+              Geometry Workspace or choose a closed surface."
                 .to_string()
         ),
         "{texts:?}"
@@ -411,8 +411,7 @@ fn test_tor_02_nr3jm1m_domain_not_enclosing_patch_blocks_mesh() {
     assert_eq!(
         ws.error.as_ref().unwrap().display_text(),
         "Cannot mesh: patch 'wing' lies on or outside the domain boundary, so the mesh would not \
-         contain it. Set the upstream and downstream distances above 0 on the Geometry Workspace \
-         (S-01) so the domain encloses 'wing'."
+         contain it. Set the upstream and downstream distances above 0 on the Geometry Workspace so the domain encloses 'wing'."
     );
     let texts = show(&ctx, &mut ws);
     assert!(
@@ -451,7 +450,7 @@ fn test_tor_02_eiousox_zero_face_patch_fails_named_patches_check() {
     assert!(
         texts.contains(
             &"Patch 'wing' has 0 faces: the mesh does not resolve this surface. Reduce the base \
-              cell size or raise the refinement level for 'wing' on the Mesh Workspace (S-02), \
+              cell size or raise the refinement level for 'wing' on the Mesh Workspace, \
               then mesh again."
                 .to_string()
         ),
