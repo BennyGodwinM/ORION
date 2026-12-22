@@ -684,7 +684,7 @@ fn is_solver_output_dir(name: &str) -> bool {
         || name.parse::<f64>().map(|t| t != 0.0).unwrap_or(false)
 }
 
-pub(crate) fn copy_case(
+pub fn copy_case(
     src: &Path,
     dst: &Path,
     keep_mesh: bool,
