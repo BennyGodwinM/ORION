@@ -719,3 +719,27 @@ what: The temperature, in kelvin, held on every Wall patch. Leave it blank for w
 does: Fixes T on the walls, so the walls heat or cool the fluid beside them and drive the buoyant flow.
 normal: A few to a few tens of kelvin from the freestream value, such as 308 K against 288 K.
 risk: A large difference needs a smaller time step, and a very large one is outside the perfect-gas model with constant properties.
+
+[case.sgs_model] SGS model
+what: The sub-grid-scale model of a large-eddy simulation: how the eddies smaller than a cell act on the resolved flow.
+does: Adds an eddy viscosity (and, for kEqn and dynamicKEqn, a transport equation for the sub-grid kinetic energy k) to the momentum equation.
+normal: WALE is a good start; Smagorinsky is the simplest; the k-equation models cost more.
+risk: Smagorinsky adds viscosity even in laminar flow and near walls, which can suppress transition; a model on a mesh too coarse to resolve the large eddies gives a poor result whatever the choice.
+
+[case.les_delta] LES filter width
+what: How the cell size sets the filter width the sub-grid model works at.
+does: cubeRootVol uses the cube root of the cell volume; vanDriest damps it near walls.
+normal: cubeRootVol on a mesh that is close to cubic; vanDriest where walls are resolved.
+risk: A cell much longer in one direction makes the cube root a poor measure of the eddies it can resolve.
+
+[case.averaging_start] Averaging start time
+what: The simulated time at which the mean and fluctuation fields start to be averaged.
+does: Starts the fieldAverage function object there, writing the mean velocity and pressure and the velocity fluctuations.
+normal: After the flow has lost its start, for example after one or two flow-through times of the domain.
+risk: Averaging from too early includes the start-up transient; averaging over too short a time leaves the statistics noisy. There is no default: it depends on your flow.
+
+[case.inflow_turbulence] Inflow turbulence
+what: Whether the inlet adds random fluctuations to the mean velocity (turbulentInlet).
+does: Sizes the fluctuations from the turbulence intensity, so the flow does not enter as a smooth stream.
+normal: Random fluctuations when the inflow should be turbulent; none when the flow develops its own turbulence.
+risk: The fluctuations are random in space and time, so they decay quickly: a long inlet section, or a precursor run, gives a more realistic inflow.

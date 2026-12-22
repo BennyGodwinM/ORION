@@ -361,7 +361,46 @@ fn field_help(id: FieldId) -> Option<&'static str> {
         FieldId::FreestreamPressure => "case.freestream_pressure",
         FieldId::Gravity => "case.gravity",
         FieldId::WallTemperature => "case.wall_temperature",
+        FieldId::AveragingStart => "case.averaging_start",
     })
+}
+
+/// PHY-03: a labelled drop-down over `all`; `Some(choice)` the frame a different one is picked.
+#[allow(clippy::too_many_arguments)]
+fn labelled_choice<T: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    label: &str,
+    id_source: &str,
+    current: T,
+    all: &[T],
+    name: impl Fn(T) -> String,
+    hover: &str,
+    help: &str,
+) -> Option<T> {
+    let mut picked = None;
+    ui.horizontal(|ui| {
+        let label = ui.label(label);
+        egui::ComboBox::from_id_source(id_source)
+            .selected_text(name(current))
+            .show_ui(ui, |ui| {
+                for candidate in all {
+                    if crate::widgets::selectable::selectable_label(
+                        ui,
+                        current == *candidate,
+                        name(*candidate),
+                    )
+                    .clicked()
+                    {
+                        picked = Some(*candidate);
+                    }
+                }
+            })
+            .response
+            .on_hover_text(hover)
+            .labelled_by(label.id);
+        crate::option_help::button(ui, help);
+    });
+    picked.filter(|p| *p != current)
 }
 
 /// A labelled single-line text field with its validation error (if any) directly beneath it.
@@ -1384,15 +1423,17 @@ impl CaseSetupWizard {
         let laminar = self.wizard.family().is_laminar();
         // A free-surface family (interFoam) uses water and air as they are.
         let vof = self.wizard.family().is_vof();
+        // An LES case asks for the intensity and length scale only when it uses them.
+        let (uses_intensity, uses_length) = (
+            self.wizard.uses_turbulence_intensity(),
+            self.wizard.uses_turbulence_length_scale(),
+        );
         egui::CollapsingHeader::new("Inflow and fluid")
             .default_open(true)
             .show_remembered(ui, "case_setup/inflow", |ui| {
                 for (id, label) in fields.into_iter().filter(|(id, _)| {
-                    !(laminar
-                        && matches!(
-                            id,
-                            FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
-                        ))
+                    !(!uses_intensity && *id == FieldId::TurbulenceIntensity)
+                        && !(!uses_length && *id == FieldId::TurbulenceLengthScale)
                         && !(vof && *id == FieldId::KinematicViscosity)
                 }) {
                     let label = label.as_str();
@@ -1449,6 +1490,11 @@ impl CaseSetupWizard {
 
         if laminar {
             ui.label("Laminar flow: no turbulence model is used.");
+            return;
+        }
+        // PHY-03: large-eddy simulation has a sub-grid-scale model, not a RANS one.
+        if self.wizard.family().is_les() {
+            self.render_les_settings(ui, &errors);
             return;
         }
         egui::CollapsingHeader::new("Turbulence model")
@@ -1517,6 +1563,74 @@ impl CaseSetupWizard {
                 {
                     ui.colored_label(ui.visuals().error_fg_color, error);
                 }
+            });
+    }
+
+    /// PHY-03: the large-eddy simulation inputs: the SGS model, the filter width, the time the
+    /// averaging starts (no default) and the inflow turbulence.
+    fn render_les_settings(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
+        use case_writer::les::{
+            InflowGeneration, LesDelta, SgsModel, AVERAGING_START_FIELD, INFLOW_GENERATION_FIELD,
+            LES_DELTA_FIELD, SGS_MODEL_FIELD,
+        };
+        egui::CollapsingHeader::new("Large-eddy simulation")
+            .default_open(true)
+            .show_remembered(ui, "case_setup/les", |ui| {
+                if let Some(model) = labelled_choice(
+                    ui,
+                    SGS_MODEL_FIELD,
+                    "case_setup_sgs_model",
+                    self.wizard.les.sgs_model,
+                    &SgsModel::ALL,
+                    |m| m.name().to_string(),
+                    "The sub-grid-scale model: how the eddies smaller than a cell act on the resolved flow",
+                    "case.sgs_model",
+                ) {
+                    self.wizard.les.sgs_model = model;
+                    self.commit_requested = true;
+                }
+                if let Some(delta) = labelled_choice(
+                    ui,
+                    LES_DELTA_FIELD,
+                    "case_setup_les_delta",
+                    self.wizard.les.delta,
+                    &LesDelta::ALL,
+                    |d| d.name().to_string(),
+                    "How the cell size sets the filter width the model works at",
+                    "case.les_delta",
+                ) {
+                    self.wizard.les.delta = delta;
+                    self.commit_requested = true;
+                }
+                if let Some(inflow) = labelled_choice(
+                    ui,
+                    INFLOW_GENERATION_FIELD,
+                    "case_setup_inflow_turbulence",
+                    self.wizard.les.inflow,
+                    &InflowGeneration::ALL,
+                    |g| g.label().to_string(),
+                    "Whether the inlet adds random fluctuations to the mean inflow",
+                    "case.inflow_turbulence",
+                ) {
+                    self.wizard.les.inflow = inflow;
+                    self.commit_requested = true;
+                }
+                let id = FieldId::AveragingStart;
+                let location = ErrorLocation::Field(id);
+                let focus = self.take_focus(errors, &location);
+                // Required with no default, so its error shows from the start (not only once typed).
+                let error = self
+                    .visible_error(errors, &location, true)
+                    .map(str::to_string);
+                self.commit_requested |= text_field(
+                    ui,
+                    AVERAGING_START_FIELD,
+                    self.text_of_mut(id),
+                    field_id(id),
+                    error.as_deref(),
+                    focus,
+                    field_help(id),
+                );
             });
     }
 
@@ -2121,7 +2235,14 @@ impl CaseSetupWizard {
         if transient && !adjusts {
             ui.label("Every step is the time step above (this solver cannot adapt its step).");
         } else if transient {
-            self.commit_requested |= ui
+            if self.wizard.family().is_les() {
+                // PHY-03: the Courant number is the target an LES time step is set from.
+                ui.label(
+                    "The time step follows the Courant number above (1 or less); the time step \
+                     above is only the first guess.",
+                );
+            } else {
+                self.commit_requested |= ui
                 .checkbox(
                     &mut self.wizard.controls.adjust_time_step,
                     ADJUST_TIME_STEP_LABEL,
@@ -2131,6 +2252,7 @@ impl CaseSetupWizard {
                      the maximum; off, every step is the time step above",
                 )
                 .changed();
+            }
             // PHY-06: the time scheme.
             let current = self.wizard.controls.time_scheme;
             let mut picked = None;
@@ -2387,12 +2509,10 @@ impl CaseSetupWizard {
             {
                 continue;
             }
-            // A laminar family has no turbulence inputs.
-            if self.wizard.family().is_laminar()
-                && matches!(
-                    id,
-                    FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
-                )
+            // A laminar family has no turbulence inputs; an LES case only the ones it uses.
+            if (!self.wizard.uses_turbulence_intensity() && id == FieldId::TurbulenceIntensity)
+                || (!self.wizard.uses_turbulence_length_scale()
+                    && id == FieldId::TurbulenceLengthScale)
             {
                 continue;
             }
@@ -2411,6 +2531,17 @@ impl CaseSetupWizard {
         }
         ui.label(if self.wizard.family().is_laminar() {
             "Turbulence model: none (laminar)".to_string()
+        } else if self.wizard.family().is_les() {
+            format!(
+                "LES: {} model, {} filter width, averaging from {} s, inflow turbulence: {}",
+                self.wizard.les.sgs_model.name(),
+                self.wizard.les.delta.name(),
+                match self.wizard.les.averaging_start_text.trim() {
+                    "" => "—",
+                    t => t,
+                },
+                self.wizard.les.inflow.label()
+            )
         } else {
             format!(
                 "Turbulence model: {}",
