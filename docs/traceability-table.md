@@ -102,13 +102,13 @@ A row with two codes, for example I+S, needs both tests to pass.
 | REL-08 | P1  | 3   | F    | Stop during meshing, motorBike                  | Passing     |
 | REL-09 | P0  | 1   | F    | Full disk in test virtual machine               | Passing     |
 | REL-10 | P1  | 1   | F    | One flipped bit in project file                 | Passing     |
-| REL-11 | P0  | 3   | F+S  | pitzDaily with GUI stopped mid-solve            | In progress |
+| REL-11 | P0  | 3   | F+S  | pitzDaily with GUI stopped mid-solve            | Passing     |
 | REL-12 | P0  | 3   | F    | Solver stopped at random iteration              | Passing     |
 | REL-13 | P0  | 3   | F    | GUI crash with 10,000-iteration history         | Passing     |
 | REL-14 | P1  | 3   | F    | Hand-truncated time directory                   | Passing     |
 | REL-15 | P0  | 3   | V    | Stopped and resumed steady run vs uninterrupted | Passing     |
 | REL-16 | P1  | 3   | I    | 10 GB storage limit                             | Passing     |
-| REL-17 | P0  | 3   | S    | Three close choices during solve                | In progress |
+| REL-17 | P0  | 3   | S    | Three close choices during solve                | Passing     |
 
 ### 2.4 Project and Case Management (PRJ)
 

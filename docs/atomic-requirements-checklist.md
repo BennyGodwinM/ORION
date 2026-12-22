@@ -120,15 +120,15 @@ The specification and the reference cases give the limits. Where the specificati
 | REL-09.2 | Free space that triggers the safe pause | equal to 1 | GB | Fill a test disk | \[x\] |
 | REL-09.3 | Damaged files after the disk fills | equal to 0 | files | Checksum all project files | \[x\] |
 | REL-10.1 | Single flipped bits found on open | equal to 1 of 1 | faults | Flip one bit, open the file | \[ \] |
-| REL-11.1 | Time for live residuals to resume after the GUI restarts | less than 5 | s | Kill GUI mid-solve, relaunch, time it | \[ \] |
-| REL-11.2 | Missing points in the residual history | equal to 0 | points | Compare with the solver log | \[ \] |
+| REL-11.1 | Time for live residuals to resume after the GUI restarts | less than 5 | s | Kill GUI mid-solve, relaunch, time it | \[x\] |
+| REL-11.2 | Missing points in the residual history | equal to 0 | points | Compare with the solver log | \[x\] |
 | REL-12.1 | Iterations lost after the solver is killed | at most 1 | write interval | Kill at a random iteration, resume | \[ \] |
 | REL-13.1 | Missing points after a GUI crash | equal to 0 | points | Compare history with the log | \[ \] |
 | REL-14.1 | Truncated time directories used for resume | equal to 0 | directories | Truncate by hand, resume | \[ \] |
 | REL-15.1 | Final force coefficient difference after stop and resume | within 0.1 | percent | Compare with an uninterrupted run | \[ \] |
 | REL-15.2 | Gaps in iteration numbering after resume | equal to 0 | gaps | Read the solver log | \[ \] |
 | REL-16.1 | Latest valid time directories removed by pruning | equal to 0 | directories | Prune with a 10 GB limit | \[ \] |
-| REL-17.1 | Close choices that leave a restartable case | equal to 3 of 3 | choices | Test each choice | \[ \] |
+| REL-17.1 | Close choices that leave a restartable case | equal to 3 of 3 | choices | Test each choice | \[x\] |
 
 ### 2.4 Project and Case Management (PRJ)
 
