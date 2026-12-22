@@ -959,14 +959,14 @@ pub fn write_case(
     {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
-            format!("{problem} (Domain & Refinement, Geometry Workspace S-01)"),
+            format!("{problem} (Domain & Refinement, Geometry Workspace)"),
         ));
     }
     for (i, b) in refinement_boxes.iter().enumerate() {
         if let Some(problem) = b.problem(i + 1) {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
-                format!("{problem} (Domain & Refinement, Geometry Workspace S-01)"),
+                format!("{problem} (Domain & Refinement, Geometry Workspace)"),
             ));
         }
     }
@@ -3202,7 +3202,7 @@ mod tests {
                 good_domain,
                 b,
                 "Box 1 half-size Z must be a number greater than 0. Enter a positive size. \
-                 (Domain & Refinement, Geometry Workspace S-01)",
+                 (Domain & Refinement, Geometry Workspace)",
             ));
         }
         for bad in [-1.0f64, f64::NAN] {
@@ -3213,7 +3213,7 @@ mod tests {
                 },
                 good_box,
                 "Downstream (chords) must be a number of 0 or more. Enter 0 or a positive number of \
-                 chords. (Domain & Refinement, Geometry Workspace S-01)",
+                 chords. (Domain & Refinement, Geometry Workspace)",
             ));
         }
         for (i, (domain, b, message)) in cases.into_iter().enumerate() {

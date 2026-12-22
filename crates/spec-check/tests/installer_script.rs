@@ -200,3 +200,29 @@ fn test_installer_workflow_builds_scans_installs_and_uninstalls() {
         assert!(wf.contains(needle), "installer.yml lacks {needle}");
     }
 }
+
+/// The project is released under the MIT licence: the file exists, every crate takes the
+/// workspace `license`, and the installer installs the text next to orion.exe.
+#[test]
+fn test_the_mit_licence_file_is_declared_and_installed() {
+    let licence = std::fs::read_to_string(root().join("LICENSE")).unwrap();
+    assert!(
+        licence.starts_with("MIT License"),
+        "LICENSE is not the MIT text"
+    );
+    assert!(licence.contains("Permission is hereby granted, free of charge"));
+    let workspace = std::fs::read_to_string(root().join("Cargo.toml")).unwrap();
+    assert!(workspace.contains("license = \"MIT\""));
+    for entry in std::fs::read_dir(root().join("crates")).unwrap() {
+        let manifest = entry.unwrap().path().join("Cargo.toml");
+        let text = std::fs::read_to_string(&manifest).unwrap();
+        assert!(
+            text.contains("license.workspace = true"),
+            "{} does not take the workspace licence",
+            manifest.display()
+        );
+    }
+    assert!(section(&iss(), "Files")
+        .iter()
+        .any(|l| l.contains("\"..\\LICENSE\"") && l.contains("DestName: \"LICENSE.txt\"")));
+}

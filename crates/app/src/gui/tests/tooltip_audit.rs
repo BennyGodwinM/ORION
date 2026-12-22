@@ -56,6 +56,7 @@ pub(super) fn controls(ctx: &egui::Context) -> Vec<Control> {
                         | T::DragValue
                         | T::ColorButton
                         | T::ImageButton
+                        | T::CollapsingHeader
                 );
                 if !interactive || !w.enabled || w.interact_rect.area() < 1.0 {
                     continue;
@@ -129,6 +130,8 @@ fn missing_on_active_screen(
     }
     let all_texts = texts(&out);
     let mut list = controls(ctx);
+    // A group's header names what it holds: it needs no tooltip (it is in the keyboard audit).
+    list.retain(|c| c.kind != "CollapsingHeader");
     list.sort_by(|a, b| a.rect.min.y.total_cmp(&b.rect.min.y));
     let total = list.len();
     let mut missing = Vec::new();
@@ -225,7 +228,16 @@ pub(super) fn walk_screens(
     let _ = std::fs::remove_dir_all(dir);
     type Opener = fn(&mut OrionApp, &egui::Context);
     let openers: [(&str, Opener); 11] = [
-        ("Settings > OpenFOAM", |a, _| a.openfoam.open_screen(None)),
+        ("Settings > OpenFOAM", |a, _| {
+            a.openfoam.open_screen(None);
+            // Detection runs on a thread; a result arriving mid-walk re-lays the dialog out
+            // and drops the focus (flaky on a loaded Windows runner), so let it finish first.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            while a.openfoam.is_busy() && std::time::Instant::now() < deadline {
+                let _ = a.openfoam.poll();
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        }),
         ("Settings > General", |a, _| a.general.open_screen(None)),
         ("Settings > Shortcuts", |a, _| a.open_shortcuts_screen(None)),
         ("Settings > All settings", |a, _| {
@@ -361,18 +373,18 @@ fn is_dialog_line(line: &str) -> bool {
 
 /// What the keyboard walk found on one screen.
 #[derive(Default, Debug)]
-struct KeyboardWalk {
-    controls: usize,
-    unreached: Vec<String>,
-    no_focus_mark: Vec<String>,
-    order_jumps: usize,
+pub(super) struct KeyboardWalk {
+    pub(super) controls: usize,
+    pub(super) unreached: Vec<String>,
+    pub(super) no_focus_mark: Vec<String>,
+    pub(super) order_jumps: usize,
     /// The labels of the controls in the order Tab visited them.
-    sequence: Vec<String>,
+    pub(super) sequence: Vec<String>,
 }
 
 /// Presses Tab through a screen and records which controls took focus, in which order, and
 /// whether focusing each one changed what is painted on it.
-fn keyboard_walk(
+pub(super) fn keyboard_walk(
     ctx: &egui::Context,
     app: &mut OrionApp,
     clock: &mut f64,
@@ -417,6 +429,7 @@ fn keyboard_walk(
     let focused_at_start = ctx.memory(|m| m.focused());
     let mut seen: Vec<egui::Id> = Vec::new();
     let mut focus_rect = std::collections::HashMap::new();
+    let mut last_right = f32::MAX;
     let mut last_y = f32::NEG_INFINITY;
     let mut shown = std::collections::HashSet::new();
     for _ in 0..400 {
@@ -444,10 +457,14 @@ fn keyboard_walk(
         if let Some(c) = list.iter().find(|c| c.id == id) {
             focus_rect.insert(id, c.rect);
             // The first stop is wherever focus happened to start: not counted.
-            if walk.sequence.len() > 2 && c.rect.min.y + 2.0 < last_y {
+            // Going on to the next column (the control starts right of the last one's end) is
+            // reading order, not a jump up the screen.
+            let next_column = c.rect.min.x >= last_right;
+            if walk.sequence.len() > 2 && c.rect.min.y + 2.0 < last_y && !next_column {
                 walk.order_jumps += 1;
             }
             last_y = c.rect.min.y;
+            last_right = c.rect.max.x;
             let now = painted_near(&out);
             if focused_at_start == Some(id) || painted_differs(&before, &now, c.rect) {
                 shown.insert(id);
@@ -553,11 +570,12 @@ fn test_uix_15_tab_reaches_every_control_and_each_shows_focus() {
         let w = keyboard_walk(ctx, app, clock, dialog);
         controls += w.controls;
         if name != "Command palette" {
-            problems.extend(
-                w.unreached
-                    .iter()
-                    .map(|u| format!("{name}: not reached by Tab: {u}")),
-            );
+            problems.extend(w.unreached.iter().map(|u| {
+                format!(
+                    "{name}: not reached by Tab: {u} (Tab visited {:?})",
+                    w.sequence
+                )
+            }));
         }
         problems.extend(
             w.no_focus_mark
@@ -596,15 +614,29 @@ fn scan_scaled(factor: f32) -> (usize, Vec<String>) {
 
 /// [`scan_scaled`] on a window of another size.
 fn scan_scaled_in(factor: f32, size: egui::Vec2) -> (usize, Vec<String>) {
+    scan_scaled_with(&walk_screens, factor, size)
+}
+
+/// A screen walker: calls its visitor on each screen state.
+pub(super) type Walker =
+    dyn Fn(&mut dyn FnMut(&str, bool, &egui::Context, &mut OrionApp, &mut f64));
+
+/// [`scan_scaled_in`] over the screen states `walk` visits.
+pub(super) fn scan_scaled_with(
+    walk: &Walker,
+    factor: f32,
+    size: egui::Vec2,
+) -> (usize, Vec<String>) {
     WINDOW_SIZE.with(|s| s.set(size));
     let mut problems = Vec::new();
     let mut screens = 0;
-    let mut scaled = false;
-    walk_screens(&mut |name, _dialog, ctx, app, clock| {
-        if !scaled {
+    walk(&mut |name, _dialog, ctx, app, clock| {
+        // Each screen walk may use a context of its own (a dialog, a run): scale every one once.
+        let mark = egui::Id::new("text-scale-applied");
+        if ctx.data(|d| d.get_temp::<bool>(mark)).is_none() {
             crate::theme::apply_style(ctx);
             scale_text(ctx, factor);
-            scaled = true;
+            ctx.data_mut(|d| d.insert_temp(mark, true));
         }
         screens += 1;
         let mut out = frame_at(ctx, app, vec![], *clock);

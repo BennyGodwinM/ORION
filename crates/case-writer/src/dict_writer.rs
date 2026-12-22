@@ -923,7 +923,7 @@ fn io_error(relative: &str, e: std::io::Error) -> Vec<FieldError> {
 }
 
 /// Sets the top-level (unindented) `key value;` line, replacing its value, or appends one.
-fn set_top_level_entry(text: String, key: &str, value: &str) -> String {
+pub(crate) fn set_top_level_entry(text: String, key: &str, value: &str) -> String {
     let is_entry = |line: &str| {
         line.strip_prefix(key)
             .is_some_and(|rest| rest.starts_with([' ', '\t']))

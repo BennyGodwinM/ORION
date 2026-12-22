@@ -306,7 +306,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | RUN-11 | P1  | 3   | I    | Wall-time limit                        | Passing     |
 | RUN-12 | P0  | 2   | F    | 6 injected failure types               | Passing     |
 | RUN-13 | P1  | 3   | F    | Deliberately unstable case             | Passing     |
-| RUN-14 | P2  | 8a  | S    | Test Slurm cluster                     | Not started |
+| RUN-14 | P2  | 8a  | S    | Test Slurm cluster                     | In progress |
 | RUN-15 | P2  | 8a  | S    | GPU-capable build                      | Not started |
 | RUN-16 | P1  | 3   | I    | Finish, fail, converge events          | In progress |
 | RUN-17 | P0  | 2   | I+R  | 1-million-line log                     | Passing     |
@@ -376,13 +376,13 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-07 | P1  | 9   | S    | First-start tour                                                            | Passing     |
 | UIX-08 | P1  | 9   | S    | Usability test, 5 new users                                                 | Not started |
 | UIX-09 | P0  | 5   | S    | Zone display size check                                                     | Passing |
-| UIX-10 | P1  | 9   | A    | Terminology audit                                                           | In progress |
+| UIX-10 | P1  | 9   | A    | Terminology audit                                                           | Passing     |
 | UIX-11 | P0  | 3   | S    | History panel rollback                                                      | Passing     |
 | UIX-12 | P1  | 9   | S    | 10 scripted states                                                          | Passing     |
 | UIX-13 | P1  | 9   | S    | 20 sample command words                                                     | Passing |
 | UIX-14 | P2  | 9   | A    | Technical writer review                                                     | In progress |
-| UIX-15 | P1  | 9   | S    | Keyboard-only pitzDaily run and 100-screen focus audit                      | In progress |
-| UIX-16 | P1  | 9   | S    | 20 main screens at 200 percent text scaling                                 | In progress |
+| UIX-15 | P1  | 9   | S    | Keyboard-only pitzDaily run and 100-screen focus audit                      | Passing     |
+| UIX-16 | P1  | 9   | S    | 20 main screens at 200 percent text scaling                                 | Passing     |
 | UIX-17 | P2  | 9   | A    | Accessibility scan of 20 main screens                                       | In progress |
 | UIX-18 | P1  | 9   | A    | Grey-scale screenshots of workflow bar, mesh report, residual plot          | In progress |
 | UIX-19 | P1  | 9   | S    | Offline wiki open, page count, 20-term search                               | Not started |
@@ -489,7 +489,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-02 | P0  | 8a  | S    | Scripted full workflow                | Passing     |
 | INT-03 | P0  | 8a  | S    | Machine with no display, pitzDaily    | Passing     |
 | INT-04 | P1  | 8a  | S    | Recorded session of 50 actions        | Passing     |
-| INT-05 | P1  | 8a  | S    | Sample plugin                         | Not started |
+| INT-05 | P1  | 8a  | S    | Sample plugin                         | Passing     |
 | INT-06 | P0  | 8a  | G    | Two setups differing in one value     | Passing     |
 | INT-07 | P1  | 8a  | S    | One-dimension CAD change              | Not started |
 | INT-08 | P1  | 8a  | U    | Named dimension changed by 10 percent | Not started |
@@ -499,16 +499,16 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-12 | P2  | 8b  | S    | Optimizer with 20 evaluations         | Passing     |
 | INT-13 | P1  | 6   | U    | Two merged studies                    | Passing     |
 | INT-14 | P2  | 8b  | V    | Held-out surrogate case               | Passing     |
-| INT-15 | P1  | 8a  | S    | Test cluster                          | Not started |
-| INT-16 | P2  | 8a  | S    | Container image run                   | Not started |
-| INT-17 | P1  | 7   | R    | Case with in-situ slices              | Not started |
-| INT-18 | P1  | 7   | R    | Compressed vs plain case              | Not started |
+| INT-15 | P1  | 8a  | S    | Test cluster                          | In progress |
+| INT-16 | P2  | 8a  | S    | Container image run                   | Passing     |
+| INT-17 | P1  | 7   | R    | Case with in-situ slices              | Passing     |
+| INT-18 | P1  | 7   | R    | Compressed vs plain case              | Passing     |
 | INT-19 | P0  | 9   | A    | About window licence list             | In progress |
 | INT-20 | P0  | 9   | A    | About window and installer notice     | In progress |
 | INT-21 | P1  | 8a  | I    | Two OpenFOAM installations            | In progress |
 | INT-22 | P0  | 9   | S    | pitzDaily with network off            | Passing |
 | INT-23 | P0  | 9   | A    | Network monitor during full workflow  | Passing |
-| INT-24 | P2  | 9   | A    | Locked mode                           | Not started |
+| INT-24 | P2  | 9   | A    | Locked mode                           | In progress |
 
 ### 6.4 Performance, Verification, and Release (VER)
 
@@ -530,11 +530,11 @@ A row with two codes, for example I+S, needs both tests to pass.
 | VER-14 | P2  | 9   | S    | Forced crash consent prompt                                                           | Not started |
 | VER-15 | P0  | 9   | A    | Licence scan                                                                          | In progress |
 | VER-16 | P0  | 9   | A    | Windows signature check on installer and executables (certificate ordered in Phase 0) | Not started |
-| VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | Not started |
+| VER-17 | P1  | 9   | S    | Bad-signature update and rollback test                                                | In progress |
 | VER-18 | P0  | 9   | S    | One project per earlier released version, backup check                                | In progress |
 | VER-19 | P1  | 0   | A    | Two builds on two machines, checksum compare                                          | Not started |
 | VER-20 | P1  | 9   | A    | Release check of example results per solver type and application                      | Not started |
-| VER-21 | P1  | 9   | S    | Release script run on a clean runner from one tag                                     | Not started |
+| VER-21 | P1  | 9   | S    | Release script run on a clean runner from one tag                                     | In progress |
 | VER-22 | P1  | 9   | S    | 24-hour network trace with each of the 3 update sources                               | Not started |
 | VER-23 | P1  | 9   | S    | 10 scripted updates, with and without an active run                                   | Not started |
 | VER-24 | P2  | 9   | S    | Test feed of 5 stable and 5 preview releases                                          | Not started |
@@ -641,6 +641,8 @@ Choices made by a session that could not ask, so work could go on. Each can be r
 | UIX-03 | The spec lists families (LES, multiphase, reacting, species) that are not built, so a control audit of them is not possible. | The audit covers the 8 families that exist (steady and transient incompressible RANS, steady and transient compressible RANS, icoFoam laminar, rhoCentralFoam, buoyant RANS, interFoam): each shows its own controls on the four Case Setup steps and none of another family's. | When a new family is added, add its controls to `FAMILY_CONTROLS` in `gui/tests/family_audit.rs`; the test then audits it. |
 | UIX-23 (and BAS-14, UIX-24) | The spec asks for a dark and a light theme, a switch between them and a follow-system mode. Benny asked on 22 December 2026 for dark mode to be enforced ("dark mode enforced", read as: ORION always uses the dark theme, like AVIDES's default). | The theme is fixed to Dark. `ThemeChoice::mode` always returns Dark, so a state file that holds Light or Follow system still loads and draws dark; Settings > General says the theme is Dark instead of offering a choice; the "Use Light Theme", "Use Dark Theme" and "Follow System Theme" palette commands are gone (the palette keeps 50 commands); Settings > All settings lists Theme with the one choice Dark. The light tokens stay in `theme.rs` and the theme file so the choice can come back. Contrast, border and icon scans now run on the dark theme only; the UIX-23 tests check that every stored theme and ten Windows theme changes leave the app dark. UIX-23 stays Passing for the new reading. | Restore `ThemeChoice::mode` (Dark, Light, follow `system`) and `ThemeChoice::ALL`, the three palette commands and the radio buttons in `general_settings.rs`, set `app_settings` Theme back to Dark, Light, Follow system, and put `Mode::Light` back in the contrast scans (see PR for the removed tests). |
 | UIX-05 | "A topic for each module in this document": the spec's own master list (A.2) is Sections 2 to 15, 14 modules. | Five topics were written to cover the modules that had none (architecture, everyday behaviour, projects, advanced physics, integration); a test maps each of the 14 section codes to a topic and finds it by one term in under 200 ms. Sections 17 and 18 have no entry, as A.2 says. | Edit `help_topics.txt`; the test names any module without a topic. |
+| UIX-10, UIX-15, UIX-16 | UIX-15's workflow is pitzDaily; no pitzDaily GUI template exists, and the operating system's file dialog cannot be driven from a test. UIX-16 says "20 screens" and 200 % text on Windows. UIX-10 names menus, icons and tree items. | UIX-15.1: `test_uix_15_the_workflow_from_geometry_to_result_needs_no_pointer` takes a project with an imported surface through naming patches (face list), Mesh, Case Setup, Solve, F5 and the result with key events only (0 pointer events; the stub backend runs the solver). Choosing the file in the OS dialog is outside it. UIX-15.2: Tab and the focus mark are audited on 101 screen states (every Case Setup step of all 8 families, advanced options off and on, every dialog, the tour cards, a running and a converged run). UIX-16: no clipped or overlapping text at 200 % on the same 101 states. UIX-10: one word per action across the native menus, the palette, the Model Tree menus, the 3D view menu, every icon label and every button, checkbox and link (20 verb pairs; one icon has one label and the reverse). | Run `test_uix_15_*`, `test_uix_16_*` and `test_uix_10_*` on Windows with the real 200 % text size and run the real pitzDaily by keyboard once; set back to In progress if a screen clips there. `test_uix_16_*` earlier scanned only the first screen with the app's style (dialogs and run screens used egui's default style); fixed with plot axis heights that follow the text size and a wider settings field. |
+| UIX-41 | UIX-41.1 asks for user-visible strings outside resource files; all strings are inline in the screens (about 460 direct widget literals, 530 text constants, many `format!` strings), so moving them is a large refactor that conflicts with every open UI branch. | UIX-41.2 and 41.3 already pass. UIX-41 stays In progress. Separately, and not a requirement: the workflow bar's "Next:" line (`workflow_state::next_step`, test `test_next_step_leads_through_the_pipeline`, asserted at each stage of the keyboard-only workflow) and the closed "Studies and add-on tools (optional)" group in Case Setup (`test_case_setup_optional_tools_start_closed`) answer the review's "overcrowded, no next step" findings without removing a feature. | Decide whether to move strings to a resource file after the UI restyle lands. Tests that open Case Setup pre-open the group in `test_app()`. |
 | UIX-24, UIX-25 | The rows say "20 screens"; the scans cover every walked screen state (30+ states, both themes), and the timing and screenshot rows run on the app's own frames, not on a Windows machine. | Passing on the app's frames: text, borders, focus ring, icon strokes (3:1 against the fill behind them) and plot lines are scanned; a theme file's 10 token changes, 20 invalid files, round trip and the under-1-second switch are tests. | Re-run `test_uix_24_*` and `test_uix_25_*` on Windows at 200 % scaling; set back to In progress if a pair fails there. |
 | GEO-16.3 | The view must stay at 30 frames per second with a 10-million-triangle model. This container has no GPU, so the GPU's share of a frame cannot be read. | Passing as measured on the app's own work per frame: with the 10,008,338-triangle model the median frame is 2.6 ms and the slowest 2.8 ms (release build, no GPU). The viewport draws at most 5,000,000 triangles of a bigger model (an even sample, 3,336,113 here); every triangle stays in the model. | Read the frame rate on the reference Windows machine with a 10-million-triangle STL; if it is under 30, lower `viewport::VIEW_TRIANGLE_CAP`. |
 | GEO-14.1 | The clip plane must move at 60 frames per second. This container has no GPU, so the GPU's frame rate cannot be read. | Passing as measured on the CPU part of a plane move: the section outline of a 5,242,880-triangle sphere takes 1.4 ms on average and 1.8 ms at worst (release build; the one-time index takes 0.28 s), against a 16.7 ms frame. The cut itself is one comparison per fragment in the viewport shader, which the WGSL validator accepts and which does not grow with the model. The cut is open: the inside of the model shows through it, with no cap. | Read the frame rate while dragging the Position slider on the reference Windows machine with a 5-million-triangle model. |

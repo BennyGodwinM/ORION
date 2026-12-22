@@ -660,6 +660,23 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         out: std::path::PathBuf,
     },
+    /// INT-16: run CASE inside the container image of the OpenFOAM environment instead of in
+    /// WSL2: `blockMesh` when the case has no mesh, `checkMesh`, then the solver named by
+    /// `application` in system/controlDict, each in its own short-lived container with the case
+    /// folder mounted, its output in `log.<step>` in the case. Build the image once with
+    /// `docker build -t orion-openfoam:v2406 docker/openfoam-v2406`. stdout gets one `step` line
+    /// per step; exit 0 when every step finished, 1 when one failed or the engine or image is
+    /// missing (stderr names the fix), 2 for an invalid invocation.
+    RunContainer {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// The image to run in.
+        #[arg(long, value_name = "IMAGE", default_value = run_control::container::DEFAULT_IMAGE)]
+        image: String,
+        /// The container engine: docker (default) or podman.
+        #[arg(long, value_name = "ENGINE", default_value = run_control::container::DEFAULT_ENGINE)]
+        engine: String,
+    },
     /// INT-04: record the actions made in a project's GUI sessions as a script file. Every change
     /// the GUI makes is in the project's change history with a snapshot of the case after it;
     /// this writes them, in order, as one plain-text JSON file (the imported geometry goes in a
@@ -1237,12 +1254,43 @@ pub enum Command {
         /// The case folder to write into.
         #[arg(required_unless_present = "list")]
         case: Option<std::path::PathBuf>,
-        /// `external-aero`, `internal-flow` or `icing-prep`.
+        /// `external-aero`, `internal-flow` or `icing-prep`, or `plugin:<plugin>/<template>`
+        /// for a solver template a plugin adds (see `orion plugins`).
         #[arg(long, value_name = "NAME", required_unless_present = "list")]
         template: Option<String>,
-        /// Print the templates and exit.
+        /// Print the templates, those of installed plugins too, and exit.
         #[arg(long)]
         list: bool,
+        /// The plugins folder, instead of `%APPDATA%\ORION\plugins` (or `ORION_PLUGINS`).
+        #[arg(long, value_name = "DIR")]
+        plugins: Option<std::path::PathBuf>,
+    },
+    /// INT-05: list the plugins installed in the plugins folder and what each adds (solver
+    /// templates for `orion new-case`, mesh recipes for `orion apply-mesh-recipe`), then the
+    /// problems found: a plugin folder that cannot be read, a part that did not load, or a kind
+    /// this version does not read. A plugin is a folder of plain files with a `plugin.toml`; it
+    /// holds no code. stdout gets one line per plugin part. Exit 0 always (a problem is a line on
+    /// stderr, not a failure).
+    Plugins {
+        /// The plugins folder, instead of `%APPDATA%\ORION\plugins` (or `ORION_PLUGINS`).
+        #[arg(long, value_name = "DIR")]
+        plugins: Option<std::path::PathBuf>,
+    },
+    /// INT-05: apply a mesh recipe that a plugin adds to CASE: the recipe's files are copied into
+    /// the case's system folder (a blockMeshDict, for one). A file already there is never
+    /// replaced unless `--replace` is given. stdout gets `recipe` and each `step`. Exit 0 on
+    /// success, 1 when the case cannot take it (stderr names the fix), 2 for an unknown recipe.
+    ApplyMeshRecipe {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// The recipe, as `<plugin>/<recipe>` (see `orion plugins`).
+        recipe: String,
+        /// Replace files the case already has.
+        #[arg(long)]
+        replace: bool,
+        /// The plugins folder, instead of `%APPDATA%\ORION\plugins` (or `ORION_PLUGINS`).
+        #[arg(long, value_name = "DIR")]
+        plugins: Option<std::path::PathBuf>,
     },
     /// PRJ-10: add a note or tags to a project, one of its study cases or one of its runs, or show
     /// them. They are kept in `NAME.notes.json` beside the project file and found by `orion
@@ -1295,6 +1343,160 @@ pub enum Command {
         /// Only this kind: `project`, `case` or `run`.
         #[arg(long, value_name = "KIND", value_parser = ["project", "case", "run"])]
         kind: Option<String>,
+    },
+    /// INT-18: compress the stored time folders of a case (gzip, the form OpenFOAM reads), or
+    /// with `--restore` expand them again. The first and the latest time and small files stay
+    /// as they are. Without `--apply` nothing is changed: the command says what it would do.
+    /// A file is replaced only after the compressed copy reads back to the same bytes. Exit 0,
+    /// 1 when the folder is not a case or a file cannot be replaced.
+    CompressCase {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Do it (your consent); without it, only report.
+        #[arg(long)]
+        apply: bool,
+        /// Expand compressed files instead of compressing.
+        #[arg(long)]
+        restore: bool,
+    },
+    /// INT-17: make a case write only the data you choose: cutting planes of the named fields
+    /// every `--every` steps (VTK in `postProcessing/inSituSlices`), and the full fields once at
+    /// the end of the run (or every `--full-every` steps), so a large case does not fill the
+    /// disk. `--off` removes the slices and puts the earlier write settings back. Exit 0, 1
+    /// when the case cannot be changed, 2 for an invalid invocation.
+    InSituCase {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// A cutting plane: `NAME=PX,PY,PZ:NX,NY,NZ` (a point on it, then its normal). Repeat.
+        #[arg(long = "slice", value_name = "NAME=P:N")]
+        slices: Vec<String>,
+        /// A field to sample on every slice (repeat, or comma separated).
+        #[arg(long = "field", value_name = "FIELD", value_delimiter = ',')]
+        fields: Vec<String>,
+        /// Write the slices every this many time steps.
+        #[arg(long, value_name = "STEPS", default_value_t = 50)]
+        every: u32,
+        /// Write the full fields every this many steps instead of once, at the end.
+        #[arg(long, value_name = "STEPS")]
+        full_every: Option<u32>,
+        /// Remove the slices and put the earlier write settings back.
+        #[arg(long)]
+        off: bool,
+    },
+    /// INT-15: write a Slurm or PBS job script (`job.slurm`, `job.pbs`) into a case: decompose,
+    /// run the solver under `mpirun`, reconstruct. Every value is checked; nothing is run.
+    /// Exit 0, 1 when the script cannot be written, 2 for an invalid value.
+    ClusterJob {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// `slurm` or `pbs`.
+        #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
+        scheduler: String,
+        /// MPI ranks in all (the case's `decomposeParDict` must name the same number).
+        #[arg(long, value_name = "N", default_value_t = 1)]
+        ranks: u32,
+        /// Nodes the ranks are spread over.
+        #[arg(long, value_name = "N", default_value_t = 1)]
+        nodes: u32,
+        /// Wall time, `HH:MM:SS`.
+        #[arg(long, value_name = "HH:MM:SS", default_value = "01:00:00")]
+        wall_time: String,
+        /// The queue (Slurm: partition).
+        #[arg(long, value_name = "NAME")]
+        queue: Option<String>,
+        /// The account to charge.
+        #[arg(long, value_name = "NAME")]
+        account: Option<String>,
+        /// The solver application.
+        #[arg(long, value_name = "APP", default_value = "simpleFoam")]
+        solver: String,
+        /// OpenFOAM's `etc/bashrc` on the cluster.
+        #[arg(
+            long,
+            value_name = "PATH",
+            default_value = "/opt/openfoam2406/etc/bashrc"
+        )]
+        bashrc: String,
+        /// The job's name; the case folder's name when omitted.
+        #[arg(long, value_name = "NAME")]
+        name: Option<String>,
+    },
+    /// RUN-14: run a case on a Slurm or PBS cluster over SSH: write the job script, copy the case
+    /// to `HOST:FOLDER`, submit it, follow the job and print one `residual ...` line per
+    /// iteration as the solver log grows on the cluster (the log is mirrored to the case's
+    /// `log.<solver>`), then copy the case back. Exit 0 when the job completes, 1 when the
+    /// cluster or the job fails, 2 for an invalid value.
+    ClusterRun {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// The cluster folder the case goes into: `USER@HOST:FOLDER`.
+        #[arg(long, value_name = "HOST:FOLDER")]
+        to: String,
+        /// `slurm` or `pbs`.
+        #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
+        scheduler: String,
+        /// MPI ranks in all (the case's `decomposeParDict` must name the same number).
+        #[arg(long, value_name = "N", default_value_t = 1)]
+        ranks: u32,
+        /// Nodes the ranks are spread over.
+        #[arg(long, value_name = "N", default_value_t = 1)]
+        nodes: u32,
+        /// Wall time, `HH:MM:SS`.
+        #[arg(long, value_name = "HH:MM:SS", default_value = "01:00:00")]
+        wall_time: String,
+        /// The queue (Slurm: partition).
+        #[arg(long, value_name = "NAME")]
+        queue: Option<String>,
+        /// The account to charge.
+        #[arg(long, value_name = "NAME")]
+        account: Option<String>,
+        /// The solver application; the case's `application` when omitted.
+        #[arg(long, value_name = "APP")]
+        solver: Option<String>,
+        /// OpenFOAM's `etc/bashrc` on the cluster.
+        #[arg(
+            long,
+            value_name = "PATH",
+            default_value = "/opt/openfoam2406/etc/bashrc"
+        )]
+        bashrc: String,
+        /// Seconds between looks at the cluster.
+        #[arg(long, value_name = "SECONDS", default_value_t = 2)]
+        poll_seconds: u64,
+    },
+    /// INT-15: copy a case folder to a cluster folder (`HOST:FOLDER`, with `scp`). Exit 0, 1
+    /// when the copy fails, 2 for an invalid place.
+    ClusterPush {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// The cluster folder the case goes into: `USER@HOST:FOLDER`.
+        #[arg(long, value_name = "HOST:FOLDER")]
+        to: String,
+    },
+    /// INT-15: copy a case folder back from a cluster (`HOST:FOLDER/case`, with `scp`) into a
+    /// local folder. Exit 0, 1 when the copy fails, 2 for an invalid place.
+    ClusterPull {
+        /// The cluster case folder: `USER@HOST:FOLDER/case`.
+        from: String,
+        /// The local folder it is copied into.
+        #[arg(long, value_name = "FOLDER")]
+        into: std::path::PathBuf,
+    },
+    /// INT-15: submit the job script in a cluster case folder (`ssh HOST`, then `sbatch` or
+    /// `qsub`). Exit 0 with the scheduler's answer, 1 when it fails, 2 for an invalid place.
+    ClusterSubmit {
+        /// The cluster case folder: `USER@HOST:FOLDER/case`.
+        case: String,
+        /// `slurm` or `pbs`.
+        #[arg(long, value_name = "SCHEDULER", value_parser = ["slurm", "pbs"])]
+        scheduler: String,
+    },
+    /// INT-24: print the last lines of the access log (`access.log` beside the settings): one
+    /// line per start and per cluster command, allowed or refused. Exit 0.
+    AccessLog {
+        /// How many lines to print.
+        #[arg(long, value_name = "N", default_value_t = 50)]
+        lines: usize,
     },
     /// Initialize logging and exit — used by this epic's own tests to observe the startup
     /// log line and level formatting without launching the GUI or depending on run-script.
@@ -1894,11 +2096,20 @@ pub fn flow_balance(
 }
 
 /// PRJ-02: `orion new-case` — see `Command::NewCase`.
-pub fn new_case(case: Option<&std::path::Path>, template: Option<&str>, list: bool) -> i32 {
+pub fn new_case(
+    case: Option<&std::path::Path>,
+    template: Option<&str>,
+    list: bool,
+    plugins: Option<&std::path::Path>,
+) -> i32 {
     use crate::case_templates::CaseTemplate;
     if list {
         for t in CaseTemplate::ALL {
             println!("{}\t{}", t.slug(), t.label());
+        }
+        let loaded = load_plugins(plugins);
+        for t in loaded.templates() {
+            println!("plugin:{}\t{}", t.name(), t.title);
         }
         return EXIT_SUCCESS;
     }
@@ -1908,6 +2119,9 @@ pub fn new_case(case: Option<&std::path::Path>, template: Option<&str>, list: bo
         );
         return EXIT_INVALID_INVOCATION;
     };
+    if let Some(plugin_name) = name.strip_prefix("plugin:") {
+        return new_plugin_case(case, plugin_name, plugins);
+    }
     let Some(template) = CaseTemplate::from_slug(name) else {
         eprintln!("Error: '{name}' is not a template. Run 'orion new-case --list' for the names.");
         return EXIT_INVALID_INVOCATION;
@@ -1930,6 +2144,98 @@ pub fn new_case(case: Option<&std::path::Path>, template: Option<&str>, list: bo
             for p in problems {
                 eprintln!("Error: {p}");
             }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+fn load_plugins(folder: Option<&std::path::Path>) -> crate::plugins::Loaded {
+    match folder {
+        Some(dir) => crate::plugins::load_all(dir),
+        None => crate::plugins::load_installed(),
+    }
+}
+
+/// INT-05: `orion new-case --template plugin:<plugin>/<template>`.
+fn new_plugin_case(case: &std::path::Path, name: &str, plugins: Option<&std::path::Path>) -> i32 {
+    let loaded = load_plugins(plugins);
+    let Some(template) = loaded.template(name) else {
+        eprintln!(
+            "Error: no installed plugin adds a solver template '{name}'. Run 'orion plugins' to \
+             see what is installed."
+        );
+        return EXIT_INVALID_INVOCATION;
+    };
+    match crate::plugins::write_template(case, &template) {
+        Ok(w) => {
+            println!("template plugin:{}", w.name);
+            println!("files {}", w.files);
+            for step in &w.steps {
+                println!("step {step}");
+            }
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// INT-05: `orion plugins` — see `Command::Plugins`.
+pub fn plugins(folder: Option<&std::path::Path>) -> i32 {
+    let loaded = load_plugins(folder);
+    if loaded.plugins.is_empty() && loaded.problems.is_empty() {
+        eprintln!(
+            "No plugins are installed. Put a plugin folder in the plugins folder; \
+             docs/examples/sample-plugin is a sample."
+        );
+    }
+    for plugin in &loaded.plugins {
+        println!("plugin\t{}\t{}\t{}", plugin.id, plugin.version, plugin.name);
+        for t in &plugin.solver_templates {
+            println!("solver-template\t{}\t{}", t.name(), t.title);
+        }
+        for r in &plugin.mesh_recipes {
+            println!("mesh-recipe\t{}\t{}", r.name(), r.title);
+        }
+        for problem in &plugin.problems {
+            eprintln!("Problem: {problem}");
+        }
+    }
+    for problem in &loaded.problems {
+        eprintln!("Problem: {problem}");
+    }
+    EXIT_SUCCESS
+}
+
+/// INT-05: `orion apply-mesh-recipe` — see `Command::ApplyMeshRecipe`.
+pub fn apply_mesh_recipe(
+    case: &std::path::Path,
+    recipe: &str,
+    replace: bool,
+    plugins: Option<&std::path::Path>,
+) -> i32 {
+    let loaded = load_plugins(plugins);
+    let Some(found) = loaded.recipe(recipe) else {
+        eprintln!(
+            "Error: no installed plugin adds a mesh recipe '{recipe}'. Run 'orion plugins' to \
+             see what is installed."
+        );
+        return EXIT_INVALID_INVOCATION;
+    };
+    match crate::plugins::apply_recipe(case, &found, replace) {
+        Ok(w) => {
+            println!("recipe {}", w.name);
+            for step in &w.steps {
+                println!("step {step}");
+            }
+            EXIT_SUCCESS
+        }
+        Err(why) => {
+            eprintln!("Error: {why}");
             EXIT_OPERATIONAL_FAILURE
         }
     }
@@ -3005,6 +3311,29 @@ pub fn periodicity_check(case: &std::path::Path, tolerance: f64, density: f64) -
     }
 }
 
+/// INT-16: `orion run-container` — see `Command::RunContainer`.
+pub fn run_container(case: &std::path::Path, image: &str, engine: &str) -> i32 {
+    if let Some(problem) = run_control::container::image_problem(image) {
+        eprintln!("Error: {problem}");
+        return EXIT_INVALID_INVOCATION;
+    }
+    let result = run_control::container::run(engine, image, case, |step| {
+        eprintln!("Running {} in the container...", step.name);
+    });
+    match result {
+        Ok(done) => {
+            for d in &done {
+                println!("step {} {:.1}s", d.name, d.seconds);
+            }
+            EXIT_SUCCESS
+        }
+        Err(why) => {
+            eprintln!("Error: {why}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
 /// INT-04: `orion record-actions` — see `Command::RecordActions`.
 pub fn record_actions(project_dir: &std::path::Path, name: &str, out: &std::path::Path) -> i32 {
     if out.exists() {
@@ -3696,6 +4025,25 @@ pub fn search(
         crate::project_search::results_text(&crate::project_search::search(&items, &query))
     );
     EXIT_SUCCESS
+}
+
+/// INT-15: prints a `cluster_cli` result: the text on stdout and exit 0, or the problem on
+/// stderr and exit 2 (an invalid value) or 1 (the work failed).
+pub fn print_cluster_result(result: Result<String, crate::cluster_cli::Failure>) -> i32 {
+    match result {
+        Ok(text) => {
+            println!("{text}");
+            EXIT_SUCCESS
+        }
+        Err((invalid, e)) => {
+            eprintln!("Error: {e}");
+            if invalid {
+                EXIT_INVALID_INVOCATION
+            } else {
+                EXIT_OPERATIONAL_FAILURE
+            }
+        }
+    }
 }
 
 /// MIL-08: `orion study-derivatives` — see `Command::StudyDerivatives`.

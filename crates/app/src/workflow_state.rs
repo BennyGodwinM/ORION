@@ -92,6 +92,71 @@ pub fn step_states(i: &Inputs) -> [StepState; 5] {
     [geometry, mesh, setup, run, results]
 }
 
+/// What the line "Next: ..." is judged from.
+#[derive(Clone, Copy, Debug)]
+pub struct NextInputs {
+    pub project_open: bool,
+    pub geometry_imported: bool,
+    pub geometry_open_edges: bool,
+    pub patches_named: usize,
+    pub mesh_running: bool,
+    pub mesh_made: bool,
+    pub mesh_failed: bool,
+    /// The mesh passed its checks (or the failed ones were overridden): Case Setup is open.
+    pub setup_unlocked: bool,
+    pub setup_started: bool,
+    pub setup_solved: bool,
+    pub run: Option<RunStatus>,
+    pub results_shown: bool,
+}
+
+/// The one thing to do now, in a sentence, with the reason when a step is locked. Shown under the
+/// workflow bar on every tab, so a new user is led through the pipeline and sees why a tab is
+/// locked without hovering over it.
+pub fn next_step(i: &NextInputs) -> String {
+    let text: &str = if !i.project_open {
+        "create or open a project (File > New Project, Ctrl+N)."
+    } else if !i.mesh_made && !i.geometry_imported {
+        "import a surface file (STL or STEP) on the Geometry tab."
+    } else if !i.mesh_made && i.geometry_open_edges {
+        "repair the open edges of the surface on the Geometry tab before meshing."
+    } else if !i.mesh_made && i.patches_named == 0 {
+        "name the boundary patches on the Geometry tab: select faces, then Name as patch."
+    } else if i.mesh_running {
+        "wait for the mesh to finish on the Mesh tab."
+    } else if i.mesh_failed {
+        "the mesh run failed. Read the message on the Mesh tab, change the settings and mesh again."
+    } else if !i.mesh_made {
+        "press Mesh on the Mesh tab. Case Setup stays locked until the mesh passes its checks."
+    } else if !i.setup_unlocked {
+        "the mesh failed a check. Fix it on the Mesh tab and mesh again, or override the check there with a reason. Case Setup stays locked until then."
+    } else if !i.setup_started {
+        "choose the solver family on the Case Setup tab."
+    } else if !i.setup_solved {
+        "finish the four Case Setup steps and press Solve. Run & Monitor stays locked until then."
+    } else {
+        match i.run {
+            None => "press Run (F5) on the Run & Monitor tab.",
+            Some(RunStatus::Running) => {
+                "wait for the solver on the Run & Monitor tab, or press Stop to end it."
+            }
+            Some(RunStatus::Failed) => {
+                "the run failed. Read the message on the Run & Monitor tab, fix the cause and press Run again."
+            }
+            Some(RunStatus::Stopped) => {
+                "press Run on the Run & Monitor tab to continue the stopped run."
+            }
+            Some(RunStatus::Converged | RunStatus::Finished) if !i.results_shown => {
+                "look at the result on the Post-Processing tab."
+            }
+            Some(RunStatus::Converged | RunStatus::Finished) => {
+                "save the project (Ctrl+S). A PDF report of the result is on the Post-Processing tab."
+            }
+        }
+    };
+    format!("Next: {text}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,5 +281,99 @@ mod tests {
             labels,
             ["not started", "in progress", "complete", "has errors"]
         );
+    }
+
+    fn next() -> NextInputs {
+        NextInputs {
+            project_open: true,
+            geometry_imported: false,
+            geometry_open_edges: false,
+            patches_named: 0,
+            mesh_running: false,
+            mesh_made: false,
+            mesh_failed: false,
+            setup_unlocked: false,
+            setup_started: false,
+            setup_solved: false,
+            run: None,
+            results_shown: false,
+        }
+    }
+
+    /// UIX-02 / guided next step: each project condition says what to do now, in words, and a
+    /// locked step says why.
+    #[test]
+    fn test_next_step_leads_through_the_pipeline() {
+        let with = |f: &dyn Fn(&mut NextInputs)| {
+            let mut i = next();
+            f(&mut i);
+            next_step(&i)
+        };
+        assert!(with(&|i| i.project_open = false).contains("create or open a project"));
+        assert!(with(&|_| {}).contains("import a surface"));
+        let imported = |i: &mut NextInputs| i.geometry_imported = true;
+        assert!(with(&|i| {
+            imported(i);
+            i.geometry_open_edges = true;
+        })
+        .contains("repair the open edges"));
+        assert!(with(&imported).contains("name the boundary patches"));
+        let named = |i: &mut NextInputs| {
+            imported(i);
+            i.patches_named = 2;
+        };
+        assert!(with(&named).contains("press Mesh") && with(&named).contains("stays locked"));
+        assert!(with(&|i| {
+            named(i);
+            i.mesh_running = true;
+        })
+        .contains("wait for the mesh"));
+        assert!(with(&|i| {
+            named(i);
+            i.mesh_made = true;
+            i.mesh_failed = true;
+        })
+        .contains("mesh run failed"));
+        let meshed = |i: &mut NextInputs| {
+            named(i);
+            i.mesh_made = true;
+        };
+        assert!(with(&meshed).contains("failed a check"));
+        let unlocked = |i: &mut NextInputs| {
+            meshed(i);
+            i.setup_unlocked = true;
+        };
+        assert!(with(&unlocked).contains("choose the solver family"));
+        let started = |i: &mut NextInputs| {
+            unlocked(i);
+            i.setup_started = true;
+        };
+        assert!(with(&started).contains("press Solve"));
+        let solved = |i: &mut NextInputs| {
+            started(i);
+            i.setup_solved = true;
+        };
+        assert!(with(&solved).contains("press Run (F5)"));
+        for (run, part) in [
+            (RunStatus::Running, "wait for the solver"),
+            (RunStatus::Failed, "run failed"),
+            (RunStatus::Stopped, "stopped run"),
+            (RunStatus::Converged, "look at the result"),
+        ] {
+            assert!(with(&|i| {
+                solved(i);
+                i.run = Some(run);
+            })
+            .contains(part));
+        }
+        assert!(with(&|i| {
+            solved(i);
+            i.run = Some(RunStatus::Finished);
+            i.results_shown = true;
+        })
+        .contains("save the project"));
+        // Every sentence starts the same way and names no requirement or screen code.
+        let all = with(&|_| {});
+        assert!(all.starts_with("Next: "));
     }
 }

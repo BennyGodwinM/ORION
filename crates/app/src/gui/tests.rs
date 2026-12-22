@@ -414,7 +414,14 @@ fn export_report_shortcut_pressed(input: &egui::InputState) -> bool {
 
 /// A fresh launch with nothing persisted.
 fn test_app() -> OrionApp {
-    relaunch(PersistedState::default())
+    // The optional tools at the bottom of Case Setup (Study, droplets, pipe flow, templates) start
+    // closed for a user; the many tests of those tools start with the group opened, as a user
+    // would have left it (`test_case_setup_optional_tools_start_closed` covers the closed start).
+    let mut persisted = PersistedState::default();
+    persisted
+        .group_states
+        .insert("case_setup/addon_tools".to_string(), true);
+    relaunch(persisted)
 }
 
 /// A launch from what the previous run persisted — exactly what `OrionApp::new` does.
@@ -598,7 +605,12 @@ fn frames_until_visible(
     app: &mut OrionApp,
     wanted: &[&str],
 ) -> egui::FullOutput {
-    for _ in 0..20 {
+    // 20 quick frames, then up to 5 s more: a result read on a background thread can take
+    // longer than 20 frames on a slow runner (a debug build on Windows CI).
+    for n in 0..520 {
+        if n >= 20 {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
         let output = frame(ctx, app, vec![]);
         let painted = text_list(&output);
         if wanted.iter().all(|w| painted.iter().any(|p| p == w)) {
@@ -1925,7 +1937,12 @@ fn settled_with(
         }
         previous = Some(painted);
     }
-    panic!("{wanted:?} never became visible and still");
+    let last: Vec<String> = previous
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(t, _)| t)
+        .collect();
+    panic!("{wanted:?} never became visible and still; the last frame painted {last:?}");
 }
 
 /// The rect of the row label `#n` in the Change History table (the leftmost exact match).
@@ -8113,6 +8130,20 @@ fn select_derived_field(ctx: &egui::Context, app: &mut OrionApp, label: &str) {
         .1;
     click_pos(ctx, app, TALL_WINDOW, entry.center());
     assert_eq!(app.post_processing.selected_field.label(), label);
+    // A derived field is computed on a background thread ("Computing <field> (n s so far)…");
+    // the readout appears only when it is done. A slow runner (a debug build on Windows CI) needs
+    // longer than the few frames the click returns after, so wait up to 30 s for it.
+    for _ in 0..3000 {
+        let output = frame_at(ctx, app, TALL_WINDOW, vec![]);
+        if !texts(&output)
+            .iter()
+            .any(|(t, _)| t.starts_with("Computing "))
+        {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("{label} was still computing after 30 s");
 }
 
 /// TOR-05-qfryvEN — Given a converged 10-cell reference case with a known analytic velocity
@@ -21804,6 +21835,72 @@ mod run_pipeline_tests;
 mod session_end_audit;
 mod theme_switch_audit;
 
+/// INT-05: a solver template a plugin adds is in the New Project dialog's "Start from" list, and
+/// a project started from it has the template's case folder, with the note that names the steps.
+#[test]
+fn test_int_05_a_plugin_template_shows_in_the_new_project_dialog_and_writes_its_case() {
+    let plugins = unique_dir("plugin-templates");
+    let sample =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/examples/sample-plugin");
+    for entry in walk(&sample) {
+        let to = plugins
+            .join("sample")
+            .join(entry.strip_prefix(&sample).unwrap());
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(&entry, &to).unwrap();
+    }
+    let dir = unique_dir("plugin-new-project");
+    let mut app = test_app();
+    app.geometry.project_dir = dir.clone();
+    app.active_tab = 0;
+    let ctx = egui::Context::default();
+    app.geometry.new_project_name = "Cavity Plugin".to_string();
+    let output = frames_until_visible(&ctx, &mut app, &["New Project"]);
+    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD);
+    // The dialog read the plugins when it opened; this test points it at the sample.
+    app.geometry.plugins_found = Some(crate::plugins::load_all(&plugins));
+    let output = frames_until_visible(&ctx, &mut app, &["Create", "Empty project"]);
+    click(&ctx, &mut app, &output, "Empty project");
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &["Lid-driven cavity (icoFoam) (plugin Sample plugin)"],
+    );
+    click(
+        &ctx,
+        &mut app,
+        &output,
+        "Lid-driven cavity (icoFoam) (plugin Sample plugin)",
+    );
+    let output = frames_until_visible(&ctx, &mut app, &["Create"]);
+    assert!(app.geometry.new_project_plugin_template.is_some());
+    click(&ctx, &mut app, &output, "Create");
+    frames_until_visible(&ctx, &mut app, &[crate::screens::template_picker::HEADING]);
+    let case = crate::project::case_dir(&dir, "Cavity Plugin");
+    for f in ["system/controlDict", "system/blockMeshDict", "0/U", "0/p"] {
+        assert!(case.join(f).is_file(), "the plugin template wrote no {f}");
+    }
+    let note = app.template_note.as_ref().expect("a note");
+    assert!(note.problem.is_none(), "{:?}", note.problem);
+    assert_eq!(note.label, "Lid-driven cavity (icoFoam)");
+    assert!(note.steps.iter().any(|s| s == "icoFoam"));
+    assert!(app.geometry.pending_plugin_template.is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&plugins);
+}
+
+fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        if entry.path().is_dir() {
+            out.extend(walk(&entry.path()));
+        } else {
+            out.push(entry.path());
+        }
+    }
+    out
+}
+
 /// PRJ-02: a project started from a template in the New Project dialog has the template written
 /// into its own case folder, with the note that names the commands; an empty project has none.
 #[test]
@@ -21828,7 +21925,7 @@ fn test_prj_02_new_project_from_a_template_writes_the_case_folder() {
     }
     let note = app.template_note.as_ref().expect("a note");
     assert!(note.problem.is_none(), "{:?}", note.problem);
-    assert!(note.steps.contains(&"simpleFoam"));
+    assert!(note.steps.iter().any(|s| s == "simpleFoam"));
     assert!(
         app.geometry.pending_template.is_none(),
         "the template is written once"
@@ -21868,3 +21965,9 @@ fn test_prj_02_new_project_from_a_template_writes_the_case_folder() {
 }
 // BAS-08: the UI frame time stays under 50 ms during import, meshing and solving.
 mod frame_time_audit;
+
+// UIX-15: keyboard-only workflow and the 100-screen focus audit.
+mod keyboard_audit;
+
+// UIX-10: terminology audit across menus, icons, tree and controls.
+mod terminology_audit;

@@ -16,6 +16,7 @@ pub mod heated_plate;
 pub mod hypersonic_plate;
 pub mod ice_shape;
 pub mod icing;
+pub mod in_situ;
 pub mod initial_conditions;
 pub mod les;
 pub mod linear_solvers;
