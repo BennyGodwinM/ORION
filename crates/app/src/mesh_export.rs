@@ -1,11 +1,13 @@
 //! INT-09 / INT-10: "Export mesh…" on the Mesh screen. The format follows the file name the user
 //! chose in the native Save dialog: `.msh` is a Gmsh mesh (`meshing::mesh_formats`), `.vtu` a
-//! VTK unstructured grid of the cells (`post_processing::vtk_export`) that ParaView opens.
+//! VTK unstructured grid of the cells (`post_processing::vtk_export`) that ParaView opens, and
+//! `.cgns` a CGNS file of the mesh with its patches (`meshing::cgns`).
 
 use std::path::Path;
 
 pub const GMSH_FILTER: (&str, &[&str]) = ("Gmsh mesh", &["msh"]);
 pub const VTK_FILTER: (&str, &[&str]) = ("VTK unstructured grid (ParaView)", &["vtu"]);
+pub const CGNS_FILTER: (&str, &[&str]) = ("CGNS mesh", &["cgns"]);
 
 /// Writes the case's mesh to `path` in the format its extension names, and says what was
 /// written (file name, cell and patch counts; no folder path) or the problem and the fix.
@@ -24,6 +26,19 @@ pub fn export(case_dir: &Path, path: &Path) -> Result<String, String> {
             e.trim_end_matches('.')
         )
     })?;
+    if extension == "cgns" {
+        meshing::cgns::export_cgns(case_dir, None, path).map_err(|e| {
+            format!(
+                "Could not write {name}: {}. Check the mesh with Check mesh only, and choose a folder you can write to.",
+                e.trim_end_matches('.')
+            )
+        })?;
+        return Ok(format!(
+            "Exported the mesh ({} cells, {} patches) as CGNS to {name}.",
+            summary.cells,
+            summary.patches.len()
+        ));
+    }
     let (kind, text) = match extension.as_str() {
         "msh" => (
             "Gmsh",
@@ -51,8 +66,8 @@ pub fn export(case_dir: &Path, path: &Path) -> Result<String, String> {
         }
         _ => {
             return Err(format!(
-                "'{name}' has no format ORION knows. Name the file with .msh for Gmsh or .vtu \
-                 for VTK."
+                "'{name}' has no format ORION knows. Name the file with .msh for Gmsh, .vtu \
+                 for VTK or .cgns for CGNS."
             ))
         }
     };
@@ -116,7 +131,7 @@ mod tests {
     /// The format follows the extension; each file is a real one for its format, and the note
     /// names the file, the cell count and the patches but no folder.
     #[test]
-    fn a_mesh_goes_out_as_gmsh_and_as_vtk() {
+    fn a_mesh_goes_out_as_gmsh_vtk_and_cgns() {
         let case = std::env::temp_dir().join(format!("orion-mesh-export-{}", std::process::id()));
         one_hex_case_at(&case);
         let out = case.join("out");
@@ -139,9 +154,12 @@ mod tests {
             vtu.contains("<VTKFile") && vtu.contains("NumberOfCells=\"1\""),
             "{vtu}"
         );
-        let err = export(&case, &out.join("cube.cgns")).unwrap_err();
-        assert!(err.contains(".msh for Gmsh or .vtu"), "{err}");
-        assert!(!out.join("cube.cgns").exists());
+        let note = export(&case, &out.join("cube.cgns")).unwrap();
+        assert!(note.contains("CGNS"), "{note}");
+        assert!(out.join("cube.cgns").is_file());
+        let err = export(&case, &out.join("cube.step")).unwrap_err();
+        assert!(err.contains(".msh for Gmsh, .vtu"), "{err}");
+        assert!(!out.join("cube.step").exists());
         let _ = std::fs::remove_dir_all(&case);
     }
 

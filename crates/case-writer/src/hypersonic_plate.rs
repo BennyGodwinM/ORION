@@ -40,6 +40,9 @@ pub struct HypersonicPlateSpec {
     /// Run length in plate transits at the freestream speed.
     pub transits: f64,
     pub max_courant: f64,
+    /// Air with constant viscosity and Prandtl number (the same physics as an SU2 run with a
+    /// constant-viscosity model, INT-11) instead of Sutherland's law.
+    pub constant_properties: bool,
 }
 
 impl Default for HypersonicPlateSpec {
@@ -59,22 +62,32 @@ impl Default for HypersonicPlateSpec {
             wall_grading: 50.0,
             transits: 10.0,
             max_courant: 0.2,
+            constant_properties: false,
         }
     }
 }
 
-/// The gas: air, Sutherland viscosity, constant Cp (gamma 1.4).
+/// The default gas: air, Sutherland viscosity, constant Cp (gamma 1.4).
 pub fn gas() -> GasModel {
     GasModel::air_sutherland()
 }
 
 impl HypersonicPlateSpec {
+    /// The case's gas: Sutherland air, or air with constant viscosity and Prandtl number.
+    pub fn gas(&self) -> GasModel {
+        if self.constant_properties {
+            GasModel::air_constant()
+        } else {
+            gas()
+        }
+    }
+
     pub fn speed_m_s(&self) -> f64 {
-        self.mach * gas().speed_of_sound(self.temperature_k)
+        self.mach * self.gas().speed_of_sound(self.temperature_k)
     }
 
     pub fn density_kg_m3(&self) -> f64 {
-        self.pressure_pa / (gas().gas_constant() * self.temperature_k)
+        self.pressure_pa / (self.gas().gas_constant() * self.temperature_k)
     }
 
     pub fn end_time_s(&self) -> f64 {
@@ -96,10 +109,13 @@ impl HypersonicPlateSpec {
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
         let pos = |v: f64| v > 0.0 && v.is_finite();
-        if !(self.mach.is_finite() && self.mach >= 3.0) {
-            out.push(
-                "The Mach number must be at least 3. Enter a hypersonic value such as 6.".into(),
-            );
+        let lowest = if self.constant_properties { 1.5 } else { 3.0 };
+        if !(self.mach.is_finite() && self.mach >= lowest) {
+            out.push(if self.constant_properties {
+                "The Mach number must be at least 1.5. Enter a supersonic value such as 2.".into()
+            } else {
+                "The Mach number must be at least 3. Enter a hypersonic value such as 6.".into()
+            });
         }
         if ![
             self.temperature_k,
@@ -146,7 +162,7 @@ pub struct EckertPoint {
 
 /// Eckert's laminar flat-plate heat flux and Stanton number at `x` metres from the leading edge.
 pub fn eckert(spec: &HypersonicPlateSpec, x_m: f64) -> EckertPoint {
-    let g = gas();
+    let g = spec.gas();
     let (te, tw) = (spec.temperature_k, spec.wall_temperature_k);
     let gamma = g.gamma(te);
     let cp = g.cp(te);
@@ -219,7 +235,7 @@ pub fn write_hypersonic_plate(dir: &Path, spec: &HypersonicPlateSpec) -> Result<
         spec.wall_temperature_k,
     );
     let end = spec.end_time_s();
-    let sound = gas().speed_of_sound(tw.max(t));
+    let sound = spec.gas().speed_of_sound(tw.max(t));
     let dt0 = 0.1 * spec.max_courant * spec.wall_cell_m() / (u + sound);
     one(write(
         dir,
@@ -236,7 +252,7 @@ pub fn write_hypersonic_plate(dir: &Path, spec: &HypersonicPlateSpec) -> Result<
         "system/controlDict",
         "dictionary",
         &format!(
-            "application     rhoCentralFoam;\nstartFrom       startTime;\nstartTime       0;\nstopAt          endTime;\nendTime         {end:e};\ndeltaT          {dt0:e};\nwriteControl    adjustableRunTime;\nwriteInterval   {end:e};\nadjustTimeStep  yes;\nmaxCo           {co};\nmaxDeltaT       1;\npurgeWrite      2;\nwriteFormat     ascii;\nwritePrecision  10;\ntimeFormat      general;\ntimePrecision   10;\nrunTimeModifiable false;\n\nfunctions\n{{\n    wallHeatFlux1\n    {{\n        type            wallHeatFlux;\n        libs            (fieldFunctionObjects);\n        patches         (plate);\n        writeControl    onEnd;\n    }}\n}}\n",
+            "application     rhoCentralFoam;\nstartFrom       startTime;\nstartTime       0;\nstopAt          endTime;\nendTime         {end:e};\ndeltaT          {dt0:e};\nwriteControl    adjustableRunTime;\nwriteInterval   {end:e};\nadjustTimeStep  yes;\nmaxCo           {co};\nmaxDeltaT       1;\npurgeWrite      2;\nwriteFormat     ascii;\nwritePrecision  10;\ntimeFormat      general;\ntimePrecision   10;\nrunTimeModifiable false;\n\nfunctions\n{{\n    wallHeatFlux1\n    {{\n        type            wallHeatFlux;\n        libs            (fieldFunctionObjects);\n        patches         (plate);\n        writeControl    onEnd;\n    }}\n    plate_forces\n    {{\n        type            forces;\n        libs            (forces);\n        patches         (plate);\n        rho             rho;\n        CofR            (0 0 0);\n        writeControl    timeStep;\n        writeInterval   10;\n    }}\n}}\n",
             co = spec.max_courant,
         ),
     ))?;
@@ -256,7 +272,8 @@ pub fn write_hypersonic_plate(dir: &Path, spec: &HypersonicPlateSpec) -> Result<
         dir,
         "constant/thermophysicalProperties",
         "dictionary",
-        &gas()
+        &spec
+            .gas()
             .thermophysical_body(Energy::SensibleInternalEnergy)
             .map_err(|e| vec![e])?,
     ))?;
@@ -408,7 +425,7 @@ pub fn heat_flux_stations(
             c.len()
         ));
     }
-    let cp = gas().cp(spec.temperature_k);
+    let cp = spec.gas().cp(spec.temperature_k);
     let rho_u = spec.density_kg_m3() * spec.speed_m_s();
     Ok(q.iter()
         .zip(&c)
