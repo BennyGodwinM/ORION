@@ -53,6 +53,17 @@ pub enum HeatCapacity {
     Constant(f64),
     /// Cp in J/(kg K) as a polynomial in T, lowest power first, at most 8 coefficients.
     Polynomial(Vec<f64>),
+    /// NASA/JANAF 7-coefficient fits of `Cp/R`: two polynomials of `Cp/R = a1 + a2 T + a3 T^2 +
+    /// a4 T^3 + a5 T^4` (a6 and a7 are the enthalpy and entropy constants), one below and one
+    /// above `t_common_k`. This is a calorically imperfect gas: Cp rises with temperature as the
+    /// molecular vibration switches on (ADV-01), valid from `t_low_k` to `t_high_k`.
+    Janaf {
+        t_low_k: f64,
+        t_high_k: f64,
+        t_common_k: f64,
+        low: [f64; 7],
+        high: [f64; 7],
+    },
 }
 
 /// The equation of state.
@@ -171,6 +182,92 @@ impl GasModel {
         }
     }
 
+    /// Dry air as a calorically imperfect ideal gas (ADV-01): the mole-weighted mix of N2
+    /// (78.08 percent), O2 (20.95 percent) and Ar (0.97 percent) with their NASA/GRI-Mech JANAF
+    /// fits (200 to 5000 K), so Cp climbs from 1005 J/(kg K) at 300 K to about 1250 at 3000 K as
+    /// the vibration of N2 and O2 switches on. There is no dissociation: above about 2500 K real
+    /// air also dissociates, which this model leaves out. Constant `transport` is the usual use
+    /// (inviscid, `mu` 0).
+    pub fn air_janaf(transport: TransportLaw) -> Self {
+        // (mole fraction, molar mass, low row, high row), GRI-Mech 3.0 thermo (N2, O2, AR).
+        const SPECIES: [(f64, f64, [f64; 7], [f64; 7]); 3] = [
+            (
+                0.7808,
+                28.0134,
+                [
+                    3.29868,
+                    0.00140824,
+                    -3.96322e-06,
+                    5.64152e-09,
+                    -2.44486e-12,
+                    -1020.9,
+                    3.95037,
+                ],
+                [
+                    2.92664,
+                    0.00148798,
+                    -5.68476e-07,
+                    1.0097e-10,
+                    -6.75335e-15,
+                    -922.798,
+                    5.98053,
+                ],
+            ),
+            (
+                0.2095,
+                31.9988,
+                [
+                    3.21294,
+                    0.00112749,
+                    -5.75615e-07,
+                    1.31388e-09,
+                    -8.76855e-13,
+                    -1005.25,
+                    6.03474,
+                ],
+                [
+                    3.69758,
+                    0.00061352,
+                    -1.25884e-07,
+                    1.77528e-11,
+                    -1.13644e-15,
+                    -1233.93,
+                    3.18917,
+                ],
+            ),
+            (
+                0.0097,
+                39.948,
+                [2.5, 0.0, 0.0, 0.0, 0.0, -745.375, 4.366],
+                [2.5, 0.0, 0.0, 0.0, 0.0, -745.375, 4.366],
+            ),
+        ];
+        let total: f64 = SPECIES.iter().map(|s| s.0).sum();
+        let mut mol_weight = 0.0;
+        let (mut low, mut high) = ([0.0; 7], [0.0; 7]);
+        for (x, w, l, h) in SPECIES {
+            let x = x / total;
+            mol_weight += x * w;
+            for i in 0..7 {
+                low[i] += x * l[i];
+                high[i] += x * h[i];
+            }
+        }
+        GasModel {
+            name: "air (JANAF N2/O2/Ar, no dissociation, 200-5000 K)".into(),
+            mol_weight,
+            heat_capacity: HeatCapacity::Janaf {
+                t_low_k: 200.0,
+                t_high_k: 5000.0,
+                t_common_k: 1000.0,
+                low,
+                high,
+            },
+            transport,
+            equation_of_state: EquationOfState::PerfectGas,
+        }
+    }
+
     /// Air with Sutherland's law and OpenFOAM's usual constants, constant Cp 1005 J/(kg K).
     pub fn air_sutherland() -> Self {
         GasModel {
@@ -252,6 +349,15 @@ impl GasModel {
         match &self.heat_capacity {
             HeatCapacity::Constant(cp) => *cp,
             HeatCapacity::Polynomial(c) => poly(c, t_k),
+            HeatCapacity::Janaf {
+                t_common_k,
+                low,
+                high,
+                ..
+            } => {
+                let a = if t_k >= *t_common_k { high } else { low };
+                self.gas_constant() * poly(&a[..5], t_k)
+            }
         }
     }
 
@@ -306,6 +412,21 @@ impl GasModel {
                 ))
             }
             HeatCapacity::Polynomial(c) => poly_ok("Cp", c)?,
+            HeatCapacity::Janaf {
+                t_low_k,
+                t_high_k,
+                t_common_k,
+                low,
+                high,
+            } if !(t_low_k < t_common_k && t_common_k < t_high_k)
+                || low.iter().chain(high.iter()).any(|v| !v.is_finite()) =>
+            {
+                return Err(
+                    "The JANAF fit needs finite coefficients and Tlow < Tcommon < Thigh. \
+                     Enter the two seven-number rows from the thermodynamic data file."
+                        .into(),
+                );
+            }
             _ => {}
         }
         let polynomial_transport = match &self.transport {
@@ -377,6 +498,19 @@ impl GasModel {
             return Err(POLYNOMIAL_NEEDS_ENTHALPY.into());
         }
         let (transport, thermo, eos) = match &self.transport {
+            TransportLaw::Constant { .. } | TransportLaw::Sutherland { .. }
+                if matches!(self.heat_capacity, HeatCapacity::Janaf { .. }) =>
+            {
+                (
+                    if matches!(self.transport, TransportLaw::Constant { .. }) {
+                        "const"
+                    } else {
+                        "sutherland"
+                    },
+                    "janaf",
+                    "perfectGas",
+                )
+            }
             TransportLaw::Constant { .. } => ("const", "hConst", "perfectGas"),
             TransportLaw::Sutherland { .. } => ("sutherland", "hConst", "perfectGas"),
             TransportLaw::Polynomial { .. } => ("polynomial", "hPolynomial", "PengRobinsonGas"),
@@ -411,6 +545,25 @@ impl GasModel {
                 "    thermodynamics\n    {{\n        Hf          0;\n        Sf          0;\n        CpCoeffs<8> {};\n    }}\n",
                 coeff_list(c)
             )),
+            HeatCapacity::Janaf {
+                t_low_k,
+                t_high_k,
+                t_common_k,
+                low,
+                high,
+            } => {
+                let row = |a: &[f64; 7]| {
+                    format!(
+                        "( {} )",
+                        a.iter().map(|x| format!("{x:e}")).collect::<Vec<_>>().join(" ")
+                    )
+                };
+                s.push_str(&format!(
+                    "    thermodynamics\n    {{\n        Tlow            {t_low_k};\n        Thigh           {t_high_k};\n        Tcommon         {t_common_k};\n        highCpCoeffs    {};\n        lowCpCoeffs     {};\n    }}\n",
+                    row(high),
+                    row(low)
+                ))
+            }
         }
         match &self.transport {
             TransportLaw::Constant { mu_pa_s, prandtl } => s.push_str(&format!(
