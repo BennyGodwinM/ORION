@@ -48,7 +48,7 @@ fn test_no_shipped_text_shows_a_requirement_or_screen_code() {
     let mut found = Vec::new();
     for path in shipped_files() {
         // Developer tools that ship in no build: their output names requirements on purpose.
-        let path_text = path.to_string_lossy();
+        let path_text = path.to_string_lossy().replace('\\', "/");
         if path_text.contains("/spec-check/") || path_text.contains("/readme-status/") {
             continue;
         }
