@@ -553,11 +553,12 @@ fn test_uix_15_tab_reaches_every_control_and_each_shows_focus() {
         let w = keyboard_walk(ctx, app, clock, dialog);
         controls += w.controls;
         if name != "Command palette" {
-            problems.extend(
-                w.unreached
-                    .iter()
-                    .map(|u| format!("{name}: not reached by Tab: {u}")),
-            );
+            problems.extend(w.unreached.iter().map(|u| {
+                format!(
+                    "{name}: not reached by Tab: {u} (Tab visited {:?})",
+                    w.sequence
+                )
+            }));
         }
         problems.extend(
             w.no_focus_mark

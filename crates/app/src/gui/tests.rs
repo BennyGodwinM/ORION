@@ -598,7 +598,12 @@ fn frames_until_visible(
     app: &mut OrionApp,
     wanted: &[&str],
 ) -> egui::FullOutput {
-    for _ in 0..20 {
+    // 20 quick frames, then up to 5 s more: a result read on a background thread can take
+    // longer than 20 frames on a slow runner (a debug build on Windows CI).
+    for n in 0..520 {
+        if n >= 20 {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
         let output = frame(ctx, app, vec![]);
         let painted = text_list(&output);
         if wanted.iter().all(|w| painted.iter().any(|p| p == w)) {
