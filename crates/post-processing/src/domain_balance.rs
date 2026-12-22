@@ -163,30 +163,24 @@ impl DomainBalance {
     /// The report lines for the momentum and energy balance, each with its imbalance in percent.
     pub fn report(&self) -> String {
         let m = &self.momentum;
+        let v = |x: [f64; 3]| format!("({:.4e}, {:.4e}, {:.4e}) N", x[0], x[1], x[2]);
         let mut out = format!(
-            "Momentum balance (steady): residual ({:.4e}, {:.4e}, {:.4e}) N against momentum flux \
-             ({:.4e}, {:.4e}, {:.4e}) N, open-patch pressure ({:.4e}, {:.4e}, {:.4e}) N and wall \
-             force ({:.4e}, {:.4e}, {:.4e}) N{}: imbalance {:.3} percent\n",
-            m.residual[0],
-            m.residual[1],
-            m.residual[2],
-            m.flux_out[0],
-            m.flux_out[1],
-            m.flux_out[2],
-            m.plane_and_open_pressure[0],
-            m.plane_and_open_pressure[1],
-            m.plane_and_open_pressure[2],
-            m.wall_force[0],
-            m.wall_force[1],
-            m.wall_force[2],
-            if m.viscous_included {
-                ""
-            } else {
-                " (no wallShearStress field: the wall force is the pressure part only; run \
-                 'postProcess -func wallShearStress -latestTime' for the viscous part)"
-            },
+            "Momentum balance (steady): imbalance {:.3} percent\n",
             m.imbalance_percent
         );
+        out.push_str(&format!("  Residual: {}\n", v(m.residual)));
+        out.push_str(&format!("  Momentum flux out: {}\n", v(m.flux_out)));
+        out.push_str(&format!(
+            "  Pressure force of open and symmetry patches: {}\n",
+            v(m.plane_and_open_pressure)
+        ));
+        out.push_str(&format!("  Force on the walls: {}\n", v(m.wall_force)));
+        if !m.viscous_included {
+            out.push_str(
+                "  The wall force is the pressure part only, as there is no wallShearStress \
+                 field. Run 'postProcess -func wallShearStress -latestTime' for the viscous part.\n",
+            );
+        }
         match &self.energy {
             EnergyBalance::Computed {
                 inflow,
@@ -476,7 +470,10 @@ mod tests {
             energy: EnergyBalance::NotComputed("x".into()),
         }
         .report();
-        assert!(report.contains("no wallShearStress field"), "{report}");
+        assert!(
+            report.contains("there is no wallShearStress field"),
+            "{report}"
+        );
         assert!(report.contains("imbalance 100.000 percent"), "{report}");
     }
 
