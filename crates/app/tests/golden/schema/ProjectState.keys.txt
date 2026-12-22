@@ -17,6 +17,7 @@ case_setup.wizard.controls.residual_turbulence_text: string
 case_setup.wizard.controls.residual_u_text: string
 case_setup.wizard.controls.sideslip_text: string
 case_setup.wizard.controls.simplec: bool
+case_setup.wizard.controls.time_scheme: string
 case_setup.wizard.controls.time_step_text: string
 case_setup.wizard.controls.write_interval_text: string
 case_setup.wizard.drag_direction_text: string

@@ -94,8 +94,15 @@ study.pipe_size,Study,Pipe flow,Pipe diameter and length,basic
 study.pipe_drive,Study,Pipe flow,Flow rate or pressure drop,basic
 study.pipe_roughness,Study,Pipe flow,Wall roughness,advanced
 study.pipe_developed,Study,Pipe flow,Fully developed inlet,basic
+study.pipe_tracer,Study,Pipe flow,Passive scalar,basic
 study.pipe_write,Study,Pipe flow,Write pipe case,basic
 study.pipe_balance,Study,Pipe flow,Read flow balance,basic
+study.template_abl_roughness,Study,Advanced physics templates,Atmospheric boundary layer roughness,basic
+study.template_porous_coefficients,Study,Advanced physics templates,Porous zone coefficients,basic
+study.template_plate,Study,Advanced physics templates,Heated plate conduction case,basic
+study.template_pulse_outlet,Study,Advanced physics templates,Pressure pulse outlet,basic
+study.template_venturi,Study,Advanced physics templates,Venturi tube,basic
+study.template_gas_model,Study,Advanced physics templates,Gas model,basic
 case.scheme_preset,Case Setup,Numerics,Scheme preset,basic
 case.custom_schemes,Case Setup,Numerics,Custom scheme entries,advanced
 case.fo_forces,Case Setup,Function objects,Forces and force coefficients,basic

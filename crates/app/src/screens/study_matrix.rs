@@ -3,6 +3,7 @@
 //! live preview of the cases it makes and a CSV export of that table. The matrix is part of the
 //! project state (`ProjectState::study_matrix`); this holds the typed text of its rows.
 
+use crate::widgets::group::GroupExt;
 use egui::Ui;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -216,6 +217,8 @@ pub struct StudyMatrixEditor {
     pub export_request: bool,
     /// The last export's outcome: a success line or a problem with the next step.
     pub export_note: Option<Result<String, String>>,
+    /// MIL-03 / MIL-07: the identity and marking the cases file carries; set before an export.
+    pub stamp: crate::export_stamp::ExportStamp,
     /// PHY-29: why the app cannot run the study (no written case), set before each frame.
     pub run_block: Option<String>,
     /// The Run study button was pressed; the app makes the cases and queues them.
@@ -398,7 +401,7 @@ impl StudyMatrixEditor {
                 "The cases cannot be exported: {e} Fix the study matrix, then export again."
             )),
             Some(Ok(cases)) => {
-                let text = cases_csv(set, &cases);
+                let text = self.stamp.csv(&cases_csv(set, &cases));
                 let name = path
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
@@ -419,14 +422,13 @@ impl StudyMatrixEditor {
     }
 
     pub fn render(&mut self, ui: &mut Ui, set: &ParameterSet) {
-        let header = egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading())
-            .id_source("study_matrix_section")
-            .default_open(true);
+        let header =
+            egui::CollapsingHeader::new(egui::RichText::new(HEADING).heading()).default_open(true);
         if let Some(header) =
             self.options
                 .collapsing(crate::screens::study_parameters::PANEL, HEADING, header)
         {
-            header.show(ui, |ui| self.render_body(ui, set));
+            header.show_remembered(ui, "study_matrix/matrix", |ui| self.render_body(ui, set));
         }
     }
 

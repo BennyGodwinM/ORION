@@ -1,0 +1,400 @@
+# Reference case definitions (NUM-20).
+# One entry for each case of docs/implementation-plan.md section 7.1 and each case of
+# section 13 of the specification. Read by `orion check-references` and embedded in the binary.
+# Fields: open_data_source, citation, quantity, tolerance with tolerance_unit, tolerance_basis.
+# `catalogue_row` is the exact first column of the section 7.1 row the entry covers.
+# `review` is set when the specification gives no number or the source needs a check.
+
+[[case]]
+id = "pitzdaily"
+name = "pitzDaily backward-facing step (simpleFoam)"
+catalogue_row = "pitzDaily (backward-facing step, simpleFoam)"
+phases = ["0"]
+open_data_source = "OpenFOAM tutorial incompressible/simpleFoam/pitzDaily, shipped with OpenFOAM v2406 and OpenFOAM 11."
+citation = "Pitz, R. W. and Daily, J. W. (1983), AIAA Journal 21(11), 1565-1570, the rearward-facing step experiment behind the tutorial."
+quantity = "Manual steps needed to take the pitzDaily template from mesh to final results with the Run button."
+tolerance = 0
+tolerance_unit = "manual steps"
+tolerance_basis = "Specification acceptance criterion of RUN-01: all stages complete with no manual step. Also used by INT-03, INT-22 and RUN-04."
+requirement_ids = ["RUN-01", "INT-03", "INT-22", "RUN-04"]
+
+[[case]]
+id = "unit-cube-sphere"
+name = "Unit cube and sphere"
+catalogue_row = "Unit cube and sphere"
+phases = ["2"]
+open_data_source = "Analytic geometry: a cube of side 1 and a sphere of radius 1, built by the repo's own scripted generator."
+citation = "Closed-form solids: cube area 6, cube volume 1, sphere volume 4*pi/3 = 4.18879."
+quantity = "Sphere enclosed volume against 4.18879. The cube area and volume are exact."
+tolerance = 0.5
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of GEO-11: sphere volume within 0.5 percent of 4.18879."
+requirement_ids = ["GEO-11"]
+
+[[case]]
+id = "stl-five-holes"
+name = "STL with 5 injected holes"
+catalogue_row = "STL with 5 injected holes"
+phases = ["2"]
+open_data_source = "Repo scripted test STL: a clean sphere with 5 holes cut by the generator, so the answer is known by construction."
+citation = "Analytic by construction: the generator injects exactly 5 holes. No external publication applies."
+quantity = "Number of open-edge loops reported by the watertight check, compared with 5 injected holes."
+tolerance = 0
+tolerance_unit = "open-edge loops of difference"
+tolerance_basis = "Specification acceptance criterion of GEO-06: exactly 5 open-edge loops, and zero for a clean sphere."
+requirement_ids = ["GEO-06"]
+
+[[case]]
+id = "motorbike"
+name = "motorBike (snappyHexMesh and simpleFoam)"
+catalogue_row = "motorBike (snappyHexMesh and simpleFoam)"
+phases = ["2"]
+open_data_source = "OpenFOAM tutorial incompressible/simpleFoam/motorBike, shipped with OpenFOAM v2406 and OpenFOAM 11."
+citation = "OpenFOAM User Guide, motorBike tutorial (OpenFOAM Foundation and OpenCFD). It is a tutorial, not a peer-reviewed data set."
+quantity = "Cell count of the mesh made by the application, compared with the expected count of the tutorial mesh."
+tolerance = 10
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of MSH-03: expected cell count within 10 percent. Also used by PRJ-06 and PST-01."
+requirement_ids = ["MSH-03", "PRJ-06", "PST-01"]
+
+[[case]]
+id = "skewed-mesh"
+name = "Skewed test mesh"
+catalogue_row = "Skewed test mesh"
+phases = ["2"]
+open_data_source = "Repo scripted test mesh with a known high skewness, checked by the OpenFOAM checkMesh utility."
+citation = "OpenFOAM User Guide, mesh quality checks with checkMesh. The expected values are the checkMesh output itself."
+quantity = "Mesh quality metrics in the report, such as maximum skewness, compared with the checkMesh output."
+tolerance = 0
+tolerance_unit = "percent difference"
+tolerance_basis = "Specification acceptance criterion of MSH-32: each metric equals the checkMesh output exactly. MSH-31 and MSH-33 use the same mesh."
+requirement_ids = ["MSH-31", "MSH-32", "MSH-33"]
+
+[[case]]
+id = "stub-scripted-logs"
+name = "Stub backend with scripted logs"
+catalogue_row = "Stub backend with scripted logs"
+phases = ["0"]
+open_data_source = "Repo scripted logs of the stub backend in crates/stub-backend. The injected failures are known by construction."
+citation = "Analytic by construction: each scripted log states its own failure type. No external publication applies."
+quantity = "Failure types for which the report names the wrong cause, out of 6 injected failure types."
+tolerance = 0
+tolerance_unit = "wrong causes"
+tolerance_basis = "Specification acceptance criterion of RUN-12: the report gives the correct cause for each of 6 injected failure types."
+requirement_ids = ["RUN-12", "BAS-06", "RUN-10"]
+
+[[case]]
+id = "flat-plate"
+name = "Flat plate, laminar and turbulent"
+catalogue_row = "Flat plate (laminar and turbulent)"
+phases = ["4"]
+open_data_source = "NASA Turbulence Modeling Resource, 2D zero pressure gradient flat plate verification case (turbmodels.larc.nasa.gov), and the Blasius laminar solution."
+citation = "Blasius, H. (1908), Zeitschrift fuer Mathematik und Physik 56, 1-37. Schlichting, H., Boundary-Layer Theory, McGraw-Hill. NASA TMR flat plate page."
+quantity = "Force and moment coefficients on the plate, compared with the analytic values."
+tolerance = 1
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of PHY-20 and PST-08: coefficients within 1 percent of the analytic values. MSH-13 allows 10 percent on y-plus."
+requirement_ids = ["PHY-20", "PST-08", "MSH-13", "NUM-16", "ADV-14"]
+
+[[case]]
+id = "forward-step-mach3"
+name = "Forward-facing step, Mach 3"
+catalogue_row = "Forward-facing step, Mach 3 (rhoCentralFoam)"
+phases = ["4"]
+open_data_source = "OpenFOAM tutorial compressible/rhoCentralFoam/forwardStep, shipped with OpenFOAM v2406."
+citation = "Woodward, P. and Colella, P. (1984), Journal of Computational Physics 54(1), 115-173, the Mach 3 forward-step problem."
+quantity = "Gas property values in constant/thermophysicalProperties, compared with the values the user entered."
+tolerance = 0
+tolerance_unit = "percent difference"
+tolerance_basis = "Specification acceptance criterion of PHY-08: the file holds the gas properties that the user entered. Run with rhoCentralFoam at Mach 3."
+requirement_ids = ["PHY-08", "PHY-10", "MSH-20"]
+
+[[case]]
+id = "cylinder-cross-flow"
+name = "Cylinder in cross flow"
+catalogue_row = "Cylinder in cross flow"
+phases = ["5"]
+open_data_source = "Williamson (1996) Strouhal-Reynolds data for the circular cylinder wake, and the OpenFOAM cylinder tutorials."
+citation = "Williamson, C. H. K. (1996), Vortex dynamics in the cylinder wake, Annual Review of Fluid Mechanics 28, 477-539."
+quantity = "Observed order of convergence of the time-step study, compared with the order of the time scheme."
+tolerance = 10
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of NUM-06: observed order within 10 percent of the scheme order. VER-03 also sets a published tolerance for the Strouhal number but gives no number."
+requirement_ids = ["NUM-06", "NUM-07", "VER-03", "NUM-18"]
+review = "VER-03 gives no number for the Strouhal comparison, so only the NUM-06 tolerance is stated."
+
+[[case]]
+id = "wedge-oblique-shock"
+name = "Wedge, Mach 3 and Mach 6"
+catalogue_row = "Wedge, Mach 3 and Mach 6"
+phases = ["4", "8b"]
+open_data_source = "Oblique shock theory (theta-beta-Mach relation) with NACA Report 1135 tables for air."
+citation = "Ames Research Staff (1953), Equations, Tables, and Charts for Compressible Flow, NACA Report 1135. Anderson, J. D., Modern Compressible Flow, McGraw-Hill."
+quantity = "Detected shock angle for a wedge at Mach 3, compared with the oblique shock theory value."
+tolerance = 1
+tolerance_unit = "degree"
+tolerance_basis = "Specification acceptance criterion of ADV-06: detected shock angle within 1 degree of oblique shock theory. ADV-04 sets 15 percent on heat flux at Mach 6."
+requirement_ids = ["ADV-06", "ADV-04"]
+
+[[case]]
+id = "airfoil-transonic"
+name = "Airfoil, subsonic and transonic"
+catalogue_row = "Airfoil, subsonic and transonic"
+phases = ["5", "8a"]
+open_data_source = "NACA 0012 data from NASA Turbulence Modeling Resource and the Langley transonic tunnel data of Harris (1981)."
+citation = "Ladson, C. L. (1988), NASA TM-4074. Harris, C. D. (1981), NASA TM-81927, NACA 0012 in the Langley 8-foot Transonic Pressure Tunnel."
+quantity = "Shock position along the chord for the reference transonic airfoil, for both solver choices."
+tolerance = 2
+tolerance_unit = "percent chord"
+tolerance_basis = "Specification acceptance criterion of ADV-12: shock position within 2 percent chord with both solver choices."
+requirement_ids = ["ADV-12", "ADV-15", "VER-03"]
+
+[[case]]
+id = "rotating-cylinder-ami"
+name = "Rotating cylinder (AMI)"
+catalogue_row = "Rotating cylinder and fan (MRF and AMI)"
+phases = ["5"]
+open_data_source = "Analytic property of the interface: the AMI weights of a conforming rotating cylinder sum to 1 at every step. Repo scripted case."
+citation = "OpenFOAM User Guide, arbitrary mesh interface (AMI). No external publication gives a number."
+quantity = "AMI weight sum over a full revolution of a rotating cylinder case."
+tolerance = 0.01
+tolerance_unit = "weight (dimensionless)"
+tolerance_basis = "Specification acceptance criterion of MSH-28: weights stay between 0.99 and 1.01. The tolerance is the 0.01 distance from 1."
+requirement_ids = ["MSH-28", "MSH-27", "MSH-29"]
+
+[[case]]
+id = "reference-fan"
+name = "Reference fan"
+catalogue_row = "Rotating cylinder and fan (MRF and AMI)"
+phases = ["8a"]
+open_data_source = "Fan test data measured by the method of ISO 5801 and AMCA 210. The specific open data set is to be chosen before Phase 8a."
+citation = "ISO 5801, Fans: performance testing using standardized airways. AMCA 210. Specific fan publication not yet chosen."
+quantity = "Total pressure rise against flow rate, compared with the published fan curve."
+tolerance = 5
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of ADV-24: the curve matches the published data within 5 percent. MSH-27 requires a fan tutorial to converge."
+requirement_ids = ["ADV-24", "MSH-27"]
+review = "The open fan data set is not yet chosen. Pick and cite it before Phase 8a starts."
+
+[[case]]
+id = "propeller"
+name = "Reference propeller"
+catalogue_row = "Propeller and wind turbine"
+phases = ["8a"]
+open_data_source = "UIUC Propeller Data Site (Selig, University of Illinois), open wind tunnel thrust and torque data for small propellers."
+citation = "Brandt, J. B. and Selig, M. S. (2011), Propeller performance data at low Reynolds numbers, AIAA Paper 2011-1255."
+quantity = "Thrust coefficient and torque coefficient, compared with the wind tunnel data."
+tolerance = 5
+tolerance_unit = "percent"
+tolerance_basis = "ADV-18 says only within the published tolerance. This definition sets 5 percent, the value ADV-24 and ADV-31 use for comparable published data."
+requirement_ids = ["ADV-18", "ADV-19", "ADV-21", "ADV-23"]
+review = "ADV-18 gives no number. 5 percent is proposed by this definition and needs review. The traceability table lists ADV-18 in Phase 5 while the catalogue lists Phase 8a."
+
+[[case]]
+id = "wind-turbine-wake"
+name = "Wind turbine wake"
+catalogue_row = "Propeller and wind turbine"
+phases = ["8a"]
+open_data_source = "NTNU Blind Test model wind turbine wake measurements (Krogstad and Eriksen), open data from the Blind Test workshops."
+citation = "Krogstad, P.-A. and Eriksen, P. E. (2013), Blind test calculations of the performance and wake development for a model wind turbine, Renewable Energy 50, 325-333."
+quantity = "Wake velocity deficit at 5 rotor diameters downstream."
+tolerance = 15
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of ADV-20: wake deficit at 5 rotor diameters within 15 percent of the published reference."
+requirement_ids = ["ADV-20"]
+
+[[case]]
+id = "pipe-friction"
+name = "Pipe flow"
+catalogue_row = "Pipe, bend, and venturi"
+phases = ["8a"]
+open_data_source = "Moody chart and the Colebrook equation for the friction factor of pipe flow of water at a stated Reynolds number."
+citation = "Colebrook, C. F. (1939), Journal of the Institution of Civil Engineers 11(4), 133-156. Moody, L. F. (1944), Transactions of the ASME 66, 671-684."
+quantity = "Darcy friction factor of the pipe flow template, compared with the Moody chart value."
+tolerance = 3
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of ADV-36: friction factor within 3 percent of the Moody chart value."
+requirement_ids = ["ADV-36", "ADV-38", "ADV-39"]
+
+[[case]]
+id = "pipe-bend"
+name = "90 degree pipe bend"
+catalogue_row = "Pipe, bend, and venturi"
+phases = ["8a"]
+open_data_source = "Handbook loss coefficient of a 90 degree bend, plus the mass flow balance of the case."
+citation = "Idelchik, I. E., Handbook of Hydraulic Resistance, 3rd ed., CRC Press (1994). Crane Technical Paper 410."
+quantity = "Pressure drop of a 90 degree bend, compared with the handbook value."
+tolerance = 10
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of ADV-37: pressure drop within 10 percent of the handbook value. The mass flow balance error limit is 0.1 percent."
+requirement_ids = ["ADV-37"]
+
+[[case]]
+id = "venturi"
+name = "Venturi (cavitation)"
+catalogue_row = "Pipe, bend, and venturi"
+phases = ["8a"]
+open_data_source = "Bernoulli pressure along a classical venturi tube and the vapour pressure of the fluid. Repo scripted case."
+citation = "ISO 5167-4, Venturi tubes. Bernoulli equation for the throat pressure."
+quantity = "Cells with a vapour fraction above 0 where the pressure is above the vapour pressure, in the reference venturi case."
+tolerance = 0
+tolerance_unit = "cells"
+tolerance_basis = "ADV-40 states a vapour region where pressure is below vapour pressure. This definition turns that into a count of 0 inconsistent cells."
+requirement_ids = ["ADV-40"]
+review = "ADV-40 gives no number. The count of 0 inconsistent cells is this definition's reading of the criterion."
+
+[[case]]
+id = "blunt-body"
+name = "Blunt body, Mach 6 to 12"
+catalogue_row = "Blunt body, Mach 6 to 12"
+phases = ["8b"]
+open_data_source = "Billig correlation for the shock stand-off distance of spherical and cylindrical noses, and open hypersonic blunt-body test data."
+citation = "Billig, F. S. (1967), Shock-wave shapes around spherical- and cylindrical-nosed bodies, Journal of Spacecraft and Rockets 4(6), 822-823."
+quantity = "Shock stand-off distance with the real-gas model, compared with the perfect-gas result in the direction published data shows."
+tolerance = 0
+tolerance_unit = "wrong-direction results"
+tolerance_basis = "ADV-01 gives a direction, not a number. ADV-02 and ADV-08 need the Mach 12 warning and the carbuncle warning to appear."
+requirement_ids = ["ADV-01", "ADV-02", "ADV-08", "MSH-20"]
+review = "ADV-01 gives only a direction. The tolerance of 0 wrong-direction results is this definition's reading. Billig volume and issue number should be re-checked."
+
+[[case]]
+id = "dam-break"
+name = "Dam break"
+catalogue_row = "Dam break"
+phases = ["4"]
+open_data_source = "OpenFOAM tutorial multiphase/interFoam/laminar/damBreak and the Martin and Moyce water column data."
+citation = "Martin, J. C. and Moyce, W. J. (1952), Philosophical Transactions of the Royal Society A 244, 312-324."
+quantity = "Cells across the interface band in the recommended refinement."
+tolerance = 10
+tolerance_unit = "cells (minimum)"
+tolerance_basis = "Specification acceptance criterion of MSH-23: a recommendation of at least 10 cells across the interface band."
+requirement_ids = ["MSH-23"]
+
+[[case]]
+id = "roache-gci"
+name = "Roache grid convergence data set"
+catalogue_row = "Roache grid convergence data set"
+phases = ["6"]
+open_data_source = "Roache textbook example data as tabulated by Celik et al. (2008), Table 1."
+citation = "Celik, I. B. et al. (2008), Procedure for estimation and reporting of uncertainty due to discretization in CFD applications, Journal of Fluids Engineering 130(7), 078001."
+quantity = "Grid convergence index and observed order of convergence."
+tolerance = 1
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of MSH-39: published GCI and published order within 1 percent."
+requirement_ids = ["MSH-39"]
+
+[[case]]
+id = "synthetic-signals"
+name = "Synthetic signals (sine, noisy, drift, transient)"
+catalogue_row = "Synthetic signals (sine, noisy, drift, transient)"
+phases = ["6"]
+open_data_source = "Repo generated signals with a known mean, drift and transient length, so the true answer is known by construction."
+citation = "Analytic by construction. No external publication applies."
+quantity = "Estimated iterative error of a signal with a known drift, compared with the true error."
+tolerance = 20
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of NUM-02: estimated error within 20 percent of the true error. MSH-42 and NUM-07 use the same signals."
+requirement_ids = ["NUM-02", "NUM-07", "MSH-42"]
+
+[[case]]
+id = "study-24-case"
+name = "24-case parametric study"
+catalogue_row = "24-case parametric study"
+phases = ["6"]
+open_data_source = "Analytic count: a full factorial of 3 by 4 by 2 levels gives 24 cases. Repo scripted study."
+citation = "Full factorial design count. No external publication applies."
+quantity = "Number of cases generated by the study matrix, compared with 24."
+tolerance = 0
+tolerance_unit = "cases of difference"
+tolerance_basis = "Specification acceptance criterion of PHY-28: exactly 24 cases, each combination once. PST-15 and PHY-31 use the same study."
+requirement_ids = ["PHY-28", "PHY-31", "PST-15"]
+
+[[case]]
+id = "stop-test-1000"
+name = "1,000-trial stop test"
+catalogue_row = "1,000-trial stop test"
+phases = ["1", "3"]
+open_data_source = "Repo scripted stop test: 1,000 simulated power cuts during a write. The correct outcome is known by construction."
+citation = "Analytic by construction. No external publication applies."
+quantity = "Half-written project files left after 1,000 simulated power cuts."
+tolerance = 0
+tolerance_unit = "files"
+tolerance_basis = "Specification acceptance criterion of REL-03: no half-written project file remains. VER-04 uses 1,000 kill trials."
+requirement_ids = ["REL-03", "VER-04"]
+
+[[case]]
+id = "soak-72h"
+name = "72-hour soak"
+catalogue_row = "72-hour soak"
+phases = ["9"]
+open_data_source = "Repo scripted soak run with a solver running and the monitoring views open. Measured memory use is the data."
+citation = "Analytic by construction. No external publication applies."
+quantity = "Growth of application memory use over 72 hours."
+tolerance = 5
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of VER-05: memory use grows by less than 5 percent."
+requirement_ids = ["VER-05"]
+
+[[case]]
+id = "ramp-inlet"
+name = "Reference ramp inlet"
+phases = ["8b"]
+open_data_source = "Oblique and normal shock total pressure relations of NACA Report 1135. An experimental inlet data set is to be chosen before Phase 8b."
+citation = "Ames Research Staff (1953), NACA Report 1135. Anderson, J. D., Modern Compressible Flow. MIL-E-5008B for the pressure recovery definition."
+quantity = "Total pressure recovery of the reference supersonic ramp inlet, compared with the published value."
+tolerance = 2
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of ADV-10: pressure recovery within 2 percent of the published value."
+requirement_ids = ["ADV-10"]
+review = "The experimental inlet data set is not yet chosen. Pick and cite it before Phase 8b starts."
+
+[[case]]
+id = "nozzle"
+name = "Reference nozzle"
+phases = ["8b"]
+open_data_source = "Isentropic nozzle flow relations at the stated nozzle pressure ratio. Closed-form, so no experiment is needed."
+citation = "Anderson, J. D., Modern Compressible Flow, McGraw-Hill, chapter on quasi-one-dimensional flow. Sutton, G. P. and Biblarz, O., Rocket Propulsion Elements."
+quantity = "Thrust of the reference nozzle at a stated pressure ratio, compared with the isentropic calculation."
+tolerance = 3
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of ADV-11: thrust within 3 percent of the isentropic calculation."
+requirement_ids = ["ADV-11"]
+
+[[case]]
+id = "store-separation"
+name = "Reference store separation"
+phases = ["8b"]
+open_data_source = "Eglin wing, pylon and finned store separation wind tunnel test, an open test case used for dynamic mesh validation."
+citation = "Heim, E. R. (1991), CFD wing/pylon/finned store mutual interference wind tunnel experiment, AEDC-TSR-91-P4."
+quantity = "Store path (position history) after release, compared with the published path."
+tolerance = 10
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of ADV-26: store path within 10 percent of the published path."
+requirement_ids = ["ADV-26", "ADV-25"]
+review = "The report number AEDC-TSR-91-P4 is from memory and should be verified before Phase 8b."
+
+[[case]]
+id = "flexible-flap"
+name = "Flexible flap"
+phases = ["8b"]
+open_data_source = "preCICE perpendicular-flap tutorial and the Turek and Hron FSI benchmark, both open."
+citation = "Turek, S. and Hron, J. (2006), Proposal for numerical benchmarking of fluid-structure interaction between an elastic object and laminar incompressible flow, Lecture Notes in Computational Science and Engineering 53, 371-385."
+quantity = "Tip displacement of the flexible flap, compared with the reference."
+tolerance = 5
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of ADV-28: tip displacement within 5 percent of the reference."
+requirement_ids = ["ADV-28"]
+review = "Confirm which of the two sources gives the reference tip displacement for the chosen flap geometry."
+
+[[case]]
+id = "reference-flame"
+name = "Reference flame"
+phases = ["8b"]
+open_data_source = "Laminar premixed flame speed from the open GRI-Mech 3.0 methane-air mechanism run in Cantera."
+citation = "Law, C. K. (2006), Combustion Physics, Cambridge University Press. Smith, G. P. et al., GRI-Mech 3.0 (combustion.berkeley.edu/gri-mech)."
+quantity = "Flame speed of the reference flame case, compared with the published value."
+tolerance = 10
+tolerance_unit = "percent"
+tolerance_basis = "Specification acceptance criterion of ADV-34: flame speed within 10 percent of the published value."
+requirement_ids = ["ADV-34"]
+review = "The exact flame case and fuel are not stated in the specification. Choose them before Phase 8b."

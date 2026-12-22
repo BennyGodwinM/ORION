@@ -31,8 +31,8 @@
 use crate::units::LengthUnit;
 use crate::wizard_state::{
     flow_direction, BoundaryField, ErrorLocation, FieldCondition, FieldError, ForceReferences,
-    PatchAssignment, PatchRole, PhysicalInputs, SolverSettings, TurbulenceModel, WallTreatment,
-    WizardState,
+    PatchAssignment, PatchRole, PhysicalInputs, SolverSettings, TimeScheme, TurbulenceModel,
+    WallTreatment, WizardState,
 };
 use std::path::Path;
 
@@ -160,15 +160,36 @@ pub fn write_case(
         Ok(Some(t)) => {
             let control_dict =
                 set_top_level_entry(control_dict, "endTime", &t.end_time_s.to_string());
-            let control_dict =
-                set_top_level_entry(control_dict, "deltaT", &t.time_step_s.to_string());
+            // PHY-06: an adjustable run starts at a fraction of the user's step (see
+            // `START_STEP_FRACTION`); the solver grows it to the Courant target.
+            let first_step = if t.adjust_time_step {
+                format!(
+                    "{:.6e}",
+                    t.time_step_s * crate::compressible::START_STEP_FRACTION
+                )
+                .parse()
+                .unwrap_or(t.time_step_s)
+            } else {
+                t.time_step_s
+            };
+            let control_dict = set_top_level_entry(control_dict, "deltaT", &first_step.to_string());
             let control_dict = set_top_level_entry(
                 control_dict,
                 "adjustTimeStep",
                 if t.adjust_time_step { "yes" } else { "no" },
             );
-            let control_dict =
-                set_top_level_entry(control_dict, "maxCo", &t.max_courant.to_string());
+            // PHY-06: the user's limit is a ceiling; write a share of it (see
+            // `PIMPLE_COURANT_MARGIN`) so no step's Courant number runs over it.
+            let control_dict = set_top_level_entry(
+                control_dict,
+                "maxCo",
+                &crate::compressible::written_pimple_max_courant(
+                    t.max_courant,
+                    family.is_compressible(),
+                    state.controls.time_scheme != TimeScheme::Euler,
+                )
+                .to_string(),
+            );
             let control_dict = set_top_level_entry(
                 control_dict,
                 "writeControl",
@@ -284,6 +305,9 @@ fn files_text(
     let turbulence = inflow_turbulence(inputs);
     // Validated by the caller; `None` for an incompressible family.
     let thermo = state.thermo_inputs().ok().flatten();
+    if state.family().is_laminar() {
+        return laminar_files_text(state, inputs, settings);
+    }
 
     let mut files: Vec<(&str, String)> = vec![
         ("system/fvSchemes", fv_schemes_text(state)),
@@ -351,6 +375,49 @@ fn files_text(
     }
 
     files
+}
+
+/// PHY-10: the files of a laminar incompressible family (`icoFoam`): the same fluid, fields
+/// and schemes as the RANS families, with no turbulence model, `nut` or turbulence fields.
+/// OpenFOAM 11's `incompressibleFluid` module reads `momentumTransport` (`laminar`) where
+/// v2406's `icoFoam` reads none; both are written.
+fn laminar_files_text(
+    state: &WizardState,
+    inputs: &PhysicalInputs,
+    settings: &SolverSettings,
+) -> Vec<(&'static str, String)> {
+    vec![
+        ("system/fvSchemes", fv_schemes_text(state)),
+        (
+            "system/fvSolution",
+            fv_solution_text(state.schemes.turbulence_model, settings, state),
+        ),
+        (
+            "constant/transportProperties",
+            transport_properties_text(inputs),
+        ),
+        (
+            "constant/physicalProperties",
+            physical_properties_text(inputs),
+        ),
+        (
+            "constant/momentumTransport",
+            laminar_transport_text("momentumTransport"),
+        ),
+        (
+            "constant/turbulenceProperties",
+            laminar_transport_text("turbulenceProperties"),
+        ),
+        ("0/U", velocity_field_text(state, inputs, settings)),
+        ("0/p", pressure_field_text(state)),
+    ]
+}
+
+fn laminar_transport_text(object: &str) -> String {
+    format!(
+        "{header}simulationType laminar;\n",
+        header = foam_file_header("dictionary", object),
+    )
 }
 
 /// The Wall-role patches — the patches the force function objects integrate over.
@@ -832,14 +899,12 @@ fn fv_schemes_text(state: &WizardState) -> String {
         bounded(&state.schemes.div_scheme)
     };
     let ddt = if family.is_transient() {
-        "Euler"
+        state.controls.time_scheme.foam()
     } else {
         "steadyState"
     };
     let turbulence_div: String = state
-        .schemes
-        .turbulence_model
-        .transported_fields()
+        .transported_turbulence_fields()
         .iter()
         .map(|f| format!("    div(phi,{f}) {div};\n"))
         .collect();
@@ -995,7 +1060,8 @@ fn family_fv_solution_text(
     state: &WizardState,
 ) -> String {
     let family = state.family();
-    let mut fields: Vec<&str> = model.transported_fields().to_vec();
+    let mut fields: Vec<&str> = state.transported_turbulence_fields().to_vec();
+    let _ = model;
     if family.is_compressible() {
         fields.push("e");
     }
@@ -1035,8 +1101,14 @@ fn family_fv_solution_text(
         let pimple = format!(
             "{{\n    nOuterCorrectors 1;\n    nCorrectors 2;\n    nNonOrthogonalCorrectors 0;\n{p_ref}{p_limits}}}\n"
         );
+        // `icoFoam` reads its pressure-velocity loop as `PISO`.
+        let piso = if family.is_laminar() {
+            format!("PISO\n{pimple}\n")
+        } else {
+            String::new()
+        };
         return format!(
-            "{header}solvers\n{{\n{solvers}}}\n\nPIMPLE\n{pimple}\n\
+            "{header}solvers\n{{\n{solvers}}}\n\n{piso}PIMPLE\n{pimple}\n\
              relaxationFactors\n{{\n    equations\n    {{\n        \".*\" 1;\n    }}\n}}\n{marker}"
         );
     }
@@ -1739,6 +1811,47 @@ mod tests {
         })
     }
 
+    /// PHY-10: a laminar transient incompressible case runs icoFoam (OpenFOAM 11:
+    /// incompressibleFluid with laminar momentum transport): PISO, no turbulence model, no
+    /// `nut` or turbulence fields, and no turbulence input asked for.
+    #[test]
+    fn test_phy_10_laminar_incompressible_case_has_no_turbulence() {
+        let dir = meshed_case_dir("phy10-ico");
+        let mut state = family_state(SolverFamily::TransientIncompressibleLaminar);
+        // Laminar: the turbulence inputs are not asked for.
+        state.turbulence_intensity_text.clear();
+        state.turbulence_length_scale_text.clear();
+        assert!(state.all_errors(M).is_empty(), "{:?}", state.all_errors(M));
+        state.controls.end_time_text = "0.5".into();
+        state.controls.time_step_text = "5e-3".into();
+        state.controls.write_interval_text = "0.1".into();
+        write_case(&dir, &state, M).unwrap();
+        let control = read(&dir, "system/controlDict");
+        assert_eq!(
+            top_level(&control, "application").as_deref(),
+            Some("icoFoam")
+        );
+        assert_eq!(
+            top_level(&control, "solver").as_deref(),
+            Some("incompressibleFluid")
+        );
+        let solution = read(&dir, "system/fvSolution");
+        assert!(solution.contains("PISO\n{\n    nOuterCorrectors 1;\n    nCorrectors 2;"));
+        assert!(solution.contains("pFinal"), "{solution}");
+        assert!(!solution.contains("epsilon") && !solution.contains("nuTilda"));
+        let schemes = read(&dir, "system/fvSchemes");
+        assert!(!schemes.contains("div(phi,k)"), "{schemes}");
+        for file in ["0/nut", "0/k", "0/epsilon", "0/omega", "0/nuTilda", "0/T"] {
+            assert!(!dir.join(file).exists(), "{file}");
+        }
+        for object in ["momentumTransport", "turbulenceProperties"] {
+            let text = read(&dir, &format!("constant/{object}"));
+            assert!(text.contains("simulationType laminar;"), "{text}");
+        }
+        assert!(read(&dir, "0/U").contains("class       volVectorField"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// PHY-10: a transient incompressible case runs pimpleFoam / incompressibleFluid, marched
     /// with Euler to the user's end time, its time step adjusted to the Courant limit, writing
     /// every write interval of simulated time and keeping all of them; PIMPLE with final
@@ -1757,9 +1870,9 @@ mod tests {
             ("application", "pimpleFoam"),
             ("solver", "incompressibleFluid"),
             ("endTime", "0.5"),
-            ("deltaT", "0.0002"),
+            ("deltaT", "0.00004"),
             ("adjustTimeStep", "yes"),
-            ("maxCo", "0.8"),
+            ("maxCo", "0.64"),
             ("writeControl", "adjustableRunTime"),
             ("writeInterval", "0.05"),
             ("purgeWrite", "0"),
@@ -1892,6 +2005,28 @@ mod tests {
 
     /// PHY-10: a transient compressible case runs rhoPimpleFoam / fluid, with the compressible
     /// files, PIMPLE with pressure limits and a final solver for the energy too.
+    /// PHY-06: the time scheme the user picks is the `ddtSchemes default` of a transient case;
+    /// a steady case ignores it.
+    #[test]
+    fn test_phy_06_time_scheme_is_written() {
+        for (scheme, want) in [
+            (TimeScheme::Euler, "default Euler;"),
+            (TimeScheme::Backward, "default backward;"),
+            (TimeScheme::CrankNicolson, "default CrankNicolson 0.9;"),
+        ] {
+            let dir = meshed_case_dir("phy06-ddt");
+            let mut state = family_state(SolverFamily::TransientIncompressibleRans);
+            state.controls.time_scheme = scheme;
+            write_case(&dir, &state, M).unwrap();
+            assert!(read(&dir, "system/fvSchemes").contains(want), "{scheme:?}");
+        }
+        let dir = meshed_case_dir("phy06-ddt-steady");
+        let mut state = family_state(SolverFamily::SteadyIncompressibleRans);
+        state.controls.time_scheme = TimeScheme::Backward;
+        write_case(&dir, &state, M).unwrap();
+        assert!(read(&dir, "system/fvSchemes").contains("default steadyState;"));
+    }
+
     #[test]
     fn test_phy_10_transient_compressible_case() {
         let dir = meshed_case_dir("phy10-rhopimple");
@@ -1903,7 +2038,7 @@ mod tests {
             Some("rhoPimpleFoam")
         );
         assert_eq!(top_level(&control, "solver").as_deref(), Some("fluid"));
-        assert_eq!(top_level(&control, "maxCo").as_deref(), Some("1"));
+        assert_eq!(top_level(&control, "maxCo").as_deref(), Some("0.8"));
         let schemes = read(&dir, "system/fvSchemes");
         assert!(schemes.contains("default Euler;"));
         assert!(schemes.contains("div(phi,e) Gauss upwind;"));

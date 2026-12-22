@@ -112,6 +112,8 @@ fn test_restores_size_position_clamped() {
         monitor_layouts: Default::default(),
         named_layouts: Vec::new(),
         collapsed_tree_groups: Vec::new(),
+        group_states: Default::default(),
+        floating_panels: Default::default(),
         compact_toolbar: false,
         tour_done: false,
     };
@@ -2974,7 +2976,9 @@ fn test_mon_12_plot_exports_write_a_csv_row_per_point_and_a_cropped_png() {
     press_and_release(&ctx, &mut app, &output, EXPORT_RESIDUALS_CSV_LABEL);
     frame(&ctx, &mut app, vec![]);
     let text = std::fs::read_to_string(&csv_path).expect("the CSV was written");
-    let lines: Vec<&str> = text.lines().collect();
+    // MIL-03: the table starts with the configuration identity as `# ` comment lines.
+    assert!(text.starts_with("# Configuration identity:"), "{text}");
+    let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
     assert_eq!(lines[0], "iteration,Ux,Uy,p");
     assert_eq!(
         lines.len() - 1,
@@ -6781,6 +6785,12 @@ fn test_pst_13_export_vtk_and_cell_values_buttons_write_the_cases_cells() {
         &[&format!("Exported {cells} cells to out.csv.")],
     );
     let rows = std::fs::read_to_string(&csv).expect("the CSV file was written");
+    assert!(rows.starts_with("# Configuration identity:"), "{rows}");
+    let rows: String = rows
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| format!("{l}\n"))
+        .collect();
     assert_eq!(rows.lines().count(), cells + 1);
     assert!(rows.starts_with("cell,x,y,z,"));
     let _ = std::fs::remove_dir_all(&dir);
@@ -6904,9 +6914,10 @@ fn test_pst_13_export_image_button_writes_the_cropped_viewport_png() {
         info.width,
         rect.max.x.round() as u32 - rect.min.x.round() as u32
     );
-    assert_eq!(
-        info.height,
-        rect.max.y.round() as u32 - rect.min.y.round() as u32
+    // MIL-03: the picture is as tall as the viewport plus the identity strip under it.
+    assert!(
+        info.height > rect.max.y.round() as u32 - rect.min.y.round() as u32,
+        "the identity strip is missing"
     );
     assert_eq!(&buf[..3], &[10, 20, 30]);
     let _ = std::fs::remove_dir_all(&dir);
@@ -14927,16 +14938,14 @@ fn test_tor_01_2br2jlj_the_dock_layout_is_restored_within_a_pixel() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Issue #124 — a saved layout that cannot be used (not the four panels, once each; not a layout
-/// at all) is not used: the default layout comes up, and the next save replaces the bad one.
+/// Issue #124 — a saved layout that cannot be used (a panel twice; not a layout at all) is not
+/// used (UIX-26: a layout that hides panels is usable, see `panel_layout_audit`): the default layout comes up, and the next save replaces the bad one.
 #[test]
 fn test_issue_124_an_unusable_saved_layout_gives_the_default_layout() {
     let default = layout_to_json(&default_dock_layout());
-    let missing_panels = layout_to_json(&DockState::new(vec!["Log".to_string()]));
     let mut twice = default_dock_layout();
     twice.push_to_focused_leaf("Log".to_string());
     for (what, saved) in [
-        ("a layout with one panel", missing_panels),
         ("a panel twice", layout_to_json(&twice)),
         (
             "not a layout",
@@ -15761,6 +15770,8 @@ pub(crate) fn populated_persisted_state_json() -> serde_json::Value {
             layout: serde_json::json!("an opaque egui_dock value"),
         }],
         collapsed_tree_groups: vec!["project/Mesh".to_string()],
+        group_states: Default::default(),
+        floating_panels: Default::default(),
         compact_toolbar: true,
         tour_done: true,
     };
@@ -20012,7 +20023,8 @@ fn test_phy_28_export_cases_button_writes_the_csv() {
     let _ = click(&ctx, &mut app, &output, "Export cases (CSV)…");
     let _ = frames_until_visible(&ctx, &mut app, &["Exported 24 cases to cases.csv."]);
     let text = std::fs::read_to_string(&target).unwrap();
-    let lines: Vec<&str> = text.lines().collect();
+    assert!(text.starts_with("# Configuration identity:"), "{text}");
+    let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
     assert_eq!(lines.len(), 25);
     assert_eq!(lines[0], "case,folder,alpha,M,flap");
     assert_eq!(lines[1], "1,case-001,-2,0.2,0");
@@ -20644,7 +20656,8 @@ fn test_int_13_merge_with_another_study_writes_one_table() {
         &["Merged 4 rows into merged.csv; 1 duplicate row was left out."],
     );
     let text = std::fs::read_to_string(&out).unwrap();
-    let lines: Vec<&str> = text.lines().collect();
+    assert!(text.starts_with("# Configuration identity:"), "{text}");
+    let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
     assert_eq!(
         lines[0],
         "study,case,settings,alpha,time,Cd,Cl,Cd uncertainty,Cl uncertainty,status"
@@ -20728,8 +20741,9 @@ fn test_num_12_measured_data_on_the_plot_with_a_difference_table() {
     let _ = frames_until_visible(&ctx, &mut app, &["Exported 100 differences to diff.csv."]);
     let csv = std::fs::read_to_string(&out).unwrap();
     // MIL-04: the export names the data set and its pedigree in comment lines first.
+    assert!(csv.starts_with("# Configuration identity:"), "{csv}");
     assert!(
-        csv.starts_with("# Measured data: wt.csv\n# source: wind tunnel\n"),
+        csv.contains("# Measured data: wt.csv\n# source: wind tunnel\n"),
         "{csv}"
     );
     assert!(
@@ -21256,5 +21270,9 @@ mod icon_label_audit;
 // UIX-03: Case Setup shows only the chosen solver family's controls.
 mod family_audit;
 mod shortcut_audit;
+// UIX-33: the command audit (groups, 3 clicks, 3 levels).
+mod command_audit;
+// UIX-26: float and hide a panel; 10 moves restore after a restart.
+mod panel_layout_audit;
 // REL-04: frame times while a 500 MB project autosaves (ignored; run in release).
 mod autosave_load;

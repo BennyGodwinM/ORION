@@ -2,6 +2,7 @@
 //! last 5 explicit saves, newest first, each with a Restore button. Restoring one puts that
 //! version on screen exactly as it was written (it can be undone, and is kept only on Save).
 
+use crate::widgets::group::GroupExt;
 use project_store::versions::Version;
 use std::path::Path;
 
@@ -43,9 +44,8 @@ impl VersionsPanel {
     pub fn render(&mut self, ui: &mut egui::Ui, dir: &Path, name: &str) -> Option<Version> {
         let mut restore = None;
         egui::CollapsingHeader::new(VERSIONS_HEADING)
-            .id_source("project_versions")
             .default_open(false)
-            .show(ui, |ui| {
+            .show_remembered(ui, "project_versions/versions", |ui| {
                 if self.listed.is_none() {
                     // Shown for the one frame the listing takes to read.
                     ui.label(LOADING_TEXT);

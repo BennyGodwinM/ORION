@@ -6,6 +6,7 @@
 use crate::screens::mesh_resolution::{ResolutionAction, ResolutionPanel};
 use crate::widgets::core_count::CoreCountField;
 use crate::widgets::error_banner::ErrorBanner;
+use crate::widgets::group::GroupExt;
 use geometry::domain::{DomainBox, MaterialPointProblem, RefinementBox};
 use geometry::mesh::TriangleMesh;
 use geometry::patch::PatchSet;
@@ -2542,9 +2543,8 @@ impl MeshWorkspace {
     /// MSH-21 / MSH-22: the meshing guidance for the turbulence approach, folded.
     pub fn render_guidance(&mut self, ui: &mut egui::Ui) {
         egui::CollapsingHeader::new(GUIDANCE_HEADING)
-            .id_source("meshing_guidance")
             .default_open(false)
-            .show(ui, |ui| {
+            .show_remembered(ui, "mesh_workspace/meshing_guidance", |ui| {
                 self.render_family_guidance(ui);
                 ui.label(egui::RichText::new("RANS (incompressible)").strong());
                 match self.wall_treatment {

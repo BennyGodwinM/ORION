@@ -12,7 +12,7 @@
 use case_writer::dict_writer::write_case;
 use case_writer::preflight::mesh_patches;
 use case_writer::units::LengthUnit;
-use case_writer::wizard_state::{MeshPatch, PatchRole, SolverFamily, WizardState};
+use case_writer::wizard_state::{MeshPatch, PatchRole, SolverFamily, TimeScheme, WizardState};
 use std::path::{Path, PathBuf};
 
 fn copy_dir(from: &Path, to: &Path) {
@@ -120,6 +120,15 @@ fn real_phy_10_every_family_runs_unedited() {
         let case = out.join(family.v2406_application());
         let _ = std::fs::remove_dir_all(&case);
         copy_dir(&base, &case);
+        // The tutorial's `streamlines` function object samples `k`, which a laminar case has
+        // not; ORION's own controlDict (from the meshing step) carries no such object.
+        let control = std::fs::read_to_string(case.join("system/controlDict")).unwrap();
+        let control: String = control
+            .lines()
+            .filter(|l| !l.contains("#includeFunc streamlines"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        std::fs::write(case.join("system/controlDict"), control).unwrap();
         let state = state_for(&base, family);
         write_case(&case, &state, Some(LengthUnit::Metre)).unwrap_or_else(|e| panic!("{e:?}"));
         let log = run(&bashrc, &case, family.v2406_application());
@@ -141,6 +150,11 @@ fn real_phy_10_every_family_runs_unedited() {
                 .filter_map(|v| v.trim().parse::<f64>().ok())
                 .fold(0.0_f64, f64::max);
             println!("  largest Courant number {max_co}");
+            // PHY-06.1: no step above the user's limit (the wizard default of 1).
+            assert!(
+                max_co > 0.0 && max_co < 1.0,
+                "Courant number {max_co} over the limit 1"
+            );
         } else {
             let inlet = patch_average(&bashrc, &case, "inlet");
             let outlet = patch_average(&bashrc, &case, "outlet");
@@ -153,6 +167,48 @@ fn real_phy_10_every_family_runs_unedited() {
             };
             println!("  inlet-to-outlet pressure drop / rho = {drop} m^2/s^2");
             drops.push(drop);
+        }
+    }
+    // PHY-06.1 again at a tighter user limit: the limit is a ceiling for any value the user types.
+    for family in SolverFamily::ALL.into_iter().filter(|f| f.is_transient()) {
+        let case = out.join(format!("{}-co05", family.v2406_application()));
+        let _ = std::fs::remove_dir_all(&case);
+        copy_dir(&base, &case);
+        let mut state = state_for(&base, family);
+        state.controls.max_courant_text = "0.5".into();
+        write_case(&case, &state, Some(LengthUnit::Metre)).unwrap_or_else(|e| panic!("{e:?}"));
+        let log = run(&bashrc, &case, family.v2406_application());
+        let max_co = case_writer::compressible::max_courant_in_log(&log).unwrap_or(f64::NAN);
+        println!(
+            "{} at limit 0.5: largest Courant number {max_co}",
+            family.label()
+        );
+        assert!(
+            max_co > 0.0 && max_co < 0.5,
+            "Courant number {max_co} over the limit 0.5"
+        );
+    }
+    // PHY-06: every time scheme the wizard offers runs the transient families to their end time,
+    // and the Courant limit still holds.
+    for family in SolverFamily::ALL.into_iter().filter(|f| f.is_transient()) {
+        for scheme in [TimeScheme::Backward, TimeScheme::CrankNicolson] {
+            let case = out.join(format!("{}-{:?}", family.v2406_application(), scheme));
+            let _ = std::fs::remove_dir_all(&case);
+            copy_dir(&base, &case);
+            let mut state = state_for(&base, family);
+            state.controls.time_scheme = scheme;
+            write_case(&case, &state, Some(LengthUnit::Metre)).unwrap_or_else(|e| panic!("{e:?}"));
+            let log = run(&bashrc, &case, family.v2406_application());
+            assert!(log.trim_end().ends_with("End"), "{}", tail(&log));
+            let max_co = case_writer::compressible::max_courant_in_log(&log).unwrap_or(f64::NAN);
+            println!(
+                "{} with {scheme:?}: largest Courant number {max_co}",
+                family.label()
+            );
+            assert!(
+                max_co > 0.0 && max_co < 1.0,
+                "Courant number {max_co} over the limit 1"
+            );
         }
     }
     let (incompressible, compressible) = (drops[0], drops[1]);

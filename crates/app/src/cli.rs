@@ -126,6 +126,28 @@ pub enum Command {
         /// The new folder to write the clean copy to.
         dest: std::path::PathBuf,
     },
+    /// PRJ-03: branch a case — copy CASE to the new folder OUT with one parameter changed.
+    ///
+    /// The mesh (`constant/polyMesh`, `constant/triSurface`) is hard-linked to CASE's, so a
+    /// large case branches in seconds; where links are not possible (another drive) it is
+    /// copied. Everything else is copied. `--set name=value` changes one parameter in the
+    /// branch only: `speed` (inlet speed, m/s), `alpha`, `beta` (degrees), or `end_time`,
+    /// `delta_t`, `write_interval`, `kinematic_viscosity`. The branch keeps `branch_case.json`
+    /// naming its parent case and the change. Re-meshing a branch first makes its mesh private,
+    /// so the two cases never affect each other. OUT must not exist or be an empty folder.
+    /// stdout gets one line (`branched case <name>: …`); exit code 0 on success, 1 when the
+    /// case cannot be branched (no controlDict, no room, the change does not apply), 2 for an
+    /// invalid invocation.
+    BranchCase {
+        /// The case folder to branch.
+        case: std::path::PathBuf,
+        /// The new case folder to write.
+        #[arg(long)]
+        out: std::path::PathBuf,
+        /// The one change, as name=value (for example speed=40).
+        #[arg(long = "set", value_name = "NAME=VALUE")]
+        set: String,
+    },
     /// MIL-06: read an evidence package (a folder exported from the credibility record), check
     /// the SHA-256 of every file against its manifest, and write its case to DEST, ready to run
     /// again with ./Allrun.
@@ -548,6 +570,15 @@ pub enum Command {
     /// afterwards. Exit 0 when written, 1 when an input is invalid (stderr names each problem and
     /// the fix; nothing is written), 2 for an unknown scheme or limiter name.
     ForwardStepCase(ForwardStepArgs),
+    /// NUM-20: reads the written definition of each reference case of a phase and prints one
+    /// line per case with its open data source, quantity and tolerance. Exit 0 when all 5
+    /// fields are filled for every case, 1 when a field is blank (stderr names it), 2 for an
+    /// unknown phase. Without `--phase` it reads every case.
+    CheckReferences {
+        /// The phase to check: 0 to 9, with 8a and 8b.
+        #[arg(long, value_name = "PHASE")]
+        phase: Option<String>,
+    },
     /// MSH-20: checks the shock zone of a solved compressible blunt-body case (its latest `p`)
     /// against the recommended cell size (Billig's standoff distance over 10) and prints the
     /// shock faces, the largest spacing across the shock and, when it is too coarse, the
@@ -595,6 +626,36 @@ pub enum Command {
         /// The quantity: a force coefficient, cd, cl or cm (`forceCoeffs` function object).
         #[arg(long)]
         coefficient: Option<String>,
+        /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
+        /// OpenFOAM).
+        #[arg(long, value_name = "DISTRIBUTION:VERSION")]
+        openfoam: Option<String>,
+    },
+    /// NUM-08 / NUM-10: a comparison study of a written, meshed CASE over one setting: `--vary
+    /// schemes` (first-order upwind, second-order linearUpwind and limited limitedLinear: the
+    /// Case Setup presets) or `--vary turbulence` (kEpsilon, kOmegaSST, SpalartAllmaras). SETUP
+    /// is the case's Case Setup file (Case Setup > Export setup). One case per option is made
+    /// in a new `compare-<setting>-<n>.study` folder beside CASE (the mesh is kept, each case
+    /// rewritten from SETUP with that one setting changed) and solved; then stdout holds the
+    /// comparison table as CSV (each case's final force coefficients, then the max-min and
+    /// percent-of-mean spread rows) and the study folder holds comparison-table.csv and
+    /// comparison-plot.pdf. Exit 0 when the study completes, 1 when a run fails or has no
+    /// coefficients, 2 for an invalid input (unknown --vary, unreadable setup).
+    CompareStudy {
+        /// The written and meshed case folder.
+        case: std::path::PathBuf,
+        /// The case's Case Setup file (TOML).
+        #[arg(long, value_name = "FILE")]
+        setup: std::path::PathBuf,
+        /// What to vary: `schemes` or `turbulence`.
+        #[arg(long, value_name = "WHAT")]
+        vary: String,
+        /// The length unit the setup's lengths are in: mm, cm, m, in or ft.
+        #[arg(long, default_value = "m")]
+        length_unit: String,
+        /// How many cases to solve at once.
+        #[arg(long, default_value_t = 1)]
+        parallel: usize,
         /// The OpenFOAM installation, as `<distribution>:<version>` (default: Settings >
         /// OpenFOAM).
         #[arg(long, value_name = "DISTRIBUTION:VERSION")]
@@ -726,8 +787,9 @@ pub enum Command {
         #[arg(long, value_name = "NAME")]
         fluid: Option<String>,
     },
-    /// ADV-37: read a solved case and print the mass flow of each inlet and outlet patch, the
-    /// mass flow balance error and, with `--from` and `--to`, the static and total pressure drop
+    /// ADV-37 / NUM-03: read a solved case and print the mass flow of each inlet and outlet patch,
+    /// the mass flow balance error, the momentum balance (and, with `--compressible`, the energy
+    /// balance) with its imbalance in percent and, with `--from` and `--to`, the static and total pressure drop
     /// and the loss coefficient between two patches (needs the `surfaceAverage_<patch>` outputs of
     /// the run). Exit 0 when printed, 1 when the case cannot give them (stderr names the problem
     /// and the next action), 2 for an invalid invocation.
@@ -737,6 +799,10 @@ pub enum Command {
         /// Fluid density, kg/m3 (for the incompressible solvers' kinematic flux and pressure).
         #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
         density: f64,
+        /// The case is from a compressible solver (its flux is kg/s and its pressure Pa, so keep
+        /// the default density of 1): the energy balance is computed too.
+        #[arg(long)]
+        compressible: bool,
         /// The patch the flow enters through, for the pressure drop.
         #[arg(long, requires = "to")]
         from: Option<String>,
@@ -999,6 +1065,34 @@ pub fn export_case(case: &std::path::Path, dest: &std::path::Path) -> i32 {
     }
 }
 
+/// PRJ-03: `orion branch-case <CASE> --out <DIR> --set name=value`. Returns the exit code.
+pub fn branch_case(case: &std::path::Path, out: &std::path::Path, set: &str) -> i32 {
+    if let Err(e) = crate::branch_case::parse_change(set) {
+        eprintln!("Error: {e}");
+        return EXIT_INVALID_INVOCATION;
+    }
+    match crate::branch_case::branch_case(case, out, set) {
+        Ok(report) => {
+            let name = out
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned()) // path-ok: the folder name only
+                .unwrap_or_default();
+            tracing::info!(
+                "branch-case: {} linked, {} copied",
+                report.copy.linked_files,
+                report.copy.copied_files
+            );
+            println!("{}", report.summary(&name));
+            EXIT_SUCCESS
+        }
+        Err(e) => {
+            tracing::error!("branch-case: {e}");
+            eprintln!("Error: {e}");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
 /// MIL-06: `orion import-evidence <PACKAGE> <DEST>`. Returns the exit code.
 pub fn import_evidence(package: &std::path::Path, dest: &std::path::Path) -> i32 {
     match crate::evidence_package::import_package(package, dest) {
@@ -1035,6 +1129,24 @@ pub fn version_description(files: &[std::path::PathBuf], out: &std::path::Path) 
 }
 
 /// MIL-07: the error when a project's marking file cannot be read.
+/// MIL-03 / MIL-07: the identity and the project's marking for a file `orion` writes from
+/// `case`. The WSL2 distribution is the one chosen in Settings > OpenFOAM, when saved. A marking
+/// that cannot be read stops the export (`Err` holds the message), so marked data never leaves
+/// unmarked.
+pub fn cli_export_stamp(
+    case: &std::path::Path,
+) -> Result<crate::export_stamp::ExportStamp, String> {
+    let marking = project_store::marking::HandlingMarking::for_case_dir(case)
+        .map_err(|e| marking_unreadable(&e))?;
+    let saved: Option<SavedState> =
+        crate::state_file::StateFile::in_app_data().and_then(|f| f.load());
+    let chosen = saved.and_then(|s| s.openfoam.chosen);
+    Ok(crate::export_stamp::ExportStamp::new(
+        Some(crate::config_identity(case, chosen.as_ref())),
+        marking,
+    ))
+}
+
 fn marking_unreadable(e: &std::io::Error) -> String {
     format!(
         "Error: the project's handling marking (<project>.marking.json) could not be read \
@@ -1236,6 +1348,7 @@ pub fn bend_case(
 pub fn flow_balance(
     case: &std::path::Path,
     density: f64,
+    compressible: bool,
     from: Option<&str>,
     to: Option<&str>,
 ) -> i32 {
@@ -1252,6 +1365,14 @@ pub fn flow_balance(
         }
     };
     print!("{}", balance.report());
+    // NUM-03: the momentum balance, and the energy balance of a compressible case.
+    match post_processing::domain_balance::domain_balance(case, density, compressible) {
+        Ok(domain) => print!("{}", domain.report()),
+        Err(e) => {
+            eprintln!("Error: the momentum balance could not be made: {e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    }
     if let (Some(from), Some(to)) = (from, to) {
         match pressure_loss(case, &balance, from, to, density, true) {
             Ok(l) => println!(
@@ -1758,6 +1879,91 @@ pub fn time_step_study(
     }
 }
 
+/// NUM-08 / NUM-10: `orion compare-study` — see `Command::CompareStudy`.
+pub fn compare_study(
+    case: &std::path::Path,
+    setup: &std::path::Path,
+    vary: &str,
+    length_unit: &str,
+    parallel: usize,
+    openfoam: Option<&str>,
+) -> i32 {
+    use crate::compare_study as cs;
+    let Some(kind) = cs::CompareKind::parse(vary) else {
+        eprintln!("Error: unknown setting '{vary}'. Use --vary schemes or --vary turbulence.");
+        return EXIT_INVALID_INVOCATION;
+    };
+    let unit = match length_unit.to_ascii_lowercase().as_str() {
+        "mm" => case_writer::units::LengthUnit::Millimetre,
+        "cm" => case_writer::units::LengthUnit::Centimetre,
+        "m" => case_writer::units::LengthUnit::Metre,
+        "in" => case_writer::units::LengthUnit::Inch,
+        "ft" => case_writer::units::LengthUnit::Foot,
+        other => {
+            eprintln!(
+                "Error: unknown length unit '{other}'. Use --length-unit mm, cm, m, in or ft."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let state = match std::fs::read_to_string(setup)
+        .map_err(|e| format!("it could not be read ({e})"))
+        .and_then(|t| crate::setup_file::from_text(&t))
+    {
+        Ok(state) => state,
+        Err(why) => {
+            eprintln!(
+                "Error: the setup file cannot be used: {why}. Export it again with Case Setup > \
+                 Export setup."
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
+    let study_dir = cs::next_study_folder(case, kind);
+    let made = match cs::prepare(case, &state, Some(unit), kind, &study_dir) {
+        Ok(made) => made,
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let saved: SavedState = crate::state_file::StateFile::in_app_data()
+        .and_then(|f| f.load())
+        .unwrap_or_default();
+    let installation = match resolve_installation(
+        openfoam,
+        &saved.openfoam,
+        &wsl2_bridge::installation::WslProbe,
+    ) {
+        Ok(installation) => installation,
+        Err(refusal) => {
+            eprintln!("{}", refusal.message);
+            return refusal.exit_code;
+        }
+    };
+    eprintln!("{}: {} cases solving.", kind.title(), made.len());
+    let timeout = std::time::Duration::from_secs(6 * 3600);
+    if let Err(why) = cs::run(&made, &installation, parallel, timeout) {
+        eprintln!("Error: {why}.");
+        return EXIT_OPERATIONAL_FAILURE;
+    }
+    match cs::write_outputs(&study_dir, kind) {
+        Ok((_, table)) => {
+            print!("{table}");
+            eprintln!(
+                "Wrote {} and {} in the study folder.",
+                cs::TABLE_FILE,
+                cs::PLOT_FILE
+            );
+            EXIT_SUCCESS
+        }
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
 /// MSH-20: `orion shock-check` — see `Command::ShockCheck`.
 pub fn shock_check(case: &std::path::Path, mach: f64, nose_radius: f64, body: &str) -> i32 {
     use meshing::shock_zone::{check_case, standoff_distance, BluntBody};
@@ -1792,6 +1998,59 @@ pub fn shock_check(case: &std::path::Path, mach: f64, nose_radius: f64, body: &s
             eprintln!("Error: {problem}");
             EXIT_OPERATIONAL_FAILURE
         }
+    }
+}
+
+/// NUM-20: `orion check-references` — see `Command::CheckReferences`.
+pub fn check_references(phase: Option<&str>) -> i32 {
+    use numerical_trust::reference_definitions as defs;
+    if let Some(p) = phase {
+        if !defs::is_known_phase(p) {
+            eprintln!(
+                "Error: unknown phase '{p}'. Use --phase with one of {}.",
+                defs::PHASES.join(", ")
+            );
+            return EXIT_INVALID_INVOCATION;
+        }
+    }
+    let cases = match defs::embedded() {
+        Ok(c) => c,
+        Err(problem) => {
+            eprintln!("Error: {problem}. Reinstall ORION or report this build.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let report = defs::check_phase(&cases, phase);
+    for check in &report.cases {
+        let Some(def) = cases.iter().find(|c| c.id == check.id) else {
+            continue;
+        };
+        println!(
+            "{}\t{}/5\t{}\t{}\t{} {}",
+            def.id,
+            check.filled(),
+            def.open_data_source,
+            def.quantity,
+            def.tolerance.map(|t| t.to_string()).unwrap_or_default(),
+            def.tolerance_unit
+        );
+        if !check.missing.is_empty() {
+            eprintln!(
+                "Error: reference case '{}' has no {}. Fill it in docs/verification/reference-cases.toml.",
+                check.id,
+                check.missing.join(", ")
+            );
+        }
+    }
+    println!(
+        "check-references: {} cases, {:.0} percent of fields filled",
+        report.cases.len(),
+        report.percent_filled()
+    );
+    if report.is_complete() {
+        EXIT_SUCCESS
+    } else {
+        EXIT_OPERATIONAL_FAILURE
     }
 }
 
@@ -2439,6 +2698,13 @@ pub fn export_loads(case: &std::path::Path, out: &std::path::Path, args: &LoadAr
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
+    let stamp = match cli_export_stamp(case) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
     let stem = out
         .file_stem()
         .map(|n| n.to_string_lossy().into_owned()) // path-ok: the file stem only
@@ -2458,8 +2724,8 @@ pub fn export_loads(case: &std::path::Path, out: &std::path::Path, args: &LoadAr
             .unwrap_or_default()
     };
     for (path, text) in [
-        (out, loads.face_csv()),
-        (sections_out.as_path(), loads.section_csv()),
+        (out, stamp.csv(&loads.face_csv())),
+        (sections_out.as_path(), stamp.csv(&loads.section_csv())),
     ] {
         if let Err(e) = project_store::atomic_write::atomic_write(path, text.as_bytes()) {
             eprintln!(
@@ -2497,6 +2763,13 @@ pub fn export_alder(
         Ok(t) => t,
         Err(e) => {
             eprintln!("Error: {e}. Nothing was exported.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let text = match cli_export_stamp(case) {
+        Ok(stamp) => stamp.csv(&text),
+        Err(e) => {
+            eprintln!("{e}");
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -3338,6 +3611,13 @@ mod tests {
     /// ADV-37: `orion bend-case` writes the bend dictionary for turbulent water and refuses a
     /// laminar flow (exit 1) and an unknown fluid (exit 2).
     #[test]
+    fn test_num_20_check_references_exit_codes() {
+        assert_eq!(check_references(Some("6")), EXIT_SUCCESS);
+        assert_eq!(check_references(None), EXIT_SUCCESS);
+        assert_eq!(check_references(Some("8")), EXIT_INVALID_INVOCATION);
+    }
+
+    #[test]
     fn test_adv_37_bend_case_command_writes_the_case_and_refuses_bad_input() {
         let dir = std::env::temp_dir().join(format!("orion-bend-cli-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -3658,10 +3938,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("orion-flow-cli-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert_eq!(
-            flow_balance(&dir, 1000.0, None, None),
+            flow_balance(&dir, 1000.0, false, None, None),
             EXIT_OPERATIONAL_FAILURE
         );
-        assert_eq!(flow_balance(&dir, 0.0, None, None), EXIT_INVALID_INVOCATION);
+        assert_eq!(
+            flow_balance(&dir, 0.0, false, None, None),
+            EXIT_INVALID_INVOCATION
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -3765,6 +4048,39 @@ mod tests {
     }
 
     use super::*;
+
+    /// NUM-08 / NUM-10: `compare-study` parses, and refuses an unknown setting, length unit or
+    /// setup file with exit 2 before making or running anything.
+    #[test]
+    fn test_num_08_compare_study_parses_and_refuses_bad_input() {
+        let cli = Cli::try_parse_from([
+            "orion",
+            "compare-study",
+            "c",
+            "--setup",
+            "s.toml",
+            "--vary",
+            "schemes",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::CompareStudy { parallel: 1, .. })
+        ));
+        let none = std::path::Path::new("none");
+        assert_eq!(
+            compare_study(none, none, "mesh", "m", 1, None),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            compare_study(none, none, "schemes", "yd", 1, None),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            compare_study(none, none, "turbulence", "m", 1, None),
+            EXIT_INVALID_INVOCATION
+        );
+    }
     use clap::Parser;
 
     /// `run-script sweep.toml` (relative to the current folder) still hands the backend full

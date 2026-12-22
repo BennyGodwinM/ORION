@@ -281,6 +281,68 @@ fn real_msh_34_suggested_fix_patterns() {
         }
     }
 
+    // Pattern 2: surface skewness. snappyHexMesh enforces the skewness limits the gate uses, so
+    // this needs its own limits loosened; the thin wedge, turned 11 degrees off the grid and
+    // snapped with one smoothing-free pass, then keeps 4 cells over the limit (4.5), together
+    // with other failures. Pattern 1 would rank first, so the rule is given the Skewness row alone.
+    if want("skew") {
+        let (sn, cs) = 11.0f64.to_radians().sin_cos();
+        let ring: Vec<[f64; 2]> = [[0.0, -0.05], [1.0, 0.0], [0.0, 0.05]]
+            .iter()
+            .map(|p| [p[0] * cs - p[1] * sn, p[0] * sn + p[1] * cs])
+            .collect();
+        let wedge = extrude(&ring, [0.3, 0.0], 0.3);
+        let mut s = default_settings(&wedge.0, &wedge.1);
+        s.stages.add_layers = false;
+        for l in &mut s.surface_levels {
+            l.min = 2;
+            l.max = 2;
+        }
+        s.tuning.n_smooth_patch = 0;
+        s.tuning.n_solve_iter = 2;
+        s.tuning.n_relax_iter = 1;
+        s.tuning.n_feature_snap_iter = 1;
+        let before = mesh(&root, "skew", &wedge, &s, &installation, true);
+        let skew_cells = |r: &Run| {
+            r.outcome
+                .checks
+                .iter()
+                .find(|c| c.name == "Skewness" && !c.passed)
+                .map_or(0, |c| c.failed_cells.len())
+        };
+        let n0 = skew_cells(&before);
+        let only_skew: Vec<_> = before
+            .outcome
+            .checks
+            .iter()
+            .filter(|c| c.name == "Skewness")
+            .cloned()
+            .collect();
+        let topology = PolyTopology::load(&root.join("skew")).unwrap();
+        let fix = suggest_fix(
+            &only_skew,
+            &before.outcome.log_text,
+            &wedge.0,
+            Some(&topology),
+            &s,
+        );
+        check(
+            n0 > 0
+                && fix.as_ref().map(|f| f.change)
+                    == Some(SettingsChange::PatchSmoothing { from: 0, to: 3 }),
+            format!("pattern 2 (skewness at the surface, {n0} cells) -> patch smoothing: {fix:?}"),
+        );
+        if let Some(fix) = fix {
+            fix.change.apply(&mut s);
+            let after = mesh(&root, "skew-fixed", &wedge, &s, &installation, true);
+            let n1 = skew_cells(&after);
+            check(
+                n1 < n0,
+                format!("pattern 2 remedy applied: skewed cells {n0} -> {n1}"),
+            );
+        }
+    }
+
     if std::env::var("ORION_REAL_MSH34_KEEP").is_err() {
         let _ = std::fs::remove_dir_all(&root);
     }
