@@ -1248,7 +1248,15 @@ impl CaseSetupWizard {
             .chain(thermo)
             .chain(fields[4..].iter().cloned())
             .collect();
-        for (id, label) in fields {
+        // A laminar family (icoFoam) has no turbulence inputs.
+        let laminar = self.wizard.family().is_laminar();
+        for (id, label) in fields.into_iter().filter(|(id, _)| {
+            !(laminar
+                && matches!(
+                    id,
+                    FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
+                ))
+        }) {
             let label = label.as_str();
             let location = ErrorLocation::Field(id);
             let focus = self.take_focus(&errors, &location);
@@ -1292,6 +1300,10 @@ impl CaseSetupWizard {
         self.render_force_monitoring(ui, &errors);
         self.render_function_objects(ui, &errors);
 
+        if laminar {
+            ui.label("Laminar flow: no turbulence model is used.");
+            return;
+        }
         let label = ui.label("Turbulence model");
         let model = &mut self.wizard.schemes.turbulence_model;
         let mut selected = false;
@@ -2160,6 +2172,15 @@ impl CaseSetupWizard {
             (FieldId::AngleOfAttack, "Angle of attack", "deg"),
             (FieldId::Sideslip, "Sideslip angle", "deg"),
         ] {
+            // A laminar family has no turbulence inputs.
+            if self.wizard.family().is_laminar()
+                && matches!(
+                    id,
+                    FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
+                )
+            {
+                continue;
+            }
             // PHY-10: the freestream state only for a compressible family.
             if matches!(
                 id,
@@ -2173,10 +2194,14 @@ impl CaseSetupWizard {
             let text = if text.is_empty() { "—" } else { text };
             ui.label(format!("{label}: {text} {unit}"));
         }
-        ui.label(format!(
-            "Turbulence model: {}",
-            self.wizard.schemes.turbulence_model.name()
-        ));
+        ui.label(if self.wizard.family().is_laminar() {
+            "Turbulence model: none (laminar)".to_string()
+        } else {
+            format!(
+                "Turbulence model: {}",
+                self.wizard.schemes.turbulence_model.name()
+            )
+        });
         for line in self.force_monitoring_review_lines() {
             ui.label(line);
         }

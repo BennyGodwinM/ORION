@@ -10,6 +10,7 @@ pub mod criteria;
 pub mod faa_report;
 pub mod gci;
 pub mod plot;
+pub mod reference_definitions;
 pub mod reference_library;
 pub mod study;
 pub mod time_step_study;

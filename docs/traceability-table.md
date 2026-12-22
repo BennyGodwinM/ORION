@@ -80,7 +80,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | BAS-07 | P0  | 1   | I    | Stub backend with long operations          | Passing     |
 | BAS-08 | P0  | 1   | R    | Profiler during import, meshing, solving   | In progress |
 | BAS-09 | P0  | 1   | U    | SI to Imperial conversion table            | In progress |
-| BAS-10 | P0  | 1   | U    | 30 invalid-input cases                     | In progress |
+| BAS-10 | P0  | 1   | U    | 30 invalid-input cases                     | Passing     |
 | BAS-11 | P1  | 1   | I    | Log rotation at 100 MB                     | Passing     |
 | BAS-12 | P1  | 1   | S    | Settings restart test                      | Passing     |
 | BAS-13 | P1  | 9   | A    | Tooltip lint in CI                         | Passing     |
@@ -116,8 +116,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|------------------------------------------|-------------|
 | PRJ-01 | P0  | 1   | S    | Zip, move, open on clean machine         | In progress |
 | PRJ-02 | P0  | 4   | S    | One template per solver family           | In progress |
-| PRJ-03 | P1  | 6   | R    | 2 GB case copy                           | Not started |
-| PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | In progress |
+| PRJ-03 | P1  | 6   | R    | 2 GB case copy                           | Passing     |
+| PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | Passing     |
 | PRJ-05 | P0  | 3   | I    | Three runs, history vs logs              | Passing     |
 | PRJ-06 | P1  | 8a  | S    | motorBike import                         | Not started |
 | PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | In progress |
@@ -273,7 +273,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-30 | P1  | 6   | S    | 6-angle sweep with rotated inflow        | Passing     |
 | PHY-31 | P0  | 6   | I    | 8 cases, limit of 2, one failing case    | Passing     |
 | PHY-32 | P0  | 6   | S    | 24-case parametric study                 | Passing     |
-| PHY-33 | P1  | 6   | V    | Warm-started sweep                       | In progress |
+| PHY-33 | P1  | 6   | V    | Warm-started sweep                       | Passing     |
 | PHY-34 | P1  | 6   | S    | One added alpha value                    | Passing     |
 
 ### 4.4 Change History and Rollback (PHY-35 to PHY-42)
@@ -294,10 +294,10 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                         | Status      |
 |--------|-----|-----|------|----------------------------------------|-------------|
 | RUN-01 | P0  | 2   | S    | pitzDaily                              | In progress |
-| RUN-02 | P0  | 2   | S    | pitzDaily, each stage alone            | In progress |
+| RUN-02 | P0  | 2   | S    | pitzDaily, each stage alone            | Passing |
 | RUN-03 | P0  | 0   | I    | OpenFOAM v2406 and OpenFOAM 11         | Passing     |
 | RUN-04 | P1  | 2   | G+S  | pitzDaily on both OpenFOAM lines       | Passing     |
-| RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | In progress |
+| RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | Passing |
 | RUN-06 | P1  | 8a  | U    | Decomposed mesh imbalance              | Not started |
 | RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | In progress |
 | RUN-08 | P0  | 2   | S    | End-time change during run             | In progress |
@@ -467,9 +467,9 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-05 | P0  | 6   | I    | Cylinder in cross flow log                                                                                             | Passing     |
 | NUM-06 | P1  | 6   | V    | Three time steps, ratio 2                                                                                              | Passing     |
 | NUM-07 | P1  | 6   | U    | Synthetic transient of 2 s                                                                                             | Passing     |
-| NUM-08 | P1  | 6   | S    | Three-scheme study                                                                                                     | Not started |
+| NUM-08 | P1  | 6   | S    | Three-scheme study                                                                                                     | Passing     |
 | NUM-09 | P1  | 6   | U    | Reference case with known errors                                                                                       | Passing     |
-| NUM-10 | P1  | 6   | S    | Three-turbulence-model study                                                                                           | Not started |
+| NUM-10 | P1  | 6   | S    | Three-turbulence-model study                                                                                           | Passing     |
 | NUM-11 | P2  | 6   | U    | Linear test function                                                                                                   | Not started |
 | NUM-12 | P0  | 6   | S    | CSV of 100 measured points                                                                                             | Passing     |
 | NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Not started |
@@ -479,7 +479,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-17 | P0  | 6   | F    | Field with injected negative value                                                                                     | Passing     |
 | NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Not started |
 | NUM-19 | P0  | 6   | A    | Validation library script                                                                                              | In progress |
-| NUM-20 | P0  | 6   | S    | Definition record of each reference case, including propeller, ramp inlet, nozzle, store separation, and flexible flap | Not started |
+| NUM-20 | P0  | 6   | S    | Definition record of each reference case, including propeller, ramp inlet, nozzle, store separation, and flexible flap | Passing     |
 
 ### 6.3 Integration and Toolchain (INT)
 
@@ -506,8 +506,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-19 | P0  | 9   | A    | About window licence list             | In progress |
 | INT-20 | P0  | 9   | A    | About window and installer notice     | In progress |
 | INT-21 | P1  | 8a  | I    | Two OpenFOAM installations            | In progress |
-| INT-22 | P0  | 9   | S    | pitzDaily with network off            | In progress |
-| INT-23 | P0  | 9   | A    | Network monitor during full workflow  | In progress |
+| INT-22 | P0  | 9   | S    | pitzDaily with network off            | Passing |
+| INT-23 | P0  | 9   | A    | Network monitor during full workflow  | Passing |
 | INT-24 | P2  | 9   | A    | Locked mode                           | Not started |
 
 ### 6.4 Performance, Verification, and Release (VER)
