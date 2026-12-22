@@ -10,6 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-03 / ADV-09 / ADV-17 / ADV-29 / ADV-30 / ADV-40 (GUI): the Study panel gets an "Advanced physics templates" section so the six command-line templates (`gas-properties`, `pulse-case`, `abl-case`, `heated-plate`, `porous-case`, `venturi-case`) no longer need a terminal. Pick a template, set its main inputs, see what theory predicts before anything is written, write the case into a new or empty folder (never the project's own case) and read a solved case against the prediction with the same reader as `--report`. Write uses the same `case_writer` functions as the commands; tests check the files are byte-identical to the commands' output. Six new help buttons (UIX-04) and options rows. Linux check only: the writers were validated against real OpenFOAM v2406 in the command-line PRs; no new solver run for the GUI.
 
 - RUN-02: real-solver test that mesh only, check only, solve only and post only each leave a valid case for the next stage (OpenFOAM v2406; OpenFOAM 11 runs in the nightly).
 - INT-22, INT-23: dependency lock and source scans prove the build has no network client and only a loopback single-instance socket; an opt-in Linux test runs the pitzDaily workflow in an empty network namespace under strace and finds no socket call that leaves the machine.
