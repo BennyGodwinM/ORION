@@ -199,8 +199,8 @@ The specification and the reference cases give the limits. Where the specificati
 | MSH-06.3 | 3D warnings in the 2D solver log | equal to 0 | warnings | Search the log | \[ \] |
 | MSH-07.1 | Pipe flow profile error against the analytic profile | less than 2 | percent | Compare with analytic values | \[ \] |
 | MSH-07.2 | Wedge angle | less than 5 | degrees | Read the setting | \[ \] |
-| MSH-08.1 | Preview time for a 10-million-cell target | less than 5 | s | Timer | \[ \] |
-| MSH-08.2 | Preview cell size error | less than 1 | percent | Compare with the setting | \[ \] |
+| MSH-08.1 | Preview time for a 10-million-cell target | less than 5 | s | Timer | \[x\] |
+| MSH-08.2 | Preview cell size error | less than 1 | percent | Compare with the setting | \[x\] |
 
 ### 3.3 Refinement and Adaptive Meshing (MSH-09 to MSH-18)
 
