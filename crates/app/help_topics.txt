@@ -158,7 +158,7 @@ Where it is weak: it has no turbulence model, so it is only right for laminar fl
 # Limits: Transient hypersonic laminar (rhoCentralFoam)
 module: Case Setup
 keywords: limits, weak, rhocentralfoam, hypersonic, laminar, shock, density-based, supersonic
-Where it is weak: it has no turbulence model, so boundary layers and wakes stay laminar. The result is wrong for turbulent flow at a high Reynolds number. The gas is a perfect gas with constant heat capacity and viscosity, so no real-gas, dissociation or high-temperature effects, which matter at hypersonic speed. The central flux scheme smears shocks over a few cells and is more diffusive than a Riemann solver. The time step follows the speed of sound plus the flow speed (Courant number below about 0.5). A low-speed flow therefore takes very many steps. A steady result is the end of a time march.
+Where it is weak: it has no turbulence model, so boundary layers and wakes stay laminar. The result is wrong for turbulent flow at a high Reynolds number. The gas is a perfect gas with constant heat capacity and viscosity, so no real-gas, dissociation or high-temperature effects, which matter at hypersonic speed. The central flux scheme smears shocks over a few cells and is more diffusive than a Riemann solver. The time step follows the speed of sound plus the flow speed (Courant number below about 0.5). A low-speed flow therefore takes very many steps. A steady result is the end of a time march. It always marches with first-order Euler in time, whatever time scheme is chosen, because the second-order schemes crashed it.
 
 # Limits: Transient buoyant RANS (buoyantPimpleFoam)
 module: Case Setup
@@ -170,6 +170,11 @@ Where it is weak: it is a pressure-based solver for low-speed flow, so strong sh
 module: Case Setup
 keywords: limits, weak, interfoam, free surface, vof, water, air, multiphase, solver
 Where it is weak: it has no turbulence model, so the flow in each phase stays laminar. The two fluids are fixed as water and air at 20 degrees C, with a surface tension of 0.07 N/m. Other liquids need the properties edited by hand. The interface is smeared over two to three cells, and a coarse mesh near it loses small droplets and thin films. The interface Courant number must stay below 1, so the time step is small and long runs are slow. The case starts full of air and the water enters at an inlet, so a fill level needs a setFields step.
+
+# Limits: Transient reacting laminar (reactingFoam)
+module: Case Setup
+keywords: limits, weak, reactingfoam, combustion, reacting, methane, chemistry, flame, solver
+Where it is weak: it has no turbulence model, so the flame stays laminar and a turbulent flame is not represented. The chemistry is one irreversible step, methane and oxygen to carbon dioxide and water. It gets the flame speed and the temperature roughly right. It has no intermediate species, no pollutants and no extinction. The fuel is methane in air at one fixed mass fraction at the inlets. The gas is a perfect gas with JANAF heat capacities. There is no radiation. The chemistry makes the equations stiff, so the time step is very small and a run is slow. The domain starts as hot nitrogen to light the mixture, so the start-up transient is not physical. It marches with first-order Euler in time whatever time scheme is chosen, because the stiff chemistry was unstable with a second-order scheme.
 
 # Limits: Transient incompressible LES (pimpleFoam)
 module: Case Setup

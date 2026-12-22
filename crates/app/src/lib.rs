@@ -40,6 +40,7 @@ pub mod session_end;
 pub mod setup_file;
 pub mod single_instance;
 pub mod stability_derivatives;
+pub mod state_compare;
 pub mod state_file;
 pub mod state_history;
 pub mod status_bar;

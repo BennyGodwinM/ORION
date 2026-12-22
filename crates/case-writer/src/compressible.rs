@@ -60,6 +60,18 @@ pub fn written_pimple_max_courant(
     format!("{v:.6e}").parse().unwrap_or(v)
 }
 
+/// PHY-06: the share of the user's Courant limit written as `maxCo` by the reacting family
+/// (`reactingFoam`). Heat release at the flame expands the gas and speeds it up from one step
+/// to the next, so the Courant number overshoots `maxCo` by about 40 percent while the flame
+/// lights (1.12 at `maxCo` 0.8 on pitzDaily, v2406); half of the limit keeps every step below it.
+pub const REACTING_COURANT_MARGIN: f64 = 0.5;
+
+/// The `maxCo` the wizard writes for the user's Courant limit on the reacting family.
+pub fn written_reacting_max_courant(limit: f64) -> f64 {
+    let v = limit * REACTING_COURANT_MARGIN;
+    format!("{v:.6e}").parse().unwrap_or(v)
+}
+
 /// The universal gas constant, J/(kmol K) (OpenFOAM's value).
 pub const UNIVERSAL_GAS_CONSTANT: f64 = crate::gas_properties::RR;
 
