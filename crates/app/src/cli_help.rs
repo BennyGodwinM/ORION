@@ -49,6 +49,14 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("bend-case", "Write a 90 degree pipe bend case"),
             ("venturi-case", "Write a venturi cavitation case"),
             (
+                "hypersonic-plate",
+                "Write the reference hypersonic flat plate case",
+            ),
+            (
+                "transonic-airfoil",
+                "Write the reference transonic airfoil case",
+            ),
+            (
                 "forward-step-case",
                 "Write a forward-facing step case (compressible)",
             ),
@@ -110,6 +118,7 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
         "Export and share",
         &[
             ("export-case", "Export a clean, portable copy of a case"),
+            ("export-mesh", "Write a case's mesh as a Gmsh file"),
             (
                 "export-polar",
                 "Export the drag polar of finished cases for AVIDES",
@@ -160,6 +169,11 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "Add or show a note or tags on a project, case or run",
             ),
             ("search", "Search projects, study cases and runs"),
+            ("record-actions", "Record a project's actions as a script"),
+            (
+                "replay-actions",
+                "Replay an action script into a new project",
+            ),
         ],
     ),
 ];
@@ -362,7 +376,7 @@ mod tests {
     fn test_the_top_level_help_is_short_and_grouped() {
         let page = command().render_long_help().to_string();
         assert!(page.contains("Run cases:") && page.contains("Projects:"));
-        assert!(page.lines().count() < 90, "{} lines", page.lines().count());
+        assert!(page.lines().count() < 100, "{} lines", page.lines().count());
         // The command listing: one short line per command.
         for line in page
             .lines()

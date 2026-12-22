@@ -12,6 +12,7 @@ pub mod function_objects;
 mod functions_block;
 pub mod gas_properties;
 pub mod heated_plate;
+pub mod hypersonic_plate;
 pub mod ice_shape;
 pub mod icing;
 pub mod initial_conditions;

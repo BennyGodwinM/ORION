@@ -12,7 +12,7 @@ use crate::project_state::{run_history_file_name, ProjectState, Screens, Screens
 use crate::recent_projects::{RecentAction, RecentProjects};
 use crate::run_notification::RunNotice;
 use crate::screens::case_setup_wizard::CaseSetupWizard;
-use crate::screens::general_settings::{GeneralSettings, GeneralSettingsScreen, ThemeChoice};
+use crate::screens::general_settings::{GeneralSettings, GeneralSettingsScreen};
 use crate::screens::geometry_workspace::{
     new_project_open_button_id, GeometryWorkspace, RecoverChoice, ScreenState, MIN_WINDOW_SIZE,
     RETRY_LABEL,
@@ -3842,7 +3842,7 @@ impl OrionApp {
     }
 
     /// Issue #73 (TOR-01-6l9iSS9, TOR-01-gyEHbsC; BAS-12, UIX-23): draws with the colours the
-    /// theme setting asks for — Dark, Light, or, following the system, what Windows is set to.
+    /// theme setting asks for: always Dark now (`ThemeChoice::mode`).
     ///
     /// Event-driven, no polling (so an idle window sleeps): Windows reports a change of its
     /// dark/light setting to winit (`WM_SETTINGCHANGE` → `ThemeChanged`), which wakes the window
@@ -8882,15 +8882,6 @@ impl OrionApp {
             {
                 Some("Open Geometry, Mesh or Post-Processing first: they have the 3D view.")
             }
-            C::UseDarkTheme if self.general.saved.theme == ThemeChoice::Dark => {
-                Some("ORION already uses the dark theme.")
-            }
-            C::UseLightTheme if self.general.saved.theme == ThemeChoice::Light => {
-                Some("ORION already uses the light theme.")
-            }
-            C::FollowSystemTheme if self.general.saved.theme == ThemeChoice::FollowSystem => {
-                Some("ORION already follows the system theme.")
-            }
             C::RerunMesh if self.mesh.interrupted.is_none() => Some("No mesh run was cut off."),
             C::CancelMesh
                 if self.mesh.state != crate::screens::mesh_workspace::ScreenState::Loading =>
@@ -9395,9 +9386,6 @@ impl OrionApp {
             C::ResetView => self.run_active_view_command(ViewCommand::ResetView, ctx),
             C::ClearSelection => self.run_active_view_command(ViewCommand::ClearSelection, ctx),
             C::CopyCoordinates => self.run_active_view_command(ViewCommand::CopyCoordinates, ctx),
-            C::UseDarkTheme => self.set_theme_choice(ThemeChoice::Dark),
-            C::UseLightTheme => self.set_theme_choice(ThemeChoice::Light),
-            C::FollowSystemTheme => self.set_theme_choice(ThemeChoice::FollowSystem),
             C::GeneralSettings => self.general.open_screen(None),
             C::RerunMesh => {
                 self.active_tab = 1;
@@ -9469,13 +9457,6 @@ impl OrionApp {
             4 => Some(&mut self.post_processing.options_view),
             _ => None,
         }
-    }
-
-    /// UIX-28: Settings > General's theme, set from the palette; the settings list and file
-    /// follow, and the colours change on the next frame.
-    fn set_theme_choice(&mut self, choice: ThemeChoice) {
-        self.general.saved.theme = choice;
-        self.sync_general_into_settings();
     }
 
     /// Handles one click on a custom native-menu item that `MenuRouter` queued (Quit never is:
