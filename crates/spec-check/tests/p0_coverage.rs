@@ -21,10 +21,6 @@ const WAIVED: &[(&str, &str)] = &[
         "VER-03",
         "validation set (flat plate, cylinder, airfoil, step, wedge): not built",
     ),
-    (
-        "VER-04",
-        "1,000-trial random-kill test: only the forced-stop tests exist",
-    ),
     ("VER-05", "72-hour soak: needs the reference machine"),
     ("VER-06", "performance test on the reference hardware"),
     ("VER-07", "clean Windows 10 and 11 install"),
