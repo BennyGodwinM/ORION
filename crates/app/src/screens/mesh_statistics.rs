@@ -197,6 +197,7 @@ fn render_stats(ui: &mut egui::Ui, stats: &QualityStats) {
             .allow_scroll(false)
             .allow_drag(false)
             .y_axis_label("Cells")
+            .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
             .show(ui, |plot_ui| {
                 plot_ui.bar_chart(egui_plot::BarChart::new(bars).color(color));
             });

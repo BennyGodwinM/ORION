@@ -1,10 +1,10 @@
-//! Settings > General (S-08), issue #73 (BAS-12, UIX-23, REL-01): the theme (Dark, Light, or
-//! Follow system), the default length unit for new projects, and the autosave interval. Each is
+//! Settings > General, issue #73 (BAS-12, UIX-23, REL-01): the theme (fixed to Dark: ORION
+//! always draws dark, as AVIDES does by default), the default length unit for new projects, and the autosave interval. Each is
 //! kept in the app's own state file and so survives a restart (TOR-01-6l9iSS9, TOR-01-9BmPO3r,
 //! TOR-08-UzI6Vgm); an invalid autosave interval is refused next to its field
 //! (TOR-08-etZNIuv).
 //!
-//! The screen is a modal dialog beside Settings > OpenFOAM (S-07), with the same keyboard rules:
+//! The screen is a modal dialog beside Settings > OpenFOAM, with the same keyboard rules:
 //! focus moves into it, Tab stays inside it, Escape closes it.
 
 use crate::project::Units;
@@ -22,9 +22,9 @@ pub const NOTIFICATION_SOUND_LABEL: &str = "Play a sound with run notifications"
 pub const AUTOSAVE_LABEL: &str = "Autosave interval (seconds)";
 pub const SAVE_LABEL: &str = "Save";
 pub const CLOSE_LABEL: &str = "Close";
-/// Switches to Settings > OpenFOAM (S-07).
+/// Switches to Settings > OpenFOAM.
 pub const OPENFOAM_PAGE_LABEL: &str = "OpenFOAM settings…";
-/// Switches from Settings > OpenFOAM (S-07) to this page.
+/// Switches from Settings > OpenFOAM to this page.
 /// Opens Settings > Shortcuts (UIX-27).
 pub const SHORTCUTS_PAGE_LABEL: &str = "Keyboard shortcuts…";
 /// Opens Settings > All settings (UIX-27).
@@ -37,6 +37,9 @@ pub const GENERAL_PAGE_LABEL: &str = "General settings…";
 pub const AUTOSAVE_MIN_SECONDS: u32 = 1;
 pub const AUTOSAVE_MAX_SECONDS: u32 = 60;
 /// What the interval is until the user sets one: REL-01 sets the default at 60 seconds.
+/// Shown where the theme choice used to be.
+pub const THEME_FIXED_TEXT: &str = "Dark. ORION always uses the dark theme.";
+
 pub const AUTOSAVE_DEFAULT_SECONDS: u32 = 60;
 
 /// The problem and the fix, shown next to the field (UX Baseline "Forms").
@@ -44,20 +47,18 @@ pub const AUTOSAVE_ERROR: &str =
     "The autosave interval must be a whole number of seconds from 1 to 60. Enter a number from 1 \
      to 60.";
 
+/// What the state file remembers of the theme. ORION always draws dark: `Light` and
+/// `FollowSystem` stay readable so an older state file loads, and both mean Dark now.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ThemeChoice {
+    #[default]
     Dark,
     Light,
-    #[default]
     FollowSystem,
 }
 
 impl ThemeChoice {
-    pub const ALL: [ThemeChoice; 3] = [
-        ThemeChoice::Dark,
-        ThemeChoice::Light,
-        ThemeChoice::FollowSystem,
-    ];
+    pub const ALL: [ThemeChoice; 1] = [ThemeChoice::Dark];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -67,14 +68,10 @@ impl ThemeChoice {
         }
     }
 
-    /// The colours to draw with: the user's choice, or — following the system — what Windows
-    /// is set to now (`system`).
-    pub fn mode(self, system: Mode) -> Mode {
-        match self {
-            ThemeChoice::Dark => Mode::Dark,
-            ThemeChoice::Light => Mode::Light,
-            ThemeChoice::FollowSystem => system,
-        }
+    /// The colours to draw with: always the dark ones. The old choices and what Windows is set
+    /// to (`_system`) no longer change them.
+    pub fn mode(self, _system: Mode) -> Mode {
+        Mode::Dark
     }
 }
 
@@ -255,19 +252,7 @@ impl GeneralSettingsScreen {
             ui.add_space(6.0);
 
             ui.label(egui::RichText::new(THEME_LABEL).strong());
-            ui.horizontal(|ui| {
-                for choice in ThemeChoice::ALL {
-                    let row = crate::widgets::selectable::selectable_label(
-                        ui,
-                        self.pending_theme == choice,
-                        choice.label(),
-                    );
-                    order.push(row.id);
-                    if row.clicked() {
-                        self.pending_theme = choice;
-                    }
-                }
-            });
+            ui.label(THEME_FIXED_TEXT);
             ui.add_space(6.0);
 
             ui.label(egui::RichText::new(DEFAULT_UNIT_LABEL).strong());
@@ -446,9 +431,15 @@ mod tests {
 
     #[test]
     fn test_the_theme_choice_picks_the_colours() {
-        assert_eq!(ThemeChoice::Dark.mode(Mode::Light), Mode::Dark);
-        assert_eq!(ThemeChoice::Light.mode(Mode::Dark), Mode::Light);
-        assert_eq!(ThemeChoice::FollowSystem.mode(Mode::Light), Mode::Light);
-        assert_eq!(ThemeChoice::FollowSystem.mode(Mode::Dark), Mode::Dark);
+        // The theme is fixed: every old choice, and whatever Windows is set to, draws dark.
+        for choice in [
+            ThemeChoice::Dark,
+            ThemeChoice::Light,
+            ThemeChoice::FollowSystem,
+        ] {
+            assert_eq!(choice.mode(Mode::Light), Mode::Dark);
+            assert_eq!(choice.mode(Mode::Dark), Mode::Dark);
+        }
+        assert_eq!(ThemeChoice::default(), ThemeChoice::Dark);
     }
 }

@@ -1,4 +1,4 @@
-//! The Run & Monitoring screen (S-04) — starts/stops `simpleFoam` over the existing WSL2
+//! The Run & Monitoring screen — starts/stops `simpleFoam` over the existing WSL2
 //! `Backend` trait via `run_control::session::RunSession`, with no extra background thread
 //! (`RunSession::poll` is driven once per UI frame — by `gui.rs` on every frame, whichever tab
 //! is showing; `Backend::poll_output`/`try_wait` are already non-blocking).
@@ -1570,9 +1570,14 @@ impl RunMonitoring {
             let response = egui_plot::Plot::new(format!("log_quantity_plot_{}", kind.name()))
                 .height(160.0)
                 .y_axis_label(axis)
-                .x_axis_label(
-                    crate::screens::plot_series::XAxis::at_time(self.is_transient()).label(),
+                .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
+                .x_grid_spacer(
+                    crate::screens::plot_series::XAxis::at_time(self.is_transient()).grid_spacer(),
                 )
+                .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
+                    ui,
+                    crate::screens::plot_series::XAxis::at_time(self.is_transient()).label(),
+                )])
                 .show(ui, |plot_ui| {
                     for name in &names {
                         let series = &quantities[*name];
@@ -1891,11 +1896,16 @@ impl RunMonitoring {
             Ok(history) => {
                 egui_plot::Plot::new("probe_plot")
                     .height(160.0)
-                    .x_axis_label("Iteration")
+                    .x_grid_spacer(crate::screens::plot_series::whole_number_marks)
+                    .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
+                        ui,
+                        "Iteration",
+                    )])
                     .y_axis_label(match self.probe_field {
                         ProbeField::Pressure => "p",
                         ProbeField::Velocity => "|U|",
                     })
+                    .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
                     .show(ui, |plot_ui| {
                         for (i, series) in history.probes.iter().enumerate() {
                             // A probe added mid-run has no location in the file: use the
@@ -3349,7 +3359,12 @@ impl RunMonitoring {
         let residual_response = residual_plot
             .height(220.0)
             .y_axis_label(format!("{} (log scale)", kind.label()))
-            .x_axis_label(residual_axis.label())
+            .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
+            .x_grid_spacer(residual_axis.grid_spacer())
+            .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
+                ui,
+                residual_axis.label(),
+            )])
             .y_grid_spacer(|input| {
                 crate::screens::plot_series::log_decade_marks(input.bounds.0, input.bounds.1)
             })
@@ -3436,7 +3451,12 @@ impl RunMonitoring {
         let coeffs_response = coeffs_plot
             .height(220.0)
             .y_axis_label("Coefficient")
-            .x_axis_label(coeffs_axis.label())
+            .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
+            .x_grid_spacer(coeffs_axis.grid_spacer())
+            .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
+                ui,
+                coeffs_axis.label(),
+            )])
             .label_formatter(|name, point| {
                 // MON-11: on a line, the stored coefficient at that iteration, exactly.
                 match crate::screens::plot_series::nearest_sample(&coeff_series(name), point.x) {

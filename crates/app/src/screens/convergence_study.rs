@@ -1,4 +1,4 @@
-//! The History & Trust screen's (S-06) "Mesh Convergence / GCI Study" region and its
+//! The History & Trust screen's "Mesh Convergence / GCI Study" region and its
 //! "New Convergence Study…" form (Epic KbcEj8T). Composes the S-06 wireframe's `Form` and
 //! `Card` regions (`docs/product-vision-planning/ux/wireframes/S-06-history-trust.html`).
 //! TOR-07-NFsnsuB / TOR-07-m4G4lEn / TOR-07-oj6yD5f.
@@ -360,7 +360,7 @@ impl ConvergenceStudyPanel {
             Err(e) => {
                 self.start_error = Some(ErrorBanner::new(
                     format!("Cannot start the convergence study: {e}."),
-                    "Generate the mesh on the Mesh Workspace (S-02) from a blockMeshDict whose \
+                    "Generate the mesh on the Mesh Workspace from a blockMeshDict whose \
                      blocks are refinable, then start the study again.",
                     "OK",
                 ));
@@ -701,8 +701,12 @@ impl ConvergenceStudyPanel {
         let extrapolated_color = ui.visuals().warn_fg_color;
         egui_plot::Plot::new(("convergence_plot", label))
             .height(180.0)
-            .x_axis_label("Cell size h = N^(-1/d)")
+            .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
+                ui,
+                "Cell size h = N^(-1/d)",
+            )])
             .y_axis_label(label)
+            .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
             .allow_scroll(false)
             .allow_drag(false)
             .include_x(0.0)
@@ -1195,19 +1199,19 @@ pub(crate) mod tests {
                 "no-run",
                 &|root, _| std::fs::remove_file(root.join("proj.runs.json")).unwrap(),
                 "this case has not been run yet",
-                "Run the base case on Run & Monitoring (S-04) first",
+                "Run the base case on Run & Monitoring first",
             ),
             (
                 "failed",
                 &|_, base| record_run(base, "run-2", RunStatusRecord::Failed),
                 "the latest run of this case (run-2) did not finish successfully (Failed)",
-                "Run the base case again on Run & Monitoring (S-04)",
+                "Run the base case again on Run & Monitoring",
             ),
             (
                 "stopped",
                 &|_, base| record_run(base, "run-2", RunStatusRecord::Stopped),
                 "(run-2) did not finish successfully (Stopped)",
-                "Run the base case again on Run & Monitoring (S-04)",
+                "Run the base case again on Run & Monitoring",
             ),
             (
                 "re-meshed",
@@ -1219,7 +1223,7 @@ pub(crate) mod tests {
                     runs.save(&path).unwrap();
                 },
                 "this case was re-meshed after its latest run (run-1)",
-                "Run the base case again on Run & Monitoring (S-04)",
+                "Run the base case again on Run & Monitoring",
             ),
             (
                 "unreadable-history",

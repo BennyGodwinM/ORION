@@ -230,7 +230,8 @@ impl ShortcutsScreen {
                         }
                     }
                     for group in groups {
-                        egui::CollapsingHeader::new(group)
+                        let header_at = order.len();
+                        let section = egui::CollapsingHeader::new(group)
                             .default_open(true)
                             .show_remembered(ui, &format!("shortcuts/{group}"), |ui| {
                                 for e in visible.iter().filter(|e| e.group == group) {
@@ -289,6 +290,8 @@ impl ShortcutsScreen {
                                     }
                                 }
                             });
+                        // The group's own header is reached by Tab before its fields.
+                        order.insert(header_at, section.header_response.id);
                     }
                 });
             ui.add_space(8.0);

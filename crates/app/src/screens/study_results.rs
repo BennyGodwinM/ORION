@@ -138,7 +138,7 @@ pub struct StudyResultsView {
 }
 
 /// NUM-09: the heading of the numerical-uncertainty section of the Study results.
-pub const NUMERICAL_UNCERTAINTY_HEADING: &str = "Numerical uncertainty (NUM-09)";
+pub const NUMERICAL_UNCERTAINTY_HEADING: &str = "Numerical uncertainty";
 const UNQUANTIFIED_TEXT: &str = crate::study_results::UNQUANTIFIED;
 
 /// Reads `dir` the way the background read does; `base_case` (the case Case Setup writes) is
@@ -847,8 +847,12 @@ impl StudyResultsView {
             egui_plot::Plot::new("study_results_plot")
                 .height(240.0)
                 .legend(egui_plot::Legend::default())
-                .x_axis_label(self.x.as_str())
+                .custom_x_axes(vec![crate::screens::plot_series::x_axis_hints(
+                    ui,
+                    self.x.as_str(),
+                )])
                 .y_axis_label(self.y.as_str())
+                .y_axis_min_width(crate::screens::plot_series::y_axis_width(ui))
                 .show(ui, |plot| {
                     for s in &lines {
                         plot.line(

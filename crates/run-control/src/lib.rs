@@ -3,6 +3,7 @@ pub mod averaging_start;
 pub mod case_loads;
 pub mod cluster;
 pub mod compression;
+pub mod container;
 pub mod convergence;
 pub mod convergence_report;
 pub mod decomposition_preview;

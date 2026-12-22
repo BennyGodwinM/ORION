@@ -81,7 +81,7 @@ pub struct MeshState {
     pub out_of_date: Option<crate::mesh_currency::OutOfDate>,
 }
 
-/// The Case Setup Wizard's (S-03) state.
+/// The Case Setup Wizard's state.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct CaseSetupState {
     pub wizard: WizardState,
@@ -94,7 +94,7 @@ pub struct CaseSetupState {
     pub written_stamp: Option<u64>,
 }
 
-/// Run & Monitoring's (S-04) settings.
+/// Run & Monitoring's settings.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RunSettingsState {
     /// TOR-04-RGQuJRC: the solver core count (`None` as for `MeshState::num_cores`).

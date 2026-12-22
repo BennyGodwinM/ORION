@@ -1,0 +1,4 @@
+#!/bin/bash
+# Runs the command given as arguments with the OpenFOAM v2406 environment loaded.
+source /usr/lib/openfoam/openfoam2406/etc/bashrc
+exec "$@"

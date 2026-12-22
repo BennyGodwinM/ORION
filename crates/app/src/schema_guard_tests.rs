@@ -325,6 +325,8 @@ fn populated_change_entry() -> change_history::ChangeEntry {
         touches: vec!["geometry.domain.upstream_chords".to_string()],
         rolls_back_to: Some(4),
         undoes_rollback: Some(5),
+        comment_on: Some(6),
+        bookmark_at: Some(7),
     }
 }
 

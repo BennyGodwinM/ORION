@@ -202,7 +202,11 @@ impl AllSettingsScreen {
                                 .add(
                                     egui::TextEdit::singleline(text)
                                         .id(Self::field_id(d.name))
-                                        .desired_width(130.0),
+                                        // UIX-16: wide enough for "Follow system" at any text size.
+                                        .desired_width(
+                                            (ui.text_style_height(&egui::TextStyle::Body) * 9.5)
+                                                .max(130.0),
+                                        ),
                                 )
                                 .labelled_by(label.id);
                             order.push(field.id);

@@ -1,4 +1,4 @@
-//! The Mesh Workspace (S-02) — runs `blockMesh` then `snappyHexMesh`, checks mesh quality, and
+//! The Mesh Workspace — runs `blockMesh` then `snappyHexMesh`, checks mesh quality, and
 //! gates the Case Setup workflow-bar tab behind every check passing or a justified override
 //! (Epic REIorbV). Mirrors `GeometryWorkspace`'s background-thread-plus-channel pattern for its
 //! own Loading state.
@@ -224,6 +224,8 @@ pub struct MeshWorkspace {
     pub installation: Option<OpenFoamInstallation>,
 
     pending_mesh: Option<mpsc::Receiver<MeshRunOutcome>>,
+    /// RUN-01: what the Empty state says after the pitzDaily template was copied in.
+    pub template_note: Option<String>,
     /// Checked by the background thread between polls, so Cancel stops the run promptly rather
     /// than just abandoning its channel (TOR-02-eWkXWt8). A fresh flag per run: a quick re-mesh
     /// after Cancel can never un-cancel the previous run's still-stopping thread.
@@ -335,7 +337,7 @@ pub struct MeshWorkspace {
     pub case_dir: PathBuf,
 
     /// TOR-02-LHT4CV6: the material point checked before any mesher process starts. Set from
-    /// the Geometry Workspace (S-01); defaults to the origin, which is almost never a correct
+    /// the Geometry Workspace; defaults to the origin, which is almost never a correct
     /// placement for real geometry, so a real project is expected to set this explicitly.
     pub material_point: [f32; 3],
     /// Issue #38 / TOR-01-SSU1p1F: the project's length unit — the unit the geometry, the
@@ -401,6 +403,7 @@ impl Default for MeshWorkspace {
             mesh_started_at: None,
             installation: None,
             pending_mesh: None,
+            template_note: None,
             mesh_cancelled: Arc::new(AtomicBool::new(false)),
             mesh_kill_now: Arc::new(AtomicBool::new(false)),
             mesh_stopping: false,
@@ -570,7 +573,7 @@ impl MeshWorkspace {
                 ),
                 format!(
                     "Set the upstream and downstream distances above 0 on the Geometry \
-                     Workspace (S-01) so the domain encloses '{patch}'."
+                     Workspace so the domain encloses '{patch}'."
                 ),
                 "OK",
             ));
@@ -581,7 +584,7 @@ impl MeshWorkspace {
             self.error = Some(ErrorBanner::new(
                 "Cannot mesh: the project has no length unit, so the case could not be written \
                  in metres.",
-                "Create a project with \"New Project\" on the Geometry Workspace (S-01) to choose \
+                "Create a project with \"New Project\" on the Geometry Workspace to choose \
                  its unit, then click Mesh.",
                 "OK",
             ));
@@ -839,7 +842,30 @@ impl MeshWorkspace {
         make_backend: impl FnOnce() -> Box<dyn Backend + Send> + Send + 'static,
     ) -> bool {
         tracing::info!("meshing: checking the existing mesh only");
-        self.begin_existing_case_run(installation, make_backend, None, named_patches)
+        self.begin_existing_case_run(installation, make_backend, None, named_patches, false)
+    }
+
+    /// RUN-01: meshes a blockMesh-only case (a `blockMeshDict` and no `snappyHexMeshDict`, such
+    /// as the pitzDaily template) with `blockMesh` and `checkMesh` on a background thread, with
+    /// the same Loading state, Cancel and Mesh Check table as any mesh run.
+    pub fn begin_block_mesh(
+        &mut self,
+        installation: &OpenFoamInstallation,
+        make_backend: impl FnOnce() -> Box<dyn Backend + Send> + Send + 'static,
+    ) -> bool {
+        tracing::info!("meshing: blockMesh and checkMesh of a blockMesh-only case");
+        self.begin_existing_case_run(installation, make_backend, None, Vec::new(), true)
+    }
+
+    /// RUN-01: the pitzDaily template was copied into the case: the screen says what to do next.
+    pub fn template_loaded(&mut self) {
+        self.error = None;
+        self.state = ScreenState::Empty;
+        self.template_note = Some(
+            "The pitzDaily template is loaded. Open Run & Monitoring and click Run: it meshes the \
+             case first, then solves."
+                .to_string(),
+        );
     }
 
     /// MSH-05: imports a Gmsh or Fluent `.msh` file as the case's mesh (`gmshToFoam` or
@@ -854,7 +880,13 @@ impl MeshWorkspace {
         make_backend: impl FnOnce() -> Box<dyn Backend + Send> + Send + 'static,
     ) -> bool {
         tracing::info!("meshing: importing an external mesh");
-        self.begin_existing_case_run(installation, make_backend, Some(mesh_file), Vec::new())
+        self.begin_existing_case_run(
+            installation,
+            make_backend,
+            Some(mesh_file),
+            Vec::new(),
+            false,
+        )
     }
 
     /// The shared body of `begin_check_only` (`import` is `None`) and `begin_import`.
@@ -864,6 +896,7 @@ impl MeshWorkspace {
         make_backend: impl FnOnce() -> Box<dyn Backend + Send> + Send + 'static,
         import: Option<PathBuf>,
         named_patches: Vec<String>,
+        block_mesh: bool,
     ) -> bool {
         if self.mesh_stopping || self.pending_mesh.is_some() {
             return false;
@@ -911,6 +944,12 @@ impl MeshWorkspace {
                     &cancelled,
                     &kill_now,
                     &on_stage,
+                ),
+                None if block_mesh => meshing::runner::run_block_mesh_sequence(
+                    &mut *backend,
+                    &run_installation,
+                    &case_dir,
+                    &cancelled,
                 ),
                 None => meshing::runner::run_check_only_sequence(
                     &mut *backend,
@@ -1303,7 +1342,7 @@ impl MeshWorkspace {
     pub fn s01_field_banner(field_problem: &str) -> ErrorBanner {
         ErrorBanner::new(
             format!("Cannot mesh: {field_problem}"),
-            "Correct it under Domain & Refinement on the Geometry Workspace (S-01); the field is \
+            "Correct it under Domain & Refinement on the Geometry Workspace; the field is \
              selected there. Then click Mesh.",
             "OK",
         )
@@ -1319,12 +1358,12 @@ impl MeshWorkspace {
             Some(MaterialPointProblem::InsideGeometry) => Some(ErrorBanner::new(
                 "Cannot mesh: the material point is inside the geometry, so the wrong region \
                  would be meshed.",
-                "Move the material point into the fluid region on the Geometry Workspace (S-01).",
+                "Move the material point into the fluid region on the Geometry Workspace.",
                 "OK",
             )),
             Some(MaterialPointProblem::OutsideDomain) => Some(ErrorBanner::new(
                 "Cannot mesh: the material point is outside the domain.",
-                "Move the material point inside the domain box on the Geometry Workspace (S-01).",
+                "Move the material point inside the domain box on the Geometry Workspace.",
                 "OK",
             )),
             None => None,
@@ -3191,6 +3230,8 @@ pub struct ScreenAction {
     pub import_mesh: bool,
     /// REL-08: "Re-run same dictionaries" was clicked after a cut-off run.
     pub rerun_interrupted: bool,
+    /// RUN-01: "Copy pitzDaily template" was clicked: copy the installed tutorial into the case.
+    pub load_template: bool,
     /// "View log" was clicked: open `view_log()`'s file.
     pub view_log: bool,
     /// TOR-02-MJCfHfs: "Browse…" was clicked for this closed-surface zone: open a native STL
@@ -3220,6 +3261,16 @@ impl MeshWorkspace {
                     .clicked()
                 {
                     action.import_mesh = true;
+                }
+                if ui
+                    .button(crate::run_pipeline::LOAD_TEMPLATE_LABEL)
+                    .on_hover_text(crate::run_pipeline::LOAD_TEMPLATE_TIP)
+                    .clicked()
+                {
+                    action.load_template = true;
+                }
+                if let Some(note) = &self.template_note {
+                    ui.label(note.as_str());
                 }
                 action.browse_zone = self.render_settings(ui);
             }
@@ -5183,7 +5234,7 @@ pub(crate) mod tests {
         assert_eq!(
             ws.error.as_ref().unwrap().display_text(),
             "Cannot mesh: the project has no length unit, so the case could not be written in \
-             metres. Create a project with \"New Project\" on the Geometry Workspace (S-01) to \
+             metres. Create a project with \"New Project\" on the Geometry Workspace to \
              choose its unit, then click Mesh."
         );
         assert!(!started.load(Ordering::Relaxed));
@@ -5568,7 +5619,7 @@ pub(crate) mod tests {
         ctx.read_response(id).map(|r| r.layer_id.order)
     }
 
-    /// UX Baseline Keyboard & focus (S-02): the Override dialog is modal — opening it moves
+    /// UX Baseline Keyboard & focus: the Override dialog is modal — opening it moves
     /// focus to "Cancel" (the safe default), Tab and Shift+Tab never leave the dialog, and
     /// Escape closes it and returns focus to the "Override…" button.
     #[test]
@@ -5633,7 +5684,7 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// UX Baseline Forms (S-02): the Justification field is programmatically labelled
+    /// UX Baseline Forms: the Justification field is programmatically labelled
     /// "Justification", and an empty submit shows the error next to it and moves focus to it.
     #[test]
     fn test_override_justification_labelled_and_focused_on_rejected_submit() {
@@ -5949,8 +6000,7 @@ pub(crate) mod tests {
         assert_eq!(
             workspace.error.as_ref().unwrap().display_text(),
             "Cannot mesh: the material point is inside the geometry, so the wrong region would \
-             be meshed. Move the material point into the fluid region on the Geometry Workspace \
-             (S-01)."
+             be meshed. Move the material point into the fluid region on the Geometry Workspace."
         );
         assert!(
             !started.load(Ordering::Relaxed),
@@ -5986,7 +6036,7 @@ pub(crate) mod tests {
         assert_eq!(
             workspace.error.as_ref().unwrap().display_text(),
             "Cannot mesh: the material point is outside the domain. Move the material point \
-             inside the domain box on the Geometry Workspace (S-01)."
+             inside the domain box on the Geometry Workspace."
         );
         assert!(!started.load(Ordering::Relaxed));
     }

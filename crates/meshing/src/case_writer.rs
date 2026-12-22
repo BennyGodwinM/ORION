@@ -244,7 +244,7 @@ pub struct MeshSettings {
     /// TOR-02-MJCfHfs: user-added refinement zones.
     #[serde(default)]
     pub zones: Vec<RefinementZone>,
-    /// TOR-02-5mrbAla: the level of each Geometry Workspace (S-01) refinement box, in the same
+    /// TOR-02-5mrbAla: the level of each Geometry Workspace refinement box, in the same
     /// order; `None` = still the shown default (`DEFAULT_BOX_ZONE_LEVEL`).
     #[serde(default)]
     pub geometry_box_levels: Vec<Option<u32>>,
@@ -580,7 +580,7 @@ impl MeshSettings {
         if self.base_cell_size.is_none() {
             return Err(
                 "the mesh has no base cell size. Enter a base cell size on the Mesh \
-                        Workspace (S-02)."
+                        Workspace."
                     .to_string(),
             );
         }
@@ -780,7 +780,7 @@ pub fn background_cells(
         if !(length.is_finite() && length > 0.0) {
             return Err(format!(
                 "the domain has no length along {} — set the upstream and downstream distances \
-                 above 0 on the Geometry Workspace (S-01)",
+                 above 0 on the Geometry Workspace",
                 ["X", "Y", "Z"][a]
             ));
         }
@@ -820,7 +820,7 @@ pub fn named_patches_with_faces(mesh: &TriangleMesh, patches: &PatchSet) -> Vec<
         .collect()
 }
 
-/// TOR-02-nR3Jm1M: the first patch named on the Geometry Workspace (S-01) whose faces are not
+/// TOR-02-nR3Jm1M: the first patch named on the Geometry Workspace whose faces are not
 /// strictly inside the domain box — such a patch would lie on or outside the domain boundary,
 /// so the mesh would not contain it.
 pub fn patch_outside_domain(
@@ -861,7 +861,7 @@ pub fn patch_outside_domain_problem(patch: &str) -> String {
     format!(
         "Cannot mesh: patch '{patch}' lies on or outside the domain boundary, so the mesh would \
          not contain it. Set the upstream and downstream distances above 0 on the Geometry \
-         Workspace (S-01) so the domain encloses '{patch}'."
+         Workspace so the domain encloses '{patch}'."
     )
 }
 
@@ -959,14 +959,14 @@ pub fn write_case(
     {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
-            format!("{problem} (Domain & Refinement, Geometry Workspace S-01)"),
+            format!("{problem} (Domain & Refinement, Geometry Workspace)"),
         ));
     }
     for (i, b) in refinement_boxes.iter().enumerate() {
         if let Some(problem) = b.problem(i + 1) {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
-                format!("{problem} (Domain & Refinement, Geometry Workspace S-01)"),
+                format!("{problem} (Domain & Refinement, Geometry Workspace)"),
             ));
         }
     }
@@ -1021,7 +1021,7 @@ pub fn write_case(
     if !(feature_angle > 0.0 && feature_angle < 180.0) {
         return Err(invalid(format!(
             "the feature edge angle ({feature_angle}°) must be between 0 and 180 degrees. Set \
-             it on the Mesh Workspace (S-02)."
+             it on the Mesh Workspace."
         )));
     }
 
@@ -1032,7 +1032,7 @@ pub fn write_case(
         let levels = settings.levels_for(region).ok_or_else(|| {
             invalid(format!(
                 "the mesh settings have no refinement levels for surface '{region}'. Set its Min \
-                 and Max level on the Mesh Workspace (S-02)."
+                 and Max level on the Mesh Workspace."
             ))
         })?;
         region_levels.push(levels.clone());
@@ -3202,7 +3202,7 @@ mod tests {
                 good_domain,
                 b,
                 "Box 1 half-size Z must be a number greater than 0. Enter a positive size. \
-                 (Domain & Refinement, Geometry Workspace S-01)",
+                 (Domain & Refinement, Geometry Workspace)",
             ));
         }
         for bad in [-1.0f64, f64::NAN] {
@@ -3213,7 +3213,7 @@ mod tests {
                 },
                 good_box,
                 "Downstream (chords) must be a number of 0 or more. Enter 0 or a positive number of \
-                 chords. (Domain & Refinement, Geometry Workspace S-01)",
+                 chords. (Domain & Refinement, Geometry Workspace)",
             ));
         }
         for (i, (domain, b, message)) in cases.into_iter().enumerate() {
@@ -3790,7 +3790,7 @@ mod tests {
             patch_outside_domain_problem("wing"),
             "Cannot mesh: patch 'wing' lies on or outside the domain boundary, so the mesh would \
              not contain it. Set the upstream and downstream distances above 0 on the Geometry \
-             Workspace (S-01) so the domain encloses 'wing'."
+             Workspace so the domain encloses 'wing'."
         );
     }
 }

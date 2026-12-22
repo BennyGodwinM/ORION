@@ -1,0 +1,58 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+startFrom       latestTime;
+stopAt          endTime;
+endTime         400;
+deltaT          1;
+writeControl    timeStep;
+writeInterval   20;
+application     simpleFoam;
+solver          incompressibleFluid;
+runTimeModifiable true;
+purgeWrite      5;
+
+functions
+{
+    wing_wall_forces
+    {
+        // ORION: wrote this function object as wing_wall_forces
+        // ORION: rhoInf is the freestream density entered in Case Setup (kg/m^3)
+        type            forces;
+        libs            ("libforces.so");
+        patches         (wing_wall);
+        rho             rhoInf;
+        rhoInf          1.2;
+        CofR            (0.25 0 0);
+        pRef            0;
+        writePrecision  12;
+        writeControl    writeTime;
+        writeInterval   1;
+    }
+    forceCoeffs1
+    {
+        // ORION: rhoInf is the freestream density entered in Case Setup (kg/m^3)
+        type            forceCoeffs;
+        libs            ("libforces.so");
+        patches         (wing_wall);
+        rho             rhoInf;
+        rhoInf          1.2;
+        liftDir         (0 0 1);
+        dragDir         (1 0 0);
+        pitchAxis       (0 1 0);
+        magUInf         10;
+        lRef            1;
+        Aref            2;
+        CofR            (0.25 0 0);
+        pRef            0;
+        writePrecision  12;
+        writeControl    timeStep;
+        writeInterval   1;
+    }
+}
+writePrecision  12; // ORION: raised for force output (was: unset)

@@ -1,4 +1,4 @@
-//! The y-plus first-layer-thickness calculator on the Mesh Workspace (S-02). TOR-02-Ioz8qju.
+//! The y-plus first-layer-thickness calculator on the Mesh Workspace. TOR-02-Ioz8qju.
 //!
 //! Uses the flat-plate skin-friction estimate `Cf = 0.026 * Re^(-1/7)` (a standard, documented
 //! engineering estimate — not confirmed against a real boundary-layer solve in this session;

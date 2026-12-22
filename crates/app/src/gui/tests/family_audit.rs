@@ -1,4 +1,4 @@
-//! UIX-03: the Case Setup screen shows only the controls of the chosen solver family. For every
+//! UIX-03 / PHY-02 / PHY-09: the Case Setup screen shows only the controls of the chosen solver family. For every
 //! Physics answer (7 physics types x 2 time treatments x 4 turbulence approaches) the screen
 //! offers only the families that fit; with a family chosen, no step shows a control of another
 //! family (transient time stepping, compressible thermophysics, phases, species, particles, LES).
@@ -37,11 +37,15 @@ fn other_family_terms(family: case_writer::wizard_state::SolverFamily) -> Vec<&'
         "PIMPLE",
         "outer corrector",
     ];
+    // A reacting family asks for an ignition temperature and writes the species.
+    const REACTING: [&str; 2] = ["Ignition", "Species"];
     const THERMO: [&str; 4] = ["Temperature", "thermophysical", "Specific heat", "Prandtl"];
     OTHER_FAMILY_TERMS
         .into_iter()
         .filter(|t| !(family.is_transient() && TRANSIENT.contains(t)))
         .filter(|t| !(family.is_compressible() && THERMO.contains(t)))
+        .filter(|t| !(family.is_reacting() && REACTING.contains(t)))
+        .filter(|t| !(family.is_les() && *t == "LES delta"))
         .collect()
 }
 
@@ -100,9 +104,9 @@ fn test_uix_03_family_selector_offers_only_fitting_families() {
         }
     }
     assert_eq!(
-        offered_any, 9,
+        offered_any, 12,
         "PHY-10: steady or transient, incompressible or compressible RANS, laminar transient \
-         incompressible, and laminar hypersonic (steady or transient), transient buoyant RANS, and laminar transient free-surface flow, each fit one family"
+         incompressible, and laminar hypersonic (steady or transient), transient buoyant RANS, laminar transient free-surface flow, transient incompressible LES, transient incompressible DES, and laminar transient combustion, each fit one family"
     );
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
@@ -167,7 +171,7 @@ struct FamilyControl {
     must: bool,
 }
 
-const FAMILY_CONTROLS: [FamilyControl; 15] = [
+const FAMILY_CONTROLS: [FamilyControl; 22] = [
     // Steady iteration controls belong to the steady families.
     FamilyControl {
         word: "Number of iterations",
@@ -209,17 +213,45 @@ const FAMILY_CONTROLS: [FamilyControl; 15] = [
     // Turbulence inputs belong to the families with a turbulence model.
     FamilyControl {
         word: "Turbulence intensity",
-        shown_by: |f| !f.is_laminar(),
+        // An LES case (default settings) has no inflow fluctuations or k equation to size.
+        shown_by: |f| !f.is_laminar() && !f.is_les(),
         must: true,
     },
     FamilyControl {
         word: "Turbulence length scale",
-        shown_by: |f| !f.is_laminar(),
+        shown_by: |f| !f.is_laminar() && !f.is_les(),
         must: true,
     },
     FamilyControl {
         word: "Wall treatment",
-        shown_by: |f| !f.is_laminar(),
+        shown_by: |f| !f.is_laminar() && !f.is_les(),
+        must: true,
+    },
+    // PHY-03: the large-eddy simulation inputs belong to the LES family alone.
+    FamilyControl {
+        word: "SGS model",
+        shown_by: |f| f.is_les(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Averaging start time",
+        shown_by: |f| f.is_scale_resolving(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Inflow turbulence",
+        shown_by: |f| f.is_scale_resolving(),
+        must: true,
+    },
+    // PHY-04: the detached-eddy simulation inputs belong to the DES family alone.
+    FamilyControl {
+        word: "DES variant",
+        shown_by: |f| f.is_des(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Separated-region cell size",
+        shown_by: |f| f.is_des(),
         must: true,
     },
     // A perfect-gas state belongs to the compressible ones.
@@ -244,14 +276,25 @@ const FAMILY_CONTROLS: [FamilyControl; 15] = [
         shown_by: |f| f.is_buoyant(),
         must: true,
     },
+    // The mixture and starting temperature belong to the reacting family alone.
+    FamilyControl {
+        word: "Fuel mass fraction",
+        shown_by: |f| f.is_reacting(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Ignition temperature",
+        shown_by: |f| f.is_reacting(),
+        must: true,
+    },
     FamilyControl {
         word: "Kinematic viscosity",
-        shown_by: |f| !f.is_vof(),
+        shown_by: |f| !f.has_fixed_fluid(),
         must: true,
     },
 ];
 
-/// UIX-03: for each of the 8 solver families, every Case Setup step (advanced options, force
+/// UIX-03 / PHY-02: for each of the 10 solver families, every Case Setup step (advanced options, force
 /// monitoring and probes on) shows the controls of that family and none of another: a steady
 /// family has no time stepping, a transient one no iteration targets, a laminar one no
 /// turbulence input, an incompressible one no gas state, and gravity and the wall temperature
@@ -319,6 +362,82 @@ fn test_uix_03_each_family_shows_its_own_controls_and_no_other_family_s() {
         "only {absent} controls were checked as absent"
     );
     WINDOW_SIZE.with(|s| s.set(SCREEN));
+    assert!(problems.is_empty(), "{problems:#?}");
+    force_stop_launch(app);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// PHY-09: a single-phase incompressible case (steady or transient RANS, laminar, LES or DES)
+/// shows no phase-fraction control and no solid-region (conjugate heat transfer) control on any
+/// Case Setup step; the options for heat transfer and a free surface appear only for the family
+/// that chooses them (gravity for the buoyant and the free-surface family alone). ORION offers no
+/// solid-region (conjugate) case, so no family shows one.
+#[test]
+fn test_phy_09_single_phase_incompressible_shows_no_phase_or_solid_controls() {
+    use case_writer::wizard_state::SolverFamily;
+    WINDOW_SIZE.with(|s| s.set(TALL_WINDOW));
+    let dir = unique_dir("phy09");
+    let mut app = test_app();
+    open_test_project(&mut app, &dir, "Phase Audit");
+    let ctx = egui::Context::default();
+    ctx.style_mut(|s| s.debug.show_interactive_widgets = true);
+    app.active_tab = 2;
+    let single_phase_incompressible = [
+        SolverFamily::SteadyIncompressibleRans,
+        SolverFamily::TransientIncompressibleRans,
+        SolverFamily::TransientIncompressibleLaminar,
+        SolverFamily::TransientIncompressibleLes,
+        SolverFamily::TransientIncompressibleDes,
+    ];
+    let forbidden = [
+        "phase",
+        "alpha.",
+        "volume fraction",
+        "solid",
+        "conjugate",
+        "surface tension",
+        "gravity",
+        "wall temperature",
+    ];
+    let mut problems = Vec::new();
+    let mut read = 0;
+    for family in SolverFamily::ALL {
+        app.case_setup.start(
+            family,
+            &[MeshPatch {
+                name: "domain".to_string(),
+                patch_type: Some("patch".to_string()),
+            }],
+        );
+        app.case_setup.options_view.show_advanced = true;
+        app.case_setup.wizard.force_monitoring = true;
+        app.case_setup.wizard.function_objects.probes = true;
+        let mut clock = 1.0;
+        let mut words: Vec<String> = Vec::new();
+        for step in 0..4 {
+            app.case_setup.step_index = step;
+            let mut out = frame_at(&ctx, &mut app, vec![], clock);
+            for _ in 0..3 {
+                clock += 0.1;
+                out = frame_at(&ctx, &mut app, vec![], clock);
+            }
+            words.extend(text_list(&out));
+            words.extend(controls(&ctx).into_iter().map(|c| c.label));
+        }
+        read += words.len();
+        for term in forbidden {
+            let there = words.iter().any(|w| w.to_lowercase().contains(term));
+            if single_phase_incompressible.contains(&family) && there {
+                problems.push(format!("{family:?} shows '{term}'"));
+            }
+            // The families that choose gravity show it.
+            if term == "gravity" && family.uses_gravity() && !there {
+                problems.push(format!("{family:?} does not show gravity"));
+            }
+        }
+    }
+    WINDOW_SIZE.with(|s| s.set(SCREEN));
+    assert!(read > 500, "only {read} texts read");
     assert!(problems.is_empty(), "{problems:#?}");
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
