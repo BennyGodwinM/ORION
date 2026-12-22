@@ -12,6 +12,8 @@ pub mod compare_study;
 pub mod console_attach;
 pub mod evidence_package;
 pub mod export_stamp;
+#[cfg(test)]
+mod gpu_probe;
 pub mod gui;
 pub mod help_page;
 pub mod history_actions;
