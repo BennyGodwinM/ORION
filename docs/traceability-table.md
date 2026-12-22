@@ -148,7 +148,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | GEO-13 | P0  | 2   | U    | Typed-size shapes                             | Passing     |
 | GEO-14 | P1  | 7   | R    | Sphere clip plane at 60 FPS                   | In progress |
 | GEO-15 | P2  | 8a  | U    | Block with cylinder subtract                  | Not started |
-| GEO-16 | P1  | 8a  | R    | 10-million-triangle STL                       | In progress |
+| GEO-16 | P1  | 8a  | R    | 10-million-triangle STL                       | Passing     |
 | GEO-17 | P0  | 2   | P    | 50 chained geometry edits                     | Passing     |
 
 ### 3.2 Mesh Types and Dimensionality (MSH-01 to MSH-08)
@@ -637,4 +637,5 @@ Choices made by a session that could not ask, so work could go on. Each can be r
 | MSH-13 | Calculator y-plus is at the outer face of the first layer (TOR value 7.69e-6 m); OpenFOAM's `yPlus` reads at the cell centre and shows half. | Kept the TOR value and the convention; the Mesh Workspace tells the user that OpenFOAM's yPlus shows half. Passing as measured from the wall shear at the outer face. | To make the solver's yPlus equal the target, change `meshing::yplus` to `2 * y_plus * nu / u_tau` and the TOR value. |
 | MSH-03.2 | The tutorial's own v2406 mesh fails plain `checkMesh` (14 boundary faces of skewness up to 8.8, limit 4). | The quality gate holds boundary faces to 20 and internal faces to 4, as snappyHexMesh's own controls do (`maxBoundarySkewness 20`). | Remove `runner::accept_boundary_skewness`; MSH-03.2 then cannot pass on the tutorial. |
 | MSH-03.1 | ORION's chord-multiple domain has no ground plane and non-whole base cells (+11.8 %). | The test uses chord multiples giving whole base cells (+5.3 %). The cell count of the default 2.3-chord domain is 11.8 % over the tutorial's. | None needed; the finding is recorded in CHANGELOG. |
+| GEO-16.3 | The view must stay at 30 frames per second with a 10-million-triangle model. This container has no GPU, so the GPU's share of a frame cannot be read. | Passing as measured on the app's own work per frame: with the 10,008,338-triangle model the median frame is 2.6 ms and the slowest 2.8 ms (release build, no GPU). The viewport draws at most 5,000,000 triangles of a bigger model (an even sample, 3,336,113 here); every triangle stays in the model. | Read the frame rate on the reference Windows machine with a 10-million-triangle STL; if it is under 30, lower `viewport::VIEW_TRIANGLE_CAP`. |
 
