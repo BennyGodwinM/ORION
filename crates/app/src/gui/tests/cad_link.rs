@@ -139,3 +139,94 @@ fn test_int_07_a_changed_cad_file_is_offered_and_the_history_shows_the_new_size(
         .any(|t| t == crate::widgets::cad_link_notice::UPDATE_LABEL));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// INT-08: a parametric model (OpenSCAD) is built through the open-source kernel, its named
+/// dimensions are listed, and a named dimension changed by 10 percent changes the measured size
+/// by 10 percent. Skipped where OpenSCAD is not installed.
+#[test]
+fn test_int_08_a_named_dimension_changed_by_ten_percent_changes_the_size_by_ten_percent() {
+    if std::process::Command::new(crate::parametric_cad::openscad_program())
+        .arg("--version")
+        .output()
+        .is_err()
+    {
+        eprintln!("OpenSCAD is not installed: skipped");
+        return;
+    }
+    let dir = unique_dir("int08");
+    let name = "Model";
+    let mut app = test_app();
+    project_in(&mut app, &dir, name, crate::project::Units::Millimeters);
+    let model = dir.join("wing.scad");
+    std::fs::write(
+        &model,
+        "span = 400; // mm\nchord = 100; // mm\nthickness = 12;\ncube([chord, span, thickness]);\n",
+    )
+    .unwrap();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    app.with_undo_snapshot(|app| app.geometry.import_from_path(&model));
+    app.active_tab = 0;
+    assert!(
+        app.geometry.imported_mesh.is_some(),
+        "the model did not import: {:?}",
+        app.geometry.error
+    );
+    let output = frame(&ctx, &mut app, vec![]);
+    let size = |app: &OrionApp| {
+        let b = app.geometry.imported_mesh.as_ref().unwrap().bounding_box();
+        [b.extent(0), b.extent(1), b.extent(2)]
+    };
+    let before = size(&app);
+    assert_eq!(before, [100.0, 400.0, 12.0]);
+    let names: Vec<String> = app
+        .geometry
+        .parametric
+        .as_ref()
+        .expect("listed")
+        .dimensions
+        .iter()
+        .map(|d| d.name.clone())
+        .collect();
+    assert_eq!(names, ["span", "chord", "thickness"]);
+    let shown = shown_texts(&output);
+    assert!(shown.iter().any(|t| t == "Rebuild geometry"), "{shown:?}");
+    assert!(shown.iter().any(|t| t.starts_with("chord")));
+
+    // chord 100 -> 110.
+    app.with_undo_snapshot(|app| {
+        let model = app.geometry.parametric.as_mut().unwrap();
+        model.values.insert("chord".into(), 110.0);
+        app.geometry.update_from_cad_file();
+        wait_for_import(app);
+    });
+    frame(&ctx, &mut app, vec![]);
+    let after = size(&app);
+    let error_percent = ((f64::from(after[0]) / f64::from(before[0]) - 1.1).abs()) * 100.0;
+    assert!(
+        error_percent < 0.01,
+        "{after:?}: {error_percent} percent off"
+    );
+    assert_eq!([after[1], after[2]], [before[1], before[2]]);
+    // The values are in the link, saved beside the project, and survive the dimension list
+    // being rebuilt from the file.
+    app.save_cad_link_if_unsaved_for_test();
+    let saved = crate::cad_link::load(&dir, name).unwrap();
+    assert_eq!(saved.dimensions.get("chord"), Some(&110.0));
+    app.geometry.restore_parametric();
+    assert_eq!(
+        app.geometry
+            .parametric
+            .as_ref()
+            .unwrap()
+            .values
+            .get("chord"),
+        Some(&110.0)
+    );
+    // A model that does not build says what to do.
+    std::fs::write(&model, "cube([chord, 1, 1]);\n").unwrap();
+    app.geometry.begin_import(&model);
+    wait_for_import(&mut app);
+    assert!(app.geometry.error.is_some());
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -130,6 +130,10 @@ If `model.design-point.json` (format `orion-design-point/1`, JSON) sits next to 
 
 The geometry stays linked to the file it was read from. The link (the file's place, size, time and a checksum) is saved beside the project file as `<project>.cad-link.json`. About once a second ORION looks at the file. When its content changes, the Geometry screen shows **The CAD file has changed** with two buttons. **Update geometry** reads the file again with the same import, so the new geometry and its size appear in the change history (Chapter 25); patches and refinement boxes you set on the old geometry are cleared, and Undo brings them back. **Keep current geometry** stops the offer until the file changes again. If the file is moved or deleted, the screen says **The CAD file cannot be found**; move it back, or import it again. A file that was only touched (same content) is not a change.
 
+### Parametric models
+
+A model written in OpenSCAD (`.scad`) imports like any other geometry; choose it in the import dialog. ORION builds it with OpenSCAD, which must be installed (openscad.org); if ORION cannot find it, set the `ORION_OPENSCAD` environment variable to the program file. The named dimensions of the model are the numbers assigned at the top of the file, outside any braces and before a `/* [Hidden] */` line, for example `chord = 100; // mm`. The **Model dimensions** section lists them. Change one and press **Rebuild geometry**: the geometry is built again with the new value and the change history shows the new size. A dimension changed by 10 percent changes the measured size by 10 percent. The numbers have no unit of their own; they are read in the unit chosen as **File unit** (millimetres when it is Automatic). The values you chose are saved beside the project with the link to the file (see **Linked CAD file**), so they come back when the project is opened.
+
 ### Import messages
 
 | Message | Cause | What to do |
