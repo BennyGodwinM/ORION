@@ -15,6 +15,7 @@ pub mod line_plot;
 pub mod nonphysical;
 pub mod pdf;
 pub mod pdf_chart;
+pub mod periodicity_check;
 pub mod poly_mesh;
 pub mod probes;
 pub mod provenance;

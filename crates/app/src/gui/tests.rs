@@ -6810,6 +6810,76 @@ fn test_pst_04_surface_pressure_force_per_wall_patch_beside_the_forces_output() 
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// NUM-16: the Force Comparison section is in Post-Processing. A direction that is not a number
+/// is refused next to the field with the fix; a case with no `phi` result shows the problem and
+/// the next action instead of numbers; and neither leaves a stale result on show.
+#[test]
+fn test_num_16_force_comparison_section_shows_inputs_errors_and_the_missing_result() {
+    use crate::screens::post_processing::{FORCE_COMPARISON_BUTTON, FORCE_COMPARISON_TITLE};
+    let (dir, case_dir, mut app, ctx) = s05_app("num16-gui");
+    write_reference_case(&case_dir);
+    let output = open_s05(&ctx, &mut app, &[FORCE_COMPARISON_TITLE]);
+    click_text_at(&ctx, &mut app, TALL_WINDOW, &output, FORCE_COMPARISON_TITLE);
+    let opened = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &[FORCE_COMPARISON_BUTTON, "Force direction (x, y, z)"],
+    );
+    assert!(painted(&opened, "surface integral"));
+    assert!(painted(&opened, "momentum balance"));
+    // Either the density is asked for (kinematic p), or the solver's own is used (p in Pa).
+    assert!(
+        painted(&opened, "Fluid density (kg/m³)")
+            || painted(
+                &opened,
+                "This case's pressure is in Pa, so the solver's own density is used."
+            )
+    );
+
+    // A direction that is not a number: the problem and the fix, next to the inputs.
+    app.post_processing.force_cmp.direction[1] = "up".into();
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &opened,
+        FORCE_COMPARISON_BUTTON,
+    );
+    let refused = settled_with(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &["The force direction y \"up\" is not a number. Type a number such as 1 or 0."],
+    );
+    assert!(!app.post_processing.force_cmp.running());
+
+    // The reference case was never solved with phi: the result says so and what to do.
+    app.post_processing.force_cmp.direction[1] = "0".into();
+    click_text_at(
+        &ctx,
+        &mut app,
+        TALL_WINDOW,
+        &refused,
+        FORCE_COMPARISON_BUTTON,
+    );
+    for _ in 0..200 {
+        settled_with(&ctx, &mut app, TALL_WINDOW, &[FORCE_COMPARISON_BUTTON]);
+        if app.post_processing.force_cmp.result.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let shown = settled_with(&ctx, &mut app, TALL_WINDOW, &[]);
+    assert!(painted_containing(&shown, "Run the solver"));
+    assert!(!painted_containing(&shown, "is not a number"));
+    assert!(matches!(
+        app.post_processing.force_cmp.result,
+        Some(Err(ref e)) if e.contains("Run the solver")
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// PST-13: Post-Processing offers Export VTK… and Export cell values… beside the
 /// report export; each asks where to save and writes a file with the case's cell count.
 #[test]
