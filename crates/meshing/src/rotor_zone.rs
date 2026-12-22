@@ -112,6 +112,51 @@ impl RotorZone {
         along.abs() <= self.extent / 2.0 && radial2 <= self.radius * self.radius
     }
 
+    /// Whether this cylinder shares any volume with `other`: a grid of points through this one
+    /// (24 along the axis, 24 round, 24 along the radius) is tested against the other, and the
+    /// other's against this one, so a overlap bigger than the grid step is found.
+    pub fn overlaps(&self, other: &RotorZone) -> bool {
+        self.samples_inside(other) || other.samples_inside(self)
+    }
+
+    fn samples_inside(&self, other: &RotorZone) -> bool {
+        let a = self.unit_axis();
+        // Two directions across the axis.
+        let helper = if a[0].abs() < 0.9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
+        let cross = |u: [f64; 3], v: [f64; 3]| {
+            [
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0],
+            ]
+        };
+        let u = cross(a, helper);
+        let un = u.iter().map(|x| x * x).sum::<f64>().sqrt();
+        let u = u.map(|x| x / un);
+        let v = cross(a, u);
+        const N: usize = 24;
+        for i in 0..=N {
+            let along = self.extent * (i as f64 / N as f64 - 0.5);
+            for j in 0..N {
+                let th = std::f64::consts::TAU * j as f64 / N as f64;
+                for k in 0..=N {
+                    let r = self.radius * k as f64 / N as f64;
+                    let p = [0, 1, 2].map(|c| {
+                        self.origin[c] + a[c] * along + r * (th.cos() * u[c] + th.sin() * v[c])
+                    });
+                    if other.contains(p) {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
     /// The cell set `topoSetDict` makes the zone from.
     pub fn set_name(&self) -> String {
         format!("{}Cells", self.name)
@@ -119,17 +164,26 @@ impl RotorZone {
 
     /// `system/topoSetDict`: the cylinder's cells into a cell set, then into the cell zone.
     pub fn topo_set_dict(&self) -> String {
+        zones_topo_set_dict(std::slice::from_ref(self))
+    }
+
+    /// `constant/MRFProperties`: the zone's entry, with the axis and origin of the cylinder and
+    /// the rate in rad/s.
+    pub fn mrf_properties(&self) -> String {
+        zones_mrf_properties(std::slice::from_ref(self))
+    }
+
+    /// The two `topoSetDict` actions that make this zone's cell set and cell zone.
+    fn topo_set_actions(&self) -> String {
         let (p1, p2) = self.end_points();
         let v = |p: [f64; 3]| format!("({} {} {})", p[0], p[1], p[2]);
         format!(
-            "{HEADER}FoamFile\n{{\n    version     2.0;\n    format      ascii;\n    class       \
-             dictionary;\n    object      topoSetDict;\n}}\n\n// ORION: rotor zone {name}\n\n\
-             actions\n(\n    {{\n        name    {set};\n        type    cellSet;\n        action  \
+            "    {{\n        name    {set};\n        type    cellSet;\n        action  \
              new;\n        source  cylinderToCell;\n        sourceInfo\n        {{\n            \
              p1      {p1};\n            p2      {p2};\n            radius  {radius};\n        \
              }}\n    }}\n    {{\n        name    {name};\n        type    cellZoneSet;\n        \
              action  new;\n        source  setToCellZone;\n        sourceInfo\n        {{\n            \
-             set     {set};\n        }}\n    }}\n);\n",
+             set     {set};\n        }}\n    }}\n",
             name = self.name,
             set = self.set_name(),
             p1 = v(p1),
@@ -138,15 +192,12 @@ impl RotorZone {
         )
     }
 
-    /// `constant/MRFProperties`: the zone's entry, with the axis and origin of the cylinder and
-    /// the rate in rad/s.
-    pub fn mrf_properties(&self) -> String {
+    /// One `MRFProperties` entry, called `MRF<number>`.
+    fn mrf_entry(&self, number: usize) -> String {
         let a = self.unit_axis();
         let patches = self.non_rotating_patches.join(" ");
         format!(
-            "{HEADER}FoamFile\n{{\n    version     2.0;\n    format      ascii;\n    class       \
-             dictionary;\n    object      MRFProperties;\n}}\n\n// ORION: rotor zone {name}\n\n\
-             MRF1\n{{\n    cellZone    {name};\n    active      yes;\n    nonRotatingPatches \
+            "MRF{number}\n{{\n    cellZone    {name};\n    active      yes;\n    nonRotatingPatches \
              ({patches});\n    origin      ({ox} {oy} {oz});\n    axis        ({ax} {ay} {az});\n    \
              omega       {omega};\n}}\n",
             name = self.name,
@@ -193,6 +244,85 @@ impl RotorZone {
             post_processing::poly_mesh::compute_cell_centers(&points, &faces, &owner, &neighbour);
         Ok(centres.iter().filter(|c| self.contains(**c)).count())
     }
+}
+
+/// ADV-21: `system/topoSetDict` for several rotating zones: each zone's cylinder of cells into
+/// a cell set and a cell zone.
+pub fn zones_topo_set_dict(zones: &[RotorZone]) -> String {
+    let names: Vec<&str> = zones.iter().map(|z| z.name.as_str()).collect();
+    let actions: String = zones.iter().map(RotorZone::topo_set_actions).collect();
+    format!(
+        "{HEADER}FoamFile\n{{\n    version     2.0;\n    format      ascii;\n    class       \
+         dictionary;\n    object      topoSetDict;\n}}\n\n// ORION: rotor zone {names}\n\n\
+         actions\n(\n{actions});\n",
+        names = names.join(" "),
+    )
+}
+
+/// ADV-21: `constant/MRFProperties` for several rotating zones, `MRF1` to `MRFn`, each with its
+/// own axis, origin and rate (a negative rate, or an opposite axis, turns the other way).
+pub fn zones_mrf_properties(zones: &[RotorZone]) -> String {
+    let names: Vec<&str> = zones.iter().map(|z| z.name.as_str()).collect();
+    let entries: String = zones
+        .iter()
+        .enumerate()
+        .map(|(i, z)| z.mrf_entry(i + 1))
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!(
+        "{HEADER}FoamFile\n{{\n    version     2.0;\n    format      ascii;\n    class       \
+         dictionary;\n    object      MRFProperties;\n}}\n\n// ORION: rotor zone {names}\n\n\
+         {entries}",
+        names = names.join(" "),
+    )
+}
+
+/// ADV-21: the first problem with a set of rotating zones, with the fix, or `Ok`: each zone
+/// valid, names unique, and no two cylinders sharing cells (a cell cannot turn at two speeds).
+pub fn validate_zones(zones: &[RotorZone]) -> Result<(), String> {
+    if zones.is_empty() {
+        return Err("No rotor zone was given. Add at least one rotor.".into());
+    }
+    for z in zones {
+        z.validate()?;
+    }
+    for (i, a) in zones.iter().enumerate() {
+        for b in &zones[i + 1..] {
+            if a.name == b.name {
+                return Err(format!(
+                    "Two rotor zones are both called \"{}\". Give each rotor its own name.",
+                    a.name
+                ));
+            }
+            if a.overlaps(b) {
+                return Err(format!(
+                    "The rotor zones \"{}\" and \"{}\" overlap, so some cells would turn at \
+                     two speeds. Move the rotors apart or make their zones smaller.",
+                    a.name, b.name
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// ADV-21: writes `system/topoSetDict` and `constant/MRFProperties` for several rotating zones.
+pub fn write_zone_files(zones: &[RotorZone], case_dir: &Path) -> Result<(), String> {
+    validate_zones(zones)?;
+    let write = |rel: &str, text: String| {
+        let path = case_dir.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap_or(case_dir))
+            .and_then(|()| std::fs::write(&path, text))
+            .map_err(|e| {
+                format!(
+                    "{rel} could not be written ({}). Check that the project folder is writable \
+                     and try again.",
+                    e.kind()
+                )
+            })
+    };
+    write("system/topoSetDict", zones_topo_set_dict(zones))?;
+    write("constant/MRFProperties", zones_mrf_properties(zones))
 }
 
 const HEADER: &str =

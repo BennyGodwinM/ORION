@@ -398,33 +398,49 @@ fn render_hinge_row(
                 ))
                 .clicked()
             {
-                p.hinge = Some(study::Hinge::new(
-                    patches.first().map(String::as_str).unwrap_or(""),
-                ));
+                let mut hinge =
+                    study::Hinge::new(patches.first().map(String::as_str).unwrap_or(""));
+                if p.kind == study::ParameterKind::BladePitch {
+                    // ADV-22: a rotor has several blades; three is the usual start.
+                    hinge.blades = 3;
+                }
+                p.hinge = Some(hinge);
             }
         }
         Some(h) => {
-            let l = ui.label("Surface");
-            egui::ComboBox::from_id_source(("study_hinge_patch", &name))
-                .selected_text(if h.patch.is_empty() {
-                    "choose a patch"
-                } else {
-                    h.patch.as_str()
-                })
-                .show_ui(ui, |ui| {
-                    for patch in patches {
-                        crate::widgets::selectable::selectable_value(
-                            ui,
-                            &mut h.patch,
-                            patch.clone(),
-                            patch.as_str(),
-                        );
-                    }
-                })
-                .response
-                .on_hover_text("The surface the control surface hinges on")
-                .labelled_by(l.id)
-                .labelled_by(hinge_label.id);
+            if p.kind == study::ParameterKind::BladePitch && h.blades >= 2 {
+                // ADV-22: the blades are the patches <name>1 to <name>N.
+                let l = ui.label("Blade patch name");
+                ui.add(egui::TextEdit::singleline(&mut h.patch).desired_width(90.0))
+                    .on_hover_text(format!(
+                        "The blades are the patches {0}1 to {0}{1}",
+                        h.patch, h.blades
+                    ))
+                    .labelled_by(l.id)
+                    .labelled_by(hinge_label.id);
+            } else {
+                let l = ui.label("Surface");
+                egui::ComboBox::from_id_source(("study_hinge_patch", &name))
+                    .selected_text(if h.patch.is_empty() {
+                        "choose a patch"
+                    } else {
+                        h.patch.as_str()
+                    })
+                    .show_ui(ui, |ui| {
+                        for patch in patches {
+                            crate::widgets::selectable::selectable_value(
+                                ui,
+                                &mut h.patch,
+                                patch.clone(),
+                                patch.as_str(),
+                            );
+                        }
+                    })
+                    .response
+                    .on_hover_text("The surface the control surface hinges on")
+                    .labelled_by(l.id)
+                    .labelled_by(hinge_label.id);
+            }
             let symbol = unit.label();
             let l = ui.label(hinge_point_label(unit));
             for (i, axis) in ["x", "y", "z"].iter().enumerate() {
@@ -456,6 +472,56 @@ fn render_hinge_row(
             {
                 p.hinge = None;
             }
+        }
+    });
+    ui.end_row();
+    if let (study::ParameterKind::BladePitch, Some(h)) = (p.kind, &mut p.hinge) {
+        render_rotor_row(ui, &name, h, unit);
+    }
+}
+
+/// ADV-22: a blade pitch's rotor, under its hinge row: how many blades, a point on the rotor
+/// axis (in the project's length unit, kept in metres) and the rotor axis direction. One pitch
+/// angle turns every blade about its own axis, the first blade's pitch axis being the hinge.
+fn render_rotor_row(
+    ui: &mut Ui,
+    name: &str,
+    h: &mut study::Hinge,
+    unit: case_writer::units::LengthUnit,
+) {
+    ui.horizontal_wrapped(|ui| {
+        crate::option_help::button(ui, "study.param_rotor");
+        let l = ui.label("Number of blades");
+        ui.add(DragValue::new(&mut h.blades).range(0..=64))
+            .labelled_by(l.id)
+            .on_hover_text(format!(
+                "How many blades {name} turns. 0 or 1 turns the one surface named above"
+            ));
+        let l = ui.label(format!("Rotor centre ({})", unit.label()));
+        for (i, axis) in ["x", "y", "z"].iter().enumerate() {
+            let mut shown = unit.from_metres(h.rotor_point_m[i]);
+            let changed = ui
+                .add(
+                    DragValue::new(&mut shown)
+                        .speed(0.001 / unit.metres_per_unit())
+                        .max_decimals(6),
+                )
+                .labelled_by(l.id)
+                .on_hover_text(format!("Rotor centre {axis} of {name}"))
+                .changed();
+            if changed {
+                h.rotor_point_m[i] = unit.to_metres(shown);
+            }
+        }
+        let l = ui.label("Rotor axis");
+        for (i, axis) in ["x", "y", "z"].iter().enumerate() {
+            ui.add(
+                DragValue::new(&mut h.rotor_axis[i])
+                    .speed(0.01)
+                    .max_decimals(6),
+            )
+            .labelled_by(l.id)
+            .on_hover_text(format!("Rotor axis {axis} of {name}"));
         }
     });
     ui.end_row();

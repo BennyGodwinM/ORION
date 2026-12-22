@@ -16,6 +16,7 @@ pub mod foam_files;
 pub mod guidance;
 pub mod layer_coverage;
 pub mod mesh_formats;
+pub mod multi_rotor;
 pub mod nozzle_thrust;
 pub mod patch_faces;
 pub mod poly_topology;
