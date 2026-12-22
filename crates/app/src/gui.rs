@@ -4355,7 +4355,10 @@ impl OrionApp {
 /// as a pure function so the filter configuration is testable without opening a real dialog
 /// (which would block waiting on a human).
 fn geometry_import_filter() -> (&'static str, &'static [&'static str]) {
-    ("Geometry", &["stl", "step", "stp"])
+    (
+        "Geometry",
+        &["stl", "step", "stp", "igs", "iges", "obj", "ply"],
+    )
 }
 
 /// Desktop conventions: the native "Open Project…" dialog's filter.
@@ -5325,6 +5328,9 @@ impl OrionApp {
         // PHY-28: Export cases (CSV)… asks where to save, then writes the preview table.
         if std::mem::take(&mut study.matrix.export_request) {
             if let Some(path) = (self.study_csv_dialog)("study-cases.csv") {
+                let stamp = self.study_export_stamp();
+                let study = &mut self.case_setup.study;
+                study.matrix.stamp = stamp;
                 study.matrix.export_csv_to(&study.set, &path);
             }
         }
@@ -5349,12 +5355,14 @@ impl OrionApp {
         }
         if std::mem::take(&mut self.study_results.export_request) {
             if let Some(path) = (self.study_csv_dialog)("study-results.csv") {
+                self.study_results.stamp = self.study_export_stamp();
                 self.study_results.export_csv_to(&path);
             }
         }
         // MIL-08: Export derivatives (CSV)….
         if std::mem::take(&mut self.study_results.derivatives.export_request) {
             if let Some(path) = (self.study_csv_dialog)("stability-derivatives.csv") {
+                self.study_results.stamp = self.study_export_stamp();
                 self.study_results.export_derivatives_to(&path);
             }
         }
@@ -5366,6 +5374,7 @@ impl OrionApp {
         }
         if std::mem::take(&mut self.study_results.differences_export_request) {
             if let Some(path) = (self.study_csv_dialog)("measured-differences.csv") {
+                self.study_results.stamp = self.study_export_stamp();
                 self.study_results.export_differences_to(&path);
             }
         }
@@ -5375,6 +5384,7 @@ impl OrionApp {
                 (self.study_csv_open_dialog)("Choose another study's results table")
             {
                 if let Some(out) = (self.study_csv_dialog)("study-results-merged.csv") {
+                    self.study_results.stamp = self.study_export_stamp();
                     self.study_results.merge_csv_to(&name, &other, &out);
                 }
             }
@@ -5915,6 +5925,8 @@ impl OrionApp {
                         }
                     };
                     if let Some(path) = chosen {
+                        let case_dir = self.run_monitoring.case_dir.clone();
+                        self.run_monitoring.plot_export.stamp = self.export_stamp(&case_dir);
                         self.run_monitoring.export_plot_to(
                             ui.ctx(),
                             kind,
@@ -6471,6 +6483,12 @@ impl OrionApp {
                 }
             }
         });
+        // MIL-04: the measured data set loaded in Study Results goes into every report, with
+        // its pedigree.
+        self.history_trust.credibility.measured_data = match &self.study_results.measured {
+            Some(Ok(table)) => Some(table.clone()),
+            _ => None,
+        };
         // TOR-07-6iiNBJ9: "Attach to Report" puts the record into the Post-Processing (S-05)
         // Report Preview and the exported report.
         if let Some(lines) = self.history_trust.credibility.attach_request.take() {
@@ -6721,6 +6739,8 @@ impl OrionApp {
                 // PST-05: Export line (CSV)… asks where to save the sampled line.
                 if std::mem::take(&mut self.post_processing.line_export_request) {
                     if let Some(path) = (self.line_csv_dialog)("line.csv") {
+                        self.post_processing.stamp =
+                            self.export_stamp(&self.post_processing.case_dir.clone());
                         self.post_processing.export_line_to(&path);
                     }
                 }
@@ -6728,12 +6748,16 @@ impl OrionApp {
                 if std::mem::take(&mut self.post_processing.vtk_export_request) {
                     let name = format!("{}.vtu", self.post_processing.case_name);
                     if let Some(path) = (self.vtk_save_dialog)(&name) {
+                        self.post_processing.stamp =
+                            self.export_stamp(&self.post_processing.case_dir.clone());
                         self.post_processing.export_vtk_to(&path);
                     }
                 }
                 if std::mem::take(&mut self.post_processing.image_export_request) {
                     let name = format!("{}.png", self.post_processing.case_name);
                     if let Some(path) = (self.image_save_dialog)(&name) {
+                        self.post_processing.stamp =
+                            self.export_stamp(&self.post_processing.case_dir.clone());
                         self.post_processing.begin_image_export(ui.ctx(), path, now);
                     }
                 }
@@ -6741,6 +6765,8 @@ impl OrionApp {
                 // PST-12: Export animation… asks for the folder the frames go to.
                 if std::mem::take(&mut self.post_processing.animation_request) {
                     if let Some(folder) = (self.animation_dialog)("") {
+                        self.post_processing.stamp =
+                            self.export_stamp(&self.post_processing.case_dir.clone());
                         self.post_processing.begin_animation(ui.ctx(), folder, now);
                     }
                 }
@@ -6768,6 +6794,8 @@ impl OrionApp {
                 if std::mem::take(&mut self.post_processing.cell_csv_export_request) {
                     let name = format!("{}-cells.csv", self.post_processing.case_name);
                     if let Some(path) = (self.cell_csv_dialog)(&name) {
+                        self.post_processing.stamp =
+                            self.export_stamp(&self.post_processing.case_dir.clone());
                         self.post_processing.export_cell_values_to(&path);
                     }
                 }
@@ -6846,6 +6874,37 @@ impl OrionApp {
                 self.project_banner = Some(ErrorBanner::new(e.problem, e.next_action, "Dismiss"));
             }
         }
+    }
+
+    /// MIL-03 / MIL-07: the identity of `case_dir`'s configuration and the project's marking,
+    /// for a plot image or data table exported from that case.
+    fn export_stamp(&self, case_dir: &std::path::Path) -> crate::export_stamp::ExportStamp {
+        crate::export_stamp::ExportStamp::new(
+            Some(crate::config_identity(
+                case_dir,
+                self.openfoam.usable().ok().as_ref(),
+            )),
+            self.marking.saved.clone(),
+        )
+    }
+
+    /// MIL-03 / MIL-07: the same for a study's exports: the inputs hash covers every case
+    /// folder of the study (the base case's alone when the study has no case folders yet).
+    fn study_export_stamp(&self) -> crate::export_stamp::ExportStamp {
+        let base = self.mesh.case_dir.clone();
+        let (project_dir, name) = self.project_dir_and_name();
+        let study_dir = crate::study_run::study_dir(&project_dir, &name);
+        let folders: Vec<String> = match &self.study_results.state {
+            crate::screens::study_results::ResultsState::Populated(r) => {
+                r.cases.iter().map(|c| c.folder.clone()).collect()
+            }
+            _ => Vec::new(),
+        };
+        let mut identity = crate::config_identity(&base, self.openfoam.usable().ok().as_ref());
+        if !folders.is_empty() {
+            identity.inputs_sha256 = crate::export_stamp::study_inputs_sha256(&study_dir, &folders);
+        }
+        crate::export_stamp::ExportStamp::new(Some(identity), self.marking.saved.clone())
     }
 
     /// File > Export Report… / Ctrl+E: exports from Post-Processing when it shows a case, and

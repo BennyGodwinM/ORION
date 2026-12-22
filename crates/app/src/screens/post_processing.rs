@@ -1079,6 +1079,9 @@ pub struct PostProcessing {
     pub attached_credibility: Option<Vec<String>>,
     /// MIL-07: the project's handling marking, put on the exported report.
     pub marking: project_store::marking::HandlingMarking,
+    /// MIL-03 / MIL-07: the identity and marking every plot image and data file carries; set
+    /// before an export.
+    pub stamp: crate::export_stamp::ExportStamp,
 
     /// NUM-17: the non-physical value check of the loaded results (negative T or rho, Mach above
     /// `mach_limit`, negative turbulence quantities). Worked out once per load or limit change.
@@ -1188,6 +1191,7 @@ impl Default for PostProcessing {
 
             attached_credibility: None,
             marking: Default::default(),
+            stamp: Default::default(),
             nonphysical: None,
             mach_limit: nonphysical::DEFAULT_MACH_LIMIT,
             show_nonphysical_cells: true,
@@ -4388,7 +4392,7 @@ impl PostProcessing {
             self.line_note = Some(Err("Press Plot first.".into()));
             return;
         };
-        let csv = line_plot::samples_csv(samples, variable);
+        let csv = self.stamp.csv(&line_plot::samples_csv(samples, variable));
         self.line_note = Some(
             match project_store::atomic_write::atomic_write(path, csv.as_bytes()) {
                 Ok(()) => Ok(format!("Exported {} points to {name}.", samples.len())),
@@ -4417,8 +4421,9 @@ impl PostProcessing {
         let case_dir = self.case_dir.clone();
         let path = path.to_path_buf();
         let name = Self::export_name(&path);
+        let stamp = self.stamp.clone();
         self.spawn_export("VTK", name, move |progress| {
-            vtk_export::export_vtk_with_progress(&case_dir, &fields, &path, progress)
+            vtk_export::export_vtk_stamped(&case_dir, &fields, &path, progress, |t| stamp.vtu(t))
         });
     }
 
@@ -4439,8 +4444,11 @@ impl PostProcessing {
         let (centres, fields) = (mesh.cell_centers.clone(), fields.clone());
         let path = path.to_path_buf();
         let name = Self::export_name(&path);
+        let stamp = self.stamp.clone();
         self.spawn_export("cell values", name, move |progress| {
-            vtk_export::export_cell_values_with_progress(&centres, &fields, &path, progress)
+            vtk_export::export_cell_values_stamped(&centres, &fields, &path, progress, |t| {
+                stamp.csv(&t)
+            })
         });
     }
 
@@ -4790,7 +4798,7 @@ impl PostProcessing {
         if crop.size[0] == 0 || crop.size[1] == 0 {
             return Err(IMAGE_CAPTURE_FAILED.to_string());
         }
-        encode_png(&crop)
+        self.stamp.png(&crop)
     }
 
     /// PST-13: crops `screenshot` to the 3D viewport and writes it to `path` as a PNG.

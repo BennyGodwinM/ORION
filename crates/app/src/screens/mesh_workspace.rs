@@ -3856,6 +3856,7 @@ pub(crate) mod tests {
         DomainBox {
             upstream_chords: 1.0,
             downstream_chords: 1.0,
+            ..Default::default()
         }
     }
 
@@ -5397,6 +5398,7 @@ pub(crate) mod tests {
         let domain = DomainBox {
             upstream_chords: 2.0,
             downstream_chords: 2.0,
+            ..Default::default()
         };
         // The user has set every surface to level 0 (issue #55: levels are per surface).
         ws.resolution.sync(&cube, &domain, &named_patches(), &[]);
@@ -5478,6 +5480,7 @@ pub(crate) mod tests {
         let domain = DomainBox {
             upstream_chords: 2.0,
             downstream_chords: 2.0,
+            ..Default::default()
         };
         // The user has set every surface to level 0 (issue #55: levels are per surface).
         ws.resolution.sync(&cube, &domain, &named_patches(), &[]);
@@ -5921,6 +5924,7 @@ pub(crate) mod tests {
         let domain = DomainBox {
             upstream_chords: 10.0,
             downstream_chords: 10.0,
+            ..Default::default()
         };
         let mut workspace = MeshWorkspace {
             material_point: [0.5, 0.5, 0.5], // inside the unit cube

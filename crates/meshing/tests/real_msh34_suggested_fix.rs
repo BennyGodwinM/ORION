@@ -44,6 +44,7 @@ fn mesh(
     let domain = DomainBox {
         upstream_chords: 5.0,
         downstream_chords: 5.0,
+        ..Default::default()
     };
     let bbox = surface.bounding_box();
     let material_point = [

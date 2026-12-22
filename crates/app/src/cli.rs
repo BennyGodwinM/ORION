@@ -787,8 +787,9 @@ pub enum Command {
         #[arg(long, value_name = "NAME")]
         fluid: Option<String>,
     },
-    /// ADV-37: read a solved case and print the mass flow of each inlet and outlet patch, the
-    /// mass flow balance error and, with `--from` and `--to`, the static and total pressure drop
+    /// ADV-37 / NUM-03: read a solved case and print the mass flow of each inlet and outlet patch,
+    /// the mass flow balance error, the momentum balance (and, with `--compressible`, the energy
+    /// balance) with its imbalance in percent and, with `--from` and `--to`, the static and total pressure drop
     /// and the loss coefficient between two patches (needs the `surfaceAverage_<patch>` outputs of
     /// the run). Exit 0 when printed, 1 when the case cannot give them (stderr names the problem
     /// and the next action), 2 for an invalid invocation.
@@ -798,6 +799,10 @@ pub enum Command {
         /// Fluid density, kg/m3 (for the incompressible solvers' kinematic flux and pressure).
         #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
         density: f64,
+        /// The case is from a compressible solver (its flux is kg/s and its pressure Pa, so keep
+        /// the default density of 1): the energy balance is computed too.
+        #[arg(long)]
+        compressible: bool,
         /// The patch the flow enters through, for the pressure drop.
         #[arg(long, requires = "to")]
         from: Option<String>,
@@ -1124,6 +1129,24 @@ pub fn version_description(files: &[std::path::PathBuf], out: &std::path::Path) 
 }
 
 /// MIL-07: the error when a project's marking file cannot be read.
+/// MIL-03 / MIL-07: the identity and the project's marking for a file `orion` writes from
+/// `case`. The WSL2 distribution is the one chosen in Settings > OpenFOAM, when saved. A marking
+/// that cannot be read stops the export (`Err` holds the message), so marked data never leaves
+/// unmarked.
+pub fn cli_export_stamp(
+    case: &std::path::Path,
+) -> Result<crate::export_stamp::ExportStamp, String> {
+    let marking = project_store::marking::HandlingMarking::for_case_dir(case)
+        .map_err(|e| marking_unreadable(&e))?;
+    let saved: Option<SavedState> =
+        crate::state_file::StateFile::in_app_data().and_then(|f| f.load());
+    let chosen = saved.and_then(|s| s.openfoam.chosen);
+    Ok(crate::export_stamp::ExportStamp::new(
+        Some(crate::config_identity(case, chosen.as_ref())),
+        marking,
+    ))
+}
+
 fn marking_unreadable(e: &std::io::Error) -> String {
     format!(
         "Error: the project's handling marking (<project>.marking.json) could not be read \
@@ -1325,6 +1348,7 @@ pub fn bend_case(
 pub fn flow_balance(
     case: &std::path::Path,
     density: f64,
+    compressible: bool,
     from: Option<&str>,
     to: Option<&str>,
 ) -> i32 {
@@ -1341,6 +1365,14 @@ pub fn flow_balance(
         }
     };
     print!("{}", balance.report());
+    // NUM-03: the momentum balance, and the energy balance of a compressible case.
+    match post_processing::domain_balance::domain_balance(case, density, compressible) {
+        Ok(domain) => print!("{}", domain.report()),
+        Err(e) => {
+            eprintln!("Error: the momentum balance could not be made: {e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    }
     if let (Some(from), Some(to)) = (from, to) {
         match pressure_loss(case, &balance, from, to, density, true) {
             Ok(l) => println!(
@@ -2666,6 +2698,13 @@ pub fn export_loads(case: &std::path::Path, out: &std::path::Path, args: &LoadAr
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
+    let stamp = match cli_export_stamp(case) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
     let stem = out
         .file_stem()
         .map(|n| n.to_string_lossy().into_owned()) // path-ok: the file stem only
@@ -2685,8 +2724,8 @@ pub fn export_loads(case: &std::path::Path, out: &std::path::Path, args: &LoadAr
             .unwrap_or_default()
     };
     for (path, text) in [
-        (out, loads.face_csv()),
-        (sections_out.as_path(), loads.section_csv()),
+        (out, stamp.csv(&loads.face_csv())),
+        (sections_out.as_path(), stamp.csv(&loads.section_csv())),
     ] {
         if let Err(e) = project_store::atomic_write::atomic_write(path, text.as_bytes()) {
             eprintln!(
@@ -2724,6 +2763,13 @@ pub fn export_alder(
         Ok(t) => t,
         Err(e) => {
             eprintln!("Error: {e}. Nothing was exported.");
+            return EXIT_OPERATIONAL_FAILURE;
+        }
+    };
+    let text = match cli_export_stamp(case) {
+        Ok(stamp) => stamp.csv(&text),
+        Err(e) => {
+            eprintln!("{e}");
             return EXIT_OPERATIONAL_FAILURE;
         }
     };
@@ -3892,10 +3938,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("orion-flow-cli-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert_eq!(
-            flow_balance(&dir, 1000.0, None, None),
+            flow_balance(&dir, 1000.0, false, None, None),
             EXIT_OPERATIONAL_FAILURE
         );
-        assert_eq!(flow_balance(&dir, 0.0, None, None), EXIT_INVALID_INVOCATION);
+        assert_eq!(
+            flow_balance(&dir, 0.0, false, None, None),
+            EXIT_INVALID_INVOCATION
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

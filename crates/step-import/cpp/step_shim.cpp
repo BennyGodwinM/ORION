@@ -23,6 +23,10 @@
 #include <gp_Pnt2d.hxx>
 #include <STEPControl_Controller.hxx>
 #include <STEPControl_Reader.hxx>
+#include <IGESControl_Reader.hxx>
+#include <IGESControl_Controller.hxx>
+#include <IGESControl_Writer.hxx>
+#include <XSControl_Reader.hxx>
 #include <STEPControl_Writer.hxx>
 #include <Standard_Failure.hxx>
 #include <TColStd_SequenceOfAsciiString.hxx>
@@ -121,28 +125,36 @@ std::string step_name(const Handle(XSControl_TransferReader) & tr, const TopoDS_
 }
 }  // namespace
 
-Tessellation tessellate_step(rust::Str path, double linear_tolerance_mm,
-                             double angular_tolerance_rad) {
+namespace {
+// GEO-02 / GEO-03: reads a STEP or IGES file with the matching reader, then tessellates.
+Tessellation tessellate_file(rust::Str path, double linear_tolerance_mm,
+                             double angular_tolerance_rad, bool iges) {
   Tessellation out{};
   out.max_deviation_mm = 0.0;
   try {
     silence_messages();
-    STEPControl_Reader reader;
+    STEPControl_Reader step_reader;
+    IGESControl_Reader iges_reader;
+    if (iges) IGESControl_Controller::Init();
+    XSControl_Reader& reader = iges ? static_cast<XSControl_Reader&>(iges_reader)
+                                    : static_cast<XSControl_Reader&>(step_reader);
     std::string file(path.data(), path.size());
     IFSelect_ReturnStatus status = reader.ReadFile(file.c_str());
     if (status != IFSelect_RetDone) {
-      out.error = "the file is not readable STEP data";
+      out.error = iges ? "the file is not readable IGES data" : "the file is not readable STEP data";
       return out;
     }
-    TColStd_SequenceOfAsciiString lengths, angles, solid_angles;
-    reader.FileUnits(lengths, angles, solid_angles);
-    if (lengths.Length() > 0) out.length_unit = lengths.Value(1).ToCString();
+    if (!iges) {
+      TColStd_SequenceOfAsciiString lengths, angles, solid_angles;
+      step_reader.FileUnits(lengths, angles, solid_angles);
+      if (lengths.Length() > 0) out.length_unit = lengths.Value(1).ToCString();
+    }
 
     if (reader.TransferRoots() == 0) {
       out.error = "the file has no shape OpenCASCADE can read";
       return out;
     }
-    // Shapes come back in millimetres (OpenCASCADE's default xstep.cascade.unit).
+    // Shapes come back in millimetres (OpenCASCADE's default xstep.cascade.unit), for IGES too.
     TopoDS_Shape shape = reader.OneShape();
     if (shape.IsNull()) {
       out.error = "the file has no shape OpenCASCADE can read";
@@ -283,6 +295,18 @@ Tessellation tessellate_step(rust::Str path, double linear_tolerance_mm,
   return out;
 }
 
+}  // namespace
+
+Tessellation tessellate_step(rust::Str path, double linear_tolerance_mm,
+                             double angular_tolerance_rad) {
+  return tessellate_file(path, linear_tolerance_mm, angular_tolerance_rad, false);
+}
+
+Tessellation tessellate_iges(rust::Str path, double linear_tolerance_mm,
+                             double angular_tolerance_rad) {
+  return tessellate_file(path, linear_tolerance_mm, angular_tolerance_rad, true);
+}
+
 Written write_reference_assembly(rust::Str path, rust::Str schema, rust::Str unit) {
   Written out{};
   try {
@@ -313,6 +337,25 @@ Written write_reference_assembly(rust::Str path, rust::Str schema, rust::Str uni
     TopExp::MapShapes(assembly, TopAbs_FACE, faces);
     out.face_count = static_cast<uint32_t>(faces.Extent());
 
+    // GEO-03: schema "IGES" writes the two boxes (planar, so their bounds are exactly known:
+    // x 0..100, y 0..170, z 0..20 mm) as an IGES BRep file (always MM).
+    if (std::string(schema) == "IGES") {
+      IGESControl_Controller::Init();
+      IGESControl_Writer iges("MM", 1);
+      TopoDS_Compound boxes;
+      builder.MakeCompound(boxes);
+      builder.Add(boxes, box);
+      builder.Add(boxes, box2);
+      out.face_count = 12;
+      if (!iges.AddShape(boxes)) {
+        out.error = "could not translate the reference shapes to IGES";
+        return out;
+      }
+      iges.ComputeModel();
+      std::string igs_file(path.data(), path.size());
+      if (!iges.Write(igs_file.c_str())) out.error = "could not write the IGES file";
+      return out;
+    }
     // The writer's model takes these when it is made, so they are set first.
     if (!Interface_Static::SetCVal("write.step.schema", std::string(schema).c_str()) ||
         !Interface_Static::SetCVal("write.step.unit", std::string(unit).c_str()) ||

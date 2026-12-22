@@ -18,7 +18,7 @@ use case_writer::units::{LengthUnit, Quantity, UnitSystem};
 use case_writer::wizard_state::{
     depends_on_inflow_patch, BoundaryField, ErrorLocation, FieldError, FieldId, MeshPatch,
     PatchAssignment, PatchRole, SchemeDefaults, SchemePreset, SolverControls, SolverFamily,
-    TurbulenceModel, WallTreatment, WizardState, UNASSIGNED_ROLE, WALL_TREATMENT_FIELD,
+    TimeScheme, TurbulenceModel, WallTreatment, WizardState, UNASSIGNED_ROLE, WALL_TREATMENT_FIELD,
 };
 use change_history::{ChangeEntry, FieldChange};
 use geometry::patch::PatchSet;
@@ -279,6 +279,7 @@ const TRANSIENT_CONTROL_FIELDS: [(FieldId, &str); 4] = [
 ];
 
 /// PHY-10: the adjustable time step checkbox.
+pub const TIME_SCHEME_LABEL: &str = "Time scheme";
 pub const ADJUST_TIME_STEP_LABEL: &str = "Adjust the time step to the maximum Courant number";
 
 /// PHY-07: the Numerics step's solver-control fields, in on-screen order.
@@ -624,15 +625,13 @@ impl CaseSetupWizard {
         // GEO-08: the domain box's own faces start with the role their position implies (inlet
         // upstream, outlet downstream, freestream on the sides); the user can change each.
         for row in &mut self.wizard.patch_roles {
-            if let Some(face) = meshing::case_writer::DOMAIN_FACES
-                .iter()
-                .find(|f| f.name == row.patch_name)
-            {
-                row.role = Some(match face.kind {
-                    meshing::case_writer::DomainFaceKind::Inlet => PatchRole::Inlet,
-                    meshing::case_writer::DomainFaceKind::Outlet => PatchRole::Outlet,
-                    meshing::case_writer::DomainFaceKind::Side => PatchRole::Freestream,
-                });
+            use meshing::case_writer::DomainFaceKind;
+            match meshing::case_writer::domain_patch_kind(&row.patch_name) {
+                Some(DomainFaceKind::Inlet) => row.role = Some(PatchRole::Inlet),
+                Some(DomainFaceKind::Outlet) => row.role = Some(PatchRole::Outlet),
+                Some(DomainFaceKind::Side) => row.role = Some(PatchRole::Freestream),
+                // The mesh fixes a symmetry plane's boundary condition itself.
+                Some(DomainFaceKind::Symmetry) | None => {}
             }
         }
         // TOR-03-IKDRVS2: declared, visible defaults (never inlet velocity/intensity).
@@ -1934,12 +1933,16 @@ impl CaseSetupWizard {
         ui.separator();
         ui.strong("Solver controls");
         let transient = self.wizard.family().is_transient();
+        let adjusts = self.wizard.family().adjusts_time_step();
         let control_fields: &[(FieldId, &str)] = if transient {
             &TRANSIENT_CONTROL_FIELDS
         } else {
             &SOLVER_CONTROL_FIELDS
         };
-        for &(id, label) in control_fields {
+        for &(id, label) in control_fields
+            .iter()
+            .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
+        {
             let location = ErrorLocation::Field(id);
             let focus = self.take_focus(&errors, &location);
             let error = self
@@ -1955,7 +1958,9 @@ impl CaseSetupWizard {
                 field_help(id),
             );
         }
-        if transient {
+        if transient && !adjusts {
+            ui.label("Every step is the time step above (this solver cannot adapt its step).");
+        } else if transient {
             self.commit_requested |= ui
                 .checkbox(
                     &mut self.wizard.controls.adjust_time_step,
@@ -1966,6 +1971,38 @@ impl CaseSetupWizard {
                      the maximum; off, every step is the time step above",
                 )
                 .changed();
+            // PHY-06: the time scheme.
+            let current = self.wizard.controls.time_scheme;
+            let mut picked = None;
+            ui.horizontal(|ui| {
+                let label = ui.label(TIME_SCHEME_LABEL);
+                egui::ComboBox::from_id_source("case_setup_time_scheme")
+                    .selected_text(current.label())
+                    .show_ui(ui, |ui| {
+                        for scheme in TimeScheme::ALL {
+                            if crate::widgets::selectable::selectable_label(
+                                ui,
+                                current == scheme,
+                                scheme.label(),
+                            )
+                            .clicked()
+                            {
+                                picked = Some(scheme);
+                            }
+                        }
+                    })
+                    .response
+                    .on_hover_text(
+                        "How the solver marches in time: first-order Euler is the most stable; \
+                         the second-order schemes damp time-resolved features less",
+                    )
+                    .labelled_by(label.id);
+                crate::option_help::button(ui, "case.time_scheme");
+            });
+            if let Some(scheme) = picked {
+                self.wizard.controls.time_scheme = scheme;
+                self.commit_requested = true;
+            }
         } else {
             self.commit_requested |= ui
                 .horizontal(|ui| {
@@ -2212,7 +2249,11 @@ impl CaseSetupWizard {
         } else {
             &SOLVER_CONTROL_FIELDS
         };
-        for &(id, label) in control_fields {
+        let adjusts = self.wizard.family().adjusts_time_step();
+        for &(id, label) in control_fields
+            .iter()
+            .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
+        {
             let text = self.text_of(id).trim();
             ui.label(format!(
                 "{label}: {}",
@@ -2228,6 +2269,12 @@ impl CaseSetupWizard {
             ("SIMPLEC", self.wizard.controls.simplec)
         };
         ui.label(format!("{name}: {}", if on { "on" } else { "off" }));
+        if transient {
+            ui.label(format!(
+                "{TIME_SCHEME_LABEL}: {}",
+                self.wizard.controls.time_scheme.label()
+            ));
+        }
 
         ui.separator();
         use crate::screens::raw_file_editor::RawEditAction;
@@ -2496,6 +2543,7 @@ mod tests {
             &geometry::domain::DomainBox {
                 upstream_chords: 1.0,
                 downstream_chords: 1.0,
+                ..Default::default()
             },
             &[],
             &PatchSet::default(),
@@ -2920,6 +2968,7 @@ mod tests {
             "Maximum Courant number",
             "Write interval (s)",
             ADJUST_TIME_STEP_LABEL,
+            TIME_SCHEME_LABEL,
         ] {
             assert!(shown.contains(&label.to_string()), "{label}: {shown:?}");
         }
