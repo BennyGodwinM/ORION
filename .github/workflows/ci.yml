@@ -46,7 +46,7 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
 
   # GEO-02: the orion-step helper compiles OpenCASCADE from source (about 30-60 minutes the
   # first time, cached after), so it runs only when started by hand, not on every PR.
