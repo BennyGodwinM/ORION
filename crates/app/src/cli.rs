@@ -830,6 +830,15 @@ pub enum Command {
         /// The patch the flow leaves through.
         #[arg(long, requires = "from")]
         to: Option<String>,
+        /// NUM-16: also compare the force on the walls along this direction (x, y, z or three
+        /// numbers such as 1,0,0): its pressure part, viscous part and total by the surface
+        /// integral, the total by the momentum balance, and how far apart the two are.
+        #[arg(long, value_name = "DIR")]
+        force_direction: Option<String>,
+        /// NUM-16: the method whose total is reported as the selected one: `surface` (default)
+        /// or `momentum`.
+        #[arg(long, value_name = "METHOD", default_value = "surface")]
+        force_method: String,
     },
     /// MIL-08: compute the static stability and control derivatives of a finished study (a
     /// sweep over angle of attack, sideslip or a control deflection) and write them with their
@@ -1461,6 +1470,37 @@ pub fn bend_case(
     }
 }
 
+/// NUM-16: `x`, `y`, `z` or three comma-separated numbers (not all zero) as a direction.
+pub fn parse_force_direction(text: &str) -> Result<[f64; 3], String> {
+    let bad = || {
+        format!(
+            "the force direction '{text}' is not x, y, z or three numbers such as 1,0,0 \
+             (not all zero)"
+        )
+    };
+    let v = match text.trim().to_ascii_lowercase().as_str() {
+        "x" => [1.0, 0.0, 0.0],
+        "y" => [0.0, 1.0, 0.0],
+        "z" => [0.0, 0.0, 1.0],
+        other => {
+            let parts: Vec<f64> = other
+                .split(',')
+                .map(|t| t.trim().parse::<f64>())
+                .collect::<Result<_, _>>()
+                .map_err(|_| bad())?;
+            let [a, b, c] = parts[..] else {
+                return Err(bad());
+            };
+            [a, b, c]
+        }
+    };
+    if v.iter().all(|c| c.is_finite()) && v.iter().any(|c| *c != 0.0) {
+        Ok(v)
+    } else {
+        Err(bad())
+    }
+}
+
 /// ADV-37: `orion flow-balance` — see `Command::FlowBalance`.
 pub fn flow_balance(
     case: &std::path::Path,
@@ -1468,8 +1508,25 @@ pub fn flow_balance(
     compressible: bool,
     from: Option<&str>,
     to: Option<&str>,
+    force: Option<(&str, &str)>,
 ) -> i32 {
     use post_processing::flow_balance::{flow_balance, pressure_loss};
+    // NUM-16: the force options are checked before any file is read.
+    let force = match force.map(|(direction, method)| {
+        let direction = parse_force_direction(direction)?;
+        let method =
+            post_processing::domain_balance::ForceMethod::parse(method).ok_or_else(|| {
+                format!("unknown force method '{method}'. Use --force-method surface or momentum")
+            })?;
+        Ok::<_, String>((direction, method))
+    }) {
+        None => None,
+        Some(Ok(f)) => Some(f),
+        Some(Err(why)) => {
+            eprintln!("Error: {why}.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
     if !density.is_finite() || density <= 0.0 {
         eprintln!("Error: --density must be above 0 kg/m3.");
         return EXIT_INVALID_INVOCATION;
@@ -1484,7 +1541,18 @@ pub fn flow_balance(
     print!("{}", balance.report());
     // NUM-03: the momentum balance, and the energy balance of a compressible case.
     match post_processing::domain_balance::domain_balance(case, density, compressible) {
-        Ok(domain) => print!("{}", domain.report()),
+        Ok(domain) => {
+            print!("{}", domain.report());
+            if let Some((direction, method)) = force {
+                match domain.momentum.force_comparison(direction) {
+                    Ok(c) => print!("{}", c.report(method)),
+                    Err(e) => {
+                        eprintln!("Error: {e}");
+                        return EXIT_INVALID_INVOCATION;
+                    }
+                }
+            }
+        }
         Err(e) => {
             eprintln!("Error: the momentum balance could not be made: {e}");
             return EXIT_OPERATIONAL_FAILURE;
@@ -4015,6 +4083,27 @@ mod tests {
         );
     }
 
+    /// NUM-16: the force direction parses (axis letters or three numbers) and an invalid one,
+    /// or an unknown method, exits 2 before any file is read.
+    #[test]
+    fn test_num_16_force_direction_and_method_arguments() {
+        assert_eq!(parse_force_direction("x"), Ok([1.0, 0.0, 0.0]));
+        assert_eq!(parse_force_direction(" Z "), Ok([0.0, 0.0, 1.0]));
+        assert_eq!(parse_force_direction("1, 0.5,0"), Ok([1.0, 0.5, 0.0]));
+        for bad in ["", "w", "1,2", "0,0,0", "1,2,x"] {
+            assert!(parse_force_direction(bad).is_err(), "{bad}");
+        }
+        let missing = std::path::Path::new("no-such-case");
+        assert_eq!(
+            flow_balance(missing, 1.0, false, None, None, Some(("up", "surface"))),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            flow_balance(missing, 1.0, false, None, None, Some(("x", "magic"))),
+            EXIT_INVALID_INVOCATION
+        );
+    }
+
     #[test]
     fn test_msh_20_shock_check_exit_codes() {
         let missing = std::env::temp_dir().join("orion-shock-check-missing-case");
@@ -4283,11 +4372,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("orion-flow-cli-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert_eq!(
-            flow_balance(&dir, 1000.0, false, None, None),
+            flow_balance(&dir, 1000.0, false, None, None, None),
             EXIT_OPERATIONAL_FAILURE
         );
         assert_eq!(
-            flow_balance(&dir, 0.0, false, None, None),
+            flow_balance(&dir, 0.0, false, None, None, None),
             EXIT_INVALID_INVOCATION
         );
         let _ = std::fs::remove_dir_all(&dir);

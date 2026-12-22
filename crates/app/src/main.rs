@@ -138,6 +138,8 @@ fn main() {
             compressible,
             from,
             to,
+            force_direction,
+            force_method,
         }) => {
             logging::init();
             std::process::exit(cli::flow_balance(
@@ -146,6 +148,9 @@ fn main() {
                 compressible,
                 from.as_deref(),
                 to.as_deref(),
+                force_direction
+                    .as_deref()
+                    .map(|direction| (direction, force_method.as_str())),
             ));
         }
         Some(Command::PipeCase {
