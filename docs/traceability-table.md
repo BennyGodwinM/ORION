@@ -479,7 +479,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | NUM-17 | P0  | 6   | F    | Field with injected negative value                                                                                     | Passing     |
 | NUM-18 | P2  | 6   | V    | Symmetric cylinder, low Reynolds number                                                                                | Not started |
 | NUM-19 | P0  | 6   | A    | Validation library script                                                                                              | In progress |
-| NUM-20 | P0  | 6   | S    | Definition record of each reference case, including propeller, ramp inlet, nozzle, store separation, and flexible flap | Not started |
+| NUM-20 | P0  | 6   | S    | Definition record of each reference case, including propeller, ramp inlet, nozzle, store separation, and flexible flap | Passing     |
 
 ### 6.3 Integration and Toolchain (INT)
 
