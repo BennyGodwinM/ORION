@@ -740,51 +740,56 @@ orion wedge-pipe C:\cases\pipe --radius 0.025 --length 2</code></pre></div>
 </thead>
 <tbody>
 <tr class="odd">
+<td><code>new-case</code></td>
+<td>A ready-made case template: <code>external-aero</code> (NACA 0012 at 4 degrees, kOmegaSST), <code>internal-flow</code> (a straight water pipe) or <code>icing-prep</code> (a cylinder in a 50 m/s stream, with <code>droplets.json</code>). Each runs with <code>blockMesh</code> and <code>simpleFoam</code> and no edit; prints the steps.</td>
+<td><code>&lt;CASE&gt;</code>, <code>--template &lt;NAME&gt;</code>; <code>--list</code> prints the names</td>
+</tr>
+<tr class="even">
 <td><code>pipe-case</code></td>
 <td>An axisymmetric <code>simpleFoam</code> straight-pipe case; prints the Reynolds number, Moody friction factor and predicted pressure drop.</td>
 <td><code>--diameter</code>, <code>--length</code> (m, required); <code>--flow-rate</code> or <code>--pressure-drop</code> (one of them); <code>--fluid water\|air</code> or <code>--density</code> with <code>--viscosity</code>; <code>--roughness</code>; <code>--power-law-consistency</code> with <code>--power-law-index</code> and <code>--density</code> (laminar); <code>--developed-inlet</code> (pipe of at least 4 diameters); <code>--tracer-core &lt;0-1&gt;</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>bend-case</code></td>
 <td>A 90 degree pipe bend with straight pipes before and after; prints Reynolds number and friction factor.</td>
 <td><code>--diameter</code>, <code>--bend-radius</code> (at least the diameter), <code>--inlet-length</code>, <code>--outlet-length</code>, <code>--flow-rate</code> (all required); <code>--fluid</code> (default water)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>venturi-case</code></td>
 <td>An axisymmetric <code>interPhaseChangeFoam</code> venturi cavitation case; prints throat velocity and the Bernoulli throat pressure.</td>
 <td><code>--inlet-diameter</code> (0.05), <code>--throat-diameter</code> (0.025), <code>--converging-length</code>, <code>--diverging-length</code> (0.1), <code>--inlet-velocity</code> (4.5), <code>--outlet-pressure</code> (100000)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>forward-step-case</code></td>
 <td>A <code>rhoCentralFoam</code> forward-facing step; prints freestream speed and first time step.</td>
 <td><code>--mach</code> (3), <code>--pressure</code> (100000), <code>--temperature</code> (300), <code>--step-height</code> (0.2), <code>--cells-per-step</code> (16), <code>--flux kurganov\|tadmor</code>, <code>--limiter van-leer\|van-albada\|minmod</code>, <code>--gas</code>, <code>--outlet</code>, <code>--end-time</code>, <code>--max-co</code> (0.2), <code>--delta-t</code>, <code>--write-interval</code>, <code>--time-scheme euler\|backward</code>; gas and Sutherland options</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>pulse-case</code></td>
 <td>A 1D acoustic pulse case with the outlet condition under test.</td>
 <td><code>--outlet non-reflecting\|fixed-pressure\|supersonic</code>, <code>--relaxation-length</code> (1), <code>--report</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>porous-case</code></td>
 <td>A 1D channel with a Darcy-Forchheimer zone, or a screen.</td>
 <td><code>--darcy</code> (1e6), <code>--forchheimer</code> (100), <code>--zone-length</code> (0.2), <code>--screen-k</code>, <code>--velocity</code> (1), <code>--report</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>abl-case</code></td>
 <td>A 2D flat-terrain case with a log-law atmospheric boundary layer inlet; prints friction velocity and speeds at 10 heights.</td>
 <td><code>--u-ref</code> (10), <code>--z-ref</code> (20), <code>--z0</code> (0.1), <code>--displacement</code> (0)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>heated-plate</code></td>
 <td>A conjugate heat transfer case, a heated plate under still air; prints analytic temperatures.</td>
 <td><code>--heat-flux</code> (1000), <code>--solid-thickness</code> (0.01), <code>--solid-conductivity</code> (1), <code>--fluid-thickness</code> (0.002), <code>--report</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>droplet-case</code></td>
 <td>The droplet tracking files for a copy of a solved flow case, from a JSON file with the icing condition and release window.</td>
 <td><code>--conditions &lt;FILE&gt;</code> (required)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>ice-shape</code></td>
 <td>The analytical rime ice shape of a solved droplet case: <code>ice-shape.csv</code>, <code>.stl</code> and <code>.json</code>.</td>
 <td><code>--patch &lt;PATCH&gt;</code> and <code>--out &lt;DIR&gt;</code> (required); <code>--ice-density</code> (kg/m3, rime ice 600 to 900)</td>
@@ -855,7 +860,7 @@ orion pulse-case C:\cases\pulse --outlet non-reflecting --report</code></pre></d
       <a href="gantt/index.html">Project schedule (Gantt)</a>
     </div>
     <p>ORION is released under the MIT License. OpenFOAM is a separate GPL program, driven as an external process.</p>
-    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>2c290e8dc</code></p>
+    <p class="footer-meta">User Guide v0.1.0 &middot; built from <code>713097f54</code></p>
   </div>
 </footer>
 
