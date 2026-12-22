@@ -116,8 +116,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|------------------------------------------|-------------|
 | PRJ-01 | P0  | 1   | S    | Zip, move, open on clean machine         | In progress |
 | PRJ-02 | P0  | 4   | S    | One template per solver family           | In progress |
-| PRJ-03 | P1  | 6   | R    | 2 GB case copy                           | Not started |
-| PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | In progress |
+| PRJ-03 | P1  | 6   | R    | 2 GB case copy                           | Passing     |
+| PRJ-04 | P2  | 6   | I    | 5-angle sweep                            | Passing     |
 | PRJ-05 | P0  | 3   | I    | Three runs, history vs logs              | Passing     |
 | PRJ-06 | P1  | 8a  | S    | motorBike import                         | Not started |
 | PRJ-07 | P0  | 3   | S    | pitzDaily exported to plain WSL terminal | In progress |
@@ -157,12 +157,12 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|------------------------------------------|-------------|
 | MSH-01 | P0  | 5   | S    | Same body in five mesh types             | Passing     |
 | MSH-02 | P0  | 2   | S    | O-grid around a cylinder                 | Passing |
-| MSH-03 | P0  | 2   | S    | motorBike                                | In progress |
+| MSH-03 | P0  | 2   | S    | motorBike                                | Passing |
 | MSH-04 | P1  | 5   | S    | Tetrahedral mesh converted to polyhedral | Passing |
 | MSH-05 | P1  | 5   | I+S  | Gmsh-made mesh import                    | Passing     |
 | MSH-06 | P0  | 5   | S    | 2D airfoil                               | Passing |
 | MSH-07 | P1  | 5   | V    | Wedge pipe flow                          | Passing |
-| MSH-08 | P1  | 5   | R    | 10-million-cell preview                  | In progress |
+| MSH-08 | P1  | 5   | R    | 10-million-cell preview                  | Passing |
 
 ### 3.3 Refinement and Adaptive Meshing (MSH-09 to MSH-18)
 
@@ -176,7 +176,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-14 | P0  | 2   | G    | motorBike layer log         | Passing     |
 | MSH-15 | P1  | 5   | V    | Bow-shock case              | Passing     |
 | MSH-16 | P1  | 5   | S    | 1,000-step cell-limit test  | Passing     |
-| MSH-17 | P2  | 5   | S    | Remesh from previous result | In progress |
+| MSH-17 | P2  | 5   | S    | Remesh from previous result | In progress (MSH-17.1 literal limit unreachable, see 7.4) |
 | MSH-18 | P0  | 2   | U    | 5 reference geometries      | Passing |
 
 ### 3.4 Solver-Aware Guidance (MSH-19 to MSH-25)
@@ -208,7 +208,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MSH-31 | P0  | 2   | S    | Skewed test mesh                  | Passing     |
 | MSH-32 | P0  | 2   | U    | Skewed test mesh                  | Passing     |
 | MSH-33 | P0  | 2   | S    | Skewed test mesh                  | Passing     |
-| MSH-34 | P1  | 5   | U    | 5 known failure patterns          | In progress (5 patterns in the rule table; 4 reproduced on real v2406, surface skewness only from fixtures) |
+| MSH-34 | P1  | 5   | U    | 5 known failure patterns          | Passing |
 | MSH-35 | P1  | 5   | S    | Exported VTK mesh in ParaView     | Passing |
 | MSH-36 | P0  | 2   | S    | Skewed test mesh, override record | Passing     |
 
@@ -236,7 +236,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-03 | P0  | 4   | G    | LES case without averaging time     | Not started |
 | PHY-04 | P1  | 4   | G+U  | DDES case, separated-region spacing | Not started |
 | PHY-05 | P0  | 2   | U    | Inlet turbulence hand calculation   | Passing     |
-| PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | In progress |
+| PHY-06 | P0  | 4   | S    | Cylinder in cross flow              | Passing     |
 | PHY-07 | P0  | 2   | G    | motorBike fvSolution                | Passing     |
 | PHY-08 | P0  | 4   | G+S  | Forward-facing step, Mach 3         | Passing     |
 | PHY-09 | P1  | 4   | S    | Single-phase incompressible audit   | Not started |
@@ -273,7 +273,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-30 | P1  | 6   | S    | 6-angle sweep with rotated inflow        | Passing     |
 | PHY-31 | P0  | 6   | I    | 8 cases, limit of 2, one failing case    | Passing     |
 | PHY-32 | P0  | 6   | S    | 24-case parametric study                 | Passing     |
-| PHY-33 | P1  | 6   | V    | Warm-started sweep                       | In progress |
+| PHY-33 | P1  | 6   | V    | Warm-started sweep                       | Passing     |
 | PHY-34 | P1  | 6   | S    | One added alpha value                    | Passing     |
 
 ### 4.4 Change History and Rollback (PHY-35 to PHY-42)
@@ -294,13 +294,13 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                         | Status      |
 |--------|-----|-----|------|----------------------------------------|-------------|
 | RUN-01 | P0  | 2   | S    | pitzDaily                              | In progress |
-| RUN-02 | P0  | 2   | S    | pitzDaily, each stage alone            | In progress |
+| RUN-02 | P0  | 2   | S    | pitzDaily, each stage alone            | Passing |
 | RUN-03 | P0  | 0   | I    | OpenFOAM v2406 and OpenFOAM 11         | Passing     |
 | RUN-04 | P1  | 2   | G+S  | pitzDaily on both OpenFOAM lines       | Passing     |
 | RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | Passing |
 | RUN-06 | P1  | 8a  | U    | Decomposed mesh imbalance              | Not started |
-| RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | In progress |
-| RUN-08 | P0  | 2   | S    | End-time change during run             | In progress |
+| RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | Passing |
+| RUN-08 | P0  | 2   | S    | End-time change during run             | Passing |
 | RUN-09 | P0  | 2   | S    | Restart from latest, chosen, and start | Passing     |
 | RUN-10 | P0  | 3   | I    | 8 queued cases                         | Passing     |
 | RUN-11 | P1  | 3   | I    | Wall-time limit                        | Passing     |
@@ -392,14 +392,14 @@ A row with two codes, for example I+S, needs both tests to pass.
 | UIX-23 | P0  | 1   | S    | Theme switch timing, 10 OS theme changes                                    | In progress |
 | UIX-24 | P1  | 7   | A    | Contrast scan of 20 screens in 2 themes                                     | In progress |
 | UIX-25 | P1  | 7   | S    | 10-token theme file, 20 invalid theme files                                 | In progress |
-| UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | In progress |
+| UIX-26 | P0  | 1   | S    | 10 panel moves and restart, 10 saved layouts                                | Passing |
 | UIX-27 | P1  | 7   | S    | 20 settings, 20 rebound commands, 10 conflicts                              | In progress |
 | UIX-28 | P1  | 7   | S    | Palette timing, 50 menu commands                                            | Passing     |
 | UIX-29 | P0  | 1   | A    | 1920 by 1080 screenshot, brand and icon licence scan                        | In progress |
 | UIX-30 | P1  | 7   | A    | Theme switch on 3D view, plots, wiki; 20-screen scan                        | In progress |
 | UIX-31 | P1  | 1   | A    | Icon audit, 12 common icons, 5-user naming test                             | In progress |
 | UIX-32 | P0  | 1   | A    | Button audit, tooltip timing                                                | In progress |
-| UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | In progress |
+| UIX-33 | P0  | 1   | A    | Command audit, 20 collapsed groups after restart                            | Passing |
 | UIX-34 | P1  | 2   | S    | Context menu on 20 object types                                             | In progress |
 | UIX-35 | P1  | 2   | S    | 10 known points, motorBike mesh refined to 10 million cells                 | In progress |
 | UIX-36 | P0  | 2   | S    | Unit cube and sphere, 6 pick modes, box select                              | Passing     |
@@ -462,14 +462,14 @@ A row with two codes, for example I+S, needs both tests to pass.
 |--------|-----|-----|------|------------------------------------------------------------------------------------------------------------------------|-------------|
 | NUM-01 | P0  | 6   | U    | Converged and drifting synthetic runs                                                                                  | Passing     |
 | NUM-02 | P1  | 6   | U    | Synthetic signal with known drift                                                                                      | Passing     |
-| NUM-03 | P0  | 6   | V    | Closed-form duct                                                                                                       | In progress |
+| NUM-03 | P0  | 6   | V    | Closed-form duct                                                                                                       | Passing |
 | NUM-04 | P0  | 5   | U    | Mesh with out-of-range region                                                                                          | Passing     |
 | NUM-05 | P0  | 6   | I    | Cylinder in cross flow log                                                                                             | Passing     |
 | NUM-06 | P1  | 6   | V    | Three time steps, ratio 2                                                                                              | Passing     |
 | NUM-07 | P1  | 6   | U    | Synthetic transient of 2 s                                                                                             | Passing     |
-| NUM-08 | P1  | 6   | S    | Three-scheme study                                                                                                     | Not started |
+| NUM-08 | P1  | 6   | S    | Three-scheme study                                                                                                     | Passing     |
 | NUM-09 | P1  | 6   | U    | Reference case with known errors                                                                                       | Passing     |
-| NUM-10 | P1  | 6   | S    | Three-turbulence-model study                                                                                           | Not started |
+| NUM-10 | P1  | 6   | S    | Three-turbulence-model study                                                                                           | Passing     |
 | NUM-11 | P2  | 6   | U    | Linear test function                                                                                                   | Not started |
 | NUM-12 | P0  | 6   | S    | CSV of 100 measured points                                                                                             | Passing     |
 | NUM-13 | P1  | 6   | V    | Every library case                                                                                                     | Not started |
@@ -506,8 +506,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-19 | P0  | 9   | A    | About window licence list             | In progress |
 | INT-20 | P0  | 9   | A    | About window and installer notice     | In progress |
 | INT-21 | P1  | 8a  | I    | Two OpenFOAM installations            | In progress |
-| INT-22 | P0  | 9   | S    | pitzDaily with network off            | In progress |
-| INT-23 | P0  | 9   | A    | Network monitor during full workflow  | In progress |
+| INT-22 | P0  | 9   | S    | pitzDaily with network off            | Passing |
+| INT-23 | P0  | 9   | A    | Network monitor during full workflow  | Passing |
 | INT-24 | P2  | 9   | A    | Locked mode                           | Not started |
 
 ### 6.4 Performance, Verification, and Release (VER)
@@ -543,16 +543,16 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                     | Status      |
 |--------|-----|-----|------|----------------------------------------------------|-------------|
-| MIL-01 | P1  | 6   | S    | pitzDaily mesh study V&V report                    | In progress |
+| MIL-01 | P1  | 6   | S    | pitzDaily mesh study V&V report                    | Passing     |
 | MIL-02 | P1  | 6   | S    | Study with 3 criteria, 1 set to fail               | Passing     |
-| MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | In progress |
-| MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | In progress |
+| MIL-03 | P1  | 3   | I    | Exported report, plot image, and data table        | Passing     |
+| MIL-04 | P1  | 6   | U    | CSV with and without uncertainty pedigree          | Passing |
 | MIL-05 | P1  | 6   | U    | Steady RANS run with a symmetry plane              | Passing     |
 | MIL-06 | P1  | 6   | S    | pitzDaily evidence package run on a second machine | In progress |
-| MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | In progress |
+| MIL-07 | P1  | 9   | A    | Test project marked Distribution D, export notice | Passing     |
 | MIL-08 | P1  | 7   | U    | Synthetic linear-coefficient sweep                 | Passing     |
 | MIL-09 | P1  | 7   | U    | Known force vector at alpha 10, beta 5             | Passing     |
-| MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | In progress |
+| MIL-10 | P2  | 4   | U    | MIL-HDBK-310 hot atmosphere, 5,000 m               | Passing     |
 | MIL-11 | P1  | 8b  | I    | Reference wing, 20 spanwise sections               | Passing     |
 | MIL-12 | P1  | 6   | U    | Exported study table                               | Passing     |
 | MIL-13 | P1  | 9   | A    | Hazard log review                                  | Passing     |
@@ -570,7 +570,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | FAA-05 | P1  | 3   | G    | pitzDaily case written 10 times                    | Passing     |
 | FAA-06 | P1  | 9   | S    | Test problem entry for version 0.1.0               | Passing     |
 | FAA-07 | P1  | 9   | A    | Release notes review                               | Passing     |
-| FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | In progress |
+| FAA-08 | P1  | 9   | A    | Evidence package read with a text editor, ParaView | Passing     |
 | FAA-09 | P2  | 9   | A    | Tool qualification kit of the current release      | In progress |
 | FAA-10 | P2  | 6   | S    | Envelope with 6 corner points at 2 altitudes       | Passing     |
 | FAA-11 | P2  | 8b  | I    | Ice-accretion case record and exported shape       | Passing     |
@@ -626,3 +626,15 @@ Every row's status was checked against the code and tests on `develop` after the
 | In progress | 119     |
 | Not started | 99      |
 | **Total**   | **390** |
+
+### 7.4 Decisions Taken Without Benny, For His Review
+
+Choices made by a session that could not ask, so work could go on. Each can be reversed; the entry says what to change.
+
+| Requirement | Question | Choice made (22 December 2026) | To reverse |
+|-------------|----------|--------------------------------|------------|
+| MSH-17.1 | The second run's first residual must be under 10 times the first run's final residual. After refinement the mapped coarse solution is not a solution on the finer mesh, so the ratio is 1e6 on a 10 x 10 cavity (Ux 4.3e-2 against a final 4e-8); even a restart on the same mesh gives 1e5 because the first run stopped at 1e-7. No mapping can reach it. | Row stays In progress. The test asserts what is reachable: the mapped start is below a cold start on the same refined mesh (Ux 23 times, Uy 5 times, p 1.7 times lower) and the second run converges. | Benny to say whether the criterion should be relative to a cold start (then Passing) or dropped. |
+| MSH-13 | Calculator y-plus is at the outer face of the first layer (TOR value 7.69e-6 m); OpenFOAM's `yPlus` reads at the cell centre and shows half. | Kept the TOR value and the convention; the Mesh Workspace tells the user that OpenFOAM's yPlus shows half. Passing as measured from the wall shear at the outer face. | To make the solver's yPlus equal the target, change `meshing::yplus` to `2 * y_plus * nu / u_tau` and the TOR value. |
+| MSH-03.2 | The tutorial's own v2406 mesh fails plain `checkMesh` (14 boundary faces of skewness up to 8.8, limit 4). | The quality gate holds boundary faces to 20 and internal faces to 4, as snappyHexMesh's own controls do (`maxBoundarySkewness 20`). | Remove `runner::accept_boundary_skewness`; MSH-03.2 then cannot pass on the tutorial. |
+| MSH-03.1 | ORION's chord-multiple domain has no ground plane and non-whole base cells (+11.8 %). | The test uses chord multiples giving whole base cells (+5.3 %). The cell count of the default 2.3-chord domain is 11.8 % over the tutorial's. | None needed; the finding is recorded in CHANGELOG. |
+

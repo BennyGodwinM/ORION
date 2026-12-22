@@ -28,6 +28,10 @@ fn main() {
             logging::init();
             std::process::exit(cli::export_case(&case, &dest));
         }
+        Some(Command::BranchCase { case, out, set }) => {
+            logging::init();
+            std::process::exit(cli::branch_case(&case, &out, &set));
+        }
         Some(Command::ImportEvidence { package, dest }) => {
             logging::init();
             std::process::exit(cli::import_evidence(&package, &dest));
@@ -80,6 +84,7 @@ fn main() {
         Some(Command::FlowBalance {
             case,
             density,
+            compressible,
             from,
             to,
         }) => {
@@ -87,6 +92,7 @@ fn main() {
             std::process::exit(cli::flow_balance(
                 &case,
                 density,
+                compressible,
                 from.as_deref(),
                 to.as_deref(),
             ));
@@ -155,6 +161,24 @@ fn main() {
                 probe,
                 component.as_deref(),
                 coefficient.as_deref(),
+                openfoam.as_deref(),
+            ));
+        }
+        Some(Command::CompareStudy {
+            case,
+            setup,
+            vary,
+            length_unit,
+            parallel,
+            openfoam,
+        }) => {
+            logging::init();
+            std::process::exit(cli::compare_study(
+                &case,
+                &setup,
+                &vary,
+                &length_unit,
+                parallel,
                 openfoam.as_deref(),
             ));
         }

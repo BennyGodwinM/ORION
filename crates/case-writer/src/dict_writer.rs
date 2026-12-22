@@ -31,8 +31,8 @@
 use crate::units::LengthUnit;
 use crate::wizard_state::{
     flow_direction, BoundaryField, ErrorLocation, FieldCondition, FieldError, ForceReferences,
-    PatchAssignment, PatchRole, PhysicalInputs, SolverSettings, TurbulenceModel, WallTreatment,
-    WizardState,
+    PatchAssignment, PatchRole, PhysicalInputs, SolverSettings, TimeScheme, TurbulenceModel,
+    WallTreatment, WizardState,
 };
 use std::path::Path;
 
@@ -186,7 +186,11 @@ pub fn write_case(
                 &if state.family().is_density_based() {
                     crate::compressible::written_max_courant(t.max_courant)
                 } else {
-                    crate::compressible::written_pimple_max_courant(t.max_courant)
+                    crate::compressible::written_pimple_max_courant(
+                        t.max_courant,
+                        family.is_compressible(),
+                        state.controls.time_scheme != TimeScheme::Euler,
+                    )
                 }
                 .to_string(),
             );
@@ -922,7 +926,7 @@ fn fv_schemes_text(state: &WizardState) -> String {
         bounded(&state.schemes.div_scheme)
     };
     let ddt = if family.is_transient() {
-        "Euler"
+        state.controls.time_scheme.foam()
     } else {
         "steadyState"
     };
@@ -980,7 +984,7 @@ fn fv_schemes_text(state: &WizardState) -> String {
 fn density_based_fv_schemes_text(state: &WizardState) -> String {
     format!(
         "{header}fluxScheme Kurganov;\n\n\
-         ddtSchemes\n{{\n    default Euler;\n}}\n\n\
+         ddtSchemes\n{{\n    default {ddt};\n}}\n\n\
          gradSchemes\n{{\n    default {grad};\n}}\n\n\
          divSchemes\n{{\n    default none;\n    div(tauMC) Gauss linear;\n}}\n\n\
          laplacianSchemes\n{{\n    default {laplacian};\n}}\n\n\
@@ -988,6 +992,7 @@ fn density_based_fv_schemes_text(state: &WizardState) -> String {
          reconstruct(U) vanLeerV;\n    reconstruct(T) vanLeer;\n}}\n\n\
          snGradSchemes\n{{\n    default {sn_grad};\n}}\n",
         header = foam_file_header("dictionary", "fvSchemes"),
+        ddt = state.controls.time_scheme.foam(),
         grad = state.schemes.grad_scheme.trim(),
         laplacian = state.schemes.laplacian_scheme.trim(),
         sn_grad = sn_grad_scheme(&state.schemes.laplacian_scheme),
@@ -2119,6 +2124,28 @@ mod tests {
 
     /// PHY-10: a transient compressible case runs rhoPimpleFoam / fluid, with the compressible
     /// files, PIMPLE with pressure limits and a final solver for the energy too.
+    /// PHY-06: the time scheme the user picks is the `ddtSchemes default` of a transient case;
+    /// a steady case ignores it.
+    #[test]
+    fn test_phy_06_time_scheme_is_written() {
+        for (scheme, want) in [
+            (TimeScheme::Euler, "default Euler;"),
+            (TimeScheme::Backward, "default backward;"),
+            (TimeScheme::CrankNicolson, "default CrankNicolson 0.9;"),
+        ] {
+            let dir = meshed_case_dir("phy06-ddt");
+            let mut state = family_state(SolverFamily::TransientIncompressibleRans);
+            state.controls.time_scheme = scheme;
+            write_case(&dir, &state, M).unwrap();
+            assert!(read(&dir, "system/fvSchemes").contains(want), "{scheme:?}");
+        }
+        let dir = meshed_case_dir("phy06-ddt-steady");
+        let mut state = family_state(SolverFamily::SteadyIncompressibleRans);
+        state.controls.time_scheme = TimeScheme::Backward;
+        write_case(&dir, &state, M).unwrap();
+        assert!(read(&dir, "system/fvSchemes").contains("default steadyState;"));
+    }
+
     #[test]
     fn test_phy_10_transient_compressible_case() {
         let dir = meshed_case_dir("phy10-rhopimple");

@@ -1,4 +1,5 @@
 pub mod adaptive_fields;
+pub mod advanced_templates;
 pub mod all_settings;
 pub mod ami_fields;
 pub mod case_setup_wizard;

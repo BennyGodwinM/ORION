@@ -80,6 +80,11 @@
     "FollowSystem",
     "Light"
   ],
+  "TimeScheme": [
+    "Backward",
+    "CrankNicolson",
+    "Euler"
+  ],
   "TimeTreatment": [
     "Steady",
     "Transient"

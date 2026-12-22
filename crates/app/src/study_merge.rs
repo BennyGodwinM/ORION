@@ -98,7 +98,14 @@ pub fn parse_records(text: &str) -> Result<Vec<Vec<String>>, String> {
 /// Reads a results table from CSV text. The error names what is wrong (the caller adds which
 /// file and what to do).
 pub fn parse_table(text: &str) -> Result<Table, String> {
-    let records = parse_records(text)?;
+    // MIL-03 / MIL-07: an exported table starts with `# ` identity and marking lines, and a CUI
+    // banner ends it; they are not rows.
+    let text: String = text
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let records = parse_records(&text)?;
     let Some((header, body)) = records.split_first() else {
         return Err("it is empty".into());
     };
