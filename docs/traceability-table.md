@@ -294,10 +294,10 @@ A row with two codes, for example I+S, needs both tests to pass.
 | ID     | Pri | Ph  | Test | Reference case                         | Status      |
 |--------|-----|-----|------|----------------------------------------|-------------|
 | RUN-01 | P0  | 2   | S    | pitzDaily                              | In progress |
-| RUN-02 | P0  | 2   | S    | pitzDaily, each stage alone            | In progress |
+| RUN-02 | P0  | 2   | S    | pitzDaily, each stage alone            | Passing |
 | RUN-03 | P0  | 0   | I    | OpenFOAM v2406 and OpenFOAM 11         | Passing     |
 | RUN-04 | P1  | 2   | G+S  | pitzDaily on both OpenFOAM lines       | Passing     |
-| RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | In progress |
+| RUN-05 | P0  | 2   | V    | motorBike on 4 cores vs serial         | Passing |
 | RUN-06 | P1  | 8a  | U    | Decomposed mesh imbalance              | Not started |
 | RUN-07 | P0  | 2   | S+F  | pitzDaily graceful and immediate stop  | In progress |
 | RUN-08 | P0  | 2   | S    | End-time change during run             | In progress |
@@ -506,8 +506,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-19 | P0  | 9   | A    | About window licence list             | In progress |
 | INT-20 | P0  | 9   | A    | About window and installer notice     | In progress |
 | INT-21 | P1  | 8a  | I    | Two OpenFOAM installations            | In progress |
-| INT-22 | P0  | 9   | S    | pitzDaily with network off            | In progress |
-| INT-23 | P0  | 9   | A    | Network monitor during full workflow  | In progress |
+| INT-22 | P0  | 9   | S    | pitzDaily with network off            | Passing |
+| INT-23 | P0  | 9   | A    | Network monitor during full workflow  | Passing |
 | INT-24 | P2  | 9   | A    | Locked mode                           | Not started |
 
 ### 6.4 Performance, Verification, and Release (VER)
