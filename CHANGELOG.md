@@ -10,6 +10,20 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- MON-01, MON-02, MON-21 (Passing): a real 10,000-iteration pitzDaily run through ORION's own
+  `RunSession` (OpenFOAM v2406, `writeInterval 1`, `purgeWrite 5`, a field reader running the
+  whole time): 0 of 123,962 panel values differed from the log, 0 of 10,000 points missing, no
+  solver write error, 54,782 whole field reads and 0 wrong; a log line reached the session in a
+  median 48 ms (worst 611 ms). Opt-in test `real_mon_10000_iterations` (`ORION_REAL_MON=1`).
+- MON-20 (Passing, substitute): the low-quality 3D view of a 10-million-cell block draws 57
+  frames per second (limit 30) through ORION's mesh pipeline on a software wgpu device
+  (lavapipe; full quality 15). MON-10.2 (no peak hidden by thinning) has a 5-million-point test;
+  MON-10.1 stays In progress (ORION's share of a frame is about 1 ms, the fill needs a GPU).
+  New `gpu_probe` test helper; opt-in with `ORION_REAL_GPU=1`.
+  `docs/verification/monitoring-measurements-2026-12-22.md`.
+- MON-09: opt-in one-hour test of the monitoring view with 20 variables (CPU time and memory from
+  `/proc/self`), `StubBackend::with_output_generator`. Release builds of the app's tests compile
+  again (the audits that need egui's debug-only `style.debug` are debug-build only).
 - ARC-07 (Passing, OpenFOAM v2406): real test `real_arc07_an_orion_made_case_runs_unedited_from_a_plain_terminal` has Case Setup write the pitzDaily case (steady incompressible RANS) over blockMesh's mesh, exports it with `export_case` (what `orion export-case` does), checks that no exported file is hidden, a lock file or read-only and that the control, scheme, solution and field files are plain OpenFOAM dictionaries, then runs `simpleFoam` unedited from a bare shell that only sources OpenFOAM's bashrc (it ends with `End`, no `FOAM FATAL`) and the exported `Allrun` unedited on a second export. 12.7 s on 4 cores
 - ARC-05 (Passing): `test_arc_05_gui_input_delay_stays_under_100_ms_and_a_stopped_solver_shows_a_failure_state` handles an input event in every frame of a 60-poll run and measures each frame (slowest 6.4 ms against the 100 ms limit), then the solver process ends with code 139: the failure banner and Retry show, and the next input frame takes 2.5 ms. The solver is the stub backend; the same check with a real solver on Windows is not run (flagged for review)
 - VER-02 (In progress): `cargo run -p spec-check -- p0-coverage` (the traceability script) lists the P0 requirements that no test cites by ID in a test name, doc comment or test-file header (29 of 190 now); `spec-check/tests/p0_coverage.rs` fails when a P0 requirement outside its documented waiver list has no citing test. Each waiver names its reason (reference machine, Windows only, or tests that cite only their TOR id). The 60-minute CI run time is not measured yet

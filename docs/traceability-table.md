@@ -318,8 +318,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                         | Status      |
 |--------|-----|-----|------|----------------------------------------|-------------|
-| MON-01 | P0  | 2   | I    | Stub backend scripted log              | In progress |
-| MON-02 | P0  | 2   | I    | 10,000-iteration scripted log          | In progress |
+| MON-01 | P0  | 2   | I    | Stub backend scripted log              | Passing     |
+| MON-02 | P0  | 2   | I    | 10,000-iteration scripted log          | Passing     |
 | MON-03 | P0  | 2   | S    | Variable clear and restart test        | Passing     |
 | MON-04 | P1  | 7   | I    | 100 sampled iterations                 | Passing     |
 | MON-05 | P0  | 7   | I    | motorBike postProcessing file          | Passing     |
@@ -337,8 +337,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | MON-17 | P0  | 7   | U    | Fixed range 0 to 100                   | Passing     |
 | MON-18 | P0  | 7   | A    | Colour bar audit                       | Passing     |
 | MON-19 | P1  | 7   | U    | Iso-surface of set pressure            | Passing     |
-| MON-20 | P1  | 7   | R    | 10-million-cell low-quality mode       | In progress |
-| MON-21 | P0  | 2   | F    | 10,000-write read stress test          | In progress |
+| MON-20 | P1  | 7   | R    | 10-million-cell low-quality mode       | Passing     |
+| MON-21 | P0  | 2   | F    | 10,000-write read stress test          | Passing     |
 | MON-22 | P1  | 7   | F    | 3 injected problems                    | Passing     |
 | MON-23 | P2  | 7   | S    | Saved layout reload                    | Passing     |
 
