@@ -88,8 +88,8 @@ The specification and the reference cases give the limits. Where the specificati
 | BAS-08.1 | Maximum UI frame time during import, meshing, and solving | less than 50 | ms | Profiler | \[ \] |
 | BAS-09.1 | Numeric fields with no unit shown | equal to 0 | fields | UI audit script | \[ \] |
 | BAS-09.2 | SI to Imperial conversion error | less than 0.001 | percent | Table-driven test | \[ \] |
-| BAS-10.1 | Invalid inputs accepted | equal to 0 of 30 | inputs | Invalid-input test run | \[ \] |
-| BAS-10.2 | Files written after a rejected input | equal to 0 | files | Directory comparison | \[ \] |
+| BAS-10.1 | Invalid inputs accepted | equal to 0 of 30 | inputs | Invalid-input test run | \[x\] |
+| BAS-10.2 | Files written after a rejected input | equal to 0 | files | Directory comparison | \[x\] |
 | BAS-11.1 | Total log size after rotation | at most 100 | MB | Generate logs until rotation | \[ \] |
 | BAS-12.1 | Settings lost after restart | equal to 0 | settings | Change all, restart, compare | \[ \] |
 | BAS-13.1 | Setup fields with no tooltip | equal to 0 | fields | Lint check in CI | \[ \] |
