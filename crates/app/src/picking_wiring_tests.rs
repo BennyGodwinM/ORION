@@ -103,7 +103,7 @@ fn uix_36_3_geometry_entity_inputs_each_have_a_pick_button() {
     let texts = render(&mut ws);
     for mode in PickMode::ALL {
         assert!(
-            texts.contains(&mode.label().to_string()),
+            texts.iter().any(|i| i == mode.label()),
             "no {mode:?} mode: {texts:?}"
         );
     }

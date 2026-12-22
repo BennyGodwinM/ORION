@@ -136,7 +136,7 @@ fn speed(samples: &[(f64, f64)]) -> Option<f64> {
     let (t0, w0) = *samples.first()?;
     let (t1, w1) = *samples.last()?;
     let (dt, dw) = (t1 - t0, w1 - w0);
-    (dt > 0.0 && dw > 0.0).then(|| dt / dw)
+    (dt > 0.0 && dw > 0.0).then_some(dt / dw)
 }
 
 #[cfg(test)]

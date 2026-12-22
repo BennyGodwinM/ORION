@@ -503,8 +503,8 @@ mod tests {
             "{}",
             speed.source
         );
-        assert!(applied.shown_only.contains(&"Span: 11 m".to_string()));
-        assert!(applied.shown_only.contains(&"Mach: 0.2".to_string()));
+        assert!(applied.shown_only.iter().any(|i| i == "Span: 11 m"));
+        assert!(applied.shown_only.iter().any(|i| i == "Mach: 0.2"));
     }
 
     #[test]

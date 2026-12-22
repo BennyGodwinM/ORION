@@ -235,7 +235,7 @@ pub fn interpolate(points: &[[f64; 2]], x: f64) -> Option<f64> {
     }
     points.windows(2).find_map(|w| {
         let ([x0, y0], [x1, y1]) = (w[0], w[1]);
-        (x0 < x && x < x1).then(|| y0 + (y1 - y0) * (x - x0) / (x1 - x0))
+        (x0 < x && x < x1).then_some(y0 + (y1 - y0) * (x - x0) / (x1 - x0))
     })
 }
 

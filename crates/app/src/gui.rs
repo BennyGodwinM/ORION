@@ -1762,6 +1762,10 @@ impl OrionApp {
                 crate::window_min_size::grow_to_min_client(hwnd, MIN_WINDOW_SIZE);
                 // Issue #66: taskbar Close / Alt+F4 / any WM_CLOSE works while minimized.
                 crate::window_close::restore_minimized_on_close(hwnd);
+                // REL-06: Windows ending the session writes a recovery copy first.
+                let session_ctx = ctx.clone();
+                crate::session_end::set_wake(Box::new(move || session_ctx.request_repaint()));
+                crate::session_end::watch(hwnd);
                 let router = self.menu_router(ctx, Box::new(move || post_close_message(hwnd)));
                 muda::MenuEvent::set_event_handler(Some(move |event| router.route(event)));
                 self.wake_on_write_failure(ctx);
@@ -3529,6 +3533,37 @@ impl OrionApp {
         self.recovery_generation = self.recovery_generation.next();
     }
 
+    /// REL-06: Windows is ending the session (shutdown, restart, sign-out). Writes a recovery
+    /// copy of the open project's unsaved changes at once — ignoring the autosave interval —
+    /// finishes every pending write, and lets Windows go on. Nothing is asked and the project
+    /// file is not written: the lock file stays, so the next launch finds the unclean end and
+    /// offers the recovery copy, exactly as after a forced stop.
+    fn save_for_session_end(&mut self) {
+        tracing::info!("Windows is ending the session: writing a recovery copy first");
+        self.flush_state_history();
+        if self.autosave_active() {
+            if let (Some(dir), Some(name)) = (
+                self.open_project_dir.clone(),
+                self.open_project_name.clone(),
+            ) {
+                let state = self.current_project_state();
+                self.writer
+                    .write_recovery_segment(&dir, &name, state, self.recovery_generation);
+                self.recovery_generation = self.recovery_generation.next();
+                self.autosaved_fingerprint = Some(self.last_fingerprint);
+                self.last_autosave = Instant::now();
+            }
+        }
+        self.writer.flush();
+        self.save_state_if_changed();
+        if let Some(saver) = &mut self.state_saver {
+            saver.flush();
+        }
+        if let Some(hwnd) = self.hwnd {
+            crate::session_end::finished(hwnd);
+        }
+    }
+
     /// The one condition both autosaving and scheduling the next autosave use: a project is open
     /// and no Recover Project? decision is pending. Were the two to differ, a frame could be
     /// scheduled for an autosave that never runs — and, overdue forever, repaint nonstop.
@@ -3677,6 +3712,9 @@ impl OrionApp {
         ctx: &egui::Context,
         wgpu_render_state: Option<&egui_wgpu::RenderState>,
     ) {
+        if crate::session_end::take() {
+            self.save_for_session_end();
+        }
         // TOR-01-vMMxqON: restore the saved window placement, then track the live one.
         self.sync_window_placement();
         // UIX-36: the Geometry screen's 3D view draws with the same GPU state.
