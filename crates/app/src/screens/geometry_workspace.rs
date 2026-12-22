@@ -2448,7 +2448,7 @@ impl GeometryWorkspace {
             if crate::widgets::skippable::add_enabled_skippable(
                 ui,
                 !self.selected_faces.is_empty(),
-                egui::Button::new("Name selection as patch…"),
+                egui::Button::new("Name as patch…"),
             )
             .clicked()
             {

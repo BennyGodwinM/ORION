@@ -1023,6 +1023,8 @@ struct OrionApp {
     export_note: Option<String>,
     /// MIL-07: the open project's handling marking and its editor (History & Trust).
     marking: crate::screens::handling_marking::MarkingEditor,
+    /// PRJ-10 / PRJ-11: notes, tags and search (History & Trust).
+    notes_panel: Box<crate::screens::project_notes::NotesPanel>,
     /// REL-07: the project's kept versions (History & Trust).
     versions: crate::screens::project_versions::VersionsPanel,
     /// RUN-10: the user's run queue (Run & Monitoring).
@@ -1668,6 +1670,7 @@ impl OrionApp {
                     .pick_file()
             }),
             marking: Default::default(),
+            notes_panel: Default::default(),
             versions: Default::default(),
             case_export_dialog: Box::new(export_case_dialog),
             export_note: None,
@@ -4907,7 +4910,7 @@ impl OrionApp {
 
         if cfg!(debug_assertions)
             && ui
-                .button("Simulate WSL2 error (debug)")
+                .button("Simulate WSL2 error")
                 .on_hover_text("Debug builds only: shows the error shown when WSL2 is not found")
                 .clicked()
         {
@@ -5377,7 +5380,7 @@ impl OrionApp {
                 self.study_results.export_derivatives_to(&path);
             }
         }
-        // NUM-12: Load measured data (CSV)… and Export differences (CSV)….
+        // NUM-12: Load measured data… and Export differences (CSV)….
         if std::mem::take(&mut self.study_results.measured_request) {
             if let Some(path) = (self.study_csv_open_dialog)("Choose measured data (CSV)") {
                 self.study_results.load_measured(&path);
@@ -5389,7 +5392,7 @@ impl OrionApp {
                 self.study_results.export_differences_to(&path);
             }
         }
-        // INT-13: Merge with another study (CSV)… asks for the other table, then where to save.
+        // INT-13: Merge another study… asks for the other table, then where to save.
         if std::mem::take(&mut self.study_results.merge_request) {
             if let Some(other) =
                 (self.study_csv_open_dialog)("Choose another study's results table")
@@ -6453,6 +6456,18 @@ impl OrionApp {
     /// re-read each time the tab is entered, then re-dispatched on its own state. A
     /// suppression/restoration applies its rebuilt values to the live Case Setup (and so to
     /// the project file and the case written next).
+    /// PRJ-10 / PRJ-11: the notes, tags and search section (its own function
+    /// so the History & Trust frame stays small).
+    #[inline(never)]
+    fn render_notes_panel(&mut self, ui: &mut egui::Ui) {
+        if let (Some(dir), Some(name)) = (
+            self.open_project_dir.clone(),
+            self.open_project_name.clone(),
+        ) {
+            self.notes_panel.render(ui, &dir, &name);
+        }
+    }
+
     fn render_history_trust(&mut self, ui: &mut egui::Ui) {
         // Epic czhzI0d (TOR-06-7j3FtMm): the credibility record follows the out-of-date mark.
         self.sync_out_of_date_flags();
@@ -6493,6 +6508,8 @@ impl OrionApp {
             if let Some(marking) = self.marking.render(ui) {
                 self.save_marking(marking);
             }
+            // PRJ-10 / PRJ-11: notes, tags and search.
+            self.render_notes_panel(ui);
             // REL-07: the kept autosaves and saves, each restorable.
             if let (Some(dir), Some(name)) = (
                 self.open_project_dir.clone(),
@@ -6529,7 +6546,7 @@ impl OrionApp {
                 );
             }
         }
-        // FAA-04: "Export validation and analysis report…" asks where to save.
+        // FAA-04: "Export FAA report…" asks where to save.
         if std::mem::take(&mut self.history_trust.credibility.faa_export_request) {
             if let Some(path) = (self.vv_report_dialog)("validation-and-analysis-report.md") {
                 let base = self.mesh.case_dir.clone();
@@ -6765,7 +6782,7 @@ impl OrionApp {
                         self.post_processing.export_line_to(&path);
                     }
                 }
-                // PST-13: Export VTK… / Export cell values (CSV)… ask where to save.
+                // PST-13: Export VTK… / Export cell values… ask where to save.
                 if std::mem::take(&mut self.post_processing.vtk_export_request) {
                     let name = format!("{}.vtu", self.post_processing.case_name);
                     if let Some(path) = (self.vtk_save_dialog)(&name) {

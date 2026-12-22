@@ -7,6 +7,7 @@
 //! problem and the fix show next to that field and focus moves to the first of them.
 
 use crate::keymap::{entries, Keymap, LineProblem, Shortcut};
+use crate::widgets::group::GroupExt;
 use crate::widgets::modal::{self, ModalFocus};
 use std::collections::BTreeMap;
 
@@ -221,60 +222,73 @@ impl ShortcutsScreen {
                 .max_height(300.0)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
+                    // UIX-37: more than 12 commands are grouped by menu, each group collapsible.
+                    let mut groups: Vec<&str> = Vec::new();
                     for e in &visible {
-                        ui.horizontal(|ui| {
-                            let label = ui.label(format!("{}  ·  {}", e.name, e.group));
-                            let text = self.fields.entry(e.name).or_default();
-                            let field = ui
-                                .add(
-                                    egui::TextEdit::singleline(text)
-                                        .id(Self::field_id(e.name))
-                                        .desired_width(150.0),
-                                )
-                                .labelled_by(label.id);
-                            order.push(field.id);
-                            if self.focus_first_refused
-                                && self.refused.first().copied() == Some(e.name)
-                            {
-                                field.request_focus();
-                                self.focus_first_refused = false;
-                                self.needs_initial_focus = false;
-                            }
-                            let reset = ui.button(RESET_LABEL);
-                            order.push(reset.id);
-                            if reset.clicked() {
-                                reset_one = Some(e.name);
-                            }
-                        });
-                        let text = self.fields.get(e.name).cloned().unwrap_or_default();
-                        match read_field(&text) {
-                            Err(problem) => {
-                                ui.add(
-                                    egui::Label::new(
-                                        egui::RichText::new(problem)
-                                            .color(ui.visuals().error_fg_color),
-                                    )
-                                    .wrap(),
-                                );
-                            }
-                            Ok(Some(s)) => {
-                                let others = pending_map.others_using(e.name, s);
-                                if !others.is_empty() {
-                                    ui.add(
-                                        egui::Label::new(
-                                            egui::RichText::new(format!(
+                        if !groups.contains(&e.group) {
+                            groups.push(e.group);
+                        }
+                    }
+                    for group in groups {
+                        egui::CollapsingHeader::new(group)
+                            .default_open(true)
+                            .show_remembered(ui, &format!("shortcuts/{group}"), |ui| {
+                                for e in visible.iter().filter(|e| e.group == group) {
+                                    ui.horizontal(|ui| {
+                                        let label = ui.label(format!("{}  ·  {}", e.name, e.group));
+                                        let text = self.fields.entry(e.name).or_default();
+                                        let field = ui
+                                            .add(
+                                                egui::TextEdit::singleline(text)
+                                                    .id(Self::field_id(e.name))
+                                                    .desired_width(150.0),
+                                            )
+                                            .labelled_by(label.id);
+                                        order.push(field.id);
+                                        if self.focus_first_refused
+                                            && self.refused.first().copied() == Some(e.name)
+                                        {
+                                            field.request_focus();
+                                            self.focus_first_refused = false;
+                                            self.needs_initial_focus = false;
+                                        }
+                                        let reset = ui.button(RESET_LABEL);
+                                        order.push(reset.id);
+                                        if reset.clicked() {
+                                            reset_one = Some(e.name);
+                                        }
+                                    });
+                                    let text = self.fields.get(e.name).cloned().unwrap_or_default();
+                                    match read_field(&text) {
+                                        Err(problem) => {
+                                            ui.add(
+                                                egui::Label::new(
+                                                    egui::RichText::new(problem)
+                                                        .color(ui.visuals().error_fg_color),
+                                                )
+                                                .wrap(),
+                                            );
+                                        }
+                                        Ok(Some(s)) => {
+                                            let others = pending_map.others_using(e.name, s);
+                                            if !others.is_empty() {
+                                                ui.add(
+                                                    egui::Label::new(
+                                                        egui::RichText::new(format!(
                                                 "{s} is also used by {}. Change one of them; \
                                                  only the first one in the list will run.",
                                                 others.join(", ")
                                             ))
-                                            .color(ui.visuals().warn_fg_color),
-                                        )
-                                        .wrap(),
-                                    );
+                                                        .color(ui.visuals().warn_fg_color),
+                                                    )
+                                                    .wrap(),
+                                                );
+                                            }
+                                        }
+                                        Ok(None) => {}
+                                    }
                                 }
-                            }
-                            Ok(None) => {}
-                        }
+                            });
                     }
                 });
             ui.add_space(8.0);

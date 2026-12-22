@@ -81,7 +81,7 @@ From top to bottom:
 
 1. When the mesh is out of date, the notice `Mesh out of date` (Chapter 25).
 2. The time controls: **Step back**, **Play** / **Pause**, **Step forward** and the **Time** slider over the stored times, with `Time <t> (<n> of <N>)`.
-3. Buttons **Add Cut Plane**, **Export Report…** (hover text `Ctrl+E`), **Pick at Plane Centre**, **Export VTK…**, **Export cell values (CSV)…**, **Export image (PNG)…**, **Export animation (PNG sequence)…**, **Export study animation (PNG sequence)…**, **Reload Results**.
+3. Buttons **Add Cut Plane**, **Export Report…** (hover text `Ctrl+E`), **Pick plane centre**, **Export VTK…**, **Export cell values…**, **Export image (PNG)…**, **Export animation…**, **Export study animation…**, **Reload Results**.
 4. The fold **Compare with another run**.
 5. The run line, for example `Run 1 · Converged at iteration 312`, then any warning or report status.
 6. The view options, under a search box (**Show advanced options** reveals more): **Colour** (**Colour by**, **Colour range**, **Colour map**), **Cut plane**, **Iso-surface**, **Volume rendering** and **Streamlines**.
@@ -99,11 +99,11 @@ From top to bottom:
 2. Choose a field in **Colour by**. The mesh recolours and the legend shows the range.
 3. Click **Add Cut Plane**. A plane normal to Z is placed at the middle of the mesh bounds. The line `Cut plane: z = <value> m` gives its position in metres (1 m = 3.28 ft). There is one plane. To move it, open the **Cut plane** section: choose **Normal** X, Y or Z and type the **Position (m)**, or choose **Custom** and type the **Origin (x, y, z) m** and **Normal vector (nx, ny, nz)**. A wrong entry shows its error in text next to the field.
 4. Click a point in the viewport. The ray from your click is intersected with the plane, and the field value at that point is shown. If the ray misses the plane or leaves the mesh bounds, a message in the error colour says so.
-5. For keyboard use, click **Pick at Plane Centre**. It picks the centre point of the plane.
+5. For keyboard use, click **Pick plane centre**. It picks the centre point of the plane.
 
 **Expected result.** A readout line with the picked point and the value, followed by `Point values are reconstructed linearly at the point from the cell whose centre is nearest it: the cell value plus its gradient times the offset.`
 
-Without a cut plane, **Pick at Plane Centre** says to add one first.
+Without a cut plane, **Pick plane centre** says to add one first.
 
 ### Vectors, contours, iso-surface, streamlines and volume rendering
 
@@ -133,7 +133,7 @@ The view is the 3D viewer of Chapter 4, with its toolbar and menus. The fields l
 
 The viewer's **Slice** cuts through the mesh's cells, coloured by the chosen field, once the volume mesh has loaded (a moment after the fields). **Slice** and **Tools > CLIP** change the drawing only. They do not move the cut plane of **Add Cut Plane**, and a click reads values on the cut plane, not on the viewer's slice.
 
-Enter or Space on the focused viewer picks at the centre of the view; on this screen that reads the value at the centre of the cut plane, as **Pick at Plane Centre** does.
+Enter or Space on the focused viewer picks at the centre of the view; on this screen that reads the value at the centre of the cut plane, as **Pick plane centre** does.
 
 ### Procedure: save a picture of the view
 
@@ -182,7 +182,7 @@ Below it, **Along the case axes** shows, for each patch and the total, the drag 
 
 : Force Breakdown messages. {#tbl:24-4-force-breakdown}
 
-The wall-axis system of the table can be changed. Under the table, **Axis system** chooses body axes (the case's own x, y, z), stability axes or wind axes; for the last two type **Angle of attack alpha (deg)** and **Sideslip beta (deg)** (each between -180 and 180). **Moment centre (x, y, z) m**, **Drag direction (x, y, z)** and **Lift direction (x, y, z)** can be edited; **Apply centre and axes** recomputes the table and **Use Case Setup values** returns to the values of Case Setup. A line names the axes in use.
+The wall-axis system of the table can be changed. Under the table, **Axis system** chooses body axes (the case's own x, y, z), stability axes or wind axes; for the last two type **Angle of attack alpha (deg)** and **Sideslip beta (deg)** (each between -180 and 180). **Moment centre (x, y, z) m**, **Drag direction (x, y, z)** and **Lift direction (x, y, z)** can be edited; **Apply axes** recomputes the table and **Use setup values** returns to the values of Case Setup. A line names the axes in use.
 
 ## Wall treatment check
 
@@ -209,10 +209,10 @@ Open **Compare with another run**, choose the **Other run (case folder)** with *
 | Button | Writes |
 |---|---|
 | **Export VTK…** | The mesh and the shown time's cell fields as `<case>.vtu`, for ParaView. |
-| **Export cell values (CSV)…** | One row per cell: centre and every field. |
+| **Export cell values…** | One row per cell: centre and every field. |
 | **Export image (PNG)…** | The 3D view as a picture; if the capture fails, use the Windows Snipping Tool (Win+Shift+S). |
-| **Export animation (PNG sequence)…** | One PNG per stored time, to a folder you choose. Needs at least two stored times. |
-| **Export study animation (PNG sequence)…** | One PNG per study case with results (Chapter 22). Needs at least two. |
+| **Export animation…** | One PNG per stored time, to a folder you choose. Needs at least two stored times. |
+| **Export study animation…** | One PNG per study case with results (Chapter 22). Needs at least two. |
 | **Export line (CSV)…** | The Plot Over Line samples. |
 
 : Exports. {#tbl:24-exports}
@@ -269,7 +269,7 @@ Entering the tab starts a load on a background thread, so the window stays respo
 
 ## Keyboard operation
 
-All controls are reachable with Tab and Shift+Tab, and Space or Enter presses a button. **Pick at Plane Centre**, or Enter on the focused viewer, is the keyboard alternative to clicking a point: it reads the field at the centre of the cut plane. The viewer keys of @tbl:viewer-keys turn and fit the view. Ctrl+E exports the report from any tab (Chapter 28).
+All controls are reachable with Tab and Shift+Tab, and Space or Enter presses a button. **Pick plane centre**, or Enter on the focused viewer, is the keyboard alternative to clicking a point: it reads the field at the centre of the cut plane. The viewer keys of @tbl:viewer-keys turn and fit the view. Ctrl+E exports the report from any tab (Chapter 28).
 
 ## Worked example: checking a drag value
 

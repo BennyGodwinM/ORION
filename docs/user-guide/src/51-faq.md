@@ -102,7 +102,7 @@ The tab opens for a `Converged` run, or for results on disk with no run record (
 
 **Can I move the cut plane?**
 
-Yes. **Add Cut Plane** takes a normal and a position, and **Pick at Plane Centre** reads the values there. For other slices, export the result to VTK and open it in ParaView ([ParaView and VTK export](29-paraview.md)).
+Yes. **Add Cut Plane** takes a normal and a position, and **Pick plane centre** reads the values there. For other slices, export the result to VTK and open it in ParaView ([ParaView and VTK export](29-paraview.md)).
 
 ## History, undo and trust
 
@@ -116,7 +116,7 @@ Case Setup field edits and project edits (geometry, patches, domain, refinement 
 
 **Can I roll the whole project back to an earlier change?**
 
-Yes. Click **Roll back to here** on the row of the change. Later changes stay listed, marked `Rolled back`. **Undo rollback** reverses it until you make the next edit ([History & Trust](25-s06-history-trust.md)).
+Yes. Click **Roll back here** on the row of the change. Later changes stay listed, marked `Rolled back`. **Undo rollback** reverses it until you make the next edit ([History & Trust](25-s06-history-trust.md)).
 
 **What is the GCI study?**
 
