@@ -42,6 +42,8 @@ pub struct Su2Setup {
     pub monitoring: Vec<String>,
     pub ref_length_m: f64,
     pub iterations: u32,
+    /// First-order Roe (no reconstruction): the form that converges to residual 1e-11 here.
+    pub first_order: bool,
 }
 
 fn read(case: &Path, rel: &str) -> Result<String, String> {
@@ -139,6 +141,7 @@ pub fn read_setup(case: &Path) -> Result<Su2Setup, String> {
         monitoring: Vec::new(),
         ref_length_m: 1.0,
         iterations: 3000,
+        first_order: false,
     };
     let boundary = read(case, "constant/polyMesh/boundary")?;
     let patches = meshing::patch_faces::parse_boundary(&boundary)?;
@@ -238,7 +241,7 @@ pub fn config_text(setup: &Su2Setup) -> String {
         "MARKER_MONITORING= ( {} )\nMARKER_PLOTTING= ( {} )\n\
          NUM_METHOD_GRAD= WEIGHTED_LEAST_SQUARES\nCFL_NUMBER= 5.0\nCFL_ADAPT= YES\n\
          CFL_ADAPT_PARAM= ( 0.5, 1.2, 1.0, 100.0 )\n\
-         CONV_NUM_METHOD_FLOW= ROE\nMUSCL_FLOW= YES\nSLOPE_LIMITER_FLOW= VAN_ALBADA_EDGE\n\
+         CONV_NUM_METHOD_FLOW= ROE\nMUSCL_FLOW= {}\nSLOPE_LIMITER_FLOW= VAN_ALBADA_EDGE\n\
          TIME_DISCRE_FLOW= EULER_IMPLICIT\n\
          LINEAR_SOLVER= FGMRES\nLINEAR_SOLVER_PREC= ILU\nLINEAR_SOLVER_ERROR= 1e-6\n\
          LINEAR_SOLVER_ITER= 10\nITER= {}\nCONV_FIELD= RMS_DENSITY\nCONV_RESIDUAL_MINVAL= -11\n\
@@ -249,6 +252,7 @@ pub fn config_text(setup: &Su2Setup) -> String {
          HISTORY_OUTPUT= ( ITER, RMS_RES, AERO_COEFF )\n",
         list(&setup.monitoring),
         list(&setup.monitoring),
+        if setup.first_order { "NO" } else { "YES" },
         setup.iterations
     ));
     out
@@ -256,8 +260,15 @@ pub fn config_text(setup: &Su2Setup) -> String {
 
 /// Writes `<case>/su2/mesh.su2` and `<case>/su2/su2.cfg` from the meshed case, and returns the
 /// setup. The mesh summary line says how many cells and markers went in.
-pub fn write_case(case: &Path) -> Result<(Su2Setup, meshing::su2_mesh::Su2Summary), String> {
-    let setup = read_setup(case)?;
+pub fn write_case(
+    case: &Path,
+    first_order: bool,
+) -> Result<(Su2Setup, meshing::su2_mesh::Su2Summary), String> {
+    let mut setup = read_setup(case)?;
+    setup.first_order = first_order;
+    if first_order {
+        setup.iterations = 20000;
+    }
     let (mesh, summary) = meshing::su2_mesh::su2_text(case)?;
     let dir = case.join(SU2_DIR);
     std::fs::create_dir_all(&dir).map_err(|e| {
@@ -414,8 +425,8 @@ fn fail(message: &str) -> i32 {
 }
 
 /// `orion su2-case`: see `Command::Su2Case`.
-pub fn cli_case(case: &Path) -> i32 {
-    match write_case(case) {
+pub fn cli_case(case: &Path, first_order: bool) -> i32 {
+    match write_case(case, first_order) {
         Ok((setup, summary)) => {
             println!(
                 "su2-case: solver SU2, {} cells, markers {}, Mach {:.3}, Re/m {:.3e}; written to {}/{}",
@@ -529,7 +540,19 @@ mod tests {
             monitoring: vec!["plate".into()],
             ref_length_m: 0.1,
             iterations: 100,
+            first_order: false,
         }
+    }
+
+    /// INT-11: `--first-order` turns the reconstruction off.
+    #[test]
+    fn test_int_11_first_order_switches_the_reconstruction_off() {
+        let mut s = setup();
+        assert!(config_text(&s).contains("MUSCL_FLOW= YES"));
+        s.first_order = true;
+        let text = config_text(&s);
+        assert!(text.contains("MUSCL_FLOW= NO"));
+        assert!(text.contains("CONV_NUM_METHOD_FLOW= ROE"));
     }
 
     /// INT-11: the configuration names the freestream, the constant-viscosity gas and one marker

@@ -3,8 +3,9 @@
 `orion hover-rotor CASE` writes the Caradonna-Tung model rotor in hover into CASE; the same command
 with `--report` prints its thrust, torque, power, coefficients and figure of merit (the ADV-18.3
 outputs of `orion rotor-performance`) and the thrust coefficient against the published value.
-Options `--collective`, `--rpm`, `--level` (blade surface refinement, default 5), `--iterations`,
-`--first-order`. Code: `meshing::hover_rotor`; real test (opt-in, about 40 minutes on four
+Options `--collective`, `--rpm`, `--level` (blade surface refinement, default 5), `--layers` (prism
+layers on the blades, default 0), `--edge-levels` (extra refinement of the trailing edge, default 0),
+`--iterations`, `--first-order`. Code: `meshing::hover_rotor`; real test (opt-in, about 40 minutes on four
 cores): `crates/meshing/tests/real_adv_18_hover_rotor.rs`.
 
 ## The reference
@@ -83,3 +84,28 @@ treatment than the torque.
 ADV-18.2 (torque); a propeller with advance ratio (`rotor-sweep` reuses this case's output); a
 finer mesh and prism layers; the root cut-out of the real rotor; compressible run at higher tip
 Mach numbers (the other three rotor speeds); a GUI.
+
+## Torque: what does not explain it (part 5)
+
+The torque is 2.5 times what a blade-element estimate gives, and the two obvious causes were tested
+on the same rotor (OpenFOAM v2406, 1250 rpm, 8 degrees; thrust N / torque N m / figure of merit):
+
+| Mesh | Cells | CT | Thrust | Torque | FM |
+| --- | --- | --- | --- | --- | --- |
+| Baseline (wall functions on the surface cells, y+ near 1000) | 544 000 | 0.004639 | 511.5 | 75.9 | 0.371 |
+| `--layers 6` (first layer 0.4 mm, y+ near 60, 4.6 layers on average, 89 percent of the surface) | 602 000 | 0.00468 | 515.8 | 76.9 | 0.371 |
+| `--layers 6 --edge-levels 2` (trailing edge cells 1.95 mm instead of 7.8 mm) | 739 000 | 0.00467 | 515.2 | 75.1 | 0.379 |
+
+So **neither the wall treatment nor the trailing-edge bluntness is the cause**; the torque moves by
+1.4 percent and the thrust stays inside the 2.5 percent tolerance (+1.1, +1.9, +1.8 percent).
+
+Where the torque comes from, on the finest mesh: of each blade's 37.5 N m, the pressure part is 31.5 and
+the skin friction about 6. The pressure torque by twelfth of the span, summed from the written blade surface
+(total -31.5 N m against the forces function object's -32.1): the outer quarter (0.75 to 1.0 R)
+carries 73 percent of it and 65 percent of the thrust; the last twelfth alone 9.7 of the 31.5 N m
+and 65 of the 259 N of thrust. There the torque per thrust is 0.149 N m/N, where the mean induced
+inflow gives 0.055: the blade is strongly tip loaded and the local downwash by the tip vortex is
+several times the mean. That is a physical effect in part, and it is the next thing to check: a
+finer tip region, the blade tip's shape (a flat cap here), and whether a steady
+multiple-reference-frame run holds the tip vortex's strength. The question that decides ADV-18.2
+is the reference, not the mesh: the report publishes no torque.

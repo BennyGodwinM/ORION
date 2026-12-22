@@ -35,6 +35,13 @@ pub struct DiskSpec {
     /// Radial cells inside the disk (the outside has twice as many, graded).
     pub radial_cells: u32,
     pub iterations: u32,
+    /// Free-stream turbulence intensity (fraction) for a `kOmegaSST` run; `None` is laminar.
+    pub turbulence_intensity: Option<f64>,
+    /// Cells along the downstream block (graded, 10 times wider at the outlet than at the disk).
+    pub downstream_cells: u32,
+    /// The outer boundary is a real wall (a wind tunnel's), so it may be close: the side clearance
+    /// check is skipped (only the disk must fit inside).
+    pub outer_is_wall: bool,
 }
 
 impl Default for DiskSpec {
@@ -51,6 +58,9 @@ impl Default for DiskSpec {
             thickness_radii: 0.1,
             radial_cells: 20,
             iterations: 2500,
+            turbulence_intensity: None,
+            downstream_cells: DOWNSTREAM_CELLS,
+            outer_is_wall: false,
         }
     }
 }
@@ -123,10 +133,23 @@ impl DiskSpec {
         if !(self.wedge_deg > 0.5 && self.wedge_deg <= 10.0) {
             out.push("The wedge angle must be between 0.5 and 10 degrees. Enter 5.".into());
         }
+        if let Some(ti) = self.turbulence_intensity {
+            if !(ti > 0.0 && ti <= 0.5) {
+                out.push("The turbulence intensity must be above 0 and at most 0.5 (50 percent). Enter 0.0023 for 0.23 percent.".into());
+            }
+        }
+        if self.downstream_cells < 20 {
+            out.push("Use at least 20 cells along the downstream block.".into());
+        }
         if self.radial_cells < 8 || self.iterations < 100 {
             out.push("Use at least 8 radial cells in the disk and 100 iterations.".into());
         }
-        if self.upstream_radii < 4.0 || self.outer_radii < 4.0 || self.downstream_radii < 6.0 {
+        let side_ok = if self.outer_is_wall {
+            self.outer_radii > 1.2
+        } else {
+            self.outer_radii >= 4.0
+        };
+        if self.upstream_radii < 4.0 || !side_ok || self.downstream_radii < 6.0 {
             out.push("Make the domain at least 4 radii upstream and to the side and 6 radii downstream, so the boundaries stay out of the disk's flow.".into());
         }
         out
@@ -145,7 +168,7 @@ impl DiskSpec {
         let blocks = [
             (e[1] - e[0], UPSTREAM_CELLS, UPSTREAM_EXPANSION),
             (e[2] - e[1], 2, 1.0),
-            (e[3] - e[2], DOWNSTREAM_CELLS, DOWNSTREAM_EXPANSION),
+            (e[3] - e[2], self.downstream_cells, DOWNSTREAM_EXPANSION),
         ];
         for (len, n, g) in blocks {
             for w in graded_widths(len, n, g) {
@@ -211,7 +234,7 @@ pub fn write_disk(dir: &Path, spec: &DiskSpec) -> Result<(), Vec<String>> {
     }
     let nr_in = spec.radial_cells;
     let nr_out = 2 * spec.radial_cells;
-    let nx = [UPSTREAM_CELLS, 2, DOWNSTREAM_CELLS];
+    let nx = [UPSTREAM_CELLS, 2, spec.downstream_cells];
     let gx = [UPSTREAM_EXPANSION, 1.0, DOWNSTREAM_EXPANSION];
     let mut blocks = String::new();
     for bx in 0..3 {
@@ -303,17 +326,27 @@ pub fn write_disk(dir: &Path, spec: &DiskSpec) -> Result<(), Vec<String>> {
             n = spec.iterations
         ),
     ))?;
+    let turbulent = spec.turbulence_intensity.is_some();
+    let turb_div = if turbulent {
+        "    div(phi,k) bounded Gauss upwind;\n    div(phi,omega) bounded Gauss upwind;\n"
+    } else {
+        ""
+    };
     one(write(
         dir,
         "system/fvSchemes",
         "dictionary",
-        "ddtSchemes { default steadyState; }\ngradSchemes { default Gauss linear; }\ndivSchemes\n{\n    default none;\n    div(phi,U) bounded Gauss linearUpwind grad(U);\n    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n}\nlaplacianSchemes { default Gauss linear corrected; }\ninterpolationSchemes { default linear; }\nsnGradSchemes { default corrected; }\n",
+        &format!("ddtSchemes {{ default steadyState; }}\ngradSchemes {{ default Gauss linear; }}\ndivSchemes\n{{\n    default none;\n    div(phi,U) bounded Gauss linearUpwind grad(U);\n{turb_div}    div((nuEff*dev2(T(grad(U))))) Gauss linear;\n}}\nlaplacianSchemes {{ default Gauss linear corrected; }}\ninterpolationSchemes {{ default linear; }}\nsnGradSchemes {{ default corrected; }}\nwallDist {{ method meshWave; }}\n"),
     ))?;
     one(write(
         dir,
         "system/fvSolution",
         "dictionary",
-        "solvers\n{\n    p { solver GAMG; tolerance 1e-8; relTol 0.01; smoother GaussSeidel; }\n    U { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-9; relTol 0.01; }\n}\nSIMPLE\n{\n    consistent yes;\n    residualControl { p 1e-6; U 1e-7; }\n}\nrelaxationFactors { equations { U 0.9; } }\n",
+        if turbulent {
+            "solvers\n{\n    p { solver GAMG; tolerance 1e-8; relTol 0.01; smoother GaussSeidel; }\n    \"(U|k|omega)\" { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-9; relTol 0.01; }\n}\nSIMPLE\n{\n    consistent yes;\n    residualControl { p 1e-6; U 1e-7; \"(k|omega)\" 1e-7; }\n}\nrelaxationFactors { equations { U 0.9; \".*\" 0.9; } }\n"
+        } else {
+            "solvers\n{\n    p { solver GAMG; tolerance 1e-8; relTol 0.01; smoother GaussSeidel; }\n    U { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-9; relTol 0.01; }\n}\nSIMPLE\n{\n    consistent yes;\n    residualControl { p 1e-6; U 1e-7; }\n}\nrelaxationFactors { equations { U 0.9; } }\n"
+        },
     ))?;
     one(write(
         dir,
@@ -321,12 +354,18 @@ pub fn write_disk(dir: &Path, spec: &DiskSpec) -> Result<(), Vec<String>> {
         "dictionary",
         &format!("transportModel Newtonian;\nnu {:e};\n", spec.nu_m2_s),
     ))?;
+    let turb = if turbulent {
+        "simulationType RAS;\nRAS\n{\n    model kOmegaSST;\n    turbulence on;\n    printCoeffs off;\n}\n"
+    } else {
+        "simulationType laminar;\n"
+    };
     one(write(
         dir,
         "constant/turbulenceProperties",
         "dictionary",
-        "simulationType laminar;\n",
+        turb,
     ))?;
+    one(write(dir, "constant/momentumTransport", "dictionary", turb))?;
     let monitor = [[-0.6 * spec.upstream_radii * r, 0.5 * r, 0.0]];
     one(write(
         dir,
@@ -376,6 +415,38 @@ pub fn write_disk(dir: &Path, spec: &DiskSpec) -> Result<(), Vec<String>> {
         "{ type fixedValue; value uniform 0; }",
         "{ type zeroGradient; }",
     )?;
+    if let Some(ti) = spec.turbulence_intensity {
+        // Intensity `ti` of the free stream and a viscosity ratio of 10.
+        let k0 = 1.5 * (ti * spec.u_inf_m_s).powi(2);
+        let omega0 = k0 / (10.0 * spec.nu_m2_s);
+        field(
+            "k",
+            "volScalarField",
+            "[0 2 -2 0 0 0 0]",
+            &format!("{k0:e}"),
+            &format!("{{ type fixedValue; value uniform {k0:e}; }}"),
+            "{ type zeroGradient; }",
+            "{ type zeroGradient; }",
+        )?;
+        field(
+            "omega",
+            "volScalarField",
+            "[0 0 -1 0 0 0 0]",
+            &format!("{omega0:e}"),
+            &format!("{{ type fixedValue; value uniform {omega0:e}; }}"),
+            "{ type zeroGradient; }",
+            "{ type zeroGradient; }",
+        )?;
+        field(
+            "nut",
+            "volScalarField",
+            "[0 2 -1 0 0 0 0]",
+            "0",
+            "{ type calculated; value uniform 0; }",
+            "{ type calculated; value uniform 0; }",
+            "{ type calculated; value uniform 0; }",
+        )?;
+    }
     Ok(())
 }
 

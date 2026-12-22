@@ -33,6 +33,7 @@ pub mod resolution_defaults;
 pub mod rotor_zone;
 pub mod runner;
 pub mod shock_zone;
+pub mod spinning_sphere;
 pub mod su2_mesh;
 pub mod suggested_fix;
 #[cfg(test)]
@@ -41,5 +42,6 @@ pub mod transonic_airfoil;
 pub mod vtk_exchange;
 pub mod vtk_mesh;
 pub mod wedge_shock;
+pub mod wind_tunnel_wake;
 pub mod yplus;
 pub mod zone_outline;

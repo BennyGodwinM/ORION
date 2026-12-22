@@ -52,11 +52,39 @@ drag change over the last tenth of the run 0.20 percent; the mesh was 1.2e-11 m 
 from the prescribed path. This makes the free-motion terminal speed (+0.41 percent) and the
 prescribed-motion drag agree with the same law.
 
-The prescribed motion here is a translation. A rotation is not tested: in the axisymmetric wedge a
-spin of the sphere about the axis would turn the wedge mesh with it; a prescribed rotation needs
-a 3D case (`tabulated6DoFMotion` takes a table of translation and rotation against time).
+## Spin-down in 3D (rotation)
+
+`orion falling-sphere CASE --spin` writes a 3D sphere (0.1 mm, 2500 kg/m3) spinning in still air:
+nothing drives it, the viscous torque slows it, and `sixDoFRigidBodyMotion` integrates the rotation
+of the rigid body and turns the mesh with it (a `point` constraint holds the centre, the rotation is
+free). The wedge cannot do this, since a spin about its axis would turn the wedge. The mesh is an
+O-grid of six blocks (a cubed sphere, 96 000 cells) between the sphere and a spherical outer
+boundary 20 radii away, both projected onto spheres by `blockMesh`, and the mesh near the sphere
+turns with it (rigid inside 3 radii, still beyond 10). Run `blockMesh` and `pimpleFoam` (about 25
+minutes on one core, 375 steps), then `orion falling-sphere CASE --spin --report`. Code:
+`meshing::spinning_sphere`; real test (opt-in): `crates/meshing/tests/real_adv_25_spin.rs`.
+
+At low Reynolds number the torque on a sphere turning at `omega` in fluid at rest is Stokes's
+`8 pi mu a^3 omega`, so with the solid sphere's inertia `2/5 m a^2` the spin decays as
+`omega0 exp(-t / tau)`, `tau = (rho_s / rho) a^2 / (15 nu)`; the outer sphere's wall makes it
+`(1 - (a/b)^3)` of that. Here `tau` is 23.1 ms, 140 times the viscous diffusion time `a^2 / nu`, so the
+torque is quasi-steady. The report fits `ln(omega)` against time over the whole run and compares
+the decay time with Stokes's.
+
+Measured on OpenFOAM v2406 (spin 21.6 rad/s at the start, Reynolds number 0.0036, the sphere turns
+through 0.46 radians in the run): decay time 23.19 ms against 23.145 ms, +0.19 percent (limit 3);
+the spin fell to 0.0829 of its start, Stokes's 0.0826; the centre did not move.
+
+FINDING: the first run started the spin at twice that (one radian turned in the decay time, 0.83
+radians by the time it failed) and was within 1 percent of Stokes's decay until 1.6 decay times,
+then a period-two oscillation grew in the Courant number and the run blew up at 1.8 decay times. The
+run at half the spin, with everything else as it was, ran the full 2.5 decay times without it, so
+it comes from how far the mesh has turned (the shear in the blended ring between 3 and 10 radii),
+not from the time. The case therefore refuses a turn above 0.6 radians. This is a limit of the
+mesh motion for a turning body, not of the torque.
 
 ## Not done
 
-Unconstrained rotation (a sphere's lift in a shear flow), a 3D case, a GUI, a
+A prescribed rotation (a spin held at a set rate: the torque on it would be `8 pi mu a^3 omega`,
+checked through the spin-down's torque instead), the sphere's lift in a shear flow, a GUI, a
 heavier or larger sphere (higher Reynolds numbers are not run), and OpenFOAM 11.
