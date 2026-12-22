@@ -2528,3 +2528,57 @@ fn test_adv_32_droplet_case_writes_the_cloud_files_and_the_condition_record() {
         ));
     assert!(!bad.exists(), "nothing is written for an invalid case");
 }
+
+/// PRJ-02: `new-case` lists the three templates, writes each into a new folder with the steps that
+/// run it, refuses a folder that holds another case without touching it, and an unknown template
+/// is exit 2.
+#[test]
+fn test_prj_02_new_case_writes_each_template() {
+    let listed = Command::cargo_bin("orion")
+        .unwrap()
+        .args(["new-case", "--list"])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let listed = String::from_utf8_lossy(&listed).to_string();
+    for slug in ["external-aero", "internal-flow", "icing-prep"] {
+        assert!(listed.contains(slug), "{listed}");
+        let dir = unique_temp_dir(&format!("prj02-{slug}"));
+        Command::cargo_bin("orion")
+            .unwrap()
+            .arg("new-case")
+            .arg(&dir)
+            .args(["--template", slug])
+            .assert()
+            .code(0)
+            .stdout(predicates::str::contains("step blockMesh"))
+            .stdout(predicates::str::contains("step simpleFoam"));
+        assert!(dir.join("system/blockMeshDict").exists());
+        assert!(dir.join("system/controlDict").exists());
+    }
+    let mine = unique_temp_dir("prj02-mine");
+    std::fs::create_dir_all(mine.join("system")).unwrap();
+    std::fs::write(mine.join("system/controlDict"), "mine").unwrap();
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("new-case")
+        .arg(&mine)
+        .args(["--template", "external-aero"])
+        .assert()
+        .code(1)
+        .stderr(predicates::str::contains("not this template"));
+    assert_eq!(
+        std::fs::read_to_string(mine.join("system/controlDict")).unwrap(),
+        "mine"
+    );
+    Command::cargo_bin("orion")
+        .unwrap()
+        .arg("new-case")
+        .arg(&mine)
+        .args(["--template", "nope"])
+        .assert()
+        .code(2)
+        .stderr(predicates::str::contains("new-case --list"));
+}

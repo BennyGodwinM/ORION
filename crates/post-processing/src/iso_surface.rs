@@ -70,7 +70,7 @@ impl IsoSurface {
             weighted += area * cell_values.get(triangle.cell)?;
             total += area;
         }
-        (total > 0.0).then(|| weighted / total)
+        (total > 0.0).then_some(weighted / total)
     }
 }
 
