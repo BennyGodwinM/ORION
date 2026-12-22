@@ -451,9 +451,8 @@ are in [CLAUDE.md](CLAUDE.md).
 
 ## License and third-party notices
 
-ORION does not have a license file on `develop` yet, so all rights are reserved by the
-author. An MIT license is proposed in
-[PR 198](https://github.com/BennyGodwinM/ORION/pull/198).
+ORION is released under the [MIT License](LICENSE) (copyright 2026 BennyGodwinM). The installer
+installs the licence text as `LICENSE.txt` next to `orion.exe`.
 
 Help > About lists every third-party library ORION ships with and its licence.
 
