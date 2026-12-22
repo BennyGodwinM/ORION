@@ -8,8 +8,13 @@ name: CI
 # - A newer push to the same PR cancels the older run.
 # - The cargo build is cached between runs.
 on:
-  # Run by hand (Actions > CI > Run workflow): also builds the STEP helper (below).
+  # Run by hand (Actions > CI > Run workflow). Tick "step_helper" to also build the STEP helper (below).
   workflow_dispatch:
+    inputs:
+      step_helper:
+        description: "Also build the OpenCASCADE STEP helper (30-120 Windows minutes)"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths-ignore:
@@ -46,7 +51,7 @@ jobs:
   # GEO-02: the orion-step helper compiles OpenCASCADE from source (about 30-60 minutes the
   # first time, cached after), so it runs only when started by hand, not on every PR.
   step-helper:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.step_helper
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
