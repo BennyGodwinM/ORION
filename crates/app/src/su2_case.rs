@@ -325,10 +325,10 @@ pub fn read_result(case: &Path) -> Result<Su2Result, String> {
             .ok_or_else(|| format!("the SU2 history has no {k} column. Run su2-run again"))
     };
     let log = std::fs::read_to_string(case.join(LOG_FILE)).unwrap_or_default();
-    let version = Regex::new(r"SU2 v[0-9.]+")
+    let version = Regex::new(r"Release\s+([0-9][0-9.]*)")
         .unwrap()
-        .find(&log)
-        .map_or_else(|| "SU2".to_string(), |m| m.as_str().to_string());
+        .captures(&log)
+        .map_or_else(|| "SU2".to_string(), |c| format!("SU2 v{}", &c[1]));
     Ok(Su2Result {
         version,
         iterations: get("Inner_Iter")? as u32 + 1,
@@ -478,6 +478,26 @@ pub fn cli_compare(case: &Path, limit: f64) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// INT-11: the solver version is taken from the banner SU2 prints.
+    #[test]
+    fn test_int_11_version_comes_from_the_su2_banner() {
+        let dir = std::env::temp_dir().join(format!("orion-su2-version-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join(SU2_DIR)).unwrap();
+        std::fs::write(
+            dir.join(SU2_DIR).join("history.csv"),
+            "\"Inner_Iter\",\"rms[Rho]\",\"CD\",\"CL\"\n 0, -5.0, 0.002, 0.0\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join(LOG_FILE),
+            "|   / __| | | |_  )   Release 8.1.0 \"Harrier\"   |\n",
+        )
+        .unwrap();
+        let r = read_result(&dir).unwrap();
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(r.version, "SU2 v8.1.0");
+    }
 
     /// INT-11: SU2's history is read by column name from the last row, with quotes around the
     /// names.
