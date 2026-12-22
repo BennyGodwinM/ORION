@@ -42,6 +42,7 @@ fn other_family_terms(family: case_writer::wizard_state::SolverFamily) -> Vec<&'
         .into_iter()
         .filter(|t| !(family.is_transient() && TRANSIENT.contains(t)))
         .filter(|t| !(family.is_compressible() && THERMO.contains(t)))
+        .filter(|t| !(family.is_les() && *t == "LES delta"))
         .collect()
 }
 
@@ -100,9 +101,9 @@ fn test_uix_03_family_selector_offers_only_fitting_families() {
         }
     }
     assert_eq!(
-        offered_any, 9,
+        offered_any, 11,
         "PHY-10: steady or transient, incompressible or compressible RANS, laminar transient \
-         incompressible, and laminar hypersonic (steady or transient), transient buoyant RANS, and laminar transient free-surface flow, each fit one family"
+         incompressible, and laminar hypersonic (steady or transient), transient buoyant RANS, laminar transient free-surface flow, transient incompressible LES, and transient incompressible DES, each fit one family"
     );
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
@@ -167,7 +168,7 @@ struct FamilyControl {
     must: bool,
 }
 
-const FAMILY_CONTROLS: [FamilyControl; 15] = [
+const FAMILY_CONTROLS: [FamilyControl; 20] = [
     // Steady iteration controls belong to the steady families.
     FamilyControl {
         word: "Number of iterations",
@@ -209,17 +210,45 @@ const FAMILY_CONTROLS: [FamilyControl; 15] = [
     // Turbulence inputs belong to the families with a turbulence model.
     FamilyControl {
         word: "Turbulence intensity",
-        shown_by: |f| !f.is_laminar(),
+        // An LES case (default settings) has no inflow fluctuations or k equation to size.
+        shown_by: |f| !f.is_laminar() && !f.is_les(),
         must: true,
     },
     FamilyControl {
         word: "Turbulence length scale",
-        shown_by: |f| !f.is_laminar(),
+        shown_by: |f| !f.is_laminar() && !f.is_les(),
         must: true,
     },
     FamilyControl {
         word: "Wall treatment",
-        shown_by: |f| !f.is_laminar(),
+        shown_by: |f| !f.is_laminar() && !f.is_les(),
+        must: true,
+    },
+    // PHY-03: the large-eddy simulation inputs belong to the LES family alone.
+    FamilyControl {
+        word: "SGS model",
+        shown_by: |f| f.is_les(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Averaging start time",
+        shown_by: |f| f.is_scale_resolving(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Inflow turbulence",
+        shown_by: |f| f.is_scale_resolving(),
+        must: true,
+    },
+    // PHY-04: the detached-eddy simulation inputs belong to the DES family alone.
+    FamilyControl {
+        word: "DES variant",
+        shown_by: |f| f.is_des(),
+        must: true,
+    },
+    FamilyControl {
+        word: "Separated-region cell size",
+        shown_by: |f| f.is_des(),
         must: true,
     },
     // A perfect-gas state belongs to the compressible ones.
@@ -251,7 +280,7 @@ const FAMILY_CONTROLS: [FamilyControl; 15] = [
     },
 ];
 
-/// UIX-03: for each of the 8 solver families, every Case Setup step (advanced options, force
+/// UIX-03: for each of the 10 solver families, every Case Setup step (advanced options, force
 /// monitoring and probes on) shows the controls of that family and none of another: a steady
 /// family has no time stepping, a transient one no iteration targets, a laminar one no
 /// turbulence input, an incompressible one no gas state, and gravity and the wall temperature

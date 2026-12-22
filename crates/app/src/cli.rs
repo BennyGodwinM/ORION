@@ -2759,38 +2759,20 @@ pub fn optimize(
     tool_args: &[String],
     out: Option<&std::path::Path>,
 ) -> i32 {
-    let bounds: Result<Vec<_>, String> = vars
-        .iter()
-        .map(|v| crate::study_design::parse_bound(v))
-        .collect();
-    let bounds = match bounds {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("Error: {e}");
-            return EXIT_OPERATIONAL_FAILURE;
-        }
+    let request = crate::study_design::SearchRequest {
+        vars,
+        evaluator,
+        evaluator_args,
+        evals,
+        tolerance,
+        tool,
+        tool_args,
     };
-    let mut count = 0usize;
-    let mut evaluate = |values: &std::collections::BTreeMap<String, f64>| {
-        count += 1;
-        let result = crate::study_design::run_evaluator(evaluator, evaluator_args, values);
-        match &result {
-            Ok(v) => eprintln!("evaluation {count} of {evals}: objective {v}"),
-            Err(e) => eprintln!("evaluation {count} of {evals} failed: {e}"),
-        }
-        result
-    };
-    let found = match tool {
-        Some(program) => study::optimize::run_external(
-            program,
-            tool_args,
-            &bounds,
-            evals,
-            std::time::Duration::from_secs(3600),
-            &mut evaluate,
-        ),
-        None => study::optimize::nelder_mead(&bounds, None, evals, tolerance, &mut evaluate),
-    };
+    let never = std::sync::atomic::AtomicBool::new(false);
+    let found = crate::study_design::search(&request, &never, &mut |count, result| match result {
+        Ok(v) => eprintln!("evaluation {count} of {evals}: objective {v}"),
+        Err(e) => eprintln!("evaluation {count} of {evals} failed: {e}"),
+    });
     match found {
         Ok(f) => {
             let csv = f.csv();

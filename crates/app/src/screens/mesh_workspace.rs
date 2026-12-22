@@ -224,6 +224,8 @@ pub struct MeshWorkspace {
     pub installation: Option<OpenFoamInstallation>,
 
     pending_mesh: Option<mpsc::Receiver<MeshRunOutcome>>,
+    /// RUN-01: what the Empty state says after the pitzDaily template was copied in.
+    pub template_note: Option<String>,
     /// Checked by the background thread between polls, so Cancel stops the run promptly rather
     /// than just abandoning its channel (TOR-02-eWkXWt8). A fresh flag per run: a quick re-mesh
     /// after Cancel can never un-cancel the previous run's still-stopping thread.
@@ -401,6 +403,7 @@ impl Default for MeshWorkspace {
             mesh_started_at: None,
             installation: None,
             pending_mesh: None,
+            template_note: None,
             mesh_cancelled: Arc::new(AtomicBool::new(false)),
             mesh_kill_now: Arc::new(AtomicBool::new(false)),
             mesh_stopping: false,
@@ -839,7 +842,30 @@ impl MeshWorkspace {
         make_backend: impl FnOnce() -> Box<dyn Backend + Send> + Send + 'static,
     ) -> bool {
         tracing::info!("meshing: checking the existing mesh only");
-        self.begin_existing_case_run(installation, make_backend, None, named_patches)
+        self.begin_existing_case_run(installation, make_backend, None, named_patches, false)
+    }
+
+    /// RUN-01: meshes a blockMesh-only case (a `blockMeshDict` and no `snappyHexMeshDict`, such
+    /// as the pitzDaily template) with `blockMesh` and `checkMesh` on a background thread, with
+    /// the same Loading state, Cancel and Mesh Check table as any mesh run.
+    pub fn begin_block_mesh(
+        &mut self,
+        installation: &OpenFoamInstallation,
+        make_backend: impl FnOnce() -> Box<dyn Backend + Send> + Send + 'static,
+    ) -> bool {
+        tracing::info!("meshing: blockMesh and checkMesh of a blockMesh-only case");
+        self.begin_existing_case_run(installation, make_backend, None, Vec::new(), true)
+    }
+
+    /// RUN-01: the pitzDaily template was copied into the case: the screen says what to do next.
+    pub fn template_loaded(&mut self) {
+        self.error = None;
+        self.state = ScreenState::Empty;
+        self.template_note = Some(
+            "The pitzDaily template is loaded. Open Run & Monitoring and click Run: it meshes the \
+             case first, then solves."
+                .to_string(),
+        );
     }
 
     /// MSH-05: imports a Gmsh or Fluent `.msh` file as the case's mesh (`gmshToFoam` or
@@ -854,7 +880,13 @@ impl MeshWorkspace {
         make_backend: impl FnOnce() -> Box<dyn Backend + Send> + Send + 'static,
     ) -> bool {
         tracing::info!("meshing: importing an external mesh");
-        self.begin_existing_case_run(installation, make_backend, Some(mesh_file), Vec::new())
+        self.begin_existing_case_run(
+            installation,
+            make_backend,
+            Some(mesh_file),
+            Vec::new(),
+            false,
+        )
     }
 
     /// The shared body of `begin_check_only` (`import` is `None`) and `begin_import`.
@@ -864,6 +896,7 @@ impl MeshWorkspace {
         make_backend: impl FnOnce() -> Box<dyn Backend + Send> + Send + 'static,
         import: Option<PathBuf>,
         named_patches: Vec<String>,
+        block_mesh: bool,
     ) -> bool {
         if self.mesh_stopping || self.pending_mesh.is_some() {
             return false;
@@ -911,6 +944,12 @@ impl MeshWorkspace {
                     &cancelled,
                     &kill_now,
                     &on_stage,
+                ),
+                None if block_mesh => meshing::runner::run_block_mesh_sequence(
+                    &mut *backend,
+                    &run_installation,
+                    &case_dir,
+                    &cancelled,
                 ),
                 None => meshing::runner::run_check_only_sequence(
                     &mut *backend,
@@ -3191,6 +3230,8 @@ pub struct ScreenAction {
     pub import_mesh: bool,
     /// REL-08: "Re-run same dictionaries" was clicked after a cut-off run.
     pub rerun_interrupted: bool,
+    /// RUN-01: "Copy pitzDaily template" was clicked: copy the installed tutorial into the case.
+    pub load_template: bool,
     /// "View log" was clicked: open `view_log()`'s file.
     pub view_log: bool,
     /// TOR-02-MJCfHfs: "Browse…" was clicked for this closed-surface zone: open a native STL
@@ -3220,6 +3261,16 @@ impl MeshWorkspace {
                     .clicked()
                 {
                     action.import_mesh = true;
+                }
+                if ui
+                    .button(crate::run_pipeline::LOAD_TEMPLATE_LABEL)
+                    .on_hover_text(crate::run_pipeline::LOAD_TEMPLATE_TIP)
+                    .clicked()
+                {
+                    action.load_template = true;
+                }
+                if let Some(note) = &self.template_note {
+                    ui.label(note.as_str());
                 }
                 action.browse_zone = self.render_settings(ui);
             }
