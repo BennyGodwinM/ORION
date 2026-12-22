@@ -335,6 +335,11 @@ pub enum Command {
         /// Outermost radial cell over the cell at the airfoil.
         #[arg(long, default_value_t = 200.0)]
         radial_grading: f64,
+        /// The plane the 2D mesh lies in: `xy` (empty direction z, the default) or `xz` (empty
+        /// direction y). ORION turns the inflow by the angle of attack in the x-z plane, so an
+        /// airfoil swept over alpha needs `xz`.
+        #[arg(long, default_value = "xy", value_parser = ["xy", "xz"])]
+        plane: String,
         /// Replace an existing system/blockMeshDict.
         #[arg(long)]
         overwrite: bool,
@@ -597,6 +602,32 @@ pub enum Command {
         #[arg(long, default_value = "cylinder")]
         body: String,
     },
+    /// NUM-18: a symmetry check of a solved CASE: splits the wall faces by a mirror plane, adds up
+    /// the pressure and viscous force on each half and compares them. Prints the two forces, the
+    /// ratio of their magnitudes and the difference between one force and the mirror image of
+    /// the other; a symmetric result has both within the tolerance. A symmetric setup that gives
+    /// an asymmetric result is reported as such. Exit 0 when symmetric, 1 when asymmetric or the
+    /// case cannot give the forces (stderr names the problem and the next action), 2 for an
+    /// invalid input.
+    SymmetryCheck {
+        /// The solved case folder.
+        case: std::path::PathBuf,
+        /// The plane's normal: x, y, z or three numbers such as 0,1,0.
+        #[arg(long, default_value = "y", value_name = "DIR")]
+        normal: String,
+        /// A point on the plane, as x,y,z (default 0,0,0).
+        #[arg(long, value_name = "X,Y,Z")]
+        point: Option<String>,
+        /// The largest accepted difference from symmetry, percent.
+        #[arg(long, default_value_t = post_processing::symmetry_check::DEFAULT_TOLERANCE_PERCENT)]
+        tolerance: f64,
+        /// Wall patches to include, comma-separated (default: every wall patch).
+        #[arg(long, value_delimiter = ',')]
+        patches: Vec<String>,
+        /// Fluid density, kg/m3, for an incompressible solver's kinematic pressure.
+        #[arg(long, value_name = "KG_M3", default_value_t = 1.0)]
+        density: f64,
+    },
     /// RUN-06: a preview of how CASE's mesh splits across CORES processors with a METHOD
     /// (scotch, simple or hierarchical): decomposes a scratch copy of the mesh (the case is not
     /// touched) and prints, on stdout, the cells on each processor, the load imbalance (the
@@ -830,6 +861,15 @@ pub enum Command {
         /// The patch the flow leaves through.
         #[arg(long, requires = "from")]
         to: Option<String>,
+        /// NUM-16: also compare the force on the walls along this direction (x, y, z or three
+        /// numbers such as 1,0,0): its pressure part, viscous part and total by the surface
+        /// integral, the total by the momentum balance, and how far apart the two are.
+        #[arg(long, value_name = "DIR")]
+        force_direction: Option<String>,
+        /// NUM-16: the method whose total is reported as the selected one: `surface` (default)
+        /// or `momentum`.
+        #[arg(long, value_name = "METHOD", default_value = "surface")]
+        force_method: String,
     },
     /// MIL-08: compute the static stability and control derivatives of a finished study (a
     /// sweep over angle of attack, sideslip or a control deflection) and write them with their
@@ -1624,6 +1664,37 @@ pub fn bend_case(
     }
 }
 
+/// NUM-16: `x`, `y`, `z` or three comma-separated numbers (not all zero) as a direction.
+pub fn parse_force_direction(text: &str) -> Result<[f64; 3], String> {
+    let bad = || {
+        format!(
+            "the force direction '{text}' is not x, y, z or three numbers such as 1,0,0 \
+             (not all zero)"
+        )
+    };
+    let v = match text.trim().to_ascii_lowercase().as_str() {
+        "x" => [1.0, 0.0, 0.0],
+        "y" => [0.0, 1.0, 0.0],
+        "z" => [0.0, 0.0, 1.0],
+        other => {
+            let parts: Vec<f64> = other
+                .split(',')
+                .map(|t| t.trim().parse::<f64>())
+                .collect::<Result<_, _>>()
+                .map_err(|_| bad())?;
+            let [a, b, c] = parts[..] else {
+                return Err(bad());
+            };
+            [a, b, c]
+        }
+    };
+    if v.iter().all(|c| c.is_finite()) && v.iter().any(|c| *c != 0.0) {
+        Ok(v)
+    } else {
+        Err(bad())
+    }
+}
+
 /// ADV-37: `orion flow-balance` — see `Command::FlowBalance`.
 pub fn flow_balance(
     case: &std::path::Path,
@@ -1631,8 +1702,25 @@ pub fn flow_balance(
     compressible: bool,
     from: Option<&str>,
     to: Option<&str>,
+    force: Option<(&str, &str)>,
 ) -> i32 {
     use post_processing::flow_balance::{flow_balance, pressure_loss};
+    // NUM-16: the force options are checked before any file is read.
+    let force = match force.map(|(direction, method)| {
+        let direction = parse_force_direction(direction)?;
+        let method =
+            post_processing::domain_balance::ForceMethod::parse(method).ok_or_else(|| {
+                format!("unknown force method '{method}'. Use --force-method surface or momentum")
+            })?;
+        Ok::<_, String>((direction, method))
+    }) {
+        None => None,
+        Some(Ok(f)) => Some(f),
+        Some(Err(why)) => {
+            eprintln!("Error: {why}.");
+            return EXIT_INVALID_INVOCATION;
+        }
+    };
     if !density.is_finite() || density <= 0.0 {
         eprintln!("Error: --density must be above 0 kg/m3.");
         return EXIT_INVALID_INVOCATION;
@@ -1647,7 +1735,18 @@ pub fn flow_balance(
     print!("{}", balance.report());
     // NUM-03: the momentum balance, and the energy balance of a compressible case.
     match post_processing::domain_balance::domain_balance(case, density, compressible) {
-        Ok(domain) => print!("{}", domain.report()),
+        Ok(domain) => {
+            print!("{}", domain.report());
+            if let Some((direction, method)) = force {
+                match domain.momentum.force_comparison(direction) {
+                    Ok(c) => print!("{}", c.report(method)),
+                    Err(e) => {
+                        eprintln!("Error: {e}");
+                        return EXIT_INVALID_INVOCATION;
+                    }
+                }
+            }
+        }
         Err(e) => {
             eprintln!("Error: the momentum balance could not be made: {e}");
             return EXIT_OPERATIONAL_FAILURE;
@@ -2236,6 +2335,62 @@ pub fn compare_study(
                 cs::PLOT_FILE
             );
             EXIT_SUCCESS
+        }
+        Err(why) => {
+            eprintln!("Error: {why}.");
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// NUM-18: `orion symmetry-check` — see `Command::SymmetryCheck`.
+pub fn symmetry_check(
+    case: &std::path::Path,
+    normal: &str,
+    point: Option<&str>,
+    tolerance: f64,
+    patches: &[String],
+    density: f64,
+) -> i32 {
+    use post_processing::symmetry_check::{check_case, SymmetryPlane};
+    let invalid = |why: String| {
+        eprintln!("Error: {why}.");
+        EXIT_INVALID_INVOCATION
+    };
+    let normal = match parse_force_direction(normal) {
+        Ok(n) => n,
+        Err(why) => return invalid(why.replace("force direction", "normal")),
+    };
+    let point = match point {
+        None => [0.0; 3],
+        Some(text) => {
+            let parts: Result<Vec<f64>, _> =
+                text.split(',').map(|t| t.trim().parse::<f64>()).collect();
+            match parts.ok().as_deref() {
+                Some(&[x, y, z]) => [x, y, z],
+                _ => {
+                    return invalid(format!(
+                        "the point '{text}' is not three numbers such as 0,0,0"
+                    ))
+                }
+            }
+        }
+    };
+    if !density.is_finite() || density <= 0.0 {
+        return invalid("--density must be above 0 kg/m3".to_string());
+    }
+    let plane = match SymmetryPlane::new(point, normal) {
+        Ok(p) => p,
+        Err(why) => return invalid(why),
+    };
+    match check_case(case, patches, density, plane, tolerance) {
+        Ok(check) => {
+            print!("{}", check.report());
+            if check.symmetric {
+                EXIT_SUCCESS
+            } else {
+                EXIT_OPERATIONAL_FAILURE
+            }
         }
         Err(why) => {
             eprintln!("Error: {why}.");
@@ -3106,11 +3261,18 @@ pub fn o_grid(case: &std::path::Path, grid: &meshing::block_mesh::OGrid, overwri
 pub fn airfoil_grid(
     case: &std::path::Path,
     grid: &meshing::block_mesh::AirfoilOGrid,
+    xz_plane: bool,
     overwrite: bool,
 ) -> i32 {
     write_block_mesh(
         case,
-        meshing::block_mesh::o_grid_airfoil(grid),
+        meshing::block_mesh::o_grid_airfoil(grid).map(|m| {
+            if xz_plane {
+                m.turned_into_xz_plane()
+            } else {
+                m
+            }
+        }),
         overwrite,
         "airfoil-grid",
     )
@@ -4306,6 +4468,57 @@ mod tests {
         );
     }
 
+    /// NUM-16: the force direction parses (axis letters or three numbers) and an invalid one,
+    /// or an unknown method, exits 2 before any file is read.
+    /// NUM-18: `orion symmetry-check` refuses an invalid normal, point, density or tolerance
+    /// with exit 2 before reading the case; a case without results exits 1 naming the next action.
+    #[test]
+    fn test_num_18_symmetry_check_arguments_and_exit_codes() {
+        let missing = std::path::Path::new("no-such-case");
+        assert_eq!(
+            symmetry_check(missing, "up", None, 0.5, &[], 1.0),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            symmetry_check(missing, "y", Some("1,2"), 0.5, &[], 1.0),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            symmetry_check(missing, "y", None, 0.5, &[], 0.0),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            symmetry_check(missing, "y", Some("0,0,0"), 0.5, &[], 1.0),
+            EXIT_OPERATIONAL_FAILURE
+        );
+        let cli =
+            Cli::try_parse_from(["orion", "symmetry-check", "case", "--patches", "a,b"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::SymmetryCheck { ref patches, tolerance, .. })
+                if patches == &["a", "b"] && tolerance == 0.5
+        ));
+    }
+
+    #[test]
+    fn test_num_16_force_direction_and_method_arguments() {
+        assert_eq!(parse_force_direction("x"), Ok([1.0, 0.0, 0.0]));
+        assert_eq!(parse_force_direction(" Z "), Ok([0.0, 0.0, 1.0]));
+        assert_eq!(parse_force_direction("1, 0.5,0"), Ok([1.0, 0.5, 0.0]));
+        for bad in ["", "w", "1,2", "0,0,0", "1,2,x"] {
+            assert!(parse_force_direction(bad).is_err(), "{bad}");
+        }
+        let missing = std::path::Path::new("no-such-case");
+        assert_eq!(
+            flow_balance(missing, 1.0, false, None, None, Some(("up", "surface"))),
+            EXIT_INVALID_INVOCATION
+        );
+        assert_eq!(
+            flow_balance(missing, 1.0, false, None, None, Some(("x", "magic"))),
+            EXIT_INVALID_INVOCATION
+        );
+    }
+
     #[test]
     fn test_msh_20_shock_check_exit_codes() {
         let missing = std::env::temp_dir().join("orion-shock-check-missing-case");
@@ -4574,11 +4787,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("orion-flow-cli-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert_eq!(
-            flow_balance(&dir, 1000.0, false, None, None),
+            flow_balance(&dir, 1000.0, false, None, None, None),
             EXIT_OPERATIONAL_FAILURE
         );
         assert_eq!(
-            flow_balance(&dir, 0.0, false, None, None),
+            flow_balance(&dir, 0.0, false, None, None, None),
             EXIT_INVALID_INVOCATION
         );
         let _ = std::fs::remove_dir_all(&dir);

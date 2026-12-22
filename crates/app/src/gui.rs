@@ -703,6 +703,13 @@ struct HistoryJob {
     request: crate::history_requests::HistoryRequest,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// UIX-27 audit: every shortcut-bound command `run_bound_command` was asked to run.
+    static FIRED_BOUND: std::cell::RefCell<Vec<crate::keymap::Bound>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
 struct OrionApp {
     mode: Mode,
     /// Issue #73: the colours last applied to the window (`None` until the first frame).
@@ -8354,6 +8361,8 @@ impl OrionApp {
     /// as before; every other command is held to the same availability as the palette.
     fn run_bound_command(&mut self, bound: crate::keymap::Bound, ctx: &egui::Context) {
         use crate::command_palette::CommandId as C;
+        #[cfg(test)]
+        FIRED_BOUND.with(|f| f.borrow_mut().push(bound));
         match bound {
             crate::keymap::Bound::Palette => self.palette.open(ctx),
             crate::keymap::Bound::Command(id) => {

@@ -181,8 +181,8 @@ pub struct PickScene {
     pub parts: Vec<Part>,
     part_of: Vec<Option<usize>>,
     pub cells: Option<CellScene>,
-    /// Each welded edge (by welded vertex ids) and whether it is a feature edge.
-    feature_edges: HashMap<(usize, usize), bool>,
+    /// The welded edges (by welded vertex ids, `edge_key64`) that are feature edges, sorted.
+    feature_edges: Vec<u64>,
     /// Each mesh vertex's welded id (an STL repeats a corner once per triangle).
     welded: Vec<usize>,
 }
@@ -215,64 +215,96 @@ impl PickScene {
                 triangles: valid,
             });
         }
-        // Edge -> triangles, by welded vertex ids.
-        let mut edge_tris: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
+        let named_count = parts.len();
+        // Every triangle edge by welded vertex ids, as (key, triangle) sorted by key: a run of
+        // equal keys is the triangles that share one edge. (A map of vectors per edge needs
+        // gigabytes and half a minute at 10 million triangles, GEO-16.)
+        let mut edges: Vec<(u64, u32)> = Vec::with_capacity(n * 3);
         for (t, tri) in mesh.triangles.iter().enumerate() {
             for (i, j) in [(0, 1), (1, 2), (2, 0)] {
-                let key = edge_key(welded[tri[i] as usize], welded[tri[j] as usize]);
-                edge_tris.entry(key).or_default().push(t);
+                edges.push((
+                    edge_key64(welded[tri[i] as usize], welded[tri[j] as usize]),
+                    t as u32,
+                ));
             }
         }
-        // Connected components of the unassigned triangles.
-        let mut component = vec![usize::MAX; n];
-        let mut surface_number = 0;
-        for start in 0..n {
-            if part_of[start].is_some() || component[start] != usize::MAX {
-                continue;
+        edges.sort_unstable();
+        let runs = |edges: &[(u64, u32)]| -> Vec<(usize, usize)> {
+            let mut runs = Vec::new();
+            let mut start = 0;
+            while start < edges.len() {
+                let mut end = start + 1;
+                while end < edges.len() && edges[end].0 == edges[start].0 {
+                    end += 1;
+                }
+                runs.push((start, end));
+                start = end;
             }
-            surface_number += 1;
-            let index = parts.len();
-            let mut members = Vec::new();
-            let mut stack = vec![start];
-            component[start] = index;
-            while let Some(t) = stack.pop() {
-                members.push(t as u32);
-                let tri = mesh.triangles[t];
-                for (i, j) in [(0, 1), (1, 2), (2, 0)] {
-                    let key = edge_key(welded[tri[i] as usize], welded[tri[j] as usize]);
-                    for &other in &edge_tris[&key] {
-                        if part_of[other].is_none() && component[other] == usize::MAX {
-                            component[other] = index;
-                            stack.push(other);
+            runs
+        };
+        let runs = runs(&edges);
+        // Connected components of the unassigned triangles: triangles that share an edge are
+        // joined (never across a named part), and each component becomes a "Surface N", numbered
+        // by its lowest triangle.
+        let mut parent: Vec<u32> = (0..n as u32).collect();
+        fn find(parent: &mut [u32], mut x: u32) -> u32 {
+            while parent[x as usize] != x {
+                parent[x as usize] = parent[parent[x as usize] as usize];
+                x = parent[x as usize];
+            }
+            x
+        }
+        for &(start, end) in &runs {
+            let mut first: Option<u32> = None;
+            for &(_, t) in &edges[start..end] {
+                if part_of[t as usize].is_some() {
+                    continue;
+                }
+                match first {
+                    None => first = Some(t),
+                    Some(f) => {
+                        let (rf, rt) = (find(&mut parent, f), find(&mut parent, t));
+                        if rf != rt {
+                            parent[rt as usize] = rf;
                         }
                     }
                 }
             }
-            members.sort_unstable();
-            for &t in &members {
+        }
+        let mut component_part: HashMap<u32, usize> = HashMap::new();
+        let mut surface_number = 0;
+        for (t, assigned) in part_of.iter().enumerate() {
+            if assigned.is_some() {
+                continue;
+            }
+            let root = find(&mut parent, t as u32);
+            let index = *component_part.entry(root).or_insert_with(|| {
+                surface_number += 1;
+                parts.push(Part {
+                    name: format!("Surface {surface_number}"),
+                    triangles: Vec::new(),
+                });
+                parts.len() - 1
+            });
+            parts[index].triangles.push(t as u32);
+        }
+        for (index, part) in parts.iter().enumerate().skip(named_count) {
+            for &t in &part.triangles {
                 part_of[t as usize] = Some(index);
             }
-            parts.push(Part {
-                name: format!("Surface {surface_number}"),
-                triangles: members,
-            });
         }
-        let normals: Vec<[f64; 3]> = mesh
-            .triangles
-            .iter()
-            .map(|tri| {
-                let [a, b, c] = tri.map(|i| to64(mesh.vertices[i as usize]));
-                normalize(cross(sub(b, a), sub(c, a)))
-            })
-            .collect();
+        let normal = |t: u32| {
+            let [a, b, c] = mesh.triangles[t as usize].map(|i| to64(mesh.vertices[i as usize]));
+            normalize(cross(sub(b, a), sub(c, a)))
+        };
         let feature_cos = FEATURE_ANGLE_DEGREES.to_radians().cos();
-        let feature_edges = edge_tris
-            .into_iter()
-            .map(|(key, tris)| {
-                let feature =
-                    tris.len() != 2 || dot(normals[tris[0]], normals[tris[1]]) < feature_cos;
-                (key, feature)
+        let feature_edges: Vec<u64> = runs
+            .iter()
+            .filter(|&&(start, end)| {
+                end - start != 2
+                    || dot(normal(edges[start].1), normal(edges[start + 1].1)) < feature_cos
             })
+            .map(|&(start, _)| edges[start].0)
             .collect();
         Self {
             mesh,
@@ -340,8 +372,9 @@ impl PickScene {
             PickMode::Edge => {
                 let edges: Vec<(usize, usize)> = vec![(0, 1), (1, 2), (2, 0)];
                 let is_feature = |&(i, j): &(usize, usize)| {
-                    let key = edge_key(self.welded[tri[i] as usize], self.welded[tri[j] as usize]);
-                    self.feature_edges.get(&key).copied().unwrap_or(false)
+                    let key =
+                        edge_key64(self.welded[tri[i] as usize], self.welded[tri[j] as usize]);
+                    self.feature_edges.binary_search(&key).is_ok()
                 };
                 let feature: Vec<(usize, usize)> =
                     edges.iter().copied().filter(is_feature).collect();
@@ -619,8 +652,9 @@ pub const ENTITY_INPUTS: [(&str, &str); 7] = [
 /// Two faces meeting at more than this angle make their shared edge a feature edge.
 pub const FEATURE_ANGLE_DEGREES: f64 = 30.0;
 
-fn edge_key(a: usize, b: usize) -> (usize, usize) {
-    (a.min(b), a.max(b))
+/// An edge by its two welded vertex ids as one integer, smaller id first.
+fn edge_key64(a: usize, b: usize) -> u64 {
+    (a.min(b) as u64) << 32 | a.max(b) as u64
 }
 
 /// Gives every vertex the id of the first vertex at the same position (to within a millionth
