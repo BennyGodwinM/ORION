@@ -12,6 +12,8 @@ pub mod compare_study;
 pub mod console_attach;
 pub mod evidence_package;
 pub mod export_stamp;
+#[cfg(test)]
+mod gpu_probe;
 pub mod gui;
 pub mod help_page;
 pub mod history_actions;
@@ -38,6 +40,7 @@ pub mod session_end;
 pub mod setup_file;
 pub mod single_instance;
 pub mod stability_derivatives;
+pub mod state_compare;
 pub mod state_file;
 pub mod state_history;
 pub mod status_bar;
