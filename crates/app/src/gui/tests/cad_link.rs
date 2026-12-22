@@ -1,0 +1,141 @@
+//! INT-07: a change of one dimension in the CAD file is found, the geometry is updated on the
+//! user's choice, and the change history shows the new geometry size.
+
+use super::*;
+
+fn stretched_cube(factor: f32) -> String {
+    closed_cube_stl()
+        .lines()
+        .map(|l| match l.strip_prefix("vertex ") {
+            Some(rest) => {
+                let v: Vec<f32> = rest.split(' ').map(|x| x.parse().unwrap()).collect();
+                format!("vertex {} {} {}", v[0] * factor, v[1], v[2])
+            }
+            None => l.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n"
+}
+
+fn shown_texts(output: &egui::FullOutput) -> Vec<String> {
+    texts(output).into_iter().map(|(t, _)| t).collect()
+}
+
+fn wait_for_import(app: &mut OrionApp) {
+    for _ in 0..500 {
+        if app.geometry.poll_import() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("the import did not finish");
+}
+
+#[test]
+fn test_int_07_a_changed_cad_file_is_offered_and_the_history_shows_the_new_size() {
+    let dir = unique_dir("int07");
+    let name = "Link";
+    let mut app = test_app();
+    project_in(&mut app, &dir, name, crate::project::Units::Meters);
+    let cad = dir.join("cube.stl");
+    std::fs::write(&cad, closed_cube_stl()).unwrap();
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut app, vec![]);
+    app.with_undo_snapshot(|app| app.geometry.import_from_path(&cad));
+    app.active_tab = 0;
+    frame(&ctx, &mut app, vec![]);
+
+    // The geometry is linked to the file, and the link is saved beside the project.
+    let link = app.geometry.cad_link.clone().expect("linked after import");
+    assert_eq!(link.path, cad);
+    assert_eq!(link.updates, 0);
+    assert_eq!(
+        crate::cad_link::load(&dir, name).map(|l| l.path),
+        Some(cad.clone())
+    );
+    assert_eq!(app.geometry.cad_check, crate::cad_link::Check::Unchanged);
+    let output = frame(&ctx, &mut app, vec![]);
+    assert!(!shown_texts(&output)
+        .iter()
+        .any(|t| t == crate::widgets::cad_link_notice::CHANGED_HEADING));
+
+    // One dimension of the CAD file grows by 10 percent.
+    std::fs::write(&cad, stretched_cube(1.1)).unwrap();
+    app.geometry.expire_cad_look_timer();
+    let output = frame(&ctx, &mut app, vec![]);
+    assert_eq!(app.geometry.cad_check, crate::cad_link::Check::Changed);
+    let shown = shown_texts(&output);
+    assert!(
+        shown
+            .iter()
+            .any(|t| t == crate::widgets::cad_link_notice::CHANGED_HEADING),
+        "the offer is on the screen: {shown:?}"
+    );
+    assert!(shown
+        .iter()
+        .any(|t| t == crate::widgets::cad_link_notice::UPDATE_LABEL));
+    // The geometry itself is not touched until the user chooses.
+    let before = app.geometry.imported_mesh.clone().unwrap().bounding_box();
+    assert!((before.extent(0) - 1.0).abs() < 1e-6);
+
+    // Update geometry.
+    app.with_undo_snapshot(|app| {
+        app.geometry.update_from_cad_file();
+        wait_for_import(app);
+    });
+    frame(&ctx, &mut app, vec![]);
+    let after = app.geometry.imported_mesh.clone().unwrap().bounding_box();
+    assert!(
+        (after.extent(0) - 1.1).abs() < 1e-5 && (after.extent(1) - 1.0).abs() < 1e-6,
+        "the measured size grew by 10 percent: {}",
+        after.extent(0)
+    );
+    assert_eq!(app.geometry.cad_link.as_ref().unwrap().updates, 1);
+    assert_eq!(app.geometry.cad_check, crate::cad_link::Check::Unchanged);
+    app.geometry.expire_cad_look_timer();
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(app.geometry.cad_check, crate::cad_link::Check::Unchanged);
+
+    // The history shows the change in size with the same triangle count.
+    app.flush_state_history();
+    let log = change_history::ChangeLog::load(&dir, name).unwrap();
+    let geometry: Vec<(String, String)> = log
+        .entries()
+        .iter()
+        .filter(|e| e.field.as_deref() == Some("Geometry"))
+        .map(|e| {
+            (
+                e.old_value.clone().unwrap_or_default(),
+                e.new_value.clone().unwrap_or_default(),
+            )
+        })
+        .collect();
+    let last = geometry.last().expect("a Geometry entry");
+    assert!(last.0.contains("extent 1 x 1 x 1"), "{last:?}");
+    assert!(last.1.contains("extent 1.1 x 1 x 1"), "{last:?}");
+
+    // Keeping the geometry over a later change stops the offer.
+    std::fs::write(&cad, stretched_cube(1.3)).unwrap();
+    app.geometry.expire_cad_look_timer();
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(app.geometry.cad_check, crate::cad_link::Check::Changed);
+    app.geometry.keep_geometry_over_cad_file();
+    app.geometry.expire_cad_look_timer();
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(app.geometry.cad_check, crate::cad_link::Check::Unchanged);
+
+    // The file goes away: the screen says so and offers no update.
+    std::fs::remove_file(&cad).unwrap();
+    app.geometry.expire_cad_look_timer();
+    let output = frame(&ctx, &mut app, vec![]);
+    assert_eq!(app.geometry.cad_check, crate::cad_link::Check::Missing);
+    let shown = shown_texts(&output);
+    assert!(shown
+        .iter()
+        .any(|t| t == crate::widgets::cad_link_notice::MISSING_HEADING));
+    assert!(!shown
+        .iter()
+        .any(|t| t == crate::widgets::cad_link_notice::UPDATE_LABEL));
+    let _ = std::fs::remove_dir_all(dir);
+}

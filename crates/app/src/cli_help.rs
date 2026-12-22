@@ -35,6 +35,26 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "compare-study",
                 "Compare schemes or turbulence models on one case",
             ),
+            ("cluster-job", "Write a Slurm or PBS job script into a case"),
+            (
+                "cluster-run",
+                "Run a case on a Slurm or PBS cluster over SSH",
+            ),
+            ("cluster-push", "Copy a case to a cluster folder"),
+            ("cluster-pull", "Copy a case back from a cluster"),
+            ("cluster-submit", "Submit the job script of a cluster case"),
+            (
+                "in-situ-case",
+                "Make a case write only chosen slices and fields",
+            ),
+            (
+                "compress-case",
+                "Compress or restore the time folders of a case",
+            ),
+            (
+                "access-log",
+                "Show the access log of starts and cluster commands",
+            ),
         ],
     ),
     (
@@ -387,7 +407,7 @@ mod tests {
     fn test_the_top_level_help_is_short_and_grouped() {
         let page = command().render_long_help().to_string();
         assert!(page.contains("Run cases:") && page.contains("Projects:"));
-        assert!(page.lines().count() < 100, "{} lines", page.lines().count());
+        assert!(page.lines().count() < 110, "{} lines", page.lines().count());
         // The command listing: one short line per command.
         for line in page
             .lines()

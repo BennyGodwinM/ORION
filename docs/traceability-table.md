@@ -306,7 +306,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | RUN-11 | P1  | 3   | I    | Wall-time limit                        | Passing     |
 | RUN-12 | P0  | 2   | F    | 6 injected failure types               | Passing     |
 | RUN-13 | P1  | 3   | F    | Deliberately unstable case             | Passing     |
-| RUN-14 | P2  | 8a  | S    | Test Slurm cluster                     | Not started |
+| RUN-14 | P2  | 8a  | S    | Test Slurm cluster                     | In progress |
 | RUN-15 | P2  | 8a  | S    | GPU-capable build                      | Not started |
 | RUN-16 | P1  | 3   | I    | Finish, fail, converge events          | In progress |
 | RUN-17 | P0  | 2   | I+R  | 1-million-line log                     | Passing     |
@@ -491,7 +491,7 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-04 | P1  | 8a  | S    | Recorded session of 50 actions        | Passing     |
 | INT-05 | P1  | 8a  | S    | Sample plugin                         | Passing     |
 | INT-06 | P0  | 8a  | G    | Two setups differing in one value     | Passing     |
-| INT-07 | P1  | 8a  | S    | One-dimension CAD change              | Not started |
+| INT-07 | P1  | 8a  | S    | One-dimension CAD change              | Passing     |
 | INT-08 | P1  | 8a  | U    | Named dimension changed by 10 percent | Not started |
 | INT-09 | P1  | 8a  | I    | Mesh round trip through each format   | In progress |
 | INT-10 | P1  | 8a  | S    | Exported CGNS and VTK in ParaView     | In progress |
@@ -499,16 +499,16 @@ A row with two codes, for example I+S, needs both tests to pass.
 | INT-12 | P2  | 8b  | S    | Optimizer with 20 evaluations         | Passing     |
 | INT-13 | P1  | 6   | U    | Two merged studies                    | Passing     |
 | INT-14 | P2  | 8b  | V    | Held-out surrogate case               | Passing     |
-| INT-15 | P1  | 8a  | S    | Test cluster                          | Not started |
+| INT-15 | P1  | 8a  | S    | Test cluster                          | In progress |
 | INT-16 | P2  | 8a  | S    | Container image run                   | Passing     |
-| INT-17 | P1  | 7   | R    | Case with in-situ slices              | Not started |
-| INT-18 | P1  | 7   | R    | Compressed vs plain case              | Not started |
+| INT-17 | P1  | 7   | R    | Case with in-situ slices              | Passing     |
+| INT-18 | P1  | 7   | R    | Compressed vs plain case              | Passing     |
 | INT-19 | P0  | 9   | A    | About window licence list             | In progress |
 | INT-20 | P0  | 9   | A    | About window and installer notice     | In progress |
 | INT-21 | P1  | 8a  | I    | Two OpenFOAM installations            | In progress |
 | INT-22 | P0  | 9   | S    | pitzDaily with network off            | Passing |
 | INT-23 | P0  | 9   | A    | Network monitor during full workflow  | Passing |
-| INT-24 | P2  | 9   | A    | Locked mode                           | Not started |
+| INT-24 | P2  | 9   | A    | Locked mode                           | In progress |
 
 ### 6.4 Performance, Verification, and Release (VER)
 

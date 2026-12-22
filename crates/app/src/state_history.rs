@@ -38,6 +38,22 @@ fn number(v: f64) -> String {
     format!("{v}")
 }
 
+/// INT-07: the size of the geometry, so a CAD file that changed one dimension (with the same
+/// triangle count) still shows as a change.
+fn extent_text(mesh: &geometry::mesh::TriangleMesh) -> String {
+    if mesh.vertices.is_empty() {
+        return "no extent".to_string();
+    }
+    let b = mesh.bounding_box();
+    let round = |v: f32| format!("{}", (f64::from(v) * 1000.0).round() / 1000.0);
+    format!(
+        "extent {} x {} x {}",
+        round(b.extent(0)),
+        round(b.extent(1)),
+        round(b.extent(2))
+    )
+}
+
 fn point(p: [f32; 3]) -> String {
     format!("({}, {}, {})", p[0], p[1], p[2])
 }
@@ -99,9 +115,10 @@ fn sections(state: &ProjectState) -> Vec<(String, Section)> {
     let geometry = match &g.imported_mesh {
         None => NONE.to_string(),
         Some(mesh) => format!(
-            "{} · {} · {}",
+            "{} · {} · {} · {}",
             g.imported_file_name.as_deref().unwrap_or("geometry"),
             count_of(mesh.triangles.len(), "triangle", "triangles"),
+            extent_text(mesh),
             open_edge_loops_text(g.watertight_loop_count)
         ),
     };
@@ -1168,15 +1185,21 @@ mod tests {
         use std::sync::Arc;
         let state = |x: f32| {
             let mut s = ProjectState::default();
+            // The fourth vertex moves inside the box, so the size stays the same.
             s.geometry.imported_mesh = Some(Arc::new(TriangleMesh {
-                vertices: vec![[0.0, 0.0, 0.0], [x, 0.0, 0.0], [0.0, 1.0, 0.0]],
+                vertices: vec![
+                    [0.0, 0.0, 0.0],
+                    [2.0, 0.0, 0.0],
+                    [0.0, 2.0, 0.0],
+                    [x, 0.5, 0.0],
+                ],
                 triangles: vec![[0, 1, 2]],
             }));
             s.geometry.imported_file_name = Some("wing.stl".into());
             s.geometry.watertight_loop_count = 1;
             s
         };
-        let entries = changes(&state(1.0), &state(2.0), "t");
+        let entries = changes(&state(0.5), &state(1.5), "t");
         assert_eq!(entries.len(), 1);
         assert!(entries[0]
             .new_value
@@ -1185,5 +1208,34 @@ mod tests {
             .ends_with("(different geometry)"));
         // The same surface (a fresh copy of equal data) is not an edit.
         assert!(changes(&state(1.0), &state(1.0), "t").is_empty());
+    }
+
+    /// INT-07: a CAD file that changed one dimension, with the same triangle count, shows its
+    /// new size in the entry.
+    #[test]
+    fn test_int_07_a_changed_dimension_shows_in_the_geometry_entry() {
+        use geometry::mesh::TriangleMesh;
+        use std::sync::Arc;
+        let state = |length: f32| {
+            let mut s = ProjectState::default();
+            s.geometry.imported_mesh = Some(Arc::new(TriangleMesh {
+                vertices: vec![[0.0, 0.0, 0.0], [length, 0.0, 0.0], [0.0, 1.0, 0.0]],
+                triangles: vec![[0, 1, 2]],
+            }));
+            s.geometry.imported_file_name = Some("wing.step".into());
+            s
+        };
+        let entries = changes(&state(100.0), &state(110.0), "t");
+        assert_eq!(entries.len(), 1);
+        assert!(entries[0]
+            .old_value
+            .as_deref()
+            .unwrap()
+            .contains("extent 100 x 1 x 0"));
+        assert!(entries[0]
+            .new_value
+            .as_deref()
+            .unwrap()
+            .contains("extent 110 x 1 x 0"));
     }
 }

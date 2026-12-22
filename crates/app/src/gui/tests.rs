@@ -11636,7 +11636,7 @@ fn test_issue_49_geometry_mesh_and_core_count_edits_are_recorded_in_order() {
         (
             "Geometry",
             "—".into(),
-            "cube.stl · 12 triangles · 0 open-edge loops".into(),
+            "cube.stl · 12 triangles · extent 1 x 1 x 1 · 0 open-edge loops".into(),
         ),
         ("Patch 'wing'", "—".into(), "2 faces".into()),
         (
@@ -22006,3 +22006,6 @@ mod keyboard_audit;
 
 // UIX-10: terminology audit across menus, icons, tree and controls.
 mod terminology_audit;
+
+// INT-07: the link to the CAD file and the offer to update the geometry.
+mod cad_link;

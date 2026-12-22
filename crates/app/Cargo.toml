@@ -55,6 +55,9 @@ serde_json = "1"
 toml = "0.8"
 dirs = "5"
 
+# INT-07: the stamp of a linked CAD file.
+sha2 = "0.10"
+
 [target.'cfg(windows)'.dependencies]
 dark-light = "1"
 # RUN-16: Windows toast notifications when a run finishes, fails, or converges.
@@ -67,7 +70,6 @@ winresource = "0.1"
 [dev-dependencies]
 assert_cmd = "2"
 predicates = "3"
-sha2 = "0.10"
 # GEO-14: checks the viewport shader is valid WGSL (the version wgpu uses).
 naga = { version = "0.20", features = ["wgsl-in"] }
 

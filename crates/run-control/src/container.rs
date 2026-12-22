@@ -181,7 +181,7 @@ pub fn run(
     let steps = plan(case)?;
     let absolute = std::path::absolute(case)
         .map_err(|_| "The case folder cannot be found. Check the path.".to_string())?;
-    let mount = absolute.to_string_lossy().into_owned();
+    let mount = absolute.to_string_lossy().into_owned(); // path-ok: the mount argument, not a message
     let drive_free = mount.get(2..).unwrap_or(&mount);
     if drive_free.contains(':') || mount.contains(',') {
         return Err(
