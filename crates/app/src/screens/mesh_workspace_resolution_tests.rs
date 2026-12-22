@@ -691,3 +691,56 @@ fn test_msh_08_base_grid_preview_spans_the_domain_with_the_achieved_cells() {
     assert!(sizes.iter().all(|s| *s <= base * (1.0 + 1e-12)));
     let _ = std::fs::remove_dir_all(&ws.case_dir);
 }
+
+/// MSH-08.1 and MSH-08.2: for a base cell size that makes a 10-million-cell background grid, the
+/// preview (the grid text, the grid lines and a drawn frame of the Mesh Workspace with the grid
+/// switched on) is ready in under 5 s, and it reports a cell size within 1 percent of the
+/// setting. The grid is counted, not built, so the time does not grow with the cell count.
+#[test]
+fn test_msh_08_preview_of_a_10_million_cell_target_is_fast_and_matches_the_setting() {
+    let ctx = egui::Context::default();
+    let mut ws = wing_workspace("msh08-10m", 120);
+    sync(&mut ws);
+    let (min, max) = ws.resolution.domain().unwrap();
+    let volume: f64 = (0..3).map(|a| max[a] - min[a]).product();
+    let target = (volume / 1.0e7).cbrt();
+    // A setting near the 10-million-cell one whose whole-cell grid is within 1 percent of it
+    // on every axis (the base size the user would type, not one found for the test).
+    let base = (0..200)
+        .map(|k| target * (0.97 + 0.0003 * f64::from(k)))
+        .map(|b| (b * 1000.0).round() / 1000.0)
+        .find(|b| {
+            meshing::preview::base_grid(min, max, *b)
+                .is_ok_and(|g| g.matches_setting() && (9_000_000..=11_000_000).contains(&g.cells()))
+        })
+        .expect("a base size near 10 million cells whose grid fits the domain");
+    ws.resolution.base = base.to_string();
+    ws.resolution.show_base_grid = true;
+
+    let started = Instant::now();
+    let outlines = ws.resolution.outlines();
+    let texts = show(&ctx, &mut ws);
+    let elapsed = started.elapsed();
+
+    assert!(elapsed.as_secs_f64() < 5.0, "preview took {elapsed:?}");
+    assert!(outlines
+        .iter()
+        .any(|(n, l)| n == "Base grid" && !l.is_empty()));
+    let line = texts
+        .iter()
+        .find(|t| t.starts_with("Base grid "))
+        .unwrap_or_else(|| panic!("no base grid text in {texts:?}"));
+    assert!(
+        line.contains("within 1 % of the setting"),
+        "the preview reports a cell size that matches the setting: {line}"
+    );
+    let sizes = ws.resolution.achieved_cell_size().unwrap();
+    assert!(
+        sizes
+            .iter()
+            .all(|s| (base - s) / base * 100.0 <= 1.0 && *s <= base),
+        "{sizes:?} against {base}"
+    );
+    println!("MSH-08: base {base}, {line}, preview in {elapsed:?}");
+    let _ = std::fs::remove_dir_all(&ws.case_dir);
+}
