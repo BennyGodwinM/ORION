@@ -4683,25 +4683,10 @@ impl OrionApp {
             self.openfoam.open_screen(Some(invoker));
         }
         // S-07 is drawn over whichever tab is open. A changed choice is saved below.
-        let settings_action = self.openfoam.render(ctx);
-        if settings_action.open_general {
-            self.general.open_screen(settings_action.invoker);
-        }
-        // Issue #73: Settings > General, the page beside Settings > OpenFOAM. Each hands
-        // the control that opened the pages to the other, so closing either returns focus to it.
-        let general_action = self.general.render(ctx);
-        if general_action.open_openfoam {
-            self.openfoam.open_screen(general_action.invoker);
-        }
-        if general_action.open_shortcuts {
-            self.open_shortcuts_screen(general_action.invoker);
-        }
-        if general_action.open_all_settings {
-            self.open_all_settings_screen(general_action.invoker);
-        }
-        if general_action.open_theme {
-            self.open_theme_screen(general_action.invoker);
-        }
+        let _settings_action = self.openfoam.render(ctx);
+        // Settings pages: the tab strip on each page asks for another page; this page closes,
+        // the other opens, and the control that opened Settings keeps the focus hand-over.
+        let _general_action = self.general.render(ctx);
         let theme_action = self.theme_screen.render(ctx);
         self.handle_theme_action(theme_action, ctx);
         self.sync_general_into_settings();
@@ -4724,6 +4709,9 @@ impl OrionApp {
             self.shortcuts
                 .show_keymap(&self.keymap, self.keymap_problems.clone());
             self.shortcuts.notice = Some("Shortcuts reloaded from shortcuts.txt.".to_string());
+        }
+        if let Some(page) = crate::widgets::settings_nav::take_request(ctx) {
+            self.switch_settings_page(page);
         }
         // BAS-16: the first-start check's guide, once the startup detection has settled.
         self.setup_guide.update(&self.openfoam.detection);
@@ -9337,6 +9325,26 @@ impl OrionApp {
                         .to_string(),
                 );
             }
+        }
+    }
+
+    /// Closes whichever Settings page is open and opens `page`, handing it the control that
+    /// opened Settings so that closing it returns focus there.
+    fn switch_settings_page(&mut self, page: crate::widgets::settings_nav::SettingsPage) {
+        use crate::widgets::settings_nav::SettingsPage as P;
+        let invoker = self
+            .openfoam
+            .hand_over()
+            .or_else(|| self.general.hand_over())
+            .or_else(|| self.shortcuts.hand_over())
+            .or_else(|| self.all_settings.hand_over())
+            .or_else(|| self.theme_screen.hand_over());
+        match page {
+            P::OpenFoam => self.openfoam.open_screen(invoker),
+            P::General => self.general.open_screen(invoker),
+            P::Shortcuts => self.open_shortcuts_screen(invoker),
+            P::AllSettings => self.open_all_settings_screen(invoker),
+            P::Theme => self.open_theme_screen(invoker),
         }
     }
 
