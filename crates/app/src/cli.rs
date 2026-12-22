@@ -842,6 +842,48 @@ pub enum Command {
         #[arg(long, value_name = "DISTRIBUTION:VERSION")]
         openfoam: Option<String>,
     },
+    /// ADV-06: write a Mach 3 wedge (a 15 degree ramp, inviscid rhoCentralFoam) into CASE. Run
+    /// `blockMesh`, `rhoCentralFoam` and `postProcess -func writeCellCentres -latestTime` there,
+    /// then the same command with `--report` detects the oblique shock in the pressure field
+    /// and prints its angle and strength against oblique shock theory. Exit 0 on success, 1
+    /// when an input is invalid or the run is missing (stderr names the fix).
+    WedgeShock {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the shock instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Freestream Mach number (default 3).
+        #[arg(long)]
+        mach: Option<f64>,
+        /// Ramp angle, degrees (default 15).
+        #[arg(long)]
+        theta: Option<f64>,
+        /// Cell size, m (default 0.0005).
+        #[arg(long)]
+        cell: Option<f64>,
+    },
+    /// ADV-11: write a converging-diverging nozzle (planar half-nozzle, inviscid rhoCentralFoam,
+    /// total-pressure inlet, supersonic exit) into CASE from the nozzle pressure ratio and the
+    /// ambient conditions. Run `blockMesh` and `rhoCentralFoam` there, then the same command with
+    /// `--report` prints the exit-plane thrust and mass flow against the isentropic calculation.
+    /// Exit 0 on success, 1 when an input is invalid or the run is missing (stderr names the fix).
+    NozzleCase {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// Read the solved case and print the thrust instead of writing the case.
+        #[arg(long)]
+        report: bool,
+        /// Total pressure over ambient pressure (default: the design ratio of the area ratio).
+        #[arg(long)]
+        pressure_ratio: Option<f64>,
+        /// Ambient pressure, Pa (default 101325).
+        #[arg(long, value_name = "PA")]
+        ambient_pressure: Option<f64>,
+        /// Exit over throat area ratio (default 2).
+        #[arg(long)]
+        area_ratio: Option<f64>,
+    },
     /// ADV-09: write a 1D acoustic pulse case (`rhoCentralFoam`, still air, a 100 Pa pulse
     /// running toward the outlet) into CASE with the outlet condition under test. Run `blockMesh`
     /// and `rhoCentralFoam` in the folder, then `orion pulse-case CASE --report` (same options)
@@ -2382,6 +2424,116 @@ fn latest_time_folder(case: &std::path::Path) -> Option<String> {
         })
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, n)| n)
+}
+
+/// ADV-06: `orion wedge-shock` — see `Command::WedgeShock`.
+pub fn wedge_shock(
+    case: &std::path::Path,
+    spec: &meshing::wedge_shock::WedgeSpec,
+    report: bool,
+) -> i32 {
+    use meshing::wedge_shock::{case_report, write_wedge};
+    if report {
+        let Some(time) = latest_time_folder(case) else {
+            eprintln!(
+                "Error: the case has no solved time folder. Run blockMesh and rhoCentralFoam in it first."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        };
+        return match (spec.theory(), case_report(case, &time, spec)) {
+            (Some((beta, ratio)), Ok(r)) => {
+                println!(
+                    "wedge-shock: shock angle {:.2} degrees (theory {beta:.2}, {:+.2} degrees), pressure ratio {:.3} (theory {ratio:.3}, {:+.1} percent)",
+                    r.angle_deg,
+                    r.angle_deg - beta,
+                    r.pressure_ratio,
+                    (r.pressure_ratio / ratio - 1.0) * 100.0
+                );
+                EXIT_SUCCESS
+            }
+            (_, Err(e)) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+            (None, _) => {
+                eprintln!("Error: the ramp angle has no attached shock. Lower it.");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_wedge(case, spec) {
+        Ok(()) => {
+            let (beta, ratio) = spec.theory().unwrap_or((f64::NAN, f64::NAN));
+            println!(
+                "wedge-shock: U {:.1} m/s, end time {:.4e} s, theory: shock angle {beta:.2} degrees, pressure ratio {ratio:.3}",
+                spec.speed_m_s(),
+                spec.end_time_s()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// ADV-11: `orion nozzle-case` — see `Command::NozzleCase`.
+pub fn nozzle_case(
+    case: &std::path::Path,
+    spec: &meshing::nozzle_thrust::NozzleSpec,
+    report: bool,
+) -> i32 {
+    use meshing::nozzle_thrust::{exit_result, write_nozzle};
+    let iso = spec.isentropic();
+    if report {
+        let Some(time) = latest_time_folder(case) else {
+            eprintln!(
+                "Error: the case has no solved time folder. Run blockMesh and rhoCentralFoam in it first."
+            );
+            return EXIT_OPERATIONAL_FAILURE;
+        };
+        return match exit_result(case, &time, spec) {
+            Ok(r) => {
+                println!(
+                    "nozzle-case: thrust {:.2} N per metre (isentropic {:.2}, {:+.2} percent), mass flow {:.4} kg/s per metre (isentropic {:.4}, {:+.2} percent), exit pressure {:.0} Pa (isentropic {:.0})",
+                    r.thrust_n_m,
+                    iso.thrust_n_m,
+                    (r.thrust_n_m / iso.thrust_n_m - 1.0) * 100.0,
+                    r.mass_flow_kg_s_m,
+                    iso.mass_flow_kg_s_m,
+                    (r.mass_flow_kg_s_m / iso.mass_flow_kg_s_m - 1.0) * 100.0,
+                    r.exit_pressure_pa,
+                    iso.exit_pressure_pa
+                );
+                EXIT_SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                EXIT_OPERATIONAL_FAILURE
+            }
+        };
+    }
+    match write_nozzle(case, spec) {
+        Ok(()) => {
+            println!(
+                "nozzle-case: exit Mach {:.3}, isentropic thrust {:.2} N per metre, mass flow {:.4} kg/s per metre, end time {:.4e} s",
+                iso.exit_mach,
+                iso.thrust_n_m,
+                iso.mass_flow_kg_s_m,
+                spec.end_time_s()
+            );
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
 }
 
 /// ADV-40: `orion venturi-case` — see `Command::VenturiCase`.
@@ -5096,6 +5248,44 @@ mod tests {
             hypersonic_plate(&dir, &bad, false),
             EXIT_OPERATIONAL_FAILURE
         );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-06: `orion wedge-shock` writes the case, reports a missing run as 1 and an
+    /// unattached shock as 1.
+    #[test]
+    fn test_adv_06_wedge_shock_command() {
+        use meshing::wedge_shock::WedgeSpec;
+        let dir = std::env::temp_dir().join(format!("orion-wedge-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = WedgeSpec::default();
+        assert_eq!(wedge_shock(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("system/blockMeshDict").exists());
+        assert_eq!(wedge_shock(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let bad = WedgeSpec {
+            theta_deg: 45.0,
+            ..spec
+        };
+        assert_eq!(wedge_shock(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADV-11: `orion nozzle-case` writes the case, reports a missing run as 1 and a pressure
+    /// ratio that puts a shock in the nozzle as 1.
+    #[test]
+    fn test_adv_11_nozzle_case_command() {
+        use meshing::nozzle_thrust::NozzleSpec;
+        let dir = std::env::temp_dir().join(format!("orion-nozzle-cli-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let spec = NozzleSpec::default();
+        assert_eq!(nozzle_case(&dir, &spec, false), EXIT_SUCCESS);
+        assert!(dir.join("system/blockMeshDict").exists());
+        assert_eq!(nozzle_case(&dir, &spec, true), EXIT_OPERATIONAL_FAILURE);
+        let bad = NozzleSpec {
+            pressure_ratio: 1.5,
+            ..spec
+        };
+        assert_eq!(nozzle_case(&dir, &bad, false), EXIT_OPERATIONAL_FAILURE);
         std::fs::remove_dir_all(&dir).ok();
     }
 
