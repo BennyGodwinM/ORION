@@ -16,6 +16,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "Run one or more cases with no GUI (automation mode)",
             ),
             (
+                "run-container",
+                "Run a case in the OpenFOAM container image",
+            ),
+            (
                 "check-references",
                 "Check the written definition of each reference case",
             ),
@@ -48,6 +52,8 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("pipe-case", "Write a straight pipe flow case"),
             ("bend-case", "Write a 90 degree pipe bend case"),
             ("venturi-case", "Write a venturi cavitation case"),
+            ("nozzle-case", "Write a converging-diverging nozzle case"),
+            ("wedge-shock", "Write a Mach 3 wedge oblique-shock case"),
             (
                 "hypersonic-plate",
                 "Write the reference hypersonic flat plate case",

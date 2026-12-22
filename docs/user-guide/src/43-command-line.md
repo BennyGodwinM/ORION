@@ -75,6 +75,17 @@ orion run-script study.toml --headless
 orion --headless study.toml --openfoam Ubuntu:v2406
 ```
 
+### run-container
+
+Runs a case inside the container image of the OpenFOAM environment instead of WSL2: `blockMesh` when the case has no mesh, `checkMesh`, then the solver named by `application` in `system/controlDict`. Each step runs in its own short-lived container with the case folder mounted, and its output is in `log.<step>` in the case. Build the image once from `docker/openfoam-v2406` (its README says how, also behind a proxy).
+
+Arguments: `<CASE>`; `--image <IMAGE>` (default `orion-openfoam:v2406`); `--engine docker|podman` (default `docker`). stdout gets one `step` line per step. Exit 1 when a step fails, or the engine or image is missing (stderr names the fix), 2 for an invalid invocation.
+
+```text
+orion run-container C:\cases\cavity
+orion run-container /data/cases/cavity --engine podman
+```
+
 ## Copy, branch and package cases
 
 ### export-case
