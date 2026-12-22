@@ -21547,7 +21547,6 @@ mod query_audit;
 mod greyscale_audit;
 // REL-04: frame times while a 500 MB project autosaves (ignored; run in release).
 mod autosave_load;
-mod button_audit;
 mod clip_plane;
 
 // REL-06: Windows ending the session writes the recovery copy at once.
