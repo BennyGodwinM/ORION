@@ -625,15 +625,13 @@ impl CaseSetupWizard {
         // GEO-08: the domain box's own faces start with the role their position implies (inlet
         // upstream, outlet downstream, freestream on the sides); the user can change each.
         for row in &mut self.wizard.patch_roles {
-            if let Some(face) = meshing::case_writer::DOMAIN_FACES
-                .iter()
-                .find(|f| f.name == row.patch_name)
-            {
-                row.role = Some(match face.kind {
-                    meshing::case_writer::DomainFaceKind::Inlet => PatchRole::Inlet,
-                    meshing::case_writer::DomainFaceKind::Outlet => PatchRole::Outlet,
-                    meshing::case_writer::DomainFaceKind::Side => PatchRole::Freestream,
-                });
+            use meshing::case_writer::DomainFaceKind;
+            match meshing::case_writer::domain_patch_kind(&row.patch_name) {
+                Some(DomainFaceKind::Inlet) => row.role = Some(PatchRole::Inlet),
+                Some(DomainFaceKind::Outlet) => row.role = Some(PatchRole::Outlet),
+                Some(DomainFaceKind::Side) => row.role = Some(PatchRole::Freestream),
+                // The mesh fixes a symmetry plane's boundary condition itself.
+                Some(DomainFaceKind::Symmetry) | None => {}
             }
         }
         // TOR-03-IKDRVS2: declared, visible defaults (never inlet velocity/intensity).
@@ -1935,12 +1933,16 @@ impl CaseSetupWizard {
         ui.separator();
         ui.strong("Solver controls");
         let transient = self.wizard.family().is_transient();
+        let adjusts = self.wizard.family().adjusts_time_step();
         let control_fields: &[(FieldId, &str)] = if transient {
             &TRANSIENT_CONTROL_FIELDS
         } else {
             &SOLVER_CONTROL_FIELDS
         };
-        for &(id, label) in control_fields {
+        for &(id, label) in control_fields
+            .iter()
+            .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
+        {
             let location = ErrorLocation::Field(id);
             let focus = self.take_focus(&errors, &location);
             let error = self
@@ -1956,7 +1958,9 @@ impl CaseSetupWizard {
                 field_help(id),
             );
         }
-        if transient {
+        if transient && !adjusts {
+            ui.label("Every step is the time step above (this solver cannot adapt its step).");
+        } else if transient {
             self.commit_requested |= ui
                 .checkbox(
                     &mut self.wizard.controls.adjust_time_step,
@@ -2245,7 +2249,11 @@ impl CaseSetupWizard {
         } else {
             &SOLVER_CONTROL_FIELDS
         };
-        for &(id, label) in control_fields {
+        let adjusts = self.wizard.family().adjusts_time_step();
+        for &(id, label) in control_fields
+            .iter()
+            .filter(|(id, _)| adjusts || *id != FieldId::MaxCourant)
+        {
             let text = self.text_of(id).trim();
             ui.label(format!(
                 "{label}: {}",
@@ -2535,6 +2543,7 @@ mod tests {
             &geometry::domain::DomainBox {
                 upstream_chords: 1.0,
                 downstream_chords: 1.0,
+                ..Default::default()
             },
             &[],
             &PatchSet::default(),

@@ -197,20 +197,18 @@ fn iterations(case: &Path) -> usize {
     said
 }
 
-/// One sweep of the airfoil's alpha values from `base`, run through the GUI's queue one case at
-/// a time; returns each case's iterations and the folders' warm-start notes.
-fn sweep(root: &Path, base: &Path, warm: bool, alphas: &[f64]) -> (Vec<usize>, Vec<String>) {
-    let mut set = ParameterSet::default();
-    set.add(Parameter::new("alpha", ParameterKind::Alpha, 0.0))
-        .unwrap();
-    set.warm_start = warm;
-    let matrix = StudyMatrix::FullFactorial {
-        factors: vec![Factor::new("alpha", alphas)],
-    };
-    let cases = matrix.cases(&set).unwrap();
-    assert_eq!(parameter_blocker(&set, &cases), None);
-    let study_dir = root.join(if warm { "warm.study" } else { "cold.study" });
-    let planned = plan(&study_dir, &set, &cases).unwrap();
+/// Plans, copies, finishes and runs the `cases` of a study named `name` from `base` through the
+/// GUI's queue, one case at a time; every case must converge. Returns the planned cases.
+fn run_study(
+    root: &Path,
+    base: &Path,
+    name: &str,
+    set: &ParameterSet,
+    cases: &[study::StudyCase],
+) -> Vec<app::study_run::PlannedCase> {
+    assert_eq!(parameter_blocker(set, cases), None);
+    let study_dir = root.join(name);
+    let planned = plan(&study_dir, set, cases).unwrap();
     let shared = shared_mesh(base, &study_dir, &planned);
     assert!(shared.is_some(), "the mesh is shared");
     make_case_dirs(&planned).unwrap();
@@ -273,6 +271,27 @@ fn sweep(root: &Path, base: &Path, warm: bool, alphas: &[f64]) -> (Vec<usize>, V
             e.state
         );
     }
+    planned
+}
+
+/// One sweep of the airfoil's alpha values from `base`, run through the GUI's queue one case at
+/// a time; returns each case's iterations and the folders' warm-start notes.
+fn sweep(root: &Path, base: &Path, warm: bool, alphas: &[f64]) -> (Vec<usize>, Vec<String>) {
+    let mut set = ParameterSet::default();
+    set.add(Parameter::new("alpha", ParameterKind::Alpha, 0.0))
+        .unwrap();
+    set.warm_start = warm;
+    let matrix = StudyMatrix::FullFactorial {
+        factors: vec![Factor::new("alpha", alphas)],
+    };
+    let cases = matrix.cases(&set).unwrap();
+    let planned = run_study(
+        root,
+        base,
+        if warm { "warm.study" } else { "cold.study" },
+        &set,
+        &cases,
+    );
     let mut counts = Vec::new();
     let mut notes = Vec::new();
     for p in &planned {
@@ -336,4 +355,256 @@ fn real_phy_33_warm_started_sweep_needs_30_percent_fewer_iterations() {
         warm_total as f64 <= 0.7 * cold_total as f64,
         "warm {warm_total} > 0.7 x cold {cold_total}"
     );
+}
+
+/// NUM-11 and INT-14 against the real solver: 12 angles of attack from a Latin hypercube design
+/// (uniform on 0 to 4 degrees) of the same laminar NACA 0012 are run as an explicit-list study
+/// through the GUI's queue. A dense reference sweep of the same case (0 to 4 degrees in 0.1
+/// degree steps, 41 cases) is run as well. The LHS study's own results
+/// (`study_results::read_study`, the table the GUI shows) give
+///
+/// - NUM-11: the propagated mean and variance of Cl, compared with those of Cl over uniform
+///   alpha worked out from the dense sweep (Simpson's rule over the 41 results), each within
+///   2 percent;
+/// - INT-14: a surrogate fitted to the 12 LHS cases predicts every dense-sweep case inside the
+///   LHS cases' range (the held-out cases: none was in the fit) within 2 percent, and the
+///   surrogate's own leave-one-out model error is printed beside the actual held-out errors.
+///
+/// Run with `cargo test -p app --test real_study_phy33 -- --ignored --nocapture real_num_11`
+#[test]
+#[ignore = "needs OpenFOAM v2406 (WSL2 'Ubuntu' or a wsl.exe shim)"]
+fn real_num_11_int_14_lhs_study_propagates_and_a_surrogate_predicts_held_out_cases() {
+    let root = std::env::temp_dir().join(format!("orion-real-num11-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let base = root.join("case");
+    airfoil_case(&base);
+    let f = base.join("system/fvSolution");
+    let t = std::fs::read_to_string(&f).unwrap();
+    std::fs::write(&f, t.replace("RES_P", "1e-4").replace("RES_U", "1e-4")).unwrap();
+    run("blockMesh", &[], &base);
+    run("transformPoints", &["-rotate-x", "90"], &base);
+
+    let mut set = ParameterSet::default();
+    set.add(Parameter::new("alpha", ParameterKind::Alpha, 0.0))
+        .unwrap();
+    let variables = [study::sampling::Variable {
+        parameter: "alpha".into(),
+        distribution: study::sampling::Distribution::Uniform { min: 0.0, max: 4.0 },
+    }];
+    let lhs = study::sampling::matrix(&variables, 12, 1).unwrap();
+    run_study(&root, &base, "lhs.study", &set, &lhs.cases(&set).unwrap());
+    let dense_alphas: Vec<f64> = (0..=40).map(|i| i as f64 * 0.1).collect();
+    let dense_matrix = StudyMatrix::FullFactorial {
+        factors: vec![Factor::new("alpha", &dense_alphas)],
+    };
+    run_study(
+        &root,
+        &base,
+        "dense.study",
+        &set,
+        &dense_matrix.cases(&set).unwrap(),
+    );
+
+    let pairs = |name: &str| -> (app::study_results::StudyResults, Vec<(f64, f64)>) {
+        let r = app::study_results::read_study(&root.join(name)).unwrap();
+        let mut p: Vec<(f64, f64)> = r
+            .cases
+            .iter()
+            .map(|c| {
+                (
+                    c.parameters["alpha"],
+                    c.outcome.as_ref().unwrap().get("Cl").unwrap(),
+                )
+            })
+            .collect();
+        p.sort_by(|a, b| a.0.total_cmp(&b.0));
+        (r, p)
+    };
+    let (lhs_results, lhs_pairs) = pairs("lhs.study");
+    let (_, dense) = pairs("dense.study");
+    assert_eq!((lhs_pairs.len(), dense.len()), (12, 41));
+
+    // NUM-11: the LHS study's propagated moments against Simpson's rule over the dense sweep.
+    let text = app::study_design::propagation_text(&lhs_results, "Cl").unwrap();
+    println!("{text}");
+    let simpson = |g: &dyn Fn(f64) -> f64| -> f64 {
+        let h = 0.1;
+        let mut sum = g(dense[0].1) + g(dense[40].1);
+        for (i, p) in dense.iter().enumerate().take(40).skip(1) {
+            sum += g(p.1) * if i % 2 == 1 { 4.0 } else { 2.0 };
+        }
+        sum * h / 3.0 / 4.0
+    };
+    let ref_mean = simpson(&|c| c);
+    let ref_var = simpson(&|c| c * c) - ref_mean * ref_mean;
+    let m = study::sampling::moments(&lhs_pairs.iter().map(|p| p.1).collect::<Vec<_>>()).unwrap();
+    let (e_mean, e_var) = (
+        (m.mean - ref_mean).abs() / ref_mean * 100.0,
+        (m.variance - ref_var).abs() / ref_var * 100.0,
+    );
+    println!(
+        "dense sweep: mean {ref_mean:.6}, variance {ref_var:.8}; LHS study: mean {:.6}, \
+         variance {:.8}; errors {e_mean:.3} % and {e_var:.3} %",
+        m.mean, m.variance
+    );
+    assert!(e_mean < 2.0, "mean error {e_mean} %");
+    assert!(e_var < 2.0, "variance error {e_var} %");
+
+    // INT-14: the surrogate of the 12 LHS cases against the dense cases it was not given.
+    let names = vec!["alpha".to_string()];
+    let s = app::study_design::fit_surrogate(&lhs_results, "Cl", &names).unwrap();
+    println!(
+        "{}",
+        app::study_design::surrogate_text(&s, "Cl", None).unwrap()
+    );
+    let (lo, hi) = (lhs_pairs[0].0, lhs_pairs[11].0);
+    let mut worst: f64 = 0.0;
+    let mut checked = 0;
+    for &(a, truth) in dense.iter().filter(|p| p.0 > lo && p.0 < hi && p.0 >= 0.5) {
+        let err = (s.predict(&[a]).unwrap() - truth).abs() / truth.abs() * 100.0;
+        worst = worst.max(err);
+        checked += 1;
+    }
+    println!("held-out cases: {checked}, largest error {worst:.4} %");
+    assert!(checked >= 30);
+    assert!(worst < 2.0, "largest held-out error {worst} %");
+}
+
+/// INT-12 against the real solver: the optimizer finds the angle of attack at which the laminar
+/// NACA 0012's Cl is 0.10 (the objective is (Cl - 0.10)^2 and every evaluation is a real
+/// `simpleFoam` run through the GUI's queue) in 20 evaluations. The known minimum is worked out
+/// independently from a dense sweep (0 to 4 degrees in 0.1 degree steps) by interpolating
+/// between the two angles whose Cl brackets 0.10. The built-in Nelder-Mead search and an
+/// external optimizer program speaking the JSON-lines protocol (a golden-section search written
+/// as a POSIX shell script) each get 20 evaluations and must land within 0.05 degree.
+///
+/// Run with `cargo test -p app --test real_study_phy33 -- --ignored --nocapture real_int_12`
+#[test]
+#[ignore = "needs OpenFOAM v2406 (WSL2 'Ubuntu' or a wsl.exe shim)"]
+fn real_int_12_optimizer_finds_the_known_minimum_on_the_real_solver_in_20_evaluations() {
+    use std::collections::BTreeMap;
+    let root = std::env::temp_dir().join(format!("orion-real-int12-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let base = root.join("case");
+    airfoil_case(&base);
+    let f = base.join("system/fvSolution");
+    let t = std::fs::read_to_string(&f).unwrap();
+    std::fs::write(&f, t.replace("RES_P", "1e-4").replace("RES_U", "1e-4")).unwrap();
+    run("blockMesh", &[], &base);
+    run("transformPoints", &["-rotate-x", "90"], &base);
+    let mut set = ParameterSet::default();
+    set.add(Parameter::new("alpha", ParameterKind::Alpha, 0.0))
+        .unwrap();
+
+    // The known minimum: where the dense sweep's Cl crosses 0.10.
+    let dense_alphas: Vec<f64> = (0..=40).map(|i| i as f64 * 0.1).collect();
+    let dense_matrix = StudyMatrix::FullFactorial {
+        factors: vec![Factor::new("alpha", &dense_alphas)],
+    };
+    run_study(
+        &root,
+        &base,
+        "dense.study",
+        &set,
+        &dense_matrix.cases(&set).unwrap(),
+    );
+    let dense = app::study_results::read_study(&root.join("dense.study")).unwrap();
+    let mut curve: Vec<(f64, f64)> = dense
+        .cases
+        .iter()
+        .map(|c| {
+            (
+                c.parameters["alpha"],
+                c.outcome.as_ref().unwrap().get("Cl").unwrap(),
+            )
+        })
+        .collect();
+    curve.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let known = curve
+        .windows(2)
+        .find(|w| w[0].1 <= 0.10 && w[1].1 >= 0.10)
+        .map(|w| w[0].0 + (0.10 - w[0].1) / (w[1].1 - w[0].1) * (w[1].0 - w[0].0))
+        .expect("Cl crosses 0.10 between 0 and 4 degrees");
+    println!("known minimum: alpha = {known:.4} degrees");
+
+    let calls = std::cell::Cell::new(0usize);
+    let studies = std::cell::Cell::new(0usize);
+    let mut evaluate = |v: &BTreeMap<String, f64>| -> Result<f64, String> {
+        calls.set(calls.get() + 1);
+        studies.set(studies.get() + 1);
+        let n = studies.get();
+        let matrix = StudyMatrix::Explicit {
+            cases: vec![v.clone()],
+            labels: Vec::new(),
+        };
+        let name = format!("eval-{n:03}.study");
+        run_study(&root, &base, &name, &set, &matrix.cases(&set).unwrap());
+        let r = app::study_results::read_study(&root.join(&name))?;
+        let cl = r.cases[0]
+            .outcome
+            .as_ref()
+            .map_err(|e| e.clone())?
+            .get("Cl");
+        cl.map(|c| (c - 0.10) * (c - 0.10))
+            .ok_or_else(|| "no Cl".to_string())
+    };
+    let bounds = vec![study::optimize::Bound {
+        parameter: "alpha".into(),
+        min: 0.0,
+        max: 4.0,
+    }];
+    let found = study::optimize::nelder_mead(&bounds, None, 20, 0.0, &mut evaluate).unwrap();
+    let best = found.best();
+    println!(
+        "built-in: {} evaluations, best alpha {:.4}, objective {:.3e}",
+        found.evaluations.len(),
+        best.values["alpha"],
+        best.objective
+    );
+    assert_eq!(calls.get(), 20);
+    assert!((best.values["alpha"] - known).abs() < 0.05, "{best:?}");
+
+    // An external optimizer: golden-section search on alpha, as a shell script.
+    let script = root.join("golden.sh");
+    std::fs::write(
+        &script,
+        r#"read hello
+lo=0; hi=4
+gr=0.6180339887
+i=0
+while [ $i -lt 40 ]; do
+  c=$(awk -v lo=$lo -v hi=$hi -v g=$gr 'BEGIN { printf "%.6f", hi - g * (hi - lo) }')
+  d=$(awk -v lo=$lo -v hi=$hi -v g=$gr 'BEGIN { printf "%.6f", lo + g * (hi - lo) }')
+  printf '{"evaluate":{"alpha":%s}}\n' "$c"; read rc
+  case "$rc" in *stop*) break;; esac
+  printf '{"evaluate":{"alpha":%s}}\n' "$d"; read rd
+  case "$rd" in *stop*) break;; esac
+  fc=$(echo "$rc" | sed 's/.*"value"://; s/}//')
+  fd=$(echo "$rd" | sed 's/.*"value"://; s/}//')
+  if awk -v a=$fc -v b=$fd 'BEGIN { exit !(a < b) }'; then hi=$d; else lo=$c; fi
+  i=$((i + 1))
+done
+printf '{"done":{"alpha":%s}}\n' "$lo"
+"#,
+    )
+    .unwrap();
+    calls.set(0);
+    let found = study::optimize::run_external(
+        "sh",
+        &[script.to_string_lossy().into_owned()],
+        &bounds,
+        20,
+        std::time::Duration::from_secs(600),
+        &mut evaluate,
+    )
+    .unwrap();
+    let best = found.best();
+    println!(
+        "external tool: {} evaluations, best alpha {:.4}, objective {:.3e}",
+        found.evaluations.len(),
+        best.values["alpha"],
+        best.objective
+    );
+    assert_eq!(calls.get(), 20);
+    assert!((best.values["alpha"] - known).abs() < 0.05, "{best:?}");
 }

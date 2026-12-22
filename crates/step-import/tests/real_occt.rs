@@ -306,3 +306,56 @@ fn test_geo_02_helper_reports_version_and_refuses_bad_arguments() {
         .unwrap();
     assert_eq!(bad.status.code(), Some(2));
 }
+
+/// GEO-03: an IGES file written by OpenCASCADE (two 100 x 50 x 20 mm boxes, the second moved
+/// 120 mm along y) loads through the helper and its bounding box is correct within 0.001 %.
+#[test]
+fn test_geo_03_iges_reference_loads_with_exact_bounding_box() {
+    for ext in ["igs", "iges"] {
+        let path = scratch(&format!("boxes.{ext}"));
+        let source_faces = write_reference(&path, "IGES", "MM");
+        assert_eq!(source_faces, 12);
+        step_import::read_iges_header(&path).unwrap();
+        let (report, mesh) = import(&path, 0.1);
+        assert_eq!(report.faces, 12, "{ext}");
+        assert_eq!(report.untessellated_faces, 0);
+        assert!(!mesh.triangles.is_empty());
+        let b = mesh.bounding_box();
+        let (min, max) = ([0.0_f64, 0.0, 0.0], [100.0_f64, 170.0, 20.0]);
+        for a in 0..3 {
+            let size = max[a] - min[a];
+            let tol = size * 1.0e-5; // 0.001 %
+            assert!(
+                (b.min[a] as f64 - min[a]).abs() <= tol,
+                "{ext} min axis {a}: {b:?}"
+            );
+            assert!(
+                (b.max[a] as f64 - max[a]).abs() <= tol,
+                "{ext} max axis {a}: {b:?}"
+            );
+        }
+    }
+}
+
+/// GEO-03: a file that is not IGES is refused with a named problem and fix, and a STEP file
+/// given the IGES extension does not crash the helper.
+#[test]
+fn test_geo_03_non_iges_file_is_refused_cleanly() {
+    let path = scratch("fake.igs");
+    std::fs::write(&path, "this is not an IGES file\n").unwrap();
+    let stl = path.with_extension("stl");
+    let err = step_import::run(
+        Path::new(HELPER),
+        &step_import::Request {
+            input: &path,
+            output_stl: &stl,
+            tolerance_mm: 0.1,
+            angle_deg: step_import::DEFAULT_ANGLE_DEG,
+        },
+        &AtomicBool::new(false),
+    )
+    .unwrap_err();
+    assert!(matches!(err, StepImportError::Kernel(_)), "{err:?}");
+    assert!(err.to_string().contains("IGES"), "{err}");
+    assert!(!err.next_action().is_empty());
+}

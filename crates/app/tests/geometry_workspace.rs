@@ -230,7 +230,7 @@ fn test_import_one_million_triangle_binary_stl() {
 /// "Retry" button through the real banner rendering path.
 #[test]
 fn test_unsupported_format_shows_message_and_retry() {
-    let path = std::env::temp_dir().join(format!("orion-bad-{}.obj", std::process::id()));
+    let path = std::env::temp_dir().join(format!("orion-bad-{}.xyz", std::process::id()));
     std::fs::write(&path, "o cube").unwrap();
     let mut screen = GeometryWorkspace::default();
     screen.import_from_path(&path);
@@ -240,7 +240,7 @@ fn test_unsupported_format_shows_message_and_retry() {
     assert_eq!(screen.state, ScreenState::Error);
     assert_eq!(
         banner.display_text(),
-        "Could not import this file: unsupported format. Choose an STL or STEP file."
+        "Could not import this file: unsupported format. Choose an STL, STEP, IGES, OBJ or PLY file."
     );
 
     let ctx = egui::Context::default();

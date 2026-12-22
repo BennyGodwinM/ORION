@@ -199,8 +199,8 @@ The specification and the reference cases give the limits. Where the specificati
 | MSH-06.3 | 3D warnings in the 2D solver log | equal to 0 | warnings | Search the log | \[ \] |
 | MSH-07.1 | Pipe flow profile error against the analytic profile | less than 2 | percent | Compare with analytic values | \[ \] |
 | MSH-07.2 | Wedge angle | less than 5 | degrees | Read the setting | \[ \] |
-| MSH-08.1 | Preview time for a 10-million-cell target | less than 5 | s | Timer | \[ \] |
-| MSH-08.2 | Preview cell size error | less than 1 | percent | Compare with the setting | \[ \] |
+| MSH-08.1 | Preview time for a 10-million-cell target | less than 5 | s | Timer | \[x\] |
+| MSH-08.2 | Preview cell size error | less than 1 | percent | Compare with the setting | \[x\] |
 
 ### 3.3 Refinement and Adaptive Meshing (MSH-09 to MSH-18)
 
@@ -658,8 +658,8 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-01.1 | Converged runs reported as fail | equal to 0 | runs | Synthetic converged run | \[ \] |
 | NUM-01.2 | Drifting runs reported as pass | equal to 0 | runs | Synthetic drifting run | \[ \] |
 | NUM-02.1 | Iterative error estimate error | within 20 | percent | Synthetic drift signal | \[ \] |
-| NUM-03.1 | Duct mass imbalance | less than 0.1 | percent | Closed-form duct | \[ \] |
-| NUM-03.2 | Report difference from an independent calculation | equal to 0 | percent | Independent script | \[ \] |
+| NUM-03.1 | Duct mass imbalance | less than 0.1 | percent | Closed-form duct | \[x\] |
+| NUM-03.2 | Report difference from an independent calculation | equal to 0 | percent | Independent script | \[x\] |
 | NUM-04.1 | Out-of-range wall face percentage error | less than 1 | percentage points | Mesh with a known region | \[ \] |
 | NUM-05.1 | Courant number difference from the solver log | equal to 0 | Courant number | Compare | \[x\] |
 | NUM-05.2 | Warnings missing for a time step that is too large | equal to 0 | warnings | Run an oversize step | \[x\] |
@@ -673,12 +673,12 @@ In this section, a check marked with the word "published" uses the reference val
 | NUM-12.1 | Measured points that fail to load from a 100-point CSV | equal to 0 | points | Load and count | \[ \] |
 | NUM-12.2 | Difference table values that differ from a hand calculation | equal to 0 | values | Compare | \[ \] |
 | NUM-13.1 | Library cases that fail to run and compare in one step | equal to 0 | cases | Run the library | \[ \] |
-| NUM-14.1 | Solvers and models with no limits section in help | equal to 0 | entries | Help text audit | \[ \] |
+| NUM-14.1 | Solvers and models with no limits section in help | equal to 0 | entries | Help text audit | \[x\] |
 | NUM-15.1 | Credibility record items missing or not marked | equal to 0 of 4 | items | Read a record | \[ \] |
 | NUM-16.1 | Momentum-balance drag difference from surface-integrated drag | within 3 | percent | Flat plate | \[ \] |
 | NUM-17.1 | Injected negative values not found | equal to 0 | values | Inject one | \[ \] |
 | NUM-18.1 | Left-right force ratio difference from 1 | within 0.5 | percent | Symmetric cylinder | \[ \] |
-| NUM-19.1 | Library cases with a missing source, tolerance, or basis | equal to 0 | cases | Library script | \[ \] |
+| NUM-19.1 | Library cases with a missing source, tolerance, or basis | equal to 0 | cases | Library script | \[x\] |
 | NUM-20.1 | Fields filled in each reference case definition | equal to 5 of 5 fields (source, citation, quantity, tolerance with unit, tolerance basis) | fields | A script reads every definition of the next phase on the day before it starts | \[x\] |
 | NUM-20.2 | Reference cases of the next phase without a definition | equal to 0 cases | cases | A script lists the propeller, ramp inlet, nozzle, store separation, and flexible flap cases and counts the missing ones | \[x\] |
 

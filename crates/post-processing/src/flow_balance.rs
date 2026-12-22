@@ -56,7 +56,7 @@ fn latest_time(case_dir: &Path) -> Option<std::path::PathBuf> {
 
 /// The values of `value` in the `patch` block of the boundaryField of `text`: a list, or one
 /// uniform value repeated `faces` times.
-fn patch_scalars(text: &str, patch: &str, faces: usize) -> Option<Vec<f64>> {
+pub(crate) fn patch_scalars(text: &str, patch: &str, faces: usize) -> Option<Vec<f64>> {
     let bf = text.find("boundaryField")?;
     let text = &text[bf..];
     let mut from = 0;
@@ -91,7 +91,7 @@ fn patch_scalars(text: &str, patch: &str, faces: usize) -> Option<Vec<f64>> {
     (values.len() == count).then_some(values)
 }
 
-fn polygon_area(points: &[[f64; 3]], face: &[usize]) -> f64 {
+pub(crate) fn polygon_area(points: &[[f64; 3]], face: &[usize]) -> f64 {
     let mut sum = [0.0; 3];
     let a = points[face[0]];
     for w in face[1..].windows(2) {
