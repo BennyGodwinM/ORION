@@ -186,6 +186,14 @@ fn main() {
                 to.as_deref(),
             ));
         }
+        Some(Command::NewCase {
+            case,
+            template,
+            list,
+        }) => {
+            logging::init();
+            std::process::exit(cli::new_case(case.as_deref(), template.as_deref(), list));
+        }
         Some(Command::PipeCase {
             case,
             diameter,
