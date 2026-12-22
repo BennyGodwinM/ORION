@@ -10,13 +10,13 @@ use std::time::{Duration, Instant};
 
 /// The export buttons' labels.
 pub const EXPORT_RESIDUALS_CSV_LABEL: &str = "Export residuals (CSV)…";
-pub const EXPORT_RESIDUALS_IMAGE_LABEL: &str = "Export residual plot (PNG)…";
-pub const EXPORT_COEFFS_CSV_LABEL: &str = "Export force coefficients (CSV)…";
-pub const EXPORT_COEFFS_IMAGE_LABEL: &str = "Export force coefficient plot (PNG)…";
-pub const EXPORT_CONTINUITY_CSV_LABEL: &str = "Export continuity errors (CSV)…";
-pub const EXPORT_CONTINUITY_IMAGE_LABEL: &str = "Export continuity error plot (PNG)…";
-pub const EXPORT_FIELD_RANGE_CSV_LABEL: &str = "Export field minimum and maximum (CSV)…";
-pub const EXPORT_FIELD_RANGE_IMAGE_LABEL: &str = "Export field minimum and maximum plot (PNG)…";
+pub const EXPORT_RESIDUALS_IMAGE_LABEL: &str = "Export residual plot…";
+pub const EXPORT_COEFFS_CSV_LABEL: &str = "Export coefficients (CSV)…";
+pub const EXPORT_COEFFS_IMAGE_LABEL: &str = "Export coefficient plot…";
+pub const EXPORT_CONTINUITY_CSV_LABEL: &str = "Export continuity (CSV)…";
+pub const EXPORT_CONTINUITY_IMAGE_LABEL: &str = "Export continuity plot…";
+pub const EXPORT_FIELD_RANGE_CSV_LABEL: &str = "Export range (CSV)…";
+pub const EXPORT_FIELD_RANGE_IMAGE_LABEL: &str = "Export range plot…";
 
 const CAPTURE_FAILED: &str = "Could not capture the plot. Try again, or use Windows' Snipping \
      Tool (Win+Shift+S).";

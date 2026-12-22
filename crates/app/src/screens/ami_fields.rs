@@ -6,7 +6,7 @@ use super::rotor_fields::{RotorFields, FIELD_LABELS};
 use meshing::ami::{AmiZone, DEFAULT_INTERFACE_LEVEL};
 
 pub const AMI_HEADING: &str = "Rotating zones (AMI)";
-pub const AMI_ADD_LABEL: &str = "Add a rotating zone (AMI)";
+pub const AMI_ADD_LABEL: &str = "Add AMI zone";
 pub const LEVEL_LABEL: &str = "Interface refinement level";
 
 /// The most zones the editor offers.

@@ -1395,7 +1395,7 @@ impl RunMonitoring {
                 if let Some(error) = &self.live_error {
                     ui.colored_label(ui.visuals().error_fg_color, error);
                 }
-                if ui.button("Apply to running solver").clicked() {
+                if ui.button("Apply to solver").clicked() {
                     self.apply_live_parameters();
                 }
                 ui.weak("The solver reads the new values at its next time step.");

@@ -35,7 +35,7 @@ pub const ADD_CRITERION_LABEL: &str = "Add criterion";
 pub const ADD_ASSUMPTION_LABEL: &str = "Add assumption";
 pub const COMPLIANCE_HEADING: &str = "Compliance claim (FAA-01)";
 pub const VV_EXPORT_LABEL: &str = "Export V&V report…";
-pub const FAA_EXPORT_LABEL: &str = "Export validation and analysis report…";
+pub const FAA_EXPORT_LABEL: &str = "Export FAA report…";
 pub const EVIDENCE_EXPORT_LABEL: &str = "Export evidence package…";
 pub const AUTHOR_LABEL: &str = "Author (for the V&V report)";
 pub const ATTACHED_TOAST: &str = "Credibility record attached to the report.";
@@ -86,7 +86,7 @@ pub struct CredibilityPanel {
     pub vv_note: Option<Result<String, String>>,
     /// MIL-06: "Export evidence package…" was pressed; the app asks for the folder.
     pub evidence_export_request: bool,
-    /// FAA-04: "Export validation and analysis report…" was pressed.
+    /// FAA-04: "Export FAA report…" was pressed.
     pub faa_export_request: bool,
     /// NUM-09: the selected run's coefficients with their numerical uncertainty, read on
     /// rebuild (mesh part from the covering study, iteration part from the history).
@@ -1029,7 +1029,7 @@ impl CredibilityPanel {
             });
         }
         ui.horizontal(|ui| {
-            if ui.button("Link run to claim").clicked() && !self.save_compliance() {
+            if ui.button("Link to claim").clicked() && !self.save_compliance() {
                 if let Some(r) = first_bad.take() {
                     r.request_focus();
                 }

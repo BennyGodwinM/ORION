@@ -91,7 +91,7 @@ pub const SETUP_EXPORT_LABEL: &str = "Export setup (text)…";
 pub const SETUP_IMPORT_LABEL: &str = "Import setup (text)…";
 /// ORN-C-002 / ORN-C-004: reads reference values and the flight condition from a design-point
 /// file (`orion-design-point/1`, e.g. written by AVIDES next to its geometry).
-pub const DESIGN_POINT_IMPORT_LABEL: &str = "Import design point (JSON)…";
+pub const DESIGN_POINT_IMPORT_LABEL: &str = "Import design point…";
 
 /// A path's file name for a note (never the whole path).
 fn file_name_of(path: &Path) -> String {
@@ -114,7 +114,7 @@ pub struct CaseSetupWizard {
     pub setup_export_request: bool,
     pub setup_import_request: bool,
     pub setup_note: Option<Result<String, String>>,
-    /// ORN-C-004: Import design point (JSON)… was pressed (the app asks for the file), and what
+    /// ORN-C-004: Import design point… was pressed (the app asks for the file), and what
     /// the last import set, one line per value with where it came from.
     pub design_point_request: bool,
     pub design_point_note: Option<Result<Vec<String>, String>>,
@@ -1268,91 +1268,106 @@ impl CaseSetupWizard {
             .collect();
         // A laminar family (icoFoam) has no turbulence inputs.
         let laminar = self.wizard.family().is_laminar();
-        for (id, label) in fields.into_iter().filter(|(id, _)| {
-            !(laminar
-                && matches!(
-                    id,
-                    FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
-                ))
-        }) {
-            let label = label.as_str();
-            let location = ErrorLocation::Field(id);
-            let focus = self.take_focus(&errors, &location);
-            let typed = !self.text_of(id).trim().is_empty();
-            let error = self
-                .visible_error(&errors, &location, typed)
-                .map(str::to_string);
-            self.commit_requested |= text_field(
-                ui,
-                label,
-                self.text_of_mut(id),
-                field_id(id),
-                error.as_deref(),
-                focus,
-                field_help(id),
-            );
-            // TOR-03-IKDRVS2: a prefilled declared default says so while it is unchanged.
-            if let Some(hint) = self.default_hint(id) {
-                ui.weak(hint);
-            }
-        }
+        egui::CollapsingHeader::new("Inflow and fluid")
+            .default_open(true)
+            .show_remembered(ui, "case_setup/inflow", |ui| {
+                for (id, label) in fields.into_iter().filter(|(id, _)| {
+                    !(laminar
+                        && matches!(
+                            id,
+                            FieldId::TurbulenceIntensity | FieldId::TurbulenceLengthScale
+                        ))
+                }) {
+                    let label = label.as_str();
+                    let location = ErrorLocation::Field(id);
+                    let focus = self.take_focus(&errors, &location);
+                    let typed = !self.text_of(id).trim().is_empty();
+                    let error = self
+                        .visible_error(&errors, &location, typed)
+                        .map(str::to_string);
+                    self.commit_requested |= text_field(
+                        ui,
+                        label,
+                        self.text_of_mut(id),
+                        field_id(id),
+                        error.as_deref(),
+                        focus,
+                        field_help(id),
+                    );
+                    // TOR-03-IKDRVS2: a prefilled declared default says so while it is unchanged.
+                    if let Some(hint) = self.default_hint(id) {
+                        ui.weak(hint);
+                    }
+                }
 
-        // ADV-13: a compressible family below Mach 0.3 warns and offers the incompressible one.
-        if let Some(warning) = self.wizard.low_mach_warning() {
-            ui.colored_label(
-                ui.visuals().warn_fg_color,
-                format!("Low Mach number: {}", warning.message),
-            );
-            ui.label(case_writer::wizard_state::LOW_MACH_GUIDANCE);
-            if ui
-                .button(format!("Use {} instead", warning.offer.v2406_application()))
-                .on_hover_text(format!("Switch the case to {}", warning.offer.label()))
-                .clicked()
-            {
-                self.wizard.switch_to_incompressible();
-                self.commit_requested = true;
-            }
-        }
+                // ADV-13: a compressible family below Mach 0.3 warns and offers the incompressible one.
+                if let Some(warning) = self.wizard.low_mach_warning() {
+                    ui.colored_label(
+                        ui.visuals().warn_fg_color,
+                        format!("Low Mach number: {}", warning.message),
+                    );
+                    ui.label(case_writer::wizard_state::LOW_MACH_GUIDANCE);
+                    if ui
+                        .button(format!("Use {} instead", warning.offer.v2406_application()))
+                        .on_hover_text(format!("Switch the case to {}", warning.offer.label()))
+                        .clicked()
+                    {
+                        self.wizard.switch_to_incompressible();
+                        self.commit_requested = true;
+                    }
+                }
+            });
 
         self.render_flow_calculator(ui);
-        self.render_force_monitoring(ui, &errors);
-        self.render_function_objects(ui, &errors);
+        egui::CollapsingHeader::new("Force monitoring")
+            .default_open(true)
+            .show_remembered(ui, "case_setup/force_monitoring", |ui| {
+                self.render_force_monitoring(ui, &errors);
+            });
+        egui::CollapsingHeader::new("Function objects")
+            .default_open(true)
+            .show_remembered(ui, "case_setup/function_objects", |ui| {
+                self.render_function_objects(ui, &errors);
+            });
 
         if laminar {
             ui.label("Laminar flow: no turbulence model is used.");
             return;
         }
-        let label = ui.label("Turbulence model");
-        let model = &mut self.wizard.schemes.turbulence_model;
-        let mut selected = false;
-        ui.horizontal(|ui| {
-            egui::ComboBox::from_id_source("case_setup_turbulence_model")
-                .selected_text(model.name())
-                .show_ui(ui, |ui| {
-                    for candidate in TurbulenceModel::ALL {
-                        selected |= crate::widgets::selectable::selectable_value(
-                            ui,
-                            model,
-                            candidate,
-                            candidate.name(),
-                        )
-                        .changed();
-                    }
-                })
-                .response
-                .on_hover_text("The turbulence model the solver uses")
-                .labelled_by(label.id);
-            crate::option_help::button(ui, "case.turbulence_model");
-        });
-        self.commit_requested |= selected;
+        egui::CollapsingHeader::new("Turbulence model")
+            .default_open(true)
+            .show_remembered(ui, "case_setup/turbulence", |ui| {
+                let label = ui.label("Turbulence model");
+                let model = &mut self.wizard.schemes.turbulence_model;
+                let mut selected = false;
+                ui.horizontal(|ui| {
+                    egui::ComboBox::from_id_source("case_setup_turbulence_model")
+                        .selected_text(model.name())
+                        .show_ui(ui, |ui| {
+                            for candidate in TurbulenceModel::ALL {
+                                selected |= crate::widgets::selectable::selectable_value(
+                                    ui,
+                                    model,
+                                    candidate,
+                                    candidate.name(),
+                                )
+                                .changed();
+                            }
+                        })
+                        .response
+                        .on_hover_text("The turbulence model the solver uses")
+                        .labelled_by(label.id);
+                    crate::option_help::button(ui, "case.turbulence_model");
+                });
+                self.commit_requested |= selected;
 
-        // PHY-05: the wall treatment, with its error (k-epsilon cannot resolve the wall).
-        let label = ui.label(WALL_TREATMENT_FIELD);
-        let treatment = &mut self.wizard.wall_treatment;
-        let mut selected = false;
-        let response = ui
-            .horizontal(|ui| {
-                let r = egui::ComboBox::from_id_source("case_setup_wall_treatment")
+                // PHY-05: the wall treatment, with its error (k-epsilon cannot resolve the wall).
+                let label = ui.label(WALL_TREATMENT_FIELD);
+                let treatment = &mut self.wizard.wall_treatment;
+                let mut selected = false;
+                let response = ui
+                    .horizontal(|ui| {
+                        let r = egui::ComboBox::from_id_source("case_setup_wall_treatment")
                     .selected_text(treatment.label())
                     .show_ui(ui, |ui| {
                         for candidate in WallTreatment::ALL {
@@ -1370,21 +1385,22 @@ impl CaseSetupWizard {
                         "How the flow is modelled next to walls: wall functions or resolved",
                     )
                     .labelled_by(label.id);
-                crate::option_help::button(ui, "case.wall_treatment");
-                r
-            })
-            .inner;
-        self.commit_requested |= selected;
-        let location = ErrorLocation::WallTreatment;
-        if self.take_focus(&errors, &location) {
-            response.request_focus();
-        }
-        if let Some(error) = self
-            .visible_error(&errors, &location, true)
-            .map(str::to_string)
-        {
-            ui.colored_label(ui.visuals().error_fg_color, error);
-        }
+                        crate::option_help::button(ui, "case.wall_treatment");
+                        r
+                    })
+                    .inner;
+                self.commit_requested |= selected;
+                let location = ErrorLocation::WallTreatment;
+                if self.take_focus(&errors, &location) {
+                    response.request_focus();
+                }
+                if let Some(error) = self
+                    .visible_error(&errors, &location, true)
+                    .map(str::to_string)
+                {
+                    ui.colored_label(ui.visuals().error_fg_color, error);
+                }
+            });
     }
 
     /// PHY-21: the function-object list — forces and force coefficients (switched by "Monitor
@@ -1865,92 +1881,100 @@ impl CaseSetupWizard {
             .solver_family
             .unwrap_or(SolverFamily::SteadyIncompressibleRans);
         let current = self.wizard.schemes.preset(family);
-        let label = ui.label("Scheme preset");
-        let mut picked = None;
-        ui.horizontal(|ui| {
-            egui::ComboBox::from_id_source("case_setup_scheme_preset")
-                .selected_text(current.map(|p| p.label()).unwrap_or("Custom"))
-                .show_ui(ui, |ui| {
-                    for preset in SchemePreset::ALL {
-                        if crate::widgets::selectable::selectable_label(
-                            ui,
-                            current == Some(preset),
-                            preset.label(),
+        egui::CollapsingHeader::new("Numerical schemes")
+            .default_open(true)
+            .show_remembered(ui, "case_setup/schemes", |ui| {
+                let label = ui.label("Scheme preset");
+                let mut picked = None;
+                ui.horizontal(|ui| {
+                    egui::ComboBox::from_id_source("case_setup_scheme_preset")
+                        .selected_text(current.map(|p| p.label()).unwrap_or("Custom"))
+                        .show_ui(ui, |ui| {
+                            for preset in SchemePreset::ALL {
+                                if crate::widgets::selectable::selectable_label(
+                                    ui,
+                                    current == Some(preset),
+                                    preset.label(),
+                                )
+                                .clicked()
+                                {
+                                    picked = Some(preset);
+                                }
+                            }
+                        })
+                        .response
+                        .on_hover_text(
+                            "A set of numerical schemes: pick one to fill the scheme entries",
                         )
-                        .clicked()
-                        {
-                            picked = Some(preset);
-                        }
-                    }
-                })
-                .response
-                .on_hover_text("A set of numerical schemes: pick one to fill the scheme entries")
-                .labelled_by(label.id);
-            crate::option_help::button(ui, "case.scheme_preset");
-        });
-        ui.label(
-            current
-                .map(|p| p.description())
-                .unwrap_or("Custom schemes: your own entries below."),
-        );
-        if let Some(preset) = picked.filter(|p| Some(*p) != current) {
-            self.wizard.schemes.apply_preset(preset, family);
-            self.commit_requested = true;
-        }
-        // UIX-37 / A.3: custom scheme entries are advanced options, hidden until the toggle is
-        // on. They stay in view while the schemes are already custom or one has a problem.
-        ui.checkbox(
-            &mut self.options_view.show_advanced,
-            "Show advanced options (custom schemes)",
-        )
-        .on_hover_text("Also show the custom divergence, gradient and Laplacian scheme entries");
-        let scheme_problem = [
-            FieldId::DivScheme,
-            FieldId::GradScheme,
-            FieldId::LaplacianScheme,
-        ]
-        .iter()
-        .any(|id| {
-            self.visible_error(&errors, &ErrorLocation::Field(*id), true)
-                .is_some()
-        });
-        let show_schemes = self.options_view.show_advanced || current.is_none() || scheme_problem;
-        for (id, label) in [
-            (FieldId::DivScheme, "Divergence scheme"),
-            (FieldId::GradScheme, "Gradient scheme"),
-            (FieldId::LaplacianScheme, "Laplacian scheme"),
-        ]
-        .into_iter()
-        .filter(|_| show_schemes)
-        {
-            let location = ErrorLocation::Field(id);
-            let focus = self.take_focus(&errors, &location);
-            let error = self
-                .visible_error(&errors, &location, true)
-                .map(str::to_string);
-            self.commit_requested |= text_field(
-                ui,
-                label,
-                self.text_of_mut(id),
-                field_id(id),
-                error.as_deref(),
-                focus,
-                field_help(id),
-            );
-        }
-        if ui
-            .button("Reset to defaults")
-            .on_hover_text("Put the numerical schemes back to the preset's defaults")
-            .clicked()
-        {
-            self.wizard.schemes = SchemeDefaults::default();
-            self.commit_requested = true;
-        }
+                        .labelled_by(label.id);
+                    crate::option_help::button(ui, "case.scheme_preset");
+                });
+                ui.label(
+                    current
+                        .map(|p| p.description())
+                        .unwrap_or("Custom schemes: your own entries below."),
+                );
+                if let Some(preset) = picked.filter(|p| Some(*p) != current) {
+                    self.wizard.schemes.apply_preset(preset, family);
+                    self.commit_requested = true;
+                }
+                // UIX-37 / A.3: custom scheme entries are advanced options, hidden until the toggle is
+                // on. They stay in view while the schemes are already custom or one has a problem.
+                ui.checkbox(
+                    &mut self.options_view.show_advanced,
+                    "Show advanced options (custom schemes)",
+                )
+                .on_hover_text(
+                    "Also show the custom divergence, gradient and Laplacian scheme entries",
+                );
+                let scheme_problem = [
+                    FieldId::DivScheme,
+                    FieldId::GradScheme,
+                    FieldId::LaplacianScheme,
+                ]
+                .iter()
+                .any(|id| {
+                    self.visible_error(&errors, &ErrorLocation::Field(*id), true)
+                        .is_some()
+                });
+                let show_schemes =
+                    self.options_view.show_advanced || current.is_none() || scheme_problem;
+                for (id, label) in [
+                    (FieldId::DivScheme, "Divergence scheme"),
+                    (FieldId::GradScheme, "Gradient scheme"),
+                    (FieldId::LaplacianScheme, "Laplacian scheme"),
+                ]
+                .into_iter()
+                .filter(|_| show_schemes)
+                {
+                    let location = ErrorLocation::Field(id);
+                    let focus = self.take_focus(&errors, &location);
+                    let error = self
+                        .visible_error(&errors, &location, true)
+                        .map(str::to_string);
+                    self.commit_requested |= text_field(
+                        ui,
+                        label,
+                        self.text_of_mut(id),
+                        field_id(id),
+                        error.as_deref(),
+                        focus,
+                        field_help(id),
+                    );
+                }
+                if ui
+                    .button("Reset to defaults")
+                    .on_hover_text("Put the numerical schemes back to the preset's defaults")
+                    .clicked()
+                {
+                    self.wizard.schemes = SchemeDefaults::default();
+                    self.commit_requested = true;
+                }
+            });
 
         // PHY-07: the steady run's iteration count, convergence targets and relaxation.
         // PHY-10: a transient run's end time, time step, Courant limit and write interval.
-        ui.separator();
-        ui.strong("Solver controls");
+        egui::CollapsingHeader::new("Solver controls").default_open(true).show_remembered(ui, "case_setup/solver_controls", |ui| {
         let transient = self.wizard.family().is_transient();
         let adjusts = self.wizard.family().adjusts_time_step();
         let control_fields: &[(FieldId, &str)] = if transient {
@@ -2038,7 +2062,7 @@ impl CaseSetupWizard {
                 .inner;
         }
         if ui
-            .button("Reset solver controls to defaults")
+            .button("Reset solver controls")
             .on_hover_text("Put the iteration count, targets and relaxation back to the defaults")
             .clicked()
         {
@@ -2049,90 +2073,99 @@ impl CaseSetupWizard {
             };
             self.commit_requested = true;
         }
+        });
 
         // PHY-19: the linear solvers and tolerances.
-        ui.separator();
-        let label = ui.label(LINEAR_SOLVERS_LABEL);
-        let preset = &mut self.wizard.linear_solvers;
-        let mut selected = false;
-        egui::ComboBox::from_id_source("case_setup_linear_solvers")
-            .selected_text(preset.label())
-            .show_ui(ui, |ui| {
-                for candidate in case_writer::linear_solvers::LinearSolverPreset::ALL {
-                    selected |= crate::widgets::selectable::selectable_value(
-                        ui,
-                        preset,
-                        candidate,
-                        candidate.label(),
-                    )
-                    .changed();
-                }
-            })
-            .response
-            .on_hover_text("The linear solvers and tolerances written to fvSolution")
-            .labelled_by(label.id);
-        self.commit_requested |= selected;
-        ui.weak(self.wizard.linear_solvers.description());
+        egui::CollapsingHeader::new("Linear solvers")
+            .default_open(true)
+            .show_remembered(ui, "case_setup/linear_solvers", |ui| {
+                let label = ui.label(LINEAR_SOLVERS_LABEL);
+                let preset = &mut self.wizard.linear_solvers;
+                let mut selected = false;
+                egui::ComboBox::from_id_source("case_setup_linear_solvers")
+                    .selected_text(preset.label())
+                    .show_ui(ui, |ui| {
+                        for candidate in case_writer::linear_solvers::LinearSolverPreset::ALL {
+                            selected |= crate::widgets::selectable::selectable_value(
+                                ui,
+                                preset,
+                                candidate,
+                                candidate.label(),
+                            )
+                            .changed();
+                        }
+                    })
+                    .response
+                    .on_hover_text("The linear solvers and tolerances written to fvSolution")
+                    .labelled_by(label.id);
+                self.commit_requested |= selected;
+                ui.weak(self.wizard.linear_solvers.description());
+            });
 
         // PHY-17: how the flow fields start.
-        ui.separator();
-        let label = ui.label(INITIAL_CONDITIONS_LABEL);
-        let initial = &mut self.wizard.initial_condition;
-        let mut selected = false;
-        egui::ComboBox::from_id_source("case_setup_initial_conditions")
-            .selected_text(initial.label())
-            .show_ui(ui, |ui| {
-                for candidate in case_writer::initial_conditions::InitialCondition::ALL {
-                    selected |= crate::widgets::selectable::selectable_value(
-                        ui,
-                        initial,
-                        candidate,
-                        candidate.label(),
+        egui::CollapsingHeader::new("Initial conditions")
+            .default_open(true)
+            .show_remembered(ui, "case_setup/initial_conditions", |ui| {
+                let label = ui.label(INITIAL_CONDITIONS_LABEL);
+                let initial = &mut self.wizard.initial_condition;
+                let mut selected = false;
+                egui::ComboBox::from_id_source("case_setup_initial_conditions")
+                    .selected_text(initial.label())
+                    .show_ui(ui, |ui| {
+                        for candidate in case_writer::initial_conditions::InitialCondition::ALL {
+                            selected |= crate::widgets::selectable::selectable_value(
+                                ui,
+                                initial,
+                                candidate,
+                                candidate.label(),
+                            )
+                            .changed();
+                        }
+                    })
+                    .response
+                    .on_hover_text(
+                        "How the fields start: uniform values, or mapped from an earlier case",
                     )
-                    .changed();
-                }
-            })
-            .response
-            .on_hover_text("How the fields start: uniform values, or mapped from an earlier case")
-            .labelled_by(label.id);
-        self.commit_requested |= selected;
-        match self.wizard.initial_condition {
-            InitialCondition::Uniform => {}
-            InitialCondition::PotentialFlow => {
-                ui.weak(POTENTIAL_FLOW_NOTE);
-            }
-            InitialCondition::MapFromPrevious => {
-                ui.weak(MAP_NOTE);
-                ui.horizontal(|ui| {
-                    let name = self
-                        .wizard
-                        .map_source
-                        .as_deref()
-                        .and_then(|p| p.file_name())
-                        .map(|n| n.to_string_lossy().into_owned());
-                    ui.label(match &name {
-                        Some(n) => format!("Map from: {n}"),
-                        None => "Map from: no case chosen yet".to_string(),
-                    });
-                    let button = ui
-                        .button(CHOOSE_MAP_SOURCE_LABEL)
-                        .on_hover_text("Pick the finished case whose result starts this run");
-                    let location = ErrorLocation::InitialConditions;
-                    if self.take_focus(&errors, &location) {
-                        button.request_focus();
+                    .labelled_by(label.id);
+                self.commit_requested |= selected;
+                match self.wizard.initial_condition {
+                    InitialCondition::Uniform => {}
+                    InitialCondition::PotentialFlow => {
+                        ui.weak(POTENTIAL_FLOW_NOTE);
                     }
-                    if button.clicked() {
-                        self.map_source_request = true;
+                    InitialCondition::MapFromPrevious => {
+                        ui.weak(MAP_NOTE);
+                        ui.horizontal(|ui| {
+                            let name = self
+                                .wizard
+                                .map_source
+                                .as_deref()
+                                .and_then(|p| p.file_name())
+                                .map(|n| n.to_string_lossy().into_owned());
+                            ui.label(match &name {
+                                Some(n) => format!("Map from: {n}"),
+                                None => "Map from: no case chosen yet".to_string(),
+                            });
+                            let button = ui.button(CHOOSE_MAP_SOURCE_LABEL).on_hover_text(
+                                "Pick the finished case whose result starts this run",
+                            );
+                            let location = ErrorLocation::InitialConditions;
+                            if self.take_focus(&errors, &location) {
+                                button.request_focus();
+                            }
+                            if button.clicked() {
+                                self.map_source_request = true;
+                            }
+                        });
+                        if let Some(error) = self
+                            .visible_error(&errors, &ErrorLocation::InitialConditions, true)
+                            .map(str::to_string)
+                        {
+                            ui.colored_label(ui.visuals().error_fg_color, error);
+                        }
                     }
-                });
-                if let Some(error) = self
-                    .visible_error(&errors, &ErrorLocation::InitialConditions, true)
-                    .map(str::to_string)
-                {
-                    ui.colored_label(ui.visuals().error_fg_color, error);
                 }
-            }
-        }
+            });
     }
 
     /// PHY-17: the previous case the user picked to map from (Choose previous case).
