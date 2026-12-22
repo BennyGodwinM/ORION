@@ -107,17 +107,17 @@ fn uix_36_3_geometry_entity_inputs_each_have_a_pick_button() {
             "no {mode:?} mode: {texts:?}"
         );
     }
-    // Material point, refinement box 1, Scale's pivot.
+    // Material point, refinement box 1, Scale's pivot, and measure points A, B and C (GEO-11).
     assert_eq!(
         texts.iter().filter(|t| *t == "Pick").count(),
-        3,
+        6,
         "{texts:?}"
     );
     ws.transform_panel.set_kind(TransformKind::Mirror);
     let texts = render(&mut ws);
     assert_eq!(
         texts.iter().filter(|t| *t == "Pick").count(),
-        3,
+        6,
         "{texts:?}"
     );
 }

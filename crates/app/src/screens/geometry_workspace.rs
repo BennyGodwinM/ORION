@@ -311,6 +311,50 @@ pub fn geometry_defects_text(d: GeometryDefects) -> String {
 }
 
 /// Formats a count with thousands separators: 1000000 -> "1,000,000".
+/// GEO-07: the counts of the fixes beyond hole filling, e.g. "2 duplicate triangles removed ·
+/// 1 degenerate triangle removed · 4 triangles flipped".
+/// A measured number to four significant-ish places, without trailing noise.
+fn measure_number(v: f64) -> String {
+    format!("{v:.4}")
+}
+
+fn units_symbol(units: Units) -> &'static str {
+    match units {
+        Units::Millimeters => "mm",
+        Units::Centimeters => "cm",
+        Units::Meters => "m",
+        Units::Inches => "in",
+        Units::Feet => "ft",
+    }
+}
+
+pub fn repair_fixes_text(report: &RepairReport) -> String {
+    format!(
+        "{} removed · {} removed · {} flipped",
+        count_of(
+            report.duplicates_removed,
+            "duplicate triangle",
+            "duplicate triangles"
+        ),
+        count_of(
+            report.degenerates_removed,
+            "degenerate triangle",
+            "degenerate triangles"
+        ),
+        count_of(report.normals_flipped, "triangle", "triangles"),
+    )
+}
+
+/// The Repair result line under the model summary.
+pub fn repair_report_text(report: &RepairReport) -> String {
+    format!(
+        "Repaired: {} closed · volume change {:.2}% · {}",
+        count_of(report.loops_fixed, "loop", "loops"),
+        report.volume_change_percent(),
+        repair_fixes_text(report)
+    )
+}
+
 pub fn format_count(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
@@ -625,6 +669,10 @@ pub struct GeometryWorkspace {
     pub view: crate::viewport::MeshViewport,
     /// The GPU render state the view draws with (set by `gui.rs` each frame; `None` in tests).
     pub render_state: Option<egui_wgpu::RenderState>,
+    /// GEO-11: the points picked for the distance and angle readouts (A, B, C).
+    pub measure_points: [Option<[f64; 3]>; 3],
+    /// GEO-11: the model's measurements, with the mesh revision they were made for.
+    pub measure_cache: Option<(u64, Option<geometry::measure::Measurements>)>,
     /// UIX-36: the input whose "Pick" button is armed.
     pub pick_armed: Option<crate::picking::PickTarget>,
     /// What the view's pick scene was built from: (mesh revision, patch fingerprint).
@@ -706,6 +754,8 @@ impl Default for GeometryWorkspace {
             options_view: Default::default(),
             view: crate::viewport::MeshViewport::new(),
             render_state: None,
+            measure_points: [None; 3],
+            measure_cache: None,
             pick_armed: None,
             pick_scene_key: None,
             pick_note: None,
@@ -985,6 +1035,7 @@ impl GeometryWorkspace {
                 self.imported_mesh = Some(mesh);
                 self.mesh_revision += 1;
                 self.transforms.clear();
+                self.measure_points = [None; 3];
                 self.imported_file_name = outcome.file_name;
                 self.repair_report = None;
                 self.patches = PatchSet::default();
@@ -1260,10 +1311,11 @@ impl GeometryWorkspace {
         match rx.try_recv() {
             Ok((mesh, report, defects)) => {
                 tracing::info!(
-                    "geometry: repaired {}; {} remain; volume change {:.2}%",
+                    "geometry: repaired {}; {} remain; volume change {:.2}%; {}",
                     count_of(report.loops_fixed, "loop", "loops"),
                     open_edge_loops_text(report.remaining_open_loops),
-                    report.volume_change_percent()
+                    report.volume_change_percent(),
+                    repair_fixes_text(&report)
                 );
                 self.imported_mesh = Some(mesh);
                 self.mesh_revision += 1;
@@ -2256,11 +2308,7 @@ impl GeometryWorkspace {
             self.render_step_tolerance(ui);
         }
         if let Some(report) = &self.repair_report {
-            ui.label(format!(
-                "Repaired: {} closed · volume change {:.2}%",
-                count_of(report.loops_fixed, "loop", "loops"),
-                report.volume_change_percent()
-            ));
+            ui.label(repair_report_text(report));
         }
         ui.label(open_edge_loops_text(self.watertight_loop_count));
         if let Some(defects) = self.geometry_defects {
@@ -2323,6 +2371,9 @@ impl GeometryWorkspace {
                     });
                 });
         }
+
+        ui.separator();
+        view.section(ui, PANEL, "Measure", |ui| self.render_measure_panel(ui));
 
         ui.separator();
         view.section(ui, PANEL, "Wrap surface", |ui| self.render_wrap_panel(ui));
@@ -2541,6 +2592,89 @@ impl GeometryWorkspace {
         self.options_view = view;
     }
 
+    /// GEO-11: the model's measurements, recomputed only when the mesh changes.
+    fn measurements(&mut self) -> Option<geometry::measure::Measurements> {
+        let mesh = self.imported_mesh.as_ref()?;
+        if self.measure_cache.map(|(rev, _)| rev) != Some(self.mesh_revision) {
+            self.measure_cache = Some((self.mesh_revision, geometry::measure::measure(mesh)));
+        }
+        self.measure_cache.and_then(|(_, m)| m)
+    }
+
+    /// GEO-11: the Measure section — the model's bounding box, surface area and enclosed
+    /// volume, and the distance and angle between points picked in the 3D view.
+    pub fn render_measure_panel(&mut self, ui: &mut egui::Ui) {
+        let Some(m) = self.measurements() else {
+            ui.label("No model to measure. Import a geometry file to see its size.");
+            return;
+        };
+        let unit = self.length_units().map_or("model units", units_symbol);
+        let size = m.bbox_size();
+        ui.label(format!(
+            "Bounding box size: {} × {} × {} {unit}",
+            measure_number(size[0]),
+            measure_number(size[1]),
+            measure_number(size[2])
+        ));
+        ui.label(format!(
+            "Bounding box minimum: {}, {}, {} {unit}",
+            measure_number(m.bbox_min[0]),
+            measure_number(m.bbox_min[1]),
+            measure_number(m.bbox_min[2])
+        ));
+        ui.label(format!(
+            "Bounding box maximum: {}, {}, {} {unit}",
+            measure_number(m.bbox_max[0]),
+            measure_number(m.bbox_max[1]),
+            measure_number(m.bbox_max[2])
+        ));
+        ui.label(format!(
+            "Surface area: {} {unit}²",
+            measure_number(m.surface_area)
+        ));
+        if m.volume_is_reliable {
+            ui.label(format!(
+                "Enclosed volume: {} {unit}³",
+                measure_number(m.enclosed_volume)
+            ));
+        } else {
+            ui.label("Enclosed volume: not available — the surface is open. Repair it first.");
+        }
+        ui.add_space(4.0);
+        for i in 0..3u8 {
+            ui.horizontal(|ui| {
+                let name = crate::picking::measure_point_name(i);
+                let text = match self.measure_points[i as usize] {
+                    Some(p) => format!("Measure point {name}: {}", crate::picking::format_point(p)),
+                    None => format!("Measure point {name}: not picked"),
+                };
+                ui.label(text);
+                self.pick_button(ui, crate::picking::PickTarget::MeasurePoint(i));
+            });
+        }
+        let [a, b, c] = self.measure_points;
+        match (a, b) {
+            (Some(a), Some(b)) => ui.label(format!(
+                "Distance A to B: {} {unit}",
+                measure_number(geometry::measure::distance(a, b))
+            )),
+            _ => ui.label("Distance A to B: pick points A and B."),
+        };
+        match (a, b, c) {
+            (Some(a), Some(b), Some(c)) => {
+                let text = match geometry::measure::angle_at_vertex(a, b, c) {
+                    Some(deg) => format!("Angle A-B-C at B: {deg:.2}°"),
+                    None => "Angle A-B-C at B: undefined — two of the points coincide.".to_string(),
+                };
+                ui.label(text)
+            }
+            _ => ui.label("Angle A-B-C at B: pick points A, B and C."),
+        };
+        if ui.button("Clear measure points").clicked() {
+            self.measure_points = [None; 3];
+        }
+    }
+
     /// UIX-36: a "Pick" button for `target`; a click arms it (or disarms it when armed).
     fn pick_button(&mut self, ui: &mut egui::Ui, target: crate::picking::PickTarget) {
         if crate::picking::pick_button(ui, target, self.pick_armed) {
@@ -2661,6 +2795,15 @@ impl GeometryWorkspace {
                     }
                     self.pick_note =
                         Some(format!("Refinement box {} set from the box region.", i + 1));
+                }
+            }
+            Some(PickTarget::MeasurePoint(i)) => {
+                if let (Some(p), Some(slot)) = (
+                    PickTarget::point_of(selection),
+                    self.measure_points.get_mut(i as usize),
+                ) {
+                    *slot = Some(p);
+                    self.pick_note = None;
                 }
             }
             Some(t @ (PickTarget::TransformPivot | PickTarget::MirrorPlane)) => {

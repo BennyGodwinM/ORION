@@ -580,6 +580,9 @@ pub(crate) mod tests {
                     volume_before: 1.0,
                     volume_after: 1.001,
                     remaining_open_loops: 0,
+                    duplicates_removed: 3,
+                    degenerates_removed: 2,
+                    normals_flipped: 4,
                 }),
                 wrap_report: Some((
                     WrapReport {
