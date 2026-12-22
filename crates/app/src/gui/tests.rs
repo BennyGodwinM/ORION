@@ -4751,7 +4751,7 @@ fn test_tor_05_qgkx7gx_empty_state_until_a_run_converges_links_to_run_monitor() 
     let output = settled_with(&ctx, &mut app, TALL_WINDOW, &[EMPTY_TEXT, GO_TO_RUN_LINK]);
     assert_eq!(EMPTY_TEXT, "No converged run to inspect yet.");
     assert!(painted(&output, "No converged run to inspect yet."));
-    assert!(painted(&output, "Go to Run & Monitor"));
+    assert!(painted(&output, "Go to Run"));
     click_text_at(&ctx, &mut app, TALL_WINDOW, &output, GO_TO_RUN_LINK);
     assert_eq!(app.active_tab, 3, "the link opens Run & Monitoring");
 

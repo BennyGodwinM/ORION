@@ -7320,6 +7320,8 @@ impl OrionApp {
         ui: &mut egui::Ui,
         render_state: Option<&egui_wgpu::RenderState>,
     ) {
+        // Cards read best at a line length of about a screen, not across a 4K window.
+        ui.set_max_width(ui.available_width().min(1600.0));
         let now = self.now();
         let case_dir = self.mesh.case_dir.clone();
         let (_, case_name) = self.project_dir_and_name();

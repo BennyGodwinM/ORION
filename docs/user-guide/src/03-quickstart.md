@@ -242,7 +242,7 @@ You can click **Stop** at any time. The run then reads `Status: Stopped (resumab
 **How you know it finished.** The status line reads `Status: Converged`. ORION then opens the **Post-Processing** tab by itself. If it ends with `Status: Finished (not converged)` the run reached the iteration limit without meeting the criterion. The plots are still valid, and you can click **Run** again.
 
 ::: note
-**Post-Processing stays Empty unless the run converges.** The tab loads results only when the latest run is `Converged`. After `Finished (not converged)`, `Failed` or `Stopped` it shows `No converged run to inspect yet.` and the link `Go to Run & Monitor`. Run longer, or set a monitored-quantity stop rule, until the status reads `Converged` (Chapter 23).
+**Post-Processing stays Empty unless the run converges.** The tab loads results only when the latest run is `Converged`. After `Finished (not converged)`, `Failed` or `Stopped` it shows `No converged run to inspect yet.` and the button `Go to Run`. Run longer, or set a monitored-quantity stop rule, until the status reads `Converged` (Chapter 23).
 :::
 
 ## Step 9: Look at the result

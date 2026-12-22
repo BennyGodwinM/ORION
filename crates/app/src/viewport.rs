@@ -333,6 +333,8 @@ pub struct MeshViewport {
     /// When set, the view takes the height left in its panel minus this much for what is drawn
     /// under it (never less than `VIEWPORT_HEIGHT`).
     pub reserve_below: Option<f32>,
+    /// When set, the view is exactly this tall (a screen that lays the view beside its tools).
+    pub fixed_height: Option<f32>,
     /// UIX-34: the camera as `fit_camera` left it, for "Reset view" and "Zoom to fit".
     home: Option<OrbitCamera>,
     /// UIX-34: what the last right-click met; the menu lists commands for it.
@@ -367,6 +369,7 @@ impl MeshViewport {
             pick: PickState::default(),
             clip: None,
             reserve_below: None,
+            fixed_height: None,
             home: None,
             context_object: crate::view_menu::ViewObject::Background,
         }
@@ -789,6 +792,7 @@ impl MeshViewport {
         render_state: Option<&egui_wgpu::RenderState>,
     ) -> egui::Response {
         let height = match self.reserve_below {
+            _ if self.fixed_height.is_some() => self.fixed_height.unwrap_or(VIEWPORT_HEIGHT),
             // The height still visible in the panel (a scroll area gives its content no limit).
             Some(reserve) => (ui.clip_rect().max.y - ui.cursor().min.y - reserve)
                 .min(ui.available_width() * 0.8)
