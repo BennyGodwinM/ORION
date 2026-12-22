@@ -160,15 +160,31 @@ pub fn write_case(
         Ok(Some(t)) => {
             let control_dict =
                 set_top_level_entry(control_dict, "endTime", &t.end_time_s.to_string());
-            let control_dict =
-                set_top_level_entry(control_dict, "deltaT", &t.time_step_s.to_string());
+            // PHY-06: an adjustable run starts at a fraction of the user's step (see
+            // `START_STEP_FRACTION`); the solver grows it to the Courant target.
+            let first_step = if t.adjust_time_step {
+                format!(
+                    "{:.6e}",
+                    t.time_step_s * crate::compressible::START_STEP_FRACTION
+                )
+                .parse()
+                .unwrap_or(t.time_step_s)
+            } else {
+                t.time_step_s
+            };
+            let control_dict = set_top_level_entry(control_dict, "deltaT", &first_step.to_string());
             let control_dict = set_top_level_entry(
                 control_dict,
                 "adjustTimeStep",
                 if t.adjust_time_step { "yes" } else { "no" },
             );
-            let control_dict =
-                set_top_level_entry(control_dict, "maxCo", &t.max_courant.to_string());
+            // PHY-06: the user's limit is a ceiling; write a share of it (see
+            // `PIMPLE_COURANT_MARGIN`) so no step's Courant number runs over it.
+            let control_dict = set_top_level_entry(
+                control_dict,
+                "maxCo",
+                &crate::compressible::written_pimple_max_courant(t.max_courant).to_string(),
+            );
             let control_dict = set_top_level_entry(
                 control_dict,
                 "writeControl",
@@ -1757,9 +1773,9 @@ mod tests {
             ("application", "pimpleFoam"),
             ("solver", "incompressibleFluid"),
             ("endTime", "0.5"),
-            ("deltaT", "0.0002"),
+            ("deltaT", "0.00004"),
             ("adjustTimeStep", "yes"),
-            ("maxCo", "0.8"),
+            ("maxCo", "0.64"),
             ("writeControl", "adjustableRunTime"),
             ("writeInterval", "0.05"),
             ("purgeWrite", "0"),
@@ -1903,7 +1919,7 @@ mod tests {
             Some("rhoPimpleFoam")
         );
         assert_eq!(top_level(&control, "solver").as_deref(), Some("fluid"));
-        assert_eq!(top_level(&control, "maxCo").as_deref(), Some("1"));
+        assert_eq!(top_level(&control, "maxCo").as_deref(), Some("0.8"));
         let schemes = read(&dir, "system/fvSchemes");
         assert!(schemes.contains("default Euler;"));
         assert!(schemes.contains("div(phi,e) Gauss upwind;"));
