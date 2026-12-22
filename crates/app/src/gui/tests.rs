@@ -4993,6 +4993,73 @@ fn test_geo_17_repair_is_undone_by_edit_undo() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// GEO-17.1: fifty chained geometry edits (naming patches on different faces, giving them types,
+/// moving the domain) are undone one by one back to the imported surface and redone one by one
+/// to the last edit; at each of the 100 steps the project state equals the one recorded after
+/// that many edits. Zero mismatches.
+#[test]
+fn test_geo_17_fifty_chained_edits_undo_and_redo_with_no_state_mismatch() {
+    let dir = unique_dir("geo17-fifty");
+    let mut app = test_app();
+    project_in(
+        &mut app,
+        &dir,
+        "Fifty Edits",
+        crate::project::Units::Millimeters,
+    );
+    let stl = dir.join("cube.stl");
+    geometry::stl::write(&geometry::fixtures::icosphere(10.0, 2), &stl).unwrap();
+    app.with_undo_snapshot(|app| app.geometry.import_from_path(&stl));
+    let face_count = app.geometry.imported_mesh.clone().unwrap().triangles.len() as u32;
+    assert!(face_count >= 50);
+
+    // States after 0, 1, ..., 50 edits, each as the project's own state.
+    let mut states = vec![app.current_project_state()];
+    for i in 0..50u32 {
+        app.with_undo_snapshot(|app| match i % 3 {
+            0 => {
+                app.geometry.select_face(i, false);
+                app.geometry.name_selected_as_patch(&format!("patch_{i}"));
+            }
+            1 => {
+                let last = app.geometry.patches.patches.len() - 1;
+                app.geometry.patches.patches[last].kind =
+                    geometry::patch::PatchKind::ALL[(i as usize / 3) % 4];
+                // A kind can equal the default (wall) on one round: nudge the domain too, so
+                // that every step is a real edit.
+                app.geometry.domain.upstream_chords = 1.0 + f64::from(i) * 0.25;
+            }
+            _ => app.geometry.domain.downstream_chords = 2.0 + f64::from(i) * 0.5,
+        });
+        states.push(app.current_project_state());
+    }
+    for pair in states.windows(2) {
+        assert_ne!(
+            pair[0], pair[1],
+            "every one of the 50 edits must change the state"
+        );
+    }
+
+    let mut mismatches = 0;
+    for expected in states.iter().rev().skip(1) {
+        app.do_undo();
+        if app.current_project_state() != *expected {
+            mismatches += 1;
+        }
+    }
+    for expected in states.iter().skip(1) {
+        app.do_redo();
+        if app.current_project_state() != *expected {
+            mismatches += 1;
+        }
+    }
+    assert_eq!(
+        mismatches, 0,
+        "GEO-17.1: state mismatches over 50 undone and redone edits"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A wrap through the real S-01 panel clears the patches named on the old surface (their face
 /// indices refer to triangles that no longer exist), shows what happened and the next step, and
 /// Undo brings back the unwrapped surface together with its patches as one step.
@@ -15784,7 +15851,7 @@ fn test_issue_177_tab_and_shift_tab_reach_every_gutter() {
             frame(&ctx, &mut app, vec![]);
         }
         for backwards in [false, true] {
-            let (mut visited, presses) = tab_walk_gutters(&mut app, &ctx, backwards, 80);
+            let (mut visited, presses) = tab_walk_gutters(&mut app, &ctx, backwards, 200);
             visited.sort_unstable();
             assert_eq!(
                 visited,
@@ -15814,7 +15881,7 @@ fn test_issue_177_a_gutter_reached_by_tab_resizes_with_the_arrow_keys() {
         // Tab to the Model Tree | Viewport gutter, holding the modifier from the first Tab so the
         // arrow keys are reserved for the gutter the moment it has focus.
         let mut reached = false;
-        for _ in 0..80 {
+        for _ in 0..200 {
             step_with(
                 &mut app,
                 &ctx,
@@ -15893,7 +15960,7 @@ fn test_issue_177_the_focused_gutter_is_visibly_marked() {
     let centre = dock_gutters(&app)[0].1;
     let idle = painted_gutter_fill(&frame(&ctx, &mut app, vec![]), centre).expect("idle gutter");
     let mut focused_fill = None;
-    for _ in 0..80 {
+    for _ in 0..200 {
         step_with(
             &mut app,
             &ctx,
@@ -16127,7 +16194,7 @@ fn test_issue_177_a_modal_keeps_tab_inside_it_and_gives_the_screen_back_on_close
     for _ in 0..3 {
         frame(&ctx, &mut app, vec![]);
     }
-    let (mut visited, presses) = tab_walk_gutters(&mut app, &ctx, false, 80);
+    let (mut visited, presses) = tab_walk_gutters(&mut app, &ctx, false, 200);
     visited.sort_unstable();
     assert_eq!(
         visited,

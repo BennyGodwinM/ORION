@@ -4,6 +4,11 @@
     "Y",
     "Z"
   ],
+  "DomainShape": [
+    "Box",
+    "Cylinder",
+    "HalfSpace"
+  ],
   "FieldCondition": [
     "FixedValue",
     "FreestreamPressure",

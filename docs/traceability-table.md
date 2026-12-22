@@ -133,23 +133,23 @@ A row with two codes, for example I+S, needs both tests to pass.
 
 | ID     | Pri | Ph  | Test | Reference case                                | Status      |
 |--------|-----|-----|------|-----------------------------------------------|-------------|
-| GEO-01 | P0  | 2   | U+R  | 1-million-triangle binary STL                 | In progress |
+| GEO-01 | P0  | 2   | U+R  | 1-million-triangle binary STL                 | Passing     |
 | GEO-02 | P0  | 8a  | U+V  | Reference STEP assembly                       | Passing     |
-| GEO-03 | P1  | 8a  | U    | One file per format                           | Not started |
+| GEO-03 | P1  | 8a  | U    | One file per format                           | Passing     |
 | GEO-04 | P0  | 2   | U    | 1000 mm part, unit selection                  | Passing     |
 | GEO-05 | P0  | 2   | P    | Rotation and inverse rotation                 | Passing     |
 | GEO-06 | P0  | 2   | U    | STL with 5 injected holes, clean sphere       | Passing     |
-| GEO-07 | P1  | 2   | U    | STL with 5 injected holes                     | In progress |
-| GEO-08 | P0  | 2   | G    | 10 named face groups                          | In progress |
-| GEO-09 | P0  | 2   | U    | Unit cube                                     | In progress |
+| GEO-07 | P1  | 2   | U    | STL with 5 injected holes                     | Passing     |
+| GEO-08 | P0  | 2   | G    | 10 named face groups                          | Passing     |
+| GEO-09 | P0  | 2   | U    | Unit cube                                     | Passing     |
 | GEO-10 | P0  | 2   | U    | Unit cube                                     | Passing     |
-| GEO-11 | P1  | 8a  | U    | Unit cube and unit sphere                     | Not started |
-| GEO-12 | P0  | 2   | U+G  | 10 chord upstream, 20 chord downstream domain | In progress |
+| GEO-11 | P1  | 8a  | U    | Unit cube and unit sphere                     | Passing     |
+| GEO-12 | P0  | 2   | U+G  | 10 chord upstream, 20 chord downstream domain | Passing     |
 | GEO-13 | P0  | 2   | U    | Typed-size shapes                             | Passing     |
 | GEO-14 | P1  | 7   | R    | Sphere clip plane at 60 FPS                   | In progress |
 | GEO-15 | P2  | 8a  | U    | Block with cylinder subtract                  | Not started |
 | GEO-16 | P1  | 8a  | R    | 10-million-triangle STL                       | In progress |
-| GEO-17 | P0  | 2   | P    | 50 chained geometry edits                     | In progress |
+| GEO-17 | P0  | 2   | P    | 50 chained geometry edits                     | Passing     |
 
 ### 3.2 Mesh Types and Dimensionality (MSH-01 to MSH-08)
 

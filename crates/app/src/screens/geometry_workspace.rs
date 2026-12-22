@@ -2380,9 +2380,6 @@ impl GeometryWorkspace {
         }
 
         ui.separator();
-        view.section(ui, PANEL, "Measure", |ui| self.render_measure_panel(ui));
-
-        ui.separator();
         view.section(ui, PANEL, "Wrap surface", |ui| self.render_wrap_panel(ui));
 
         ui.separator();
@@ -2407,6 +2404,11 @@ impl GeometryWorkspace {
             "{} face(s) selected",
             format_count(self.selected_faces.len())
         ));
+        // GEO-09: how a click selects faces (one face, a connected surface, or by feature angle).
+        self.face_select_ui(ui);
+
+        ui.separator();
+        view.section(ui, PANEL, "Measure", |ui| self.render_measure_panel(ui));
 
         ui.separator();
         view.section(ui, PANEL, "Patches", |ui| {
@@ -2696,7 +2698,11 @@ impl GeometryWorkspace {
             }
             _ => ui.label("Angle A-B-C at B: pick points A, B and C."),
         };
-        if ui.button("Clear measure points").clicked() {
+        if ui
+            .button("Clear measure points")
+            .on_hover_text("Forget points A, B and C so you can pick new ones.")
+            .clicked()
+        {
             self.measure_points = [None; 3];
         }
     }
@@ -2758,7 +2764,6 @@ impl GeometryWorkspace {
     pub fn render_3d_view(&mut self, ui: &mut egui::Ui) {
         self.sync_pick_scene();
         ui.label("3D view");
-        self.face_select_ui(ui);
         self.view.pick_toolbar(ui, &crate::picking::PickMode::ALL);
         if let Some(target) = self.pick_armed {
             ui.label(format!(
