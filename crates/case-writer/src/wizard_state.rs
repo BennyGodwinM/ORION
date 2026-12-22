@@ -1029,6 +1029,10 @@ pub struct WizardState {
     /// shear-layer thickness). Not saved while at their defaults.
     #[serde(default, skip_serializing_if = "crate::les::DesSettings::is_default")]
     pub des: crate::les::DesSettings,
+    /// ADV-34: the user's own chemistry for a reacting family, imported from OpenFOAM
+    /// `reactions` and thermo files; `None` uses the built-in one-step methane chemistry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imported_chemistry: Option<crate::chemistry_import::ImportedChemistry>,
 }
 
 /// A reacting family's validated mixture inputs.
