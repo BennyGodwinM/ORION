@@ -78,7 +78,8 @@ The 3D Viewport panel shows one of four states.
 1. Click **New Project**.
 2. In the **New Project** dialog, type a **Project name**.
 3. Choose **Units**: `mm`, `cm`, `m`, `in` or `ft`. The default comes from **Settings > General**.
-4. Click **Create**.
+4. Optionally choose **Start from**: **Empty project**, or a ready-made case (external aerodynamics, internal flow, external flow for icing preparation). A template is written into the project's case folder, and a note under the project buttons lists the commands to run. It uses metres whatever the project unit is. The same cases come from `orion new-case`.
+5. Click **Create**.
 
 **Expected result.** The dialog closes and the project exists. ORION writes `<name>.orion.json` into your Documents folder (the Windows Documents folder of your account; if that cannot be found, the Windows temporary folder). The dialog does not ask for a folder. **Save As…** writes a copy under a new name.
 

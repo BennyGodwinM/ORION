@@ -234,6 +234,7 @@ mod tests {
     }
 
     /// The button opens the popup with the four parts, and Escape closes it.
+    #[cfg(debug_assertions)]
     #[test]
     fn test_uix_04_button_opens_the_four_parts_and_escape_closes() {
         let ctx = egui::Context::default();

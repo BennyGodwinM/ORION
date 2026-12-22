@@ -1,4 +1,4 @@
-//! Settings > OpenFOAM (S-07), Epic 5VCJdAl: finds the WSL2 distributions and the OpenFOAM
+//! Settings > OpenFOAM, Epic 5VCJdAl: finds the WSL2 distributions and the OpenFOAM
 //! v2406 / OpenFOAM 11 installations in them, lets the user choose one (or add one from any
 //! folder with "Browse…"), and keeps that choice — which meshing, solver runs, convergence
 //! studies and headless runs all use.
@@ -173,7 +173,7 @@ pub struct SettingsAction {
     /// The chosen installation changed (Save, or the automatic choice) — persist it.
     pub choice_changed: bool,
     /// "General settings…" was pressed (issue #73): the shell closes this screen and opens
-    /// Settings > General (S-08).
+    /// Settings > General.
     pub open_general: bool,
     /// The control that opened this screen, passed on to S-08 so that closing it returns focus
     /// there (UX Baseline "Keyboard & focus").

@@ -1,7 +1,12 @@
+// A Windows GUI-subsystem program: double-clicking `orion.exe` opens no console window. A start
+// from a terminal still prints there (`console_attach`).
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use app::cli::{self, Cli, Command, EXIT_SUCCESS};
 use app::{gui, logging};
 
 fn main() {
+    app::console_attach::attach_parent_console();
     let cli: Cli = cli::parse();
 
     // `orion --headless <script>` (CLAUDE.md "Local Environment") is the same run as

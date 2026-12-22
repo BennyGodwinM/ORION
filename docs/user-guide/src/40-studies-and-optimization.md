@@ -1,13 +1,13 @@
 ---
 title: "Studies and Optimization"
-summary: "Parametric studies in ORION: parameters, the study matrix, running cases through the queue, results, stability derivatives, comparison studies and branching. What exists today and what does not."
+summary: "Parametric studies in ORION: parameters, the study matrix, running cases through the queue, results, stability derivatives, designs of experiments, surrogates, optimization searches, comparison studies and branching. What exists today and what does not."
 status: DRAFT
 ---
 
 One run answers one question. A design question ("how does lift change from -2° to 12° angle of attack?", "which turbulence model should I trust here?") needs many runs that differ in one thing and are otherwise identical. ORION calls that a **study**. This chapter covers every study tool that exists in the application today, in the order you use them.
 
-::: important {title="Studies, not an optimizer"}
-ORION has **no optimization loop**: nothing searches the parameter space for you, adjusts a design toward a target, or fits a surrogate model. You choose the cases, ORION runs them and tabulates the answers, and you decide what to change next. The tools below (the study matrix, the results table, derivatives and comparison studies) are the building blocks for that manual loop. See Not yet (@sec:studies-not-yet) at the end.
+::: note {title="A study gives you the cases; a search gives you the best one"}
+You choose the cases, ORION runs them and tabulates the answers. For a search, the **Study design and optimization** group (see Where things are) runs a program you supply once per evaluation and keeps the best. ORION has no built-in gradient or adjoint optimizer. See Not yet (@sec:studies-not-yet).
 :::
 
 ## Where things are
@@ -22,8 +22,9 @@ The study tools live on the **Case Setup** tab, under the four-step wizard, in a
 | **Stability and control derivatives** | Slopes of the coefficients against a swept parameter. |
 | **Envelope load cases** | A form that fills the matrix with flight-envelope corner points. |
 | **Validation ranges** | The conditions a validation comparison covers. |
+| **Study design and optimization** | A Latin hypercube design, uncertainty and surrogate, an optimization search, branching a case and comparing numerical settings. |
 
-Some tools sit elsewhere: the run queue is on **Run & Monitoring**, the study animation is on **Post-Processing**, and the mesh convergence (GCI) study is on **History & Trust**. Two things are command-line only: `branch-case` and `compare-study` (see Command-line equivalents (@sec:studies-cli)).
+Some tools sit elsewhere: the run queue is on **Run & Monitoring**, the study animation is on **Post-Processing**, and the mesh convergence (GCI) study is on **History & Trust**. Every tool here also has a command (see Command-line equivalents (@sec:studies-cli)).
 
 A study starts from a case that **Case Setup has already written**. Without one, **Run study** refuses with "There is no case written from Case Setup yet. Finish Case Setup and write the case, then run the study."
 
@@ -138,14 +139,14 @@ For certification-style load cases, **Envelope load cases** fills the matrix wit
 
 ## Compare studies: schemes and turbulence models
 
-A comparison study asks "how much does this modelling choice change my answer?". It is **command line only** today:
+A comparison study asks "how much does this modelling choice change my answer?". In the window, open **Study design and optimization** and **Compare numerical settings**. Choose what to compare, then press **Make comparison cases**. ORION copies the meshed case once per option from Case Setup and queues the copies. Run the queue on **Run & Monitor**. When the cases finish, press **Read comparison** to see the table and write the plot. The same study from the command line:
 
 ```text
 orion compare-study CASE --setup case-setup.toml --vary schemes
 orion compare-study CASE --setup case-setup.toml --vary turbulence
 ```
 
-`CASE` is a written, meshed case; `--setup` is the file from **Case Setup > Export setup**. ORION makes one case per option in a new `compare-<setting>-<n>.study` folder beside the case, keeping the mesh and rewriting each case from the setup with only that setting changed:
+`CASE` is a written, meshed case; `--setup` is the file from **Case Setup > Export setup** (the window uses the setup on screen). ORION makes one case per option in a new `compare-<setting>-<n>.study` folder beside the case, keeping the mesh and rewriting each case from the setup with only that setting changed:
 
 - `--vary schemes`: first-order upwind, second-order linearUpwind, limited limitedLinear;
 - `--vary turbulence`: kEpsilon, kOmegaSST, SpalartAllmaras (each with its own `0/` fields).
@@ -156,7 +157,7 @@ The spread is the point: a 35 % spread across three schemes tells you the answer
 
 ## Branching a case
 
-To try one change without touching the original, branch it (command line only):
+To try one change without touching the original, branch it. In the window, open **Branch a case**, choose the parameter, type the new value and press **Branch case**; the folder defaults to a name beside the case. From the command line:
 
 ```text
 orion branch-case CASE --out NEWDIR --set speed=40
@@ -172,6 +173,16 @@ After a run, the **Run queue** offers **Refine from result**: it picks the cells
 
 A parametric study varies the *flow*. A convergence study varies the *mesh* to show that your answer does not depend on it. On **History & Trust**, **New Convergence Study…** opens a form with **Refinement ratio**, **Output quantities** and **GCI tolerance (%)**; **Start study** copies the case into three meshes ("Preparing meshes — copying the case for the three-mesh study…") and runs them. Each mesh records its mesh version, and a study whose mesh has changed on disk is flagged with the instruction to start a new one. The result feeds the mesh part of the numerical uncertainty above. [Numerical trust](15-numerical-trust.md) explains the method; the command-line `orion time-step-study` does the same for the time step of a transient case.
 
+## Design of experiments, uncertainty, surrogates and search
+
+The **Study design and optimization** group holds the tools that go beyond a fixed list of cases. Each part calls the same code as its command.
+
+- **Latin hypercube design.** Type one parameter per line, as `alpha=-2:8` for a uniform range or `speed=normal:40:2` for a normal spread, then the number of samples and a seed. **Make design** works out the cases. **Use in study** puts them into the study matrix as a list of cases, and **Export design (CSV)…** saves the table. A parameter the study does not have is named, so you can add it under **Parameters** first.
+- **Uncertainty and surrogate.** After the cases have run and the results are read, choose a coefficient. **Propagate uncertainty** gives its mean and variance over the cases. **Fit surrogate** interpolates it over the varied parameters and reports the model error, measured by leaving each case out in turn. Type `alpha=3` under **Predict at** for a prediction. A point outside the cases is called an extrapolation, and the model error does not apply there.
+- **Optimization.** Give the bounds, one parameter per line, and a program. ORION runs the program once per evaluation with each parameter as a `NAME=VALUE` argument. The program prints the objective to minimize as its last line. **Run search** shows progress, **Stop search** ends it after the evaluation in progress, and **Export search (CSV)…** saves every evaluation and the best one. An external optimizer program can take over the search through JSON lines on its standard input and output.
+
+Each evaluation may run a solver, so a long search can take hours. The window stays responsive while it runs.
+
 ## Command-line equivalents {#sec:studies-cli}
 
 | Task | Command |
@@ -179,6 +190,11 @@ A parametric study varies the *flow*. A convergence study varies the *mesh* to s
 | Run a list of flow combinations with no GUI | `orion run-script SWEEP.toml --headless` (or `orion --headless SWEEP.toml`) |
 | Compare schemes or turbulence models | `orion compare-study CASE --setup FILE --vary schemes\|turbulence` |
 | Branch a case with one change | `orion branch-case CASE --out DIR --set name=value` |
+| Latin hypercube design | `orion lhs-design --var alpha=-2:8 --samples 20 --out FILE` |
+| Mean and variance of a sampled study | `orion propagate-uncertainty STUDY --coefficient Cd` |
+| Surrogate of a coefficient | `orion surrogate STUDY --coefficient Cl --at alpha=3` |
+| Search with an evaluator program | `orion optimize --var alpha=-2:8 --evaluator PROGRAM --evals 20` |
+| New case from a template | `orion new-case CASE --template external-aero` |
 | Derivatives from a finished study | `orion study-derivatives STUDY --out FILE --sweep alpha` |
 | Merge two results tables | `orion merge-studies FIRST.csv SECOND.csv --out FILE` |
 
@@ -186,4 +202,4 @@ There is no `orion sweep` command; the headless sweep is `run-script`. A sweep f
 
 ## Not yet {#sec:studies-not-yet}
 
-Not built: any optimization loop (gradient-based, adjoint, genetic or surrogate-driven), design-of-experiments beyond the three matrix types, a Study-panel button for `compare-study` or `branch-case` (both are command-line only), and derivative uncertainty columns. Planned items are tracked in [Limitations and roadmap](54-limitations-and-roadmap.md).
+Not built: a gradient-based or adjoint optimizer (the search is ORION's simplex or an external program you supply), a multi-objective search, and derivative uncertainty columns. A search needs an evaluator program: ORION does not yet wrap a study as one. Planned items are tracked in [Limitations and roadmap](54-limitations-and-roadmap.md).

@@ -377,7 +377,8 @@ fn test_menu_items_display_accelerators() {
 
 // ---- app-level egui harness ------------------------------------------------------------
 
-const SCREEN: egui::Vec2 = egui::vec2(1280.0, 900.0);
+// The window the harness lays out at. 960 high: the top bar, the workflow steps and the next-step bar take 120 points of chrome that the old workflow bar did not.
+const SCREEN: egui::Vec2 = egui::vec2(1280.0, 960.0);
 
 fn unique_dir(label: &str) -> PathBuf {
     static COUNTER: AtomicU32 = AtomicU32::new(0);
@@ -1848,7 +1849,7 @@ fn test_import_opens_native_filtered_dialog() {
     }
 }
 
-// ---- Epic notBBDU: History & Trust (S-06) Change History ------------------------------
+// ---- Epic notBBDU: History & Trust Change History ------------------------------
 
 use crate::screens::case_setup_wizard::field_id;
 use crate::screens::history_trust::{
@@ -2098,7 +2099,7 @@ fn replay_without(
 }
 
 /// TOR-06-4WlJ8AX — Given a case with zero recorded changes, When the user opens History &
-/// Trust (S-06), Then it should display "No changes recorded yet for this case."
+/// Trust, Then it should display "No changes recorded yet for this case."
 #[test]
 fn test_tor_06_4wlj8ax_zero_changes_renders_exact_empty_text() {
     let dir = unique_dir("history-empty");
@@ -2122,7 +2123,7 @@ fn test_tor_06_4wlj8ax_zero_changes_renders_exact_empty_text() {
 
 /// TOR-06-euXu5ZG — Given 50 scripted edits have been made to a case (typed into Case Setup's
 /// fields and committed with Enter, as a user would), When the user opens the Change History
-/// table on History & Trust (S-06), Then it should list all 50 edits in order, And each row
+/// table on History & Trust, Then it should list all 50 edits in order, And each row
 /// should show the field, old value, new value, and timestamp.
 #[test]
 fn test_tor_06_euxu5zg_fifty_wizard_edits_listed_in_order_with_field_old_new_time() {
@@ -2672,7 +2673,7 @@ fn test_mesh_override_row_offers_no_suppress() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// ---- Epic YptOlU9: Run & Monitoring (S-04) ----------------------------------------------
+// ---- Epic YptOlU9: Run & Monitoring ----------------------------------------------
 
 use crate::screens::run_monitoring::{
     EMPTY_STATE_TEXT as S04_EMPTY_TEXT, RESUME_BUTTON, RUN_BUTTON, STOP_BUTTON,
@@ -2731,7 +2732,7 @@ fn record_opened_logs(app: &mut OrionApp) -> Arc<Mutex<Vec<PathBuf>>> {
 
 /// Given a validated case ready to solve: a project whose Case Setup is solved (the Run &
 /// Monitor tab is enabled), its case written (`system/controlDict` present), single-core, with
-/// Run & Monitoring (S-04) showing.
+/// Run & Monitoring showing.
 /// PHY-23: the initial fields and schemes a case needs to pass the pre-run check (no mesh
 /// patches, so no boundary conditions are needed).
 fn write_runnable_case_files(case_dir: &std::path::Path) {
@@ -2822,7 +2823,7 @@ fn repaint_delay(output: &egui::FullOutput) -> Duration {
 }
 
 /// TOR-04-62vW5Nx — Given a case with no run started yet, When the user opens Run &
-/// Monitoring (S-04), Then it displays "No run started yet.", And a "Run" button is visible
+/// Monitoring, Then it displays "No run started yet.", And a "Run" button is visible
 /// (and is a working button: clicking it starts the solver).
 #[test]
 fn test_tor_04_62vw5nx_empty_state_shows_exact_text_and_a_run_button() {
@@ -2849,7 +2850,7 @@ fn test_tor_04_62vw5nx_empty_state_shows_exact_text_and_a_run_button() {
 }
 
 /// TOR-04-alxx3vv — Given a validated case ready to solve, When the user clicks "Run" on Run &
-/// Monitoring (S-04), Then the residual plot adds a new point within 1 second of each solver
+/// Monitoring, Then the residual plot adds a new point within 1 second of each solver
 /// iteration: every frame polls the solver (and asks to be repainted within 100 ms while it
 /// runs), and the frame that receives an iteration's output plots that iteration.
 #[test]
@@ -3368,6 +3369,118 @@ fn test_mon_09_monitoring_view_with_20_variables_stays_within_its_frame_budget()
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// This process's CPU time (user plus system) in seconds and its resident memory in bytes,
+/// read from `/proc/self` (Linux).
+#[cfg(target_os = "linux")]
+fn process_cpu_and_rss() -> (f64, u64) {
+    let stat = std::fs::read_to_string("/proc/self/stat").unwrap();
+    // Fields after the `(name)` entry; utime and stime are the 14th and 15th overall.
+    let after = &stat[stat.rfind(')').unwrap() + 2..];
+    let fields: Vec<&str> = after.split_whitespace().collect();
+    let ticks: f64 = fields[11].parse::<f64>().unwrap() + fields[12].parse::<f64>().unwrap();
+    let status = std::fs::read_to_string("/proc/self/status").unwrap();
+    let kb: u64 = status
+        .lines()
+        .find_map(|l| l.strip_prefix("VmRSS:"))
+        .and_then(|v| v.split_whitespace().next()?.parse().ok())
+        .unwrap();
+    (ticks / 100.0, kb * 1024)
+}
+
+/// MON-09.1 and MON-09.2, opt-in (`ORION_REAL_MON09=1`, Linux, `cargo test --release -p app
+/// --lib -- --ignored test_mon_09_one_hour`; `ORION_MON09_SECONDS` shortens it, default 3600):
+/// the monitoring view of a run that grows by about 5 iterations a second with 20 plotted
+/// variables, drawn and tessellated at the pace a live run repaints (`live_repaint_interval`),
+/// for an hour. CPU time and resident memory are read from `/proc/self` every minute; the
+/// CPU share over the whole hour must stay under 5 percent of one core and the memory under
+/// 200 MB. It measures the app's own work (frame logic and egui tessellation); GPU command
+/// submission on Windows is not part of this machine's numbers.
+#[test]
+#[ignore = "an hour long; set ORION_REAL_MON09=1 and run with --ignored in release"]
+#[cfg(target_os = "linux")]
+fn test_mon_09_one_hour_run_with_20_variables_cpu_and_memory() {
+    if std::env::var("ORION_REAL_MON09").as_deref() != Ok("1") {
+        return;
+    }
+    let seconds: u64 = std::env::var("ORION_MON09_SECONDS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(3600);
+    let (dir, _, _, mut app, ctx) = s04_app("s04-mon09-hour");
+    // One batch per poll: 1 iteration, so a poll every 200 ms (the repaint pace of a frame
+    // costing a few milliseconds) is about 5 iterations a second, a fast run of a case with 20
+    // solved variables (a 20-variable case is a big one: a real log of it grows about 2.6 KB an
+    // iteration, each sample and its log lines cost the app about 7 KB). Made as they are
+    // polled, so the hour's output is not held in memory ahead of the run.
+    fn batch(n: u64) -> Vec<String> {
+        (1..=1u64)
+            .flat_map(|j| {
+                let i = n + j;
+                let mut lines = vec![format!("Time = {i}")];
+                for k in 0..20 {
+                    let residual = 1.0 / (1.0 + (i as f64) * 0.001 * (k as f64 + 1.0));
+                    lines.push(format!(
+                        "smoothSolver:  Solving for var{k}, Initial residual = {residual}, \
+                         Final residual = {residual}, No Iterations 2"
+                    ));
+                }
+                lines.push(format!("ExecutionTime = {i}.5 s  ClockTime = {i} s"));
+                lines
+            })
+            .collect()
+    }
+    let backend = StubBackend::new().with_output_generator(batch);
+    queue_stub_backends(&mut app, vec![backend]);
+    let output = frames_until_visible(&ctx, &mut app, &[RUN_BUTTON]);
+    press_and_release(&ctx, &mut app, &output, RUN_BUTTON);
+    for _ in 0..20 {
+        frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+    }
+    let (cpu_start, rss_start) = process_cpu_and_rss();
+    let started = std::time::Instant::now();
+    let mut next_report = std::time::Duration::from_secs(60);
+    let mut peak_rss = rss_start;
+    let mut last_frame = std::time::Duration::from_millis(1);
+    while started.elapsed() < std::time::Duration::from_secs(seconds) {
+        let frame_started = std::time::Instant::now();
+        let output = frame_at(&ctx, &mut app, TALL_WINDOW, vec![]);
+        let _ = ctx.tessellate(output.shapes, output.pixels_per_point);
+        last_frame = frame_started.elapsed();
+        let wait = crate::gui::live_repaint_interval(last_frame).saturating_sub(last_frame);
+        std::thread::sleep(wait);
+        if started.elapsed() >= next_report {
+            next_report += std::time::Duration::from_secs(60);
+            let (cpu, rss) = process_cpu_and_rss();
+            peak_rss = peak_rss.max(rss);
+            eprintln!(
+                "MON-09 {:>5} s: {} samples, frame {last_frame:?}, cpu share so far {:.2} %, rss {} MB",
+                started.elapsed().as_secs(),
+                app.run_monitoring.samples().len(),
+                (cpu - cpu_start) / started.elapsed().as_secs_f64() * 100.0,
+                rss / 1_000_000
+            );
+        }
+    }
+    let (cpu_end, rss_end) = process_cpu_and_rss();
+    peak_rss = peak_rss.max(rss_end);
+    let share = (cpu_end - cpu_start) / started.elapsed().as_secs_f64();
+    eprintln!(
+        "MON-09 done: {} s, {} samples, {:.2} percent of one core, rss {} MB at start, {} MB at end, \
+         {} MB peak, last frame {last_frame:?}",
+        started.elapsed().as_secs(),
+        app.run_monitoring.samples().len(),
+        share * 100.0,
+        rss_start / 1_000_000,
+        rss_end / 1_000_000,
+        peak_rss / 1_000_000
+    );
+    assert!(app.run_monitoring.samples().len() > (seconds as usize) * 3);
+    assert_eq!(app.run_monitoring.residual_fields().len(), 20);
+    assert!(share < 0.05, "{share} of one core");
+    assert!(peak_rss < 200_000_000, "{peak_rss} bytes resident");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Item 1: the active run keeps being polled while another tab is showing.
 #[test]
 fn test_active_run_is_polled_while_another_tab_shows() {
@@ -3487,7 +3600,7 @@ fn test_tor_04_j9u9mft_stop_at_iteration_500_ends_process_and_resumes() {
 
 /// TOR-04-TOXhzlQ — Given a run whose residuals are decreasing toward the convergence
 /// criterion, When the criterion is met, Then S-04 marks the run "Converged", And
-/// Post-Processing (S-05) opens automatically — even when another tab is showing.
+/// Post-Processing opens automatically — even when another tab is showing.
 #[test]
 fn test_tor_04_toxhzlq_converged_run_is_marked_and_opens_post_processing() {
     let (dir, name, case_dir, mut app, ctx) = s04_app("s04-converge");
@@ -3515,7 +3628,7 @@ fn test_tor_04_toxhzlq_converged_run_is_marked_and_opens_post_processing() {
         }
     }
     let post_output = post_output.expect("Post-Processing never opened");
-    // And Post-Processing (S-05) opened automatically, on the converged case.
+    // And Post-Processing opened automatically, on the converged case.
     assert_eq!(app.active_tab, 4);
     assert!(
         painted(&post_output, "Post-Processing"),
@@ -4146,7 +4259,7 @@ fn test_s04_run_history_reachable_at_minimum_window() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// ---- Post-Processing (S-05) -----------------------------------------------------------------
+// ---- Post-Processing -----------------------------------------------------------------
 
 use crate::screens::post_processing::{
     fixtures, format_number, ADD_CUT_PLANE_LABEL, CANCEL_LABEL, EMPTY_TEXT, EXPORT_REPORT_LABEL,
@@ -4288,7 +4401,7 @@ fn add_cut_plane_and_click(
 
 /// TOR-05-jOrfkkV — Given a completed OpenFOAM case run from a plain WSL terminal, not
 /// through the application (hand-written OpenFOAM files, no Run History record, no app
-/// metadata), When the user opens that case's project in Post-Processing (S-05), Then the
+/// metadata), When the user opens that case's project in Post-Processing, Then the
 /// final time directory's fields are readable and displayed: every field's min / max / mean
 /// with its units, and the case's mesh in the viewport coloured by the pressure field.
 #[test]
@@ -4337,7 +4450,7 @@ fn test_tor_05_jorfkkv_external_case_fields_are_displayed_on_mesh_and_summary() 
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// TOR-05-z7SkUGs — Given a converged run open in Post-Processing (S-05), When the user clicks
+/// TOR-05-z7SkUGs — Given a converged run open in Post-Processing, When the user clicks
 /// "Add Cut Plane" then clicks a point on it in the 3D viewport, Then the point readout
 /// displays the field values at that exact point (the affine reference fields' analytic
 /// values there, in their units).
@@ -4601,8 +4714,8 @@ fn test_file_menu_has_export_report_with_ctrl_e() {
 
 /// TOR-05-QgkX7gX — Given no run has converged yet (none at all; or the latest run still
 /// running, failed, or stopped — even with complete fields already on disk), When the user
-/// opens Post-Processing (S-05), Then it displays "No converged run to inspect yet.", And a
-/// link to Run & Monitoring (S-04) is visible — and takes the user there.
+/// opens Post-Processing, Then it displays "No converged run to inspect yet.", And a
+/// link to Run & Monitoring is visible — and takes the user there.
 #[test]
 fn test_tor_05_qgkx7gx_empty_state_until_a_run_converges_links_to_run_monitor() {
     use run_control::history::RunStatusRecord;
@@ -4640,7 +4753,7 @@ fn test_tor_05_qgkx7gx_empty_state_until_a_run_converges_links_to_run_monitor() 
 }
 
 /// TOR-05-NdYX1ws — Given a run whose final time directory is still being written (p written,
-/// U not yet), When the user opens Post-Processing (S-05) for that run, Then it displays the
+/// U not yet), When the user opens Post-Processing for that run, Then it displays the
 /// named error, And a "Retry" button is visible — which, once the write finishes, loads it.
 #[test]
 fn test_tor_05_ndyx1ws_half_written_time_directory_shows_error_and_retry_loads() {
@@ -6104,7 +6217,7 @@ fn assert_cell_matches(key: &(String, String, String), got: &[String; 3], expect
 }
 
 /// TOR-05-vVxfHwY — Given a converged run with the wall patches "wing" and "fuselage", solved
-/// with force and moment monitoring switched on in Case Setup, open in Post-Processing (S-05),
+/// with force and moment monitoring switched on in Case Setup, open in Post-Processing,
 /// When the user opens the Force Breakdown table, Then the table lists "wing", "fuselage", and
 /// "Total", each with pressure, viscous, and total force components and moments about the
 /// moment centre set in Case Setup, And each value equals the matching value in the case's
@@ -7933,7 +8046,7 @@ fn select_derived_field(ctx: &egui::Context, app: &mut OrionApp, label: &str) {
 }
 
 /// TOR-05-qfryvEN — Given a converged 10-cell reference case with a known analytic velocity
-/// and pressure field, open in Post-Processing (S-05), When the user opens the field selector,
+/// and pressure field, open in Post-Processing, When the user opens the field selector,
 /// Then "Total pressure", "Vorticity", "Q-criterion", "Wall shear stress", and "y+" are listed
 /// (read from the rendered drop-down), And each of those fields, when displayed — selected,
 /// then read by clicking each cell centre on the cut plane in the viewport — equals the
@@ -8047,7 +8160,7 @@ fn test_tor_05_qfryven_field_selector_lists_derived_fields_matching_analytic_val
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// ---- Epic 5VCJdAl: Settings > OpenFOAM (S-07) in the app ------------------------------------
+// ---- Epic 5VCJdAl: Settings > OpenFOAM in the app ------------------------------------
 
 use crate::screens::openfoam_settings::{
     missing_chosen_text, OpenFoamChoice as Choice, Refusal, SETTINGS_TITLE,
@@ -8213,7 +8326,7 @@ fn native_menu_strings_of(hmenu: isize) -> Vec<String> {
 }
 
 /// TOR-04-tELvvgt — Given the application open on any workflow tab, When the user chooses File >
-/// Settings…, Then Settings > OpenFOAM (S-07) opens, And the item shows no accelerator (the
+/// Settings…, Then Settings > OpenFOAM opens, And the item shows no accelerator (the
 /// native item's own label has no tab-separated shortcut, unlike File > Open Project…).
 #[test]
 fn test_tor_04_telvvgt_file_settings_opens_s07_without_accelerator() {
@@ -8254,7 +8367,7 @@ fn test_tor_04_telvvgt_file_settings_opens_s07_without_accelerator() {
 
 /// TOR-04-WPrADCJ — Given an error banner that names "Settings > OpenFOAM" (the solver could not
 /// start: WSL2 distribution not found), When the user activates its "Open Settings" action,
-/// Then Settings > OpenFOAM (S-07) opens, and closing it returns focus to that action.
+/// Then Settings > OpenFOAM opens, and closing it returns focus to that action.
 #[test]
 fn test_tor_04_wpradcj_open_settings_action_opens_s07() {
     let (dir, _, _, mut app, ctx) = s04_app("wpradcj");
@@ -9231,7 +9344,7 @@ fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 }
 
 /// TOR-04-FYjFDY2 / TOR-04-YpbpMsh, against the real solvers — Given a validated case set up
-/// once in the Case Setup Wizard (S-03) (one wizard state: the same case definition), When the
+/// once in the Case Setup Wizard (one wizard state: the same case definition), When the
 /// user meshes and runs it with OpenFOAM v2406 chosen, and again with OpenFOAM 11 chosen (the
 /// app's own Mesh button, Case Setup write, and Run, through the real WSL2 bridge), Then each
 /// solver exits 0 and its log ends with "End", the v2406 log names "simpleFoam", the 11 log
@@ -9999,7 +10112,7 @@ fn test_tor_04_mvwryn1_b7idm8a_real_headless_runs_use_the_resolved_installation(
 
 /// Epic 5VCJdAl review (no silent fallback): a solver whose `Time = …` lines cannot be read as
 /// iterations (an engine solver's `Time = 12 CAD`) gets a visible notice on Run & Monitoring
-/// (S-04) saying residuals cannot be read and convergence cannot be detected.
+/// saying residuals cannot be read and convergence cannot be detected.
 #[test]
 fn test_s04_shows_a_notice_when_residuals_cannot_be_read() {
     let (dir, _, _, mut app, ctx) = s04_app("cad-notice");
@@ -10354,7 +10467,7 @@ fn test_issue_57_undo_past_a_remesh_that_changed_the_mesh_is_refused_and_f5_does
         banner.display_text(),
         "Cannot undo: the mesh on disk is from a different mesh run than the one this step \
          shows, and undo cannot bring a mesh back. To use other mesh settings, change them on \
-         the Mesh Workspace (S-02) and click Re-mesh."
+         the Mesh Workspace and click Re-mesh."
     );
     let output = shown(&ctx, &mut app, &[banner.problem.as_str()]);
     assert!(painted(&output, &banner.next_action));
@@ -10742,9 +10855,7 @@ fn test_issue_57_undo_never_overwrites_a_hand_edit() {
         "Cannot undo: this step needs the Case Setup files written again, and 0/U changed \
          outside ORION since it last wrote it."
     );
-    assert!(banner
-        .next_action
-        .contains("click Solve on Case Setup (S-03)"));
+    assert!(banner.next_action.contains("click Solve on Case Setup"));
     assert_eq!(
         std::fs::read_to_string(case_dir.join("0/U")).unwrap(),
         hand,
@@ -11428,7 +11539,7 @@ fn test_issue_49_geometry_mesh_and_core_count_edits_are_recorded_in_order() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Issue #100 (TOR-02-5mrbAla): on the Mesh Workspace (S-02), the Box zone row's bounds follow
+/// Issue #100 (TOR-02-5mrbAla): on the Mesh Workspace, the Box zone row's bounds follow
 /// the S-01 box. Moving or resizing the box (same box count, same geometry) shows the new
 /// bounds on the next frame.
 #[test]
@@ -12057,10 +12168,7 @@ fn test_issue_83_mesh_refused_for_invalid_s01_box_or_chord_names_the_field_and_f
             banner.starts_with(&format!("Cannot mesh: {expected}")),
             "{label}: {banner}"
         );
-        assert!(
-            banner.contains("Geometry Workspace (S-01)"),
-            "{label}: {banner}"
-        );
+        assert!(banner.contains("Geometry Workspace"), "{label}: {banner}");
         assert!(!banner.contains("written"), "{label}: {banner}");
         assert!(
             observations.lock().unwrap().is_empty(),
@@ -13404,7 +13512,7 @@ fn test_issue_149_a_history_entry_the_project_never_got_is_noted() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// ---- Issue #73: Settings > General (S-08) — theme, default unit, autosave interval -------------
+// ---- Issue #73: Settings > General — theme, default unit, autosave interval -------------
 
 use crate::screens::general_settings::{
     GeneralSettings, GeneralSettingsScreen, ThemeChoice, AUTOSAVE_ERROR, GENERAL_PAGE_LABEL,
@@ -13432,7 +13540,7 @@ fn drawn_dark(ctx: &egui::Context) -> bool {
     ctx.style().visuals.dark_mode
 }
 
-/// TOR-01-6l9iSS9 — Given Settings > General (S-08) is open and the theme is "Dark", When the
+/// TOR-01-6l9iSS9 — Given Settings > General is open and the theme is "Dark", When the
 /// user chooses "Light" and activates "Save", Then within 1 second the application draws in the
 /// light theme, with no restart, And after the user closes and relaunches the application,
 /// Settings > General shows "Light" and the application draws in the light theme.
@@ -14944,7 +15052,7 @@ fn move_panel(app: &mut OrionApp, panel: &str, to: &str, how: TabInsert) {
 }
 
 /// TOR-01-2br2JLj — Given 10 scripted moves have docked, resized and tabbed the 3D Viewport,
-/// Model Tree, Properties and Log panels on the Geometry Workspace (S-01), When the user closes
+/// Model Tree, Properties and Log panels on the Geometry Workspace, When the user closes
 /// and relaunches the application, Then every panel is in the same dock position as before, And
 /// within 1 pixel of its size and position before the restart (the real state file, the same
 /// window size).
@@ -16594,9 +16702,10 @@ fn test_issue_183_focus_lands_on_the_open_tab_after_a_confirmed_discard() {
     );
     assert!(!app.unrecorded_confirm_open, "the dialog closed");
     let landed = focused_rect(&ctx).expect("focus did not go nowhere");
-    // The workflow bar is the top row (y 2 to 20); its first tab is the window's first control.
+    // The workflow steps are the second row (below the top bar, y 44 to 88); the window's first
+    // control is the Project button in the top bar.
     assert!(
-        landed.max.y < 30.0 && landed.min.x > 150.0,
+        landed.min.y > 40.0 && landed.max.y < 100.0 && landed.min.x > 100.0,
         "focus is on the open (second) workflow tab, not the first control: {landed:?}"
     );
     // The next Tab goes on from there rather than restarting at the first control.
@@ -18560,7 +18669,13 @@ fn test_uix_32_compact_toolbar_tooltips_and_labels() {
         let node = update
             .nodes
             .iter()
-            .find(|(_, n)| n.name() == Some(*tab))
+            .find(|(_, n)| {
+                // The step's name is "<tab>: <state>"; the status bar also says "Mesh: ...", so
+                // only a node in the bars at the top counts.
+                n.name()
+                    .is_some_and(|name| name.starts_with(&format!("{tab}: ")))
+                    && n.bounds().is_some_and(|b| b.y1 < 100.0)
+            })
             .unwrap_or_else(|| panic!("{tab} keeps its accessible name"));
         let rect = node.1.bounds().expect("on screen");
         let centre = egui::pos2(
@@ -18707,8 +18822,9 @@ fn test_uix_27_the_file_and_the_screen_hold_the_same_values() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// UIX-02 / UIX-18: the workflow bar says, in words, how each step stands: a new project shows
-/// all five not started, and the line follows the project (here: a solved setup is complete).
+/// UIX-02 / UIX-18: each workflow step says, in words under its name, how it stands: a new
+/// project shows all five "not started", and the words follow the project (here: a solved setup
+/// is "complete").
 #[test]
 fn test_uix_02_workflow_bar_shows_each_step_state_in_words() {
     let (dir, file) = temp_state_file("uix02-bar");
@@ -18716,18 +18832,22 @@ fn test_uix_02_workflow_bar_shows_each_step_state_in_words() {
     let ctx = egui::Context::default();
     frame(&ctx, &mut app, vec![]);
     let out = frame(&ctx, &mut app, vec![]);
-    assert!(
-        painted(
-            &out,
-            "Workflow steps  ·  Geometry: not started  ·  Mesh: not started  ·  Case Setup: \
-             not started  ·  Run & Monitor: not started  ·  Post-Processing: not started"
-        ),
-        "{:?}",
-        text_list(&out)
-    );
+    let words = |out: &egui::FullOutput, word: &str| {
+        text_list(out).iter().filter(|t| t.as_str() == word).count()
+    };
+    for tab in &WORKFLOW_TABS[..5] {
+        assert!(
+            painted(&out, tab),
+            "{tab} is on the bar: {:?}",
+            text_list(&out)
+        );
+    }
+    assert_eq!(words(&out, "not started"), 5, "{:?}", text_list(&out));
+    assert_eq!(words(&out, "complete"), 0);
     app.case_setup.solved = true;
     let out = frame(&ctx, &mut app, vec![]);
-    assert!(painted_containing(&out, "Case Setup: complete"));
+    assert_eq!(words(&out, "complete"), 1, "{:?}", text_list(&out));
+    assert_eq!(words(&out, "not started"), 4);
     force_stop_launch(app);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -19296,7 +19416,10 @@ fn test_tor_06_emazp5m_a_rollback_asked_for_on_the_screen_is_applied_saved_and_r
 mod currency_tests;
 // BAS-06: 20+ injected faults, each with a clear message and a suggested action.
 mod fault_injection_tests;
+// The audits below drive egui's `style.debug`, which exists in debug builds only (release test
+// builds, e.g. the opt-in MON-09 hour, skip them).
 // UIX-24: contrast scan of the main screens in both themes.
+#[cfg(debug_assertions)]
 mod contrast_scan;
 
 /// Epic czhzI0d: a Case Setup suppression made through the screen's own rebuild keeps a snapshot
@@ -21436,8 +21559,10 @@ fn test_pst_11_compare_with_another_run_in_post_processing() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 // UIX-06 / UIX-32 / BAS-13: scripted hover audit — every control shows a tooltip.
+#[cfg(debug_assertions)]
 mod tooltip_audit;
 // UIX-17: the screen-reader tree has a name on every control.
+#[cfg(debug_assertions)]
 mod accessibility_scan;
 
 /// ORN-C-002 / ORN-C-004: a design-point file (as AVIDES would write next to its geometry)
@@ -21527,11 +21652,15 @@ fn test_orn_c_004_import_design_point_fills_references_with_sources() {
     assert_eq!(app.case_setup.wizard.inlet_velocity_text, "60");
 }
 // UIX-04: every marked hard option shows its help button.
+#[cfg(debug_assertions)]
 mod option_help_audit;
 // UIX-01: every icon has its text label in the default setting.
+#[cfg(debug_assertions)]
 mod icon_label_audit;
 // UIX-03: Case Setup shows only the chosen solver family's controls.
+#[cfg(debug_assertions)]
 mod family_audit;
+#[cfg(debug_assertions)]
 mod shortcut_audit;
 // UIX-33: the command audit (groups, 3 clicks, 3 levels).
 mod command_audit;
@@ -21551,10 +21680,14 @@ mod clip_plane;
 mod edit_geometry;
 
 // REL-06: Windows ending the session writes the recovery copy at once.
+#[cfg(debug_assertions)]
 mod button_audit;
+#[cfg(debug_assertions)]
 mod design_tools_flow;
+#[cfg(debug_assertions)]
 mod graphics_contrast_scan;
 mod large_model;
+#[cfg(debug_assertions)]
 mod panel_options_audit;
 mod rebind_audit;
 mod run_pipeline_tests;
