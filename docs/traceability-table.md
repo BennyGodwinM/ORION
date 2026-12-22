@@ -285,8 +285,8 @@ A row with two codes, for example I+S, needs both tests to pass.
 | PHY-37 | P0  | 3   | U    | Patch creation suppressed            | Passing     |
 | PHY-38 | P0  | 3   | P    | Rollback then undo                   | Passing     |
 | PHY-39 | P0  | 3   | S    | Re-make input case from a run        | Passing     |
-| PHY-40 | P1  | 3   | U    | Two-state comparison                 | In progress |
-| PHY-41 | P2  | 9   | S    | Comment and bookmark persistence     | Not started |
+| PHY-40 | P1  | 3   | U    | Two-state comparison                 | Passing     |
+| PHY-41 | P2  | 9   | S    | Comment and bookmark persistence     | Passing     |
 | PHY-42 | P1  | 3   | F    | Forced stop with history             | Passing     |
 
 ### 4.5 Run Control (RUN)

@@ -1044,6 +1044,8 @@ struct OrionApp {
     marking: crate::screens::handling_marking::MarkingEditor,
     /// PRJ-10 / PRJ-11: notes, tags and search (History & Trust).
     notes_panel: Box<crate::screens::project_notes::NotesPanel>,
+    compare_panel: Box<crate::screens::state_comparison::ComparePanel>,
+    comments_panel: Box<crate::screens::history_comments::CommentsPanel>,
     /// REL-07: the project's kept versions (History & Trust).
     versions: crate::screens::project_versions::VersionsPanel,
     /// RUN-10: the user's run queue (Run & Monitoring).
@@ -1702,6 +1704,8 @@ impl OrionApp {
             }),
             marking: Default::default(),
             notes_panel: Default::default(),
+            compare_panel: Default::default(),
+            comments_panel: Default::default(),
             versions: Default::default(),
             case_export_dialog: Box::new(export_case_dialog),
             export_note: None,
@@ -6863,6 +6867,11 @@ impl OrionApp {
             self.open_project_name.clone(),
         ) {
             self.notes_panel.render(ui, &dir, &name);
+            if self.comments_panel.render(ui, &dir, &name) {
+                // The table above shows the new row.
+                self.history_trust.open(&dir, &name);
+            }
+            self.compare_panel.render(ui, &dir, &name);
         }
     }
 

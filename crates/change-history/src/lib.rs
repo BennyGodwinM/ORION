@@ -22,13 +22,24 @@ use std::path::Path;
 
 /// Entry kinds that record an action on the log itself rather than a value edit — never
 /// replayed into the case, never themselves suppressible.
-pub const META_KINDS: [&str; 5] = [
+pub const META_KINDS: [&str; 7] = [
     "suppression",
     "dependency_resolution",
     "restoration",
     "rollback",
     "rollback_undo",
+    COMMENT_KIND,
+    BOOKMARK_KIND,
 ];
+
+/// PHY-41: the kind of an entry that adds a comment to an earlier change.
+pub const COMMENT_KIND: &str = "comment";
+/// PHY-41: the kind of an entry that names the case as it stood after an earlier change.
+pub const BOOKMARK_KIND: &str = "bookmark";
+/// The longest comment, in characters.
+pub const MAX_COMMENT_CHARS: usize = 2000;
+/// The longest bookmark name, in characters.
+pub const MAX_BOOKMARK_CHARS: usize = 80;
 
 /// The kind of every entry for an edit outside Case Setup (geometry, patches, domain, refinement
 /// boxes, material point, mesh settings, core count). Its [`ChangeEntry::category`] says which.
@@ -112,6 +123,14 @@ pub struct ChangeEntry {
     /// Set only on a `"rollback_undo"` entry: the ordinal of the `"rollback"` entry it undoes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub undoes_rollback: Option<u64>,
+    /// Set only on a `"comment"` entry: the ordinal of the change it comments on. The comment's
+    /// text is the entry's `justification`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comment_on: Option<u64>,
+    /// Set only on a `"bookmark"` entry: the ordinal of the change whose state it names. The
+    /// bookmark's name is the entry's `justification`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bookmark_at: Option<u64>,
 }
 
 impl ChangeEntry {
@@ -156,6 +175,32 @@ impl ChangeEntry {
         Self {
             patch_referenced: Some(patch_referenced.into()),
             ..Self::field_edit(field, old_value, new_value)
+        }
+    }
+
+    /// PHY-41: a comment on change `on`. Never replayed, never suppressible.
+    pub fn comment(on: u64, text: &str) -> Self {
+        let text = text.trim();
+        Self {
+            timestamp: now_rfc3339(),
+            kind: COMMENT_KIND.to_string(),
+            description: format!("Comment on change #{on}: {text}"),
+            justification: Some(text.to_string()),
+            comment_on: Some(on),
+            ..Default::default()
+        }
+    }
+
+    /// PHY-41: a bookmark `name` on the state after change `at`.
+    pub fn bookmark(at: u64, name: &str) -> Self {
+        let name = name.trim();
+        Self {
+            timestamp: now_rfc3339(),
+            kind: BOOKMARK_KIND.to_string(),
+            description: format!("Bookmark \"{name}\" at change #{at}"),
+            justification: Some(name.to_string()),
+            bookmark_at: Some(at),
+            ..Default::default()
         }
     }
 
@@ -689,6 +734,8 @@ fn known_fields() -> std::collections::BTreeSet<String> {
         touches: vec![String::new()],
         rolls_back_to: Some(0),
         undoes_rollback: Some(0),
+        comment_on: Some(0),
+        bookmark_at: Some(0),
         ..Default::default()
     };
     match serde_json::to_value(full) {
@@ -699,6 +746,16 @@ fn known_fields() -> std::collections::BTreeSet<String> {
 
 pub fn history_path(project_dir: &Path, project_name: &str) -> std::path::PathBuf {
     project_dir.join(format!("{project_name}.history.jsonl"))
+}
+
+/// PHY-41: a named milestone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Bookmark {
+    pub name: String,
+    /// The change whose state it names.
+    pub at: u64,
+    /// The ordinal of the log entry that made the bookmark.
+    pub entry: u64,
 }
 
 /// A name-the-dependency conflict, returned by [`ChangeLog::suppress`] when another live
@@ -813,6 +870,97 @@ impl ChangeLog {
     /// Change `id` (1-based), if it exists.
     pub fn entry(&self, id: u64) -> Option<&ChangeEntry> {
         id.checked_sub(1).and_then(|i| self.entries.get(i as usize))
+    }
+
+    /// PHY-41: what is wrong with adding comment `text` to change `on`, in words that name the
+    /// fix; `None` when it can be added. A comment goes on a change (a value edit), not on
+    /// another comment or on the log's own records.
+    pub fn comment_problem(&self, on: u64, text: &str) -> Option<String> {
+        if let Some(p) = self.commentable_problem(on) {
+            return Some(p);
+        }
+        let text = text.trim();
+        if text.is_empty() {
+            return Some(
+                "The comment is empty. Type what you want to remember about this change.".into(),
+            );
+        }
+        if text.chars().count() > MAX_COMMENT_CHARS {
+            return Some(format!(
+                "The comment is longer than {MAX_COMMENT_CHARS} characters. Shorten it."
+            ));
+        }
+        None
+    }
+
+    /// PHY-41: what is wrong with naming the state after change `at` `name`; `None` when the
+    /// bookmark can be added. Names are unique, ignoring case.
+    pub fn bookmark_problem(&self, at: u64, name: &str) -> Option<String> {
+        if let Some(p) = self.commentable_problem(at) {
+            return Some(p);
+        }
+        let name = name.trim();
+        if name.is_empty() {
+            return Some("The bookmark has no name. Type a short name for this milestone.".into());
+        }
+        if name.chars().count() > MAX_BOOKMARK_CHARS {
+            return Some(format!(
+                "The bookmark name is longer than {MAX_BOOKMARK_CHARS} characters. Shorten it."
+            ));
+        }
+        if let Some(b) = self
+            .bookmarks()
+            .iter()
+            .find(|b| b.name.eq_ignore_ascii_case(name))
+        {
+            return Some(format!(
+                "A bookmark named \"{}\" already marks change #{}. Choose another name.",
+                b.name, b.at
+            ));
+        }
+        None
+    }
+
+    /// PHY-41: whether change `id` is a change a comment or bookmark can go on (not a record
+    /// about the history itself).
+    pub fn is_commentable(&self, id: u64) -> bool {
+        self.commentable_problem(id).is_none()
+    }
+
+    fn commentable_problem(&self, id: u64) -> Option<String> {
+        match self.entry(id) {
+            None => Some(format!(
+                "Change #{id} does not exist. Choose a change from the list."
+            )),
+            Some(e) if e.is_meta() || e.kind == RECOVERY_NOTE_KIND => Some(format!(
+                "Entry #{id} is a record about the history, not a change. Choose a change."
+            )),
+            Some(_) => None,
+        }
+    }
+
+    /// PHY-41: the comments on change `id`, oldest first.
+    pub fn comments_on(&self, id: u64) -> Vec<&ChangeEntry> {
+        self.entries
+            .iter()
+            .filter(|e| e.kind == COMMENT_KIND && e.comment_on == Some(id))
+            .collect()
+    }
+
+    /// PHY-41: every bookmark, in the order they were made.
+    pub fn bookmarks(&self) -> Vec<Bookmark> {
+        self.entries
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.kind == BOOKMARK_KIND)
+            .filter_map(|(i, e)| {
+                Some(Bookmark {
+                    name: e.justification.clone()?,
+                    at: e.bookmark_at?,
+                    entry: i as u64 + 1,
+                })
+            })
+            .collect()
     }
 
     /// Whether change `id` exists and is an edit that can be suppressed.
@@ -1893,6 +2041,75 @@ mod tests {
         assert_eq!(running.count(&dir, name).unwrap(), 1);
         sync_history(&dir, name).unwrap();
         sync_history(&dir, "missing").unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    /// PHY-41.1: comments and bookmarks are in the history file, so they are all there after
+    /// the project is closed and opened again; a bad one is refused with the fix.
+    #[test]
+    fn test_phy_41_comments_and_bookmarks_survive_a_restart() {
+        let dir = std::env::temp_dir().join(format!("orion-phy41-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let name = "wing";
+        for n in 1..=3 {
+            append_entry(
+                &dir,
+                name,
+                &ChangeEntry::field_edit("Speed", "1", n.to_string()),
+            )
+            .unwrap();
+        }
+        let log = ChangeLog::load(&dir, name).unwrap();
+        assert_eq!(
+            log.comment_problem(2, "  Raised after the wind tunnel run "),
+            None
+        );
+        append_entry(
+            &dir,
+            name,
+            &ChangeEntry::comment(2, "  Raised after the wind tunnel run "),
+        )
+        .unwrap();
+        append_entry(&dir, name, &ChangeEntry::comment(2, "Second note")).unwrap();
+        append_entry(&dir, name, &ChangeEntry::bookmark(3, " Baseline ")).unwrap();
+
+        // "Restart": a new read of the file.
+        let log = ChangeLog::load(&dir, name).unwrap();
+        assert_eq!(log.len(), 6);
+        let notes: Vec<&str> = log
+            .comments_on(2)
+            .iter()
+            .map(|e| e.justification.as_deref().unwrap())
+            .collect();
+        assert_eq!(
+            notes,
+            vec!["Raised after the wind tunnel run", "Second note"]
+        );
+        assert!(log.comments_on(1).is_empty());
+        assert_eq!(
+            log.bookmarks(),
+            vec![Bookmark {
+                name: "Baseline".into(),
+                at: 3,
+                entry: 6
+            }]
+        );
+        // The records are about the history, never replayed or suppressed or rolled back to.
+        for id in 4..=6 {
+            assert!(log.entry(id).unwrap().is_meta());
+            assert!(!log.is_suppressible(id));
+        }
+        assert!(log.entry(5).unwrap().description.contains("Second note"));
+
+        // Refusals name the problem and the fix.
+        let p = |x: Option<String>| x.unwrap();
+        assert!(p(log.comment_problem(2, "  ")).contains("empty"));
+        assert!(p(log.comment_problem(9, "x")).contains("does not exist"));
+        assert!(p(log.comment_problem(4, "x")).contains("not a change"));
+        assert!(p(log.comment_problem(1, &"x".repeat(MAX_COMMENT_CHARS + 1))).contains("Shorten"));
+        assert!(p(log.bookmark_problem(1, "baseline")).contains("already marks change #3"));
+        assert!(p(log.bookmark_problem(1, "")).contains("no name"));
+        assert_eq!(log.bookmark_problem(1, "Second"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
