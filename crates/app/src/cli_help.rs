@@ -169,6 +169,11 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "Add or show a note or tags on a project, case or run",
             ),
             ("search", "Search projects, study cases and runs"),
+            ("plugins", "List the installed plugins and what they add"),
+            (
+                "apply-mesh-recipe",
+                "Apply a plugin's mesh recipe to a case",
+            ),
             ("record-actions", "Record a project's actions as a script"),
             (
                 "replay-actions",

@@ -1147,12 +1147,43 @@ pub enum Command {
         /// The case folder to write into.
         #[arg(required_unless_present = "list")]
         case: Option<std::path::PathBuf>,
-        /// `external-aero`, `internal-flow` or `icing-prep`.
+        /// `external-aero`, `internal-flow` or `icing-prep`, or `plugin:<plugin>/<template>`
+        /// for a solver template a plugin adds (see `orion plugins`).
         #[arg(long, value_name = "NAME", required_unless_present = "list")]
         template: Option<String>,
-        /// Print the templates and exit.
+        /// Print the templates, those of installed plugins too, and exit.
         #[arg(long)]
         list: bool,
+        /// The plugins folder, instead of `%APPDATA%\ORION\plugins` (or `ORION_PLUGINS`).
+        #[arg(long, value_name = "DIR")]
+        plugins: Option<std::path::PathBuf>,
+    },
+    /// INT-05: list the plugins installed in the plugins folder and what each adds (solver
+    /// templates for `orion new-case`, mesh recipes for `orion apply-mesh-recipe`), then the
+    /// problems found: a plugin folder that cannot be read, a part that did not load, or a kind
+    /// this version does not read. A plugin is a folder of plain files with a `plugin.toml`; it
+    /// holds no code. stdout gets one line per plugin part. Exit 0 always (a problem is a line on
+    /// stderr, not a failure).
+    Plugins {
+        /// The plugins folder, instead of `%APPDATA%\ORION\plugins` (or `ORION_PLUGINS`).
+        #[arg(long, value_name = "DIR")]
+        plugins: Option<std::path::PathBuf>,
+    },
+    /// INT-05: apply a mesh recipe that a plugin adds to CASE: the recipe's files are copied into
+    /// the case's system folder (a blockMeshDict, for one). A file already there is never
+    /// replaced unless `--replace` is given. stdout gets `recipe` and each `step`. Exit 0 on
+    /// success, 1 when the case cannot take it (stderr names the fix), 2 for an unknown recipe.
+    ApplyMeshRecipe {
+        /// The case folder.
+        case: std::path::PathBuf,
+        /// The recipe, as `<plugin>/<recipe>` (see `orion plugins`).
+        recipe: String,
+        /// Replace files the case already has.
+        #[arg(long)]
+        replace: bool,
+        /// The plugins folder, instead of `%APPDATA%\ORION\plugins` (or `ORION_PLUGINS`).
+        #[arg(long, value_name = "DIR")]
+        plugins: Option<std::path::PathBuf>,
     },
     /// PRJ-10: add a note or tags to a project, one of its study cases or one of its runs, or show
     /// them. They are kept in `NAME.notes.json` beside the project file and found by `orion
@@ -1804,11 +1835,20 @@ pub fn flow_balance(
 }
 
 /// PRJ-02: `orion new-case` — see `Command::NewCase`.
-pub fn new_case(case: Option<&std::path::Path>, template: Option<&str>, list: bool) -> i32 {
+pub fn new_case(
+    case: Option<&std::path::Path>,
+    template: Option<&str>,
+    list: bool,
+    plugins: Option<&std::path::Path>,
+) -> i32 {
     use crate::case_templates::CaseTemplate;
     if list {
         for t in CaseTemplate::ALL {
             println!("{}\t{}", t.slug(), t.label());
+        }
+        let loaded = load_plugins(plugins);
+        for t in loaded.templates() {
+            println!("plugin:{}\t{}", t.name(), t.title);
         }
         return EXIT_SUCCESS;
     }
@@ -1818,6 +1858,9 @@ pub fn new_case(case: Option<&std::path::Path>, template: Option<&str>, list: bo
         );
         return EXIT_INVALID_INVOCATION;
     };
+    if let Some(plugin_name) = name.strip_prefix("plugin:") {
+        return new_plugin_case(case, plugin_name, plugins);
+    }
     let Some(template) = CaseTemplate::from_slug(name) else {
         eprintln!("Error: '{name}' is not a template. Run 'orion new-case --list' for the names.");
         return EXIT_INVALID_INVOCATION;
@@ -1840,6 +1883,98 @@ pub fn new_case(case: Option<&std::path::Path>, template: Option<&str>, list: bo
             for p in problems {
                 eprintln!("Error: {p}");
             }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+fn load_plugins(folder: Option<&std::path::Path>) -> crate::plugins::Loaded {
+    match folder {
+        Some(dir) => crate::plugins::load_all(dir),
+        None => crate::plugins::load_installed(),
+    }
+}
+
+/// INT-05: `orion new-case --template plugin:<plugin>/<template>`.
+fn new_plugin_case(case: &std::path::Path, name: &str, plugins: Option<&std::path::Path>) -> i32 {
+    let loaded = load_plugins(plugins);
+    let Some(template) = loaded.template(name) else {
+        eprintln!(
+            "Error: no installed plugin adds a solver template '{name}'. Run 'orion plugins' to \
+             see what is installed."
+        );
+        return EXIT_INVALID_INVOCATION;
+    };
+    match crate::plugins::write_template(case, &template) {
+        Ok(w) => {
+            println!("template plugin:{}", w.name);
+            println!("files {}", w.files);
+            for step in &w.steps {
+                println!("step {step}");
+            }
+            EXIT_SUCCESS
+        }
+        Err(problems) => {
+            for p in problems {
+                eprintln!("Error: {p}");
+            }
+            EXIT_OPERATIONAL_FAILURE
+        }
+    }
+}
+
+/// INT-05: `orion plugins` — see `Command::Plugins`.
+pub fn plugins(folder: Option<&std::path::Path>) -> i32 {
+    let loaded = load_plugins(folder);
+    if loaded.plugins.is_empty() && loaded.problems.is_empty() {
+        eprintln!(
+            "No plugins are installed. Put a plugin folder in the plugins folder; \
+             docs/examples/sample-plugin is a sample."
+        );
+    }
+    for plugin in &loaded.plugins {
+        println!("plugin\t{}\t{}\t{}", plugin.id, plugin.version, plugin.name);
+        for t in &plugin.solver_templates {
+            println!("solver-template\t{}\t{}", t.name(), t.title);
+        }
+        for r in &plugin.mesh_recipes {
+            println!("mesh-recipe\t{}\t{}", r.name(), r.title);
+        }
+        for problem in &plugin.problems {
+            eprintln!("Problem: {problem}");
+        }
+    }
+    for problem in &loaded.problems {
+        eprintln!("Problem: {problem}");
+    }
+    EXIT_SUCCESS
+}
+
+/// INT-05: `orion apply-mesh-recipe` — see `Command::ApplyMeshRecipe`.
+pub fn apply_mesh_recipe(
+    case: &std::path::Path,
+    recipe: &str,
+    replace: bool,
+    plugins: Option<&std::path::Path>,
+) -> i32 {
+    let loaded = load_plugins(plugins);
+    let Some(found) = loaded.recipe(recipe) else {
+        eprintln!(
+            "Error: no installed plugin adds a mesh recipe '{recipe}'. Run 'orion plugins' to \
+             see what is installed."
+        );
+        return EXIT_INVALID_INVOCATION;
+    };
+    match crate::plugins::apply_recipe(case, &found, replace) {
+        Ok(w) => {
+            println!("recipe {}", w.name);
+            for step in &w.steps {
+                println!("step {step}");
+            }
+            EXIT_SUCCESS
+        }
+        Err(why) => {
+            eprintln!("Error: {why}");
             EXIT_OPERATIONAL_FAILURE
         }
     }

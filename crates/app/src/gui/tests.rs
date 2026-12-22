@@ -21736,6 +21736,72 @@ mod run_pipeline_tests;
 mod session_end_audit;
 mod theme_switch_audit;
 
+/// INT-05: a solver template a plugin adds is in the New Project dialog's "Start from" list, and
+/// a project started from it has the template's case folder, with the note that names the steps.
+#[test]
+fn test_int_05_a_plugin_template_shows_in_the_new_project_dialog_and_writes_its_case() {
+    let plugins = unique_dir("plugin-templates");
+    let sample =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/examples/sample-plugin");
+    for entry in walk(&sample) {
+        let to = plugins
+            .join("sample")
+            .join(entry.strip_prefix(&sample).unwrap());
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(&entry, &to).unwrap();
+    }
+    let dir = unique_dir("plugin-new-project");
+    let mut app = test_app();
+    app.geometry.project_dir = dir.clone();
+    app.active_tab = 0;
+    let ctx = egui::Context::default();
+    app.geometry.new_project_name = "Cavity Plugin".to_string();
+    let output = frames_until_visible(&ctx, &mut app, &["New Project"]);
+    click_new_project(&ctx, &mut app, &output, UNSAVED_DISCARD);
+    // The dialog read the plugins when it opened; this test points it at the sample.
+    app.geometry.plugins_found = Some(crate::plugins::load_all(&plugins));
+    let output = frames_until_visible(&ctx, &mut app, &["Create", "Empty project"]);
+    click(&ctx, &mut app, &output, "Empty project");
+    let output = frames_until_visible(
+        &ctx,
+        &mut app,
+        &["Lid-driven cavity (icoFoam) (plugin Sample plugin)"],
+    );
+    click(
+        &ctx,
+        &mut app,
+        &output,
+        "Lid-driven cavity (icoFoam) (plugin Sample plugin)",
+    );
+    let output = frames_until_visible(&ctx, &mut app, &["Create"]);
+    assert!(app.geometry.new_project_plugin_template.is_some());
+    click(&ctx, &mut app, &output, "Create");
+    frames_until_visible(&ctx, &mut app, &[crate::screens::template_picker::HEADING]);
+    let case = crate::project::case_dir(&dir, "Cavity Plugin");
+    for f in ["system/controlDict", "system/blockMeshDict", "0/U", "0/p"] {
+        assert!(case.join(f).is_file(), "the plugin template wrote no {f}");
+    }
+    let note = app.template_note.as_ref().expect("a note");
+    assert!(note.problem.is_none(), "{:?}", note.problem);
+    assert_eq!(note.label, "Lid-driven cavity (icoFoam)");
+    assert!(note.steps.iter().any(|s| s == "icoFoam"));
+    assert!(app.geometry.pending_plugin_template.is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&plugins);
+}
+
+fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        if entry.path().is_dir() {
+            out.extend(walk(&entry.path()));
+        } else {
+            out.push(entry.path());
+        }
+    }
+    out
+}
+
 /// PRJ-02: a project started from a template in the New Project dialog has the template written
 /// into its own case folder, with the note that names the commands; an empty project has none.
 #[test]
@@ -21760,7 +21826,7 @@ fn test_prj_02_new_project_from_a_template_writes_the_case_folder() {
     }
     let note = app.template_note.as_ref().expect("a note");
     assert!(note.problem.is_none(), "{:?}", note.problem);
-    assert!(note.steps.contains(&"simpleFoam"));
+    assert!(note.steps.iter().any(|s| s == "simpleFoam"));
     assert!(
         app.geometry.pending_template.is_none(),
         "the template is written once"

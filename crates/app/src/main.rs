@@ -222,9 +222,33 @@ fn main() {
             case,
             template,
             list,
+            plugins,
         }) => {
             logging::init();
-            std::process::exit(cli::new_case(case.as_deref(), template.as_deref(), list));
+            std::process::exit(cli::new_case(
+                case.as_deref(),
+                template.as_deref(),
+                list,
+                plugins.as_deref(),
+            ));
+        }
+        Some(Command::Plugins { plugins }) => {
+            logging::init();
+            std::process::exit(cli::plugins(plugins.as_deref()));
+        }
+        Some(Command::ApplyMeshRecipe {
+            case,
+            recipe,
+            replace,
+            plugins,
+        }) => {
+            logging::init();
+            std::process::exit(cli::apply_mesh_recipe(
+                &case,
+                &recipe,
+                replace,
+                plugins.as_deref(),
+            ));
         }
         Some(Command::PipeCase {
             case,

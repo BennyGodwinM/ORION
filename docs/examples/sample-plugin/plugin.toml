@@ -1,0 +1,21 @@
+# A sample ORION plugin. Copy this folder into the plugins folder (%APPDATA%\ORION\plugins, or
+# the folder named by ORION_PLUGINS) and ORION lists what it adds. A plugin holds plain files
+# only: it has no code, so installing it runs nothing.
+orion_plugin = 1
+id = "sample"
+name = "Sample plugin"
+version = "1.0.0"
+
+[[solver_template]]
+id = "cavity"
+title = "Lid-driven cavity (icoFoam)"
+description = "A 1 m square cavity of 20 x 20 cells, lid moving at 1 m/s, laminar flow at a kinematic viscosity of 0.01 m2/s. Runs icoFoam to 0.5 s."
+folder = "cavity-case"
+steps = ["blockMesh", "checkMesh", "icoFoam"]
+
+[[mesh_recipe]]
+id = "cavity-40"
+title = "Cavity mesh, 40 x 40 cells"
+description = "Replaces the cavity's blockMeshDict with one of 40 x 40 cells, for a mesh refinement check."
+folder = "fine-mesh-recipe"
+steps = ["blockMesh", "checkMesh"]

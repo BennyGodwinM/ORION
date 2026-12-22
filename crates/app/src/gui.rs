@@ -3370,6 +3370,8 @@ impl OrionApp {
 
     fn open_new_project_dialog(&mut self) {
         self.geometry.new_project_dialog_open = true;
+        // INT-05: plugins installed since the last time are listed.
+        self.geometry.plugins_found = None;
         // Issue #73 (TOR-01-9BmPO3r): the unit set in Settings > General is preselected.
         self.geometry.new_project_units = self.general.saved.default_unit;
         // Issue #53: a fresh dialog — an error from an earlier, cancelled attempt is not shown
@@ -8024,6 +8026,24 @@ impl OrionApp {
     /// (the folder `open_project` has just chosen); what was written, or why not, is kept for the
     /// note under the project buttons. An empty project clears an older note.
     fn write_pending_template(&mut self) {
+        if let Some(plugin) = self.geometry.take_pending_plugin_template() {
+            self.template_note = Some(
+                match crate::plugins::write_template(&self.mesh.case_dir, &plugin) {
+                    Ok(written) => {
+                        tracing::info!("plugin case template {} written", plugin.name());
+                        crate::screens::template_picker::TemplateNote::written_plugin(written)
+                    }
+                    Err(problems) => {
+                        tracing::warn!("plugin case template {} not written", plugin.name());
+                        crate::screens::template_picker::TemplateNote::failed(
+                            &plugin.title,
+                            &problems,
+                        )
+                    }
+                },
+            );
+            return;
+        }
         self.template_note = self.geometry.take_pending_template().map(|template| {
             match crate::case_templates::write_template(&self.mesh.case_dir, template) {
                 Ok(written) => {
@@ -8032,7 +8052,10 @@ impl OrionApp {
                 }
                 Err(problems) => {
                     tracing::warn!("case template {} not written", template.slug());
-                    crate::screens::template_picker::TemplateNote::failed(template, &problems)
+                    crate::screens::template_picker::TemplateNote::failed(
+                        template.label(),
+                        &problems,
+                    )
                 }
             }
         });

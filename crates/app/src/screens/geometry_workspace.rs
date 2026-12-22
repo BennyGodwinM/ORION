@@ -556,6 +556,12 @@ pub struct GeometryWorkspace {
     /// PRJ-02: the template of the project just created; `gui.rs` takes it
     /// (`take_pending_template`) and writes it into the project's case folder.
     pub pending_template: Option<crate::case_templates::CaseTemplate>,
+    /// INT-05: the solver template a plugin adds, chosen in the same list (it clears the other
+    /// choice), and the one of the project just created.
+    pub new_project_plugin_template: Option<crate::plugins::Addition>,
+    pub pending_plugin_template: Option<crate::plugins::Addition>,
+    /// INT-05: the plugins found when the dialog opened (`None`: read again on the next frame).
+    pub plugins_found: Option<crate::plugins::Loaded>,
     /// GEO-04: the unit the next imported file is read in (`None`: the file's own, else the
     /// project's).
     pub import_unit: Option<Units>,
@@ -746,6 +752,9 @@ impl Default for GeometryWorkspace {
             new_project_units: Units::Millimeters,
             new_project_template: None,
             pending_template: None,
+            new_project_plugin_template: None,
+            pending_plugin_template: None,
+            plugins_found: None,
             import_unit: None,
             import_note: None,
             step_tolerance_mm: step_import::DEFAULT_TOLERANCE_MM,
@@ -906,12 +915,19 @@ impl GeometryWorkspace {
         });
         self.project_just_created = true;
         self.pending_template = self.new_project_template;
+        self.pending_plugin_template = self.new_project_plugin_template.clone();
         Ok(())
     }
 
     /// PRJ-02: the template to write into the case folder of the project just created, once.
     pub fn take_pending_template(&mut self) -> Option<crate::case_templates::CaseTemplate> {
         self.pending_template.take()
+    }
+
+    /// INT-05: the plugin solver template to write into the case folder of the project just
+    /// created, once.
+    pub fn take_pending_plugin_template(&mut self) -> Option<crate::plugins::Addition> {
+        self.pending_plugin_template.take()
     }
 
     /// Issue #138: `true` once, after the dialog has created a project file — the signal for the
@@ -2032,7 +2048,27 @@ impl GeometryWorkspace {
             .response
             .labelled_by(units_label.id)
             .on_hover_text("The length unit geometry is measured in for this project");
-        crate::screens::template_picker::show(ui, &mut self.new_project_template);
+        let found = self
+            .plugins_found
+            .get_or_insert_with(crate::plugins::load_installed);
+        let templates = found.templates();
+        let problems = found.problems.len()
+            + found
+                .plugins
+                .iter()
+                .map(|p| p.problems.len())
+                .sum::<usize>();
+        crate::screens::template_picker::show(
+            ui,
+            &mut self.new_project_template,
+            &mut self.new_project_plugin_template,
+            &templates,
+        );
+        if problems > 0 {
+            ui.weak(format!(
+                "{problems} plugin problem(s). Run 'orion plugins' in a terminal to read them."
+            ));
+        }
         ui.horizontal(|ui| {
             if ui
                 .button("Create")
