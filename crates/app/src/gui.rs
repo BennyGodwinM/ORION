@@ -3430,6 +3430,9 @@ impl OrionApp {
     }
 
     fn open_new_project_dialog(&mut self) {
+        // The dialog is drawn by the Geometry screen, so File > New project (Ctrl+N) from any
+        // other tab shows nothing unless that tab is brought forward.
+        self.active_tab = 0;
         self.geometry.new_project_dialog_open = true;
         // INT-05: plugins installed since the last time are listed.
         self.geometry.plugins_found = None;
@@ -5729,6 +5732,8 @@ impl OrionApp {
     /// The screen owns its whole state machine (including writing the case and showing a
     /// failed write's problem and next action) so its tests drive the exact same code path.
     fn render_case_setup_wizard(&mut self, ui: &mut egui::Ui) {
+        // Cards read best at a line length of about a screen, not across a 4K window.
+        ui.set_max_width(ui.available_width().min(1100.0));
         // TOR-03-vR41Xtr / TOR-03-M4puXO2: lengths are entered in the project's unit.
         self.case_setup.length_unit = self.geometry.length_units().map(Into::into);
         // Destructive actions: Solve asks before overwriting files edited outside ORION.
