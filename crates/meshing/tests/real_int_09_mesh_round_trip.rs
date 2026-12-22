@@ -279,3 +279,155 @@ fn real_int_10_vtk_files_hold_the_same_cell_count_in_a_vtk_reader() {
         std::fs::remove_dir_all(&base).ok();
     }
 }
+
+/// INT-09 (VTK) — Given the pitzDaily mesh (2D, with its `empty` patch) and the TJunction mesh
+/// (3D), When ORION writes the VTK folder and reads it back, and `foamToVTK -ascii` writes the
+/// TJunction mesh and ORION reads that, Then the cell count, the patch names and the total volume
+/// (so no cell is flipped) are the same each time; `checkMesh` passes on the imported mesh.
+#[test]
+#[ignore = "needs OpenFOAM v2406"]
+fn real_int_09_mesh_round_trips_through_vtk_with_patch_names() {
+    use meshing::vtk_exchange::{export_vtk_folder, import_vtk};
+    let base = std::env::temp_dir().join(format!("orion-int09-vtk-{}", std::process::id()));
+    std::fs::remove_dir_all(&base).ok();
+    std::fs::create_dir_all(&base).unwrap();
+    let pitz = pitz_daily(&base);
+    let original = MeshSummary::of_case(&pitz).unwrap();
+    let folder = base.join("pitz-vtk");
+    export_vtk_folder(&pitz, &folder).unwrap();
+    let back = base.join("pitz-vtk-back");
+    write_control_dict(&back);
+    import_vtk(&folder, &back).unwrap();
+    assert_round_trip("vtk-pitzDaily", &original, &back);
+    let (before, after) = (total_volume(&pitz), total_volume(&back));
+    println!("vtk-pitzDaily: total volume {before:e} -> {after:e}");
+    assert!((before - after).abs() <= 1e-9 * before);
+
+    // A 3D mesh through foamToVTK -ascii.
+    let tutorials = std::env::var("FOAM_TUTORIALS").expect("source OpenFOAM v2406 first");
+    let tj = base.join("tjunction");
+    run_plain(
+        "cp",
+        &[
+            "-r",
+            &format!("{tutorials}/incompressible/pimpleFoam/RAS/TJunction"),
+            tj.to_str().unwrap(),
+        ],
+    );
+    run("blockMesh", &[], &tj);
+    let original = MeshSummary::of_case(&tj).unwrap();
+    run(
+        "foamToVTK",
+        &["-time", "constant", "-no-fields", "-ascii"],
+        &tj,
+    );
+    let vtk_dir = std::fs::read_dir(tj.join("VTK"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.is_dir() && p.join("internal.vtu").is_file())
+        .expect("foamToVTK wrote a folder with internal.vtu");
+    let back = base.join("tjunction-back");
+    write_control_dict(&back);
+    import_vtk(&vtk_dir, &back).unwrap();
+    assert_round_trip("foamToVTK-tjunction", &original, &back);
+    let (before, after) = (total_volume(&tj), total_volume(&back));
+    println!("foamToVTK-tjunction: total volume {before:e} -> {after:e}");
+    assert!((before - after).abs() <= 1e-6 * before, "{before} {after}");
+    // ORION's own folder of the 3D mesh too.
+    let own = base.join("tj-own");
+    export_vtk_folder(&tj, &own).unwrap();
+    let back = base.join("tj-own-back");
+    write_control_dict(&back);
+    import_vtk(&own, &back).unwrap();
+    assert_round_trip("vtk-tjunction", &original, &back);
+    if std::env::var_os("ORION_KEEP_CASE").is_none() {
+        std::fs::remove_dir_all(&base).ok();
+    }
+}
+
+/// The cell count a CGNS reader (the one ParaView uses, `vtkCGNSReader` on the CGNS library) finds
+/// in the file.
+fn cgns_cell_count(python: &str, base: &Path, file: &Path) -> usize {
+    let script = base.join("count_cgns_cells.py");
+    std::fs::write(
+        &script,
+        "import sys, vtk\nr = vtk.vtkCGNSReader()\nr.SetFileName(sys.argv[1])\nr.UpdateInformation()\nr.EnableAllCellArrays()\nr.Update()\ndef count(b):\n    if b.IsA('vtkMultiBlockDataSet'):\n        return sum(count(b.GetBlock(i)) for i in range(b.GetNumberOfBlocks()) if b.GetBlock(i))\n    return b.GetNumberOfCells()\nprint(count(r.GetOutput()))\n",
+    )
+    .unwrap();
+    let out = Command::new(python)
+        .arg("-I")
+        .arg(&script)
+        .arg(file)
+        .output()
+        .expect("python with vtk");
+    assert!(
+        out.status.success(),
+        "vtk reader failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout)
+        .trim()
+        .parse()
+        .expect("a cell count")
+}
+
+/// INT-09 / INT-10 (CGNS) — Given the pitzDaily mesh (2D, with its `empty` patch) and the TJunction
+/// mesh (3D), When ORION writes each as CGNS and reads it back, Then the cell count, the patch
+/// names and the total volume are the same, and `checkMesh` passes on the imported mesh. With
+/// `ORION_REAL_VTK_PYTHON` (a Python with the `vtk` module) the CGNS reader that ParaView uses
+/// finds the same cell count in the file, with and without results.
+#[test]
+#[ignore = "needs OpenFOAM v2406"]
+fn real_int_09_mesh_round_trips_through_cgns_with_patch_names() {
+    use meshing::cgns::{export_cgns, import_cgns};
+    let base = std::env::temp_dir().join(format!("orion-int09-cgns-{}", std::process::id()));
+    std::fs::remove_dir_all(&base).ok();
+    std::fs::create_dir_all(&base).unwrap();
+    let python = std::env::var("ORION_REAL_VTK_PYTHON").ok();
+    let pitz = pitz_daily(&base);
+    let tutorials = std::env::var("FOAM_TUTORIALS").expect("source OpenFOAM v2406 first");
+    let tj = base.join("tjunction");
+    run_plain(
+        "cp",
+        &[
+            "-r",
+            &format!("{tutorials}/incompressible/pimpleFoam/RAS/TJunction"),
+            tj.to_str().unwrap(),
+        ],
+    );
+    run("blockMesh", &[], &tj);
+    for (label, case) in [("pitzDaily", &pitz), ("tjunction", &tj)] {
+        let original = MeshSummary::of_case(case).unwrap();
+        let file = base.join(format!("{label}.cgns"));
+        export_cgns(case, None, &file).unwrap();
+        let back = base.join(format!("{label}-cgns-back"));
+        write_control_dict(&back);
+        import_cgns(&file, &back).unwrap();
+        assert_round_trip(&format!("cgns-{label}"), &original, &back);
+        let (before, after) = (total_volume(case), total_volume(&back));
+        println!("cgns-{label}: total volume {before:e} -> {after:e}");
+        assert!((before - after).abs() <= 1e-9 * before);
+        if let Some(python) = &python {
+            let count = cgns_cell_count(python, &base, &file);
+            println!("cgns-{label}: the CGNS reader finds {count} cells");
+            assert_eq!(count, original.cells);
+        }
+    }
+    if let Some(python) = &python {
+        // Results: the pitzDaily case with a written field set.
+        let time = base.join("pitz/0");
+        let fields = post_processing::field_reader::read_result_fields(&time).ok();
+        if let Some(fields) = fields {
+            let file = base.join("pitz-results.cgns");
+            export_cgns(&pitz, Some(&fields), &file).unwrap();
+            assert_eq!(
+                cgns_cell_count(python, &base, &file),
+                MeshSummary::of_case(&pitz).unwrap().cells
+            );
+        }
+    }
+    if std::env::var_os("ORION_KEEP_CASE").is_none() {
+        std::fs::remove_dir_all(&base).ok();
+    }
+}

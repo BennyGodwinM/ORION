@@ -1222,11 +1222,13 @@ fn save_vtk_dialog(default_name: &str) -> Option<PathBuf> {
 fn save_mesh_dialog(default_name: &str) -> Option<PathBuf> {
     let (gmsh_name, gmsh) = crate::mesh_export::GMSH_FILTER;
     let (vtk_name, vtk) = crate::mesh_export::VTK_FILTER;
+    let (cgns_name, cgns) = crate::mesh_export::CGNS_FILTER;
     rfd::FileDialog::new()
         .set_title("Export mesh")
         .set_file_name(default_name)
         .add_filter(gmsh_name, gmsh)
         .add_filter(vtk_name, vtk)
+        .add_filter(cgns_name, cgns)
         .save_file()
 }
 
