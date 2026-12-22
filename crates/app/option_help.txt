@@ -606,6 +606,12 @@ does: Removes the entry length, so the pressure drop is the developed value from
 normal: On when comparing with the Moody chart.
 risk: Off adds the entry region's extra pressure drop, which looks like a wrong friction factor.
 
+[study.pipe_tracer] Passive scalar
+what: A dissolved substance carried by the flow that does not change it, released on the inner part of the inlet.
+does: Adds a scalar transport equation to the pipe case and lets Read flow balance check that the scalar in equals the scalar out.
+normal: A fraction of the radius between 0.2 and 0.8.
+risk: A fraction of 0 or below, or above 1, is refused; a very thin core needs more radial cells to stay sharp.
+
 [study.pipe_drive] Flow rate or pressure drop
 what: What drives the pipe flow: a set flow rate or a set pressure drop.
 does: The other value is the result of the run.

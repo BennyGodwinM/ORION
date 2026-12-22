@@ -10,6 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- ADV-35 (GUI): the Pipe flow section has a "Add a passive scalar" box with the fraction of the radius it is released on. Write pipe case then also writes the scalar files of `orion pipe-case --tracer-core` (a test checks they are identical; a fraction outside 0 to 1 is refused with nothing written), and Read flow balance adds the scalar's in/out balance when the case has a scalar.
 - ADV-03 / ADV-09 / ADV-17 / ADV-29 / ADV-30 / ADV-40 (GUI): the Study panel gets an "Advanced physics templates" section so the six command-line templates (`gas-properties`, `pulse-case`, `abl-case`, `heated-plate`, `porous-case`, `venturi-case`) no longer need a terminal. Pick a template, set its main inputs, see what theory predicts before anything is written, write the case into a new or empty folder (never the project's own case) and read a solved case against the prediction with the same reader as `--report`. Write uses the same `case_writer` functions as the commands; tests check the files are byte-identical to the commands' output. Six new help buttons (UIX-04) and options rows. Linux check only: the writers were validated against real OpenFOAM v2406 in the command-line PRs; no new solver run for the GUI.
 
 - RUN-05: real-solver test that a 4-core run with each decomposition method (simple, scotch, hierarchical) reconstructs to the serial result within 1 percent (OpenFOAM v2406; OpenFOAM 11 runs in the nightly).
