@@ -1,4 +1,4 @@
-//! The Case Setup Wizard (S-03) — assigns a boundary-condition role to every mesh patch,
+//! The Case Setup Wizard — assigns a boundary-condition role to every mesh patch,
 //! collects the inflow and fluid values, applies documented scheme defaults unless overridden,
 //! and writes a complete, solver-ready OpenFOAM case (Epic OD4mavv).
 //!
@@ -362,6 +362,8 @@ fn field_help(id: FieldId) -> Option<&'static str> {
         FieldId::Gravity => "case.gravity",
         FieldId::WallTemperature => "case.wall_temperature",
         FieldId::AveragingStart => "case.averaging_start",
+        FieldId::SeparatedCellSize => "case.separated_cell_size",
+        FieldId::ShearLayerThickness => "case.shear_layer_thickness",
     })
 }
 
@@ -1492,10 +1494,14 @@ impl CaseSetupWizard {
             ui.label("Laminar flow: no turbulence model is used.");
             return;
         }
+        let des = self.wizard.family().is_des();
         // PHY-03: large-eddy simulation has a sub-grid-scale model, not a RANS one.
         if self.wizard.family().is_les() {
             self.render_les_settings(ui, &errors);
             return;
+        }
+        if self.wizard.family().is_des() {
+            self.render_des_settings(ui, &errors);
         }
         egui::CollapsingHeader::new("Turbulence model")
             .default_open(true)
@@ -1507,7 +1513,10 @@ impl CaseSetupWizard {
                     egui::ComboBox::from_id_source("case_setup_turbulence_model")
                         .selected_text(model.name())
                         .show_ui(ui, |ui| {
-                            for candidate in TurbulenceModel::ALL {
+                            for candidate in TurbulenceModel::ALL.into_iter().filter(|m| {
+                                // PHY-04: k-epsilon has no detached-eddy form.
+                                !(des && *m == TurbulenceModel::KEpsilon)
+                            }) {
                                 selected |= crate::widgets::selectable::selectable_value(
                                     ui,
                                     model,
@@ -1523,6 +1532,13 @@ impl CaseSetupWizard {
                     crate::option_help::button(ui, "case.turbulence_model");
                 });
                 self.commit_requested |= selected;
+                // PHY-04: a DES case built on a model that has no DES form.
+                if let Some(error) = self
+                    .visible_error(&errors, &ErrorLocation::TurbulenceModel, true)
+                    .map(str::to_string)
+                {
+                    ui.colored_label(ui.visuals().error_fg_color, error);
+                }
 
                 // PHY-05: the wall treatment, with its error (k-epsilon cannot resolve the wall).
                 let label = ui.label(WALL_TREATMENT_FIELD);
@@ -1569,10 +1585,7 @@ impl CaseSetupWizard {
     /// PHY-03: the large-eddy simulation inputs: the SGS model, the filter width, the time the
     /// averaging starts (no default) and the inflow turbulence.
     fn render_les_settings(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
-        use case_writer::les::{
-            InflowGeneration, LesDelta, SgsModel, AVERAGING_START_FIELD, INFLOW_GENERATION_FIELD,
-            LES_DELTA_FIELD, SGS_MODEL_FIELD,
-        };
+        use case_writer::les::{LesDelta, SgsModel, LES_DELTA_FIELD, SGS_MODEL_FIELD};
         egui::CollapsingHeader::new("Large-eddy simulation")
             .default_open(true)
             .show_remembered(ui, "case_setup/les", |ui| {
@@ -1602,35 +1615,107 @@ impl CaseSetupWizard {
                     self.wizard.les.delta = delta;
                     self.commit_requested = true;
                 }
-                if let Some(inflow) = labelled_choice(
+                self.render_averaging_and_inflow(ui, errors);
+            });
+    }
+
+    /// PHY-03 / PHY-04: the inflow turbulence choice and the averaging start time, shared by the
+    /// LES and DES families.
+    fn render_averaging_and_inflow(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
+        use case_writer::les::{InflowGeneration, AVERAGING_START_FIELD, INFLOW_GENERATION_FIELD};
+        if let Some(inflow) = labelled_choice(
+            ui,
+            INFLOW_GENERATION_FIELD,
+            "case_setup_inflow_turbulence",
+            self.wizard.les.inflow,
+            &InflowGeneration::ALL,
+            |g| g.label().to_string(),
+            "Whether the inlet adds random fluctuations to the mean inflow",
+            "case.inflow_turbulence",
+        ) {
+            self.wizard.les.inflow = inflow;
+            self.commit_requested = true;
+        }
+        let id = FieldId::AveragingStart;
+        let location = ErrorLocation::Field(id);
+        let focus = self.take_focus(errors, &location);
+        // Required with no default, so its error shows from the start (not only once typed).
+        let error = self
+            .visible_error(errors, &location, true)
+            .map(str::to_string);
+        self.commit_requested |= text_field(
+            ui,
+            AVERAGING_START_FIELD,
+            self.text_of_mut(id),
+            field_id(id),
+            error.as_deref(),
+            focus,
+            field_help(id),
+        );
+    }
+
+    /// PHY-04: the detached-eddy simulation inputs: the variant, the separated-region cell size
+    /// and shear-layer thickness (with the grey-area warning), the inflow turbulence and the
+    /// averaging start time.
+    fn render_des_settings(&mut self, ui: &mut egui::Ui, errors: &[FieldError]) {
+        use case_writer::les::{DesVariant, DES_VARIANT_FIELD};
+        egui::CollapsingHeader::new("Detached-eddy simulation")
+            .default_open(true)
+            .show_remembered(ui, "case_setup/des", |ui| {
+                if let Some(variant) = labelled_choice(
                     ui,
-                    INFLOW_GENERATION_FIELD,
-                    "case_setup_inflow_turbulence",
-                    self.wizard.les.inflow,
-                    &InflowGeneration::ALL,
-                    |g| g.label().to_string(),
-                    "Whether the inlet adds random fluctuations to the mean inflow",
-                    "case.inflow_turbulence",
+                    DES_VARIANT_FIELD,
+                    "case_setup_des_variant",
+                    self.wizard.des.variant,
+                    &DesVariant::ALL,
+                    |v| v.label().to_string(),
+                    "Which detached-eddy model: DES, delayed DES (shielded boundary layer) or improved delayed DES",
+                    "case.des_variant",
                 ) {
-                    self.wizard.les.inflow = inflow;
+                    self.wizard.des.variant = variant;
                     self.commit_requested = true;
                 }
-                let id = FieldId::AveragingStart;
-                let location = ErrorLocation::Field(id);
-                let focus = self.take_focus(errors, &location);
-                // Required with no default, so its error shows from the start (not only once typed).
-                let error = self
-                    .visible_error(errors, &location, true)
-                    .map(str::to_string);
-                self.commit_requested |= text_field(
-                    ui,
-                    AVERAGING_START_FIELD,
-                    self.text_of_mut(id),
-                    field_id(id),
-                    error.as_deref(),
-                    focus,
-                    field_help(id),
-                );
+                for (id, label) in [
+                    (
+                        FieldId::SeparatedCellSize,
+                        format!(
+                            "Separated-region cell size ({})",
+                            self.wizard
+                                .unit_of(FieldId::SeparatedCellSize)
+                                .unwrap_or("m")
+                        ),
+                    ),
+                    (
+                        FieldId::ShearLayerThickness,
+                        format!(
+                            "Shear-layer thickness ({})",
+                            self.wizard
+                                .unit_of(FieldId::ShearLayerThickness)
+                                .unwrap_or("m")
+                        ),
+                    ),
+                ] {
+                    let location = ErrorLocation::Field(id);
+                    let focus = self.take_focus(errors, &location);
+                    let typed = !self.text_of(id).trim().is_empty();
+                    let error = self
+                        .visible_error(errors, &location, typed)
+                        .map(str::to_string);
+                    self.commit_requested |= text_field(
+                        ui,
+                        &label,
+                        self.text_of_mut(id),
+                        field_id(id),
+                        error.as_deref(),
+                        focus,
+                        field_help(id),
+                    );
+                }
+                // The grey-area check is a warning, never an error: the case still runs.
+                for warning in self.wizard.des_warnings() {
+                    ui.colored_label(ui.visuals().warn_fg_color, warning);
+                }
+                self.render_averaging_and_inflow(ui, errors);
             });
     }
 
@@ -2235,8 +2320,8 @@ impl CaseSetupWizard {
         if transient && !adjusts {
             ui.label("Every step is the time step above (this solver cannot adapt its step).");
         } else if transient {
-            if self.wizard.family().is_les() {
-                // PHY-03: the Courant number is the target an LES time step is set from.
+            if self.wizard.family().is_scale_resolving() {
+                // PHY-03: the Courant number is the target an LES or DES time step is set from.
                 ui.label(
                     "The time step follows the Courant number above (1 or less); the time step \
                      above is only the first guess.",
@@ -2531,6 +2616,17 @@ impl CaseSetupWizard {
         }
         ui.label(if self.wizard.family().is_laminar() {
             "Turbulence model: none (laminar)".to_string()
+        } else if self.wizard.family().is_des() {
+            format!(
+                "DES: {}{} model, averaging from {} s, inflow turbulence: {}",
+                self.wizard.schemes.turbulence_model.name(),
+                self.wizard.des.variant.suffix(),
+                match self.wizard.les.averaging_start_text.trim() {
+                    "" => "—",
+                    t => t,
+                },
+                self.wizard.les.inflow.label()
+            )
         } else if self.wizard.family().is_les() {
             format!(
                 "LES: {} model, {} filter width, averaging from {} s, inflow turbulence: {}",
@@ -4207,7 +4303,7 @@ mod tests {
 
     // ---- UX Baseline: Forms / Error state ----------------------------------------------
 
-    /// UX Baseline Forms (S-03): every field is programmatically labelled, and invalid numeric
+    /// UX Baseline Forms: every field is programmatically labelled, and invalid numeric
     /// text is kept as typed (never erased) with an inline "Enter a number" error beside it.
     #[test]
     fn test_fields_labelled_and_invalid_number_kept_with_inline_error() {

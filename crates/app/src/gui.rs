@@ -1,5 +1,5 @@
 //! The application shell: window chrome, native menu bar, workflow bar, docking layout, and
-//! window-state persistence. Composes the Geometry Workspace (S-01) reference screen.
+//! window-state persistence. Composes the Geometry Workspace reference screen.
 //!
 //! Reliability (Epic l44GpCB): every edit is detected once per frame from a cheap fingerprint
 //! of the project state and pushed onto the undo stack; it stays unsaved (the title bar shows a
@@ -894,6 +894,9 @@ struct OrionApp {
     /// ADV-36 / ADV-37 / ADV-38: the Pipe flow section under the Droplet tracking section.
     pipe_flow: crate::screens::pipe_flow::PipeForm,
     adv_templates: crate::screens::advanced_templates::TemplateForm,
+    /// NUM-11 / INT-12 / INT-14 / PRJ-03 / NUM-08: the Study panel's design, optimization, branch
+    /// and comparison tools.
+    design_tools: crate::screens::design_tools::DesignTools,
     /// PRJ-02: what was written into the case folder of a project started from a template.
     template_note: Option<crate::screens::template_picker::TemplateNote>,
     /// Set when the switch confirmation is cancelled: the restored banner's action takes focus.
@@ -967,10 +970,10 @@ struct OrionApp {
     needs_mesh_hint: Option<(Instant, bool)>,
     /// RUN-01: the pitzDaily template copy running on its worker thread, with its stop flag.
     template_load: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
-    /// Epic 5VCJdAl: Settings > OpenFOAM (S-07) — the chosen installation every mesh, run and
+    /// Epic 5VCJdAl: Settings > OpenFOAM — the chosen installation every mesh, run and
     /// study uses.
     openfoam: OpenFoamSettings,
-    /// Issue #73: Settings > General (S-08) — theme, default unit, autosave interval.
+    /// Issue #73: Settings > General — theme, default unit, autosave interval.
     general: GeneralSettingsScreen,
     /// UIX-27: the keyboard shortcuts in force, read from `shortcuts.txt` at launch.
     keymap: crate::keymap::Keymap,
@@ -1601,6 +1604,7 @@ impl OrionApp {
             droplets: Default::default(),
             pipe_flow: Default::default(),
             adv_templates: Default::default(),
+            design_tools: Default::default(),
             template_note: None,
             switch_confirm_banner: None,
             refocus_project_banner: false,
@@ -2387,7 +2391,7 @@ impl OrionApp {
                             "Cannot {verb}: the mesh on disk is from a different mesh run than \
                              the one this step shows, and {verb} cannot bring a mesh back."
                         ),
-                        "To use other mesh settings, change them on the Mesh Workspace (S-02) \
+                        "To use other mesh settings, change them on the Mesh Workspace \
                          and click Re-mesh.",
                         "Dismiss",
                     ));
@@ -2417,7 +2421,7 @@ impl OrionApp {
                     if edited.len() == 1 { "it" } else { "them" }
                 ),
                 "To keep that edit, leave the case as it is. To replace it with the Case Setup \
-                 values, click Solve on Case Setup (S-03).",
+                 values, click Solve on Case Setup.",
                 "Dismiss",
             ));
         }
@@ -2449,7 +2453,7 @@ impl OrionApp {
                         not_restored.len()
                     );
                     format!(
-                        "{} could not be put back: click Solve on Case Setup (S-03) to write \
+                        "{} could not be put back: click Solve on Case Setup to write \
                          the case again.",
                         not_restored.len()
                     )
@@ -2461,7 +2465,7 @@ impl OrionApp {
                     ),
                     format!(
                         "Fix the problem named above, then press {shortcut} again; or click \
-                         Solve on Case Setup (S-03)."
+                         Solve on Case Setup."
                     ),
                     "Dismiss",
                 ))
@@ -4607,7 +4611,7 @@ impl OrionApp {
         if settings_action.open_general {
             self.general.open_screen(settings_action.invoker);
         }
-        // Issue #73: Settings > General (S-08), the page beside Settings > OpenFOAM. Each hands
+        // Issue #73: Settings > General, the page beside Settings > OpenFOAM. Each hands
         // the control that opened the pages to the other, so closing either returns focus to it.
         let general_action = self.general.render(ctx);
         if general_action.open_openfoam {
@@ -5758,6 +5762,58 @@ impl OrionApp {
                 self.adv_templates.target = dir.to_string_lossy().into_owned(); // path-ok: the folder field holds the path the user picked, not a message
             }
         }
+        // NUM-11 / INT-12 / INT-14 / PRJ-03 / NUM-08: design, optimization, branch and comparison.
+        ui.add_space(8.0);
+        self.render_design_tools(ui);
+    }
+
+    /// The Study panel's "Study design and optimization" section and what it asks of the app:
+    /// a place to save a table, a folder to branch into, the design as the study's cases, and
+    /// comparison cases for the run queue.
+    fn render_design_tools(&mut self, ui: &mut egui::Ui) {
+        let parameter_names: Vec<String> = self
+            .case_setup
+            .study
+            .set
+            .parameters
+            .iter()
+            .map(|p| p.name.clone())
+            .collect();
+        let results = match &self.study_results.state {
+            crate::screens::study_results::ResultsState::Populated(r) => Some(r.clone()),
+            _ => None,
+        };
+        let options = self.study_results.options.clone();
+        let inputs = crate::screens::design_tools::Inputs {
+            case_dir: &self.mesh.case_dir,
+            results: results.as_ref(),
+            parameter_names,
+            wizard: &self.case_setup.wizard,
+            unit: self.case_setup.length_unit,
+            view: &options,
+        };
+        self.design_tools.render(ui, &inputs);
+        if let Some(request) = self.design_tools.csv_request.take() {
+            if let Some(path) = (self.study_csv_dialog)(request.default_name()) {
+                let stamp = self.study_export_stamp();
+                self.design_tools.save(request, &path, &stamp);
+            }
+        }
+        if std::mem::take(&mut self.design_tools.branch_choose_request) {
+            if let Some(dir) = (self.map_source_dialog)() {
+                let text = dir.to_string_lossy().into_owned(); // path-ok: the folder field holds the path the user picked, not a message
+                self.design_tools.branch_target = text;
+            }
+        }
+        if let Some((cases, labels)) = self.design_tools.use_cases.take() {
+            self.case_setup
+                .study
+                .matrix
+                .set_envelope_cases(&cases, labels);
+        }
+        for (dir, label) in std::mem::take(&mut self.design_tools.queue_cases) {
+            self.run_queue.queue.add_with_name(dir, label);
+        }
     }
 
     /// PHY-29 / PHY-31: Run study. Copies the written case once per study case into
@@ -6740,7 +6796,7 @@ impl OrionApp {
 
     /// TOR-04-alxx3vv / TOR-04-TOXhzlQ: polls the in-flight run once (called every frame,
     /// whichever tab is showing) and keeps frames coming while it runs. On convergence,
-    /// Post-Processing (S-05) opens automatically.
+    /// Post-Processing opens automatically.
     fn poll_active_run(&mut self, ctx: &egui::Context) {
         if !self.run_monitoring.is_running() {
             return;
@@ -6764,7 +6820,7 @@ impl OrionApp {
         ctx.request_repaint_after(live_repaint_interval(self.last_frame_cost));
     }
 
-    /// TOR-04-TOXhzlQ / TOR-05-QgkX7gX: "Post-Processing (S-05) should open automatically" —
+    /// TOR-04-TOXhzlQ / TOR-05-QgkX7gX: "Post-Processing should open automatically" —
     /// switch the workflow-bar tab and load the fields of the case that just converged.
     fn open_post_processing_after_convergence(&mut self) {
         let case_dir = self.run_monitoring.case_dir.clone();
@@ -6869,7 +6925,7 @@ impl OrionApp {
             _ => None,
         };
         self.history_trust.credibility.set_measured_data(measured);
-        // TOR-07-6iiNBJ9: "Attach to Report" puts the record into the Post-Processing (S-05)
+        // TOR-07-6iiNBJ9: "Attach to Report" puts the record into the Post-Processing
         // Report Preview and the exported report.
         if let Some(lines) = self.history_trust.credibility.attach_request.take() {
             self.post_processing.attached_credibility = Some(lines);
@@ -7735,8 +7791,8 @@ impl OrionApp {
         let domain = self.geometry.domain;
         let refinement_boxes = self.geometry.refinement_boxes.clone();
         let patches = self.geometry.patches.clone();
-        // TOR-02-LHT4CV6: the material point set on the Geometry Workspace (S-01) is what the
-        // Mesh Workspace (S-02) checks before meshing.
+        // TOR-02-LHT4CV6: the material point set on the Geometry Workspace is what the
+        // Mesh Workspace checks before meshing.
         self.mesh.material_point = self.geometry.material_point;
         // Issue #38: the unit those lengths are in, so the case is written in metres.
         self.mesh.length_unit = self.geometry.length_units().map(Into::into);
@@ -7752,7 +7808,7 @@ impl OrionApp {
             self.mesh.error = Some(crate::widgets::error_banner::ErrorBanner::new(
                 "Cannot mesh: the project has no folder, so the run could not be recorded in its \
                  change history.",
-                "Create the project with \"New Project\" on the Geometry Workspace (S-01), or \
+                "Create the project with \"New Project\" on the Geometry Workspace, or \
                  open one with File > Open Project…, then click Mesh.",
                 "OK",
             ));
@@ -9429,7 +9485,7 @@ impl OrionApp {
         } else if *id == self.native_menu.export_case_id && !modal_open {
             self.export_case_command();
         } else if *id == self.native_menu.settings_id && !modal_open {
-            // TOR-04-tELvvgt: File > Settings… opens Settings > OpenFOAM (S-07).
+            // TOR-04-tELvvgt: File > Settings… opens Settings > OpenFOAM.
             self.openfoam.open_screen(None);
         } else if *id == self.native_menu.run_id && !modal_open {
             self.run_command();

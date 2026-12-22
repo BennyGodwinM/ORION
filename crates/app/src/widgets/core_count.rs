@@ -1,5 +1,5 @@
 //! The project's parallel core count (TOR-02-beIdTso / TOR-04-RGQuJRC): one value shared by
-//! parallel meshing (S-02) and a parallel solve (S-04), defaulting to this machine's physical
+//! parallel meshing and a parallel solve, defaulting to this machine's physical
 //! cores minus one. When the physical core count cannot be detected there is no default — the
 //! field is empty with the reason shown, and a run is refused until a count is entered.
 
